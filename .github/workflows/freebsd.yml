@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -23,8 +23,7 @@ jobs:
           cpu: 4
           usesh: true
           prepare: |
-            pkg install -y rust git cmake pkgconf llvm19 fontconfig libxkbcommon wayland vulkan-loader libxcb alsa-lib
+            pkg install -y rust git cmake pkgconf llvm19 fontconfig libxkbcommon wayland vulkan-loader libxcb alsa-lib opus
           run: |
             export LIBCLANG_PATH=/usr/local/llvm19/lib
-            export CARGO_PROFILE_DEV_PACKAGE__OPT_LEVEL=0
-            cargo build --locked -p phoenix-app --bin discord-phoenix
+            cargo --config 'profile.dev.package."*".opt-level=0' build --locked -p phoenix-app --bin discord-phoenix

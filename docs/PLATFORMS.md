@@ -118,7 +118,7 @@ The FreeBSD build targets amd64 and uses GPUI's X11 or Wayland backend. The Free
 On FreeBSD, install the build dependencies and build from the repository root:
 
 ```sh
-pkg install rust git cmake pkgconf llvm19 fontconfig libxkbcommon wayland vulkan-loader libxcb alsa-lib
+pkg install rust git cmake pkgconf llvm19 fontconfig libxkbcommon wayland vulkan-loader libxcb alsa-lib opus
 export LIBCLANG_PATH=/usr/local/llvm19/lib
 cargo build --locked -p phoenix-app --bin discord-phoenix
 ```
