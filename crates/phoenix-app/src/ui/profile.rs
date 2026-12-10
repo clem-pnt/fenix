@@ -127,6 +127,7 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
     out.extend(crate::ui::nav_menus::render(app, cx));
     out.extend(crate::ui::thread_menu::render(app, cx));
     out.extend(crate::ui::extra_menus::render(app, cx));
+    out.extend(stream_menu);
     if !app.people.any_overlay() {
         return out;
     }
@@ -212,7 +213,6 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
         out.push(status_picker::render(app, window, cx));
     }
     out.extend(widget_menu);
-    out.extend(stream_menu);
     out
 }
 
