@@ -52,7 +52,9 @@ impl Input {
                 let sysfs = std::path::Path::new(V4L2_SYSFS);
                 Self::Device(other.and_then(|l| v4l2_node(sysfs, l)).or_else(|| v4l2_default(sysfs)).unwrap_or_else(|| "/dev/video0".into()))
             }
-            #[cfg(all(not(windows), not(target_os = "linux")))]
+            #[cfg(target_os = "macos")]
+            other => Self::Device(other.unwrap_or_default().to_owned()),
+            #[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
             _ => Self::Device("/dev/video0".into()),
         }
     }
@@ -119,7 +121,7 @@ fn v4l2_node(sysfs: &std::path::Path, label: &str) -> Option<String> {
         .map(|n| format!("/dev/video{n}"))
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
 fn mjpeg_size(dev: &str, width: u32, height: u32) -> Option<String> {
     let out = super::ffmpeg::ffmpeg_command()
         .args(["-hide_banner", "-f", "v4l2", "-list_formats", "compressed", "-i", dev])
@@ -188,6 +190,48 @@ pub fn parse_dshow_devices(stderr: &str) -> Vec<String> {
     out
 }
 
+#[cfg(target_os = "macos")]
+fn avfoundation_devices() -> Vec<(usize, String)> {
+    let Ok(output) = super::ffmpeg::ffmpeg_command()
+        .args(["-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .output()
+    else {
+        return Vec::new();
+    };
+    parse_avfoundation_devices(&String::from_utf8_lossy(&output.stderr))
+}
+
+#[cfg(target_os = "macos")]
+pub fn macos_cameras() -> Vec<String> {
+    avfoundation_devices().into_iter().map(|(_, name)| name).collect()
+}
+
+#[cfg(target_os = "macos")]
+fn parse_avfoundation_devices(stderr: &str) -> Vec<(usize, String)> {
+    let mut devices = Vec::new();
+    let mut video_section = false;
+    for line in stderr.lines() {
+        if line.contains("AVFoundation video devices:") {
+            video_section = true;
+            continue;
+        }
+        if line.contains("AVFoundation audio devices:") {
+            video_section = false;
+            continue;
+        }
+        if !video_section {
+            continue;
+        }
+        let Some((_, entry)) = line.rsplit_once("] [") else { continue };
+        let Some((index, name)) = entry.split_once("] ") else { continue };
+        let (Ok(index), true) = (index.parse(), !name.is_empty()) else { continue };
+        devices.push((index, name.to_owned()));
+    }
+    devices
+}
+
 pub type Preview = Arc<Mutex<Option<VideoFrame>>>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -228,13 +272,29 @@ impl DeviceReader {
             let name = if dev.is_empty() { windows_cameras().into_iter().next().ok_or_else(|| Error::Encoder("no video capture device".into()))? } else { dev.clone() };
             cmd.args(["-f", "dshow", "-i", &format!("video={name}")]);
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
         {
             cmd.args(["-f", "v4l2", "-framerate", &fps.to_string()]);
             if let Some(size) = mjpeg_size(dev, width, height) {
                 cmd.args(["-input_format", "mjpeg", "-video_size", &size]);
             }
             cmd.args(["-i", dev]);
+        }
+        #[cfg(target_os = "macos")]
+        {
+            let devices = avfoundation_devices();
+            let (index, _) = if dev.is_empty() {
+                devices.first().ok_or_else(|| Error::Encoder("no video capture device".into()))?
+            } else {
+                devices.iter().find(|(_, name)| name == dev).ok_or_else(|| Error::Encoder(format!("video capture device not found: {dev}")))?
+            };
+            let size = format!("{width}x{height}");
+            let source = format!("{index}:none");
+            cmd.args(["-f", "avfoundation", "-framerate", &fps.to_string(), "-video_size", &size, "-i", &source]);
+        }
+        #[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
+        {
+            cmd.args(["-f", "v4l2", "-framerate", &fps.to_string(), "-i", dev]);
         }
         let fit = format!("scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}");
         #[cfg(windows)]
