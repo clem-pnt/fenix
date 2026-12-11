@@ -23,6 +23,36 @@ pub fn routes() -> Router<Shared> {
             get(private_channels).post(open_private),
         )
         .route("/users/{id}", get(user_profile))
+        .route("/users/{id}/relationships", get(mutual_friends))
+}
+
+/// Friends `id` and the requester have in common.
+async fn mutual_friends(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path(id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let other = id_param(&id, 10013, "User")?;
+    let instance = s.ctx();
+    let v =
+        s.db.run(move |c| {
+            let friends = |u: u64| -> anyhow::Result<Vec<u64>> {
+                Ok(store::relationships(c, u)?
+                    .into_iter()
+                    .filter(|(_, k, _)| *k == FRIEND)
+                    .map(|(f, _, _)| f)
+                    .collect())
+            };
+            let mine = friends(user)?;
+            let mut users = views::Users::new(c, &instance);
+            friends(other)?
+                .into_iter()
+                .filter(|f| mine.contains(f))
+                .map(|f| users.get(f))
+                .collect::<anyhow::Result<Vec<_>>>()
+        })
+        .await?;
+    Ok(Json(Value::Array(v)))
 }
 
 async fn list(Ext(s): Ext<Shared>, Me(user): Me) -> ApiResult<Json<Value>> {

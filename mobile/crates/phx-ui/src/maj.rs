@@ -1,4 +1,4 @@
-//! Version de Phoenix et état partagé du bandeau de mise à jour.
+//! Version de Fenix mobile et état partagé du bandeau de mise à jour.
 use serde::Deserialize;
 
 pub fn version() -> u32 {
@@ -7,7 +7,8 @@ pub fn version() -> u32 {
 
 pub const URL: &str = match option_env!("PHX_UPDATE_URL") {
     Some(url) => url,
-    None => "https://test.aragonite.fr/dl-dbfc9cd9858a0a69d603b418/latest.json",
+    // manifeste joint à la dernière release publiée de Fenix
+    None => "https://github.com/clem-pnt/fenix/releases/latest/download/fenix-android.json",
 };
 
 #[derive(Deserialize)]
@@ -20,7 +21,7 @@ pub struct Manifeste {
 
 fn analyser(json: &str, installee: u32) -> Result<Option<Manifeste>, ()> {
     let m: Manifeste = serde_json::from_str(json).map_err(|_| ())?;
-    if m.version_name != format!("0.{}", m.version_code) || m.sha256.len() != 64
+    if m.version_name.is_empty() || m.sha256.len() != 64
         || !m.sha256.bytes().all(|c| c.is_ascii_hexdigit()) || !m.url.starts_with("https://") {
         return Err(());
     }

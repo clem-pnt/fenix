@@ -14,10 +14,10 @@ import java.io.FileNotFoundException;
 /**
  * Fournisseur minimal (à la place de FileProvider, absent sans androidx) : sert en lecture seule les
  * fichiers du dossier cache/media de l'appli, pour le partage et le lecteur vidéo système.
- * URI : content://fr.aragonite.phoenix.media/<fichier>?name=<nom affiché>
+ * URI : content://fr.aragonite.fenix.media/<fichier>?name=<nom affiché>
  */
 public class MediaProvider extends ContentProvider {
-    static final String AUTHORITY = "fr.aragonite.phoenix.media";
+    static final String AUTHORITY = "fr.aragonite.fenix.media";
 
     static Uri uriFor(String path, String name) {
         return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(new File(path).getName())

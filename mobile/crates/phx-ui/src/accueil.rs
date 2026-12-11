@@ -268,15 +268,16 @@ impl App {
             y += 48.0;
             y = self.champ_off(c, y, "Code à 6 chiffres", &code, false, false, Focus::Mfa, self.focus == Focus::Mfa, Action::Focus(Focus::Mfa), None) + 14.0;
         } else {
-            y = self.champ_off(c, y, "E-mail ou numéro de téléphone", &id, false, false, Focus::LoginId, self.focus == Focus::LoginId, Action::Focus(Focus::LoginId), None) + 16.0;
+            if self.instance.is_empty() { self.instance = self.instance_courante(); }
+            let inst = self.instance.clone();
+            y = self.champ_off(c, y, "Instance", &inst, false, false, Focus::LoginInstance, self.focus == Focus::LoginInstance, Action::Focus(Focus::LoginInstance), None) + 6.0;
+            ui::label(c, &self.text, "Adresse de ton instance Fenix, par ex. fenix.aragonite.fr", MARGE, y, self.st(13.0, 500, "text-subtle"), w - 32.0);
+            y += 28.0;
+            y = self.champ_off(c, y, "Identifiant ou e-mail", &id, false, false, Focus::LoginId, self.focus == Focus::LoginId, Action::Focus(Focus::LoginId), None) + 16.0;
             y = self.champ_off(c, y, "Mot de passe", &pw, true, true, Focus::LoginPassword, self.focus == Focus::LoginPassword, Action::Focus(Focus::LoginPassword), None) + 10.0;
             let lien = self.st(15.0, 500, "text-link");
-            ui::label(c, &self.text, "Tu as oublié ton mot de passe ?", MARGE, y, lien, w - 32.0);
-            self.hits.push((Rect::from_xywh(MARGE, y - 6.0, w - 32.0, 30.0), Action::MotDePasseOublie));
-            y += 25.0;
-            ui::label(c, &self.text, "Utiliser un gestionnaire de mot de passe ?", MARGE, y, lien, w - 32.0);
-            self.hits.push((Rect::from_xywh(MARGE, y - 6.0, w - 32.0, 30.0), Action::Accueil(AA::Bientot)));
-            y += 30.0;
+            let _ = lien;
+            y += 6.0;
         }
         if self.instructions_envoyees {
             let p = text::simple(&self.text, "Nous t’avons envoyé des instructions pour réinitialiser ton mot de passe.", self.st(14.0, 500, "text-default"), w - 32.0, None, TextAlign::Left);
@@ -290,8 +291,8 @@ impl App {
         let label = if self.login_busy { "Connexion…" } else { "Connexion" };
         self.bouton_off(c, Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, CH_H), label, bg, fg, Some(Action::Login));
         y += CH_H + 14.0;
-        if self.mfa_ticket.is_none() {
-            // séparateur « ou » et clé d'accès (pas encore gérée)
+        if false {
+            // séparateur « ou » et clé d'accès (Fenix n'a pas de clés d'accès)
             let mid = y + 10.0;
             let col = ui::alpha(self.theme.c("text-muted"), 0.3);
             let tw = ui::measure(&self.text, "ou", self.st(15.0, 600, "text-subtle")).0;

@@ -349,6 +349,54 @@ pub fn messages(
     Ok(out)
 }
 
+/// Recent messages that mention `user` (or @everyone when `everyone`) in the guilds they belong to,
+/// newest first: (guild, channel, message).
+pub fn mentions(
+    c: &Connection,
+    user: u64,
+    everyone: bool,
+    before: Option<u64>,
+    limit: u32,
+) -> Result<Vec<(u64, u64, StoredMessage)>> {
+    let tag = format!("%<@{user}>%");
+    let tag_nick = format!("%<@!{user}>%");
+    let mut st = c.prepare(
+        "SELECT m.id, m.author_id, m.content, m.type, m.edited_ms, m.reference_id, m.nonce, ch.guild_id, m.channel_id
+         FROM messages m
+         JOIN channels ch ON ch.id = m.channel_id
+         JOIN members mb ON mb.guild_id = ch.guild_id AND mb.user_id = ?1
+         WHERE m.author_id != ?1 AND m.id < ?2
+           AND (m.content LIKE ?3 OR m.content LIKE ?4 OR (?5 AND (m.content LIKE '%@everyone%' OR m.content LIKE '%@here%')))
+         ORDER BY m.id DESC LIMIT ?6",
+    )?;
+    let rows = st.query_map(
+        params![
+            user as i64,
+            before.map_or(i64::MAX, |b| b as i64),
+            tag,
+            tag_nick,
+            everyone,
+            i64::from(limit.clamp(1, 100))
+        ],
+        |r| {
+            Ok((
+                r.get::<_, i64>(7)? as u64,
+                r.get::<_, i64>(8)? as u64,
+                StoredMessage {
+                    id: r.get::<_, i64>(0)? as u64,
+                    author_id: r.get::<_, i64>(1)? as u64,
+                    content: r.get(2)?,
+                    kind: r.get(3)?,
+                    edited_ms: opt_id(r.get(4)?),
+                    reference_id: opt_id(r.get(5)?),
+                    nonce: r.get(6)?,
+                },
+            ))
+        },
+    )?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
+}
+
 pub fn message(c: &Connection, channel: u64, id: u64) -> Result<Option<StoredMessage>> {
     Ok(c.query_row(
         "SELECT id, author_id, content, type, edited_ms, reference_id, nonce FROM messages WHERE id = ?1 AND channel_id = ?2",

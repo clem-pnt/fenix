@@ -69,7 +69,8 @@ impl FromRequestParts<Shared> for Me {
     }
 }
 
-async fn not_found() -> ApiError {
+async fn not_found(method: axum::http::Method, uri: axum::http::Uri) -> ApiError {
+    tracing::debug!(%method, %uri, "unknown route");
     ApiError::new(StatusCode::NOT_FOUND, 0, "404: Not Found")
 }
 

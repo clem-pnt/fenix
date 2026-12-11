@@ -34,6 +34,29 @@ pub fn routes() -> Router<Shared> {
             "/channels/{c}/messages/{m}/reactions/{e}/{kind}/{who}",
             delete(unreact),
         )
+        .route("/users/@me/mentions", get(mentions))
+}
+
+/// Recent mentions of the user (Notifications tab of the mobile client).
+async fn mentions(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Query(q): Query<HashMap<String, String>>,
+) -> ApiResult<Json<Value>> {
+    let limit = q.get("limit").and_then(|l| l.parse().ok()).unwrap_or(25);
+    let before = q.get("before").and_then(|b| b.parse().ok());
+    let everyone = q.get("everyone").is_none_or(|v| v == "true");
+    let instance = s.ctx();
+    let out =
+        s.db.run(move |c| {
+            let mut users = views::Users::new(c, &instance);
+            store::mentions(c, user, everyone, before, limit)?
+                .iter()
+                .map(|(g, ch, m)| views::message(c, &mut users, m, *ch, Some(*g), user))
+                .collect::<anyhow::Result<Vec<_>>>()
+        })
+        .await?;
+    Ok(Json(Value::Array(out)))
 }
 
 /// Who can see a channel, as resolved for one request.

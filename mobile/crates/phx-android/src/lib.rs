@@ -8,7 +8,6 @@ use khronos_egl as egl;
 use phx_ui::app::{App, Input};
 use skia_safe::{gpu, ColorType};
 use std::time::{Duration, Instant};
-mod okhttp;
 mod ime;
 mod picker;
 mod galerie;
@@ -149,15 +148,20 @@ fn device_info(app: &AndroidApp) -> Option<(String, String, String)> {
 /// Jeton conservé dans le stockage privé de l'appli (inaccessible aux autres applis).
 fn token_path(app: &AndroidApp) -> Option<std::path::PathBuf> { app.internal_data_path().map(|p| p.join("token")) }
 
-/// Choix du backend : fichier /data/local/tmp/phoenix-host (faux backend) sinon, pour un APK compilé
-/// avec PHX_BACKEND=discord, le vrai Discord en lecture seule.
-fn config() -> phx_core::Config {
+/// Instance par défaut, avant toute saisie sur l'écran de connexion.
+const INSTANCE_PAR_DEFAUT: &str = "https://fenix.aragonite.fr";
+
+/// Instance mémorisée dans le stockage privé de l'appli.
+fn instance_path(app: &AndroidApp) -> Option<std::path::PathBuf> { app.internal_data_path().map(|p| p.join("instance")) }
+
+/// Choix du backend : fichier /data/local/tmp/phoenix-host (tests sur émulateur : adresse d'une instance),
+/// sinon l'instance mémorisée, sinon l'instance par défaut.
+fn config(app: &AndroidApp) -> phx_core::Config {
     if let Ok(h) = std::fs::read_to_string("/data/local/tmp/phoenix-host") {
-        // "okhttp:hôte" : faux backend avec le comportement complet du mode Discord (test du pont OkHttp)
-        if let Some(h) = h.trim().strip_prefix("okhttp:") { let mut c = phx_core::Config::local(h); c.official = true; return c; }
-        return phx_core::Config::local(h.trim());
+        return phx_core::Config::fenix(h.trim());
     }
-    if option_env!("PHX_BACKEND") == Some("discord") { phx_core::Config::discord() } else { phx_core::Config::local("10.0.2.2:8787") }
+    let saved = instance_path(app).and_then(|p| std::fs::read_to_string(p).ok()).filter(|s| !s.trim().is_empty());
+    phx_core::Config::fenix(saved.as_deref().unwrap_or(INSTANCE_PAR_DEFAUT))
 }
 
 #[allow(dead_code)]
@@ -187,8 +191,9 @@ fn android_main(app: AndroidApp) {
         let (model, _maker, sdk) = device_info(&app).unwrap_or(("Pixel 7".into(), "Google".into(), "35".into()));
         phx_core::ident::set(&model, &sdk, &vid);
     }
-    let mut cfg = config();
-    let real = cfg.official;
+    let mut cfg = config(&app);
+    // Fenix : comptes, cache local et images toujours conservés dans le stockage privé
+    let real = true;
     let data = app.internal_data_path();
     if real { if let Some(d) = &data { let img = d.join("img"); let _ = std::fs::create_dir_all(&img); cfg.cache_dir = Some(img); } }
     let cache_path = data.as_ref().map(|d| d.join("cache.json"));
@@ -196,14 +201,8 @@ fn android_main(app: AndroidApp) {
     ui.crash_report = previous;
     ui.font_scale = font_scale(&app).unwrap_or(1.0);
     let waker = app.create_waker();
-    // mode Discord : tout le réseau passe par OkHttp (pile de l'appli officielle) ; repli reqwest si le pont échoue
-    let transport: Option<std::sync::Arc<dyn phx_core::net::Transport>> = if real {
-        match okhttp::OkHttp::new(app.vm_as_ptr(), app.activity_as_ptr()) {
-            Some(t) => { log::info!("réseau : OkHttp"); Some(std::sync::Arc::new(t)) }
-            None => { log::error!("pont OkHttp indisponible : arrêt du mode Discord"); None }
-        }
-    } else { None };
-    if real && transport.is_none() { return; }
+    // réseau : reqwest et tungstenite (rustls) ; le pont OkHttp ne servait qu'à imiter l'appli officielle de Discord
+    let transport: Option<std::sync::Arc<dyn phx_core::net::Transport>> = None;
     ui.connect_with(transport, move || waker.wake());
     if real {
         if let Some(t) = token_path(&app).and_then(|p| std::fs::read_to_string(p).ok()) {
@@ -329,6 +328,13 @@ fn android_main(app: AndroidApp) {
                 ui.captcha_result(Some(t.trim().to_string()));
                 dirty = true;
             }
+        }
+        if let Some(inst) = ui.instance_a_sauver.take() {
+            if let Some(p) = instance_path(&app) {
+                if std::fs::write(&p, &inst).is_err() { log::error!("Échec de sauvegarde de l'instance"); }
+            }
+            // le cache local appartient à l'ancienne instance
+            if let Some(p) = &cache_path { let _ = std::fs::remove_file(p); }
         }
         if real && ui.comptes_modifies {
             if let (Some(p), Some(contenu)) = (token_path(&app), ui.fichier_comptes()) {

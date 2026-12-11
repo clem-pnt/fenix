@@ -19,7 +19,19 @@ pub fn router(state: Shared) -> Router {
             crate::api::routes().layer(axum::extract::DefaultBodyLimit::max(12 << 20)),
         )
         .merge(crate::media::file_routes())
+        .fallback(unknown)
         .with_state(state)
+}
+
+/// Routes the server does not implement: logged (debug) so missing client features show up.
+async fn unknown(method: axum::http::Method, uri: axum::http::Uri) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    tracing::debug!(%method, %uri, "unknown route");
+    (
+        axum::http::StatusCode::NOT_FOUND,
+        Json(json!({ "message": "404: Not Found", "code": 0 })),
+    )
+        .into_response()
 }
 
 /// Public identity of the instance: what another instance or the directory needs to trust it.

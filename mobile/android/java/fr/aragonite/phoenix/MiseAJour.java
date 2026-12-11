@@ -10,25 +10,36 @@ import android.os.Build;
 import android.provider.Settings;
 import java.io.*;
 import java.security.MessageDigest;
-import okhttp3.*;
+import java.net.HttpURLConnection;
+import java.net.URL;
 
 public final class MiseAJour extends BroadcastReceiver {
     static final int SOURCES = 5218;
     // Sérialise les écritures du cache même si Android recrée l'activité pendant un transfert.
     private static final java.util.concurrent.ExecutorService TRAVAIL =
         java.util.concurrent.Executors.newSingleThreadExecutor(r -> new Thread(r, "phoenix-maj"));
-    // Aucun cookie, jeton ou en-tête du transport Discord. Une redirection ne peut changer de domaine.
-    private static final OkHttpClient HTTP = new OkHttpClient.Builder().followRedirects(false).build();
-
-    private static Response ouvrir(String adresse) throws IOException {
-        HttpUrl url = HttpUrl.get(adresse);
-        String hote = url.host().replaceFirst("[.]+$", "");
-        if (!url.isHttps() || hote.equals("discord.com") || hote.endsWith(".discord.com"))
-            throw new IOException("Adresse de mise à jour refusée");
-        Response r = HTTP.newCall(new Request.Builder().url(url).build()).execute();
-        if (r.isSuccessful() && r.body() != null) return r;
-        r.close();
+    // Aucun cookie ni jeton. HttpURLConnection ne suit pas une redirection qui quitte HTTPS.
+    private static HttpURLConnection ouvrir(String adresse) throws IOException {
+        URL url = new URL(adresse);
+        if (!"https".equals(url.getProtocol())) throw new IOException("Adresse de mise à jour refusée");
+        HttpURLConnection c = (HttpURLConnection) url.openConnection();
+        c.setInstanceFollowRedirects(true);
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(30000);
+        int code = c.getResponseCode();
+        if (code >= 200 && code < 300 && "https".equals(c.getURL().getProtocol())) return c;
+        c.disconnect();
         throw new IOException("Réponse HTTP invalide");
+    }
+
+    private static String lire(InputStream entree, int max) throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        byte[] bloc = new byte[8192];
+        for (int n; (n = entree.read(bloc)) != -1;) {
+            b.write(bloc, 0, n);
+            if (b.size() > max) throw new IOException("Réponse trop longue");
+        }
+        return b.toString("UTF-8");
     }
 
     static void lancer(PhoenixActivity a, String url, String empreinte) {
@@ -42,21 +53,23 @@ public final class MiseAJour extends BroadcastReceiver {
             return;
         }
         TRAVAIL.execute(() -> {
-            try (Response r = ouvrir(url)) {
+            HttpURLConnection r = null;
+            try {
+                r = ouvrir(url);
                 if (empreinte.isEmpty()) {
-                    if (r.body().source().request(65537)) throw new IOException();
-                    PhoenixActivity.onMaj(0, r.body().string());
+                    try (InputStream entree = r.getInputStream()) { PhoenixActivity.onMaj(0, lire(entree, 65536)); }
                 } else {
                     File apk = new File(a.getCacheDir(), "update.apk");
                     try {
-                        try (InputStream entree = r.body().byteStream(); OutputStream sortie = new FileOutputStream(apk)) {
-                            copier(entree, sortie, null, r.body().contentLength());
+                        try (InputStream entree = r.getInputStream(); OutputStream sortie = new FileOutputStream(apk)) {
+                            copier(entree, sortie, null, r.getContentLengthLong());
                         }
                         installer(a, apk, empreinte);
                     } finally { apk.delete(); }
                 }
             } catch (SecurityException e) { erreur("Empreinte ou autorisation invalide"); }
               catch (Exception e) { erreur("Échec de la mise à jour"); }
+              finally { if (r != null) r.disconnect(); }
         });
     }
 
