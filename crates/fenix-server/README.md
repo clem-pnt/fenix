@@ -13,4 +13,26 @@ fenix-server init --data DIR --name NAME --public-url URL [--listen ADDR]
 fenix-server run --data DIR
 ```
 
+## Install on Debian/Ubuntu
+
+Download `fenix-server_*_amd64.deb` from the [releases](https://github.com/clem-pnt/fenix/releases), then:
+
+```sh
+sudo apt install ./fenix-server_*_amd64.deb
+sudo -u fenix fenix-server init --data /var/lib/fenix-server \
+    --name exemple --public-url https://chat.example.org
+sudo systemctl enable --now fenix-server
+```
+
+`--name` is the short instance name that appears in accounts (`you@exemple`): 2 to 32 lowercase
+letters, digits or hyphens. `--public-url` is the HTTPS address clients type on the login screen.
+
+The service listens on `127.0.0.1:8080` (change `listen` in `/var/lib/fenix-server/fenix.toml`).
+Put it behind a TLS reverse proxy that forwards WebSockets; an nginx example ships in
+`/usr/share/doc/fenix-server/examples/nginx.conf` ([source](../../packaging/server/nginx.conf)).
+With Caddy, `chat.example.org { reverse_proxy 127.0.0.1:8080 }` is enough.
+
+Data lives in `/var/lib/fenix-server`: back up `fenix.db`, `instance.key` and `media/`.
+Logs: `journalctl -u fenix-server`.
+
 Tests in [`tests/`](tests) run the real client crates against an in-memory instance.

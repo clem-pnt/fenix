@@ -88,13 +88,15 @@ jobs:
             cmake pkg-config libfuse2 file patchelf libwayland-egl1 libwayland-cursor0
       - uses: Swatinem/rust-cache@v2.9.3
       - name: Build release binary
-        run: cargo build --release --locked -p phoenix-app --bin "${BIN}"
+        run: cargo build --release --locked -p phoenix-app --bin "${BIN}" -p fenix-server --bin fenix-server
       # Linux .deb only for now (other formats and platforms are paused).
       - name: Package .deb
         env:
           SKIP_APPIMAGE: "1"
           SKIP_TARGZ: "1"
         run: packaging/linux/package.sh "${{ needs.prepare.outputs.version }}" "target/release/${BIN}" dist
+      - name: Package server .deb
+        run: packaging/server/package.sh "${{ needs.prepare.outputs.version }}" target/release/fenix-server dist
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: dist-linux
@@ -131,5 +133,6 @@ jobs:
             The client is an independent fork of [Discord Phoenix](https://github.com/RoxasYTB/project-phoenix) by RoxasYTB and its contributors.
 
             - **Linux (x86_64, Debian/Ubuntu)**: `sudo apt install ./fenix_*_amd64.deb`. Other platforms are paused for now.
+            - **Server (x86_64, Debian/Ubuntu)**: `sudo apt install ./fenix-server_*_amd64.deb`, then follow [the server guide](https://github.com/clem-pnt/fenix/tree/main/crates/fenix-server#install-on-debianubuntu).
 
             Verify downloads with `sha256sum -c SHA256SUMS.txt`.

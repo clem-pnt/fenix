@@ -1,0 +1,30 @@
+[Unit]
+Description=Fenix chat server
+Documentation=https://github.com/clem-pnt/fenix/tree/main/crates/fenix-server
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/var/lib/fenix-server/fenix.toml
+
+[Service]
+Type=simple
+User=fenix
+Group=fenix
+ExecStart=/usr/bin/fenix-server run --data /var/lib/fenix-server
+Restart=on-failure
+RestartSec=3
+Environment=RUST_LOG=info
+StateDirectory=fenix-server
+StateDirectoryMode=0750
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

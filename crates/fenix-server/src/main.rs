@@ -67,7 +67,17 @@ async fn run(paths: Paths) -> Result<()> {
     tracing::info!(name = %state.id.name, fingerprint = %state.id.fingerprint(), %listen, "fenix-server starting");
     let listener = tokio::net::TcpListener::bind(listen).await?;
     axum::serve(listener, http::router(state))
-        .with_graceful_shutdown(async { drop(tokio::signal::ctrl_c().await) })
+        .with_graceful_shutdown(shutdown())
         .await?;
     Ok(())
+}
+
+async fn shutdown() {
+    let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .expect("SIGTERM handler");
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        _ = term.recv() => {}
+    }
+    tracing::info!("shutting down");
 }
