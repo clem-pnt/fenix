@@ -10,7 +10,9 @@ pub const SPRING_TENSION: f32 = 170.;
 pub const SPRING_FRICTION: f32 = 26.;
 pub const SPRING_PRECISION: f32 = 0.001;
 pub const SPRING_MAX_SECS: f32 = 1.5;
-pub const MEDIA_EXTENSIONS: [&str; 12] = ["png", "jpg", "webp", "mov", "mp4", "qt", "gif", "mp3", "wav", "flac", "ogg", "opus"];
+pub const MEDIA_EXTENSIONS: [&str; 12] = [
+    "png", "jpg", "webp", "mov", "mp4", "qt", "gif", "mp3", "wav", "flac", "ogg", "opus",
+];
 
 pub const ADMINISTRATOR: u32 = 3;
 pub const KICK_MEMBERS: u32 = 1;
@@ -87,27 +89,43 @@ pub fn spring(t: f32) -> f32 {
 
 pub fn spring_done(t: f32) -> bool {
     let v = (spring(t + 0.001) - spring(t)) / 0.001;
-    t >= SPRING_MAX_SECS || (t > 0. && spring(t).abs() < SPRING_PRECISION && v.abs() < SPRING_PRECISION * 10.)
+    t >= SPRING_MAX_SECS
+        || (t > 0. && spring(t).abs() < SPRING_PRECISION && v.abs() < SPRING_PRECISION * 10.)
 }
 
 pub fn slide_offsets(x: f32, forwards: bool) -> (f32, f32) {
     let d = AREA_W + SLIDE_GAP;
-    if forwards { (x * d, -(1. - x) * d) } else { (-x * d, (1. - x) * d) }
+    if forwards {
+        (x * d, -(1. - x) * d)
+    } else {
+        (-x * d, (1. - x) * d)
+    }
 }
 
 pub fn ts(v: Option<&Value>) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(v?.as_str()?).ok().map(|d| d.timestamp())
+    chrono::DateTime::parse_from_rfc3339(v?.as_str()?)
+        .ok()
+        .map(|d| d.timestamp())
 }
 
 pub fn sf(v: &Value) -> Option<u64> {
-    v.as_str().and_then(|s| s.parse().ok()).or_else(|| v.as_u64())
+    v.as_str()
+        .and_then(|s| s.parse().ok())
+        .or_else(|| v.as_u64())
 }
 
 pub fn parse_member(v: &Value) -> MemberInfo {
     MemberInfo {
         nick: v.get("nick").and_then(Value::as_str).map(str::to_owned),
         joined_at: ts(v.get("joined_at")),
-        roles: v.get("roles").and_then(Value::as_array).into_iter().flatten().filter_map(sf).map(Id).collect(),
+        roles: v
+            .get("roles")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(sf)
+            .map(Id)
+            .collect(),
         flags: v.get("flags").and_then(Value::as_u64).unwrap_or(0),
         pending: v.get("pending").and_then(Value::as_bool),
         timeout_until: ts(v.get("communication_disabled_until")),
@@ -120,26 +138,56 @@ pub fn parse_roles(v: &Value) -> Vec<RoleInfo> {
         .into_iter()
         .flatten()
         .filter_map(|r| {
-            let color = r.get("colors").and_then(|c| c.get("primary_color")).and_then(Value::as_u64).or_else(|| r.get("color").and_then(Value::as_u64)).filter(|c| *c != 0);
+            let color = r
+                .get("colors")
+                .and_then(|c| c.get("primary_color"))
+                .and_then(Value::as_u64)
+                .or_else(|| r.get("color").and_then(Value::as_u64))
+                .filter(|c| *c != 0);
             Some(RoleInfo {
                 id: Id(sf(r.get("id")?)?),
-                name: r.get("name").and_then(Value::as_str).unwrap_or_default().to_owned().into(),
+                name: r
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+                    .into(),
                 color: color.map(|c| c as u32),
                 position: r.get("position").and_then(Value::as_i64).unwrap_or(0) as i32,
-                permissions: r.get("permissions").and_then(|p| p.as_str().and_then(|s| s.parse().ok()).or_else(|| p.as_u64())).unwrap_or(0),
+                permissions: r
+                    .get("permissions")
+                    .and_then(|p| {
+                        p.as_str()
+                            .and_then(|s| s.parse().ok())
+                            .or_else(|| p.as_u64())
+                    })
+                    .unwrap_or(0),
             })
         })
         .collect()
 }
 
 pub fn parse_supplemental(v: &Value, user: Id) -> Option<JoinInfo> {
-    let e = v.as_array()?.iter().find(|e| e.get("user_id").and_then(sf) == Some(user.0))?;
-    let code = e.get("source_invite_code").and_then(Value::as_str).map(str::to_owned);
-    let mut kind = e.get("join_source_type").and_then(Value::as_u64).map(|k| k as u8);
+    let e = v
+        .as_array()?
+        .iter()
+        .find(|e| e.get("user_id").and_then(sf) == Some(user.0))?;
+    let code = e
+        .get("source_invite_code")
+        .and_then(Value::as_str)
+        .map(str::to_owned);
+    let mut kind = e
+        .get("join_source_type")
+        .and_then(Value::as_u64)
+        .map(|k| k as u8);
     if kind.is_none_or(|k| k == 0) && code.is_some() {
         kind = Some(5);
     }
-    Some(JoinInfo { source_type: kind, invite_code: code, inviter: e.get("inviter_id").and_then(sf).map(Id) })
+    Some(JoinInfo {
+        source_type: kind,
+        invite_code: code,
+        inviter: e.get("inviter_id").and_then(sf).map(Id),
+    })
 }
 
 pub fn has(perms: u64, bit: u32) -> bool {
@@ -150,19 +198,33 @@ pub fn member_permissions(roles: &[RoleInfo], guild: Id, member_roles: &[Id], ow
     if owner {
         return u64::MAX;
     }
-    let mut p = roles.iter().find(|r| r.id == guild).map_or(0, |r| r.permissions);
+    let mut p = roles
+        .iter()
+        .find(|r| r.id == guild)
+        .map_or(0, |r| r.permissions);
     for r in roles.iter().filter(|r| member_roles.contains(&r.id)) {
         p |= r.permissions;
     }
     if has(p, ADMINISTRATOR) { u64::MAX } else { p }
 }
 
-pub fn granted_by(roles: &[RoleInfo], guild: Id, member_roles: &[Id], user: Id, owner: bool, bit: u32) -> Option<Vec<Id>> {
+pub fn granted_by(
+    roles: &[RoleInfo],
+    guild: Id,
+    member_roles: &[Id],
+    user: Id,
+    owner: bool,
+    bit: u32,
+) -> Option<Vec<Id>> {
     if !has(member_permissions(roles, guild, member_roles, owner), bit) {
         return None;
     }
     let grants = |r: &RoleInfo| has(r.permissions, ADMINISTRATOR) || has(r.permissions, bit);
-    let mut out: Vec<Id> = member_roles.iter().filter(|id| roles.iter().any(|r| r.id == **id && grants(r))).copied().collect();
+    let mut out: Vec<Id> = member_roles
+        .iter()
+        .filter(|id| roles.iter().any(|r| r.id == **id && grants(r)))
+        .copied()
+        .collect();
     if roles.iter().any(|r| r.id == guild && grants(r)) {
         out.push(guild);
     }
@@ -173,17 +235,34 @@ pub fn granted_by(roles: &[RoleInfo], guild: Id, member_roles: &[Id], user: Id, 
 }
 
 pub fn rules_state(features: &[String], m: &MemberInfo) -> Option<bool> {
-    if !features.iter().any(|f| f == "MEMBER_VERIFICATION_GATE_ENABLED") {
+    if !features
+        .iter()
+        .any(|f| f == "MEMBER_VERIFICATION_GATE_ENABLED")
+    {
         return None;
     }
-    Some(m.flags & (FLAG_BYPASSES_VERIFICATION | FLAG_COMPLETED_ONBOARDING) != 0 || m.pending == Some(false))
+    Some(
+        m.flags & (FLAG_BYPASSES_VERIFICATION | FLAG_COMPLETED_ONBOARDING) != 0
+            || m.pending == Some(false),
+    )
 }
 
 pub fn highest(roles: &[RoleInfo], ids: &[Id]) -> i32 {
-    roles.iter().filter(|r| ids.contains(&r.id)).map(|r| r.position).max().unwrap_or(0)
+    roles
+        .iter()
+        .filter(|r| ids.contains(&r.id))
+        .map(|r| r.position)
+        .max()
+        .unwrap_or(0)
 }
 
-pub fn outranks(roles: &[RoleInfo], my_roles: &[Id], me_owner: bool, target_roles: &[Id], target_owner: bool) -> bool {
+pub fn outranks(
+    roles: &[RoleInfo],
+    my_roles: &[Id],
+    me_owner: bool,
+    target_roles: &[Id],
+    target_owner: bool,
+) -> bool {
     !target_owner && (me_owner || highest(roles, my_roles) > highest(roles, target_roles))
 }
 
@@ -218,7 +297,13 @@ mod tests {
     use serde_json::json;
 
     fn role(id: u64, position: i32, permissions: u64) -> RoleInfo {
-        RoleInfo { id: Id(id), name: SharedString::from(format!("r{id}")), color: None, position, permissions }
+        RoleInfo {
+            id: Id(id),
+            name: SharedString::from(format!("r{id}")),
+            color: None,
+            position,
+            permissions,
+        }
     }
 
     #[test]
@@ -232,7 +317,9 @@ mod tests {
         assert_eq!(m.joined_at, Some(1_735_787_045));
         assert_eq!(m.timeout_until, Some(1_893_456_000));
         assert_eq!(m.unusual_dm_until, None);
-        let r = parse_roles(&json!([{ "id": "5", "name": "Mod", "color": 0, "colors": { "primary_color": 16711680 }, "position": 3, "permissions": "1099511627782" }]));
+        let r = parse_roles(
+            &json!([{ "id": "5", "name": "Mod", "color": 0, "colors": { "primary_color": 16711680 }, "position": 3, "permissions": "1099511627782" }]),
+        );
         assert_eq!(r[0].color, Some(0xFF0000));
         assert_eq!(r[0].permissions, (1 << 40) | 6);
     }
@@ -240,7 +327,14 @@ mod tests {
     #[test]
     fn supplemental_join_source() {
         let v = json!([{ "user_id": "7", "join_source_type": 0, "source_invite_code": "abc", "inviter_id": "9" }]);
-        assert_eq!(parse_supplemental(&v, Id(7)), Some(JoinInfo { source_type: Some(5), invite_code: Some("abc".into()), inviter: Some(Id(9)) }));
+        assert_eq!(
+            parse_supplemental(&v, Id(7)),
+            Some(JoinInfo {
+                source_type: Some(5),
+                invite_code: Some("abc".into()),
+                inviter: Some(Id(9))
+            })
+        );
         assert_eq!(parse_supplemental(&v, Id(8)), None);
     }
 
@@ -251,12 +345,33 @@ mod tests {
         assert!(!outranks(&roles, &[Id(6)], false, &[Id(5)], false));
         assert!(!outranks(&roles, &[Id(5)], true, &[], true));
         assert!(outranks(&roles, &[], true, &[Id(5)], false));
-        let m = MemberInfo { pending: Some(true), ..Default::default() };
+        let m = MemberInfo {
+            pending: Some(true),
+            ..Default::default()
+        };
         assert_eq!(rules_state(&[], &m), None);
         let gate = vec!["MEMBER_VERIFICATION_GATE_ENABLED".to_string()];
         assert_eq!(rules_state(&gate, &m), Some(false));
-        assert_eq!(rules_state(&gate, &MemberInfo { flags: 2, ..m.clone() }), Some(true));
-        assert_eq!(rules_state(&gate, &MemberInfo { pending: Some(false), ..m }), Some(true));
+        assert_eq!(
+            rules_state(
+                &gate,
+                &MemberInfo {
+                    flags: 2,
+                    ..m.clone()
+                }
+            ),
+            Some(true)
+        );
+        assert_eq!(
+            rules_state(
+                &gate,
+                &MemberInfo {
+                    pending: Some(false),
+                    ..m
+                }
+            ),
+            Some(true)
+        );
     }
 
     #[test]

@@ -57,15 +57,30 @@ pub struct User {
     pub restricted_schedule: Option<serde_json::Value>,
 }
 
-pub(crate) fn nameplate_from_collectibles(collectibles: Option<&serde_json::Value>) -> Option<(String, Option<String>)> {
+pub(crate) fn nameplate_from_collectibles(
+    collectibles: Option<&serde_json::Value>,
+) -> Option<(String, Option<String>)> {
     let n = collectibles?.get("nameplate")?;
     let palette = n.get("palette").and_then(|p| p.as_str()).map(str::to_owned);
-    if let Some(asset) = n.get("asset").and_then(|a| a.as_str()).filter(|a| !a.is_empty()) {
+    if let Some(asset) = n
+        .get("asset")
+        .and_then(|a| a.as_str())
+        .filter(|a| !a.is_empty())
+    {
         let sep = if asset.ends_with('/') { "" } else { "/" };
-        return Some((format!("https://cdn.discordapp.com/assets/collectibles/{asset}{sep}static.png"), palette));
+        return Some((
+            format!("https://cdn.discordapp.com/assets/collectibles/{asset}{sep}static.png"),
+            palette,
+        ));
     }
-    let sku_id = n.get("sku_id").and_then(|s| s.as_str()).filter(|s| !s.is_empty())?;
-    Some((format!("https://cdn.discordapp.com/media/v1/collectibles-shop/{sku_id}/static"), palette))
+    let sku_id = n
+        .get("sku_id")
+        .and_then(|s| s.as_str())
+        .filter(|s| !s.is_empty())?;
+    Some((
+        format!("https://cdn.discordapp.com/media/v1/collectibles-shop/{sku_id}/static"),
+        palette,
+    ))
 }
 
 pub const PREMIUM_SOURCE_SUBSCRIPTION_GROUP: u64 = 4;
@@ -73,13 +88,21 @@ pub const PREMIUM_GROUP_ROLE_MEMBER: u64 = 2;
 
 impl User {
     pub fn is_premium_with_premium_group(&self) -> bool {
-        let Some(p) = self.premium_state.as_ref() else { return false };
-        self.premium_type == Some(2) && p.get("premium_source").and_then(serde_json::Value::as_u64) == Some(PREMIUM_SOURCE_SUBSCRIPTION_GROUP)
+        let Some(p) = self.premium_state.as_ref() else {
+            return false;
+        };
+        self.premium_type == Some(2)
+            && p.get("premium_source").and_then(serde_json::Value::as_u64)
+                == Some(PREMIUM_SOURCE_SUBSCRIPTION_GROUP)
     }
 
     pub fn is_premium_group_member(&self) -> bool {
         self.is_premium_with_premium_group()
-            && self.premium_state.as_ref().and_then(|p| p.get("premium_subscription_group_role")).and_then(serde_json::Value::as_u64)
+            && self
+                .premium_state
+                .as_ref()
+                .and_then(|p| p.get("premium_subscription_group_role"))
+                .and_then(serde_json::Value::as_u64)
                 == Some(PREMIUM_GROUP_ROLE_MEMBER)
     }
 
@@ -199,7 +222,13 @@ pub struct GameRelationship {
 
 impl GameRelationship {
     pub fn parse_all(v: Option<&serde_json::Value>) -> Vec<Self> {
-        v.and_then(serde_json::Value::as_array).map(|a| a.iter().filter_map(|x| serde_json::from_value(x.clone()).ok()).collect()).unwrap_or_default()
+        v.and_then(serde_json::Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| serde_json::from_value(x.clone()).ok())
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 }
 
@@ -214,9 +243,15 @@ mod nameplate_tests {
         )
         .unwrap();
         let (url, pal) = u.nameplate().unwrap();
-        assert_eq!(url, "https://cdn.discordapp.com/assets/collectibles/nameplates/nameplates/test/static.png");
+        assert_eq!(
+            url,
+            "https://cdn.discordapp.com/assets/collectibles/nameplates/nameplates/test/static.png"
+        );
         assert_eq!(pal.as_deref(), Some("crimson"));
-        let none: User = serde_json::from_str(r#"{"id":"1","username":"a","discriminator":"0","collectibles":null}"#).unwrap();
+        let none: User = serde_json::from_str(
+            r#"{"id":"1","username":"a","discriminator":"0","collectibles":null}"#,
+        )
+        .unwrap();
         assert!(none.nameplate().is_none());
     }
 
@@ -227,7 +262,10 @@ mod nameplate_tests {
         let owner: User = serde_json::from_str(r#"{"id":"1","username":"a","discriminator":"0","premium_type":2,"premium_state":{"premium_source":4,"premium_subscription_group_role":1}}"#).unwrap();
         assert!(!owner.is_premium_group_member());
         assert!(owner.is_premium_with_premium_group() && m.is_premium_with_premium_group());
-        let solo: User = serde_json::from_str(r#"{"id":"1","username":"a","discriminator":"0","premium_type":2}"#).unwrap();
+        let solo: User = serde_json::from_str(
+            r#"{"id":"1","username":"a","discriminator":"0","premium_type":2}"#,
+        )
+        .unwrap();
         assert!(!solo.is_premium_group_member());
         assert!(!solo.is_premium_with_premium_group());
     }

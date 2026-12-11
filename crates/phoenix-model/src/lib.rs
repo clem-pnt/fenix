@@ -232,7 +232,8 @@ impl Attachment {
 
     pub fn harm_from_flags(flags: u64) -> u8 {
         use phoenix_base::prefs::{HARM_EXPLICIT, HARM_GORE};
-        (if flags & 16 != 0 { HARM_EXPLICIT } else { 0 }) | (if flags & 64 != 0 { HARM_GORE } else { 0 })
+        (if flags & 16 != 0 { HARM_EXPLICIT } else { 0 })
+            | (if flags & 64 != 0 { HARM_GORE } else { 0 })
     }
 
     pub fn harm_obscured(&self) -> bool {
@@ -485,20 +486,47 @@ mod tests {
 
     #[test]
     fn embeds_sharing_a_url_merge_their_images() {
-        let media = |u: &str| EmbedMedia { url: u.to_string().into(), width: 10, height: 10 };
+        let media = |u: &str| EmbedMedia {
+            url: u.to_string().into(),
+            width: 10,
+            height: 10,
+        };
         let post = |img: &str, title: Option<&str>| Embed {
             url: Some("https://x.com/a/status/1".into()),
             title: title.map(|t| t.to_string().into()),
             image: Some(media(img)),
             ..Default::default()
         };
-        let other = Embed { url: Some("https://example.com".into()), image: Some(media("o")), ..Default::default() };
-        let bare = Embed { title: Some("no url".into()), ..Default::default() };
-        let out = merge_embeds_on_url(vec![post("1", Some("post")), bare, post("2", None), other, post("3", None)]);
+        let other = Embed {
+            url: Some("https://example.com".into()),
+            image: Some(media("o")),
+            ..Default::default()
+        };
+        let bare = Embed {
+            title: Some("no url".into()),
+            ..Default::default()
+        };
+        let out = merge_embeds_on_url(vec![
+            post("1", Some("post")),
+            bare,
+            post("2", None),
+            other,
+            post("3", None),
+        ]);
         assert_eq!(out.len(), 3);
-        assert_eq!(out[0].images.iter().map(|m| m.url.as_ref()).collect::<Vec<_>>(), ["1", "2", "3"]);
+        assert_eq!(
+            out[0]
+                .images
+                .iter()
+                .map(|m| m.url.as_ref())
+                .collect::<Vec<_>>(),
+            ["1", "2", "3"]
+        );
         assert_eq!(out[1].title.as_deref(), Some("no url"));
-        assert!(out[2].images.is_empty(), "a lone embed keeps its single image");
+        assert!(
+            out[2].images.is_empty(),
+            "a lone embed keeps its single image"
+        );
     }
 }
 

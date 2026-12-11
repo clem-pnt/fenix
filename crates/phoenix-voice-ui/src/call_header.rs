@@ -1,11 +1,16 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use phoenix_host::AppHost;
 use phoenix_i18n::t;
 use phoenix_model::{Id, User};
 use phoenix_theme::{generated::idx, tok, z};
 use phoenix_ui_kit::avatar::avatar;
 use phoenix_ui_kit::tooltip::{Side, Tipped as _};
-use phoenix_voice_session::call::{StreamQuality, stream_meta, stream_quality, stream_view_low_fps};
+use phoenix_voice_session::call::{
+    StreamQuality, stream_meta, stream_quality, stream_view_low_fps,
+};
 
 use crate::call::{lobby_bg_rgb, solo_veil_alpha, visible_viewers};
 use crate::call_controls::named;
@@ -48,7 +53,11 @@ pub fn header_stream_title<H: AppHost>(app: &H, owner: Id) -> impl IntoElement {
                 .bg(c(idx::PRIMARY_700))
                 .child(div().size_full().rounded_full().bg(gpui::rgba(HEADER_DOT))),
         )
-        .child(div().flex_none().child(avatar(app.user(owner), 24. * phoenix_theme::zoom())))
+        .child(
+            div()
+                .flex_none()
+                .child(avatar(app.user(owner), 24. * phoenix_theme::zoom())),
+        )
         .child(
             div()
                 .min_w_0()
@@ -63,20 +72,39 @@ pub fn header_stream_title<H: AppHost>(app: &H, owner: Id) -> impl IntoElement {
 }
 
 pub fn header_viewers<H: AppHost>(app: &H, key: &str) -> Option<AnyElement> {
-    let users: Vec<&User> = stream_meta(key)?.viewers.iter().filter_map(|v| app.user(Id(*v))).collect();
+    let users: Vec<&User> = stream_meta(key)?
+        .viewers
+        .iter()
+        .filter_map(|v| app.user(Id(*v)))
+        .collect();
     if users.is_empty() {
         return None;
     }
     let (shown, overflow) = visible_viewers(users.len());
-    let names: Vec<String> = users.iter().map(|u| voice_user_name(app, u.id).to_string()).collect();
+    let names: Vec<String> = users
+        .iter()
+        .map(|u| voice_user_name(app, u.id).to_string())
+        .collect();
     Some(
         div()
             .flex()
             .flex_none()
             .items_center()
             .relative()
-            .tip_side(format!("{}\n{}", t!("call.stream_viewers", n = users.len()), names.join("\n")), Side::Bottom)
-            .children(users.iter().take(shown).map(|u| div().flex_none().ml(z(-2.)).child(avatar(Some(*u), 24. * phoenix_theme::zoom()))))
+            .tip_side(
+                format!(
+                    "{}\n{}",
+                    t!("call.stream_viewers", n = users.len()),
+                    names.join("\n")
+                ),
+                Side::Bottom,
+            )
+            .children(users.iter().take(shown).map(|u| {
+                div()
+                    .flex_none()
+                    .ml(z(-2.))
+                    .child(avatar(Some(*u), 24. * phoenix_theme::zoom()))
+            }))
             .children(overflow.map(|n| {
                 div()
                     .flex_none()
@@ -108,8 +136,20 @@ pub fn header_warning(owner: Id, me: Id) -> Option<AnyElement> {
     if owner == me || !stream_view_low_fps(owner.0) {
         return None;
     }
-    let text = format!("{} {}", t!("call.warn_view_quality"), t!("call.warn_code", n = STREAM_VIEW_LOW_FPS_CODE));
-    Some(div().relative().flex_none().size(z(20.)).tip_side(text, Side::Bottom).child(named("warning", 20., c(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element())
+    let text = format!(
+        "{} {}",
+        t!("call.warn_view_quality"),
+        t!("call.warn_code", n = STREAM_VIEW_LOW_FPS_CODE)
+    );
+    Some(
+        div()
+            .relative()
+            .flex_none()
+            .size(z(20.))
+            .tip_side(text, Side::Bottom)
+            .child(named("warning", 20., c(idx::INTERACTIVE_TEXT_DEFAULT)))
+            .into_any_element(),
+    )
 }
 
 pub fn premium_quality(q: StreamQuality) -> bool {
@@ -127,8 +167,26 @@ pub fn quality_label(q: StreamQuality) -> (SharedString, SharedString) {
 pub fn live_indicator(owner: Id, me: Id) -> AnyElement {
     let quality = stream_quality(owner.0, me.0);
     let reduced = owner != me && stream_view_low_fps(owner.0);
-    let pill = |d: gpui::Div| d.h(z(16.)).px(z(6.)).flex().items_center().text_size(z(14.)).line_height(z(15.)).font_weight(FontWeight::SEMIBOLD).text_color(c(idx::WHITE));
-    let live = pill(div()).bg(c(idx::STATUS_DANGER)).map(|d| if quality.is_some() { d.rounded_r(z(16.)) } else { d.rounded(z(16.)) }).child(t!("voice.live").to_uppercase());
+    let pill = |d: gpui::Div| {
+        d.h(z(16.))
+            .px(z(6.))
+            .flex()
+            .items_center()
+            .text_size(z(14.))
+            .line_height(z(15.))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(c(idx::WHITE))
+    };
+    let live = pill(div())
+        .bg(c(idx::STATUS_DANGER))
+        .map(|d| {
+            if quality.is_some() {
+                d.rounded_r(z(16.))
+            } else {
+                d.rounded(z(16.))
+            }
+        })
+        .child(t!("voice.live").to_uppercase());
     div()
         .flex()
         .flex_none()
@@ -144,14 +202,20 @@ pub fn live_indicator(owner: Id, me: Id) -> AnyElement {
             } else {
                 t!("call.quality")
             };
-            let fg = c(if reduced { idx::PRIMARY_300 } else { idx::WHITE });
+            let fg = c(if reduced {
+                idx::PRIMARY_300
+            } else {
+                idx::WHITE
+            });
             pill(div())
                 .relative()
                 .bg(c(idx::PRIMARY_500))
                 .rounded_l(z(16.))
                 .text_color(fg)
                 .tip_side(tip, Side::Bottom)
-                .when(premium, |d| d.child(div().flex_none().mr(z(4.)).child(named("nitro", 14., fg))))
+                .when(premium, |d| {
+                    d.child(div().flex_none().mr(z(4.)).child(named("nitro", 14., fg)))
+                })
                 .child(div().mr(z(4.)).child(res))
                 .child(fps)
         }))
@@ -184,8 +248,15 @@ pub fn lobby_subtitle(names: &[String]) -> SharedString {
         [] => t!("call.lobby_empty"),
         [a] => t!("call.lobby_one", a = a.as_str()),
         [a, b] => t!("call.lobby_two", a = a.as_str(), b = b.as_str()),
-        [a, b, rest @ ..] if rest.len() == 1 => t!("call.lobby_many_one", a = a.as_str(), b = b.as_str(), n = 1),
-        [a, b, rest @ ..] => t!("call.lobby_many", a = a.as_str(), b = b.as_str(), n = rest.len()),
+        [a, b, rest @ ..] if rest.len() == 1 => {
+            t!("call.lobby_many_one", a = a.as_str(), b = b.as_str(), n = 1)
+        }
+        [a, b, rest @ ..] => t!(
+            "call.lobby_many",
+            a = a.as_str(),
+            b = b.as_str(),
+            n = rest.len()
+        ),
     }
 }
 
@@ -228,7 +299,12 @@ fn solo_veil(rgb: u32) -> std::sync::Arc<gpui::RenderImage> {
     arc
 }
 
-pub fn solo_tile<H: AppHost>(w: f32, h: f32, on_activity: fn(&mut H, &mut Context<H>), cx: &mut Context<H>) -> AnyElement {
+pub fn solo_tile<H: AppHost>(
+    w: f32,
+    h: f32,
+    on_activity: fn(&mut H, &mut Context<H>),
+    cx: &mut Context<H>,
+) -> AnyElement {
     let lower = c(idx::BACKGROUND_BASE_LOWER);
     div()
         .relative()
@@ -238,18 +314,26 @@ pub fn solo_tile<H: AppHost>(w: f32, h: f32, on_activity: fn(&mut H, &mut Contex
         .rounded(z(8.))
         .overflow_hidden()
         .bg(lower)
-        .child(div().absolute().inset_0().rounded(z(8.)).bg(gpui::linear_gradient(
-            270.,
-            gpui::linear_color_stop(c(idx::BACKGROUND_TILE_GRADIENT_PINK_END), 0.),
-            gpui::linear_color_stop(c(idx::BACKGROUND_TILE_GRADIENT_PINK_START), 0.8),
-        )))
         .child(
-            gpui::img(gpui::ImageSource::Render(solo_veil(phoenix_theme::resolve(tok(idx::BACKGROUND_BASE_LOWER)) >> 8)))
+            div()
                 .absolute()
                 .inset_0()
-                .size_full()
                 .rounded(z(8.))
-                .object_fit(gpui::ObjectFit::Fill),
+                .bg(gpui::linear_gradient(
+                    270.,
+                    gpui::linear_color_stop(c(idx::BACKGROUND_TILE_GRADIENT_PINK_END), 0.),
+                    gpui::linear_color_stop(c(idx::BACKGROUND_TILE_GRADIENT_PINK_START), 0.8),
+                )),
+        )
+        .child(
+            gpui::img(gpui::ImageSource::Render(solo_veil(
+                phoenix_theme::resolve(tok(idx::BACKGROUND_BASE_LOWER)) >> 8,
+            )))
+            .absolute()
+            .inset_0()
+            .size_full()
+            .rounded(z(8.))
+            .object_fit(gpui::ObjectFit::Fill),
         )
         .child(
             div()
@@ -260,13 +344,24 @@ pub fn solo_tile<H: AppHost>(w: f32, h: f32, on_activity: fn(&mut H, &mut Contex
                 .flex_col()
                 .items_center()
                 .justify_center()
-                .child(gpui::img(SOLO_ART).w(z(400f32.min((w - 32.).max(0.)))).h(z(210f32.min((h - 32. - 40. - 24.).max(0.)))).mb(z(24.)))
+                .child(
+                    gpui::img(SOLO_ART)
+                        .w(z(400f32.min((w - 32.).max(0.))))
+                        .h(z(210f32.min((h - 32. - 40. - 24.).max(0.))))
+                        .mb(z(24.)),
+                )
                 .child(
                     div()
                         .flex()
                         .gap(z(8.))
-                        .child(solo_button("call-solo-invite", "invite", t!("call.invite_voice")).on_click(cx.listener(|a, _, _, cx| a.invite_to_voice(cx))))
-                        .child(solo_button("call-solo-activity", "apps", t!("call.choose_activity")).on_click(cx.listener(move |a, _, _, cx| on_activity(a, cx)))),
+                        .child(
+                            solo_button("call-solo-invite", "invite", t!("call.invite_voice"))
+                                .on_click(cx.listener(|a, _, _, cx| a.invite_to_voice(cx))),
+                        )
+                        .child(
+                            solo_button("call-solo-activity", "apps", t!("call.choose_activity"))
+                                .on_click(cx.listener(move |a, _, _, cx| on_activity(a, cx))),
+                        ),
                 ),
         )
         .into_any_element()
@@ -278,10 +373,22 @@ mod tests {
 
     #[test]
     fn stream_header_quality_follows_the_client() {
-        assert!(!premium_quality(StreamQuality { height: Some(720), fps: 30 }));
-        assert!(premium_quality(StreamQuality { height: Some(1080), fps: 30 }));
-        assert!(premium_quality(StreamQuality { height: Some(720), fps: 60 }));
-        assert!(premium_quality(StreamQuality { height: None, fps: 15 }));
+        assert!(!premium_quality(StreamQuality {
+            height: Some(720),
+            fps: 30
+        }));
+        assert!(premium_quality(StreamQuality {
+            height: Some(1080),
+            fps: 30
+        }));
+        assert!(premium_quality(StreamQuality {
+            height: Some(720),
+            fps: 60
+        }));
+        assert!(premium_quality(StreamQuality {
+            height: None,
+            fps: 15
+        }));
     }
 
     #[test]

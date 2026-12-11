@@ -45,7 +45,13 @@ mod tests {
 
     #[test]
     fn newest_wins() {
-        let r = |ts| Recent { author: Id(1), name: "a".into(), avatar: ImageRef::Default(0), content: format!("{ts}").into(), ts };
+        let r = |ts| Recent {
+            author: Id(1),
+            name: "a".into(),
+            avatar: ImageRef::Default(0),
+            content: format!("{ts}").into(),
+            ts,
+        };
         set(Id(99), r(10));
         set(Id(99), r(5));
         assert_eq!(get(Id(99)).unwrap().ts, 10);

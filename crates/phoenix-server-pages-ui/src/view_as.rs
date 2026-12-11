@@ -1,6 +1,9 @@
 use std::cell::RefCell;
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, deferred, div, prelude::*, svg};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, deferred,
+    div, prelude::*, svg,
+};
 
 use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
@@ -90,7 +93,12 @@ pub fn notice<H: ViewAsHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement>
     let back = button("viewas-back")
         .ml(z(0.))
         .on_click(cx.listener(|a, _, _, cx| stop(a, true, cx)))
-        .child(svg().path(phoenix_theme::icons::path("arrow-left")).size(z(16.)).text_color(white))
+        .child(
+            svg()
+                .path(phoenix_theme::icons::path("arrow-left"))
+                .size(z(16.))
+                .text_color(white),
+        )
         .child(phoenix_i18n::t!("viewas.back"));
     let select = button("viewas-select")
         .on_click(cx.listener(|_, _, _, cx| {
@@ -102,8 +110,16 @@ pub fn notice<H: ViewAsHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement>
             cx.notify();
         }))
         .child(phoenix_i18n::t!("viewas.select"))
-        .child(svg().path(phoenix_theme::icons::path("chevron")).size(z(16.)).text_color(white));
-    let disable = button("viewas-disable").ml(z(20.)).on_click(cx.listener(|a, _, _, cx| stop(a, false, cx))).child(phoenix_i18n::t!("viewas.disable"));
+        .child(
+            svg()
+                .path(phoenix_theme::icons::path("chevron"))
+                .size(z(16.))
+                .text_color(white),
+        );
+    let disable = button("viewas-disable")
+        .ml(z(20.))
+        .on_click(cx.listener(|a, _, _, cx| stop(a, false, cx)))
+        .child(phoenix_i18n::t!("viewas.disable"));
     let picker = v.picker.then(|| picker(app, &v, cx));
     Some(
         div()
@@ -136,7 +152,12 @@ pub fn notice<H: ViewAsHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement>
 }
 
 fn picker<H: ViewAsHost>(app: &H, v: &ViewAs, cx: &mut Context<H>) -> AnyElement {
-    let mut roles: Vec<Role> = app.view_as_roles(v.guild).iter().filter(|r| r.id != v.guild && !r.managed).cloned().collect();
+    let mut roles: Vec<Role> = app
+        .view_as_roles(v.guild)
+        .iter()
+        .filter(|r| r.id != v.guild && !r.managed)
+        .cloned()
+        .collect();
     roles.sort_by_key(|r| std::cmp::Reverse(r.position));
     let mut list = div().flex().flex_col();
     for (n, r) in roles.into_iter().enumerate() {
@@ -162,8 +183,23 @@ fn picker<H: ViewAsHost>(app: &H, v: &ViewAs, cx: &mut Context<H>) -> AnyElement
                     a.rebuild_sidebar();
                     cx.notify();
                 }))
-                .child(div().size(z(12.)).flex_none().rounded_full().bg(r.color.map(c).unwrap_or_else(|| c(tok(idx::TEXT_MUTED)))))
-                .child(div().flex_1().min_w_0().truncate().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(r.name.clone()))
+                .child(
+                    div()
+                        .size(z(12.))
+                        .flex_none()
+                        .rounded_full()
+                        .bg(r.color.map(c).unwrap_or_else(|| c(tok(idx::TEXT_MUTED)))),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .text_color(c(tok(idx::TEXT_DEFAULT)))
+                        .child(r.name.clone()),
+                )
                 .child(crate::community_page::checkbox(on)),
         );
     }
@@ -199,7 +235,11 @@ mod tests {
         toggle_role(&mut r, Id(2));
         toggle_role(&mut r, Id(1));
         assert_eq!(r, vec![Id(2)]);
-        set(Some(ViewAs { guild: Id(9), roles: r, picker: false }));
+        set(Some(ViewAs {
+            guild: Id(9),
+            roles: r,
+            picker: false,
+        }));
         assert_eq!(roles_for(Id(9)), Some(vec![Id(2)]));
         assert_eq!(roles_for(Id(8)), None);
         set(None);

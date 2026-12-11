@@ -226,7 +226,9 @@ pub struct PresenceUser {
 
 impl PresenceUser {
     pub fn merge_into(&self, u: &mut crate::models::User) -> bool {
-        let Some(name) = &self.username else { return false };
+        let Some(name) = &self.username else {
+            return false;
+        };
         u.username = name.clone();
         u.global_name = self.global_name.clone();
         u.avatar = self.avatar.clone();
@@ -253,7 +255,11 @@ pub struct PresenceUpdate {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MemberListItem {
-    Group { id: String, #[serde(default)] count: u32 },
+    Group {
+        id: String,
+        #[serde(default)]
+        count: u32,
+    },
     Member(Box<MemberListMember>),
 }
 
@@ -271,19 +277,37 @@ impl<'de> Deserialize<'de> for MemberListMember {
             presence: Option<Value>,
         }
         let raw = Box::<serde_json::value::RawValue>::deserialize(d)?;
-        let member = serde_json::from_str(raw.get()).map_err(<D::Error as serde::de::Error>::custom)?;
-        let p: PresenceOnly = serde_json::from_str(raw.get()).map_err(<D::Error as serde::de::Error>::custom)?;
-        Ok(Self { member, presence: p.presence })
+        let member =
+            serde_json::from_str(raw.get()).map_err(<D::Error as serde::de::Error>::custom)?;
+        let p: PresenceOnly =
+            serde_json::from_str(raw.get()).map_err(<D::Error as serde::de::Error>::custom)?;
+        Ok(Self {
+            member,
+            presence: p.presence,
+        })
     }
 }
 
 #[derive(Debug, Clone)]
 pub enum MemberListOp {
-    Sync { range: [u32; 2], items: Vec<MemberListItem> },
-    Insert { index: u32, item: MemberListItem },
-    Update { index: u32, item: MemberListItem },
-    Delete { index: u32 },
-    Invalidate { range: [u32; 2] },
+    Sync {
+        range: [u32; 2],
+        items: Vec<MemberListItem>,
+    },
+    Insert {
+        index: u32,
+        item: MemberListItem,
+    },
+    Update {
+        index: u32,
+        item: MemberListItem,
+    },
+    Delete {
+        index: u32,
+    },
+    Invalidate {
+        range: [u32; 2],
+    },
 }
 
 impl<'de> Deserialize<'de> for MemberListOp {
@@ -310,12 +334,31 @@ impl<'de> Deserialize<'de> for MemberListOp {
             item: Option<MemberListItem>,
         }
         let f = Fields::deserialize(d)?;
-        let range = || f.range.ok_or_else(|| <D::Error as serde::de::Error>::missing_field("range"));
-        let index = || f.index.ok_or_else(|| <D::Error as serde::de::Error>::missing_field("index"));
+        let range = || {
+            f.range
+                .ok_or_else(|| <D::Error as serde::de::Error>::missing_field("range"))
+        };
+        let index = || {
+            f.index
+                .ok_or_else(|| <D::Error as serde::de::Error>::missing_field("index"))
+        };
         Ok(match f.op {
-            Kind::Sync => MemberListOp::Sync { range: range()?, items: f.items.unwrap_or_default() },
-            Kind::Insert => MemberListOp::Insert { index: index()?, item: f.item.ok_or_else(|| <D::Error as serde::de::Error>::missing_field("item"))? },
-            Kind::Update => MemberListOp::Update { index: index()?, item: f.item.ok_or_else(|| <D::Error as serde::de::Error>::missing_field("item"))? },
+            Kind::Sync => MemberListOp::Sync {
+                range: range()?,
+                items: f.items.unwrap_or_default(),
+            },
+            Kind::Insert => MemberListOp::Insert {
+                index: index()?,
+                item: f
+                    .item
+                    .ok_or_else(|| <D::Error as serde::de::Error>::missing_field("item"))?,
+            },
+            Kind::Update => MemberListOp::Update {
+                index: index()?,
+                item: f
+                    .item
+                    .ok_or_else(|| <D::Error as serde::de::Error>::missing_field("item"))?,
+            },
             Kind::Delete => MemberListOp::Delete { index: index()? },
             Kind::Invalidate => MemberListOp::Invalidate { range: range()? },
         })
@@ -453,12 +496,26 @@ pub struct StateUpdate {
 
 #[derive(Debug, Clone)]
 pub enum GatewayEvent {
-    Connected { heartbeat_interval: Duration },
-    HeartbeatAck { latency: Duration },
-    Disconnected { code: Option<u16>, reason: String },
-    Reconnecting { attempt: u32, delay: Duration, resume: bool },
+    Connected {
+        heartbeat_interval: Duration,
+    },
+    HeartbeatAck {
+        latency: Duration,
+    },
+    Disconnected {
+        code: Option<u16>,
+        reason: String,
+    },
+    Reconnecting {
+        attempt: u32,
+        delay: Duration,
+        resume: bool,
+    },
     SessionReset,
-    Fatal { code: u16, reason: String },
+    Fatal {
+        code: u16,
+        reason: String,
+    },
 
     Ready(Box<Ready>),
     ReadySupplemental(Box<ReadySupplemental>),
@@ -512,10 +569,15 @@ pub enum GatewayEvent {
     StreamServerUpdate(Box<StreamServerUpdate>),
     StreamDelete(Box<StreamDelete>),
     PassiveUpdate(Box<PassiveUpdateV2>),
-    ChannelUnreads { guild_id: GuildId, channels: Vec<PassiveChannel> },
+    ChannelUnreads {
+        guild_id: GuildId,
+        channels: Vec<PassiveChannel>,
+    },
     VoiceStateUpdateBatch(Box<VoiceStateBatch>),
     PresencesReplace(Vec<PresenceUpdate>),
-    PresencesReset { keep: Vec<UserId> },
+    PresencesReset {
+        keep: Vec<UserId>,
+    },
     DeletedEntityIds(Box<DeletedEntityIds>),
     StateUpdate(Box<StateUpdate>),
     LastMessages(Box<LastMessages>),
@@ -523,18 +585,27 @@ pub enum GatewayEvent {
     ForumUnreads(Box<ForumUnreads>),
     PollVoteAddMany(Box<PollVoteAddMany>),
 
-    Unknown { name: String, data: Value },
+    Unknown {
+        name: String,
+        data: Value,
+    },
 }
 
 pub fn expand(ev: GatewayEvent) -> Vec<GatewayEvent> {
     let p = match ev {
         GatewayEvent::PassiveUpdate(p) => p,
         GatewayEvent::VoiceStateUpdateBatch(b) => {
-            return b.voice_states.into_iter().map(|v| GatewayEvent::VoiceStateUpdate(Box::new(v))).collect();
+            return b
+                .voice_states
+                .into_iter()
+                .map(|v| GatewayEvent::VoiceStateUpdate(Box::new(v)))
+                .collect();
         }
         GatewayEvent::PresencesReplace(list) => {
             let mut out = Vec::with_capacity(list.len() + 1);
-            out.push(GatewayEvent::PresencesReset { keep: list.iter().map(|p| p.user.id).collect() });
+            out.push(GatewayEvent::PresencesReset {
+                keep: list.iter().map(|p| p.user.id).collect(),
+            });
             out.extend(list.into_iter().map(|mut p| {
                 p.guild_id = None;
                 GatewayEvent::PresenceUpdate(Box::new(p))
@@ -543,21 +614,36 @@ pub fn expand(ev: GatewayEvent) -> Vec<GatewayEvent> {
         }
         ev => return vec![ev],
     };
-    let PassiveUpdateV2 { guild_id, updated_members, updated_channels, updated_voice_states, removed_voice_states } = *p;
-    let mut out = Vec::with_capacity(updated_members.len() + updated_voice_states.len() + removed_voice_states.len() + 1);
+    let PassiveUpdateV2 {
+        guild_id,
+        updated_members,
+        updated_channels,
+        updated_voice_states,
+        removed_voice_states,
+    } = *p;
+    let mut out = Vec::with_capacity(
+        updated_members.len() + updated_voice_states.len() + removed_voice_states.len() + 1,
+    );
     for mut m in updated_members {
         m.guild_id = Some(guild_id);
         out.push(GatewayEvent::GuildMemberUpdate(Box::new(m)));
     }
     if !updated_channels.is_empty() {
-        out.push(GatewayEvent::ChannelUnreads { guild_id, channels: updated_channels });
+        out.push(GatewayEvent::ChannelUnreads {
+            guild_id,
+            channels: updated_channels,
+        });
     }
     for mut v in updated_voice_states {
         v.guild_id = Some(guild_id);
         out.push(GatewayEvent::VoiceStateUpdate(Box::new(v)));
     }
     for user_id in removed_voice_states {
-        out.push(GatewayEvent::VoiceStateUpdate(Box::new(VoiceState { guild_id: Some(guild_id), user_id, ..Default::default() })));
+        out.push(GatewayEvent::VoiceStateUpdate(Box::new(VoiceState {
+            guild_id: Some(guild_id),
+            user_id,
+            ..Default::default()
+        })));
     }
     out
 }
@@ -638,7 +724,10 @@ pub fn parse_dispatch(name: &str, raw: &str) -> GatewayEvent {
         Ok(ev) => ev,
         Err(e) => {
             tracing::warn!(event = name, error = %e, "failed to parse dispatch; passing through raw");
-            GatewayEvent::Unknown { name: name.to_owned(), data: serde_json::from_str(raw).unwrap_or(Value::Null) }
+            GatewayEvent::Unknown {
+                name: name.to_owned(),
+                data: serde_json::from_str(raw).unwrap_or(Value::Null),
+            }
         }
     }
 }
@@ -781,7 +870,12 @@ pub struct GuildSubscription {
 
 impl GuildSubscription {
     pub fn focused(channel: Option<ChannelId>) -> Self {
-        let mut s = Self { typing: Some(true), threads: Some(true), activities: Some(true), ..Default::default() };
+        let mut s = Self {
+            typing: Some(true),
+            threads: Some(true),
+            activities: Some(true),
+            ..Default::default()
+        };
         if let Some(c) = channel {
             s.channels = Some([(c, vec![[0, 99]])].into_iter().collect());
         }
@@ -808,7 +902,11 @@ mod voice_effect_tests {
     #[test]
     fn parses_soundboard_effect() {
         let raw = r#"{"user_id":"7","sound_volume":0.5,"sound_id":"42","source_guild_id":"9","guild_id":"9","emoji":{"name":"🦆","id":null},"channel_id":"5","animation_type":null,"animation_id":null}"#;
-        let GatewayEvent::VoiceChannelEffectSend(e) = parse_dispatch("VOICE_CHANNEL_EFFECT_SEND", raw) else { panic!("not parsed") };
+        let GatewayEvent::VoiceChannelEffectSend(e) =
+            parse_dispatch("VOICE_CHANNEL_EFFECT_SEND", raw)
+        else {
+            panic!("not parsed")
+        };
         assert_eq!(e.sound_id, Some(Snowflake(42)));
         assert_eq!(e.sound_volume, Some(0.5));
         assert_eq!(e.emoji.and_then(|e| e.name).as_deref(), Some("🦆"));
@@ -823,25 +921,56 @@ mod passive_tests {
     #[test]
     fn passive_update_v2_expands_like_the_client_dispatcher() {
         let raw = r#"{"guild_id":"9","updated_members":[{"user":{"id":"7","username":"a"},"roles":["3"]}],"updated_channels":[{"id":"5","last_message_id":"50","last_pin_timestamp":null}],"updated_voice_states":[{"user_id":"7","channel_id":"6","session_id":"x","self_stream":true}],"removed_voice_states":["8"]}"#;
-        let GatewayEvent::PassiveUpdate(p) = parse_dispatch("PASSIVE_UPDATE_V2", raw) else { panic!("not parsed") };
-        assert_eq!(p.updated_channels, vec![PassiveChannel { id: Snowflake(5), last_message_id: Some(Snowflake(50)), last_pin_timestamp: None }]);
+        let GatewayEvent::PassiveUpdate(p) = parse_dispatch("PASSIVE_UPDATE_V2", raw) else {
+            panic!("not parsed")
+        };
+        assert_eq!(
+            p.updated_channels,
+            vec![PassiveChannel {
+                id: Snowflake(5),
+                last_message_id: Some(Snowflake(50)),
+                last_pin_timestamp: None
+            }]
+        );
         let evs = expand(GatewayEvent::PassiveUpdate(p));
         assert_eq!(evs.len(), 4);
-        let GatewayEvent::GuildMemberUpdate(m) = &evs[0] else { panic!("member first") };
-        assert_eq!((m.guild_id, m.user_id()), (Some(Snowflake(9)), Some(Snowflake(7))));
-        let GatewayEvent::ChannelUnreads { guild_id, channels } = &evs[1] else { panic!("channels second") };
+        let GatewayEvent::GuildMemberUpdate(m) = &evs[0] else {
+            panic!("member first")
+        };
+        assert_eq!(
+            (m.guild_id, m.user_id()),
+            (Some(Snowflake(9)), Some(Snowflake(7)))
+        );
+        let GatewayEvent::ChannelUnreads { guild_id, channels } = &evs[1] else {
+            panic!("channels second")
+        };
         assert_eq!((*guild_id, channels.len()), (Snowflake(9), 1));
-        let GatewayEvent::VoiceStateUpdate(v) = &evs[2] else { panic!("voice third") };
-        assert_eq!((v.guild_id, v.channel_id, v.self_stream), (Some(Snowflake(9)), Some(Snowflake(6)), Some(true)));
-        let GatewayEvent::VoiceStateUpdate(gone) = &evs[3] else { panic!("removal last") };
-        assert_eq!((gone.guild_id, gone.user_id, gone.channel_id), (Some(Snowflake(9)), Snowflake(8), None));
+        let GatewayEvent::VoiceStateUpdate(v) = &evs[2] else {
+            panic!("voice third")
+        };
+        assert_eq!(
+            (v.guild_id, v.channel_id, v.self_stream),
+            (Some(Snowflake(9)), Some(Snowflake(6)), Some(true))
+        );
+        let GatewayEvent::VoiceStateUpdate(gone) = &evs[3] else {
+            panic!("removal last")
+        };
+        assert_eq!(
+            (gone.guild_id, gone.user_id, gone.channel_id),
+            (Some(Snowflake(9)), Snowflake(8), None)
+        );
     }
 
     #[test]
     fn stream_update_carries_viewers_and_pause() {
         let raw = r#"{"stream_key":"guild:1:2:3","viewer_ids":["4","5"],"paused":true,"region":"rotterdam"}"#;
-        let GatewayEvent::StreamUpdate(u) = parse_dispatch("STREAM_UPDATE", raw) else { panic!("not parsed") };
-        assert_eq!((u.stream_key.as_str(), u.viewer_ids.len(), u.paused), ("guild:1:2:3", 2, true));
+        let GatewayEvent::StreamUpdate(u) = parse_dispatch("STREAM_UPDATE", raw) else {
+            panic!("not parsed")
+        };
+        assert_eq!(
+            (u.stream_key.as_str(), u.viewer_ids.len(), u.paused),
+            ("guild:1:2:3", 2, true)
+        );
     }
 
     #[test]
@@ -859,8 +988,13 @@ mod resync_tests {
     #[test]
     fn initial_guild_is_a_guild_create() {
         let raw = r#"{"id":"9","data_mode":"full","properties":{"id":"9","name":"g"},"channels":[{"id":"5","type":0}],"voice_states":[{"user_id":"7","channel_id":"6","session_id":"s"}]}"#;
-        let GatewayEvent::GuildCreate(g) = parse_dispatch("INITIAL_GUILD", raw) else { panic!("not parsed") };
-        assert_eq!((g.id, g.channels.len(), g.voice_states.len()), (Snowflake(9), 1, 1));
+        let GatewayEvent::GuildCreate(g) = parse_dispatch("INITIAL_GUILD", raw) else {
+            panic!("not parsed")
+        };
+        assert_eq!(
+            (g.id, g.channels.len(), g.voice_states.len()),
+            (Snowflake(9), 1, 1)
+        );
     }
 
     #[test]
@@ -868,8 +1002,13 @@ mod resync_tests {
         let raw = r#"{"voice_states":[{"guild_id":"9","user_id":"7","channel_id":"6","session_id":"a"},{"guild_id":"9","user_id":"8","channel_id":null,"session_id":"b"}]}"#;
         let evs = expand(parse_dispatch("VOICE_STATE_UPDATE_BATCH", raw));
         assert_eq!(evs.len(), 2);
-        let GatewayEvent::VoiceStateUpdate(v) = &evs[1] else { panic!("voice") };
-        assert_eq!((v.guild_id, v.user_id, v.channel_id), (Some(Snowflake(9)), Snowflake(8), None));
+        let GatewayEvent::VoiceStateUpdate(v) = &evs[1] else {
+            panic!("voice")
+        };
+        assert_eq!(
+            (v.guild_id, v.user_id, v.channel_id),
+            (Some(Snowflake(9)), Snowflake(8), None)
+        );
     }
 
     #[test]
@@ -877,35 +1016,109 @@ mod resync_tests {
         let raw = r#"[{"user":{"id":"7"},"status":"online","activities":[],"client_status":{"desktop":"online"}},{"user":{"id":"8","username":"b"},"status":"idle","activities":[]}]"#;
         let evs = expand(parse_dispatch("PRESENCES_REPLACE", raw));
         assert_eq!(evs.len(), 3);
-        let GatewayEvent::PresencesReset { keep } = &evs[0] else { panic!("reset first") };
+        let GatewayEvent::PresencesReset { keep } = &evs[0] else {
+            panic!("reset first")
+        };
         assert_eq!(keep, &vec![Snowflake(7), Snowflake(8)]);
-        let GatewayEvent::PresenceUpdate(p) = &evs[2] else { panic!("update") };
-        assert_eq!((p.user.id, p.status.as_str(), p.guild_id), (Snowflake(8), "idle", None));
+        let GatewayEvent::PresenceUpdate(p) = &evs[2] else {
+            panic!("update")
+        };
+        assert_eq!(
+            (p.user.id, p.status.as_str(), p.guild_id),
+            (Snowflake(8), "idle", None)
+        );
     }
 
     #[test]
     fn session_sync_dispatches_parse() {
-        let GatewayEvent::StateUpdate(s) = parse_dispatch("STATE_UPDATE", r#"{"apex_experiments":{"a":1}}"#) else { panic!("state") };
+        let GatewayEvent::StateUpdate(s) =
+            parse_dispatch("STATE_UPDATE", r#"{"apex_experiments":{"a":1}}"#)
+        else {
+            panic!("state")
+        };
         assert!(s.apex_experiments.is_some());
-        let GatewayEvent::LastMessages(l) = parse_dispatch("LAST_MESSAGES", r#"{"guild_id":"9","messages":[{"id":"50","channel_id":"5"}]}"#) else { panic!("last") };
+        let GatewayEvent::LastMessages(l) = parse_dispatch(
+            "LAST_MESSAGES",
+            r#"{"guild_id":"9","messages":[{"id":"50","channel_id":"5"}]}"#,
+        ) else {
+            panic!("last")
+        };
         assert_eq!((l.guild_id, l.messages.len()), (Snowflake(9), 1));
-        let GatewayEvent::ChannelMemberCountUpdate(c) = parse_dispatch("CHANNEL_MEMBER_COUNT_UPDATE", r#"{"guild_id":"9","channel_id":"5","presence_count":3,"member_count":12}"#) else { panic!("count") };
+        let GatewayEvent::ChannelMemberCountUpdate(c) = parse_dispatch(
+            "CHANNEL_MEMBER_COUNT_UPDATE",
+            r#"{"guild_id":"9","channel_id":"5","presence_count":3,"member_count":12}"#,
+        ) else {
+            panic!("count")
+        };
         assert_eq!((c.presence_count, c.member_count), (Some(3), Some(12)));
-        let GatewayEvent::ForumUnreads(f) = parse_dispatch("FORUM_UNREADS", r#"{"guild_id":"9","channel_id":"5","threads":[{"thread_id":"11","missing":false,"count":4},{"thread_id":"12","missing":true}]}"#) else { panic!("forum") };
-        assert_eq!(f.threads, vec![ForumUnreadThread { thread_id: Snowflake(11), missing: false, count: Some(4) }, ForumUnreadThread { thread_id: Snowflake(12), missing: true, count: None }]);
+        let GatewayEvent::ForumUnreads(f) = parse_dispatch(
+            "FORUM_UNREADS",
+            r#"{"guild_id":"9","channel_id":"5","threads":[{"thread_id":"11","missing":false,"count":4},{"thread_id":"12","missing":true}]}"#,
+        ) else {
+            panic!("forum")
+        };
+        assert_eq!(
+            f.threads,
+            vec![
+                ForumUnreadThread {
+                    thread_id: Snowflake(11),
+                    missing: false,
+                    count: Some(4)
+                },
+                ForumUnreadThread {
+                    thread_id: Snowflake(12),
+                    missing: true,
+                    count: None
+                }
+            ]
+        );
     }
 
     #[test]
     fn soundboard_and_poll_live_updates_parse() {
         let raw = r#"{"guild_id":"9","sound_id":"42","name":"quack","volume":0.8,"emoji_id":null,"emoji_name":"🦆","user_id":"7","user":{"id":"7","username":"a"},"available":true}"#;
-        let GatewayEvent::SoundboardSoundUpsert(s) = parse_dispatch("GUILD_SOUNDBOARD_SOUND_CREATE", raw) else { panic!("create") };
-        assert_eq!((s.sound_id, s.guild_id, s.name.as_str()), (Snowflake(42), Some(Snowflake(9)), "quack"));
-        let GatewayEvent::SoundboardSoundDelete(d) = parse_dispatch("GUILD_SOUNDBOARD_SOUND_DELETE", r#"{"guild_id":"9","sound_id":"42"}"#) else { panic!("delete") };
+        let GatewayEvent::SoundboardSoundUpsert(s) =
+            parse_dispatch("GUILD_SOUNDBOARD_SOUND_CREATE", raw)
+        else {
+            panic!("create")
+        };
+        assert_eq!(
+            (s.sound_id, s.guild_id, s.name.as_str()),
+            (Snowflake(42), Some(Snowflake(9)), "quack")
+        );
+        let GatewayEvent::SoundboardSoundDelete(d) = parse_dispatch(
+            "GUILD_SOUNDBOARD_SOUND_DELETE",
+            r#"{"guild_id":"9","sound_id":"42"}"#,
+        ) else {
+            panic!("delete")
+        };
         assert_eq!(d.sound_id, Snowflake(42));
-        let GatewayEvent::SoundboardSounds(all) = parse_dispatch("GUILD_SOUNDBOARD_SOUNDS_UPDATE", r#"{"guild_id":"9","soundboard_sounds":[{"sound_id":"1","name":"a"}]}"#) else { panic!("bulk") };
+        let GatewayEvent::SoundboardSounds(all) = parse_dispatch(
+            "GUILD_SOUNDBOARD_SOUNDS_UPDATE",
+            r#"{"guild_id":"9","soundboard_sounds":[{"sound_id":"1","name":"a"}]}"#,
+        ) else {
+            panic!("bulk")
+        };
         assert_eq!(all.soundboard_sounds.len(), 1);
-        let GatewayEvent::PollVoteAddMany(p) = parse_dispatch("MESSAGE_POLL_VOTE_ADD_MANY", r#"{"channel_id":"5","message_id":"6","guild_id":"9","votes":[{"answer_id":1,"users":["7","8"]},{"answer_id":2,"users":["9"]}]}"#) else { panic!("votes") };
-        assert_eq!(p.votes, vec![PollVoteBatch { answer_id: 1, users: vec![Snowflake(7), Snowflake(8)] }, PollVoteBatch { answer_id: 2, users: vec![Snowflake(9)] }]);
+        let GatewayEvent::PollVoteAddMany(p) = parse_dispatch(
+            "MESSAGE_POLL_VOTE_ADD_MANY",
+            r#"{"channel_id":"5","message_id":"6","guild_id":"9","votes":[{"answer_id":1,"users":["7","8"]},{"answer_id":2,"users":["9"]}]}"#,
+        ) else {
+            panic!("votes")
+        };
+        assert_eq!(
+            p.votes,
+            vec![
+                PollVoteBatch {
+                    answer_id: 1,
+                    users: vec![Snowflake(7), Snowflake(8)]
+                },
+                PollVoteBatch {
+                    answer_id: 2,
+                    users: vec![Snowflake(9)]
+                }
+            ]
+        );
     }
 }
 
@@ -923,22 +1136,60 @@ mod member_list_tests {
 
     fn check(l: &GuildMemberListUpdate) {
         assert_eq!(l.ops.len(), 6);
-        let MemberListOp::Sync { range, items } = &l.ops[0] else { panic!("sync first") };
+        let MemberListOp::Sync { range, items } = &l.ops[0] else {
+            panic!("sync first")
+        };
         assert_eq!(*range, [0, 99]);
-        let MemberListItem::Member(m) = &items[1] else { panic!("member second") };
-        assert_eq!((m.member.user_id(), m.member.nick.as_deref(), m.member.roles.len()), (Some(Snowflake(7)), Some("n"), 1));
-        assert_eq!(m.presence.as_ref().and_then(|p| p.get("status")).and_then(Value::as_str), Some("online"));
-        assert!(matches!(&l.ops[1], MemberListOp::Sync { range: [100, 199], items } if items.is_empty()));
-        let MemberListOp::Update { index: 1, item: MemberListItem::Member(u) } = &l.ops[2] else { panic!("update third") };
+        let MemberListItem::Member(m) = &items[1] else {
+            panic!("member second")
+        };
+        assert_eq!(
+            (
+                m.member.user_id(),
+                m.member.nick.as_deref(),
+                m.member.roles.len()
+            ),
+            (Some(Snowflake(7)), Some("n"), 1)
+        );
+        assert_eq!(
+            m.presence
+                .as_ref()
+                .and_then(|p| p.get("status"))
+                .and_then(Value::as_str),
+            Some("online")
+        );
+        assert!(
+            matches!(&l.ops[1], MemberListOp::Sync { range: [100, 199], items } if items.is_empty())
+        );
+        let MemberListOp::Update {
+            index: 1,
+            item: MemberListItem::Member(u),
+        } = &l.ops[2]
+        else {
+            panic!("update third")
+        };
         assert!(u.presence.is_none() && u.member.roles.is_empty());
-        assert!(matches!(&l.ops[3], MemberListOp::Insert { index: 2, item: MemberListItem::Group { count: 0, .. } }));
+        assert!(matches!(
+            &l.ops[3],
+            MemberListOp::Insert {
+                index: 2,
+                item: MemberListItem::Group { count: 0, .. }
+            }
+        ));
         assert!(matches!(l.ops[4], MemberListOp::Delete { index: 5 }));
-        assert!(matches!(l.ops[5], MemberListOp::Invalidate { range: [100, 199] }));
+        assert!(matches!(
+            l.ops[5],
+            MemberListOp::Invalidate { range: [100, 199] }
+        ));
     }
 
     #[test]
     fn member_list_ops_decode_from_text_and_values() {
-        let GatewayEvent::GuildMemberListUpdate(l) = parse_dispatch("GUILD_MEMBER_LIST_UPDATE", RAW) else { panic!("not parsed") };
+        let GatewayEvent::GuildMemberListUpdate(l) =
+            parse_dispatch("GUILD_MEMBER_LIST_UPDATE", RAW)
+        else {
+            panic!("not parsed")
+        };
         check(&l);
         let v: Value = serde_json::from_str(RAW).unwrap();
         check(&serde_json::from_value::<GuildMemberListUpdate>(v).unwrap());
@@ -946,7 +1197,13 @@ mod member_list_tests {
 
     #[test]
     fn member_list_ops_reject_what_the_tagged_enum_rejected() {
-        for bad in [r#"{"op":"SYNC"}"#, r#"{"op":"UPDATE","index":1}"#, r#"{"op":"DELETE"}"#, r#"{"op":"MOVE","index":1}"#, r#"{"index":1}"#] {
+        for bad in [
+            r#"{"op":"SYNC"}"#,
+            r#"{"op":"UPDATE","index":1}"#,
+            r#"{"op":"DELETE"}"#,
+            r#"{"op":"MOVE","index":1}"#,
+            r#"{"index":1}"#,
+        ] {
             assert!(serde_json::from_str::<MemberListOp>(bad).is_err(), "{bad}");
         }
         assert!(serde_json::from_str::<MemberListMember>(r#"{"roles":"x"}"#).is_err());

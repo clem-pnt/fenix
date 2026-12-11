@@ -6,7 +6,9 @@ pub(super) struct Match {
     pub len: usize,
 }
 
-static TITLES: std::sync::LazyLock<parking_lot::Mutex<std::collections::HashMap<(String, String), String>>> = std::sync::LazyLock::new(Default::default);
+static TITLES: std::sync::LazyLock<
+    parking_lot::Mutex<std::collections::HashMap<(String, String), String>>,
+> = std::sync::LazyLock::new(Default::default);
 
 pub(super) fn remember_title(label: &str, url: &str, title: &str) {
     let mut t = TITLES.lock();
@@ -17,7 +19,10 @@ pub(super) fn remember_title(label: &str, url: &str, title: &str) {
 }
 
 pub fn title_for(label: &str, url: &str) -> Option<String> {
-    TITLES.lock().get(&(label.to_owned(), url.to_owned())).cloned()
+    TITLES
+        .lock()
+        .get(&(label.to_owned(), url.to_owned()))
+        .cloned()
 }
 
 fn within_limits(s: &str) -> bool {
@@ -92,7 +97,14 @@ fn tail(s: &str, p: usize) -> Option<(usize, Option<std::ops::Range<usize>>)> {
     None
 }
 
-fn href(s: &str, start: usize) -> Option<(std::ops::Range<usize>, usize, Option<std::ops::Range<usize>>)> {
+fn href(
+    s: &str,
+    start: usize,
+) -> Option<(
+    std::ops::Range<usize>,
+    usize,
+    Option<std::ops::Range<usize>>,
+)> {
     let q = skip_ws(s, start);
     for lt in [true, false] {
         if lt && !s[q..].starts_with('<') {
@@ -104,7 +116,9 @@ fn href(s: &str, start: usize) -> Option<(std::ops::Range<usize>, usize, Option<
             if let Some((end, title)) = tail(s, u) {
                 return Some((us..u, end, title));
             }
-            let Some(ch) = s[u..].chars().next() else { break };
+            let Some(ch) = s[u..].chars().next() else {
+                break;
+            };
             match ch {
                 '(' => match s[u + 1..].find(')') {
                     Some(e) => u += e + 2,
@@ -153,7 +167,12 @@ pub(super) fn match_at(s: &str) -> Option<Match> {
             return None;
         }
         let (url, len, title) = href(s, end + 2)?;
-        Some(Match { label: 1..end, url, title, len })
+        Some(Match {
+            label: 1..end,
+            url,
+            title,
+            len,
+        })
     })
 }
 
@@ -192,7 +211,11 @@ pub(super) fn validate_url(raw: &str) -> Option<String> {
     let url = unescape(raw);
     let colon = url.find(':')?;
     let scheme = url[..colon].to_ascii_lowercase();
-    if scheme.is_empty() || !scheme.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.')) {
+    if scheme.is_empty()
+        || !scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-' | '.'))
+    {
         return None;
     }
     match scheme.as_str() {
@@ -204,7 +227,10 @@ pub(super) fn validate_url(raw: &str) -> Option<String> {
             let rest = url[colon + 1..].trim_start_matches(['/', '\\']);
             let auth = rest.split(['/', '?', '#', '\\']).next().unwrap_or("");
             let host = auth.rsplit('@').next().unwrap_or("");
-            let host = host.rsplit_once(':').filter(|(_, p)| p.chars().all(|c| c.is_ascii_digit())).map_or(host, |(h, _)| h);
+            let host = host
+                .rsplit_once(':')
+                .filter(|(_, p)| p.chars().all(|c| c.is_ascii_digit()))
+                .map_or(host, |(h, _)| h);
             if host.is_empty() || host.contains(char::is_whitespace) {
                 return None;
             }
@@ -220,16 +246,26 @@ fn contains_url(s: &str) -> bool {
     let mut i = 0;
     while i < lower.len() {
         let rest = &lower[i..];
-        let after = rest.strip_prefix("//").or_else(|| rest.strip_prefix("www."));
+        let after = rest
+            .strip_prefix("//")
+            .or_else(|| rest.strip_prefix("www."));
         if let Some(a) = after {
-            let host: &str = a.split(|c: char| c.is_whitespace() || "/?#\"()[]<>".contains(c)).next().unwrap_or("");
+            let host: &str = a
+                .split(|c: char| c.is_whitespace() || "/?#\"()[]<>".contains(c))
+                .next()
+                .unwrap_or("");
             let host = host.rsplit('@').next().unwrap_or(host);
             let host = host.split(':').next().unwrap_or(host);
             let labels: Vec<&str> = host.split('.').collect();
             let tld_ok = labels.len() >= 2
-                && labels.last().is_some_and(|t| t.chars().count() >= 2 && t.chars().all(|c| c.is_alphabetic()))
+                && labels.last().is_some_and(|t| {
+                    t.chars().count() >= 2 && t.chars().all(|c| c.is_alphabetic())
+                })
                 && labels[..labels.len() - 1].iter().all(|l| !l.is_empty());
-            let ip = labels.len() == 4 && labels.iter().all(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_digit()));
+            let ip = labels.len() == 4
+                && labels
+                    .iter()
+                    .all(|l| !l.is_empty() && l.chars().all(|c| c.is_ascii_digit()));
             if host == "localhost" || tld_ok || ip {
                 return true;
             }
@@ -249,8 +285,19 @@ pub(super) fn label_ok(label: &str, emoji_links: bool) -> bool {
         let rest = &clean[i + p..];
         if let Some(end) = rest.find('>') {
             let inner = &rest[1..end];
-            let id = |pfx: &str| inner.strip_prefix(pfx).is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()));
-            if id("@") || id("@!") || id("@&") || id("#") || inner.starts_with("sound:") || inner.starts_with('/') || inner.starts_with("id:") {
+            let id = |pfx: &str| {
+                inner
+                    .strip_prefix(pfx)
+                    .is_some_and(|d| !d.is_empty() && d.chars().all(|c| c.is_ascii_digit()))
+            };
+            if id("@")
+                || id("@!")
+                || id("@&")
+                || id("#")
+                || inner.starts_with("sound:")
+                || inner.starts_with('/')
+                || inner.starts_with("id:")
+            {
                 return false;
             }
             if !inner.contains(' ') && inner.contains(":/") {
@@ -265,7 +312,11 @@ pub(super) fn label_ok(label: &str, emoji_links: bool) -> bool {
     if clean.contains("http://") || clean.contains("https://") || clean.contains("steam://") {
         return false;
     }
-    if clean.char_indices().any(|(k, c)| c == '[' && match_at(&clean[k..]).is_some_and(|m| validate_url(&clean[k..][m.url.clone()]).is_some())) {
+    if clean.char_indices().any(|(k, c)| {
+        c == '['
+            && match_at(&clean[k..])
+                .is_some_and(|m| validate_url(&clean[k..][m.url.clone()]).is_some())
+    }) {
         return false;
     }
     if !emoji_links && !crate::richtext::emoji_ranges(&clean).is_empty() {
@@ -287,7 +338,14 @@ mod tests {
         let s = "[Test Phoenix] envoyé — [phxsurligne](https://example.com/a) `x`";
         assert_eq!(m(s), None);
         let k = s.find("[phx").unwrap();
-        assert_eq!(m(&s[k..]), Some(("phxsurligne", "https://example.com/a", "[phxsurligne](https://example.com/a)".len())));
+        assert_eq!(
+            m(&s[k..]),
+            Some((
+                "phxsurligne",
+                "https://example.com/a",
+                "[phxsurligne](https://example.com/a)".len()
+            ))
+        );
     }
 
     #[test]
@@ -300,13 +358,28 @@ mod tests {
     #[test]
     fn href_forms() {
         assert_eq!(m("[a](<https://x.y/a b>)"), None);
-        assert_eq!(m("[a](<https://x.y/a>)").map(|r| r.1), Some("https://x.y/a"));
-        assert_eq!(m("[a](https://x.y/w_(b))").map(|r| r.1), Some("https://x.y/w_(b)"));
-        assert_eq!(m("[a](https://x.y \"t\")").map(|r| r.1), Some("https://x.y"));
+        assert_eq!(
+            m("[a](<https://x.y/a>)").map(|r| r.1),
+            Some("https://x.y/a")
+        );
+        assert_eq!(
+            m("[a](https://x.y/w_(b))").map(|r| r.1),
+            Some("https://x.y/w_(b)")
+        );
+        assert_eq!(
+            m("[a](https://x.y \"t\")").map(|r| r.1),
+            Some("https://x.y")
+        );
         let s = "[a](https://x.y \"Le \"vrai\" titre\" )";
-        assert_eq!(match_at(s).and_then(|m| m.title).map(|r| &s[r]), Some("Le \"vrai\" titre"));
+        assert_eq!(
+            match_at(s).and_then(|m| m.title).map(|r| &s[r]),
+            Some("Le \"vrai\" titre")
+        );
         let s = "[a](https://x.y 'un' \"deux\")";
-        assert_eq!(match_at(s).and_then(|m| m.title).map(|r| &s[r]), Some("un' \"deux"));
+        assert_eq!(
+            match_at(s).and_then(|m| m.title).map(|r| &s[r]),
+            Some("un' \"deux")
+        );
         assert_eq!(match_at("[a](https://x.y)").and_then(|m| m.title), None);
         assert_eq!(m("[a]( https://x.y )").map(|r| r.1), Some("https://x.y"));
         assert_eq!(m("[a](https://x.y"), None);
@@ -314,7 +387,10 @@ mod tests {
 
     #[test]
     fn url_rules() {
-        assert_eq!(validate_url("https://example.com/a").as_deref(), Some("https://example.com/a"));
+        assert_eq!(
+            validate_url("https://example.com/a").as_deref(),
+            Some("https://example.com/a")
+        );
         assert!(validate_url("javascript:alert(1)").is_none());
         assert!(validate_url("ftp://x.y").is_none());
         assert!(validate_url("https:x.y").is_none());

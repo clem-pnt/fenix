@@ -1,5 +1,5 @@
-use std::collections::HashMap;
 use serde_json::Value;
+use std::collections::HashMap;
 
 pub const OPT_IN_CHANNELS_ON: u64 = 16384;
 pub const OPT_IN_ENABLED: u64 = 4096;
@@ -91,8 +91,13 @@ pub fn snowflake(v: Option<&Value>) -> Option<u64> {
 }
 
 pub fn end_time(e: &Value) -> Option<i64> {
-    let end = e.get("mute_config").and_then(|m| m.get("end_time")).and_then(Value::as_str)?;
-    chrono::DateTime::parse_from_rfc3339(end).ok().map(|t| t.timestamp_millis())
+    let end = e
+        .get("mute_config")
+        .and_then(|m| m.get("end_time"))
+        .and_then(Value::as_str)?;
+    chrono::DateTime::parse_from_rfc3339(end)
+        .ok()
+        .map(|t| t.timestamp_millis())
 }
 
 pub fn mute_active(muted: bool, until: Option<i64>, now_ms: i64) -> bool {
@@ -118,17 +123,37 @@ pub fn parse_entry(e: &Value, default: Level, now_ms: i64) -> GuildPrefs {
     let (muted, until) = read_mute(e, now_ms);
     let mut g = GuildPrefs {
         explicit_level: level != Level::Inherit,
-        level: if level == Level::Inherit { default } else { level },
+        level: if level == Level::Inherit {
+            default
+        } else {
+            level
+        },
         muted,
         until,
-        window: e.get("mute_config").and_then(|m| m.get("selected_time_window")).and_then(Value::as_i64).unwrap_or(-1),
-        suppress_everyone: e.get("suppress_everyone").and_then(Value::as_bool).unwrap_or(false),
-        suppress_roles: e.get("suppress_roles").and_then(Value::as_bool).unwrap_or(false),
+        window: e
+            .get("mute_config")
+            .and_then(|m| m.get("selected_time_window"))
+            .and_then(Value::as_i64)
+            .unwrap_or(-1),
+        suppress_everyone: e
+            .get("suppress_everyone")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        suppress_roles: e
+            .get("suppress_roles")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         channels: HashMap::new(),
         flags: e.get("flags").and_then(Value::as_u64).unwrap_or(0),
         highlights_off: e.get("notify_highlights").and_then(Value::as_u64) == Some(1),
-        mute_events: e.get("mute_scheduled_events").and_then(Value::as_bool).unwrap_or(false),
-        mobile_push: e.get("mobile_push").and_then(Value::as_bool).unwrap_or(true),
+        mute_events: e
+            .get("mute_scheduled_events")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+        mobile_push: e
+            .get("mobile_push")
+            .and_then(Value::as_bool)
+            .unwrap_or(true),
     };
     let overrides = e.get("channel_overrides");
     let list: Vec<&Value> = match overrides {
@@ -139,7 +164,9 @@ pub fn parse_entry(e: &Value, default: Level, now_ms: i64) -> GuildPrefs {
     for o in list {
         if let Some(id) = snowflake(o.get("channel_id")) {
             let (muted, until) = read_mute(o, now_ms);
-            g.channels.insert(id, ChannelPrefs {
+            g.channels.insert(
+                id,
+                ChannelPrefs {
                     level: Level::from_value(o.get("message_notifications")),
                     muted,
                     until,
@@ -158,8 +185,13 @@ impl NotifyPrefs {
     }
 
     pub fn from_ready_with_defaults(v: Option<&Value>, defaults: HashMap<u64, Level>) -> Self {
-        let mut p = Self { defaults, ..Self::default() };
-        let entries = v.and_then(|v| v.get("entries").or(Some(v))).and_then(Value::as_array);
+        let mut p = Self {
+            defaults,
+            ..Self::default()
+        };
+        let entries = v
+            .and_then(|v| v.get("entries").or(Some(v)))
+            .and_then(Value::as_array);
         for e in entries.into_iter().flatten() {
             p.update(e);
         }
@@ -188,7 +220,10 @@ impl NotifyPrefs {
 
     pub fn guild(&self, guild: Option<u64>) -> GuildPrefs {
         let g = guild.unwrap_or(0);
-        self.guilds.get(&g).cloned().unwrap_or_else(|| GuildPrefs::with_level(self.default_level(g)))
+        self.guilds
+            .get(&g)
+            .cloned()
+            .unwrap_or_else(|| GuildPrefs::with_level(self.default_level(g)))
     }
 
     fn channel_prefs(&self, guild: Option<u64>, channel: u64) -> Option<&ChannelPrefs> {
@@ -196,57 +231,108 @@ impl NotifyPrefs {
     }
 
     pub fn is_messages_favorite(&self, channel: u64) -> bool {
-        self.channel_prefs(None, channel).is_some_and(|c| c.flags & MESSAGES_FAVORITED != 0)
+        self.channel_prefs(None, channel)
+            .is_some_and(|c| c.flags & MESSAGES_FAVORITED != 0)
     }
 
     pub fn is_guild_muted(&self, guild: Option<u64>) -> bool {
-        self.guilds.get(&guild.unwrap_or(0)).is_some_and(|g| mute_active(g.muted, g.until, now_ms()))
+        self.guilds
+            .get(&guild.unwrap_or(0))
+            .is_some_and(|g| mute_active(g.muted, g.until, now_ms()))
     }
 
     pub fn is_channel_muted(&self, guild: Option<u64>, channel: u64) -> bool {
-        self.channel_prefs(guild, channel).is_some_and(|c| mute_active(c.muted, c.until, now_ms()))
+        self.channel_prefs(guild, channel)
+            .is_some_and(|c| mute_active(c.muted, c.until, now_ms()))
     }
 
     pub fn collapsed_categories(&self) -> std::collections::HashSet<u64> {
-        self.guilds.iter().filter(|(g, _)| **g != 0).flat_map(|(_, p)| p.channels.iter().filter(|(_, c)| c.collapsed).map(|(id, _)| *id)).collect()
+        self.guilds
+            .iter()
+            .filter(|(g, _)| **g != 0)
+            .flat_map(|(_, p)| {
+                p.channels
+                    .iter()
+                    .filter(|(_, c)| c.collapsed)
+                    .map(|(id, _)| *id)
+            })
+            .collect()
     }
 
     pub fn is_category_muted(&self, guild: Option<u64>, parent: Option<u64>) -> bool {
         parent.is_some_and(|p| self.is_channel_muted(guild, p))
     }
 
-    pub fn is_guild_or_category_or_channel_muted(&self, guild: Option<u64>, channel: u64, parent: Option<u64>) -> bool {
-        self.is_guild_muted(guild) || self.is_category_muted(guild, parent) || self.is_channel_muted(guild, channel)
+    pub fn is_guild_or_category_or_channel_muted(
+        &self,
+        guild: Option<u64>,
+        channel: u64,
+        parent: Option<u64>,
+    ) -> bool {
+        self.is_guild_muted(guild)
+            || self.is_category_muted(guild, parent)
+            || self.is_channel_muted(guild, channel)
     }
 
     pub fn resolved_level(&self, guild: Option<u64>, channel: u64, parent: Option<u64>) -> Level {
-        let own = |c: u64| self.channel_prefs(guild, c).map(|c| c.level).filter(|l| *l != Level::Inherit);
-        own(channel).or_else(|| parent.and_then(own)).unwrap_or_else(|| self.guild(guild).level)
+        let own = |c: u64| {
+            self.channel_prefs(guild, c)
+                .map(|c| c.level)
+                .filter(|l| *l != Level::Inherit)
+        };
+        own(channel)
+            .or_else(|| parent.and_then(own))
+            .unwrap_or_else(|| self.guild(guild).level)
     }
 
-    pub fn header_bell_slashed(&self, guild: Option<u64>, channel: u64, parent: Option<u64>) -> bool {
-        guild.is_some() && (self.is_channel_muted(guild, channel) || self.resolved_level(guild, channel, parent) != Level::All)
+    pub fn header_bell_slashed(
+        &self,
+        guild: Option<u64>,
+        channel: u64,
+        parent: Option<u64>,
+    ) -> bool {
+        guild.is_some()
+            && (self.is_channel_muted(guild, channel)
+                || self.resolved_level(guild, channel, parent) != Level::All)
     }
 
     pub fn allow_no_messages(&self, guild: Option<u64>, channel: u64, parent: Option<u64>) -> bool {
         self.is_guild_or_category_or_channel_muted(guild, channel, parent)
             || self.resolved_level(guild, channel, parent) == Level::Nothing
-            || (self.is_opt_in_enabled(guild) && !self.is_channel_or_parent_opted_in(guild, channel, parent))
+            || (self.is_opt_in_enabled(guild)
+                && !self.is_channel_or_parent_opted_in(guild, channel, parent))
     }
 
     pub fn is_opt_in_enabled(&self, guild: Option<u64>) -> bool {
-        guild.is_some_and(|g| self.guilds.get(&g).is_some_and(|gp| gp.flags & OPT_IN_CHANNELS_ON != 0))
+        guild.is_some_and(|g| {
+            self.guilds
+                .get(&g)
+                .is_some_and(|gp| gp.flags & OPT_IN_CHANNELS_ON != 0)
+        })
     }
 
     pub fn is_channel_opted_in(&self, guild: Option<u64>, channel: u64) -> bool {
-        self.channel_prefs(guild, channel).is_some_and(|c| c.flags & OPT_IN_ENABLED != 0)
+        self.channel_prefs(guild, channel)
+            .is_some_and(|c| c.flags & OPT_IN_ENABLED != 0)
     }
 
-    pub fn is_channel_or_parent_opted_in(&self, guild: Option<u64>, channel: u64, parent: Option<u64>) -> bool {
-        guild.is_some() && (self.is_channel_opted_in(guild, channel) || parent.is_some_and(|p| self.is_channel_opted_in(guild, p)))
+    pub fn is_channel_or_parent_opted_in(
+        &self,
+        guild: Option<u64>,
+        channel: u64,
+        parent: Option<u64>,
+    ) -> bool {
+        guild.is_some()
+            && (self.is_channel_opted_in(guild, channel)
+                || parent.is_some_and(|p| self.is_channel_opted_in(guild, p)))
     }
 
-    pub fn new_forum_threads_created(&self, guild: Option<u64>, channel: u64, parent: Option<u64>) -> bool {
+    pub fn new_forum_threads_created(
+        &self,
+        guild: Option<u64>,
+        channel: u64,
+        parent: Option<u64>,
+    ) -> bool {
         if let Some(c) = self.channel_prefs(guild, channel) {
             if c.flags & NEW_FORUM_THREADS_ON != 0 {
                 return true;
@@ -261,6 +347,10 @@ impl NotifyPrefs {
 
 impl Level {
     pub fn from_default(v: Option<u8>) -> Self {
-        if v == Some(1) { Self::Mentions } else { Self::All }
+        if v == Some(1) {
+            Self::Mentions
+        } else {
+            Self::All
+        }
     }
 }

@@ -3,7 +3,10 @@ use std::{
     collections::HashMap,
 };
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img,
+    prelude::*,
+};
 
 use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
@@ -75,7 +78,10 @@ pub fn open<H: AppHost>(app: &H, cx: &mut Context<H>) {
     let fut = app.backend().games(placeholder_ids());
     cx.spawn(async move |this, cx| {
         let Ok(games) = fut.await else { return };
-        let covers: HashMap<u64, SharedString> = games.into_iter().filter_map(|g| g.cover.map(|u| (g.id, u))).collect();
+        let covers: HashMap<u64, SharedString> = games
+            .into_iter()
+            .filter_map(|g| g.cover.map(|u| (g.id, u)))
+            .collect();
         COVERS.with_borrow_mut(|c| *c = Some(covers));
         let _ = this.update(cx, |_, cx| cx.notify());
     })
@@ -90,7 +96,13 @@ pub fn is_open() -> Option<Category> {
     OPEN.with(Cell::get)
 }
 
-fn nav_item<H: AppHost>(id: usize, label: SharedString, on: bool, cat: Category, cx: &mut Context<H>) -> AnyElement {
+fn nav_item<H: AppHost>(
+    id: usize,
+    label: SharedString,
+    on: bool,
+    cat: Category,
+    cx: &mut Context<H>,
+) -> AnyElement {
     div()
         .id(("widget-add-nav", id))
         .flex()
@@ -104,9 +116,21 @@ fn nav_item<H: AppHost>(id: usize, label: SharedString, on: bool, cat: Category,
         .rounded(z(8.))
         .text_size(z(16.))
         .line_height(z(24.))
-        .text_color(c(tok(if on { idx::TEXT_STRONG } else { idx::TEXT_SUBTLE })))
-        .when(on, |d| d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))).hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG)))))
-        .when(!on, |d| d.cursor_pointer().hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))).text_color(c(tok(idx::TEXT_STRONG)))))
+        .text_color(c(tok(if on {
+            idx::TEXT_STRONG
+        } else {
+            idx::TEXT_SUBTLE
+        })))
+        .when(on, |d| {
+            d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL)))
+                .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG))))
+        })
+        .when(!on, |d| {
+            d.cursor_pointer().hover(|s| {
+                s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER)))
+                    .text_color(c(tok(idx::TEXT_STRONG)))
+            })
+        })
         .on_click(cx.listener(move |_, _, _, cx| {
             OPEN.with(|o| o.set(Some(cat)));
             cx.notify();
@@ -123,23 +147,61 @@ fn cover(id: u64) -> gpui::Div {
         .aspect_ratio(3. / 4.)
         .opacity(0.2)
         .rounded(z(8.))
-        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.16), offset: gpui::point(z(0.), z(3.)), blur_radius: z(12.), spread_radius: z(0.), inset: false }])
+        .shadow(vec![gpui::BoxShadow {
+            color: gpui::hsla(0., 0., 0., 0.16),
+            offset: gpui::point(z(0.), z(3.)),
+            blur_radius: z(12.),
+            spread_radius: z(0.),
+            inset: false,
+        }])
         .when(url.is_none(), |d| d.bg(c(tok(idx::BACKGROUND_MOD_MUTED))))
-        .children(url.map(|u| img(u).size_full().rounded(z(8.)).object_fit(gpui::ObjectFit::Fill)))
+        .children(url.map(|u| {
+            img(u)
+                .size_full()
+                .rounded(z(8.))
+                .object_fit(gpui::ObjectFit::Fill)
+        }))
 }
 
 fn placeholder_art(kind: &str) -> gpui::Div {
-    let grid = div().w_full().grid().grid_cols(4).gap(z(16.)).items_center();
+    let grid = div()
+        .w_full()
+        .grid()
+        .grid_cols(4)
+        .gap(z(16.))
+        .items_center();
     match placeholder(kind) {
         Placeholder::Details(id) => {
-            let bar = |frac: f32| div().w(gpui::relative(frac)).h(z(20.)).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)));
-            grid.child(cover(id)).child(div().col_span(3).min_w_0().flex().flex_col().justify_center().gap(z(9.)).child(bar(0.6)).child(bar(0.95)))
+            let bar = |frac: f32| {
+                div()
+                    .w(gpui::relative(frac))
+                    .h(z(20.))
+                    .rounded(z(8.))
+                    .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
+            };
+            grid.child(cover(id)).child(
+                div()
+                    .col_span(3)
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .gap(z(9.))
+                    .child(bar(0.6))
+                    .child(bar(0.95)),
+            )
         }
         Placeholder::Grid(ids) => grid.children(ids.into_iter().map(cover)),
     }
 }
 
-fn interest_card<H: AppHost>(ix: usize, kind: &'static str, key: &'static str, on_add: OnAdd<H>, cx: &mut Context<H>) -> AnyElement {
+fn interest_card<H: AppHost>(
+    ix: usize,
+    kind: &'static str,
+    key: &'static str,
+    on_add: OnAdd<H>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     div()
         .id(("widget-add-interest", ix))
         .relative()
@@ -164,13 +226,30 @@ fn interest_card<H: AppHost>(ix: usize, kind: &'static str, key: &'static str, o
                 .items_center()
                 .justify_center()
                 .gap(z(8.))
-                .child(gpui::svg().path(phoenix_theme::icons::path("plus-circle")).size(z(24.)).text_color(c(tok(idx::TEXT_DEFAULT))))
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(phoenix_i18n::t!(key))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("plus-circle"))
+                        .size(z(24.))
+                        .text_color(c(tok(idx::TEXT_DEFAULT))),
+                )
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .child(phoenix_i18n::t!(key)),
+                ),
         )
         .into_any_element()
 }
 
-pub fn modal<H: AppHost>(taken: Vec<&'static str>, viewport_h: f32, on_add: OnAdd<H>, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn modal<H: AppHost>(
+    taken: Vec<&'static str>,
+    viewport_h: f32,
+    on_add: OnAdd<H>,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     let cat = is_open()?;
     let e = cx.entity();
     let close_action: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
@@ -187,10 +266,17 @@ pub fn modal<H: AppHost>(taken: Vec<&'static str>, viewport_h: f32, on_add: OnAd
             .line_height(z(20.))
             .font_weight(FontWeight::MEDIUM)
             .text_color(c(tok(idx::TEXT_SUBTLE)))
-            .child(phoenix_i18n::t!("pe.widget_all_added", tabName = phoenix_i18n::t!(tab)))
+            .child(phoenix_i18n::t!(
+                "pe.widget_all_added",
+                tabName = phoenix_i18n::t!(tab)
+            ))
             .into_any_element()
     };
-    let left: Vec<(usize, &(&'static str, &'static str))> = INTERESTS.iter().enumerate().filter(|(_, (kind, _))| !taken.contains(kind)).collect();
+    let left: Vec<(usize, &(&'static str, &'static str))> = INTERESTS
+        .iter()
+        .enumerate()
+        .filter(|(_, (kind, _))| !taken.contains(kind))
+        .collect();
     let pane: AnyElement = match cat {
         Category::Interests if left.is_empty() => all_added("pe.widget_cat_interests"),
         Category::Interests => div()
@@ -200,7 +286,10 @@ pub fn modal<H: AppHost>(taken: Vec<&'static str>, viewport_h: f32, on_add: OnAd
             .flex()
             .flex_col()
             .gap(z(12.))
-            .children(left.into_iter().map(|(i, (kind, key))| interest_card(i, kind, key, on_add, cx)))
+            .children(
+                left.into_iter()
+                    .map(|(i, (kind, key))| interest_card(i, kind, key, on_add, cx)),
+            )
             .into_any_element(),
         Category::GameStats => all_added("pe.widget_cat_stats"),
     };
@@ -245,7 +334,12 @@ pub fn modal<H: AppHost>(taken: Vec<&'static str>, viewport_h: f32, on_add: OnAd
                 .cursor_pointer()
                 .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
                 .on_click(move |_, w, cx| close_btn(w, cx))
-                .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("close"))
+                        .size(z(20.))
+                        .text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                ),
         )
         .child(
             div()
@@ -266,12 +360,36 @@ pub fn modal<H: AppHost>(taken: Vec<&'static str>, viewport_h: f32, on_add: OnAd
                         .border_color(c(tok(idx::BORDER_SUBTLE)))
                         .flex()
                         .flex_col()
-                        .child(nav_item(0, phoenix_i18n::t!("pe.widget_cat_interests"), cat == Category::Interests, Category::Interests, cx))
-                        .child(nav_item(1, phoenix_i18n::t!("pe.widget_cat_stats"), cat == Category::GameStats, Category::GameStats, cx)),
+                        .child(nav_item(
+                            0,
+                            phoenix_i18n::t!("pe.widget_cat_interests"),
+                            cat == Category::Interests,
+                            Category::Interests,
+                            cx,
+                        ))
+                        .child(nav_item(
+                            1,
+                            phoenix_i18n::t!("pe.widget_cat_stats"),
+                            cat == Category::GameStats,
+                            Category::GameStats,
+                            cx,
+                        )),
                 )
-                .child(div().id("widget-add-pane").flex_1().min_w_0().min_h_0().overflow_y_scroll().child(pane)),
+                .child(
+                    div()
+                        .id("widget-add-pane")
+                        .flex_1()
+                        .min_w_0()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .child(pane),
+                ),
         );
-    Some(phoenix_ui_kit::modal::frame("widget-add-backdrop", close_action, card))
+    Some(phoenix_ui_kit::modal::frame(
+        "widget-add-backdrop",
+        close_action,
+        card,
+    ))
 }
 
 #[cfg(test)]
@@ -280,6 +398,14 @@ mod tests {
 
     #[test]
     fn interest_widgets_follow_the_client_order() {
-        assert_eq!(INTERESTS.map(|(k, _)| k), ["favorite_games", "played_games", "current_games", "want_to_play_games"]);
+        assert_eq!(
+            INTERESTS.map(|(k, _)| k),
+            [
+                "favorite_games",
+                "played_games",
+                "current_games",
+                "want_to_play_games"
+            ]
+        );
     }
 }

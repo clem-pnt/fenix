@@ -1,6 +1,7 @@
 use gpui::{
-    AnyElement, App, Bounds, Div, Element, ElementId, FontWeight, GlobalElementId, Hsla, InspectorElementId, IntoElement,
-    LayoutId, ParentElement, Pixels, SharedString, Styled, Window, div, point, prelude::*, size,
+    AnyElement, App, Bounds, Div, Element, ElementId, FontWeight, GlobalElementId, Hsla,
+    InspectorElementId, IntoElement, LayoutId, ParentElement, Pixels, SharedString, Styled, Window,
+    div, point, prelude::*, size,
 };
 
 use phoenix_theme::{Palette, c, z};
@@ -21,7 +22,13 @@ pub struct Hole {
 
 impl Hole {
     pub fn circle(cx: f32, cy: f32, r: f32) -> Self {
-        Hole { x: cx - r, y: cy - r, w: 2. * r, h: 2. * r, r }
+        Hole {
+            x: cx - r,
+            y: cy - r,
+            w: 2. * r,
+            h: 2. * r,
+            r,
+        }
     }
 
     pub fn distance(&self, px: f32, py: f32) -> f32 {
@@ -52,7 +59,11 @@ pub fn count_width(n: u32) -> f32 {
 }
 
 pub fn count_label(n: u32) -> SharedString {
-    if n < 1000 { n.to_string().into() } else { format!("{}k+", (n / 1000).min(9)).into() }
+    if n < 1000 {
+        n.to_string().into()
+    } else {
+        format!("{}k+", (n / 1000).min(9)).into()
+    }
 }
 
 pub fn mask_size(view: f32) -> f32 {
@@ -61,12 +72,24 @@ pub fn mask_size(view: f32) -> f32 {
 
 pub fn upper_hole(view: f32, folder: bool) -> Hole {
     let u = if folder { 20. } else { mask_size(view) };
-    Hole { x: view - u + STROKE, y: -STROKE, w: u, h: u, r: u / 2. }
+    Hole {
+        x: view - u + STROKE,
+        y: -STROKE,
+        w: u,
+        h: u,
+        r: u / 2.,
+    }
 }
 
 pub fn lower_hole(view: f32, w: f32, h: f32) -> Hole {
     let (hw, hh) = (w + 2. * STROKE, h + 2. * STROKE);
-    Hole { x: view - hw + STROKE, y: view - hh + STROKE, w: hw, h: hh, r: mask_size(view) / 2. }
+    Hole {
+        x: view - hw + STROKE,
+        y: view - hh + STROKE,
+        w: hw,
+        h: hh,
+        r: mask_size(view) / 2.,
+    }
 }
 
 pub fn status_hole(size: f32) -> Hole {
@@ -84,7 +107,10 @@ pub struct Cut {
 }
 
 pub fn cut(child: impl IntoElement, holes: impl IntoIterator<Item = Hole>) -> Cut {
-    Cut { child: child.into_any_element(), holes: holes.into_iter().collect() }
+    Cut {
+        child: child.into_any_element(),
+        holes: holes.into_iter().collect(),
+    }
 }
 
 impl IntoElement for Cut {
@@ -147,7 +173,13 @@ impl Element for Cut {
             .holes
             .iter()
             .map(|h| {
-                (Bounds::new(point(bounds.origin.x + z(h.x), bounds.origin.y + z(h.y)), size(z(h.w), z(h.h))), z(h.r))
+                (
+                    Bounds::new(
+                        point(bounds.origin.x + z(h.x), bounds.origin.y + z(h.y)),
+                        size(z(h.w), z(h.h)),
+                    ),
+                    z(h.r),
+                )
             })
             .collect();
         window.with_cutouts(&holes, |window| self.child.paint(window, cx));
@@ -162,7 +194,12 @@ pub fn icon_badge(icon: &'static str, bg: Hsla) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(ICON_BADGE_GLYPH)).text_color(gpui::white()))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(ICON_BADGE_GLYPH))
+                .text_color(gpui::white()),
+        )
 }
 
 pub fn count_badge(n: u32) -> Div {
@@ -182,7 +219,13 @@ pub fn count_badge(n: u32) -> Div {
         .child(count_label(n))
 }
 
-pub fn masked(view: f32, folder: bool, icon: impl IntoElement, upper: Option<AnyElement>, lower: Option<u32>) -> Div {
+pub fn masked(
+    view: f32,
+    folder: bool,
+    icon: impl IntoElement,
+    upper: Option<AnyElement>,
+    lower: Option<u32>,
+) -> Div {
     let mut holes: Vec<Hole> = Vec::new();
     if upper.is_some() {
         holes.push(upper_hole(view, folder));
@@ -195,8 +238,12 @@ pub fn masked(view: f32, folder: bool, icon: impl IntoElement, upper: Option<Any
         .flex_none()
         .size(z(view))
         .child(cut(icon, holes))
-        .when_some(lower, |d, n| d.child(div().absolute().right_0().bottom_0().child(count_badge(n))))
-        .when_some(upper, |d, b| d.child(div().absolute().right_0().top_0().child(b)))
+        .when_some(lower, |d, n| {
+            d.child(div().absolute().right_0().bottom_0().child(count_badge(n)))
+        })
+        .when_some(upper, |d, b| {
+            d.child(div().absolute().right_0().top_0().child(b))
+        })
 }
 
 #[cfg(test)]
@@ -205,27 +252,93 @@ mod tests {
 
     #[test]
     fn guild_upper_hole_is_the_client_rect() {
-        assert_eq!(upper_hole(40., false), Hole { x: 22., y: -2., w: 20., h: 20., r: 10. });
+        assert_eq!(
+            upper_hole(40., false),
+            Hole {
+                x: 22.,
+                y: -2.,
+                w: 20.,
+                h: 20.,
+                r: 10.
+            }
+        );
     }
 
     #[test]
     fn folder_upper_hole_keeps_twenty_pixels() {
-        assert_eq!(upper_hole(48., true), Hole { x: 30., y: -2., w: 20., h: 20., r: 10. });
+        assert_eq!(
+            upper_hole(48., true),
+            Hole {
+                x: 30.,
+                y: -2.,
+                w: 20.,
+                h: 20.,
+                r: 10.
+            }
+        );
     }
 
     #[test]
     fn lower_hole_grows_left_with_the_count_width() {
-        assert_eq!(lower_hole(40., count_width(1), 16.), Hole { x: 22., y: 22., w: 20., h: 20., r: 10. });
-        assert_eq!(lower_hole(40., count_width(12), 16.), Hole { x: 16., y: 22., w: 26., h: 20., r: 10. });
-        assert_eq!(lower_hole(40., count_width(150), 16.), Hole { x: 8., y: 22., w: 34., h: 20., r: 10. });
-        assert_eq!(lower_hole(48., count_width(3), 16.), Hole { x: 30., y: 30., w: 20., h: 20., r: 12. });
+        assert_eq!(
+            lower_hole(40., count_width(1), 16.),
+            Hole {
+                x: 22.,
+                y: 22.,
+                w: 20.,
+                h: 20.,
+                r: 10.
+            }
+        );
+        assert_eq!(
+            lower_hole(40., count_width(12), 16.),
+            Hole {
+                x: 16.,
+                y: 22.,
+                w: 26.,
+                h: 20.,
+                r: 10.
+            }
+        );
+        assert_eq!(
+            lower_hole(40., count_width(150), 16.),
+            Hole {
+                x: 8.,
+                y: 22.,
+                w: 34.,
+                h: 20.,
+                r: 10.
+            }
+        );
+        assert_eq!(
+            lower_hole(48., count_width(3), 16.),
+            Hole {
+                x: 30.,
+                y: 30.,
+                w: 20.,
+                h: 20.,
+                r: 12.
+            }
+        );
     }
 
     #[test]
     fn folder_count_hole_has_the_svg_twelve_by_ten_corners() {
         let h = lower_hole(48., count_width(12), 16.);
-        assert_eq!(h, Hole { x: 24., y: 30., w: 26., h: 20., r: 12. });
-        let (cx, cy) = (h.x + 12. - 12. * std::f32::consts::FRAC_1_SQRT_2, h.y + 10. - 10. * std::f32::consts::FRAC_1_SQRT_2);
+        assert_eq!(
+            h,
+            Hole {
+                x: 24.,
+                y: 30.,
+                w: 26.,
+                h: 20.,
+                r: 12.
+            }
+        );
+        let (cx, cy) = (
+            h.x + 12. - 12. * std::f32::consts::FRAC_1_SQRT_2,
+            h.y + 10. - 10. * std::f32::consts::FRAC_1_SQRT_2,
+        );
         assert!(h.distance(cx, cy).abs() < 1e-4);
         assert!(h.distance(h.x, h.y + 10.).abs() < 1e-4);
         assert!(h.distance(h.x + 13., h.y).abs() < 1e-4);
@@ -235,7 +348,10 @@ mod tests {
 
     #[test]
     fn count_badge_widths_and_labels_follow_the_client() {
-        assert_eq!([1, 9, 10, 99, 100, 999, 5000].map(count_width), [16., 16., 22., 22., 30., 30., 30.]);
+        assert_eq!(
+            [1, 9, 10, 99, 100, 999, 5000].map(count_width),
+            [16., 16., 22., 22., 30., 30., 30.]
+        );
         assert_eq!(count_label(7).as_ref(), "7");
         assert_eq!(count_label(120).as_ref(), "120");
         assert_eq!(count_label(1500).as_ref(), "1k+");
@@ -246,7 +362,10 @@ mod tests {
     fn the_ring_between_icon_and_badge_is_two_pixels() {
         let upper = upper_hole(40., false);
         let badge_center = (40. - ICON_BADGE / 2., ICON_BADGE / 2.);
-        assert!((upper.distance(badge_center.0, badge_center.1) + ICON_BADGE / 2. + STROKE).abs() < 1e-4);
+        assert!(
+            (upper.distance(badge_center.0, badge_center.1) + ICON_BADGE / 2. + STROKE).abs()
+                < 1e-4
+        );
         assert!(upper.contains(40. - ICON_BADGE - 1., 8.));
         assert!(!upper.contains(40. - ICON_BADGE - STROKE - 0.1, 8.));
         let lower = lower_hole(40., 22., 16.);
@@ -268,7 +387,16 @@ mod tests {
     fn status_hole_wraps_the_dot_with_its_ring() {
         let h = status_hole(32.);
         let (cx, r, s) = crate::status_svg::geometry(32.);
-        assert_eq!(h, Hole { x: cx - r, y: cx - r, w: 2. * r, h: 2. * r, r });
+        assert_eq!(
+            h,
+            Hole {
+                x: cx - r,
+                y: cx - r,
+                w: 2. * r,
+                h: 2. * r,
+                r
+            }
+        );
         assert!(r > s / 2.);
         assert!(h.contains(cx, cx));
         assert!(!h.contains(0., 0.));

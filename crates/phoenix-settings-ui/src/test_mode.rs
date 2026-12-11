@@ -61,7 +61,11 @@ pub fn can_submit(id: &str, localhost: bool, port: &str) -> bool {
 }
 
 pub fn origin_url(localhost: bool, port: &str, id: &str) -> String {
-    if localhost { format!("https://localhost:{port}") } else { format!("https://{id}.{ACTIVITY_HOST}") }
+    if localhost {
+        format!("https://localhost:{port}")
+    } else {
+        format!("https://{id}.{ACTIVITY_HOST}")
+    }
 }
 
 pub fn path(app: u64) -> String {
@@ -91,7 +95,10 @@ mod tests {
     #[test]
     fn origin_matches_the_client() {
         assert_eq!(origin_url(true, "8080", "42"), "https://localhost:8080");
-        assert_eq!(origin_url(false, "8080", "42"), "https://42.discordsays.com");
+        assert_eq!(
+            origin_url(false, "8080", "42"),
+            "https://42.discordsays.com"
+        );
         assert_eq!(path(42), "/activities/42/test-mode");
     }
 
@@ -102,7 +109,11 @@ mod tests {
         assert_eq!(take_request(), None);
         request(false);
         assert_eq!(take_request(), Some(Request::Reset));
-        set_active(Some(Active { app: 1, name: "a".into(), origin: None }));
+        set_active(Some(Active {
+            app: 1,
+            name: "a".into(),
+            origin: None,
+        }));
         assert!(is_active());
         set_active(None);
         assert!(!is_active());

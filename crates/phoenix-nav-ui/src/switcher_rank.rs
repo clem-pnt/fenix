@@ -67,7 +67,12 @@ impl Boost {
                 }
             }
         }
-        for r in app.nav().relationships.iter().filter(|r| r.kind == RelationshipKind::Friend) {
+        for r in app
+            .nav()
+            .relationships
+            .iter()
+            .filter(|r| r.kind == RelationshipKind::Friend)
+        {
             *users.entry(r.user).or_insert(1.) += 0.2;
         }
         for d in app.dms() {
@@ -92,34 +97,70 @@ impl Boost {
 
 fn guild_name<S: SwitcherSource + ?Sized>(app: &S, g: Option<Id>) -> Option<SharedString> {
     let g = g?;
-    app.guilds().iter().find(|x| x.id == g).map(|x| x.name.clone())
+    app.guilds()
+        .iter()
+        .find(|x| x.id == g)
+        .map(|x| x.name.clone())
 }
 
 fn rail_rank<S: SwitcherSource + ?Sized>(app: &S, ch: &Channel) -> (usize, i64) {
-    let g = ch.guild.and_then(|g| app.guilds().iter().position(|x| x.id == g)).unwrap_or(usize::MAX);
-    let parent = ch.parent.and_then(|p| app.channels().get(&p)).map(|p| p.position);
+    let g = ch
+        .guild
+        .and_then(|g| app.guilds().iter().position(|x| x.id == g))
+        .unwrap_or(usize::MAX);
+    let parent = ch
+        .parent
+        .and_then(|p| app.channels().get(&p))
+        .map(|p| p.position);
     let pos = match parent {
         None if ch.kind == ChannelKind::Category => (i64::from(ch.position) + 1) * 1000,
         None => i64::from(ch.position),
-        Some(pp) => (i64::from(pp) + 1) * 1000 + i64::from(ch.position) + if is_voice(ch.kind) { 500 } else { 0 },
+        Some(pp) => {
+            (i64::from(pp) + 1) * 1000
+                + i64::from(ch.position)
+                + if is_voice(ch.kind) { 500 } else { 0 }
+        }
     };
     (g, pos)
 }
 
 fn text_like(k: ChannelKind) -> bool {
-    matches!(k, ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum)
+    matches!(
+        k,
+        ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum
+    )
 }
 
-fn channels<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str, guild: Option<Id>, voice_only: bool, limit: usize) -> Vec<Hit> {
+fn channels<S: SwitcherSource + ?Sized>(
+    app: &S,
+    b: &Boost,
+    q: &str,
+    guild: Option<Id>,
+    voice_only: bool,
+    limit: usize,
+) -> Vec<Hit> {
     let toks = tokens(q, q.is_empty());
     let mut hits: Vec<(Hit, (usize, i64))> = Vec::new();
     let pool: Vec<&Channel> = match guild {
-        Some(g) => app.guild_channels().get(&g).into_iter().flatten().filter_map(|id| app.channels().get(id)).collect(),
-        None => app.channels().values().filter(|c| c.guild.is_some()).collect(),
+        Some(g) => app
+            .guild_channels()
+            .get(&g)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| app.channels().get(id))
+            .collect(),
+        None => app
+            .channels()
+            .values()
+            .filter(|c| c.guild.is_some())
+            .collect(),
     };
     for ch in pool {
         let voice = is_voice(ch.kind);
-        if ch.kind == ChannelKind::Category || (voice_only && !voice) || (!voice_only && !voice && !text_like(ch.kind)) {
+        if ch.kind == ChannelKind::Category
+            || (voice_only && !voice)
+            || (!voice_only && !voice && !text_like(ch.kind))
+        {
             continue;
         }
         if guild.is_some() && !voice_only && voice {
@@ -132,7 +173,10 @@ fn channels<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str, guild: Opti
         }
         if !r.is_empty() {
             let gname = guild_name(app, ch.guild).map(|n| n.to_lowercase());
-            let pname = ch.parent.and_then(|p| app.channels().get(&p)).map(|p| p.name.to_lowercase());
+            let pname = ch
+                .parent
+                .and_then(|p| app.channels().get(&p))
+                .map(|p| p.name.to_lowercase());
             for t in [gname, pname].into_iter().flatten() {
                 if t.is_empty() {
                     continue;
@@ -152,15 +196,31 @@ fn channels<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str, guild: Opti
         }
         let cap = if s >= 7. { 10. } else { 7. };
         s = (s + if b.frecency(ch.id) >= 1 { 3. } else { 0. }).min(cap);
-        let booster = if voice && !voice_only { 1. } else { b.place(ch.id) };
-        hits.push((Hit { target: Target::Channel(ch.id), score: 1000. * s * booster }, rail_rank(app, ch)));
+        let booster = if voice && !voice_only {
+            1.
+        } else {
+            b.place(ch.id)
+        };
+        hits.push((
+            Hit {
+                target: Target::Channel(ch.id),
+                score: 1000. * s * booster,
+            },
+            rail_rank(app, ch),
+        ));
     }
     hits.sort_by(|x, y| y.0.score.total_cmp(&x.0.score).then_with(|| x.1.cmp(&y.1)));
     hits.truncate(limit);
     hits.into_iter().map(|(h, _)| h).collect()
 }
 
-fn guilds<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str, skip: Option<Id>, limit: usize) -> Vec<Hit> {
+fn guilds<S: SwitcherSource + ?Sized>(
+    app: &S,
+    b: &Boost,
+    q: &str,
+    skip: Option<Id>,
+    limit: usize,
+) -> Vec<Hit> {
     let t = Tok::new(q);
     let mut hits: Vec<Hit> = app
         .guilds()
@@ -168,7 +228,10 @@ fn guilds<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str, skip: Option<
         .filter(|g| Some(g.id) != skip)
         .filter_map(|g| {
             let s = eg(&g.name.to_lowercase(), &t, true);
-            (s > 0).then(|| Hit { target: Target::Guild(g.id), score: 1000. * f64::from(s) * b.place(g.id) })
+            (s > 0).then(|| Hit {
+                target: Target::Guild(g.id),
+                score: 1000. * f64::from(s) * b.place(g.id),
+            })
         })
         .collect();
     hits.sort_by(|x, y| y.score.total_cmp(&x.score));
@@ -178,20 +241,34 @@ fn guilds<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str, skip: Option<
 
 fn nick<S: SwitcherSource + ?Sized>(app: &S, guild: Option<Id>, user: Id) -> Option<String> {
     let g = guild?;
-    phoenix_model::member_index::find(app.members().get(&g)?, g, user)?.nick.as_ref().map(|n| n.to_lowercase())
+    phoenix_model::member_index::find(app.members().get(&g)?, g, user)?
+        .nick
+        .as_ref()
+        .map(|n| n.to_lowercase())
 }
 
 fn blocked<S: SwitcherSource + ?Sized>(app: &S, u: Id) -> bool {
-    app.nav().relationships.iter().any(|r| r.user == u && (r.kind == RelationshipKind::Blocked || r.ignored))
+    app.nav()
+        .relationships
+        .iter()
+        .any(|r| r.user == u && (r.kind == RelationshipKind::Blocked || r.ignored))
 }
 
-fn users<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str, pool: &[Id], limit: usize) -> Vec<Hit> {
+fn users<S: SwitcherSource + ?Sized>(
+    app: &S,
+    b: &Boost,
+    q: &str,
+    pool: &[Id],
+    limit: usize,
+) -> Vec<Hit> {
     let u = q.to_lowercase();
     let un = fold(&u);
     let mut strong: Vec<(Hit, String)> = Vec::new();
     let mut weak: Vec<(Hit, String)> = Vec::new();
     for id in pool {
-        let Some(user) = app.users().get(id) else { continue };
+        let Some(user) = app.users().get(id) else {
+            continue;
+        };
         if user.id == app.me() || blocked(app, user.id) {
             continue;
         }
@@ -205,21 +282,44 @@ fn users<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str, pool: &[Id], l
         let booster = b.users.get(&user.id).copied().unwrap_or(1.);
         let pre = |x: Option<&str>| x.is_some_and(|x| x.starts_with(u.as_str()));
         let pre_n = |x: Option<&str>| x.is_some_and(|x| x.starts_with(un.as_str()));
-        let hit = |s: f64| Hit { target: Target::User(user.id), score: 1000. * s * booster };
-        if q == user.id.0.to_string() || [Some(n.as_str()), Some(r.as_str()), e.as_deref(), d.as_deref(), f.as_deref(), h.as_deref()].into_iter().any(pre) {
+        let hit = |s: f64| Hit {
+            target: Target::User(user.id),
+            score: 1000. * s * booster,
+        };
+        if q == user.id.0.to_string()
+            || [
+                Some(n.as_str()),
+                Some(r.as_str()),
+                e.as_deref(),
+                d.as_deref(),
+                f.as_deref(),
+                h.as_deref(),
+            ]
+            .into_iter()
+            .any(pre)
+        {
             strong.push((hit(10.), sortable));
-        } else if [Some(r.as_str()), d.as_deref(), h.as_deref()].into_iter().any(pre_n) {
+        } else if [Some(r.as_str()), d.as_deref(), h.as_deref()]
+            .into_iter()
+            .any(pre_n)
+        {
             strong.push((hit(1.), sortable));
         } else if weak.len() < FUZZY_TAIL
-            && [r.as_str(), d.as_deref().unwrap_or(""), h.as_deref().unwrap_or("")]
-                .into_iter()
-                .filter(|x| !x.is_empty())
-                .any(|x| subseq(&u, x) || subseq(&un, x))
+            && [
+                r.as_str(),
+                d.as_deref().unwrap_or(""),
+                h.as_deref().unwrap_or(""),
+            ]
+            .into_iter()
+            .filter(|x| !x.is_empty())
+            .any(|x| subseq(&u, x) || subseq(&un, x))
         {
             weak.push((hit(1.), sortable));
         }
     }
-    let order = |v: &mut Vec<(Hit, String)>| v.sort_by(|x, y| y.0.score.total_cmp(&x.0.score).then_with(|| x.1.cmp(&y.1)));
+    let order = |v: &mut Vec<(Hit, String)>| {
+        v.sort_by(|x, y| y.0.score.total_cmp(&x.0.score).then_with(|| x.1.cmp(&y.1)))
+    };
     order(&mut strong);
     if strong.len() < limit {
         order(&mut weak);
@@ -234,16 +334,23 @@ fn group_dms<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str, limit: usi
     let t = Tok::new(&fold(q));
     let mut hits: Vec<Hit> = Vec::new();
     for id in app.dms().iter().filter(|d| is_group(app, **d)) {
-        let Some(ch) = app.channels().get(id) else { continue };
+        let Some(ch) = app.channels().get(id) else {
+            continue;
+        };
         let mut s = eg(&fold(&ch.name), &t, true);
         for r in &ch.voice_users {
-            let Some(u) = app.users().get(r) else { continue };
+            let Some(u) = app.users().get(r) else {
+                continue;
+            };
             for name in [&u.name, &u.display_name] {
                 s = s.max(eg(&fold(name), &t, true).min(5));
             }
         }
         if s > 0 {
-            hits.push(Hit { target: Target::Dm(*id), score: 1000. * f64::from(s) * b.place(*id) });
+            hits.push(Hit {
+                target: Target::Dm(*id),
+                score: 1000. * f64::from(s) * b.place(*id),
+            });
         }
     }
     hits.sort_by(|x, y| y.score.total_cmp(&x.score));
@@ -259,8 +366,20 @@ fn all_users<S: SwitcherSource + ?Sized>(app: &S) -> Vec<Id> {
 
 fn guild_or_friends<S: SwitcherSource + ?Sized>(app: &S, g: Id) -> Vec<Id> {
     let mut seen = HashSet::new();
-    let mut v: Vec<Id> = app.members().get(&g).into_iter().flatten().map(|m| m.user).filter(|u| seen.insert(*u)).collect();
-    for r in app.nav().relationships.iter().filter(|r| r.kind == RelationshipKind::Friend) {
+    let mut v: Vec<Id> = app
+        .members()
+        .get(&g)
+        .into_iter()
+        .flatten()
+        .map(|m| m.user)
+        .filter(|u| seen.insert(*u))
+        .collect();
+    for r in app
+        .nav()
+        .relationships
+        .iter()
+        .filter(|r| r.kind == RelationshipKind::Friend)
+    {
         if seen.insert(r.user) {
             v.push(r.user);
         }
@@ -269,7 +388,9 @@ fn guild_or_friends<S: SwitcherSource + ?Sized>(app: &S, g: Id) -> Vec<Id> {
 }
 
 fn recently_talked<S: SwitcherSource + ?Sized>(app: &S) -> Vec<Target> {
-    let Some(ch) = app.sel_channel() else { return Vec::new() };
+    let Some(ch) = app.sel_channel() else {
+        return Vec::new();
+    };
     let guild = app.channels().get(&ch).and_then(|c| c.guild);
     let mut seen = HashSet::new();
     let mut out = Vec::new();
@@ -278,7 +399,10 @@ fn recently_talked<S: SwitcherSource + ?Sized>(app: &S) -> Vec<Target> {
             continue;
         }
         if let Some(g) = guild
-            && app.members().get(&g).is_none_or(|ms| phoenix_model::member_index::find(ms, g, author).is_none())
+            && app
+                .members()
+                .get(&g)
+                .is_none_or(|ms| phoenix_model::member_index::find(ms, g, author).is_none())
         {
             continue;
         }
@@ -294,7 +418,11 @@ fn recently_talked<S: SwitcherSource + ?Sized>(app: &S) -> Vec<Target> {
 
 fn as_target<S: SwitcherSource + ?Sized>(app: &S, id: Id, mode: Option<Mode>) -> Option<Target> {
     let ch = app.channels().get(&id)?;
-    let t = if ch.guild.is_some() { Target::Channel(id) } else { Target::Dm(id) };
+    let t = if ch.guild.is_some() {
+        Target::Channel(id)
+    } else {
+        Target::Dm(id)
+    };
     let ok = match mode {
         None => true,
         Some(Mode::Text) => ch.guild.is_some() && !is_voice(ch.kind),
@@ -320,9 +448,21 @@ fn sections<S: SwitcherSource + ?Sized>(app: &S) -> Vec<Row> {
         }
     }
     let mut rest: Vec<Row> = Vec::new();
-    let mut mentioned: Vec<Id> = app.dms().iter().copied().filter(|d| app.channels().get(d).is_some_and(|c| c.mentions > 0)).collect();
+    let mut mentioned: Vec<Id> = app
+        .dms()
+        .iter()
+        .copied()
+        .filter(|d| app.channels().get(d).is_some_and(|c| c.mentions > 0))
+        .collect();
     for g in app.guilds() {
-        mentioned.extend(app.guild_channels().get(&g.id).into_iter().flatten().copied().filter(|c| app.channels().get(c).is_some_and(|c| c.mentions > 0)));
+        mentioned.extend(
+            app.guild_channels()
+                .get(&g.id)
+                .into_iter()
+                .flatten()
+                .copied()
+                .filter(|c| app.channels().get(c).is_some_and(|c| c.mentions > 0)),
+        );
     }
     let mentioned: Vec<Target> = mentioned
         .into_iter()
@@ -351,7 +491,10 @@ fn sections<S: SwitcherSource + ?Sized>(app: &S) -> Vec<Row> {
                     && !c.muted
                     && Some(c.id) != current
                     && !taken.contains(&c.id)
-                    && !c.parent.and_then(|p| app.channels().get(&p)).is_some_and(|p| p.muted)
+                    && !c
+                        .parent
+                        .and_then(|p| app.channels().get(&p))
+                        .is_some_and(|p| p.muted)
             })
             .map(|c| Target::Channel(c.id))
             .collect();
@@ -386,7 +529,10 @@ fn header<S: SwitcherSource + ?Sized>(app: &S, mode: Mode) -> SharedString {
 
 fn targets(hits: Vec<Hit>) -> Vec<Row> {
     let mut seen = HashSet::new();
-    hits.into_iter().filter(|h| seen.insert(h.target)).map(|h| Row::Hit(h.target)).collect()
+    hits.into_iter()
+        .filter(|h| seen.insert(h.target))
+        .map(|h| Row::Hit(h.target))
+        .collect()
 }
 
 pub fn compute_with<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, raw: &str) -> Vec<Row> {
@@ -401,7 +547,9 @@ pub fn compute_with<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, raw: &str) -
     let here = app.sel_guild();
     let rows: Vec<Row> = if q.is_empty() {
         match mode {
-            Mode::User | Mode::UserGlobal => recently_talked(app).into_iter().map(Row::Hit).collect(),
+            Mode::User | Mode::UserGlobal => {
+                recently_talked(app).into_iter().map(Row::Hit).collect()
+            }
             Mode::Guild => targets(guilds(app, b, "", None, MODE_LIMIT)),
             Mode::Text => targets(channels(app, b, "", here, false, MODE_LIMIT)),
             Mode::Voice => targets(channels(app, b, "", here, true, MODE_LIMIT)),
@@ -432,7 +580,12 @@ fn merged<S: SwitcherSource + ?Sized>(app: &S, b: &Boost, q: &str) -> Vec<Row> {
     let pool = all_users(app);
     let skip = app.sel_guild();
     let run = |limit: usize| -> Vec<Vec<Hit>> {
-        vec![users(app, b, q, &pool, limit), group_dms(app, b, q, limit), channels(app, b, q, None, false, limit), guilds(app, b, q, skip, limit)]
+        vec![
+            users(app, b, q, &pool, limit),
+            group_dms(app, b, q, limit),
+            channels(app, b, q, None, false, limit),
+            guilds(app, b, q, skip, limit),
+        ]
     };
     let mut cats = run(LIMIT);
     let filled: Vec<usize> = (0..cats.len()).filter(|i| !cats[*i].is_empty()).collect();

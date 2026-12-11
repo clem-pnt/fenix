@@ -2,8 +2,14 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use gpui::{AnimationExt, AnyElement, Bounds, Context, Div, Entity, IntoElement, ParentElement, Pixels, SharedString, Styled, Window, div, prelude::*};
-use gpui_component::{Sizable as _, input::{Textarea, TextareaState}};
+use gpui::{
+    AnimationExt, AnyElement, Bounds, Context, Div, Entity, IntoElement, ParentElement, Pixels,
+    SharedString, Styled, Window, div, prelude::*,
+};
+use gpui_component::{
+    Sizable as _,
+    input::{Textarea, TextareaState},
+};
 
 use phoenix_host::AppHost;
 use phoenix_model::Id;
@@ -20,23 +26,44 @@ pub trait ToolbarHost: AppHost {
     }
     fn open_custom_status(&mut self, cx: &mut Context<Self>);
     fn clear_custom_status_from_profile(&mut self, cx: &mut Context<Self>);
-    fn start_profile_interaction(&mut self, user: Id, layout: Layout, kind: Interaction, window: &mut Window, cx: &mut Context<Self>);
+    fn start_profile_interaction(
+        &mut self,
+        user: Id,
+        layout: Layout,
+        kind: Interaction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    );
 }
 
-fn custom_activity<H: AppHost>(app: &H, uid: Id) -> Option<&phoenix_backend::types::presence::Activity> {
-    app.activities(uid)?.iter().find(|a| a.kind == phoenix_backend::types::presence::ActivityKind::Custom)
+fn custom_activity<H: AppHost>(
+    app: &H,
+    uid: Id,
+) -> Option<&phoenix_backend::types::presence::Activity> {
+    app.activities(uid)?
+        .iter()
+        .find(|a| a.kind == phoenix_backend::types::presence::ActivityKind::Custom)
 }
 
 pub fn status_details<H: AppHost>(app: &H, uid: Id) -> Option<String> {
     let a = custom_activity(app, uid)?;
     let emoji = a.emoji.as_deref().map(|e| match e.strip_prefix('<') {
         Some(rest) => {
-            let name = rest.trim_start_matches("a:").trim_start_matches(':').split(':').next().unwrap_or_default();
+            let name = rest
+                .trim_start_matches("a:")
+                .trim_start_matches(':')
+                .split(':')
+                .next()
+                .unwrap_or_default();
             format!("`:{name}:`")
         }
         None => e.to_string(),
     });
-    let text = a.state.as_deref().filter(|s| !s.is_empty()).map(str::to_string);
+    let text = a
+        .state
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
     match (emoji, text) {
         (None, None) => None,
         (Some(e), None) => Some(e),
@@ -89,9 +116,20 @@ enum Fold {
     Closing { from: f32, at: Instant, ms: u64 },
 }
 
-fn collapse_from(open_ms: f32, delay: u64, dur: u64, clamped: f32, target: f32) -> Option<(f32, u64)> {
+fn collapse_from(
+    open_ms: f32,
+    delay: u64,
+    dur: u64,
+    clamped: f32,
+    target: f32,
+) -> Option<(f32, u64)> {
     let p = ((open_ms - delay as f32) / dur.max(1) as f32).clamp(0., 1.);
-    (p > 0.).then(|| (clamped + (target - clamped) * p, (dur as f32 * p).round() as u64))
+    (p > 0.).then(|| {
+        (
+            clamped + (target - clamped) * p,
+            (dur as f32 * p).round() as u64,
+        )
+    })
 }
 
 pub const FADE_MS: u64 = 150;
@@ -120,7 +158,11 @@ pub fn expandable(clamped: f32, full: f32, cap: f32, unclamped: bool) -> bool {
 }
 
 pub fn delay_ms(ms: u64) -> u64 {
-    if phoenix_base::prefs::motion(ms).as_millis() <= 1 { 0 } else { ms }
+    if phoenix_base::prefs::motion(ms).as_millis() <= 1 {
+        0
+    } else {
+        ms
+    }
 }
 
 pub fn bar_delay(me: bool, expandable: bool) -> u64 {
@@ -165,7 +207,11 @@ pub fn toast(user: Id, banner_h: f32) -> Option<AnyElement> {
         .relative()
         .p(z(12.))
         .rounded(z(8.))
-        .bg(c(tok(if success { idx::BACKGROUND_BASE_LOW } else { idx::BACKGROUND_SURFACE_HIGHEST })))
+        .bg(c(tok(if success {
+            idx::BACKGROUND_BASE_LOW
+        } else {
+            idx::BACKGROUND_SURFACE_HIGHEST
+        })))
         .shadow(phoenix_ui_kit::shadow::shadow_high())
         .child(
             div()
@@ -175,7 +221,10 @@ pub fn toast(user: Id, banner_h: f32) -> Option<AnyElement> {
                 .size_full()
                 .rounded(z(8.))
                 .border_1()
-                .when(success, |d| d.bg(c(tok(idx::TOAST_SUCCESS_BACKGROUND))).border_color(c(tok(idx::TOAST_SUCCESS_BORDER))))
+                .when(success, |d| {
+                    d.bg(c(tok(idx::TOAST_SUCCESS_BACKGROUND)))
+                        .border_color(c(tok(idx::TOAST_SUCCESS_BORDER)))
+                })
                 .when(!success, |d| d.border_color(c(tok(idx::BORDER_NORMAL)))),
         )
         .child(
@@ -186,14 +235,33 @@ pub fn toast(user: Id, banner_h: f32) -> Option<AnyElement> {
                 .justify_center()
                 .gap(z(8.))
                 .when(success, |d| {
-                    d.child(gpui::svg().path(phoenix_theme::icons::path("circle-check")).size(z(18.)).flex_none().text_color(c(tok(idx::ICON_FEEDBACK_POSITIVE))))
+                    d.child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("circle-check"))
+                            .size(z(18.))
+                            .flex_none()
+                            .text_color(c(tok(idx::ICON_FEEDBACK_POSITIVE))),
+                    )
                 })
-                .child(div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).child(toast_text(t.sent))),
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .child(toast_text(t.sent)),
+                ),
         );
     let delay = delay_ms(TOAST_DELAY_MS);
     let enter = phoenix_base::prefs::motion(FADE_MS).as_millis() as u64;
     let total = delay + enter;
-    let row = div().absolute().left_0().w_full().top(z((banner_h - 56.) / 2.)).flex().justify_center().child(card);
+    let row = div()
+        .absolute()
+        .left_0()
+        .w_full()
+        .top(z((banner_h - 56.) / 2.))
+        .flex()
+        .justify_center()
+        .child(card);
     let el = if total > 1 && t.since.elapsed() < Duration::from_millis(total) {
         row.with_animation(
             gpui::ElementId::Name(format!("ptb-toast-{}-{:?}", user.0, t.since).into()),
@@ -207,11 +275,17 @@ pub fn toast(user: Id, banner_h: f32) -> Option<AnyElement> {
     } else {
         row.into_any_element()
     };
-    Some(phoenix_media::lru::deferred(el).with_priority(45).into_any_element())
+    Some(
+        phoenix_media::lru::deferred(el)
+            .with_priority(45)
+            .into_any_element(),
+    )
 }
 
 fn heights(uid: Id, layout: Layout) -> (f32, f32) {
-    HEIGHTS.with(|h| h.borrow().get(&(uid.0, layout)).copied()).unwrap_or_default()
+    HEIGHTS
+        .with(|h| h.borrow().get(&(uid.0, layout)).copied())
+        .unwrap_or_default()
 }
 
 fn measure_height(uid: Id, layout: Layout, full: bool) -> impl IntoElement {
@@ -248,7 +322,6 @@ fn pinned(uid: Id, layout: Layout) -> Option<Instant> {
     PINNED.with(|p| p.borrow().get(&(uid.0, layout)).copied())
 }
 
-
 pub fn ease(t: f32) -> f32 {
     phoenix_ui_kit::hover::cubic_bezier(0.25, 0.1, 0.25, 1.)(t)
 }
@@ -258,15 +331,30 @@ pub fn icon_ease(t: f32) -> f32 {
 }
 
 pub fn interaction(user: Id, layout: Layout) -> Option<Interaction> {
-    ACTIVE.with(|a| a.borrow().as_ref().filter(|a| a.user == user && a.layout == layout).map(|a| a.kind))
+    ACTIVE.with(|a| {
+        a.borrow()
+            .as_ref()
+            .filter(|a| a.user == user && a.layout == layout)
+            .map(|a| a.kind)
+    })
 }
 
 fn active_since(user: Id, layout: Layout) -> Option<Instant> {
-    ACTIVE.with(|a| a.borrow().as_ref().filter(|a| a.user == user && a.layout == layout).map(|a| a.since))
+    ACTIVE.with(|a| {
+        a.borrow()
+            .as_ref()
+            .filter(|a| a.user == user && a.layout == layout)
+            .map(|a| a.since)
+    })
 }
 
 fn reply_input(user: Id, layout: Layout) -> Option<Entity<TextareaState>> {
-    ACTIVE.with(|a| a.borrow().as_ref().filter(|a| a.user == user && a.layout == layout).and_then(|a| a.input.clone()))
+    ACTIVE.with(|a| {
+        a.borrow()
+            .as_ref()
+            .filter(|a| a.user == user && a.layout == layout)
+            .and_then(|a| a.input.clone())
+    })
 }
 
 pub fn reset() {
@@ -274,16 +362,41 @@ pub fn reset() {
 }
 
 pub fn react_target() -> Option<Id> {
-    ACTIVE.with(|a| a.borrow().as_ref().filter(|a| a.kind == Interaction::React).map(|a| a.user))
+    ACTIVE.with(|a| {
+        a.borrow()
+            .as_ref()
+            .filter(|a| a.kind == Interaction::React)
+            .map(|a| a.user)
+    })
 }
 
-pub fn dm_allowed(is_self: bool, lurking: bool, friend: bool, mut guilds: impl Iterator<Item = Id>, restricted: &[u64]) -> bool {
+pub fn dm_allowed(
+    is_self: bool,
+    lurking: bool,
+    friend: bool,
+    mut guilds: impl Iterator<Item = Id>,
+    restricted: &[u64],
+) -> bool {
     !is_self && !lurking && (friend || guilds.any(|g| !restricted.contains(&g.0)))
 }
 
-
-pub fn begin(user: Id, layout: Layout, kind: Interaction, input: Option<Entity<TextareaState>>, sub: Option<gpui::Subscription>) {
-    ACTIVE.with(|a| *a.borrow_mut() = Some(Active { user, layout, kind, since: Instant::now(), input, _sub: sub }));
+pub fn begin(
+    user: Id,
+    layout: Layout,
+    kind: Interaction,
+    input: Option<Entity<TextareaState>>,
+    sub: Option<gpui::Subscription>,
+) {
+    ACTIVE.with(|a| {
+        *a.borrow_mut() = Some(Active {
+            user,
+            layout,
+            kind,
+            since: Instant::now(),
+            input,
+            _sub: sub,
+        })
+    });
 }
 
 pub fn react_content(username: &str, details: Option<&str>, emoji: &str) -> String {
@@ -302,7 +415,6 @@ pub fn reply_content(username: &str, details: Option<&str>, input: &str) -> Stri
     }
 }
 
-
 pub fn shadow_low() -> Vec<gpui::BoxShadow> {
     vec![gpui::BoxShadow {
         color: gpui::hsla(0., 0., 0., 0.14),
@@ -314,14 +426,23 @@ pub fn shadow_low() -> Vec<gpui::BoxShadow> {
 }
 
 fn scaled_icon(key: u64, path: SharedString, scale: bool, themed: bool) -> AnyElement {
-    let rest = if themed { idx::ICON_STRONG } else { idx::INTERACTIVE_TEXT_DEFAULT };
+    let rest = if themed {
+        idx::ICON_STRONG
+    } else {
+        idx::INTERACTIVE_TEXT_DEFAULT
+    };
     let pressed = gpui::svg()
         .path(path)
         .flex_none()
         .text_color(c(tok(rest)))
-        .group_hover("ptb-btn", |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
+        .group_hover("ptb-btn", |s| {
+            s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))
+        })
         .id("ptb-glyph")
-        .group_active("ptb-btn", |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))).size(z(16.)));
+        .group_active("ptb-btn", |s| {
+            s.text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))
+                .size(z(16.))
+        });
     if !scale {
         return pressed.size(z(16.)).into_any_element();
     }
@@ -339,7 +460,15 @@ fn scaled_icon(key: u64, path: SharedString, scale: bool, themed: bool) -> AnyEl
     }
 }
 
-pub fn toolbar_button(id: impl Into<gpui::ElementId>, key: u64, icon: &str, first: bool, last: bool, scale: bool, themed: bool) -> gpui::Stateful<Div> {
+pub fn toolbar_button(
+    id: impl Into<gpui::ElementId>,
+    key: u64,
+    icon: &str,
+    first: bool,
+    last: bool,
+    scale: bool,
+    themed: bool,
+) -> gpui::Stateful<Div> {
     let l = if first { 100. } else { 6. };
     let r = if last { 100. } else { 6. };
     let el = div()
@@ -360,20 +489,44 @@ pub fn toolbar_button(id: impl Into<gpui::ElementId>, key: u64, icon: &str, firs
         .cursor_pointer()
         .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
         .active(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG))))
-        .child(div().size(z(16.)).flex().flex_none().items_center().justify_center().child(scaled_icon(key, phoenix_theme::icons::path(icon), scale, themed)));
+        .child(
+            div()
+                .size(z(16.))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .child(scaled_icon(
+                    key,
+                    phoenix_theme::icons::path(icon),
+                    scale,
+                    themed,
+                )),
+        );
     phoenix_ui_kit::hover::track(el, key)
 }
 
 fn visible(container: u64, bar: u64) -> Option<Instant> {
-    let a = phoenix_ui_kit::hover::state(container).filter(|s| s.0).map(|s| s.1);
-    let b = phoenix_ui_kit::hover::state(bar).filter(|s| s.0).map(|s| s.1);
+    let a = phoenix_ui_kit::hover::state(container)
+        .filter(|s| s.0)
+        .map(|s| s.1);
+    let b = phoenix_ui_kit::hover::state(bar)
+        .filter(|s| s.0)
+        .map(|s| s.1);
     match (a, b) {
         (Some(x), Some(y)) => Some(x.min(y)),
         (x, y) => x.or(y),
     }
 }
 
-fn popover(bar_key: u64, since: Option<Instant>, delay: u64, top_rest: f32, right: f32, buttons: Vec<AnyElement>) -> AnyElement {
+fn popover(
+    bar_key: u64,
+    since: Option<Instant>,
+    delay: u64,
+    top_rest: f32,
+    right: f32,
+    buttons: Vec<AnyElement>,
+) -> AnyElement {
     let bar = div()
         .id(("ptb-bar", bar_key))
         .absolute()
@@ -392,7 +545,11 @@ fn popover(bar_key: u64, since: Option<Instant>, delay: u64, top_rest: f32, righ
     let ms = phoenix_base::prefs::motion(FADE_MS).as_millis() as u64;
     let total = ms + delay;
     match since {
-        None => bar.top(z(top_rest)).opacity(0.).invisible().into_any_element(),
+        None => bar
+            .top(z(top_rest))
+            .opacity(0.)
+            .invisible()
+            .into_any_element(),
         Some(at) if ms > 0 && at.elapsed() < Duration::from_millis(total) => bar
             .top(z(top_rest + 2.))
             .opacity(0.)
@@ -414,12 +571,20 @@ fn bubble_bg(hover: bool) -> gpui::Hsla {
     if !hover {
         return base;
     }
-    let over = if phoenix_theme::is_light() { gpui::hsla(0., 0., 0., 1.) } else { gpui::hsla(0., 0., 1., 1.) };
+    let over = if phoenix_theme::is_light() {
+        gpui::hsla(0., 0., 0., 1.)
+    } else {
+        gpui::hsla(0., 0., 1., 1.)
+    };
     phoenix_ui_kit::hover::mix(base, over, 0.04)
 }
 
 fn bubble_border(themed: bool) -> gpui::Hsla {
-    if themed && !phoenix_theme::is_light() { c(tok(idx::BORDER_STRONG)) } else { c(tok(idx::BORDER_MUTED)) }
+    if themed && !phoenix_theme::is_light() {
+        c(tok(idx::BORDER_STRONG))
+    } else {
+        c(tok(idx::BORDER_MUTED))
+    }
 }
 
 fn thought_dots(bg: gpui::Hsla, border: gpui::Hsla) -> [Div; 2] {
@@ -463,11 +628,24 @@ fn bubble(content: AnyElement, hover: bool, themed: bool, clickable: bool) -> Di
                 .tag(|| "ptb-bubble".into())
                 .child(content),
         )
-        .child(div().absolute().top_0().left(z(11.)).w(z(18.)).h(z(1.)).bg(bg))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left(z(11.))
+                .w(z(18.))
+                .h(z(1.))
+                .bg(bg),
+        )
 }
 
 pub fn preview_bubble(content: AnyElement, themed: bool) -> Div {
-    bubble(div().line_clamp(2).child(content).into_any_element(), false, themed, false)
+    bubble(
+        div().line_clamp(2).child(content).into_any_element(),
+        false,
+        themed,
+        false,
+    )
 }
 
 fn measure(uid: Id, layout: Layout) -> impl IntoElement {
@@ -509,51 +687,63 @@ pub fn reply_offset(layout: Layout, themed: bool) -> f32 {
 pub const REPLY_ROWS: usize = 4;
 
 fn reply_box(input: &Entity<TextareaState>, layout: Layout, themed: bool, top: f32) -> AnyElement {
-    let w = if layout == Layout::Sidebar { 276. } else { 300. };
+    let w = if layout == Layout::Sidebar {
+        276.
+    } else {
+        300.
+    };
     let anchored = phoenix_media::lru::deferred(
-        gpui::anchored().position_mode(gpui::AnchoredPositionMode::Local).position(gpui::point(z(reply_offset(layout, themed)), z(top + 6.))).child(
-            div()
-                .id("ptb-reply")
-                .occlude()
-                .w(z(w))
-                .p(z(16.))
-                .rounded(z(8.))
-                .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
-                .border_1()
-                .border_color(c(tok(idx::BORDER_SUBTLE)))
-                .shadow(vec![gpui::BoxShadow {
-                    color: gpui::hsla(0., 0., 0., 0.24),
-                    offset: gpui::point(z(0.), z(12.)),
-                    blur_radius: z(24.),
-                    spread_radius: z(0.),
-                    inset: false,
-                }])
-                .child(
-                    div()
-                        .min_h(z(88.))
-                        .rounded(z(8.))
-                        .px(z(16.))
-                        .py(z(11.))
-                        .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
-                        .text_size(z(14.))
-                        .line_height(z(22.))
-                        .text_color(c(tok(idx::TEXT_DEFAULT)))
-                        .child(
-                            div().mx(z(-4.)).child(
-                                Textarea::new(input)
-                                    .token(phoenix_chat_ui::rich_input::render_token)
-                                    .appearance(false)
-                                    .bordered(false)
-                                    .xsmall()
-                                    .text_size(z(14.))
-                                    .line_height(z(22.)),
+        gpui::anchored()
+            .position_mode(gpui::AnchoredPositionMode::Local)
+            .position(gpui::point(z(reply_offset(layout, themed)), z(top + 6.)))
+            .child(
+                div()
+                    .id("ptb-reply")
+                    .occlude()
+                    .w(z(w))
+                    .p(z(16.))
+                    .rounded(z(8.))
+                    .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
+                    .border_1()
+                    .border_color(c(tok(idx::BORDER_SUBTLE)))
+                    .shadow(vec![gpui::BoxShadow {
+                        color: gpui::hsla(0., 0., 0., 0.24),
+                        offset: gpui::point(z(0.), z(12.)),
+                        blur_radius: z(24.),
+                        spread_radius: z(0.),
+                        inset: false,
+                    }])
+                    .child(
+                        div()
+                            .min_h(z(88.))
+                            .rounded(z(8.))
+                            .px(z(16.))
+                            .py(z(11.))
+                            .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
+                            .text_size(z(14.))
+                            .line_height(z(22.))
+                            .text_color(c(tok(idx::TEXT_DEFAULT)))
+                            .child(
+                                div().mx(z(-4.)).child(
+                                    Textarea::new(input)
+                                        .token(phoenix_chat_ui::rich_input::render_token)
+                                        .appearance(false)
+                                        .bordered(false)
+                                        .xsmall()
+                                        .text_size(z(14.))
+                                        .line_height(z(22.)),
+                                ),
                             ),
-                        ),
-                ),
-        ),
+                    ),
+            ),
     )
     .with_priority(40);
-    div().absolute().top_0().left_0().child(anchored).into_any_element()
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .child(anchored)
+        .into_any_element()
 }
 
 pub fn scrim(user: Id, layout: Layout) -> Option<AnyElement> {
@@ -607,12 +797,27 @@ pub fn status<H: ToolbarHost>(
         let prompt = div()
             .flex()
             .items_center()
-            .child(gpui::svg().path(phoenix_theme::icons::path("plus-circle")).size(z(16.)).mr(z(4.)).flex_none().text_color(c(tok(if hover { idx::TEXT_DEFAULT } else { idx::TEXT_MUTED }))))
+            .child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("plus-circle"))
+                    .size(z(16.))
+                    .mr(z(4.))
+                    .flex_none()
+                    .text_color(c(tok(if hover {
+                        idx::TEXT_DEFAULT
+                    } else {
+                        idx::TEXT_MUTED
+                    }))),
+            )
             .child(
                 div()
                     .text_size(z(14.))
                     .line_height(z(18.))
-                    .text_color(c(tok(if hover { idx::TEXT_DEFAULT } else { idx::TEXT_MUTED })))
+                    .text_color(c(tok(if hover {
+                        idx::TEXT_DEFAULT
+                    } else {
+                        idx::TEXT_MUTED
+                    })))
                     .child(phoenix_i18n::t!("ptb.add_status")),
             );
         let el = div()
@@ -620,7 +825,9 @@ pub fn status<H: ToolbarHost>(
             .relative()
             .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_custom_status(cx)))
             .node("button", || "ptb-add-status".into())
-            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.add_custom_status")))
+            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                "ptb.add_custom_status"
+            )))
             .child(bubble(prompt.into_any_element(), false, themed, true));
         return Some(phoenix_ui_kit::hover::track(el, ck).into_any_element());
     };
@@ -629,13 +836,35 @@ pub fn status<H: ToolbarHost>(
     let (ch, fh) = heights(uid, layout);
     let can_expand = expandable(ch, fh, cap, unclamped);
     let interacting = interaction(uid, layout);
-    let hover_since = if interacting.is_some() { None } else { phoenix_ui_kit::hover::state(ck).filter(|s| s.0).map(|s| s.1) };
+    let hover_since = if interacting.is_some() {
+        None
+    } else {
+        phoenix_ui_kit::hover::state(ck)
+            .filter(|s| s.0)
+            .map(|s| s.1)
+    };
     let open_since = pinned(uid, layout).or(hover_since).filter(|_| can_expand);
     let mk = |t: &SharedString| H::status_wrapped(t.clone(), true);
     let mk_probe = |t: &SharedString| H::status_wrapped(t.clone(), false);
     let open_clamp = if unclamped { 1000 } else { OPEN_CLAMP };
-    let probe_clamped = div().absolute().top_0().left_0().w_full().invisible().line_clamp(2).child(mk_probe(&text)).child(measure_height(uid, layout, false));
-    let probe_full = div().absolute().top_0().left_0().w_full().invisible().line_clamp(open_clamp).child(mk_probe(&text)).child(measure_height(uid, layout, true));
+    let probe_clamped = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .w_full()
+        .invisible()
+        .line_clamp(2)
+        .child(mk_probe(&text))
+        .child(measure_height(uid, layout, false));
+    let probe_full = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .w_full()
+        .invisible()
+        .line_clamp(open_clamp)
+        .child(mk_probe(&text))
+        .child(measure_height(uid, layout, true));
     let target = expand_target(fh, cap, unclamped);
     let fold_key = (uid.0, layout);
     let delay = delay_ms(EXPAND_DELAY_MS);
@@ -647,18 +876,24 @@ pub fn status<H: ToolbarHost>(
                 f.insert(fold_key, Fold::Open(at));
                 None
             }
-            (None, Some(Fold::Open(start))) => match collapse_from(start.elapsed().as_millis() as f32, delay, dur, ch, target) {
-                Some((from, ms)) if ms > 0 => {
-                    let at = Instant::now();
-                    f.insert(fold_key, Fold::Closing { from, at, ms });
-                    Some((from, at, ms))
+            (None, Some(Fold::Open(start))) => {
+                match collapse_from(start.elapsed().as_millis() as f32, delay, dur, ch, target) {
+                    Some((from, ms)) if ms > 0 => {
+                        let at = Instant::now();
+                        f.insert(fold_key, Fold::Closing { from, at, ms });
+                        Some((from, at, ms))
+                    }
+                    _ => {
+                        f.remove(&fold_key);
+                        None
+                    }
                 }
-                _ => {
-                    f.remove(&fold_key);
-                    None
-                }
-            },
-            (None, Some(Fold::Closing { from, at, ms })) if at.elapsed() < Duration::from_millis(ms) => Some((from, at, ms)),
+            }
+            (None, Some(Fold::Closing { from, at, ms }))
+                if at.elapsed() < Duration::from_millis(ms) =>
+            {
+                Some((from, at, ms))
+            }
             (None, Some(_)) => {
                 f.remove(&fold_key);
                 None
@@ -676,7 +911,13 @@ pub fn status<H: ToolbarHost>(
                 .with_animation(
                     gpui::ElementId::Name(format!("ptb-fold-{}-{lk}-{at:?}", uid.0).into()),
                     gpui::Animation::new(Duration::from_millis(ms)),
-                    move |d, t| if t >= 1. { d.line_clamp(2) } else { d.max_h(z(from + (ch - from) * t)) },
+                    move |d, t| {
+                        if t >= 1. {
+                            d.line_clamp(2)
+                        } else {
+                            d.max_h(z(from + (ch - from) * t))
+                        }
+                    },
                 )
                 .into_any_element(),
             None => div().line_clamp(2).child(mk(&text)).into_any_element(),
@@ -696,45 +937,115 @@ pub fn status<H: ToolbarHost>(
                                 return d.line_clamp(2);
                             }
                             let p = ((ms - delay as f32) / dur.max(1) as f32).clamp(0., 1.);
-                            d.line_clamp(open_clamp).max_h(z(start + (target - start) * p))
+                            d.line_clamp(open_clamp)
+                                .max_h(z(start + (target - start) * p))
                         },
                     )
                     .into_any_element()
             } else {
-                el.line_clamp(open_clamp).max_h(z(target)).into_any_element()
+                el.line_clamp(open_clamp)
+                    .max_h(z(target))
+                    .into_any_element()
             }
         }
     };
-    let content = div().relative().child(probe_clamped).child(probe_full).child(visible_text).into_any_element();
-    let shown = if interacting.is_some() { None } else { visible(ck, bk) };
+    let content = div()
+        .relative()
+        .child(probe_clamped)
+        .child(probe_full)
+        .child(visible_text)
+        .into_any_element();
+    let shown = if interacting.is_some() {
+        None
+    } else {
+        visible(ck, bk)
+    };
     let bar = if me {
         let e1 = e.clone();
         let e2 = e.clone();
-        let edit = toolbar_button(("ptb-edit", uid.0 + lk), phoenix_ui_kit::hover::key(("ptb-edit", uid.0, lk)), "pen", true, false, false, themed)
-            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.edit")))
-            .on_click(move |_, _, cx| e1.update(cx, |a, cx| a.open_custom_status(cx)))
-            .node("button", || "ptb-edit".into());
-        let clear = toolbar_button(("ptb-clear", uid.0 + lk), phoenix_ui_kit::hover::key(("ptb-clear", uid.0, lk)), "chat/trash", false, true, false, themed)
-            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.clear")))
-            .on_click(move |_, _, cx| e2.update(cx, |a, cx| a.clear_custom_status_from_profile(cx)))
-            .node("button", || "ptb-clear".into());
-        Some(popover(bk, shown, bar_delay(true, can_expand), -20., own_right(w), vec![edit.into_any_element(), clear.into_any_element()]))
+        let edit = toolbar_button(
+            ("ptb-edit", uid.0 + lk),
+            phoenix_ui_kit::hover::key(("ptb-edit", uid.0, lk)),
+            "pen",
+            true,
+            false,
+            false,
+            themed,
+        )
+        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.edit")))
+        .on_click(move |_, _, cx| e1.update(cx, |a, cx| a.open_custom_status(cx)))
+        .node("button", || "ptb-edit".into());
+        let clear = toolbar_button(
+            ("ptb-clear", uid.0 + lk),
+            phoenix_ui_kit::hover::key(("ptb-clear", uid.0, lk)),
+            "chat/trash",
+            false,
+            true,
+            false,
+            themed,
+        )
+        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.clear")))
+        .on_click(move |_, _, cx| e2.update(cx, |a, cx| a.clear_custom_status_from_profile(cx)))
+        .node("button", || "ptb-clear".into());
+        Some(popover(
+            bk,
+            shown,
+            bar_delay(true, can_expand),
+            -20.,
+            own_right(w),
+            vec![edit.into_any_element(), clear.into_any_element()],
+        ))
     } else if app.others_toolbar_shown(uid, guild) {
         let e1 = e.clone();
         let e2 = e.clone();
-        let react = toolbar_button(("ptb-react", uid.0 + lk), phoenix_ui_kit::hover::key(("ptb-react", uid.0, lk)), "chat/add-reaction", true, false, true, themed)
-            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.send_reaction")))
-            .on_click(move |_, w, cx| e1.update(cx, |a, cx| a.start_profile_interaction(uid, layout, Interaction::React, w, cx)))
-            .node("button", || "ptb-react".into());
-        let reply = toolbar_button(("ptb-reply", uid.0 + lk), phoenix_ui_kit::hover::key(("ptb-reply-btn", uid.0, lk)), "reply", false, true, true, themed)
-            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.reply")))
-            .on_click(move |_, w, cx| e2.update(cx, |a, cx| a.start_profile_interaction(uid, layout, Interaction::Reply, w, cx)))
-            .node("button", || "ptb-reply".into());
-        Some(popover(bk, shown, bar_delay(false, can_expand), -16., others_right(w), vec![react.into_any_element(), reply.into_any_element()]))
+        let react = toolbar_button(
+            ("ptb-react", uid.0 + lk),
+            phoenix_ui_kit::hover::key(("ptb-react", uid.0, lk)),
+            "chat/add-reaction",
+            true,
+            false,
+            true,
+            themed,
+        )
+        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+            "ptb.send_reaction"
+        )))
+        .on_click(move |_, w, cx| {
+            e1.update(cx, |a, cx| {
+                a.start_profile_interaction(uid, layout, Interaction::React, w, cx)
+            })
+        })
+        .node("button", || "ptb-react".into());
+        let reply = toolbar_button(
+            ("ptb-reply", uid.0 + lk),
+            phoenix_ui_kit::hover::key(("ptb-reply-btn", uid.0, lk)),
+            "reply",
+            false,
+            true,
+            true,
+            themed,
+        )
+        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("ptb.reply")))
+        .on_click(move |_, w, cx| {
+            e2.update(cx, |a, cx| {
+                a.start_profile_interaction(uid, layout, Interaction::Reply, w, cx)
+            })
+        })
+        .node("button", || "ptb-reply".into());
+        Some(popover(
+            bk,
+            shown,
+            bar_delay(false, can_expand),
+            -16.,
+            others_right(w),
+            vec![react.into_any_element(), reply.into_any_element()],
+        ))
     } else {
         None
     };
-    let reply = (interacting == Some(Interaction::Reply)).then(|| reply_input(uid, layout)).flatten();
+    let reply = (interacting == Some(Interaction::Reply))
+        .then(|| reply_input(uid, layout))
+        .flatten();
     let h = size.map_or(36., |s| s.1);
     let el = div()
         .id(("ptb-status", uid.0 + lk))
@@ -742,19 +1053,37 @@ pub fn status<H: ToolbarHost>(
         .tag(|| "ptb-status".into())
         .child(measure(uid, layout))
         .child(bubble(content, me && hover, themed, false))
-        .children(can_expand.then(|| expand_button(uid, layout, open_since.is_some(), me && hover, cx)))
+        .children(
+            can_expand.then(|| expand_button(uid, layout, open_since.is_some(), me && hover, cx)),
+        )
         .children(bar)
         .children(reply.map(|i| reply_box(&i, layout, themed, h)));
     let el = phoenix_ui_kit::hover::track(el, ck);
-    Some(if interacting.is_some() { phoenix_media::lru::deferred(el).with_priority(30).into_any_element() } else { el.into_any_element() })
+    Some(if interacting.is_some() {
+        phoenix_media::lru::deferred(el)
+            .with_priority(30)
+            .into_any_element()
+    } else {
+        el.into_any_element()
+    })
 }
 
-fn expand_button<H: ToolbarHost>(uid: Id, layout: Layout, open: bool, hover: bool, cx: &mut Context<H>) -> AnyElement {
+fn expand_button<H: ToolbarHost>(
+    uid: Id,
+    layout: Layout,
+    open: bool,
+    hover: bool,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let key = phoenix_ui_kit::hover::key(("ptb-expand", uid.0, layout as u64));
     let shown = phoenix_ui_kit::focus_ring::shown(key);
     let e = cx.entity();
     let e2 = e.clone();
-    let label = if open { phoenix_i18n::t!("ptb.collapse_status") } else { phoenix_i18n::t!("ptb.expand_status") };
+    let label = if open {
+        phoenix_i18n::t!("ptb.collapse_status")
+    } else {
+        phoenix_i18n::t!("ptb.expand_status")
+    };
     let btn = div()
         .id(("ptb-expand", uid.0 + layout as u64))
         .absolute()
@@ -768,13 +1097,20 @@ fn expand_button<H: ToolbarHost>(uid: Id, layout: Layout, open: bool, hover: boo
         .bg(bubble_bg(hover))
         .text_color(c(tok(idx::TEXT_DEFAULT)))
         .when(!shown, |d| d.opacity(0.))
-        .when(shown, |d| d.cursor_pointer().tooltip(phoenix_ui_kit::tooltip::tip(label)))
+        .when(shown, |d| {
+            d.cursor_pointer()
+                .tooltip(phoenix_ui_kit::tooltip::tip(label))
+        })
         .child(
             gpui::svg()
                 .path(phoenix_theme::icons::path("chevron"))
                 .size(z(16.))
                 .text_color(c(tok(idx::TEXT_DEFAULT)))
-                .when(open, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI)))),
+                .when(open, |s| {
+                    s.with_transformation(gpui::Transformation::rotate(gpui::radians(
+                        std::f32::consts::PI,
+                    )))
+                }),
         )
         .on_click(move |_, _, cx| {
             toggle_pinned(uid, layout);
@@ -840,7 +1176,10 @@ mod tests {
         set_toast(u, None);
         assert_eq!(toast_state().map(|t| t.sent), Some(None));
         let since = set_toast(u, Some(Interaction::Reply));
-        assert_eq!(toast_text(Some(Interaction::Reply)), phoenix_i18n::t!("ptb.toast_reply"));
+        assert_eq!(
+            toast_text(Some(Interaction::Reply)),
+            phoenix_i18n::t!("ptb.toast_reply")
+        );
         clear_toast_if(Instant::now() + Duration::from_secs(1));
         assert!(toast_state().is_some());
         clear_toast_if(since);

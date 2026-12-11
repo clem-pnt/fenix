@@ -2,7 +2,8 @@ use std::{cell::RefCell, collections::HashMap};
 
 use futures::AsyncReadExt;
 use gpui::{
-    AnyElement, App, Entity, FontWeight, IntoElement, ParentElement, SharedString, StyledText, Styled, div,
+    AnyElement, App, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    StyledText, div,
     http_client::{AsyncBody, Request},
     prelude::*,
 };
@@ -31,28 +32,40 @@ thread_local! {
     static LANG: RefCell<Option<LangPicker>> = const { RefCell::new(None) };
 }
 
-
 fn entry(url: &SharedString) -> Option<Entry> {
     ENTRIES.with(|e| e.borrow().get(url).cloned())
 }
 
 fn update(url: &SharedString, f: impl FnOnce(&mut Entry)) {
-    ENTRIES.with(|e| f(e.borrow_mut().entry(url.clone()).or_insert_with(|| Entry { wrap: true, markdown: true, ..Default::default() })));
+    ENTRIES.with(|e| {
+        f(e.borrow_mut().entry(url.clone()).or_insert_with(|| Entry {
+            wrap: true,
+            markdown: true,
+            ..Default::default()
+        }))
+    });
 }
-
 
 fn fetch(url: SharedString, cx: &App) {
     update(&url, |_| {});
     let http = cx.http_client();
     cx.spawn(async move |cx| {
-        let req = Request::builder().uri(url.as_ref()).header("Range", RANGE).header("Accept", "text/plain").body(AsyncBody::default());
+        let req = Request::builder()
+            .uri(url.as_ref())
+            .header("Range", RANGE)
+            .header("Accept", "text/plain")
+            .body(AsyncBody::default());
         let result = match req {
             Ok(req) => http.send(req).await.ok(),
             Err(_) => None,
         };
         let mut done = None;
         if let Some(resp) = result.filter(|r| r.status().is_success()) {
-            let range = resp.headers().get("content-range").and_then(|v| v.to_str().ok()).map(str::to_owned);
+            let range = resp
+                .headers()
+                .get("content-range")
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
             let mut body = resp.into_body();
             let mut bytes = Vec::new();
             if body.read_to_end(&mut bytes).await.is_ok() {
@@ -84,17 +97,43 @@ fn icon_button(id: impl Into<gpui::ElementId>, icon: &str) -> gpui::Stateful<gpu
         .cursor_pointer()
         .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
         .hover(|s| s.text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
-        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(20.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(20.))
+                .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)),
+        )
 }
 
 fn lang_button(id: &'static str, url: SharedString, above: bool) -> gpui::Stateful<gpui::Div> {
-    icon_button(id, "angle-brackets").tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("plaintext.language"))).on_click(move |ev, w, cx: &mut App| open_language_picker(url.clone(), ev.position(), above, w, cx))
+    icon_button(id, "angle-brackets")
+        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+            "plaintext.language"
+        )))
+        .on_click(move |ev, w, cx: &mut App| {
+            open_language_picker(url.clone(), ev.position(), above, w, cx)
+        })
 }
 
-pub fn open_language_picker(url: SharedString, pos: gpui::Point<gpui::Pixels>, above: bool, w: &mut gpui::Window, cx: &mut App) {
-    let search = cx.new(|cx| InputState::new(w, cx).placeholder(phoenix_i18n::t!("plaintext.language_search")));
+pub fn open_language_picker(
+    url: SharedString,
+    pos: gpui::Point<gpui::Pixels>,
+    above: bool,
+    w: &mut gpui::Window,
+    cx: &mut App,
+) {
+    let search = cx.new(|cx| {
+        InputState::new(w, cx).placeholder(phoenix_i18n::t!("plaintext.language_search"))
+    });
     search.update(cx, |s, cx| s.focus(w, cx));
-    LANG.with(|l| *l.borrow_mut() = Some(LangPicker { url, pos, above, search }));
+    LANG.with(|l| {
+        *l.borrow_mut() = Some(LangPicker {
+            url,
+            pos,
+            above,
+            search,
+        })
+    });
     w.refresh();
 }
 
@@ -108,9 +147,20 @@ fn close_lang(w: &mut gpui::Window) {
 }
 
 fn lang_popout(url: &SharedString, current: &str, defer: bool, cx: &App) -> Option<AnyElement> {
-    let (pos, above, search) = LANG.with(|l| l.borrow().as_ref().filter(|p| p.url == *url).map(|p| (p.pos, p.above, p.search.clone())))?;
+    let (pos, above, search) = LANG.with(|l| {
+        l.borrow()
+            .as_ref()
+            .filter(|p| p.url == *url)
+            .map(|p| (p.pos, p.above, p.search.clone()))
+    })?;
     let query = search.read(cx).value().to_string();
-    let mut list = div().id("plaintext-lang-list").max_h(z(240.)).overflow_y_scroll().mt(z(4.)).flex().flex_col();
+    let mut list = div()
+        .id("plaintext-lang-list")
+        .max_h(z(240.))
+        .overflow_y_scroll()
+        .mt(z(4.))
+        .flex()
+        .flex_col();
     for (n, l) in filter_languages(&query).into_iter().enumerate() {
         let sel = l == current;
         let u = url.clone();
@@ -127,7 +177,11 @@ fn lang_popout(url: &SharedString, current: &str, defer: bool, cx: &App) -> Opti
                 .text_size(z(14.))
                 .line_height(z(18.))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(tk(if sel { idx::TEXT_STRONG } else { idx::TEXT_DEFAULT }))
+                .text_color(tk(if sel {
+                    idx::TEXT_STRONG
+                } else {
+                    idx::TEXT_DEFAULT
+                }))
                 .when(sel, |d| d.bg(tk(idx::BACKGROUND_MOD_NORMAL)))
                 .hover(|d| d.bg(tk(idx::BACKGROUND_MOD_SUBTLE)))
                 .on_click(move |_, w, _| {
@@ -135,7 +189,14 @@ fn lang_popout(url: &SharedString, current: &str, defer: bool, cx: &App) -> Opti
                     close_lang(w);
                 })
                 .child(l)
-                .when(sel, |d| d.child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(16.)).text_color(tk(idx::BRAND_500)))),
+                .when(sel, |d| {
+                    d.child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("check"))
+                            .size(z(16.))
+                            .text_color(tk(idx::BRAND_500)),
+                    )
+                }),
         );
     }
     let card = div()
@@ -165,25 +226,44 @@ fn lang_popout(url: &SharedString, current: &str, defer: bool, cx: &App) -> Opti
                 .child(Input::new(&search).appearance(false).bordered(false)),
         )
         .child(list);
-    let corner = if above { gpui::Anchor::BottomRight } else { gpui::Anchor::TopRight };
+    let corner = if above {
+        gpui::Anchor::BottomRight
+    } else {
+        gpui::Anchor::TopRight
+    };
     let at = gpui::point(pos.x - z(12.), pos.y);
-    let el = gpui::anchored().position(at).anchor(corner).snap_to_window_with_margin(z(8.)).child(card);
-    Some(if defer { gpui::deferred(el).with_priority(20).into_any_element() } else { el.into_any_element() })
+    let el = gpui::anchored()
+        .position(at)
+        .anchor(corner)
+        .snap_to_window_with_margin(z(8.))
+        .child(card);
+    Some(if defer {
+        gpui::deferred(el).with_priority(20).into_any_element()
+    } else {
+        el.into_any_element()
+    })
 }
 
 fn markdown_view(id: &'static str, text: &str, notice: Option<&str>) -> AnyElement {
-    let style = gpui_component::text::TextViewStyle::default().paragraph_gap(gpui::rems(0.5)).heading_font_size(|level, _| match level {
-        1 => z(24.),
-        2 => z(20.),
-        _ => z(16.),
-    });
+    let style = gpui_component::text::TextViewStyle::default()
+        .paragraph_gap(gpui::rems(0.5))
+        .heading_font_size(|level, _| match level {
+            1 => z(24.),
+            2 => z(20.),
+            _ => z(16.),
+        });
     div()
         .p(z(8.))
         .text_size(z(16.))
         .line_height(z(22.))
         .text_color(tk(idx::TEXT_DEFAULT))
         .child(gpui_component::text::TextView::markdown(id, text.to_owned()).style(style))
-        .children(notice.filter(|n| !n.is_empty()).map(|n| div().mt(z(4.)).text_color(tk(idx::TEXT_MUTED)).child(n.to_owned())))
+        .children(notice.filter(|n| !n.is_empty()).map(|n| {
+            div()
+                .mt(z(4.))
+                .text_color(tk(idx::TEXT_MUTED))
+                .child(n.to_owned())
+        }))
         .into_any_element()
 }
 
@@ -197,7 +277,11 @@ pub fn size_label(bytes: u64) -> SharedString {
         return phoenix_i18n::t!("size.mb", size = mb as u64);
     }
     let gb = (mb / 100.).round() / 10.;
-    let n = if gb.fract() == 0. { format!("{gb:.0}") } else { format!("{gb:.1}").replace('.', phoenix_i18n::t!("size.decimal").as_ref()) };
+    let n = if gb.fract() == 0. {
+        format!("{gb:.0}")
+    } else {
+        format!("{gb:.1}").replace('.', phoenix_i18n::t!("size.decimal").as_ref())
+    };
     phoenix_i18n::t!("size.gb", size = n)
 }
 
@@ -205,7 +289,17 @@ pub fn render(a: &Attachment, open_full: OpenFull, cx: &App) -> Option<AnyElemen
     let url = a.url.clone();
     let Some(e) = entry(&url) else {
         fetch(url, cx);
-        return Some(div().mt(z(4.)).min_w(z(302.)).h(z(118.)).rounded_t(z(4.)).border_1().border_color(tk(idx::BORDER_SUBTLE)).bg(tk(idx::BACKGROUND_BASE_LOWER)).into_any_element());
+        return Some(
+            div()
+                .mt(z(4.))
+                .min_w(z(302.))
+                .h(z(118.))
+                .rounded_t(z(4.))
+                .border_1()
+                .border_color(tk(idx::BORDER_SUBTLE))
+                .bg(tk(idx::BACKGROUND_BASE_LOWER))
+                .into_any_element(),
+        );
     };
     if e.failed {
         return None;
@@ -217,7 +311,11 @@ pub fn render(a: &Attachment, open_full: OpenFull, cx: &App) -> Option<AnyElemen
     let (shown, notice) = visible(&text, e.expanded, e.bytes_left);
     let notice = notice.map(|(whole, more)| {
         if whole {
-            if more == 1 { phoenix_i18n::t!("plaintext.line_left", n = more) } else { phoenix_i18n::t!("plaintext.lines_left", n = more) }
+            if more == 1 {
+                phoenix_i18n::t!("plaintext.line_left", n = more)
+            } else {
+                phoenix_i18n::t!("plaintext.lines_left", n = more)
+            }
         } else {
             phoenix_i18n::t!("plaintext.bytes_left", size = size_label(e.bytes_left))
         }
@@ -232,7 +330,15 @@ pub fn render(a: &Attachment, open_full: OpenFull, cx: &App) -> Option<AnyElemen
         let id = ts.resolve_font(&gpui::font(phoenix_text::fonts::mono_family()));
         let widest = format!("{shown}{suffix}")
             .lines()
-            .map(|l| l.chars().map(|ch| ts.advance(id, gpui::px(14.), ch).map(|a| f32::from(a.width)).unwrap_or(0.)).sum::<f32>())
+            .map(|l| {
+                l.chars()
+                    .map(|ch| {
+                        ts.advance(id, gpui::px(14.), ch)
+                            .map(|a| f32::from(a.width))
+                            .unwrap_or(0.)
+                    })
+                    .sum::<f32>()
+            })
             .fold(0., f32::max);
         let half = phoenix_ui_kit::viewport::viewport_w_css() * 0.5;
         (widest + 18.).min(half).max(302.)
@@ -253,7 +359,11 @@ pub fn render(a: &Attachment, open_full: OpenFull, cx: &App) -> Option<AnyElemen
             .child(StyledText::new(body).with_runs(runs))
             .into_any_element()
     };
-    let max_h = if e.expanded || as_md { 500. } else { (COLLAPSED_LINES as f32 * 16.).max(100.) + 26. };
+    let max_h = if e.expanded || as_md {
+        500.
+    } else {
+        (COLLAPSED_LINES as f32 * 16.).max(100.) + 26.
+    };
     let text_box = div()
         .id(("plaintext-body", a.size))
         .min_h(z(118.))
@@ -267,11 +377,23 @@ pub fn render(a: &Attachment, open_full: OpenFull, cx: &App) -> Option<AnyElemen
         .child(code);
     let can_expand = e.expanded || COLLAPSED_LINES < lines;
     let count = if e.bytes_left == 0 {
-        if lines == 1 { phoenix_i18n::t!("plaintext.line", n = lines) } else { phoenix_i18n::t!("plaintext.lines", n = lines) }
+        if lines == 1 {
+            phoenix_i18n::t!("plaintext.line", n = lines)
+        } else {
+            phoenix_i18n::t!("plaintext.lines", n = lines)
+        }
     } else {
         phoenix_i18n::t!("plaintext.more_than", n = lines)
     };
-    let toggle_label: SharedString = format!("{} ({count})", if e.expanded { phoenix_i18n::t!("plaintext.collapse") } else { phoenix_i18n::t!("plaintext.expand") }).into();
+    let toggle_label: SharedString = format!(
+        "{} ({count})",
+        if e.expanded {
+            phoenix_i18n::t!("plaintext.collapse")
+        } else {
+            phoenix_i18n::t!("plaintext.expand")
+        }
+    )
+    .into();
     let u1 = url.clone();
     let u2 = url.clone();
     let expand = can_expand.then(|| {
@@ -293,7 +415,16 @@ pub fn render(a: &Attachment, open_full: OpenFull, cx: &App) -> Option<AnyElemen
                     update(&u1, |e| e.expanded = !e.expanded);
                     w.refresh();
                 })
-                .child(gpui::svg().path(phoenix_theme::icons::path(if e.expanded { "chevron-up" } else { "chevron" })).size(z(20.)).text_color(tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path(if e.expanded {
+                            "chevron-up"
+                        } else {
+                            "chevron"
+                        }))
+                        .size(z(20.))
+                        .text_color(tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT)),
+                ),
         )
     });
     let name = div()
@@ -301,8 +432,24 @@ pub fn render(a: &Attachment, open_full: OpenFull, cx: &App) -> Option<AnyElemen
         .overflow_hidden()
         .flex()
         .flex_col()
-        .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(z(14.)).line_height(z(18.)).text_color(tk(idx::TEXT_DEFAULT)).child(a.filename.clone()))
-        .child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_SUBTLE)).child(size_label(a.size)));
+        .child(
+            div()
+                .min_w_0()
+                .overflow_hidden()
+                .text_ellipsis()
+                .whitespace_nowrap()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(tk(idx::TEXT_DEFAULT))
+                .child(a.filename.clone()),
+        )
+        .child(
+            div()
+                .text_size(z(12.))
+                .line_height(z(16.))
+                .text_color(tk(idx::TEXT_SUBTLE))
+                .child(size_label(a.size)),
+        );
     let open_url = a.url.clone();
     let footer = div()
         .flex()
@@ -321,55 +468,116 @@ pub fn render(a: &Attachment, open_full: OpenFull, cx: &App) -> Option<AnyElemen
         .child(name)
         .child(div().flex_grow(200.).min_w(z(16.)))
         .child(lang_button("plaintext-lang", url.clone(), false))
-        .child(icon_button("plaintext-full", "maximize").ml(z(16.)).tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("plaintext.whole_file"))).on_click({
-            let filename = a.filename.clone();
-            let size = a.size;
-            move |_, w, _| {
-                open_full(open_url.clone(), filename.clone(), size, w);
+        .child(
+            icon_button("plaintext-full", "maximize")
+                .ml(z(16.))
+                .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                    "plaintext.whole_file"
+                )))
+                .on_click({
+                    let filename = a.filename.clone();
+                    let size = a.size;
+                    move |_, w, _| {
+                        open_full(open_url.clone(), filename.clone(), size, w);
+                    }
+                }),
+        )
+        .child(
+            icon_button("plaintext-more", "more-horizontal")
+                .ml(z(16.))
+                .mr(z(4.))
+                .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                    "plaintext.more"
+                )))
+                .on_click(move |ev, w, _| {
+                    let p = ev.position();
+                    MENU.with(|m| *m.borrow_mut() = Some((u2.clone(), p)));
+                    w.refresh();
+                }),
+        );
+    let menu = MENU
+        .with(|m| m.borrow().clone())
+        .filter(|(u, _)| *u == url)
+        .map(|(u, pos)| {
+            let md = MARKDOWN.contains(&lang.as_str());
+            let dl = u.clone();
+            let wrap_url = u.clone();
+            let md_url = u.clone();
+            let mut items = vec![
+                MenuItem::action(
+                    phoenix_i18n::t!("plaintext.download"),
+                    Some(phoenix_theme::icons::path("download")),
+                    move |_, _, cx: &mut App| {
+                        MENU.with(|m| *m.borrow_mut() = None);
+                        cx.open_url(&dl);
+                    },
+                ),
+                MenuItem::check(
+                    phoenix_i18n::t!("plaintext.wrap"),
+                    e.wrap,
+                    move |_, w, _| {
+                        update(&wrap_url, |e| e.wrap = !e.wrap);
+                        w.refresh();
+                    },
+                ),
+            ];
+            if md {
+                items.push(MenuItem::check(
+                    phoenix_i18n::t!("plaintext.markdown"),
+                    e.markdown,
+                    move |_, w, _| {
+                        update(&md_url, |e| e.markdown = !e.markdown);
+                        w.refresh();
+                    },
+                ));
             }
-        }))
-        .child(icon_button("plaintext-more", "more-horizontal").ml(z(16.)).mr(z(4.)).tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("plaintext.more"))).on_click(move |ev, w, _| {
-            let p = ev.position();
-            MENU.with(|m| *m.borrow_mut() = Some((u2.clone(), p)));
-            w.refresh();
-        }));
-    let menu = MENU.with(|m| m.borrow().clone()).filter(|(u, _)| *u == url).map(|(u, pos)| {
-        let md = MARKDOWN.contains(&lang.as_str());
-        let dl = u.clone();
-        let wrap_url = u.clone();
-        let md_url = u.clone();
-        let mut items = vec![
-            MenuItem::action(phoenix_i18n::t!("plaintext.download"), Some(phoenix_theme::icons::path("download")), move |_, _, cx: &mut App| {
+            let dismiss: phoenix_ui_kit::context_menu::Dismiss = std::rc::Rc::new(|w, _| {
                 MENU.with(|m| *m.borrow_mut() = None);
-                cx.open_url(&dl);
-            }),
-            MenuItem::check(phoenix_i18n::t!("plaintext.wrap"), e.wrap, move |_, w, _| {
-                update(&wrap_url, |e| e.wrap = !e.wrap);
                 w.refresh();
-            }),
-        ];
-        if md {
-            items.push(MenuItem::check(phoenix_i18n::t!("plaintext.markdown"), e.markdown, move |_, w, _| {
-                update(&md_url, |e| e.markdown = !e.markdown);
-                w.refresh();
-            }));
-        }
-        let dismiss: phoenix_ui_kit::context_menu::Dismiss = std::rc::Rc::new(|w, _| {
-            MENU.with(|m| *m.borrow_mut() = None);
-            w.refresh();
+            });
+            phoenix_ui_kit::context_menu::render_anchored(
+                pos,
+                gpui::Anchor::BottomLeft,
+                items,
+                dismiss,
+            )
         });
-        phoenix_ui_kit::context_menu::render_anchored(pos, gpui::Anchor::BottomLeft, items, dismiss)
-    });
     let picker = lang_popout(&url, &lang, true, cx);
-    Some(div().mt(z(4.)).w(z(card_w)).max_w_full().min_w(z(302.)).flex().flex_col().child(text_box).child(footer).children(menu).children(picker).into_any_element())
+    Some(
+        div()
+            .mt(z(4.))
+            .w(z(card_w))
+            .max_w_full()
+            .min_w(z(302.))
+            .flex()
+            .flex_col()
+            .child(text_box)
+            .child(footer)
+            .children(menu)
+            .children(picker)
+            .into_any_element(),
+    )
 }
 
-pub fn render_full<H: AppHost>(url: &SharedString, filename: &SharedString, size: u64, viewport: Option<gpui::Size<gpui::Pixels>>, cx: &mut gpui::Context<H>) -> AnyElement {
+pub fn render_full<H: AppHost>(
+    url: &SharedString,
+    filename: &SharedString,
+    size: u64,
+    viewport: Option<gpui::Size<gpui::Pixels>>,
+    cx: &mut gpui::Context<H>,
+) -> AnyElement {
     let e = entry(url).unwrap_or_default();
     let lang = e.language(filename);
     let as_md = e.renders_markdown(filename);
     let text = e.text.clone().unwrap_or_default();
-    let notice = if e.bytes_left > 0 { format!("... {}", phoenix_i18n::t!("plaintext.bytes_left", size = size_label(e.bytes_left))) } else { String::new() };
+    let notice = if e.bytes_left > 0 {
+        format!(
+            "... {}",
+            phoenix_i18n::t!("plaintext.bytes_left", size = size_label(e.bytes_left))
+        )
+    } else {
+        String::new()
+    };
     let content = if as_md {
         markdown_view("plaintext-full-md", &text, Some(&notice))
     } else {
@@ -386,11 +594,14 @@ pub fn render_full<H: AppHost>(url: &SharedString, filename: &SharedString, size
             .into_any_element()
     };
     let zoom = phoenix_theme::zoom();
-    let (vw, vh) = viewport.map_or((1280., 800.), |v| (f32::from(v.width) / zoom, f32::from(v.height) / zoom));
+    let (vw, vh) = viewport.map_or((1280., 800.), |v| {
+        (f32::from(v.width) / zoom, f32::from(v.height) / zoom)
+    });
     let w = (vw * 0.8).min(1280.);
     let h = vh * 0.8;
     let ent = cx.entity();
-    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| ent.update(cx, |h, cx| h.close_modal(cx)));
+    let close: phoenix_ui_kit::modal::Action =
+        std::rc::Rc::new(move |_, cx| ent.update(cx, |h, cx| h.close_modal(cx)));
     let card = div()
         .w(z(w))
         .h(z(h))
@@ -427,8 +638,23 @@ pub fn render_full<H: AppHost>(url: &SharedString, filename: &SharedString, size
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_size(z(14.)).line_height(z(18.)).child(filename.clone()))
-                        .child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_SUBTLE)).child(size_label(size))),
+                        .child(
+                            div()
+                                .min_w_0()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .whitespace_nowrap()
+                                .text_size(z(14.))
+                                .line_height(z(18.))
+                                .child(filename.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(z(12.))
+                                .line_height(z(16.))
+                                .text_color(tk(idx::TEXT_SUBTLE))
+                                .child(size_label(size)),
+                        ),
                 )
                 .child(div().flex_grow(200.).min_w(z(16.)))
                 .child(lang_button("plaintext-full-lang", url.clone(), true)),
@@ -436,7 +662,6 @@ pub fn render_full<H: AppHost>(url: &SharedString, filename: &SharedString, size
         .children(lang_popout(url, &lang, false, cx));
     phoenix_ui_kit::modal::frame("plaintext-full", close, card)
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -447,7 +672,10 @@ mod tests {
         assert_eq!(size_label(512), phoenix_i18n::t!("size.kb", size = 1));
         assert_eq!(size_label(69_999), phoenix_i18n::t!("size.kb", size = 70));
         assert_eq!(size_label(4_213_337), phoenix_i18n::t!("size.mb", size = 5));
-        assert_eq!(size_label(2_000_000_000), phoenix_i18n::t!("size.gb", size = 2));
+        assert_eq!(
+            size_label(2_000_000_000),
+            phoenix_i18n::t!("size.gb", size = 2)
+        );
         assert!(size_label(1_500_000_000).starts_with('1'));
     }
 }

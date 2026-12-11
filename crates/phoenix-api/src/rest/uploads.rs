@@ -44,7 +44,10 @@ const MIB: u64 = 1 << 20;
 pub const MAX_ATTACHMENTS: usize = 10;
 pub const MAX_TOTAL_SIZE: u64 = 500 * MIB;
 
-pub fn max_file_size<'a>(premium_type: Option<u8>, guild: Option<(Option<u8>, impl IntoIterator<Item = &'a str>)>) -> u64 {
+pub fn max_file_size<'a>(
+    premium_type: Option<u8>,
+    guild: Option<(Option<u8>, impl IntoIterator<Item = &'a str>)>,
+) -> u64 {
     let user = match premium_type {
         Some(1) | Some(3) => 50 * MIB,
         Some(2) => 500 * MIB,
@@ -107,13 +110,16 @@ pub fn content_type_for(filename: &str) -> Option<&'static str> {
 }
 
 fn content_type(f: &FileUpload) -> Option<String> {
-    f.content_type.clone().or_else(|| content_type_for(&f.filename).map(str::to_owned))
+    f.content_type
+        .clone()
+        .or_else(|| content_type_for(&f.filename).map(str::to_owned))
 }
 
 pub const FLAG_IS_COMPONENTS_V2: u64 = 1 << 15;
 
 pub fn unique_filenames(files: &mut [FileUpload]) {
-    let mut taken: std::collections::HashSet<String> = files.iter().map(|f| f.filename.clone()).collect();
+    let mut taken: std::collections::HashSet<String> =
+        files.iter().map(|f| f.filename.clone()).collect();
     let mut seen = std::collections::HashSet::new();
     for f in files.iter_mut() {
         if seen.insert(f.filename.clone()) {
@@ -140,21 +146,41 @@ fn is_media(f: &FileUpload) -> bool {
 }
 
 fn gallery_item(f: &FileUpload) -> Value {
-    let mut item = json!({ "media": { "url": format!("attachment://{}", f.filename) }, "spoiler": f.spoiler });
-    if let Some(d) = f.description.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+    let mut item =
+        json!({ "media": { "url": format!("attachment://{}", f.filename) }, "spoiler": f.spoiler });
+    if let Some(d) = f
+        .description
+        .as_deref()
+        .map(str::trim)
+        .filter(|d| !d.is_empty())
+    {
         item["description"] = json!(d);
     }
     item
 }
 
 pub fn announcement_components(content: &str, files: &[FileUpload], hero: usize) -> Vec<Value> {
-    let Some(header) = files.get(hero) else { return Vec::new() };
-    let mut out = vec![json!({ "type": 12, "id": 82733, "items": [{ "media": { "url": format!("attachment://{}", header.filename) }, "spoiler": false }] })];
+    let Some(header) = files.get(hero) else {
+        return Vec::new();
+    };
+    let mut out = vec![
+        json!({ "type": 12, "id": 82733, "items": [{ "media": { "url": format!("attachment://{}", header.filename) }, "spoiler": false }] }),
+    ];
     if !content.is_empty() {
         out.push(json!({ "type": 10, "id": 82744, "content": content }));
     }
-    let rest: Vec<&FileUpload> = files.iter().enumerate().filter(|(i, _)| *i != hero).map(|(_, f)| f).collect();
-    let media: Vec<Value> = rest.iter().copied().filter(|f| is_media(f)).map(gallery_item).collect();
+    let rest: Vec<&FileUpload> = files
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != hero)
+        .map(|(_, f)| f)
+        .collect();
+    let media: Vec<Value> = rest
+        .iter()
+        .copied()
+        .filter(|f| is_media(f))
+        .map(gallery_item)
+        .collect();
     if !media.is_empty() {
         out.push(json!({ "type": 12, "id": 82755, "items": media }));
     }
@@ -243,7 +269,12 @@ pub fn message_attachments(files: &[FileUpload], uploaded: &[CloudUpload]) -> Va
                 if let Some(ct) = content_type(f) {
                     a["original_content_type"] = json!(ct);
                 }
-                if let Some(d) = f.description.as_deref().map(str::trim).filter(|d| !d.is_empty()) {
+                if let Some(d) = f
+                    .description
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|d| !d.is_empty())
+                {
                     a["description"] = json!(d);
                 }
                 if f.spoiler {
@@ -262,9 +293,13 @@ pub fn message_attachments(files: &[FileUpload], uploaded: &[CloudUpload]) -> Va
 }
 
 pub fn upload_url_allowed(url: &str, base: &str) -> bool {
-    let Ok(u) = url::Url::parse(url) else { return false };
+    let Ok(u) = url::Url::parse(url) else {
+        return false;
+    };
     if u.scheme() == "https"
-        && u.host_str().is_some_and(|h| h == "storage.googleapis.com" || h.ends_with(".storage.googleapis.com"))
+        && u.host_str().is_some_and(|h| {
+            h == "storage.googleapis.com" || h.ends_with(".storage.googleapis.com")
+        })
     {
         return true;
     }
@@ -272,16 +307,26 @@ pub fn upload_url_allowed(url: &str, base: &str) -> bool {
 }
 
 fn put_error(status: StatusCode, bytes: &[u8]) -> Error {
-    let raw = String::from_utf8_lossy(bytes).chars().take(300).collect::<String>();
+    let raw = String::from_utf8_lossy(bytes)
+        .chars()
+        .take(300)
+        .collect::<String>();
     Error::Api {
         status: status.as_u16(),
-        body: Box::new(ApiErrorBody { message: "attachment upload failed".into(), ..Default::default() }),
+        body: Box::new(ApiErrorBody {
+            message: "attachment upload failed".into(),
+            ..Default::default()
+        }),
         raw,
     }
 }
 
 impl RestClient {
-    pub async fn request_upload_urls(&self, channel: ChannelId, files: &[FileUpload]) -> Result<Vec<CloudUpload>> {
+    pub async fn request_upload_urls(
+        &self,
+        channel: ChannelId,
+        files: &[FileUpload],
+    ) -> Result<Vec<CloudUpload>> {
         #[derive(Deserialize)]
         struct Resp {
             attachments: Vec<CloudUpload>,
@@ -291,21 +336,38 @@ impl RestClient {
             let slot = attachment_slot(f, &next_slot_id());
             let bytes = attachment_slot_bytes(&slot);
             let r: Resp = self
-                .call(Method::POST, &format!("/channels/{channel}/attachments"), Body::Ordered(json!({ "files": [slot] }), bytes))
+                .call(
+                    Method::POST,
+                    &format!("/channels/{channel}/attachments"),
+                    Body::Ordered(json!({ "files": [slot] }), bytes),
+                )
                 .await?;
-            out.push(r.attachments.into_iter().next().ok_or_else(|| Error::Protocol(format!("no upload slot for attachment {i}")))?);
+            out.push(
+                r.attachments
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| Error::Protocol(format!("no upload slot for attachment {i}")))?,
+            );
         }
         Ok(out)
     }
 
-    pub async fn put_upload(&self, url: &str, bytes: &[u8], chunk: usize, on_sent: &(dyn Fn(u64) -> bool + Send + Sync)) -> Result<()> {
+    pub async fn put_upload(
+        &self,
+        url: &str,
+        bytes: &[u8],
+        chunk: usize,
+        on_sent: &(dyn Fn(u64) -> bool + Send + Sync),
+    ) -> Result<()> {
         if !upload_url_allowed(url, &self.inner.base) {
             return Err(Error::Protocol("upload URL outside Cloud Storage".into()));
         }
         if let Some(e) = crate::offline::refusal(&reqwest::Method::PUT, "/attachments/upload") {
             return Err(e);
         }
-        let http = super::net::builder().redirect(super::net::redirect::Policy::none()).build()?;
+        let http = super::net::builder()
+            .redirect(super::net::redirect::Policy::none())
+            .build()?;
         let chunk = chunk.clamp(1, bytes.len().max(1));
         let parts: Vec<Vec<u8>> = bytes.chunks(chunk).map(<[u8]>::to_vec).collect();
         let cancelled = Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -323,7 +385,10 @@ impl RestClient {
         let req = http
             .put(url)
             .header(super::net::header::CONTENT_LENGTH, bytes.len())
-            .header(super::net::header::USER_AGENT, self.inner.props.user_agent())
+            .header(
+                super::net::header::USER_AGENT,
+                self.inner.props.user_agent(),
+            )
             .header(super::net::header::CONTENT_TYPE, "application/octet-stream")
             .body(super::net::Body::wrap_stream(stream))
             .send();
@@ -365,7 +430,8 @@ impl RestClient {
         files: Vec<FileUpload>,
         progress: Option<Progress>,
     ) -> Result<Message> {
-        self.send_message_with_uploads_chunked(channel, &mut msg, files, progress, UPLOAD_CHUNK).await
+        self.send_message_with_uploads_chunked(channel, &mut msg, files, progress, UPLOAD_CHUNK)
+            .await
     }
 
     pub async fn upload_files(
@@ -384,26 +450,62 @@ impl RestClient {
         let mut done = 0u64;
         for (f, slot) in files.iter().zip(&slots) {
             let base = done;
-            let chunk = if chunk == ADAPTIVE_CHUNK { adaptive_chunk(f.bytes.len()) } else { chunk };
-            self.put_upload(&slot.upload_url, &f.bytes, chunk, &|n| report(base + n)).await?;
+            let chunk = if chunk == ADAPTIVE_CHUNK {
+                adaptive_chunk(f.bytes.len())
+            } else {
+                chunk
+            };
+            self.put_upload(&slot.upload_url, &f.bytes, chunk, &|n| report(base + n))
+                .await?;
             done += f.bytes.len() as u64;
         }
         Ok(slots)
     }
 
-    pub async fn upload_one(&self, channel: ChannelId, file: &FileUpload, on_sent: &(dyn Fn(u64) -> bool + Send + Sync)) -> Result<CloudUpload> {
-        let slot = self.request_upload_urls(channel, std::slice::from_ref(file)).await?.remove(0);
-        self.put_upload(&slot.upload_url, &file.bytes, adaptive_chunk(file.bytes.len()), on_sent).await?;
+    pub async fn upload_one(
+        &self,
+        channel: ChannelId,
+        file: &FileUpload,
+        on_sent: &(dyn Fn(u64) -> bool + Send + Sync),
+    ) -> Result<CloudUpload> {
+        let slot = self
+            .request_upload_urls(channel, std::slice::from_ref(file))
+            .await?
+            .remove(0);
+        self.put_upload(
+            &slot.upload_url,
+            &file.bytes,
+            adaptive_chunk(file.bytes.len()),
+            on_sent,
+        )
+        .await?;
         Ok(slot)
     }
 
-    pub async fn send_message_with_uploaded(&self, channel: ChannelId, msg: &mut CreateMessage, files: &[FileUpload], slots: &[CloudUpload]) -> Result<Message> {
+    pub async fn send_message_with_uploaded(
+        &self,
+        channel: ChannelId,
+        msg: &mut CreateMessage,
+        files: &[FileUpload],
+        slots: &[CloudUpload],
+    ) -> Result<Message> {
         fill_nonce(msg);
         let extra = super::message_context(msg);
-        msg.attachments = message_attachments(files, slots).as_array().cloned().unwrap_or_default();
+        msg.attachments = message_attachments(files, slots)
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         let body = Body::Ordered(serde_json::to_value(&*msg)?, serde_json::to_vec(&*msg)?);
         let _queue = self.inner.send_queue.lock().await;
-        let (_, bytes) = self.raw_with(Method::POST, &format!("/channels/{channel}/messages"), body, 0, &extra).await?;
+        let (_, bytes) = self
+            .raw_with(
+                Method::POST,
+                &format!("/channels/{channel}/messages"),
+                body,
+                0,
+                &extra,
+            )
+            .await?;
         Ok(serde_json::from_slice(&bytes)?)
     }
 
@@ -419,10 +521,21 @@ impl RestClient {
         let slots = self.upload_files(channel, &files, progress, chunk).await?;
         fill_nonce(msg);
         let extra = super::message_context(msg);
-        msg.attachments = message_attachments(&files, &slots).as_array().cloned().unwrap_or_default();
+        msg.attachments = message_attachments(&files, &slots)
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         let body = Body::Ordered(serde_json::to_value(&*msg)?, serde_json::to_vec(&*msg)?);
         let _queue = self.inner.send_queue.lock().await;
-        let (_, bytes) = self.raw_with(Method::POST, &format!("/channels/{channel}/messages"), body, 0, &extra).await?;
+        let (_, bytes) = self
+            .raw_with(
+                Method::POST,
+                &format!("/channels/{channel}/messages"),
+                body,
+                0,
+                &extra,
+            )
+            .await?;
         Ok(serde_json::from_slice(&bytes)?)
     }
 }
@@ -434,15 +547,29 @@ mod tests {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     fn file(name: &str, len: usize) -> FileUpload {
-        FileUpload { filename: name.into(), bytes: vec![7; len], ..Default::default() }
+        FileUpload {
+            filename: name.into(),
+            bytes: vec![7; len],
+            ..Default::default()
+        }
     }
 
     #[test]
     fn duplicate_filenames_get_a_suffix_like_the_client() {
-        let mut files = vec![file("a.png", 1), file("a.png", 1), file("a_1.png", 1), file("a.png", 1), file("noext", 1), file("noext", 1)];
+        let mut files = vec![
+            file("a.png", 1),
+            file("a.png", 1),
+            file("a_1.png", 1),
+            file("a.png", 1),
+            file("noext", 1),
+            file("noext", 1),
+        ];
         unique_filenames(&mut files);
         let names: Vec<&str> = files.iter().map(|f| f.filename.as_str()).collect();
-        assert_eq!(names, ["a.png", "a_2.png", "a_1.png", "a_3.png", "noext", "noext_1"]);
+        assert_eq!(
+            names,
+            ["a.png", "a_2.png", "a_1.png", "a_3.png", "noext", "noext_1"]
+        );
     }
 
     #[test]
@@ -450,7 +577,13 @@ mod tests {
         let mut spoiler = file("b.mp4", 1);
         spoiler.spoiler = true;
         spoiler.description = Some(" alt ".into());
-        let files = [file("x.png", 1), file("hero.jpg", 1), spoiler, file("doc.pdf", 1), file("raw.bin", 1)];
+        let files = [
+            file("x.png", 1),
+            file("hero.jpg", 1),
+            spoiler,
+            file("doc.pdf", 1),
+            file("raw.bin", 1),
+        ];
         let c = announcement_components("# Title\nbody", &files, 1);
         assert_eq!(
             Value::Array(c),
@@ -476,7 +609,10 @@ mod tests {
             r#"{"files":[{"filename":"shot.png","file_size":667,"id":"3","is_clip":false,"original_content_type":"image/png"}]}"#
         );
         let other = attachment_slot(&file("notes.bin", 3), "4");
-        assert_eq!(String::from_utf8(attachment_slot_bytes(&other)).unwrap(), r#"{"files":[{"filename":"notes.bin","file_size":3,"id":"4","is_clip":false}]}"#);
+        assert_eq!(
+            String::from_utf8(attachment_slot_bytes(&other)).unwrap(),
+            r#"{"files":[{"filename":"notes.bin","file_size":3,"id":"4","is_clip":false}]}"#
+        );
         let a: u64 = next_slot_id().parse().unwrap();
         let b: u64 = next_slot_id().parse().unwrap();
         assert!(a >= 1 && b > a);
@@ -487,10 +623,17 @@ mod tests {
         let mut a = file("cat.png", 10);
         a.spoiler = true;
         a.description = Some("alt".into());
-        let up = CloudUpload { id: String::new(), upload_url: String::new(), upload_filename: "u/cat.png".into() };
+        let up = CloudUpload {
+            id: String::new(),
+            upload_url: String::new(),
+            upload_filename: "u/cat.png".into(),
+        };
         let mut m = CreateMessage::text("hi");
         m.nonce = Some("5".into());
-        m.attachments = message_attachments(&[a], &[up]).as_array().cloned().unwrap();
+        m.attachments = message_attachments(&[a], &[up])
+            .as_array()
+            .cloned()
+            .unwrap();
         assert_eq!(
             String::from_utf8(serde_json::to_vec(&m).unwrap()).unwrap(),
             r#"{"mobile_network_type":"unknown","content":"hi","nonce":"5","tts":false,"flags":0,"attachments":[{"id":"0","description":"alt","filename":"cat.png","uploaded_filename":"u/cat.png","is_spoiler":true,"original_content_type":"image/png"}]}"#
@@ -503,7 +646,11 @@ mod tests {
         a.spoiler = true;
         a.description = Some("  a cat  ".into());
         let b = file("b.txt", 1);
-        let up = |n: &str| CloudUpload { id: String::new(), upload_url: String::new(), upload_filename: n.into() };
+        let up = |n: &str| CloudUpload {
+            id: String::new(),
+            upload_url: String::new(),
+            upload_filename: n.into(),
+        };
         let v = message_attachments(&[a, b], &[up("u1/cat.JPG"), up("u2/b.txt")]);
         assert_eq!(
             v,
@@ -520,7 +667,11 @@ mod tests {
         a.content_type = Some("audio/ogg".into());
         a.duration_secs = Some(3.52);
         a.waveform = Some("AAEC".into());
-        let up = CloudUpload { id: "0".into(), upload_url: String::new(), upload_filename: "u/voice-message.ogg".into() };
+        let up = CloudUpload {
+            id: "0".into(),
+            upload_url: String::new(),
+            upload_filename: "u/voice-message.ogg".into(),
+        };
         assert_eq!(
             message_attachments(&[a], &[up]),
             json!([{"id":"0","filename":"voice-message.ogg","uploaded_filename":"u/voice-message.ogg","original_content_type":"audio/ogg","duration_secs":3.52,"waveform":"AAEC"}])
@@ -534,7 +685,10 @@ mod tests {
         assert_eq!(max_file_size(Some(2), none.clone()), 500 * MIB);
         assert_eq!(max_file_size(Some(3), none.clone()), 50 * MIB);
         assert_eq!(max_file_size(Some(0), Some((Some(2), vec![]))), 50 * MIB);
-        assert_eq!(max_file_size(None, Some((Some(1), vec!["MAX_FILE_SIZE_100_MB"]))), 100 * MIB);
+        assert_eq!(
+            max_file_size(None, Some((Some(1), vec!["MAX_FILE_SIZE_100_MB"]))),
+            100 * MIB
+        );
         assert_eq!(max_file_size(Some(2), Some((Some(3), vec![]))), 500 * MIB);
         assert_eq!(message_upload_limit(10 * MIB), 20 * MIB);
         assert_eq!(message_upload_limit(500 * MIB), 500 * MIB);
@@ -553,14 +707,34 @@ mod tests {
     #[test]
     fn upload_hosts() {
         let base = "https://discord.com/api/v9";
-        assert!(upload_url_allowed("https://discord-attachments-uploads-prd.storage.googleapis.com/x/y.png?sig=1", base));
-        assert!(!upload_url_allowed("http://discord-attachments-uploads-prd.storage.googleapis.com/x", base));
-        assert!(!upload_url_allowed("https://evil.example/storage.googleapis.com", base));
-        assert!(upload_url_allowed("http://127.0.0.1:9/up", "http://127.0.0.1:9"));
-        assert!(!upload_url_allowed("http://127.0.0.1:10/up", "http://127.0.0.1:9"));
+        assert!(upload_url_allowed(
+            "https://discord-attachments-uploads-prd.storage.googleapis.com/x/y.png?sig=1",
+            base
+        ));
+        assert!(!upload_url_allowed(
+            "http://discord-attachments-uploads-prd.storage.googleapis.com/x",
+            base
+        ));
+        assert!(!upload_url_allowed(
+            "https://evil.example/storage.googleapis.com",
+            base
+        ));
+        assert!(upload_url_allowed(
+            "http://127.0.0.1:9/up",
+            "http://127.0.0.1:9"
+        ));
+        assert!(!upload_url_allowed(
+            "http://127.0.0.1:10/up",
+            "http://127.0.0.1:9"
+        ));
     }
 
-    async fn serve_one(listener: &tokio::net::TcpListener, status: &str, extra: &str, body: &str) -> (String, Vec<u8>) {
+    async fn serve_one(
+        listener: &tokio::net::TcpListener,
+        status: &str,
+        extra: &str,
+        body: &str,
+    ) -> (String, Vec<u8>) {
         let (mut sock, _) = listener.accept().await.unwrap();
         let mut buf = Vec::new();
         let mut chunk = [0u8; 65536];
@@ -571,7 +745,11 @@ mod tests {
                 let head = String::from_utf8_lossy(&buf[..h]).into_owned();
                 let len = head
                     .lines()
-                    .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()))
+                    .find_map(|l| {
+                        l.to_ascii_lowercase()
+                            .strip_prefix("content-length:")
+                            .map(|v| v.trim().parse::<usize>().unwrap())
+                    })
                     .unwrap_or(0);
                 if buf.len() >= h + 4 + len {
                     break (head, len);
@@ -603,7 +781,11 @@ mod tests {
             let m = serve_one(&listener, "200 OK", "", msg).await;
             vec![a, p, m]
         });
-        let rest = RestClient::with_base(Some("test-token".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
+        let rest = RestClient::with_base(
+            Some("test-token".into()),
+            crate::ClientProperties::linux_desktop(),
+            format!("http://{addr}"),
+        );
         let seen = Arc::new(parking_lot::Mutex::new(Vec::new()));
         let s2 = seen.clone();
         let progress: Progress = Arc::new(move |a, b| {
@@ -613,13 +795,19 @@ mod tests {
         let mut f = file("pic.png", 20);
         f.spoiler = true;
         let mut msg = CreateMessage::text("hi");
-        let m = rest.send_message_with_uploads_chunked(Snowflake(7), &mut msg, vec![f], Some(progress), 16).await.unwrap();
+        let m = rest
+            .send_message_with_uploads_chunked(Snowflake(7), &mut msg, vec![f], Some(progress), 16)
+            .await
+            .unwrap();
         assert_eq!(m.id, Snowflake(99));
         let reqs = server.await.unwrap();
 
         let (head, body) = &reqs[0];
         assert!(head.starts_with("POST /channels/7/attachments "), "{head}");
-        assert!(head.to_ascii_lowercase().contains("authorization: test-token"));
+        assert!(
+            head.to_ascii_lowercase()
+                .contains("authorization: test-token")
+        );
         let v: Value = serde_json::from_slice(body).unwrap();
         assert_eq!(v["files"].as_array().unwrap().len(), 1);
         assert_eq!(v["files"][0]["file_size"], 20);
@@ -630,15 +818,27 @@ mod tests {
         assert!(head.starts_with("PUT /up/abc/pic.png?sig=x "), "{head}");
         assert!(lower.contains("content-type: application/octet-stream"));
         assert!(lower.contains("content-length: 20"), "{head}");
-        assert!(!lower.contains("content-range"), "the client sends one PUT without a range");
-        assert!(!lower.contains("authorization"), "the PUT must not carry the token");
+        assert!(
+            !lower.contains("content-range"),
+            "the client sends one PUT without a range"
+        );
+        assert!(
+            !lower.contains("authorization"),
+            "the PUT must not carry the token"
+        );
         assert!(!lower.contains("x-super-properties"));
         assert_eq!(body.len(), 20);
 
         let (head, body) = &reqs[2];
         assert!(head.starts_with("POST /channels/7/messages "), "{head}");
-        assert!(head.to_ascii_lowercase().contains("content-type: application/json"));
-        assert!(head.contains("eyJsb2NhdGlvbiI6ImNoYXRfaW5wdXQifQ=="), "{head}");
+        assert!(
+            head.to_ascii_lowercase()
+                .contains("content-type: application/json")
+        );
+        assert!(
+            head.contains("eyJsb2NhdGlvbiI6ImNoYXRfaW5wdXQifQ=="),
+            "{head}"
+        );
         let v: Value = serde_json::from_slice(body).unwrap();
         assert_eq!(v["content"], "hi");
         assert!(v["nonce"].is_string());
@@ -659,9 +859,15 @@ mod tests {
             let d = serve_one(&listener, "204 No Content", "", "").await;
             vec![t, d]
         });
-        let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
+        let rest = RestClient::with_base(
+            Some("t".into()),
+            crate::ClientProperties::linux_desktop(),
+            format!("http://{addr}"),
+        );
         rest.trigger_typing(Snowflake(7)).await.unwrap();
-        rest.delete_message(Snowflake(7), Snowflake(8)).await.unwrap();
+        rest.delete_message(Snowflake(7), Snowflake(8))
+            .await
+            .unwrap();
         let reqs = server.await.unwrap();
         let (head, body) = &reqs[0];
         let lower = head.to_ascii_lowercase();
@@ -671,7 +877,10 @@ mod tests {
         assert!(body.is_empty());
         let (head, _) = &reqs[1];
         assert!(head.starts_with("DELETE /channels/7/messages/8 "), "{head}");
-        assert!(!head.to_ascii_lowercase().contains("content-type"), "{head}");
+        assert!(
+            !head.to_ascii_lowercase().contains("content-type"),
+            "{head}"
+        );
     }
 
     #[tokio::test]
@@ -679,15 +888,33 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
-            let slots = format!(r#"{{"attachments":[{{"id":"0","upload_url":"http://{addr}/up/x","upload_filename":"x"}}]}}"#);
+            let slots = format!(
+                r#"{{"attachments":[{{"id":"0","upload_url":"http://{addr}/up/x","upload_filename":"x"}}]}}"#
+            );
             serve_one(&listener, "200 OK", "", &slots).await;
             serve_one(&listener, "403 Forbidden", "", "denied").await;
-            tokio::time::timeout(std::time::Duration::from_millis(300), listener.accept()).await.is_err()
+            tokio::time::timeout(std::time::Duration::from_millis(300), listener.accept())
+                .await
+                .is_err()
         });
-        let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
-        let err = rest.send_message_with_uploads(Snowflake(7), CreateMessage::text(""), vec![file("a.png", 3)], None).await;
+        let rest = RestClient::with_base(
+            Some("t".into()),
+            crate::ClientProperties::linux_desktop(),
+            format!("http://{addr}"),
+        );
+        let err = rest
+            .send_message_with_uploads(
+                Snowflake(7),
+                CreateMessage::text(""),
+                vec![file("a.png", 3)],
+                None,
+            )
+            .await;
         assert!(matches!(err, Err(Error::Api { status: 403, .. })));
-        assert!(server.await.unwrap(), "a message was posted after a failed upload");
+        assert!(
+            server.await.unwrap(),
+            "a message was posted after a failed upload"
+        );
     }
 
     #[tokio::test]
@@ -695,27 +922,55 @@ mod tests {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let server = tokio::spawn(async move {
-            let slots = format!(r#"{{"attachments":[{{"id":"0","upload_url":"http://{addr}/up/x","upload_filename":"x"}}]}}"#);
+            let slots = format!(
+                r#"{{"attachments":[{{"id":"0","upload_url":"http://{addr}/up/x","upload_filename":"x"}}]}}"#
+            );
             serve_one(&listener, "200 OK", "", &slots).await;
             let (mut sock, _) = listener.accept().await.unwrap();
             let mut sink = Vec::new();
-            let _ = tokio::time::timeout(std::time::Duration::from_secs(2), sock.read_to_end(&mut sink)).await;
+            let _ = tokio::time::timeout(
+                std::time::Duration::from_secs(2),
+                sock.read_to_end(&mut sink),
+            )
+            .await;
             drop(sock);
-            tokio::time::timeout(std::time::Duration::from_millis(300), listener.accept()).await.is_err()
+            tokio::time::timeout(std::time::Duration::from_millis(300), listener.accept())
+                .await
+                .is_err()
         });
-        let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
+        let rest = RestClient::with_base(
+            Some("t".into()),
+            crate::ClientProperties::linux_desktop(),
+            format!("http://{addr}"),
+        );
         let progress: Progress = Arc::new(|sent, _| sent == 0);
         let mut msg = CreateMessage::text("");
-        let err = rest.send_message_with_uploads_chunked(Snowflake(7), &mut msg, vec![file("a.png", 40)], Some(progress), 16).await;
+        let err = rest
+            .send_message_with_uploads_chunked(
+                Snowflake(7),
+                &mut msg,
+                vec![file("a.png", 40)],
+                Some(progress),
+                16,
+            )
+            .await;
         assert!(matches!(err, Err(Error::Protocol(ref m)) if m == UPLOAD_CANCELLED));
         assert!(server.await.unwrap(), "something was sent after the cancel");
     }
 
     #[test]
     fn rejects_foreign_upload_urls() {
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
-        let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), "http://127.0.0.1:9");
-        let r = rt.block_on(rest.put_upload("https://example.com/x", b"abc", UPLOAD_CHUNK, &|_| true));
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        let rest = RestClient::with_base(
+            Some("t".into()),
+            crate::ClientProperties::linux_desktop(),
+            "http://127.0.0.1:9",
+        );
+        let r =
+            rt.block_on(rest.put_upload("https://example.com/x", b"abc", UPLOAD_CHUNK, &|_| true));
         assert!(matches!(r, Err(Error::Protocol(_))));
     }
 
@@ -729,26 +984,53 @@ mod tests {
             let b = serve_one(&listener, "200 OK", "", "{}").await;
             vec![a, b]
         });
-        let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
-        rest.request_json(Method::GET, "/experiments", None).await.unwrap();
-        rest.request_json(Method::POST, "/channels/7/typing", None).await.unwrap();
+        let rest = RestClient::with_base(
+            Some("t".into()),
+            crate::ClientProperties::linux_desktop(),
+            format!("http://{addr}"),
+        );
+        rest.request_json(Method::GET, "/experiments", None)
+            .await
+            .unwrap();
+        rest.request_json(Method::POST, "/channels/7/typing", None)
+            .await
+            .unwrap();
         let reqs = server.await.unwrap();
         let names = |head: &str| -> Vec<String> {
-            head.lines().skip(1).filter_map(|l| l.split_once(':')).map(|(n, _)| n.trim().to_ascii_lowercase()).filter(|n| n != "host").collect()
+            head.lines()
+                .skip(1)
+                .filter_map(|l| l.split_once(':'))
+                .map(|(n, _)| n.trim().to_ascii_lowercase())
+                .filter(|n| n != "host")
+                .collect()
         };
         let first = names(&reqs[0].0);
-        let expected: Vec<String> = super::super::net::REST_ORDER.iter().map(|s| s.to_string()).filter(|n| first.contains(n)).collect();
+        let expected: Vec<String> = super::super::net::REST_ORDER
+            .iter()
+            .map(|s| s.to_string())
+            .filter(|n| first.contains(n))
+            .collect();
         assert_eq!(first, expected, "{}", reqs[0].0);
         assert!(!first.contains(&"cookie".to_string()));
         assert!(!first.contains(&"origin".to_string()));
         let lower = reqs[0].0.to_ascii_lowercase();
         assert!(lower.contains("user-agent: mozilla/5.0"), "{lower}");
         if super::super::net::CHROME_TLS {
-            assert!(lower.contains("accept-encoding: gzip, deflate, br, zstd"), "{lower}");
+            assert!(
+                lower.contains("accept-encoding: gzip, deflate, br, zstd"),
+                "{lower}"
+            );
         }
         let second = names(&reqs[1].0);
         assert_eq!(second.first().map(String::as_str), Some("content-length"));
-        let crumbs: Vec<&str> = reqs[1].0.lines().filter_map(|l| l.strip_prefix("cookie: ").or_else(|| l.strip_prefix("Cookie: "))).collect();
+        let crumbs: Vec<&str> = reqs[1]
+            .0
+            .lines()
+            .filter_map(|l| {
+                l.strip_prefix("cookie: ")
+                    .or_else(|| l.strip_prefix("Cookie: "))
+            })
+            .collect();
         assert_eq!(crumbs, ["__dcfduid=d1", "__sdcfduid=s1"]);
         let at = |n: &str| second.iter().position(|x| x == n).unwrap();
         assert!(at("origin") < at("referer"));

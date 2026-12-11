@@ -21,7 +21,8 @@ pub fn start() {
 }
 
 pub fn enabled() -> bool {
-    *ENABLED.get_or_init(|| std::env::var_os("PHX_TIMINGS").is_some_and(|v| !v.is_empty() && v != "0"))
+    *ENABLED
+        .get_or_init(|| std::env::var_os("PHX_TIMINGS").is_some_and(|v| !v.is_empty() && v != "0"))
 }
 
 fn since_start_ms() -> f64 {
@@ -36,13 +37,19 @@ pub fn mark(what: &str) {
 
 pub fn span(what: &str, from: Instant) {
     if enabled() {
-        eprintln!("PHX_TIMING t={:.1} {what} {:.1}ms", since_start_ms(), from.elapsed().as_secs_f64() * 1000.0);
+        eprintln!(
+            "PHX_TIMING t={:.1} {what} {:.1}ms",
+            since_start_ms(),
+            from.elapsed().as_secs_f64() * 1000.0
+        );
     }
 }
 
 pub fn channel_opened(channel: u64) {
     if enabled() {
-        lock().get_or_insert_with(HashMap::new).insert(channel, Instant::now());
+        lock()
+            .get_or_insert_with(HashMap::new)
+            .insert(channel, Instant::now());
     }
 }
 
@@ -59,7 +66,11 @@ pub fn channel_messages_ready(channel: u64, source: &str) {
 static FIRST_CHANNEL_FRAME: AtomicBool = AtomicBool::new(false);
 
 pub fn on_render(selected: Option<u64>, has_messages: bool) {
-    if has_messages && selected.is_some() && enabled() && !FIRST_CHANNEL_FRAME.swap(true, Ordering::Relaxed) {
+    if has_messages
+        && selected.is_some()
+        && enabled()
+        && !FIRST_CHANNEL_FRAME.swap(true, Ordering::Relaxed)
+    {
         mark("first_channel_frame");
     }
     if !HAS_PENDING.load(Ordering::Relaxed) || !has_messages {
@@ -88,7 +99,10 @@ pub fn sample(metric: &'static str, ms: f64, every: usize) {
         return;
     }
     let mut g = HISTS.lock().unwrap_or_else(|e| e.into_inner());
-    let v = g.get_or_insert_with(HashMap::new).entry(metric).or_default();
+    let v = g
+        .get_or_insert_with(HashMap::new)
+        .entry(metric)
+        .or_default();
     v.push(ms);
     if v.len() >= every {
         let mut s = std::mem::take(v);
@@ -111,8 +125,15 @@ pub fn stamp() -> Option<Instant> {
 
 pub fn event_handled(at: Option<Instant>) {
     let Some(at) = at else { return };
-    sample("gateway_event_to_ui", at.elapsed().as_secs_f64() * 1000.0, 500);
-    FRAME_WAIT.lock().unwrap_or_else(|e| e.into_inner()).push(at);
+    sample(
+        "gateway_event_to_ui",
+        at.elapsed().as_secs_f64() * 1000.0,
+        500,
+    );
+    FRAME_WAIT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(at);
     HAS_FRAME_WAIT.store(true, Ordering::Relaxed);
 }
 
@@ -122,6 +143,10 @@ pub fn frame_painted() {
     }
     let waiting = std::mem::take(&mut *FRAME_WAIT.lock().unwrap_or_else(|e| e.into_inner()));
     for at in waiting {
-        sample("gateway_event_to_frame", at.elapsed().as_secs_f64() * 1000.0, 500);
+        sample(
+            "gateway_event_to_frame",
+            at.elapsed().as_secs_f64() * 1000.0,
+            500,
+        );
     }
 }

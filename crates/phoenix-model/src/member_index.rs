@@ -15,13 +15,18 @@ thread_local! {
 }
 
 fn key(ms: &[Member]) -> (usize, u64, u64) {
-    (ms.len(), ms.first().map_or(0, |m| m.user.0), ms.last().map_or(0, |m| m.user.0))
+    (
+        ms.len(),
+        ms.first().map_or(0, |m| m.user.0),
+        ms.last().map_or(0, |m| m.user.0),
+    )
 }
 
 fn rebuild(ix: &mut Index, ms: &[Member]) {
     ix.key = key(ms);
     ix.pos.clear();
-    ix.pos.extend(ms.iter().enumerate().map(|(i, m)| (m.user.0, i)));
+    ix.pos
+        .extend(ms.iter().enumerate().map(|(i, m)| (m.user.0, i)));
 }
 
 pub fn invalidate(guild: Id) {
@@ -43,7 +48,10 @@ pub fn find(ms: &[Member], guild: Id, user: Id) -> Option<&Member> {
             Some(Some(m)) if m.user == user => Some(m),
             Some(_) => {
                 rebuild(ix, ms);
-                ix.pos.get(&user.0).and_then(|&i| ms.get(i)).filter(|m| m.user == user)
+                ix.pos
+                    .get(&user.0)
+                    .and_then(|&i| ms.get(i))
+                    .filter(|m| m.user == user)
             }
             None => None,
         }

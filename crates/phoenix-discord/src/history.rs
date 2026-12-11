@@ -16,7 +16,12 @@ use phoenix_model::Message;
 const PAGE: u32 = 50;
 static BG: LazyLock<Semaphore> = LazyLock::new(|| Semaphore::new(2));
 
-async fn fetch(rest: &RestClient, channel: Id, before: Option<Id>, limit: u32) -> Result<Vec<api::Message>, BackendError> {
+async fn fetch(
+    rest: &RestClient,
+    channel: Id,
+    before: Option<Id>,
+    limit: u32,
+) -> Result<Vec<api::Message>, BackendError> {
     let t0 = Instant::now();
     let limit = limit.clamp(1, 100) as u8;
     let q = match before {
@@ -24,7 +29,14 @@ async fn fetch(rest: &RestClient, channel: Id, before: Option<Id>, limit: u32) -
         None => MessageQuery::latest(limit),
     };
     let mut msgs = rest.get_messages(sf(channel), q).await.map_err(api_err)?;
-    phoenix_base::perf::span(if before.is_none() { "rest_messages_latest" } else { "rest_messages_older" }, t0);
+    phoenix_base::perf::span(
+        if before.is_none() {
+            "rest_messages_latest"
+        } else {
+            "rest_messages_older"
+        },
+        t0,
+    );
     msgs.sort_by_key(|m| m.id);
     Ok(msgs)
 }
@@ -60,7 +72,9 @@ fn after_page(inner: &Inner, s: &Session, channel: Id, msgs: &[api::Message], la
 }
 
 async fn refresh(inner: Arc<Inner>, s: Arc<Session>, channel: Id) {
-    let Ok(_permit) = BG.acquire().await else { return };
+    let Ok(_permit) = BG.acquire().await else {
+        return;
+    };
     if !msg_cache::begin_fetch(channel.0) {
         return;
     }
@@ -73,7 +87,10 @@ async fn refresh(inner: Arc<Inner>, s: Arc<Session>, channel: Id) {
         after_page(&inner, &s, channel, &msgs, true);
     }
     if old.as_ref().is_none_or(|o| *o != msgs) {
-        inner.emit(AppEvent::HistoryRefresh { channel, messages: msgs.iter().map(convert::message).collect() });
+        inner.emit(AppEvent::HistoryRefresh {
+            channel,
+            messages: msgs.iter().map(convert::message).collect(),
+        });
     }
     s.cache.insert_messages(sf(channel), msgs);
     msg_cache::share(channel.0, &s.cache);
@@ -84,12 +101,27 @@ pub(super) fn warm_recent(inner: &Arc<Inner>, s: &Arc<Session>) {
     tokio::spawn(async move {
         let mut todo: Vec<u64> = {
             let a = s.adapter.lock();
-            let mut m: Vec<(u64, u64)> =
-                a.prefs.reads.iter().filter(|(_, r)| r.mentions > 0).map(|(c, _)| (*c, s.cache.channel(api::Snowflake(*c)).and_then(|ch| ch.last_message_id).map_or(0, |l| l.0))).collect();
+            let mut m: Vec<(u64, u64)> = a
+                .prefs
+                .reads
+                .iter()
+                .filter(|(_, r)| r.mentions > 0)
+                .map(|(c, _)| {
+                    (
+                        *c,
+                        s.cache
+                            .channel(api::Snowflake(*c))
+                            .and_then(|ch| ch.last_message_id)
+                            .map_or(0, |l| l.0),
+                    )
+                })
+                .collect();
             m.sort_by_key(|x| std::cmp::Reverse(x.1));
             m.into_iter().take(8).map(|x| x.0).collect()
         };
-        let recent = tokio::task::spawn_blocking(|| msg_cache::recent_on_disk(8)).await.unwrap_or_default();
+        let recent = tokio::task::spawn_blocking(|| msg_cache::recent_on_disk(8))
+            .await
+            .unwrap_or_default();
         for c in recent {
             if !todo.contains(&c) {
                 todo.push(c);
@@ -104,7 +136,12 @@ pub(super) fn warm_recent(inner: &Arc<Inner>, s: &Arc<Session>) {
     });
 }
 
-async fn pre_session(inner: &Arc<Inner>, channel: Id, before: Option<Id>, limit: u32) -> Option<Vec<Message>> {
+async fn pre_session(
+    inner: &Arc<Inner>,
+    channel: Id,
+    before: Option<Id>,
+    limit: u32,
+) -> Option<Vec<Message>> {
     let mut rest = None;
     for _ in 0..100 {
         if inner.session.lock().is_some() {
@@ -131,14 +168,29 @@ async fn pre_session(inner: &Arc<Inner>, channel: Id, before: Option<Id>, limit:
 }
 
 impl DiscordBackend {
-    pub(super) fn load_messages_impl(&self, channel: Id, before: Option<Id>, limit: u32) -> BoxFuture<Vec<Message>> {
+    pub(super) fn load_messages_impl(
+        &self,
+        channel: Id,
+        before: Option<Id>,
+        limit: u32,
+    ) -> BoxFuture<Vec<Message>> {
         self.spawn(move |inner| async move {
             let t0 = Instant::now();
             if before.is_none() && limit == PAGE {
                 let c = channel.0;
-                let cached = tokio::task::spawn_blocking(move || msg_cache::get(c)).await.ok().flatten();
+                let cached = tokio::task::spawn_blocking(move || msg_cache::get(c))
+                    .await
+                    .ok()
+                    .flatten();
                 if let Some((msgs, fresh)) = cached {
-                    phoenix_base::perf::span(if fresh { "messages_cache_fresh" } else { "messages_cache_stale" }, t0);
+                    phoenix_base::perf::span(
+                        if fresh {
+                            "messages_cache_fresh"
+                        } else {
+                            "messages_cache_stale"
+                        },
+                        t0,
+                    );
                     match inner.session() {
                         Ok(s) => {
                             after_page(&inner, &s, channel, &msgs, true);
@@ -173,12 +225,19 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn load_messages_at_impl(&self, channel: Id, at: phoenix_backend::backend::HistoryAt, limit: u32) -> BoxFuture<Vec<Message>> {
+    pub(super) fn load_messages_at_impl(
+        &self,
+        channel: Id,
+        at: phoenix_backend::backend::HistoryAt,
+        limit: u32,
+    ) -> BoxFuture<Vec<Message>> {
         self.spawn(move |inner| async move {
             let s = inner.session()?;
             let limit = limit.clamp(1, 100) as u8;
             let q = match at {
-                phoenix_backend::backend::HistoryAt::Around(m) => MessageQuery::around(sf(m), limit),
+                phoenix_backend::backend::HistoryAt::Around(m) => {
+                    MessageQuery::around(sf(m), limit)
+                }
                 phoenix_backend::backend::HistoryAt::After(m) => MessageQuery::after(sf(m), limit),
             };
             let mut msgs = s.rest.get_messages(sf(channel), q).await.map_err(api_err)?;

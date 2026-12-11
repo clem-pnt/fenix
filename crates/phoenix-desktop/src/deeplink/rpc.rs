@@ -26,12 +26,16 @@ const ERR_INVALID_INVITE: u16 = 4011;
 const ERR_INVALID_GUILD_TEMPLATE: u16 = 4017;
 
 pub fn trusted_origin(origin: &str) -> bool {
-    let Some(host) = origin.strip_prefix("https://") else { return false };
+    let Some(host) = origin.strip_prefix("https://") else {
+        return false;
+    };
     let root = |h: &str| h == "discord.com" || h == "discordapp.com";
     if root(host) {
         return true;
     }
-    host.split_once('.').is_some_and(|(sub, rest)| !sub.is_empty() && sub.bytes().all(|b| b.is_ascii_lowercase()) && root(rest))
+    host.split_once('.').is_some_and(|(sub, rest)| {
+        !sub.is_empty() && sub.bytes().all(|b| b.is_ascii_lowercase()) && root(rest)
+    })
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -43,7 +47,11 @@ pub struct Handshake {
 }
 
 pub fn parse_handshake(query: &str, origin: &str) -> Handshake {
-    let mut h = Handshake { origin: origin.to_owned(), encoding: "json".into(), ..Handshake::default() };
+    let mut h = Handshake {
+        origin: origin.to_owned(),
+        encoding: "json".into(),
+        ..Handshake::default()
+    };
     for (k, v) in query.split('&').filter_map(|p| p.split_once('=')) {
         match k {
             "v" => h.version = v.parse().ok(),
@@ -90,7 +98,11 @@ fn reply(cmd: &Value, nonce: &Value, data: Value) -> Value {
 
 fn code_arg(args: &Value) -> Option<String> {
     let code = args.get("code")?.as_str()?.trim();
-    let ok = !code.is_empty() && code.len() <= 128 && code.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    let ok = !code.is_empty()
+        && code.len() <= 128
+        && code
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
     ok.then(|| code.to_owned())
 }
 
@@ -100,31 +112,57 @@ fn id_arg(v: &Value, key: &str) -> Option<String> {
         Value::Number(n) => n.to_string(),
         _ => return None,
     };
-    s.parse::<u64>().ok().filter(|v| *v > 0).map(|v| v.to_string())
+    s.parse::<u64>()
+        .ok()
+        .filter(|v| *v > 0)
+        .map(|v| v.to_string())
 }
 
 pub fn handle(payload: &Value) -> (Value, Option<String>) {
     let cmd = payload.get("cmd").cloned().unwrap_or(Value::Null);
     let nonce = payload.get("nonce").cloned().unwrap_or(Value::Null);
     if nonce.is_null() || nonce.as_str() == Some("") {
-        return (error(&cmd, &Value::Null, ERR_INVALID_PAYLOAD, "Payload requires a nonce"), None);
+        return (
+            error(
+                &cmd,
+                &Value::Null,
+                ERR_INVALID_PAYLOAD,
+                "Payload requires a nonce",
+            ),
+            None,
+        );
     }
     let args = payload.get("args").cloned().unwrap_or(Value::Null);
     match cmd.as_str().unwrap_or_default() {
         "INVITE_BROWSER" => match code_arg(&args) {
             Some(code) => {
-                let event = id_arg(&args, "guildScheduledEventId").or_else(|| id_arg(&args, "guild_scheduled_event_id"));
+                let event = id_arg(&args, "guildScheduledEventId")
+                    .or_else(|| id_arg(&args, "guild_scheduled_event_id"));
                 let url = match event {
                     Some(e) => format!("{PROTOCOL}://-/invite/{code}?event={e}"),
                     None => format!("{PROTOCOL}://-/invite/{code}"),
                 };
                 (reply(&cmd, &nonce, json!({ "code": code })), Some(url))
             }
-            None => (error(&cmd, &nonce, ERR_INVALID_INVITE, "Invalid invite id"), None),
+            None => (
+                error(&cmd, &nonce, ERR_INVALID_INVITE, "Invalid invite id"),
+                None,
+            ),
         },
         "GUILD_TEMPLATE_BROWSER" => match code_arg(&args) {
-            Some(code) => (reply(&cmd, &nonce, json!({ "code": code })), Some(format!("{PROTOCOL}://-/template/{code}"))),
-            None => (error(&cmd, &nonce, ERR_INVALID_GUILD_TEMPLATE, "Invalid guild template"), None),
+            Some(code) => (
+                reply(&cmd, &nonce, json!({ "code": code })),
+                Some(format!("{PROTOCOL}://-/template/{code}")),
+            ),
+            None => (
+                error(
+                    &cmd,
+                    &nonce,
+                    ERR_INVALID_GUILD_TEMPLATE,
+                    "Invalid guild template",
+                ),
+                None,
+            ),
         },
         "DEEP_LINK" => {
             let params = args.get("params").cloned().unwrap_or(Value::Null);
@@ -136,17 +174,30 @@ pub fn handle(payload: &Value) -> (Value, Option<String>) {
                         None => format!("{PROTOCOL}://-/channels/{guild}/{c}"),
                     }
                 }),
-                Some("GUILD" | "GUILD_CHANNEL") => id_arg(&params, "guildId").map(|g| format!("{PROTOCOL}://-/channels/{g}")),
+                Some("GUILD" | "GUILD_CHANNEL") => {
+                    id_arg(&params, "guildId").map(|g| format!("{PROTOCOL}://-/channels/{g}"))
+                }
                 _ => None,
             };
             (reply(&cmd, &nonce, Value::Null), url)
         }
-        other => (error(&cmd, &nonce, ERR_INVALID_COMMAND, &format!("Invalid command: {other}")), None),
+        other => (
+            error(
+                &cmd,
+                &nonce,
+                ERR_INVALID_COMMAND,
+                &format!("Invalid command: {other}"),
+            ),
+            None,
+        ),
     }
 }
 
 fn close(ws: &mut tungstenite::WebSocket<TcpStream>, code: u16, reason: &str) {
-    let _ = ws.close(Some(CloseFrame { code: CloseCode::from(code), reason: reason.to_owned().into() }));
+    let _ = ws.close(Some(CloseFrame {
+        code: CloseCode::from(code),
+        reason: reason.to_owned().into(),
+    }));
     let _ = ws.flush();
 }
 
@@ -158,7 +209,11 @@ struct Capture<'a>(&'a mut Handshake);
 
 impl Callback for Capture<'_> {
     fn on_request(self, req: &Request, res: Response) -> Result<Response, ErrorResponse> {
-        let origin = req.headers().get("origin").and_then(|v| v.to_str().ok()).unwrap_or_default();
+        let origin = req
+            .headers()
+            .get("origin")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default();
         *self.0 = parse_handshake(req.uri().query().unwrap_or_default(), origin);
         Ok(res)
     }
@@ -167,8 +222,13 @@ impl Callback for Capture<'_> {
 fn serve_socket(stream: TcpStream, tx: UnboundedSender<Message>) {
     let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
     let mut hs = Handshake::default();
-    let config = tungstenite::protocol::WebSocketConfig::default().max_message_size(Some(MAX_MESSAGE)).max_frame_size(Some(MAX_MESSAGE));
-    let Ok(mut ws) = tungstenite::accept_hdr_with_config(stream, Capture(&mut hs), Some(config)) else { return };
+    let config = tungstenite::protocol::WebSocketConfig::default()
+        .max_message_size(Some(MAX_MESSAGE))
+        .max_frame_size(Some(MAX_MESSAGE));
+    let Ok(mut ws) = tungstenite::accept_hdr_with_config(stream, Capture(&mut hs), Some(config))
+    else {
+        return;
+    };
     if let Some((code, reason)) = reject(&hs) {
         return close(&mut ws, code, reason);
     }
@@ -183,15 +243,24 @@ fn serve_socket(stream: TcpStream, tx: UnboundedSender<Message>) {
         let text = match msg {
             tungstenite::Message::Text(t) => t.to_string(),
             tungstenite::Message::Close(_) => return,
-            tungstenite::Message::Ping(_) | tungstenite::Message::Pong(_) | tungstenite::Message::Frame(_) => continue,
-            tungstenite::Message::Binary(_) => return close(&mut ws, CLOSE_UNSUPPORTED, "Payload not json"),
+            tungstenite::Message::Ping(_)
+            | tungstenite::Message::Pong(_)
+            | tungstenite::Message::Frame(_) => continue,
+            tungstenite::Message::Binary(_) => {
+                return close(&mut ws, CLOSE_UNSUPPORTED, "Payload not json");
+            }
         };
         let Ok(payload) = serde_json::from_str::<Value>(&text) else {
             return close(&mut ws, CLOSE_UNSUPPORTED, "Payload not json");
         };
         let (out, url) = handle(&payload);
         if let Some(url) = url
-            && tx.unbounded_send(Message { token: None, url: Some(url) }).is_err()
+            && tx
+                .unbounded_send(Message {
+                    token: None,
+                    url: Some(url),
+                })
+                .is_err()
         {
             return;
         }
@@ -213,7 +282,9 @@ pub fn listen(tx: UnboundedSender<Message>) -> Option<u16> {
         .spawn(move || {
             for stream in listener.incoming().flatten() {
                 let tx = tx.clone();
-                let _ = std::thread::Builder::new().name("phoenix-rpc-socket".into()).spawn(move || serve_socket(stream, tx));
+                let _ = std::thread::Builder::new()
+                    .name("phoenix-rpc-socket".into())
+                    .spawn(move || serve_socket(stream, tx));
             }
         })
         .ok()?;
@@ -242,33 +313,61 @@ mod tests {
         let ok = parse_handshake("v=1&encoding=json", "https://discord.com");
         assert_eq!(reject(&ok), None);
         assert_eq!(reject(&parse_handshake("v=1", "https://discord.com")), None);
-        assert_eq!(reject(&parse_handshake("v=1&encoding=etf", "https://discord.com")).map(|r| r.0), Some(CLOSE_INVALID_ENCODING));
-        assert_eq!(reject(&parse_handshake("v=2", "https://discord.com")).map(|r| r.0), Some(CLOSE_INVALID_VERSION));
-        assert_eq!(reject(&parse_handshake("v=1&client_id=123", "https://discord.com")).map(|r| r.0), Some(CLOSE_INVALID_CLIENTID));
-        assert_eq!(reject(&parse_handshake("v=1", "https://example.com")).map(|r| r.0), Some(CLOSE_INVALID_CLIENTID));
+        assert_eq!(
+            reject(&parse_handshake("v=1&encoding=etf", "https://discord.com")).map(|r| r.0),
+            Some(CLOSE_INVALID_ENCODING)
+        );
+        assert_eq!(
+            reject(&parse_handshake("v=2", "https://discord.com")).map(|r| r.0),
+            Some(CLOSE_INVALID_VERSION)
+        );
+        assert_eq!(
+            reject(&parse_handshake("v=1&client_id=123", "https://discord.com")).map(|r| r.0),
+            Some(CLOSE_INVALID_CLIENTID)
+        );
+        assert_eq!(
+            reject(&parse_handshake("v=1", "https://example.com")).map(|r| r.0),
+            Some(CLOSE_INVALID_CLIENTID)
+        );
     }
 
     #[test]
     fn browser_commands_become_deep_links() {
-        let (out, url) = handle(&json!({ "cmd": "INVITE_BROWSER", "nonce": "n1", "args": { "code": "abc-1" } }));
+        let (out, url) =
+            handle(&json!({ "cmd": "INVITE_BROWSER", "nonce": "n1", "args": { "code": "abc-1" } }));
         assert_eq!(url.as_deref(), Some("discord://-/invite/abc-1"));
         assert_eq!(out["data"]["code"], "abc-1");
         assert_eq!(out["nonce"], "n1");
-        let (_, url) = handle(&json!({ "cmd": "INVITE_BROWSER", "nonce": "n", "args": { "code": "ev", "guildScheduledEventId": "77" } }));
+        let (_, url) = handle(
+            &json!({ "cmd": "INVITE_BROWSER", "nonce": "n", "args": { "code": "ev", "guildScheduledEventId": "77" } }),
+        );
         assert_eq!(url.as_deref(), Some("discord://-/invite/ev?event=77"));
-        let (out, url) = handle(&json!({ "cmd": "INVITE_BROWSER", "nonce": "n", "args": { "code": "../x" } }));
+        let (out, url) =
+            handle(&json!({ "cmd": "INVITE_BROWSER", "nonce": "n", "args": { "code": "../x" } }));
         assert_eq!(url, None);
         assert_eq!(out["evt"], "ERROR");
-        let (_, url) = handle(&json!({ "cmd": "GUILD_TEMPLATE_BROWSER", "nonce": "n", "args": { "code": "tpl" } }));
+        let (_, url) = handle(
+            &json!({ "cmd": "GUILD_TEMPLATE_BROWSER", "nonce": "n", "args": { "code": "tpl" } }),
+        );
         assert_eq!(url.as_deref(), Some("discord://-/template/tpl"));
-        let (_, url) = handle(&json!({ "cmd": "DEEP_LINK", "nonce": "n", "args": { "type": "CHANNEL", "params": { "guildId": "1", "channelId": "2", "messageId": "3" } } }));
+        let (_, url) = handle(
+            &json!({ "cmd": "DEEP_LINK", "nonce": "n", "args": { "type": "CHANNEL", "params": { "guildId": "1", "channelId": "2", "messageId": "3" } } }),
+        );
         assert_eq!(url.as_deref(), Some("discord://-/channels/1/2/3"));
-        let (_, url) = handle(&json!({ "cmd": "DEEP_LINK", "nonce": "n", "args": { "type": "CHANNEL", "params": { "channelId": "9" } } }));
+        let (_, url) = handle(
+            &json!({ "cmd": "DEEP_LINK", "nonce": "n", "args": { "type": "CHANNEL", "params": { "channelId": "9" } } }),
+        );
         assert_eq!(url.as_deref(), Some("discord://-/channels/@me/9"));
         let (out, url) = handle(&json!({ "cmd": "AUTHORIZE", "nonce": "n", "args": {} }));
-        assert_eq!((out["data"]["code"].as_u64(), url), (Some(u64::from(ERR_INVALID_COMMAND)), None));
+        assert_eq!(
+            (out["data"]["code"].as_u64(), url),
+            (Some(u64::from(ERR_INVALID_COMMAND)), None)
+        );
         let (out, _) = handle(&json!({ "cmd": "INVITE_BROWSER", "args": { "code": "x" } }));
-        assert_eq!(out["data"]["code"].as_u64(), Some(u64::from(ERR_INVALID_PAYLOAD)));
+        assert_eq!(
+            out["data"]["code"].as_u64(),
+            Some(u64::from(ERR_INVALID_PAYLOAD))
+        );
     }
 
     #[test]
@@ -281,15 +380,25 @@ mod tests {
                 serve_socket(s, tx);
             }
         });
-        let mut req = tungstenite::client::IntoClientRequest::into_client_request(format!("ws://127.0.0.1:{port}/?v=1&encoding=json")).unwrap();
-        req.headers_mut().insert("origin", "https://discord.com".parse().unwrap());
+        let mut req = tungstenite::client::IntoClientRequest::into_client_request(format!(
+            "ws://127.0.0.1:{port}/?v=1&encoding=json"
+        ))
+        .unwrap();
+        req.headers_mut()
+            .insert("origin", "https://discord.com".parse().unwrap());
         let (mut ws, _) = tungstenite::client::connect(req).unwrap();
         let first: Value = serde_json::from_str(&ws.read().unwrap().into_text().unwrap()).unwrap();
         assert_eq!(first["evt"], "READY");
-        ws.send(tungstenite::Message::text(json!({ "cmd": "INVITE_BROWSER", "nonce": "a", "args": { "code": "phx" } }).to_string())).unwrap();
+        ws.send(tungstenite::Message::text(
+            json!({ "cmd": "INVITE_BROWSER", "nonce": "a", "args": { "code": "phx" } }).to_string(),
+        ))
+        .unwrap();
         let second: Value = serde_json::from_str(&ws.read().unwrap().into_text().unwrap()).unwrap();
         assert_eq!(second["data"]["code"], "phx");
         let got = futures::executor::block_on(futures::StreamExt::into_future(rx)).0;
-        assert_eq!(got.and_then(|m| m.url).as_deref(), Some("discord://-/invite/phx"));
+        assert_eq!(
+            got.and_then(|m| m.url).as_deref(),
+            Some("discord://-/invite/phx")
+        );
     }
 }

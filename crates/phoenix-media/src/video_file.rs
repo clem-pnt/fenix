@@ -25,14 +25,22 @@ pub struct Probe {
 
 fn parse_clock(s: &str) -> Option<f64> {
     let mut it = s.trim().split(':');
-    let (h, m, sec) = (it.next()?.parse::<f64>().ok()?, it.next()?.parse::<f64>().ok()?, it.next()?.parse::<f64>().ok()?);
+    let (h, m, sec) = (
+        it.next()?.parse::<f64>().ok()?,
+        it.next()?.parse::<f64>().ok()?,
+        it.next()?.parse::<f64>().ok()?,
+    );
     Some(h * 3600. + m * 60. + sec)
 }
 
 fn dims(line: &str) -> Option<(u32, u32)> {
     line.split([',', ' ']).find_map(|tok| {
         let (a, b) = tok.split_once('x')?;
-        if a.len() < 2 || b.len() < 2 || !a.bytes().all(|c| c.is_ascii_digit()) || !b.bytes().all(|c| c.is_ascii_digit()) {
+        if a.len() < 2
+            || b.len() < 2
+            || !a.bytes().all(|c| c.is_ascii_digit())
+            || !b.bytes().all(|c| c.is_ascii_digit())
+        {
             return None;
         }
         Some((a.parse().ok()?, b.parse().ok()?))
@@ -51,14 +59,22 @@ pub fn parse_probe(stderr: &str) -> Option<Probe> {
             p.duration = parse_clock(rest.split(',').next().unwrap_or("")).filter(|d| *d > 0.);
         } else if l.starts_with("Stream #") && l.contains(": Video:") && !video {
             video = true;
-            codec = l.split(": Video: ").nth(1).and_then(|r| r.split([' ', ',']).next()).map(str::to_owned);
+            codec = l
+                .split(": Video: ")
+                .nth(1)
+                .and_then(|r| r.split([' ', ',']).next())
+                .map(str::to_owned);
             if let Some((w, h)) = dims(l) {
                 p.width = w;
                 p.height = h;
             }
             p.fps = l
                 .split(',')
-                .find_map(|part| part.trim().strip_suffix(" fps").and_then(|v| v.trim().parse::<f64>().ok()))
+                .find_map(|part| {
+                    part.trim()
+                        .strip_suffix(" fps")
+                        .and_then(|v| v.trim().parse::<f64>().ok())
+                })
                 .unwrap_or(MAX_FPS);
         } else if l.starts_with("Stream #") && l.contains(": Audio:") {
             p.audio = true;
@@ -99,14 +115,23 @@ pub fn join_sources(video: &str, audio: Option<&str>) -> PathBuf {
 
 pub fn probe(path: &Path) -> Option<Probe> {
     let (video, audio) = split_sources(path);
-    let out = ffmpeg::ffmpeg_command().arg("-hide_banner").arg("-i").arg(&video).stdin(Stdio::null()).stdout(Stdio::null()).output().ok()?;
+    let out = ffmpeg::ffmpeg_command()
+        .arg("-hide_banner")
+        .arg("-i")
+        .arg(&video)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .output()
+        .ok()?;
     let mut p = parse_probe(&String::from_utf8_lossy(&out.stderr))?;
     p.audio |= audio != video;
     Some(p)
 }
 
 fn alpha_decoder(path: &Path) -> Option<&'static str> {
-    static SEEN: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, Option<&'static str>>>> = std::sync::OnceLock::new();
+    static SEEN: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, Option<&'static str>>>,
+    > = std::sync::OnceLock::new();
     let seen = SEEN.get_or_init(Default::default);
     if let Some(d) = seen.lock().ok()?.get(path) {
         return *d;
@@ -124,11 +149,25 @@ pub fn available() -> bool {
 }
 
 pub fn output_fps(probe_fps: f64) -> f64 {
-    if probe_fps.is_finite() && probe_fps > 0. { probe_fps.min(MAX_FPS) } else { MAX_FPS }
+    if probe_fps.is_finite() && probe_fps > 0. {
+        probe_fps.min(MAX_FPS)
+    } else {
+        MAX_FPS
+    }
 }
 
-pub fn video_args(path: &Path, start: f64, rate: f64, fps: f64, max: (u32, u32), looped: bool, decoder: Option<&str>) -> Vec<String> {
-    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-nostdin"].map(String::from).to_vec();
+pub fn video_args(
+    path: &Path,
+    start: f64,
+    rate: f64,
+    fps: f64,
+    max: (u32, u32),
+    looped: bool,
+    decoder: Option<&str>,
+) -> Vec<String> {
+    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-nostdin"]
+        .map(String::from)
+        .to_vec();
     if let Some(d) = decoder {
         a.extend(["-c:v".into(), d.to_owned()]);
     }
@@ -138,7 +177,13 @@ pub fn video_args(path: &Path, start: f64, rate: f64, fps: f64, max: (u32, u32),
     if start > 0. {
         a.extend(["-ss".into(), format!("{start:.3}")]);
     }
-    a.extend(["-i".into(), split_sources(path).0, "-an".into(), "-sn".into(), "-vf".into()]);
+    a.extend([
+        "-i".into(),
+        split_sources(path).0,
+        "-an".into(),
+        "-sn".into(),
+        "-vf".into(),
+    ]);
     a.push(format!(
         "setpts=PTS/{rate:.4},fps={fps:.3},scale=w='min(iw,{})':h='min(ih,{})':force_original_aspect_ratio=decrease:force_divisible_by=2",
         max.0.max(2),
@@ -149,15 +194,30 @@ pub fn video_args(path: &Path, start: f64, rate: f64, fps: f64, max: (u32, u32),
 }
 
 pub fn audio_args(path: &Path, start: f64, rate: f64, out: (u32, u16)) -> Vec<String> {
-    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-nostdin"].map(String::from).to_vec();
+    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error", "-nostdin"]
+        .map(String::from)
+        .to_vec();
     if start > 0. {
         a.extend(["-ss".into(), format!("{start:.3}")]);
     }
-    a.extend(["-i".into(), split_sources(path).1, "-vn".into(), "-sn".into()]);
+    a.extend([
+        "-i".into(),
+        split_sources(path).1,
+        "-vn".into(),
+        "-sn".into(),
+    ]);
     if (rate - 1.).abs() > 1e-3 {
         a.extend(["-af".into(), format!("atempo={:.4}", rate.clamp(0.5, 2.))]);
     }
-    a.extend(["-f".into(), "f32le".into(), "-ac".into(), out.1.to_string(), "-ar".into(), out.0.to_string(), "-".into()]);
+    a.extend([
+        "-f".into(),
+        "f32le".into(),
+        "-ac".into(),
+        out.1.to_string(),
+        "-ar".into(),
+        out.0.to_string(),
+        "-".into(),
+    ]);
     a
 }
 
@@ -168,11 +228,22 @@ pub fn temp_dir() -> PathBuf {
 pub fn sweep_stale() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let Ok(dir) = std::fs::read_dir(std::env::temp_dir()) else { return };
+        let Ok(dir) = std::fs::read_dir(std::env::temp_dir()) else {
+            return;
+        };
         for e in dir.flatten() {
             let name = e.file_name();
-            let Some(pid) = name.to_str().and_then(|n| n.strip_prefix("phoenix-video-")).and_then(|p| p.parse::<u32>().ok()) else { continue };
-            if pid != std::process::id() && !Path::new(&format!("/proc/{pid}")).exists() && cfg!(target_os = "linux") {
+            let Some(pid) = name
+                .to_str()
+                .and_then(|n| n.strip_prefix("phoenix-video-"))
+                .and_then(|p| p.parse::<u32>().ok())
+            else {
+                continue;
+            };
+            if pid != std::process::id()
+                && !Path::new(&format!("/proc/{pid}")).exists()
+                && cfg!(target_os = "linux")
+            {
                 let _ = std::fs::remove_dir_all(e.path());
             }
         }
@@ -183,8 +254,15 @@ pub fn temp_path(url: &str) -> PathBuf {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     url.hash(&mut h);
-    let ext = url.split('?').next().and_then(|u| u.rsplit('/').next()).and_then(|f| f.rsplit_once('.')).map(|(_, e)| e.to_ascii_lowercase());
-    let ext = ext.filter(|e| e.len() <= 5 && e.bytes().all(|c| c.is_ascii_alphanumeric())).unwrap_or_else(|| "bin".into());
+    let ext = url
+        .split('?')
+        .next()
+        .and_then(|u| u.rsplit('/').next())
+        .and_then(|f| f.rsplit_once('.'))
+        .map(|(_, e)| e.to_ascii_lowercase());
+    let ext = ext
+        .filter(|e| e.len() <= 5 && e.bytes().all(|c| c.is_ascii_alphanumeric()))
+        .unwrap_or_else(|| "bin".into());
     temp_dir().join(format!("{:016x}.{ext}", h.finish()))
 }
 
@@ -218,24 +296,36 @@ fn fill(shared: &AudioShared, out: &mut [f32], channels: usize) {
         return;
     }
     let gain = f32::from_bits(shared.volume.load(Ordering::Relaxed));
-    let mut b = shared.buf.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut b = shared
+        .buf
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let n = out.len().min(b.len());
     let n = n - n % channels.max(1);
     for (o, x) in out[..n].iter_mut().zip(b.drain(..n)) {
         *o = (x * gain).clamp(-1., 1.);
     }
-    shared.played.fetch_add((n / channels.max(1)) as u64, Ordering::Relaxed);
+    shared
+        .played
+        .fetch_add((n / channels.max(1)) as u64, Ordering::Relaxed);
 }
 
 fn output_config(dev: &cpal::Device) -> Option<cpal::SupportedStreamConfig> {
     use cpal::traits::DeviceTrait;
     let d = dev.default_output_config().ok()?;
-    if matches!(d.sample_format(), cpal::SampleFormat::F32 | cpal::SampleFormat::I16) {
+    if matches!(
+        d.sample_format(),
+        cpal::SampleFormat::F32 | cpal::SampleFormat::I16
+    ) {
         return Some(d);
     }
     dev.supported_output_configs()
         .ok()?
-        .find(|r| r.sample_format() == cpal::SampleFormat::F32 && r.channels() == d.channels() && r.contains_rate(d.sample_rate()))
+        .find(|r| {
+            r.sample_format() == cpal::SampleFormat::F32
+                && r.channels() == d.channels()
+                && r.contains_rate(d.sample_rate())
+        })
         .map(|r| r.with_sample_rate(d.sample_rate()))
 }
 
@@ -264,7 +354,9 @@ fn run_output(shared: Arc<AudioShared>, ready: SyncSender<bool>) {
         let err = |e| tracing::warn!(error = %e, "video audio output error");
         let s = shared.clone();
         let stream = match cfg.sample_format() {
-            cpal::SampleFormat::F32 => dev.build_output_stream(conf, move |d: &mut [f32], _| fill(&s, d, ch), err, None).ok()?,
+            cpal::SampleFormat::F32 => dev
+                .build_output_stream(conf, move |d: &mut [f32], _| fill(&s, d, ch), err, None)
+                .ok()?,
             cpal::SampleFormat::I16 => {
                 let mut tmp = Vec::new();
                 dev.build_output_stream(
@@ -340,7 +432,12 @@ impl AudioOut {
                     };
                     carry.extend_from_slice(&chunk[..n]);
                     let whole = carry.len() - carry.len() % 4;
-                    let samples = carry[..whole].as_chunks::<4>().0.iter().copied().map(f32::from_le_bytes);
+                    let samples = carry[..whole]
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .copied()
+                        .map(f32::from_le_bytes);
                     if let Ok(mut b) = s.buf.lock() {
                         b.extend(samples);
                     }
@@ -351,14 +448,22 @@ impl AudioOut {
             .ok()?;
         let (tx, rx) = sync_channel(1);
         let s = shared.clone();
-        std::thread::Builder::new().name("phoenix-video-audio-out".into()).spawn(move || run_output(s, tx)).ok()?;
+        std::thread::Builder::new()
+            .name("phoenix-video-audio-out".into())
+            .spawn(move || run_output(s, tx))
+            .ok()?;
         if !rx.recv_timeout(Duration::from_secs(3)).unwrap_or(false) {
             shared.stop.store(true, Ordering::Relaxed);
             let _ = child.kill();
             let _ = child.wait();
             return None;
         }
-        Some(Self { shared, child: Some(child), rate_hz, channels })
+        Some(Self {
+            shared,
+            child: Some(child),
+            rate_hz,
+            channels,
+        })
     }
 
     fn played_secs(&self) -> f64 {
@@ -366,7 +471,13 @@ impl AudioOut {
     }
 
     fn drained(&self) -> bool {
-        self.shared.eof.load(Ordering::Relaxed) && self.shared.buf.lock().map(|b| b.len() < usize::from(self.channels.max(1))).unwrap_or(true)
+        self.shared.eof.load(Ordering::Relaxed)
+            && self
+                .shared
+                .buf
+                .lock()
+                .map(|b| b.len() < usize::from(self.channels.max(1)))
+                .unwrap_or(true)
     }
 }
 
@@ -409,7 +520,15 @@ pub struct SessionSpec<'a> {
 impl Session {
     pub fn spawn(spec: &SessionSpec) -> Option<Self> {
         let mut child = ffmpeg::ffmpeg_command()
-            .args(video_args(spec.path, spec.start, spec.rate, spec.fps, spec.max, spec.looped, alpha_decoder(spec.path)))
+            .args(video_args(
+                spec.path,
+                spec.start,
+                spec.rate,
+                spec.fps,
+                spec.max,
+                spec.looped,
+                alpha_decoder(spec.path),
+            ))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -424,14 +543,26 @@ impl Session {
                 let mut r = std::io::BufReader::with_capacity(1 << 20, stdout);
                 let mut k = 0u64;
                 while let Some((width, height, data)) = ffmpeg::read_pam(&mut r) {
-                    if tx.send(Frame { time: start + k as f64 * step, width, height, data }).is_err() {
+                    if tx
+                        .send(Frame {
+                            time: start + k as f64 * step,
+                            width,
+                            height,
+                            data,
+                        })
+                        .is_err()
+                    {
                         break;
                     }
                     k += 1;
                 }
             })
             .ok()?;
-        let audio = if spec.audio && !spec.looped { AudioOut::spawn(spec.path, spec.start, spec.rate, spec.volume) } else { None };
+        let audio = if spec.audio && !spec.looped {
+            AudioOut::spawn(spec.path, spec.start, spec.rate, spec.volume)
+        } else {
+            None
+        };
         Some(Self {
             child,
             frames: rx,
@@ -484,7 +615,9 @@ impl Session {
 
     pub fn set_volume(&self, v: f32) {
         if let Some(a) = &self.audio {
-            a.shared.volume.store(v.clamp(0., 1.).to_bits(), Ordering::Relaxed);
+            a.shared
+                .volume
+                .store(v.clamp(0., 1.).to_bits(), Ordering::Relaxed);
         }
     }
 
@@ -493,7 +626,9 @@ impl Session {
     }
 
     pub fn finished(&self) -> bool {
-        self.video_done && self.pending.is_none() && self.audio.as_ref().is_none_or(AudioOut::drained)
+        self.video_done
+            && self.pending.is_none()
+            && self.audio.as_ref().is_none_or(AudioOut::drained)
     }
 
     pub fn poll(&mut self) -> Option<Frame> {
@@ -520,7 +655,11 @@ impl Session {
                     }
                 }
             }
-            if !self.pending.as_ref().is_some_and(|f| f.time <= clock + 0.005) {
+            if !self
+                .pending
+                .as_ref()
+                .is_some_and(|f| f.time <= clock + 0.005)
+            {
                 break;
             }
             shown = self.pending.take();
@@ -537,7 +676,12 @@ impl Session {
             }
         }
         let f = self.pending.as_ref()?;
-        Some(Frame { time: f.time, width: f.width, height: f.height, data: f.data.clone() })
+        Some(Frame {
+            time: f.time,
+            width: f.width,
+            height: f.height,
+            data: f.data.clone(),
+        })
     }
 }
 
@@ -563,12 +707,21 @@ mod tests {
         assert!(p.audio);
         let silent = SAMPLE.replace("  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 44100 Hz, stereo, fltp, 96 kb/s (default)\n", "");
         assert!(!parse_probe(&silent).unwrap().audio);
-        let rotated = SAMPLE.replace("At least", "      displaymatrix: rotation of -90.00 degrees\nAt least");
-        assert_eq!(parse_probe(&rotated).map(|p| (p.width, p.height)), Some((360, 640)));
+        let rotated = SAMPLE.replace(
+            "At least",
+            "      displaymatrix: rotation of -90.00 degrees\nAt least",
+        );
+        assert_eq!(
+            parse_probe(&rotated).map(|p| (p.width, p.height)),
+            Some((360, 640))
+        );
         assert!(parse_probe("  Duration: N/A\n  Stream #0:0: Audio: opus\n").is_none());
         let webm = "  Duration: N/A, start: -0.007000, bitrate: N/A\n  Stream #0:0: Video: vp9 (Profile 0), yuv420p(tv), 1280x720, SAR 1:1 DAR 16:9, 30 fps, 30 tbr, 1k tbn (default)\n";
         let w = parse_probe(webm).unwrap();
-        assert_eq!((w.duration, w.width, w.height, w.audio), (None, 1280, 720, false));
+        assert_eq!(
+            (w.duration, w.width, w.height, w.audio),
+            (None, 1280, 720, false)
+        );
     }
 
     #[test]
@@ -578,15 +731,25 @@ mod tests {
         let pos = |a: &[String], k: &str| a.iter().position(|x| x == k);
         assert!(pos(&v, "-ss").unwrap() < pos(&v, "-i").unwrap());
         assert_eq!(v[pos(&v, "-ss").unwrap() + 1], "12.500");
-        assert!(v.iter().any(|x| x.starts_with("setpts=PTS/1.5000,fps=30.000,scale=w='min(iw,825)'")));
+        assert!(
+            v.iter()
+                .any(|x| x.starts_with("setpts=PTS/1.5000,fps=30.000,scale=w='min(iw,825)'"))
+        );
         assert!(pos(&v, "-stream_loop").is_none());
         let l = video_args(p, 0., 1., 15., (100, 100), true, None);
         assert!(pos(&l, "-stream_loop").unwrap() < pos(&l, "-i").unwrap());
         assert!(pos(&l, "-ss").is_none());
         let a = audio_args(p, 3., 2., (48_000, 2));
         assert!(a.iter().any(|x| x == "atempo=2.0000"));
-        assert_eq!(&a[a.len() - 7..], ["-f", "f32le", "-ac", "2", "-ar", "48000", "-"].map(String::from));
-        assert!(!audio_args(p, 0., 1., (44_100, 1)).iter().any(|x| x == "-af"));
+        assert_eq!(
+            &a[a.len() - 7..],
+            ["-f", "f32le", "-ac", "2", "-ar", "48000", "-"].map(String::from)
+        );
+        assert!(
+            !audio_args(p, 0., 1., (44_100, 1))
+                .iter()
+                .any(|x| x == "-af")
+        );
         assert_eq!(output_fps(59.94), 30.);
         assert_eq!(output_fps(0.), 30.);
         assert_eq!(output_fps(24.), 24.);
@@ -600,8 +763,16 @@ mod tests {
     fn temp_names_keep_a_safe_extension() {
         let a = temp_path("https://cdn.discordapp.com/attachments/1/2/clip.MP4?ex=1&hm=2");
         assert_eq!(a.extension().and_then(|e| e.to_str()), Some("mp4"));
-        assert_ne!(a, temp_path("https://cdn.discordapp.com/attachments/1/3/clip.mp4"));
-        assert_eq!(temp_path("https://x/y/noext").extension().and_then(|e| e.to_str()), Some("bin"));
+        assert_ne!(
+            a,
+            temp_path("https://cdn.discordapp.com/attachments/1/3/clip.mp4")
+        );
+        assert_eq!(
+            temp_path("https://x/y/noext")
+                .extension()
+                .and_then(|e| e.to_str()),
+            Some("bin")
+        );
         assert!(a.starts_with(temp_dir()));
     }
 
@@ -627,15 +798,50 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("phoenix-video-test-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let cases = [
-            ("a.mp4", vec!["-f", "lavfi", "-i", "color=c=red:s=160x90:r=10:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p"]),
-            ("b.webm", vec!["-f", "lavfi", "-i", "color=c=red:s=160x90:r=10:d=1", "-c:v", "libvpx", "-deadline", "realtime"]),
+            (
+                "a.mp4",
+                vec![
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=c=red:s=160x90:r=10:d=1",
+                    "-c:v",
+                    "libx264",
+                    "-pix_fmt",
+                    "yuv420p",
+                ],
+            ),
+            (
+                "b.webm",
+                vec![
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=c=red:s=160x90:r=10:d=1",
+                    "-c:v",
+                    "libvpx",
+                    "-deadline",
+                    "realtime",
+                ],
+            ),
         ];
         for (name, args) in cases {
-            let Some(path) = generated(&dir, name, &args) else { continue };
+            let Some(path) = generated(&dir, name, &args) else {
+                continue;
+            };
             let p = probe(&path).unwrap_or_else(|| panic!("{name} probe"));
             assert_eq!((p.width, p.height), (160, 90), "{name}");
             assert!(!p.audio, "{name}");
-            let spec = SessionSpec { path: &path, start: 0.5, rate: 1., fps: output_fps(p.fps), max: (80, 80), looped: false, audio: false, volume: 0. };
+            let spec = SessionSpec {
+                path: &path,
+                start: 0.5,
+                rate: 1.,
+                fps: output_fps(p.fps),
+                max: (80, 80),
+                looped: false,
+                audio: false,
+                volume: 0.,
+            };
             let mut s = Session::spawn(&spec).unwrap();
             let t = Instant::now();
             let mut first = None;
@@ -644,7 +850,12 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(10));
             }
             let f = first.unwrap_or_else(|| panic!("{name} frame"));
-            assert!(f.width == 80 && (44..=46).contains(&f.height), "{name} {}x{}", f.width, f.height);
+            assert!(
+                f.width == 80 && (44..=46).contains(&f.height),
+                "{name} {}x{}",
+                f.width,
+                f.height
+            );
             assert!((f.time - 0.5).abs() < 1e-9);
             let px = &f.data[(20 * 80 + 40) * 4..][..4];
             assert!(px[2] > 200 && px[1] < 60 && px[0] < 60, "{name} {px:?}");

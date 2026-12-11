@@ -7,7 +7,11 @@ const HELPER: Snowflake = Snowflake(21);
 const ADMIN: Snowflake = Snowflake(22);
 
 fn role(id: Snowflake, p: Permissions) -> Role {
-    Role { id, permissions: p, ..Default::default() }
+    Role {
+        id,
+        permissions: p,
+        ..Default::default()
+    }
 }
 
 fn roles() -> Vec<Role> {
@@ -25,8 +29,18 @@ fn roles() -> Vec<Role> {
     ]
 }
 
-fn ow(id: Snowflake, kind: OverwriteType, allow: Permissions, deny: Permissions) -> PermissionOverwrite {
-    PermissionOverwrite { id, kind, allow, deny }
+fn ow(
+    id: Snowflake,
+    kind: OverwriteType,
+    allow: Permissions,
+    deny: Permissions,
+) -> PermissionOverwrite {
+    PermissionOverwrite {
+        id,
+        kind,
+        allow,
+        deny,
+    }
 }
 
 #[test]
@@ -37,17 +51,38 @@ fn base_permissions() {
     assert!(!p.contains(Permissions::MANAGE_MESSAGES));
     let p = compute_base_permissions(G, Some(Snowflake(99)), ME, &[HELPER], &r);
     assert!(p.contains(Permissions::MANAGE_MESSAGES));
-    assert_eq!(compute_base_permissions(G, Some(Snowflake(99)), ME, &[ADMIN], &r), Permissions::all());
-    assert_eq!(compute_base_permissions(G, Some(ME), ME, &[], &r), Permissions::all());
+    assert_eq!(
+        compute_base_permissions(G, Some(Snowflake(99)), ME, &[ADMIN], &r),
+        Permissions::all()
+    );
+    assert_eq!(
+        compute_base_permissions(G, Some(ME), ME, &[], &r),
+        Permissions::all()
+    );
 }
 
 #[test]
 fn overwrite_order() {
     let r = roles();
     let ows = vec![
-        ow(G, OverwriteType::Role, Permissions::empty(), Permissions::SEND_MESSAGES),
-        ow(HELPER, OverwriteType::Role, Permissions::SEND_MESSAGES, Permissions::empty()),
-        ow(MUTED, OverwriteType::Role, Permissions::empty(), Permissions::SEND_MESSAGES),
+        ow(
+            G,
+            OverwriteType::Role,
+            Permissions::empty(),
+            Permissions::SEND_MESSAGES,
+        ),
+        ow(
+            HELPER,
+            OverwriteType::Role,
+            Permissions::SEND_MESSAGES,
+            Permissions::empty(),
+        ),
+        ow(
+            MUTED,
+            OverwriteType::Role,
+            Permissions::empty(),
+            Permissions::SEND_MESSAGES,
+        ),
     ];
     let p = compute_channel_permissions(G, None, ME, &[], &r, &ows);
     assert!(!p.contains(Permissions::SEND_MESSAGES));
@@ -59,7 +94,12 @@ fn overwrite_order() {
     assert!(p.contains(Permissions::ATTACH_FILES));
 
     let mut ows2 = ows.clone();
-    ows2.push(ow(ME, OverwriteType::Member, Permissions::empty(), Permissions::SEND_MESSAGES));
+    ows2.push(ow(
+        ME,
+        OverwriteType::Member,
+        Permissions::empty(),
+        Permissions::SEND_MESSAGES,
+    ));
     let p = compute_channel_permissions(G, None, ME, &[HELPER], &r, &ows2);
     assert!(!p.contains(Permissions::SEND_MESSAGES));
 }
@@ -67,9 +107,20 @@ fn overwrite_order() {
 #[test]
 fn hidden_channel_and_admin_bypass() {
     let r = roles();
-    let ows = vec![ow(G, OverwriteType::Role, Permissions::empty(), Permissions::VIEW_CHANNEL)];
-    assert_eq!(compute_channel_permissions(G, None, ME, &[], &r, &ows), Permissions::empty());
-    assert_eq!(compute_channel_permissions(G, None, ME, &[ADMIN], &r, &ows), Permissions::all());
+    let ows = vec![ow(
+        G,
+        OverwriteType::Role,
+        Permissions::empty(),
+        Permissions::VIEW_CHANNEL,
+    )];
+    assert_eq!(
+        compute_channel_permissions(G, None, ME, &[], &r, &ows),
+        Permissions::empty()
+    );
+    assert_eq!(
+        compute_channel_permissions(G, None, ME, &[ADMIN], &r, &ows),
+        Permissions::all()
+    );
 }
 
 #[test]
@@ -83,13 +134,28 @@ fn permission_serde() {
 
 #[test]
 fn timeout_keeps_only_view_history_and_nickname() {
-    let all = Permissions::VIEW_CHANNEL | Permissions::CONNECT | Permissions::SEND_MESSAGES | Permissions::READ_MESSAGE_HISTORY | Permissions::CHANGE_NICKNAME;
+    let all = Permissions::VIEW_CHANNEL
+        | Permissions::CONNECT
+        | Permissions::SEND_MESSAGES
+        | Permissions::READ_MESSAGE_HISTORY
+        | Permissions::CHANGE_NICKNAME;
     let p = restrict_member(all, true, false);
-    assert_eq!(p, Permissions::VIEW_CHANNEL | Permissions::READ_MESSAGE_HISTORY | Permissions::CHANGE_NICKNAME);
+    assert_eq!(
+        p,
+        Permissions::VIEW_CHANNEL
+            | Permissions::READ_MESSAGE_HISTORY
+            | Permissions::CHANGE_NICKNAME
+    );
     assert!(!p.contains(Permissions::CONNECT));
-    assert_eq!(restrict_member(Permissions::all(), true, false), Permissions::all());
+    assert_eq!(
+        restrict_member(Permissions::all(), true, false),
+        Permissions::all()
+    );
     assert_eq!(restrict_member(all, false, false), all);
-    assert_eq!(restrict_member(all, false, true), Permissions::VIEW_CHANNEL | Permissions::READ_MESSAGE_HISTORY);
+    assert_eq!(
+        restrict_member(all, false, true),
+        Permissions::VIEW_CHANNEL | Permissions::READ_MESSAGE_HISTORY
+    );
 }
 
 #[test]
@@ -106,10 +172,49 @@ fn timeout_ends_at_its_timestamp() {
 fn voice_connect_follows_overwrites() {
     let mut r = roles();
     r[0].permissions |= Permissions::CONNECT;
-    let deny = vec![ow(G, OverwriteType::Role, Permissions::empty(), Permissions::CONNECT)];
-    assert!(!compute_channel_permissions(G, None, ME, &[], &r, &deny).contains(Permissions::CONNECT));
-    let back = vec![ow(G, OverwriteType::Role, Permissions::empty(), Permissions::CONNECT), ow(HELPER, OverwriteType::Role, Permissions::CONNECT, Permissions::empty())];
-    assert!(compute_channel_permissions(G, None, ME, &[HELPER], &r, &back).contains(Permissions::CONNECT));
-    let member = vec![ow(ME, OverwriteType::Member, Permissions::empty(), Permissions::CONNECT), ow(HELPER, OverwriteType::Role, Permissions::CONNECT, Permissions::empty())];
-    assert!(!compute_channel_permissions(G, None, ME, &[HELPER], &r, &member).contains(Permissions::CONNECT));
+    let deny = vec![ow(
+        G,
+        OverwriteType::Role,
+        Permissions::empty(),
+        Permissions::CONNECT,
+    )];
+    assert!(
+        !compute_channel_permissions(G, None, ME, &[], &r, &deny).contains(Permissions::CONNECT)
+    );
+    let back = vec![
+        ow(
+            G,
+            OverwriteType::Role,
+            Permissions::empty(),
+            Permissions::CONNECT,
+        ),
+        ow(
+            HELPER,
+            OverwriteType::Role,
+            Permissions::CONNECT,
+            Permissions::empty(),
+        ),
+    ];
+    assert!(
+        compute_channel_permissions(G, None, ME, &[HELPER], &r, &back)
+            .contains(Permissions::CONNECT)
+    );
+    let member = vec![
+        ow(
+            ME,
+            OverwriteType::Member,
+            Permissions::empty(),
+            Permissions::CONNECT,
+        ),
+        ow(
+            HELPER,
+            OverwriteType::Role,
+            Permissions::CONNECT,
+            Permissions::empty(),
+        ),
+    ];
+    assert!(
+        !compute_channel_permissions(G, None, ME, &[HELPER], &r, &member)
+            .contains(Permissions::CONNECT)
+    );
 }

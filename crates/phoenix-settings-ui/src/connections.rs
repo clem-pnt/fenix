@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use parking_lot::RwLock;
 
 use phoenix_backend::backend::Backend as _;
@@ -7,8 +10,8 @@ use phoenix_ui_kit::controls;
 
 use crate::host::SettingsHost;
 use crate::nested::NestedHost;
-pub use phoenix_backend::types::connections::{LinkedAccount, parse};
 pub use crate::platforms::{authorize_path, own_flow, platform_kind};
+pub use phoenix_backend::types::connections::{LinkedAccount, parse};
 
 static LIST: RwLock<Option<Vec<LinkedAccount>>> = RwLock::new(None);
 
@@ -53,7 +56,12 @@ pub fn connect<H: NestedHost>(app: &mut H, kind: &str, cx: &mut Context<H>) {
 
 pub use crate::platforms::{has_metadata, platform_label, shows_activity, syncs_friends};
 
-fn option_row(id: (&'static str, usize), label: SharedString, on: bool, dim: bool) -> gpui::Stateful<gpui::Div> {
+fn option_row(
+    id: (&'static str, usize),
+    label: SharedString,
+    on: bool,
+    dim: bool,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
@@ -83,7 +91,12 @@ fn card(acc: &LinkedAccount, ix: usize) -> gpui::Stateful<gpui::Div> {
             .when(app_icon, |i| i.rounded(z(32.)))
             .object_fit(gpui::ObjectFit::Contain)
             .into_any_element(),
-        None => gpui::svg().path(phoenix_theme::icons::path("chat/link")).flex_none().size(z(32.)).text_color(c(tok(idx::ICON_DEFAULT))).into_any_element(),
+        None => gpui::svg()
+            .path(phoenix_theme::icons::path("chat/link"))
+            .flex_none()
+            .size(z(32.))
+            .text_color(c(tok(idx::ICON_DEFAULT)))
+            .into_any_element(),
     };
     let header = div()
         .flex()
@@ -107,25 +120,57 @@ fn card(acc: &LinkedAccount, ix: usize) -> gpui::Stateful<gpui::Div> {
                         .whitespace_nowrap()
                         .child(acc.name.clone()),
                 )
-                .child(div().ml(z(16.)).text_size(z(12.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(label)),
+                .child(
+                    div()
+                        .ml(z(16.))
+                        .text_size(z(12.))
+                        .line_height(z(16.))
+                        .text_color(c(tok(idx::TEXT_DEFAULT)))
+                        .child(label),
+                ),
         )
         .child(
             div()
                 .mx(z(8.))
                 .flex_none()
                 .cursor(gpui::CursorStyle::OperationNotAllowed)
-                .child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("close-small"))
+                        .size(z(16.))
+                        .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
+                ),
         );
     let visible = acc.visibility == 1;
-    let mut options = div().flex().flex_col().gap(z(20.)).child(option_row(("conn-vis", ix * 4), phoenix_i18n::t!("sp.cn.show_profile"), visible, false));
+    let mut options = div().flex().flex_col().gap(z(20.)).child(option_row(
+        ("conn-vis", ix * 4),
+        phoenix_i18n::t!("sp.cn.show_profile"),
+        visible,
+        false,
+    ));
     if has_metadata(&acc.kind) {
-        options = options.child(option_row(("conn-meta", ix * 4), phoenix_i18n::t!("sp.cn.show_details"), acc.metadata_visibility == 1, !visible));
+        options = options.child(option_row(
+            ("conn-meta", ix * 4),
+            phoenix_i18n::t!("sp.cn.show_details"),
+            acc.metadata_visibility == 1,
+            !visible,
+        ));
     }
     if shows_activity(&acc.kind) {
-        options = options.child(option_row(("conn-act", ix * 4), phoenix_i18n::t!("sp.cn.show_status", platform = label), acc.show_activity, false));
+        options = options.child(option_row(
+            ("conn-act", ix * 4),
+            phoenix_i18n::t!("sp.cn.show_status", platform = label),
+            acc.show_activity,
+            false,
+        ));
     }
     if syncs_friends(&acc.kind) {
-        options = options.child(option_row(("conn-sync", ix * 4), phoenix_i18n::t!("sp.cn.friend_sync"), acc.friend_sync, false));
+        options = options.child(option_row(
+            ("conn-sync", ix * 4),
+            phoenix_i18n::t!("sp.cn.friend_sync"),
+            acc.friend_sync,
+            false,
+        ));
     }
     div()
         .id(("conn-card", ix))
@@ -146,7 +191,12 @@ pub fn render<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     let list = linked_list(app, cx);
     let has_xbox = get().unwrap_or_default().iter().any(|a| a.kind == "xbox");
     match crate::rewards::render(has_xbox, cx) {
-        Some(card) => div().flex().flex_col().child(card).child(list).into_any_element(),
+        Some(card) => div()
+            .flex()
+            .flex_col()
+            .child(card)
+            .child(list)
+            .into_any_element(),
         None => list,
     }
 }
@@ -157,7 +207,11 @@ fn linked_list<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
         return div().into_any_element();
     }
     if !list.is_empty() {
-        let key = if list.len() == 1 { "sp.cn.count_one" } else { "sp.cn.count_other" };
+        let key = if list.len() == 1 {
+            "sp.cn.count_one"
+        } else {
+            "sp.cn.count_other"
+        };
         return div()
             .flex()
             .flex_col()
@@ -186,8 +240,19 @@ fn linked_list<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
                 .gap(z(8.))
                 .text_center()
                 .text_color(c(tok(idx::TEXT_MUTED)))
-                .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).child(phoenix_i18n::t!("sp.cn.empty")))
-                .child(div().text_size(z(16.)).line_height(z(20.)).child(phoenix_i18n::t!("sp.cn.empty_d"))),
+                .child(
+                    div()
+                        .text_size(z(20.))
+                        .line_height(z(24.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(phoenix_i18n::t!("sp.cn.empty")),
+                )
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .child(phoenix_i18n::t!("sp.cn.empty_d")),
+                ),
         )
         .into_any_element()
 }

@@ -4,8 +4,8 @@ use serde_json::{Value, json};
 
 use crate::item::PickItem;
 use phoenix_backend::types::pickers::GuildEmoji;
-use phoenix_text::emoji_table as emoji;
 use phoenix_model::Id;
+use phoenix_text::emoji_table as emoji;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Usage {
@@ -50,7 +50,13 @@ pub fn item_of(key: &str) -> Option<PickItem> {
     let id: u64 = it.next()?.parse().ok()?;
     let name = it.next()?.to_owned();
     let animated = it.next()? == "1";
-    Some(PickItem::Custom(GuildEmoji { id: Id(id), name: name.into(), animated, guild: Id(0), available: true }))
+    Some(PickItem::Custom(GuildEmoji {
+        id: Id(id),
+        name: name.into(),
+        animated,
+        guild: Id(0),
+        available: true,
+    }))
 }
 
 impl Prefs {
@@ -99,7 +105,13 @@ impl Prefs {
                     .collect()
             })
             .unwrap_or_default();
-        Self { tone, usage, newly_seen, newly_pending: HashMap::new(), path: None }
+        Self {
+            tone,
+            usage,
+            newly_seen,
+            newly_pending: HashMap::new(),
+            path: None,
+        }
     }
 
     pub fn is_newer_than_last_seen(&self, guild: u64, emoji: u64, now_ms: i64) -> bool {
@@ -111,19 +123,36 @@ impl Prefs {
     }
 
     fn newly_current(&self, guild: u64) -> Option<NewlySeen> {
-        self.newly_pending.get(&guild).or_else(|| self.newly_seen.get(&guild)).copied()
+        self.newly_pending
+            .get(&guild)
+            .or_else(|| self.newly_seen.get(&guild))
+            .copied()
     }
 
     pub fn newly_mark_pending(&mut self, guild: u64, emoji: u64, now_ms: i64) {
         if self.newly_current(guild).is_none_or(|c| c.id < emoji) {
-            self.newly_pending.insert(guild, NewlySeen { id: emoji, last_seen: now_ms, acknowledged: false });
+            self.newly_pending.insert(
+                guild,
+                NewlySeen {
+                    id: emoji,
+                    last_seen: now_ms,
+                    acknowledged: false,
+                },
+            );
         }
     }
 
     pub fn newly_acknowledge(&mut self, guild: u64, emoji: u64, now_ms: i64) {
         let next = match self.newly_current(guild) {
-            Some(c) if c.id >= emoji => NewlySeen { acknowledged: true, ..c },
-            _ => NewlySeen { id: emoji, last_seen: now_ms, acknowledged: true },
+            Some(c) if c.id >= emoji => NewlySeen {
+                acknowledged: true,
+                ..c
+            },
+            _ => NewlySeen {
+                id: emoji,
+                last_seen: now_ms,
+                acknowledged: true,
+            },
         };
         self.newly_pending.insert(guild, next);
     }
@@ -169,7 +198,11 @@ impl Prefs {
         self.record_at(item, chrono::Utc::now().timestamp());
         if self.usage.len() > 200 {
             let now = chrono::Utc::now().timestamp();
-            let mut keys: Vec<(f64, String)> = self.usage.iter().map(|(k, u)| (score(u, now), k.clone())).collect();
+            let mut keys: Vec<(f64, String)> = self
+                .usage
+                .iter()
+                .map(|(k, u)| (score(u, now), k.clone()))
+                .collect();
             keys.sort_by(|a, b| a.0.total_cmp(&b.0));
             for (_, k) in keys.into_iter().take(self.usage.len() - 150) {
                 self.usage.remove(&k);
@@ -185,9 +218,13 @@ impl Prefs {
     }
 
     pub fn frequent(&self, limit: usize, now: i64) -> Vec<PickItem> {
-        let mut v: Vec<(f64, &String)> = self.usage.iter().map(|(k, u)| (score(u, now), k)).collect();
+        let mut v: Vec<(f64, &String)> =
+            self.usage.iter().map(|(k, u)| (score(u, now), k)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(b.1)));
-        v.into_iter().filter_map(|(_, k)| item_of(k)).take(limit).collect()
+        v.into_iter()
+            .filter_map(|(_, k)| item_of(k))
+            .take(limit)
+            .collect()
     }
 }
 

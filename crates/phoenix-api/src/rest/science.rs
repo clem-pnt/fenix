@@ -34,15 +34,25 @@ pub fn usage_statistics() -> bool {
 }
 
 pub fn enabled() -> bool {
-    permitted(RELEASED.load(Ordering::SeqCst), USAGE_STATISTICS.load(Ordering::SeqCst), super::guard::agent_session())
+    permitted(
+        RELEASED.load(Ordering::SeqCst),
+        USAGE_STATISTICS.load(Ordering::SeqCst),
+        super::guard::agent_session(),
+    )
 }
 
 pub fn usage_statistics_consented(consents: &Value) -> Option<bool> {
-    consents.get("usage_statistics")?.get("consented")?.as_bool()
+    consents
+        .get("usage_statistics")?
+        .get("consented")?
+        .as_bool()
 }
 
 pub fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or_default()
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or_default()
 }
 
 pub fn science_test_id() -> String {
@@ -63,7 +73,11 @@ impl ClientUuid {
     }
 
     pub fn with_parts(random_prefix: u32, creation_time_ms: u64) -> Self {
-        Self { random_prefix, creation_time_ms, sequence: AtomicU32::new(0) }
+        Self {
+            random_prefix,
+            creation_time_ms,
+            sequence: AtomicU32::new(0),
+        }
     }
 
     pub fn generate(&self, user_id: u64) -> String {
@@ -100,7 +114,10 @@ pub fn heartbeat_properties(init_ms: u64, idle: bool, idle_duration_ms: u64, afk
 pub fn event(kind: &str, heartbeat_session: &str, mut properties: Value, at_ms: u64) -> Value {
     if let Some(m) = properties.as_object_mut() {
         m.insert("client_track_timestamp".into(), at_ms.into());
-        m.insert("client_heartbeat_session_id".into(), heartbeat_session.into());
+        m.insert(
+            "client_heartbeat_session_id".into(),
+            heartbeat_session.into(),
+        );
     }
     json!({ "type": kind, "properties": properties })
 }
@@ -115,7 +132,10 @@ pub fn event_with_meta(
 ) -> Value {
     if let Some(m) = properties.as_object_mut() {
         m.insert("client_track_timestamp".into(), at_ms.into());
-        m.insert("client_heartbeat_session_id".into(), heartbeat_session.into());
+        m.insert(
+            "client_heartbeat_session_id".into(),
+            heartbeat_session.into(),
+        );
         m.insert("event_sequence_number".into(), seq.into());
         if let Some(u) = client_uuid {
             m.insert("client_uuid".into(), u.into());
@@ -155,13 +175,24 @@ impl RestClient {
             return Ok(false);
         }
         let body = batch(analytics_token, events, now_ms());
-        self.raw_with(Method::POST, "/science", Body::Json(body), 0, extra).await.map(|_| true)
+        self.raw_with(Method::POST, "/science", Body::Json(body), 0, extra)
+            .await
+            .map(|_| true)
     }
 
     pub async fn track_heartbeat(&self, analytics_token: Option<&str>) -> Result<bool> {
         let session = self.properties().client_heartbeat_session_id.clone();
         let now = now_ms();
-        self.track(analytics_token, vec![event("client_heartbeat", &session, heartbeat_properties(now, false, 0, false), now)]).await
+        self.track(
+            analytics_token,
+            vec![event(
+                "client_heartbeat",
+                &session,
+                heartbeat_properties(now, false, 0, false),
+                now,
+            )],
+        )
+        .await
     }
 }
 
@@ -186,7 +217,10 @@ mod tests {
         assert_eq!(b["events"][0]["type"], "client_heartbeat");
         assert_eq!(b["events"][0]["properties"]["client_track_timestamp"], 10);
         assert_eq!(b["events"][0]["properties"]["client_send_timestamp"], 20);
-        assert_eq!(b["events"][0]["properties"]["client_heartbeat_session_id"], "hs");
+        assert_eq!(
+            b["events"][0]["properties"]["client_heartbeat_session_id"],
+            "hs"
+        );
         assert!(batch(None, vec![], 0).get("token").is_none());
     }
 
@@ -196,28 +230,60 @@ mod tests {
         let uid: u64 = 0x0102_0304_0506_0708;
         let first = ids.generate(uid);
         let second = ids.generate(uid);
-        let raw0 = base64::engine::general_purpose::STANDARD.decode(&first).unwrap();
-        let raw1 = base64::engine::general_purpose::STANDARD.decode(&second).unwrap();
+        let raw0 = base64::engine::general_purpose::STANDARD
+            .decode(&first)
+            .unwrap();
+        let raw1 = base64::engine::general_purpose::STANDARD
+            .decode(&second)
+            .unwrap();
         assert_eq!(raw0.len(), 24);
-        assert_eq!(u32::from_le_bytes(raw0[0..4].try_into().unwrap()), 0x0506_0708);
-        assert_eq!(u32::from_le_bytes(raw0[4..8].try_into().unwrap()), 0x0102_0304);
-        assert_eq!(u32::from_le_bytes(raw0[8..12].try_into().unwrap()), 0x1122_3344);
-        assert_eq!(u32::from_le_bytes(raw0[12..16].try_into().unwrap()), 0x0000_0001);
-        assert_eq!(u32::from_le_bytes(raw0[16..20].try_into().unwrap()), 0x0195_0000);
+        assert_eq!(
+            u32::from_le_bytes(raw0[0..4].try_into().unwrap()),
+            0x0506_0708
+        );
+        assert_eq!(
+            u32::from_le_bytes(raw0[4..8].try_into().unwrap()),
+            0x0102_0304
+        );
+        assert_eq!(
+            u32::from_le_bytes(raw0[8..12].try_into().unwrap()),
+            0x1122_3344
+        );
+        assert_eq!(
+            u32::from_le_bytes(raw0[12..16].try_into().unwrap()),
+            0x0000_0001
+        );
+        assert_eq!(
+            u32::from_le_bytes(raw0[16..20].try_into().unwrap()),
+            0x0195_0000
+        );
         assert_eq!(u32::from_le_bytes(raw0[20..24].try_into().unwrap()), 0);
         assert_eq!(u32::from_le_bytes(raw1[20..24].try_into().unwrap()), 1);
     }
 
     #[test]
     fn event_meta_and_consent_helpers() {
-        assert_eq!(usage_statistics_consented(&json!({"usage_statistics": {"consented": true}})), Some(true));
-        assert_eq!(usage_statistics_consented(&json!({"usage_statistics": {"consented": false}})), Some(false));
+        assert_eq!(
+            usage_statistics_consented(&json!({"usage_statistics": {"consented": true}})),
+            Some(true)
+        );
+        assert_eq!(
+            usage_statistics_consented(&json!({"usage_statistics": {"consented": false}})),
+            Some(false)
+        );
         assert_eq!(usage_statistics_consented(&json!({})), None);
         let hp = heartbeat_properties(100, false, 0, false);
         assert_eq!(hp["client_heartbeat_initialization_timestamp"], 100);
         assert_eq!(hp["client_heartbeat_version"], 31);
         assert_eq!(hp["is_idle"], false);
-        let e = event_with_meta("channel_opened", "hs", 7, Some("uuid=="), json!({"channel_id": "42"}), 123);
+        let e = event_with_meta(
+            "channel_opened",
+            "hs",
+            7,
+            Some("uuid=="),
+            json!({"channel_id": "42"}),
+            123,
+        );
         assert_eq!(e["type"], "channel_opened");
         assert_eq!(e["properties"]["event_sequence_number"], 7);
         assert_eq!(e["properties"]["client_uuid"], "uuid==");

@@ -111,7 +111,12 @@ pub fn prev_step(step: Step, prompts: usize, connections: bool) -> Option<Step> 
 }
 
 pub fn parse_connections(v: &Value) -> Vec<OnboardingConnection> {
-    let s = |c: &Value, k: &str| c.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let s = |c: &Value, k: &str| {
+        c.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
     ["connections", "additional_connections"]
         .iter()
         .filter_map(|k| v.get(*k).and_then(Value::as_array))
@@ -122,7 +127,12 @@ pub fn parse_connections(v: &Value) -> Vec<OnboardingConnection> {
                 Some(1) => true,
                 _ => return None,
             };
-            Some(OnboardingConnection { provider, application_id: s(c, "application_id"), provider_id: s(c, "provider_id"), description: s(c, "description") })
+            Some(OnboardingConnection {
+                provider,
+                application_id: s(c, "application_id"),
+                provider_id: s(c, "provider_id"),
+                description: s(c, "description"),
+            })
         })
         .collect()
 }
@@ -177,12 +187,21 @@ pub fn rules_read(offset: f32, max: f32, last_row: f32) -> bool {
 }
 
 pub fn parse_onboarding(v: &Value) -> OnboardingData {
-    let guild_id = v.get("guild_id").and_then(Value::as_str).unwrap_or_default().to_owned();
+    let guild_id = v
+        .get("guild_id")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
     let enabled = v.get("enabled").and_then(Value::as_bool).unwrap_or(false);
     let default_channel_ids = v
         .get("default_channel_ids")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
         .unwrap_or_default();
     let prompts = v
         .get("prompts")
@@ -190,9 +209,20 @@ pub fn parse_onboarding(v: &Value) -> OnboardingData {
         .map(|arr| {
             arr.iter()
                 .map(|p| OnboardingPrompt {
-                    id: p.get("id").and_then(Value::as_str).unwrap_or_default().to_owned(),
-                    title: p.get("title").and_then(Value::as_str).unwrap_or_default().to_owned(),
-                    single_select: p.get("single_select").and_then(Value::as_bool).unwrap_or(false),
+                    id: p
+                        .get("id")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned(),
+                    title: p
+                        .get("title")
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned(),
+                    single_select: p
+                        .get("single_select")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false),
                     required: p.get("required").and_then(Value::as_bool).unwrap_or(false),
                     dropdown: p.get("type").and_then(Value::as_u64) == Some(1),
                     options: p
@@ -201,8 +231,16 @@ pub fn parse_onboarding(v: &Value) -> OnboardingData {
                         .map(|opts| {
                             opts.iter()
                                 .map(|o| OnboardingOption {
-                                    id: o.get("id").and_then(Value::as_str).unwrap_or_default().to_owned(),
-                                    title: o.get("title").and_then(Value::as_str).unwrap_or_default().to_owned(),
+                                    id: o
+                                        .get("id")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or_default()
+                                        .to_owned(),
+                                    title: o
+                                        .get("title")
+                                        .and_then(Value::as_str)
+                                        .unwrap_or_default()
+                                        .to_owned(),
                                     description: o
                                         .get("description")
                                         .and_then(Value::as_str)
@@ -212,12 +250,22 @@ pub fn parse_onboarding(v: &Value) -> OnboardingData {
                                     channel_ids: o
                                         .get("channel_ids")
                                         .and_then(Value::as_array)
-                                        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+                                        .map(|a| {
+                                            a.iter()
+                                                .filter_map(Value::as_str)
+                                                .map(str::to_owned)
+                                                .collect()
+                                        })
                                         .unwrap_or_default(),
                                     role_ids: o
                                         .get("role_ids")
                                         .and_then(Value::as_array)
-                                        .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+                                        .map(|a| {
+                                            a.iter()
+                                                .filter_map(Value::as_str)
+                                                .map(str::to_owned)
+                                                .collect()
+                                        })
                                         .unwrap_or_default(),
                                 })
                                 .collect()
@@ -227,14 +275,28 @@ pub fn parse_onboarding(v: &Value) -> OnboardingData {
                 .collect()
         })
         .unwrap_or_default();
-    OnboardingData { guild_id, enabled, default_channel_ids, prompts, connections: parse_connections(v) }
+    OnboardingData {
+        guild_id,
+        enabled,
+        default_channel_ids,
+        prompts,
+        connections: parse_connections(v),
+    }
 }
 
 pub fn emoji_token(e: &Value) -> String {
     let name = e.get("name").and_then(Value::as_str).unwrap_or_default();
-    match e.get("id").and_then(Value::as_str).filter(|i| !i.is_empty()) {
+    match e
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|i| !i.is_empty())
+    {
         Some(id) => {
-            let a = if e.get("animated").and_then(Value::as_bool).unwrap_or(false) { "a" } else { "" };
+            let a = if e.get("animated").and_then(Value::as_bool).unwrap_or(false) {
+                "a"
+            } else {
+                ""
+            };
             format!("<{a}:{}:{id}>", if name.is_empty() { "_" } else { name })
         }
         None => name.to_owned(),
@@ -257,7 +319,11 @@ pub fn option_member_count(role_ids: &[String], counts: &HashMap<String, u64>) -
 
 pub fn parse_role_member_counts(v: &Value) -> HashMap<String, u64> {
     v.as_object()
-        .map(|o| o.iter().filter_map(|(k, n)| Some((k.clone(), n.as_u64()?))).collect())
+        .map(|o| {
+            o.iter()
+                .filter_map(|(k, n)| Some((k.clone(), n.as_u64()?)))
+                .collect()
+        })
         .unwrap_or_default()
 }
 
@@ -278,8 +344,20 @@ fn list_text(prefix: &str, items: &[String], extra_kind: &str) -> String {
         _ => {
             let extra = n - 2;
             let form = if extra == 1 { "one" } else { "other" };
-            let extra = phoenix_i18n::t(&format!("join_flow.help_extra_{extra_kind}_{form}"), &[("n", &extra.to_string())]).to_string();
-            phoenix_i18n::t(&k("n"), &[("a", &hl(&items[0])), ("b", &hl(&items[1])), ("extra", &extra)]).to_string()
+            let extra = phoenix_i18n::t(
+                &format!("join_flow.help_extra_{extra_kind}_{form}"),
+                &[("n", &extra.to_string())],
+            )
+            .to_string();
+            phoenix_i18n::t(
+                &k("n"),
+                &[
+                    ("a", &hl(&items[0])),
+                    ("b", &hl(&items[1])),
+                    ("extra", &extra),
+                ],
+            )
+            .to_string()
         }
     }
 }
@@ -292,9 +370,17 @@ pub fn help_text(single: bool, roles: &[String], channels: &[String]) -> String 
     if !channels.is_empty() {
         let main = list_text("channels", channels, "channel");
         let extra = list_text("also_roles", &roles, "role");
-        return if extra.is_empty() { main } else { format!("{main} {extra}") };
+        return if extra.is_empty() {
+            main
+        } else {
+            format!("{main} {extra}")
+        };
     }
-    if single { String::new() } else { phoenix_i18n::t!("join_flow.help_choose_all").to_string() }
+    if single {
+        String::new()
+    } else {
+        phoenix_i18n::t!("join_flow.help_choose_all").to_string()
+    }
 }
 
 pub fn help_segments(s: &str) -> Vec<(String, bool)> {
@@ -318,18 +404,37 @@ pub fn help_segments(s: &str) -> Vec<(String, bool)> {
 }
 
 pub fn parse_member_verification(v: &Value) -> MemberVerification {
-    let version = v.get("version").and_then(Value::as_str).unwrap_or_default().to_owned();
-    let description = v.get("description").and_then(Value::as_str).unwrap_or_default().to_owned();
+    let version = v
+        .get("version")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let description = v
+        .get("description")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
     let rules = v
         .get("form_fields")
         .and_then(Value::as_array)
         .and_then(|fields| {
-            fields.iter().find(|f| f.get("field_type").and_then(Value::as_str) == Some("TERMS"))
+            fields
+                .iter()
+                .find(|f| f.get("field_type").and_then(Value::as_str) == Some("TERMS"))
         })
         .and_then(|terms| terms.get("values").and_then(Value::as_array))
-        .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
         .unwrap_or_default();
-    MemberVerification { version, description, rules }
+    MemberVerification {
+        version,
+        description,
+        rules,
+    }
 }
 
 pub fn verification_gate(level: u8) -> VerificationGate {
@@ -343,14 +448,22 @@ pub fn verification_gate(level: u8) -> VerificationGate {
 }
 
 pub fn splash_url(guild: Id, splash: &str, width: f32, scale: f32) -> SharedString {
-    let size = ((width * scale).max(1.) as u32).next_power_of_two().clamp(16, 4096);
-    format!("https://cdn.discordapp.com/splashes/{}/{splash}.jpg?size={size}", guild.0).into()
+    let size = ((width * scale).max(1.) as u32)
+        .next_power_of_two()
+        .clamp(16, 4096);
+    format!(
+        "https://cdn.discordapp.com/splashes/{}/{splash}.jpg?size={size}",
+        guild.0
+    )
+    .into()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use phoenix_backend::rest::join_flow::{member_verification_submit_body, onboarding_response_body};
+    use phoenix_backend::rest::join_flow::{
+        member_verification_submit_body, onboarding_response_body,
+    };
     use serde_json::json;
 
     #[test]
@@ -364,10 +477,16 @@ mod tests {
         assert_eq!(d.connections.len(), 3);
         assert!(d.connections[0].provider && d.connections[0].provider_id == "twitch");
         assert!(!d.connections[1].provider && d.connections[1].application_id == "9");
-        assert_eq!(connection_description(&d.connections[1]).to_string(), "Rank roles");
+        assert_eq!(
+            connection_description(&d.connections[1]).to_string(),
+            "Rank roles"
+        );
         assert!(!connection_description(&d.connections[0]).is_empty());
         assert!(!connection_description(&d.connections[2]).is_empty());
-        let linked = vec![LinkedAccount { kind: "twitch".into(), ..Default::default() }];
+        let linked = vec![LinkedAccount {
+            kind: "twitch".into(),
+            ..Default::default()
+        }];
         assert!(provider_connected(&d.connections[0], &linked));
         assert!(!provider_connected(&d.connections[1], &linked));
         assert!(!provider_connected(&d.connections[2], &linked));
@@ -424,7 +543,10 @@ mod tests {
         let body = member_verification_submit_body(&mv.version, &mv.rules);
         assert_eq!(body["version"], "2026-01-01T00:00:00Z");
         assert_eq!(body["form_fields"][0]["response"], json!(true));
-        assert_eq!(body["form_fields"][0]["values"], json!(["Be nice", "No spam"]));
+        assert_eq!(
+            body["form_fields"][0]["values"],
+            json!(["Be nice", "No spam"])
+        );
     }
 
     #[test]
@@ -449,29 +571,68 @@ mod tests {
         assert_eq!(help_text(true, &[], &[]), "");
         assert!(!help_text(false, &[], &[]).is_empty());
         let r = help_text(false, &["Rust".into()], &[]);
-        assert_eq!(help_segments(&r).iter().filter(|(_, on)| *on).map(|(t, _)| t.as_str()).collect::<Vec<_>>(), ["@Rust"]);
-        let c = help_text(false, &["A".into(), "B".into(), "C".into()], &["#x".into(), "#y".into()]);
-        let hl: Vec<String> = help_segments(&c).into_iter().filter(|(_, on)| *on).map(|(t, _)| t).collect();
+        assert_eq!(
+            help_segments(&r)
+                .iter()
+                .filter(|(_, on)| *on)
+                .map(|(t, _)| t.as_str())
+                .collect::<Vec<_>>(),
+            ["@Rust"]
+        );
+        let c = help_text(
+            false,
+            &["A".into(), "B".into(), "C".into()],
+            &["#x".into(), "#y".into()],
+        );
+        let hl: Vec<String> = help_segments(&c)
+            .into_iter()
+            .filter(|(_, on)| *on)
+            .map(|(t, _)| t)
+            .collect();
         assert_eq!(hl, ["#x", "#y", "@A", "@B"]);
-        assert_eq!(help_segments("a\u{1}b\u{2}c"), vec![("a".into(), false), ("b".into(), true), ("c".into(), false)]);
+        assert_eq!(
+            help_segments("a\u{1}b\u{2}c"),
+            vec![("a".into(), false), ("b".into(), true), ("c".into(), false)]
+        );
     }
 
     #[test]
     fn steps_follow_the_client_order() {
-        assert_eq!(next_step(Step::Cover, 2, true, false), Some(Step::Prompt(0)));
+        assert_eq!(
+            next_step(Step::Cover, 2, true, false),
+            Some(Step::Prompt(0))
+        );
         assert_eq!(next_step(Step::Cover, 0, true, false), None);
-        assert_eq!(next_step(Step::Prompt(0), 2, false, false), Some(Step::Prompt(1)));
-        assert_eq!(next_step(Step::Prompt(1), 2, true, false), Some(Step::Rules));
+        assert_eq!(
+            next_step(Step::Prompt(0), 2, false, false),
+            Some(Step::Prompt(1))
+        );
+        assert_eq!(
+            next_step(Step::Prompt(1), 2, true, false),
+            Some(Step::Rules)
+        );
         assert_eq!(next_step(Step::Prompt(1), 2, false, false), None);
         assert_eq!(next_step(Step::Rules, 2, true, false), None);
         assert_eq!(prev_step(Step::Prompt(1), 2, false), Some(Step::Prompt(0)));
         assert_eq!(prev_step(Step::Prompt(0), 2, false), None);
         assert_eq!(prev_step(Step::Rules, 2, false), Some(Step::Prompt(1)));
         assert_eq!(prev_step(Step::Rules, 0, false), None);
-        assert_eq!(next_step(Step::Cover, 2, true, true), Some(Step::Connections));
-        assert_eq!(next_step(Step::Cover, 0, false, true), Some(Step::Connections));
-        assert_eq!(next_step(Step::Connections, 2, true, true), Some(Step::Prompt(0)));
-        assert_eq!(next_step(Step::Connections, 0, true, true), Some(Step::Rules));
+        assert_eq!(
+            next_step(Step::Cover, 2, true, true),
+            Some(Step::Connections)
+        );
+        assert_eq!(
+            next_step(Step::Cover, 0, false, true),
+            Some(Step::Connections)
+        );
+        assert_eq!(
+            next_step(Step::Connections, 2, true, true),
+            Some(Step::Prompt(0))
+        );
+        assert_eq!(
+            next_step(Step::Connections, 0, true, true),
+            Some(Step::Rules)
+        );
         assert_eq!(next_step(Step::Connections, 0, false, true), None);
         assert_eq!(prev_step(Step::Prompt(0), 2, true), Some(Step::Connections));
         assert_eq!(prev_step(Step::Rules, 0, true), Some(Step::Connections));
@@ -505,8 +666,14 @@ mod tests {
 
     #[test]
     fn splash_url_matches_the_client_cdn_path() {
-        assert_eq!(super::splash_url(Id(7), "abc", 1920., 1.5).as_ref(), "https://cdn.discordapp.com/splashes/7/abc.jpg?size=4096");
-        assert_eq!(super::splash_url(Id(7), "abc", 1000., 1.).as_ref(), "https://cdn.discordapp.com/splashes/7/abc.jpg?size=1024");
+        assert_eq!(
+            super::splash_url(Id(7), "abc", 1920., 1.5).as_ref(),
+            "https://cdn.discordapp.com/splashes/7/abc.jpg?size=4096"
+        );
+        assert_eq!(
+            super::splash_url(Id(7), "abc", 1000., 1.).as_ref(),
+            "https://cdn.discordapp.com/splashes/7/abc.jpg?size=1024"
+        );
     }
 
     #[test]

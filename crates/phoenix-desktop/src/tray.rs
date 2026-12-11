@@ -64,7 +64,10 @@ pub fn launcher_uri() -> String {
 }
 
 pub fn launcher_props(count: u32) -> HashMap<&'static str, zbus::zvariant::Value<'static>> {
-    HashMap::from([("count", zbus::zvariant::Value::from(i64::from(count))), ("count-visible", zbus::zvariant::Value::from(count > 0))])
+    HashMap::from([
+        ("count", zbus::zvariant::Value::from(i64::from(count))),
+        ("count-visible", zbus::zvariant::Value::from(count > 0)),
+    ])
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -78,13 +81,14 @@ pub enum Cmd {
     Acknowledgements,
 }
 
-
-
-
-
-
-
-pub const ICON_NAMES: [&str; 6] = ["tray", "tray-unread", "tray-connected", "tray-speaking", "tray-muted", "tray-deafened"];
+pub const ICON_NAMES: [&str; 6] = [
+    "tray",
+    "tray-unread",
+    "tray-connected",
+    "tray-speaking",
+    "tray-muted",
+    "tray-deafened",
+];
 
 type Pixmap = Vec<(i32, i32, Vec<u8>)>;
 
@@ -102,14 +106,27 @@ pub struct Labels {
 }
 
 fn client_tray_dirs() -> Vec<PathBuf> {
-    let Some(home) = phoenix_base::paths::home() else { return Vec::new() };
+    let Some(home) = phoenix_base::paths::home() else {
+        return Vec::new();
+    };
     let mut out = Vec::new();
-    for root in [home.join(".config/discord"), home.join(".var/app/com.discordapp.Discord/config/discord")] {
-        let Ok(entries) = std::fs::read_dir(&root) else { continue };
-        let mut versions: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
+    for root in [
+        home.join(".config/discord"),
+        home.join(".var/app/com.discordapp.Discord/config/discord"),
+    ] {
+        let Ok(entries) = std::fs::read_dir(&root) else {
+            continue;
+        };
+        let mut versions: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect();
         versions.sort();
         for v in versions.into_iter().rev() {
-            let Ok(mods) = std::fs::read_dir(v.join("modules")) else { continue };
+            let Ok(mods) = std::fs::read_dir(v.join("modules")) else {
+                continue;
+            };
             for m in mods.flatten() {
                 let dir = m.path().join("discord_desktop_core/app/images/systemtray");
                 if dir.join("linux/tray.png").is_file() {
@@ -122,20 +139,34 @@ fn client_tray_dirs() -> Vec<PathBuf> {
 }
 
 fn argb(img: &image::RgbaImage) -> (i32, i32, Vec<u8>) {
-    let data = img.pixels().flat_map(|p| [p[3], p[0], p[1], p[2]]).collect();
+    let data = img
+        .pixels()
+        .flat_map(|p| [p[3], p[0], p[1], p[2]])
+        .collect();
     (img.width() as i32, img.height() as i32, data)
 }
 
 fn load_png(path: &Path) -> Option<image::RgbaImage> {
     let bytes = std::fs::read(path).ok()?;
-    Some(image::load_from_memory_with_format(&bytes, image::ImageFormat::Png).ok()?.to_rgba8())
+    Some(
+        image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+            .ok()?
+            .to_rgba8(),
+    )
 }
 
 fn app_pixmap() -> Pixmap {
-    let Ok(img) = image::load_from_memory_with_format(crate::WINDOW_ICON_PNG, image::ImageFormat::Png) else {
+    let Ok(img) =
+        image::load_from_memory_with_format(crate::WINDOW_ICON_PNG, image::ImageFormat::Png)
+    else {
         return Vec::new();
     };
-    vec![argb(&image::imageops::resize(&img.to_rgba8(), 24, 24, image::imageops::FilterType::Lanczos3))]
+    vec![argb(&image::imageops::resize(
+        &img.to_rgba8(),
+        24,
+        24,
+        image::imageops::FilterType::Lanczos3,
+    ))]
 }
 
 pub fn tray_file(dir: &Path, name: &str) -> PathBuf {
@@ -143,7 +174,9 @@ pub fn tray_file(dir: &Path, name: &str) -> PathBuf {
 }
 
 fn client_pixmaps(dir: &Path, name: &str) -> Pixmap {
-    load_png(&tray_file(dir, name)).map(|img| vec![argb(&img)]).unwrap_or_default()
+    load_png(&tray_file(dir, name))
+        .map(|img| vec![argb(&img)])
+        .unwrap_or_default()
 }
 
 pub fn icons() -> HashMap<&'static str, Pixmap> {
@@ -152,14 +185,15 @@ pub fn icons() -> HashMap<&'static str, Pixmap> {
     ICON_NAMES
         .iter()
         .map(|&n| {
-            let px = dir.as_ref().map(|d| client_pixmaps(d, n)).filter(|p| !p.is_empty()).unwrap_or_else(|| fallback.clone());
+            let px = dir
+                .as_ref()
+                .map(|d| client_pixmaps(d, n))
+                .filter(|p| !p.is_empty())
+                .unwrap_or_else(|| fallback.clone());
             (n, px)
         })
         .collect()
 }
-
-
-
 
 pub async fn serve(
     tx: mpsc::UnboundedSender<Cmd>,
@@ -170,8 +204,23 @@ pub async fn serve(
     let name = format!("org.kde.StatusNotifierItem-{}-1", std::process::id());
     let conn = zbus::connection::Builder::session()?
         .name(name.as_str())?
-        .serve_at("/StatusNotifierItem", Item { tx: tx.clone(), icons, state: TrayState::default() })?
-        .serve_at("/MenuBar", Menu { tx, labels, state: TrayState::default(), revision: 1 })?
+        .serve_at(
+            "/StatusNotifierItem",
+            Item {
+                tx: tx.clone(),
+                icons,
+                state: TrayState::default(),
+            },
+        )?
+        .serve_at(
+            "/MenuBar",
+            Menu {
+                tx,
+                labels,
+                state: TrayState::default(),
+                revision: 1,
+            },
+        )?
         .build()
         .await?;
     conn.call_method(
@@ -187,9 +236,20 @@ pub async fn serve(
     while let Some(st) = states.next().await {
         if st.count != count {
             count = st.count;
-            let _ = conn.emit_signal(None::<&str>, LAUNCHER_PATH, "com.canonical.Unity.LauncherEntry", "Update", &(launcher_uri(), launcher_props(count))).await;
+            let _ = conn
+                .emit_signal(
+                    None::<&str>,
+                    LAUNCHER_PATH,
+                    "com.canonical.Unity.LauncherEntry",
+                    "Update",
+                    &(launcher_uri(), launcher_props(count)),
+                )
+                .await;
         }
-        let item = conn.object_server().interface::<_, Item>("/StatusNotifierItem").await?;
+        let item = conn
+            .object_server()
+            .interface::<_, Item>("/StatusNotifierItem")
+            .await?;
         let icon_changed = {
             let mut i = item.get_mut().await;
             let changed = i.state.icon() != st.icon();
@@ -199,7 +259,10 @@ pub async fn serve(
         if icon_changed {
             Item::new_icon(item.signal_emitter()).await?;
         }
-        let menu = conn.object_server().interface::<_, Menu>("/MenuBar").await?;
+        let menu = conn
+            .object_server()
+            .interface::<_, Menu>("/MenuBar")
+            .await?;
         let rev = {
             let mut m = menu.get_mut().await;
             if m.state == st {
@@ -257,7 +320,11 @@ impl Item {
     }
     #[zbus(property)]
     fn icon_pixmap(&self) -> Pixmap {
-        self.icons.get(self.state.icon()).or_else(|| self.icons.get("tray")).cloned().unwrap_or_default()
+        self.icons
+            .get(self.state.icon())
+            .or_else(|| self.icons.get("tray"))
+            .cloned()
+            .unwrap_or_default()
     }
     #[zbus(property)]
     fn tool_tip(&self) -> (String, Pixmap, String, String) {
@@ -296,7 +363,12 @@ type Props = HashMap<String, zbus::zvariant::OwnedValue>;
 fn props(pairs: &[(&str, zbus::zvariant::Value<'_>)]) -> Props {
     pairs
         .iter()
-        .filter_map(|(k, v)| Some(((*k).to_string(), zbus::zvariant::OwnedValue::try_from(v.try_clone().ok()?).ok()?)))
+        .filter_map(|(k, v)| {
+            Some((
+                (*k).to_string(),
+                zbus::zvariant::OwnedValue::try_from(v.try_clone().ok()?).ok()?,
+            ))
+        })
         .collect()
 }
 
@@ -349,7 +421,9 @@ impl Menu {
         };
         match id {
             ID_OPEN => props(&[("label", Value::from(self.labels.open.as_str()))]),
-            ID_SEP_VOICE | ID_SEP_META | ID_SEP_QUIT => props(&[("type", Value::from("separator"))]),
+            ID_SEP_VOICE | ID_SEP_META | ID_SEP_QUIT => {
+                props(&[("type", Value::from("separator"))])
+            }
             ID_MUTE => {
                 let (label, enabled) = mute_item(&self.state);
                 let label = match label {
@@ -359,14 +433,28 @@ impl Menu {
                     MuteLabel::Mute => &self.labels.mute,
                     MuteLabel::Deafen => &self.labels.deafen,
                 };
-                check(label, self.state.muted || self.state.server_mute || self.state.suppress, enabled)
+                check(
+                    label,
+                    self.state.muted || self.state.server_mute || self.state.suppress,
+                    enabled,
+                )
             }
             ID_DEAFEN => {
                 let (label, enabled) = deafen_item(&self.state);
-                let label = if label == MuteLabel::ServerDeafened { &self.labels.server_deafened } else { &self.labels.deafen };
-                check(label, self.state.deafened || self.state.server_deaf, enabled)
+                let label = if label == MuteLabel::ServerDeafened {
+                    &self.labels.server_deafened
+                } else {
+                    &self.labels.deafen
+                };
+                check(
+                    label,
+                    self.state.deafened || self.state.server_deaf,
+                    enabled,
+                )
             }
-            ID_VOICE_SETTINGS => props(&[("label", Value::from(self.labels.voice_settings.as_str()))]),
+            ID_VOICE_SETTINGS => {
+                props(&[("label", Value::from(self.labels.voice_settings.as_str()))])
+            }
             ID_UPDATES => props(&[("label", Value::from(self.labels.check_updates.as_str()))]),
             ID_ACK => props(&[("label", Value::from(self.labels.acknowledgements.as_str()))]),
             ID_QUIT => props(&[("label", Value::from(self.labels.quit.as_str()))]),
@@ -386,15 +474,28 @@ impl Menu {
         let children = menu_ids(&self.state)
             .into_iter()
             .filter_map(|id| {
-                let node = (id, self.item_props(id), Vec::<zbus::zvariant::OwnedValue>::new());
-                zbus::zvariant::OwnedValue::try_from(zbus::zvariant::Value::from(zbus::zvariant::Structure::from(node))).ok()
+                let node = (
+                    id,
+                    self.item_props(id),
+                    Vec::<zbus::zvariant::OwnedValue>::new(),
+                );
+                zbus::zvariant::OwnedValue::try_from(zbus::zvariant::Value::from(
+                    zbus::zvariant::Structure::from(node),
+                ))
+                .ok()
             })
             .collect();
         (self.revision, (0, self.item_props(0), children))
     }
 
-    fn get_group_properties(&self, ids: Vec<i32>, _property_names: Vec<String>) -> Vec<(i32, Props)> {
-        ids.into_iter().map(|id| (id, self.item_props(id))).collect()
+    fn get_group_properties(
+        &self,
+        ids: Vec<i32>,
+        _property_names: Vec<String>,
+    ) -> Vec<(i32, Props)> {
+        ids.into_iter()
+            .map(|id| (id, self.item_props(id)))
+            .collect()
     }
 
     fn event(&self, id: i32, event_id: String, _data: zbus::zvariant::OwnedValue, _timestamp: u32) {
@@ -419,7 +520,11 @@ impl Menu {
     }
 
     #[zbus(signal)]
-    async fn layout_updated(emitter: &SignalEmitter<'_>, revision: u32, parent: i32) -> zbus::Result<()>;
+    async fn layout_updated(
+        emitter: &SignalEmitter<'_>,
+        revision: u32,
+        parent: i32,
+    ) -> zbus::Result<()>;
 
     #[zbus(property)]
     fn version(&self) -> u32 {
@@ -457,21 +562,30 @@ struct Feed {
 impl Global for Feed {}
 
 fn schedule<H: DesktopHost>(cx: &mut App) {
-    let Some(f) = cx.try_global::<Feed>() else { return };
+    let Some(f) = cx.try_global::<Feed>() else {
+        return;
+    };
     if f.queued {
         return;
     }
     cx.global_mut::<Feed>().queued = true;
     cx.spawn(async move |cx| {
-        cx.background_executor().timer(Duration::from_millis(250)).await;
+        cx.background_executor()
+            .timer(Duration::from_millis(250))
+            .await;
         cx.update(push::<H>);
     })
     .detach();
 }
 
 fn push<H: DesktopHost>(cx: &mut App) {
-    let st = cx.try_global::<Target<H>>().and_then(|t| t.0.upgrade()).map(|t| t.read(cx).tray_state());
-    let Some(f) = cx.try_global::<Feed>() else { return };
+    let st = cx
+        .try_global::<Target<H>>()
+        .and_then(|t| t.0.upgrade())
+        .map(|t| t.read(cx).tray_state());
+    let Some(f) = cx.try_global::<Feed>() else {
+        return;
+    };
     let changed = st.is_some() && f.last != st;
     let poll = st.is_some_and(|s| s.connected) && !f.polling;
     let f = cx.global_mut::<Feed>();
@@ -486,10 +600,14 @@ fn push<H: DesktopHost>(cx: &mut App) {
         f.polling = true;
         cx.spawn(async move |cx| {
             loop {
-                cx.background_executor().timer(Duration::from_millis(500)).await;
+                cx.background_executor()
+                    .timer(Duration::from_millis(500))
+                    .await;
                 let on = cx.update(|cx| {
                     push::<H>(cx);
-                    cx.try_global::<Feed>().and_then(|f| f.last).is_some_and(|s| s.connected)
+                    cx.try_global::<Feed>()
+                        .and_then(|f| f.last)
+                        .is_some_and(|s| s.connected)
                 });
                 if !on {
                     break;
@@ -523,13 +641,15 @@ pub fn spawn<H: DesktopHost>(cx: &mut App) {
         acknowledgements: phoenix_i18n::t!("tray.acknowledgements").to_string(),
         quit: phoenix_i18n::t!("tray.quit").to_string(),
     };
-    let spawned = std::thread::Builder::new().name("phoenix-tray".into()).spawn(move || {
-        let icons = icons();
-        if let Err(e) = zbus::block_on(serve(tx, state_rx, labels, icons)) {
-            tracing::warn!("tray icon unavailable: {e}");
-        }
-        RUNNING.store(false, Ordering::Relaxed);
-    });
+    let spawned = std::thread::Builder::new()
+        .name("phoenix-tray".into())
+        .spawn(move || {
+            let icons = icons();
+            if let Err(e) = zbus::block_on(serve(tx, state_rx, labels, icons)) {
+                tracing::warn!("tray icon unavailable: {e}");
+            }
+            RUNNING.store(false, Ordering::Relaxed);
+        });
     if spawned.is_err() {
         return;
     }
@@ -542,7 +662,12 @@ pub fn spawn<H: DesktopHost>(cx: &mut App) {
         }
     })
     .detach();
-    cx.set_global(Feed { tx: state_tx, last: None, queued: false, polling: false });
+    cx.set_global(Feed {
+        tx: state_tx,
+        last: None,
+        queued: false,
+        polling: false,
+    });
     schedule::<H>(cx);
 }
 
@@ -550,7 +675,9 @@ pub fn activate(cx: &mut App) {
     let mut token = activation::take();
     for w in cx.windows() {
         let _ = w.update(cx, |_, window, _| {
-            let granted = token.as_deref().is_some_and(|t| activation::activate(window, t));
+            let granted = token
+                .as_deref()
+                .is_some_and(|t| activation::activate(window, t));
             if granted {
                 token = None;
             } else {
@@ -583,7 +710,10 @@ mod tests {
 
     #[test]
     fn tray_uses_the_linux_png_like_the_client() {
-        assert_eq!(tray_file(Path::new("/s"), "tray-unread"), Path::new("/s/linux/tray-unread.png"));
+        assert_eq!(
+            tray_file(Path::new("/s"), "tray-unread"),
+            Path::new("/s/linux/tray-unread.png")
+        );
     }
 
     #[test]
@@ -604,23 +734,94 @@ mod tests {
 
     #[test]
     fn server_mute_and_suppress_drive_the_icon_and_lock_the_rows() {
-        let base = TrayState { connected: true, ..Default::default() };
-        assert_eq!(TrayState { server_mute: true, ..base }.icon(), "tray-muted");
-        assert_eq!(TrayState { suppress: true, speaking: true, ..base }.icon(), "tray-muted");
-        assert_eq!(TrayState { server_deaf: true, ..base }.icon(), "tray-deafened");
+        let base = TrayState {
+            connected: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            TrayState {
+                server_mute: true,
+                ..base
+            }
+            .icon(),
+            "tray-muted"
+        );
+        assert_eq!(
+            TrayState {
+                suppress: true,
+                speaking: true,
+                ..base
+            }
+            .icon(),
+            "tray-muted"
+        );
+        assert_eq!(
+            TrayState {
+                server_deaf: true,
+                ..base
+            }
+            .icon(),
+            "tray-deafened"
+        );
         assert_eq!(mute_item(&base), (MuteLabel::Mute, true));
-        assert_eq!(mute_item(&TrayState { server_mute: true, ..base }), (MuteLabel::ServerMuted, false));
-        assert_eq!(mute_item(&TrayState { server_mute: true, suppress: true, ..base }), (MuteLabel::Suppressed, false));
+        assert_eq!(
+            mute_item(&TrayState {
+                server_mute: true,
+                ..base
+            }),
+            (MuteLabel::ServerMuted, false)
+        );
+        assert_eq!(
+            mute_item(&TrayState {
+                server_mute: true,
+                suppress: true,
+                ..base
+            }),
+            (MuteLabel::Suppressed, false)
+        );
         assert_eq!(deafen_item(&base), (MuteLabel::Deafen, true));
-        assert_eq!(deafen_item(&TrayState { server_deaf: true, ..base }), (MuteLabel::ServerDeafened, false));
+        assert_eq!(
+            deafen_item(&TrayState {
+                server_deaf: true,
+                ..base
+            }),
+            (MuteLabel::ServerDeafened, false)
+        );
     }
 
     #[test]
     fn menu_shows_voice_rows_only_when_connected() {
         let idle = menu_ids(&TrayState::default());
-        assert_eq!(idle, vec![ID_OPEN, ID_SEP_META, ID_UPDATES, ID_ACK, ID_SEP_QUIT, ID_QUIT]);
-        let call = menu_ids(&TrayState { connected: true, ..Default::default() });
-        assert_eq!(call, vec![ID_OPEN, ID_SEP_VOICE, ID_MUTE, ID_DEAFEN, ID_VOICE_SETTINGS, ID_SEP_META, ID_UPDATES, ID_ACK, ID_SEP_QUIT, ID_QUIT]);
+        assert_eq!(
+            idle,
+            vec![
+                ID_OPEN,
+                ID_SEP_META,
+                ID_UPDATES,
+                ID_ACK,
+                ID_SEP_QUIT,
+                ID_QUIT
+            ]
+        );
+        let call = menu_ids(&TrayState {
+            connected: true,
+            ..Default::default()
+        });
+        assert_eq!(
+            call,
+            vec![
+                ID_OPEN,
+                ID_SEP_VOICE,
+                ID_MUTE,
+                ID_DEAFEN,
+                ID_VOICE_SETTINGS,
+                ID_SEP_META,
+                ID_UPDATES,
+                ID_ACK,
+                ID_SEP_QUIT,
+                ID_QUIT
+            ]
+        );
     }
 
     #[test]
@@ -638,6 +839,9 @@ mod tests {
         let p = launcher_props(4);
         assert_eq!(p["count"], zbus::zvariant::Value::from(4i64));
         assert_eq!(p["count-visible"], zbus::zvariant::Value::from(true));
-        assert_eq!(launcher_props(0)["count-visible"], zbus::zvariant::Value::from(false));
+        assert_eq!(
+            launcher_props(0)["count-visible"],
+            zbus::zvariant::Value::from(false)
+        );
     }
 }

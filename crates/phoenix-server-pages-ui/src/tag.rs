@@ -8,9 +8,9 @@ use phoenix_api::rest::guild_server::{ProfilePatch, ServerCall};
 use serde_json::Value;
 
 use super::{fetch, label, page, sf, str_of, t, text, title};
-use phoenix_theme::icons::clan_badges::{self, DISPLAY, PALETTES};
 use phoenix_backend::backend::Backend as _;
 use phoenix_model::Id;
+use phoenix_theme::icons::clan_badges::{self, DISPLAY, PALETTES};
 use phoenix_theme::{generated::idx, z};
 use phoenix_ui_kit::controls::{BtnKind, button, switch};
 
@@ -137,13 +137,7 @@ fn forget(guild: Id) {
     });
 }
 
-fn save<H: crate::Host>(
-    app: &mut H,
-    guild: Id,
-    orig: Profile,
-    eff: Profile,
-    cx: &mut Context<H>,
-) {
+fn save<H: crate::Host>(app: &mut H, guild: Id, orig: Profile, eff: Profile, cx: &mut Context<H>) {
     if let Some(tag) = eff.tag.as_deref()
         && !valid_tag(tag)
     {
@@ -336,8 +330,9 @@ fn lead<H: crate::Host>(cx: &mut Context<H>) -> AnyElement {
         .line_height(z(18.))
         .font_weight(FontWeight::MEDIUM)
         .text_color(t(idx::TEXT_SUBTLE))
-        .child(
-            gpui::InteractiveText::new("gs2-tag-lead", styled).on_click(spans, move |ix, _, cx| {
+        .child(gpui::InteractiveText::new("gs2-tag-lead", styled).on_click(
+            spans,
+            move |ix, _, cx| {
                 let key = targets[ix];
                 e.update(cx, |a, cx| {
                     phoenix_modals_ui::server_settings::pick(
@@ -346,8 +341,8 @@ fn lead<H: crate::Host>(cx: &mut Context<H>) -> AnyElement {
                         cx,
                     )
                 });
-            }),
-        )
+            },
+        ))
         .into_any_element()
 }
 
@@ -372,7 +367,12 @@ fn current<H: crate::Host>(
         Some(chip.into_any_element()),
         true,
     );
-    let use_btn = button("gs2-tag-use", phoenix_i18n::t!("gs2.tag_use"), BtnKind::Primary).w_full();
+    let use_btn = button(
+        "gs2-tag-use",
+        phoenix_i18n::t!("gs2.tag_use"),
+        BtnKind::Primary,
+    )
+    .w_full();
     let use_btn = if using {
         use_btn.opacity(0.5).cursor_not_allowed().into_any_element()
     } else {
@@ -468,10 +468,7 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
         })));
     }
     let set_colors = move |p: Option<&'static str>, s: Option<&'static str>| {
-        move |_: &mut H,
-              _: &gpui::ClickEvent,
-              _: &mut gpui::Window,
-              cx: &mut Context<H>| {
+        move |_: &mut H, _: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut Context<H>| {
             set_colors(guild, p.map(str::to_owned), s.map(str::to_owned));
             cx.notify();
         }
@@ -490,7 +487,9 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
     colors.push(
         tile("gs2-color-reset", reset, locked)
             .relative()
-            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs2.tag_color_reset")))
+            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                "gs2.tag_color_reset"
+            )))
             .children(badge_art(badge, None, None, 32.))
             .child(
                 div()
@@ -644,11 +643,18 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
                             "tag-change-info",
                             phoenix_i18n::t!("gs2.tag_change_info"),
                             &phoenix_i18n::t!("gs2.tag_change_learn"),
-                            format!("https://support.discord.com/hc/{}/articles/31444248479639", phoenix_i18n::locale().to_lowercase()),
+                            format!(
+                                "https://support.discord.com/hc/{}/articles/31444248479639",
+                                phoenix_i18n::locale().to_lowercase()
+                            ),
                         )),
                 )
             })
-            .child(div().mt(z(40.)).child(label(phoenix_i18n::t!("gs2.tag_badge"))))
+            .child(
+                div()
+                    .mt(z(40.))
+                    .child(label(phoenix_i18n::t!("gs2.tag_badge"))),
+            )
             .child(div().mt(z(4.)).mb(z(8.)).child(text(
                 14.,
                 18.,
@@ -688,13 +694,22 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
         badge_art(badge, pc, sc, 12.)
             .or_else(|| (!hash.is_empty()).then(|| badge_img(guild, hash, 12.)))
     };
-    let shown = if tag_s.is_empty() { PLACEHOLDER } else { tag_s.as_str() };
+    let shown = if tag_s.is_empty() {
+        PLACEHOLDER
+    } else {
+        tag_s.as_str()
+    };
     let lily = H::tag_chip(shown, tag_el(&hash));
-    let saved_badge = badge_art(orig.badge, orig.primary.as_deref(), orig.secondary.as_deref(), 12.)
-        .or_else(|| {
-            let h = str_of(&prof, "badge_hash");
-            (!h.is_empty()).then(|| badge_img(guild, h, 12.))
-        });
+    let saved_badge = badge_art(
+        orig.badge,
+        orig.primary.as_deref(),
+        orig.secondary.as_deref(),
+        12.,
+    )
+    .or_else(|| {
+        let h = str_of(&prof, "badge_hash");
+        (!h.is_empty()).then(|| badge_img(guild, h, 12.))
+    });
     let saved_on = unlocked && orig.tag.is_some();
     let right = div()
         .w(z(288.))

@@ -1,7 +1,7 @@
 use bitflags::bitflags;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use super::{GuildId, PermissionOverwrite, OverwriteType, Role, RoleId, UserId};
+use super::{GuildId, OverwriteType, PermissionOverwrite, Role, RoleId, UserId};
 
 bitflags! {
     #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -177,7 +177,9 @@ pub fn timed_out(until: Option<&str>, now_unix: u64) -> bool {
 pub fn restrict_member(perms: Permissions, timed_out: bool, pending: bool) -> Permissions {
     let mut p = perms;
     if timed_out && !p.contains(Permissions::ADMINISTRATOR) {
-        p &= Permissions::VIEW_CHANNEL | Permissions::READ_MESSAGE_HISTORY | Permissions::CHANGE_NICKNAME;
+        p &= Permissions::VIEW_CHANNEL
+            | Permissions::READ_MESSAGE_HISTORY
+            | Permissions::CHANGE_NICKNAME;
     }
     if pending {
         p &= Permissions::VIEW_CHANNEL | Permissions::READ_MESSAGE_HISTORY;

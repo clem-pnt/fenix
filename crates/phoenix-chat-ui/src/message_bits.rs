@@ -1,4 +1,6 @@
-use gpui::{AnyElement, App, FontWeight, IntoElement, SharedString, StyledText, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, FontWeight, IntoElement, SharedString, StyledText, Window, div, prelude::*,
+};
 use phoenix_model::EmbedMedia;
 use phoenix_theme::{Palette, c, generated::idx, z};
 use phoenix_ui_kit::bidi;
@@ -33,16 +35,30 @@ pub fn edited_overlay(layout: gpui::TextLayout, at: usize) -> impl IntoElement {
     gpui::canvas(
         |_, _, _| (),
         move |_, _, window, cx| {
-            let (Some(here), Some(next)) = (layout.position_for_index(at), layout.position_for_index(at + 1)) else {
+            let (Some(here), Some(next)) = (
+                layout.position_for_index(at),
+                layout.position_for_index(at + 1),
+            ) else {
                 return;
             };
-            let origin = if next.y > here.y { gpui::point(layout.bounds().origin.x, next.y) } else { here };
+            let origin = if next.y > here.y {
+                gpui::point(layout.bounds().origin.x, next.y)
+            } else {
+                here
+            };
             let lh = layout.line_height();
             let text_size = window.text_style().font_size.to_pixels(window.rem_size());
             let size = z(10.);
             let font = edited_font();
             let label = bidi::label(phoenix_i18n::t!("chat.edited"));
-            let run = gpui::TextRun { len: label.len(), font: font.clone(), color: c(Palette::TEXT_MUTED), background_color: None, underline: None, strikethrough: None };
+            let run = gpui::TextRun {
+                len: label.len(),
+                font: font.clone(),
+                color: c(Palette::TEXT_MUTED),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
             let ts = window.text_system().clone();
             let id = ts.resolve_font(&font);
             let baseline = |s: gpui::Pixels| {
@@ -51,7 +67,14 @@ pub fn edited_overlay(layout: gpui::TextLayout, at: usize) -> impl IntoElement {
             };
             let dy = baseline(text_size) - baseline(size);
             let line = ts.shape_line(label, size, &[run], None);
-            let _ = line.paint(gpui::point(origin.x, origin.y + dy), lh, gpui::TextAlign::Left, None, window, cx);
+            let _ = line.paint(
+                gpui::point(origin.x, origin.y + dy),
+                lh,
+                gpui::TextAlign::Left,
+                None,
+                window,
+                cx,
+            );
         },
     )
     .absolute()
@@ -65,7 +88,9 @@ pub fn discovery_notice_text() -> AnyElement {
     let more = phoenix_i18n::t!("chat.discovery_more");
     if phoenix_i18n::is_rtl() && bidi::has_rtl(&lead) {
         let core = lead.trim();
-        let word = core.trim_end_matches(|ch: char| ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…'));
+        let word = core.trim_end_matches(|ch: char| {
+            ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…')
+        });
         let punct = &core[word.len()..];
         return div()
             .flex()
@@ -74,18 +99,31 @@ pub fn discovery_notice_text() -> AnyElement {
             .justify_start()
             .gap(z(4.))
             .children(word.split_whitespace().map(|w| bidi::label(w.to_owned())))
-            .when(!punct.is_empty(), |d| d.child(div().ml(z(-4.)).child(punct.to_owned())))
-            .child(div().border_b_1().border_color(tk(idx::TEXT_DEFAULT)).line_height(z(16.)).child(bidi::label(more)))
+            .when(!punct.is_empty(), |d| {
+                d.child(div().ml(z(-4.)).child(punct.to_owned()))
+            })
+            .child(
+                div()
+                    .border_b_1()
+                    .border_color(tk(idx::TEXT_DEFAULT))
+                    .line_height(z(16.))
+                    .child(bidi::label(more)),
+            )
             .into_any_element();
     }
     let start = lead.len();
     let text = format!("{lead}{more}");
     let underline = gpui::HighlightStyle {
-        underline: Some(gpui::UnderlineStyle { thickness: gpui::px(1.), ..Default::default() }),
+        underline: Some(gpui::UnderlineStyle {
+            thickness: gpui::px(1.),
+            ..Default::default()
+        }),
         ..Default::default()
     };
     let end = text.len();
-    StyledText::new(text).with_highlights([(start..end, underline)]).into_any_element()
+    StyledText::new(text)
+        .with_highlights([(start..end, underline)])
+        .into_any_element()
 }
 
 pub fn header_label(id: &str, selected: bool) -> SharedString {
@@ -105,7 +143,12 @@ pub fn header_label(id: &str, selected: bool) -> SharedString {
     }
 }
 
-pub fn embed_player(v: &EmbedMedia, poster: SharedString, size: (f32, f32), cx: &App) -> AnyElement {
+pub fn embed_player(
+    v: &EmbedMedia,
+    poster: SharedString,
+    size: (f32, f32),
+    cx: &App,
+) -> AnyElement {
     div()
         .mt(z(8.))
         .w(z(size.0))
@@ -135,7 +178,11 @@ thread_local! {
 
 const REPLY_PREVIEWS_CAP: usize = 4_096;
 
-pub fn reply_preview_cached(id: phoenix_model::Id, text: &str, build: impl FnOnce() -> (String, Vec<phoenix_text::richtext::PreviewSpan>)) -> ReplyPreview {
+pub fn reply_preview_cached(
+    id: phoenix_model::Id,
+    text: &str,
+    build: impl FnOnce() -> (String, Vec<phoenix_text::richtext::PreviewSpan>),
+) -> ReplyPreview {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     text.hash(&mut h);

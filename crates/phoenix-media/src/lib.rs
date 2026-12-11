@@ -10,7 +10,9 @@ pub mod ytdlp;
 
 use std::collections::HashSet;
 
-use gpui::{AnyElement, App, Global, ParentElement, SharedString, Styled, div, img, prelude::*, px};
+use gpui::{
+    AnyElement, App, Global, ParentElement, SharedString, Styled, div, img, prelude::*, px,
+};
 
 static DEVICE_SCALE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
@@ -39,7 +41,10 @@ pub fn fit(w: u32, h: u32, max_w: f32, max_h: f32) -> (f32, f32) {
         return (max_w.min(400.), max_h.min(225.));
     }
     let s = (max_w / w as f32).min(max_h / h as f32).min(1.);
-    ((w as f32 * s).round().max(1.), (h as f32 * s).round().max(1.))
+    (
+        (w as f32 * s).round().max(1.),
+        (h as f32 * s).round().max(1.),
+    )
 }
 
 pub fn viewer_size(w: u32, h: u32) -> (u32, u32) {
@@ -48,7 +53,10 @@ pub fn viewer_size(w: u32, h: u32) -> (u32, u32) {
         return (w, h);
     }
     let s = 2048. / m as f32;
-    (((w as f32 * s).round() as u32).max(1), ((h as f32 * s).round() as u32).max(1))
+    (
+        ((w as f32 * s).round() as u32).max(1),
+        ((h as f32 * s).round() as u32).max(1),
+    )
 }
 
 pub fn viewer_area(w: u32, h: u32, vw: f32, vh: f32, z: f32) -> (f32, f32) {
@@ -98,9 +106,18 @@ pub fn gif_preview(url: &str, w: u32, h: u32, play: bool) -> SharedString {
     format!("{base}{sep}format=webp&animated={play}").into()
 }
 
-pub fn gif_image_sources(url: &str, original: &str, w: u32, h: u32, play: bool) -> Vec<SharedString> {
+pub fn gif_image_sources(
+    url: &str,
+    original: &str,
+    w: u32,
+    h: u32,
+    play: bool,
+) -> Vec<SharedString> {
     let mut sources = Vec::new();
-    if play && original.starts_with("https://cdn.discordapp.com/attachments/") && is_animated(original) {
+    if play
+        && original.starts_with("https://cdn.discordapp.com/attachments/")
+        && is_animated(original)
+    {
         sources.push(original.into());
     }
     let preview = gif_preview(url, w, h, play);
@@ -117,19 +134,30 @@ pub fn gifv_animated(url: &str, w: f32) -> Option<SharedString> {
     let url = url.split('?').next().unwrap_or(url);
     for host in ["media.tenor.com/", "media1.tenor.com/", "c.tenor.com/"] {
         if let Some(i) = url.find(host) {
-            let mut parts = url[i + host.len()..].split('/').filter(|s| !s.is_empty() && *s != "m");
+            let mut parts = url[i + host.len()..]
+                .split('/')
+                .filter(|s| !s.is_empty() && *s != "m");
             let (code, slug) = (parts.next()?, parts.next()?);
             if code.len() < 6 || !code.is_ascii() {
                 return None;
             }
             let stem = slug.rsplit_once('.').map_or(slug, |(s, _)| s);
             let variant = if w <= 220. { "AAAAM" } else { "AAAAd" };
-            return Some(format!("https://media.tenor.com/{}{variant}/{stem}.gif", &code[..code.len() - 5]).into());
+            return Some(
+                format!(
+                    "https://media.tenor.com/{}{variant}/{stem}.gif",
+                    &code[..code.len() - 5]
+                )
+                .into(),
+            );
         }
     }
     if let Some(i) = url.find("static.klipy.com/") {
         let path = &url[i..];
-        return [".webp", ".gif"].iter().any(|x| path.ends_with(x)).then(|| format!("https://{path}").into());
+        return [".webp", ".gif"]
+            .iter()
+            .any(|x| path.ends_with(x))
+            .then(|| format!("https://{path}").into());
     }
     if let Some(i) = url.find("giphy.com/media/") {
         let rest = &url[i + "giphy.com/media/".len()..];
@@ -141,22 +169,36 @@ pub fn gifv_animated(url: &str, w: f32) -> Option<SharedString> {
 }
 
 fn strip_params(url: &str, names: &[&str]) -> String {
-    let Some((base, q)) = url.split_once('?') else { return url.to_owned() };
+    let Some((base, q)) = url.split_once('?') else {
+        return url.to_owned();
+    };
     let kept: Vec<&str> = q
         .split('&')
         .filter(|kv| !names.iter().any(|n| kv.split('=').next() == Some(n)))
         .filter(|kv| !kv.is_empty())
         .collect();
-    if kept.is_empty() { base.to_owned() } else { format!("{base}?{}", kept.join("&")) }
+    if kept.is_empty() {
+        base.to_owned()
+    } else {
+        format!("{base}?{}", kept.join("&"))
+    }
 }
 
 pub fn signed_url_expired(url: &str, now: i64) -> bool {
-    url.split(['?', '&']).skip(1).find_map(|p| p.strip_prefix("ex=")).and_then(|h| i64::from_str_radix(h, 16).ok()).is_some_and(|ex| ex <= now + 3600)
+    url.split(['?', '&'])
+        .skip(1)
+        .find_map(|p| p.strip_prefix("ex="))
+        .and_then(|h| i64::from_str_radix(h, 16).ok())
+        .is_some_and(|ex| ex <= now + 3600)
 }
 
 pub fn attachment_link_stale(url: &str, now: i64) -> bool {
-    let ex = url.split(['?', '&', '#']).skip(1).find_map(|p| p.strip_prefix("ex="));
-    ex.and_then(|h| i64::from_str_radix(h, 16).ok()).is_none_or(|ex| ex <= now + 3600)
+    let ex = url
+        .split(['?', '&', '#'])
+        .skip(1)
+        .find_map(|p| p.strip_prefix("ex="));
+    ex.and_then(|h| i64::from_str_radix(h, 16).ok())
+        .is_none_or(|ex| ex <= now + 3600)
 }
 
 pub fn static_variant(url: &str) -> SharedString {
@@ -170,12 +212,18 @@ pub fn static_variant(url: &str) -> SharedString {
 
 pub fn is_animated(url: &str) -> bool {
     let path = url.split(['?', '#']).next().unwrap_or(url);
-    path.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("gif"))
-        || url.split(['?', '&', '#']).skip(1).any(|param| param == "animated=true")
+    path.rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("gif"))
+        || url
+            .split(['?', '&', '#'])
+            .skip(1)
+            .any(|param| param == "animated=true")
 }
 
 pub fn with_cdn_size(url: &str, size: u32) -> SharedString {
-    let Some(q) = url.find("?size=").or_else(|| url.find("&size=")) else { return url.to_owned().into() };
+    let Some(q) = url.find("?size=").or_else(|| url.find("&size=")) else {
+        return url.to_owned().into();
+    };
     let start = q + "?size=".len();
     let end = url[start..].find('&').map_or(url.len(), |e| start + e);
     format!("{}{size}{}", &url[..start], &url[end..]).into()
@@ -183,15 +231,30 @@ pub fn with_cdn_size(url: &str, size: u32) -> SharedString {
 
 pub fn avatar_image(url: SharedString, size: f32) -> AnyElement {
     if !is_animated(&url) {
-        return lru::cached(img(url)).size(px(size)).rounded_full().flex_none().into_any_element();
+        return lru::cached(img(url))
+            .size(px(size))
+            .rounded_full()
+            .flex_none()
+            .into_any_element();
     }
     let hovered = emoji::window_focused() && avatar_hovered(&url);
-    let src = if hovered { url.clone() } else { static_variant(&url) };
+    let src = if hovered {
+        url.clone()
+    } else {
+        static_variant(&url)
+    };
     let mut im = img(src);
     if hovered && let Some(cache) = lru::chat() {
         im = im.image_cache(&cache);
     }
-    let still = (hovered && !lru::ready(&url)).then(|| img(static_variant(&url)).absolute().top_0().left_0().size(px(size)).rounded_full());
+    let still = (hovered && !lru::ready(&url)).then(|| {
+        img(static_variant(&url))
+            .absolute()
+            .top_0()
+            .left_0()
+            .size(px(size))
+            .rounded_full()
+    });
     let key = url.clone();
     div()
         .id(gpui::ElementId::Name(format!("avatar-hover-{url}").into()))
@@ -203,7 +266,13 @@ pub fn avatar_image(url: SharedString, size: f32) -> AnyElement {
         .on_hover(move |h, window, _| {
             let changed = HOVERED_AVATAR.with(|cur| {
                 let mut cur = cur.borrow_mut();
-                let next = if *h { Some(key.clone()) } else if cur.as_ref() == Some(&key) { None } else { cur.clone() };
+                let next = if *h {
+                    Some(key.clone())
+                } else if cur.as_ref() == Some(&key) {
+                    None
+                } else {
+                    cur.clone()
+                };
                 let changed = *cur != next;
                 *cur = next;
                 changed
@@ -234,22 +303,32 @@ pub fn avatar_hovered(url: &SharedString) -> bool {
 pub fn gif_plays(key: &SharedString) -> bool {
     emoji::window_focused()
         && !phoenix_base::prefs::reduced_motion()
-        && (phoenix_base::prefs::gif_autoplay() || HOVERED_GIF.with(|h| h.borrow().as_ref() == Some(key)))
+        && (phoenix_base::prefs::gif_autoplay()
+            || HOVERED_GIF.with(|h| h.borrow().as_ref() == Some(key)))
 }
 
 pub fn gif_hover(key: SharedString, child: impl IntoElement) -> gpui::Stateful<gpui::Div> {
-    div().id(gpui::ElementId::Name(format!("gif-hover-{key}").into())).child(child).on_hover(move |h, window, _| {
-        let changed = HOVERED_GIF.with(|cur| {
-            let mut cur = cur.borrow_mut();
-            let next = if *h { Some(key.clone()) } else if cur.as_ref() == Some(&key) { None } else { cur.clone() };
-            let changed = *cur != next;
-            *cur = next;
-            changed
-        });
-        if changed && !phoenix_base::prefs::gif_autoplay() {
-            window.refresh();
-        }
-    })
+    div()
+        .id(gpui::ElementId::Name(format!("gif-hover-{key}").into()))
+        .child(child)
+        .on_hover(move |h, window, _| {
+            let changed = HOVERED_GIF.with(|cur| {
+                let mut cur = cur.borrow_mut();
+                let next = if *h {
+                    Some(key.clone())
+                } else if cur.as_ref() == Some(&key) {
+                    None
+                } else {
+                    cur.clone()
+                };
+                let changed = *cur != next;
+                *cur = next;
+                changed
+            });
+            if changed && !phoenix_base::prefs::gif_autoplay() {
+                window.refresh();
+            }
+        })
 }
 
 pub fn sticker_plays(key: &SharedString) -> bool {
@@ -260,18 +339,27 @@ pub fn sticker_plays(key: &SharedString) -> bool {
 }
 
 pub fn sticker_hover(key: SharedString, child: impl IntoElement) -> gpui::Stateful<gpui::Div> {
-    div().id(gpui::ElementId::Name(format!("sticker-hover-{key}").into())).child(child).on_hover(move |h, window, _| {
-        let changed = HOVERED_STICKER.with(|cur| {
-            let mut cur = cur.borrow_mut();
-            let next = if *h { Some(key.clone()) } else if cur.as_ref() == Some(&key) { None } else { cur.clone() };
-            let changed = *cur != next;
-            *cur = next;
-            changed
-        });
-        if changed && phoenix_base::prefs::sticker_hover_plays() {
-            window.refresh();
-        }
-    })
+    div()
+        .id(gpui::ElementId::Name(format!("sticker-hover-{key}").into()))
+        .child(child)
+        .on_hover(move |h, window, _| {
+            let changed = HOVERED_STICKER.with(|cur| {
+                let mut cur = cur.borrow_mut();
+                let next = if *h {
+                    Some(key.clone())
+                } else if cur.as_ref() == Some(&key) {
+                    None
+                } else {
+                    cur.clone()
+                };
+                let changed = *cur != next;
+                *cur = next;
+                changed
+            });
+            if changed && phoenix_base::prefs::sticker_hover_plays() {
+                window.refresh();
+            }
+        })
 }
 
 pub fn anim_id(src: &SharedString) -> gpui::ElementId {
@@ -280,7 +368,10 @@ pub fn anim_id(src: &SharedString) -> gpui::ElementId {
 
 pub fn sticker_play_url(id: u64, format: StickerFormat) -> Option<SharedString> {
     match format {
-        StickerFormat::Apng => Some(format!("https://media.discordapp.net/stickers/{id}.webp?size=320&animated=true").into()),
+        StickerFormat::Apng => Some(
+            format!("https://media.discordapp.net/stickers/{id}.webp?size=320&animated=true")
+                .into(),
+        ),
         _ => sticker_url(id, format),
     }
 }
@@ -317,7 +408,9 @@ pub struct ViewerAuthor {
 
 impl PartialEq for ViewerAuthor {
     fn eq(&self, o: &Self) -> bool {
-        self.name == o.name && self.time == o.time && self.user.as_ref().map(|u| u.id) == o.user.as_ref().map(|u| u.id)
+        self.name == o.name
+            && self.time == o.time
+            && self.user.as_ref().map(|u| u.id) == o.user.as_ref().map(|u| u.id)
     }
 }
 
@@ -342,7 +435,10 @@ pub struct MediaState {
 impl Global for MediaState {}
 
 pub fn is_revealed(key: &SharedString, cx: &App) -> bool {
-    phoenix_base::prefs::spoilers_always() || cx.try_global::<MediaState>().is_some_and(|s| s.revealed.contains(key))
+    phoenix_base::prefs::spoilers_always()
+        || cx
+            .try_global::<MediaState>()
+            .is_some_and(|s| s.revealed.contains(key))
 }
 
 pub fn reveal(key: SharedString, cx: &mut App) {
@@ -356,7 +452,9 @@ pub fn open_viewer(img: ViewerImage, cx: &mut App) {
 }
 
 pub fn close_viewer(cx: &mut App) -> bool {
-    let had = cx.try_global::<MediaState>().is_some_and(|s| s.viewer.is_some());
+    let had = cx
+        .try_global::<MediaState>()
+        .is_some_and(|s| s.viewer.is_some());
     if had {
         cx.default_global::<MediaState>().viewer = None;
         cx.refresh_windows();
@@ -379,16 +477,23 @@ mod tests {
     #[test]
     fn gifv_animated_rewrites_tenor_and_giphy() {
         let g = |u: &str| super::gifv_animated(u, 400.).map(|s| s.to_string());
-        assert_eq!(g("https://media.tenor.com/6n0lkxsBEQkAAAPo/cat.mp4").as_deref(), Some("https://media.tenor.com/6n0lkxsBEQkAAAAd/cat.gif"));
+        assert_eq!(
+            g("https://media.tenor.com/6n0lkxsBEQkAAAPo/cat.mp4").as_deref(),
+            Some("https://media.tenor.com/6n0lkxsBEQkAAAAd/cat.gif")
+        );
         assert_eq!(
             g("https://images-ext-1.discordapp.net/external/abc/https/media.tenor.com/6n0lkxsBEQkAAAAe/cat.png?width=10").as_deref(),
             Some("https://media.tenor.com/6n0lkxsBEQkAAAAd/cat.gif")
         );
         assert_eq!(
-            super::gifv_animated("https://media.tenor.com/6n0lkxsBEQkAAAPo/cat.mp4", 200.).as_deref(),
+            super::gifv_animated("https://media.tenor.com/6n0lkxsBEQkAAAPo/cat.mp4", 200.)
+                .as_deref(),
             Some("https://media.tenor.com/6n0lkxsBEQkAAAAM/cat.gif")
         );
-        assert_eq!(g("https://media.giphy.com/media/xyz/giphy.mp4").as_deref(), Some("https://media.giphy.com/media/xyz/giphy.webp"));
+        assert_eq!(
+            g("https://media.giphy.com/media/xyz/giphy.mp4").as_deref(),
+            Some("https://media.giphy.com/media/xyz/giphy.webp")
+        );
         assert_eq!(
             super::gifv_animated("https://media.giphy.com/media/xyz/giphy.mp4", 150.).as_deref(),
             Some("https://media.giphy.com/media/xyz/200w.webp")
@@ -424,23 +529,36 @@ mod tests {
     #[test]
     fn resize_goes_through_media_proxy() {
         assert_eq!(
-            resized("https://cdn.discordapp.com/attachments/1/2/a.png?ex=1&width=5", 100, 50).as_ref(),
+            resized(
+                "https://cdn.discordapp.com/attachments/1/2/a.png?ex=1&width=5",
+                100,
+                50
+            )
+            .as_ref(),
             "https://media.discordapp.net/attachments/1/2/a.png?ex=1&width=100&height=50"
         );
-        assert!(video_poster("https://cdn.discordapp.com/attachments/1/2/a.mp4", 10, 10).ends_with("format=webp"));
+        assert!(
+            video_poster("https://cdn.discordapp.com/attachments/1/2/a.mp4", 10, 10)
+                .ends_with("format=webp")
+        );
     }
 
     #[test]
     fn animated_previews_request_frames_and_preserve_attachment_signatures() {
         let url = "https://cdn.discordapp.com/attachments/1/2/a.GIF?ex=1&is=2&hm=3&format=png&animated=false";
         assert!(is_animated(url));
-        assert!(!is_animated("https://example.com/preview.png?name=file.gif"));
+        assert!(!is_animated(
+            "https://example.com/preview.png?name=file.gif"
+        ));
         assert_eq!(
             gif_preview(url, 100, 50, true).as_ref(),
             "https://media.discordapp.net/attachments/1/2/a.GIF?ex=1&is=2&hm=3&width=100&height=50&format=webp&animated=true"
         );
         assert!(gif_preview(url, 100, 50, false).ends_with("format=webp&animated=false"));
-        assert_eq!(gif_preview("https://media.tenor.com/id/a.gif", 100, 50, true).as_ref(), "https://media.tenor.com/id/a.gif");
+        assert_eq!(
+            gif_preview("https://media.tenor.com/id/a.gif", 100, 50, true).as_ref(),
+            "https://media.tenor.com/id/a.gif"
+        );
     }
 
     #[test]
@@ -448,15 +566,21 @@ mod tests {
         let original = "https://cdn.discordapp.com/attachments/1/2/a.gif?ex=1&is=2&hm=3";
         let proxy = "https://media.discordapp.net/attachments/1/2/a.gif?ex=4&is=5&hm=6";
         let sources = gif_image_sources(proxy, original, 480, 280, true);
-        assert_eq!(sources.iter().map(|url| url.as_ref()).collect::<Vec<_>>(), [
-            original,
-            "https://media.discordapp.net/attachments/1/2/a.gif?ex=4&is=5&hm=6&width=480&height=280&format=webp&animated=true",
-            proxy,
-        ]);
+        assert_eq!(
+            sources.iter().map(|url| url.as_ref()).collect::<Vec<_>>(),
+            [
+                original,
+                "https://media.discordapp.net/attachments/1/2/a.gif?ex=4&is=5&hm=6&width=480&height=280&format=webp&animated=true",
+                proxy,
+            ]
+        );
         let still = gif_image_sources(proxy, original, 480, 280, false);
         assert_eq!(still.len(), 1);
         assert!(still[0].ends_with("animated=false"));
-        assert_eq!(gif_image_sources(original, original, 480, 280, true).len(), 2);
+        assert_eq!(
+            gif_image_sources(original, original, 480, 280, true).len(),
+            2
+        );
     }
 
     #[test]
@@ -465,17 +589,37 @@ mod tests {
         assert!(super::signed_url_expired(u, 0x6b064152));
         assert!(super::signed_url_expired(u, 0x6b064152 - 3600));
         assert!(!super::signed_url_expired(u, 0x6b064152 - 3601));
-        assert!(!super::signed_url_expired("https://cdn.discordapp.com/avatars/1/a.png?size=128", i64::MAX / 2));
-        assert!(super::attachment_link_stale("https://cdn.discordapp.com/attachments/1/2/report.pdf", 0));
+        assert!(!super::signed_url_expired(
+            "https://cdn.discordapp.com/avatars/1/a.png?size=128",
+            i64::MAX / 2
+        ));
+        assert!(super::attachment_link_stale(
+            "https://cdn.discordapp.com/attachments/1/2/report.pdf",
+            0
+        ));
         assert!(super::attachment_link_stale(u, 0x6b064152 - 3600));
         assert!(!super::attachment_link_stale(u, 0x6b064152 - 3601));
     }
 
     #[test]
     fn cdn_size_is_replaced() {
-        assert_eq!(super::with_cdn_size("https://cdn.discordapp.com/avatars/1/a.png?size=128", 32).as_ref(), "https://cdn.discordapp.com/avatars/1/a.png?size=32");
-        assert_eq!(super::with_cdn_size("https://cdn.discordapp.com/a.webp?size=128&animated=true", 32).as_ref(), "https://cdn.discordapp.com/a.webp?size=32&animated=true");
-        assert_eq!(super::with_cdn_size("https://cdn.discordapp.com/embed/avatars/2.png", 32).as_ref(), "https://cdn.discordapp.com/embed/avatars/2.png");
+        assert_eq!(
+            super::with_cdn_size("https://cdn.discordapp.com/avatars/1/a.png?size=128", 32)
+                .as_ref(),
+            "https://cdn.discordapp.com/avatars/1/a.png?size=32"
+        );
+        assert_eq!(
+            super::with_cdn_size(
+                "https://cdn.discordapp.com/a.webp?size=128&animated=true",
+                32
+            )
+            .as_ref(),
+            "https://cdn.discordapp.com/a.webp?size=32&animated=true"
+        );
+        assert_eq!(
+            super::with_cdn_size("https://cdn.discordapp.com/embed/avatars/2.png", 32).as_ref(),
+            "https://cdn.discordapp.com/embed/avatars/2.png"
+        );
     }
 
     #[test]

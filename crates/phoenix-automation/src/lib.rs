@@ -104,8 +104,13 @@ pub fn frame() {
 
 pub fn frame_stats() -> (Option<f64>, Option<f64>) {
     let f = FRAMES.lock().unwrap_or_else(|e| e.into_inner());
-    let recent: Vec<&Instant> = f.iter().filter(|t| t.elapsed().as_secs_f64() < 2.).collect();
-    let (Some(first), Some(last)) = (recent.first(), recent.last()) else { return (None, None) };
+    let recent: Vec<&Instant> = f
+        .iter()
+        .filter(|t| t.elapsed().as_secs_f64() < 2.)
+        .collect();
+    let (Some(first), Some(last)) = (recent.first(), recent.last()) else {
+        return (None, None);
+    };
     let span = last.duration_since(**first).as_secs_f64();
     if recent.len() < 2 || span <= 0. {
         return (None, None);
@@ -127,7 +132,11 @@ pub fn serve<H: AutomationHost>(win: gpui::AnyWindowHandle, app: Entity<H>, cx: 
             return;
         }
     };
-    let ctx = tools::Ctx { win, app, offline: false };
+    let ctx = tools::Ctx {
+        win,
+        app,
+        offline: false,
+    };
     cx.spawn(async move |cx| {
         while let Some(req) = server.next().await {
             phoenix_api::rest::guard::mark_automation_action();

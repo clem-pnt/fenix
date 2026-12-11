@@ -1,5 +1,5 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::{EncodedVideo, VideoEncoder, VideoEncoderFactory, VideoFrame};
 use crate::codec::{Codec, VideoEncoderConfig};
@@ -14,7 +14,12 @@ pub struct MockEncoder {
 
 impl MockEncoder {
     pub fn new(codec: Codec, fail_after: Option<usize>) -> Self {
-        Self { codec, frames: 0, fail_after, bitrate: 0 }
+        Self {
+            codec,
+            frames: 0,
+            fail_after,
+            bitrate: 0,
+        }
     }
 }
 
@@ -25,7 +30,10 @@ impl VideoEncoder for MockEncoder {
 
     fn encode(&mut self, frame: &VideoFrame, force_keyframe: bool) -> Result<Option<EncodedVideo>> {
         if self.fail_after.is_some_and(|n| self.frames >= n) {
-            return Err(Error::Encoder(format!("mock {} encoder failure", self.codec.name())));
+            return Err(Error::Encoder(format!(
+                "mock {} encoder failure",
+                self.codec.name()
+            )));
         }
         let key = force_keyframe || self.frames == 0;
         self.frames += 1;
@@ -34,7 +42,9 @@ impl VideoEncoder for MockEncoder {
             Codec::H264 => {
                 let mut v = Vec::new();
                 if key && self.frames == 1 {
-                    v.extend_from_slice(&[0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x1f, 0, 0, 0, 1, 0x68, 0xce, 0x3c, 0x80]);
+                    v.extend_from_slice(&[
+                        0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x1f, 0, 0, 0, 1, 0x68, 0xce, 0x3c, 0x80,
+                    ]);
                 }
                 v.extend_from_slice(&[0, 0, 0, 1, if key { 0x65 } else { 0x41 }]);
                 v.extend_from_slice(&body);
@@ -55,9 +65,19 @@ impl VideoEncoder for MockEncoder {
                 v.extend_from_slice(&body);
                 v
             }
-            c => return Err(Error::Unsupported(format!("mock cannot encode {}", c.name()))),
+            c => {
+                return Err(Error::Unsupported(format!(
+                    "mock cannot encode {}",
+                    c.name()
+                )));
+            }
         };
-        Ok(Some(EncodedVideo { codec: self.codec, keyframe: key, data, pts_us: frame.pts_us }))
+        Ok(Some(EncodedVideo {
+            codec: self.codec,
+            keyframe: key,
+            data,
+            pts_us: frame.pts_us,
+        }))
     }
 
     fn set_bitrate(&mut self, bps: u32) -> Result<()> {
@@ -76,10 +96,17 @@ pub struct MockEncoderFactory {
 impl VideoEncoderFactory for MockEncoderFactory {
     fn create(&self, config: &VideoEncoderConfig) -> Result<Box<dyn VideoEncoder>> {
         if self.unavailable.contains(&config.codec) || !config.codec.sendable() {
-            return Err(Error::Unsupported(format!("{} unavailable", config.codec.name())));
+            return Err(Error::Unsupported(format!(
+                "{} unavailable",
+                config.codec.name()
+            )));
         }
         self.created.fetch_add(1, Ordering::SeqCst);
-        let fail = self.fail_after.iter().find(|(c, _)| *c == config.codec).map(|(_, n)| *n);
+        let fail = self
+            .fail_after
+            .iter()
+            .find(|(c, _)| *c == config.codec)
+            .map(|(_, n)| *n);
         Ok(Box::new(MockEncoder::new(config.codec, fail)))
     }
 }

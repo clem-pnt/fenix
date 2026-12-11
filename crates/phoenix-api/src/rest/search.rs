@@ -54,7 +54,9 @@ impl HasFilter {
     }
 
     pub fn parse(s: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|h| h.as_str().eq_ignore_ascii_case(s))
+        Self::ALL
+            .into_iter()
+            .find(|h| h.as_str().eq_ignore_ascii_case(s))
     }
 }
 
@@ -87,7 +89,10 @@ pub struct SearchQuery {
 
 impl SearchQuery {
     pub fn text(content: impl Into<String>) -> Self {
-        Self { content: Some(content.into()), ..Default::default() }
+        Self {
+            content: Some(content.into()),
+            ..Default::default()
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -107,7 +112,12 @@ impl SearchQuery {
 
     pub fn to_query(&self) -> String {
         let mut s = Serializer::new(String::new());
-        if let Some(c) = self.content.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+        if let Some(c) = self
+            .content
+            .as_deref()
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+        {
             s.append_pair("content", c);
         }
         for a in &self.author_ids {
@@ -170,7 +180,9 @@ impl SearchQuery {
 impl SearchQuery {
     pub fn to_tabs_body(&self, limit: u32) -> serde_json::Value {
         use serde_json::{Map, Value, json};
-        let ids = |v: &[Snowflake]| Value::Array(v.iter().map(|x| Value::String(x.to_string())).collect());
+        let ids = |v: &[Snowflake]| {
+            Value::Array(v.iter().map(|x| Value::String(x.to_string())).collect())
+        };
         let (by, order) = match self.sort {
             SearchSort::Newest => ("timestamp", "desc"),
             SearchSort::Oldest => ("timestamp", "asc"),
@@ -179,7 +191,12 @@ impl SearchQuery {
         let mut tab = Map::new();
         tab.insert("sort_by".into(), json!(by));
         tab.insert("sort_order".into(), json!(order));
-        if let Some(c) = self.content.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+        if let Some(c) = self
+            .content
+            .as_deref()
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+        {
             tab.insert("content".into(), json!(c));
         }
         if !self.author_ids.is_empty() {
@@ -189,7 +206,10 @@ impl SearchQuery {
             tab.insert("mentions".into(), ids(&self.mentions));
         }
         if !self.has.is_empty() {
-            tab.insert("has".into(), Value::Array(self.has.iter().map(|h| json!(h.as_str())).collect()));
+            tab.insert(
+                "has".into(),
+                Value::Array(self.has.iter().map(|h| json!(h.as_str())).collect()),
+            );
         }
         if let Some(v) = self.min_id {
             tab.insert("min_id".into(), json!(v.to_string()));
@@ -204,10 +224,16 @@ impl SearchQuery {
             tab.insert("author_type".into(), json!(self.author_types));
         }
         if !self.attachment_extensions.is_empty() {
-            tab.insert("attachment_extension".into(), json!(self.attachment_extensions));
+            tab.insert(
+                "attachment_extension".into(),
+                json!(self.attachment_extensions),
+            );
         }
         if !self.attachment_filenames.is_empty() {
-            tab.insert("attachment_filename".into(), json!(self.attachment_filenames));
+            tab.insert(
+                "attachment_filename".into(),
+                json!(self.attachment_filenames),
+            );
         }
         if !self.link_hostnames.is_empty() {
             tab.insert("link_hostname".into(), json!(self.link_hostnames));
@@ -230,17 +256,47 @@ pub fn parse_tabs_reply(status: StatusCode, bytes: &[u8]) -> Result<SearchOutcom
         return parse_search_reply(status, bytes);
     }
     let v: serde_json::Value = serde_json::from_slice(bytes)?;
-    let tab = v.get("tabs").and_then(|t| t.get("messages")).cloned().unwrap_or_default();
-    let total_results = tab.get("total_results").and_then(serde_json::Value::as_u64).unwrap_or(0) as u32;
+    let tab = v
+        .get("tabs")
+        .and_then(|t| t.get("messages"))
+        .cloned()
+        .unwrap_or_default();
+    let total_results = tab
+        .get("total_results")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0) as u32;
     let mut messages = Vec::new();
-    for m in tab.get("messages").and_then(serde_json::Value::as_array).into_iter().flatten() {
-        let group = if m.is_array() { serde_json::from_value::<Vec<Message>>(m.clone()) } else { serde_json::from_value::<Message>(m.clone()).map(|x| vec![x]) };
+    for m in tab
+        .get("messages")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let group = if m.is_array() {
+            serde_json::from_value::<Vec<Message>>(m.clone())
+        } else {
+            serde_json::from_value::<Message>(m.clone()).map(|x| vec![x])
+        };
         if let Ok(g) = group {
             messages.push(g);
         }
     }
-    let threads = tab.get("threads").and_then(serde_json::Value::as_array).into_iter().flatten().filter_map(|t| serde_json::from_value::<Channel>(t.clone()).ok()).collect();
-    Ok(SearchOutcome::Results(SearchResponse { total_results, messages, doing_deep_historical_index: v.get("doing_deep_historical_index").and_then(serde_json::Value::as_bool).unwrap_or(false), threads }))
+    let threads = tab
+        .get("threads")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|t| serde_json::from_value::<Channel>(t.clone()).ok())
+        .collect();
+    Ok(SearchOutcome::Results(SearchResponse {
+        total_results,
+        messages,
+        doing_deep_historical_index: v
+            .get("doing_deep_historical_index")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+        threads,
+    }))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -314,19 +370,33 @@ impl Default for SearchKeys {
 
 impl SearchKeys {
     pub fn english() -> Self {
-        let mut keys: Vec<(FilterKey, String)> = FilterKey::ALL.iter().map(|k| (*k, k.english().to_owned())).collect();
+        let mut keys: Vec<(FilterKey, String)> = FilterKey::ALL
+            .iter()
+            .map(|k| (*k, k.english().to_owned()))
+            .collect();
         keys.push((FilterKey::On, "on".into()));
         keys.push((FilterKey::AuthorType, "author_type".into()));
         Self {
             keys,
-            has: HasFilter::ALL.iter().map(|h| (h.english().to_owned(), *h)).collect(),
+            has: HasFilter::ALL
+                .iter()
+                .map(|h| (h.english().to_owned(), *h))
+                .collect(),
             author_types: AUTHOR_TYPES.iter().map(|t| ((*t).to_owned(), *t)).collect(),
         }
     }
 
-    pub fn localized(keys: Vec<(FilterKey, String)>, has: Vec<(String, HasFilter)>, author_types: Vec<(String, &'static str)>) -> Self {
+    pub fn localized(
+        keys: Vec<(FilterKey, String)>,
+        has: Vec<(String, HasFilter)>,
+        author_types: Vec<(String, &'static str)>,
+    ) -> Self {
         let en = Self::english();
-        let mut out = Self { keys, has, author_types };
+        let mut out = Self {
+            keys,
+            has,
+            author_types,
+        };
         out.keys.extend(en.keys);
         out.has.extend(en.has);
         out.author_types.extend(en.author_types);
@@ -334,20 +404,33 @@ impl SearchKeys {
     }
 
     pub fn key(&self, word: &str) -> Option<FilterKey> {
-        self.keys.iter().find(|(_, w)| w.to_lowercase() == word.to_lowercase()).map(|(k, _)| *k)
+        self.keys
+            .iter()
+            .find(|(_, w)| w.to_lowercase() == word.to_lowercase())
+            .map(|(k, _)| *k)
     }
 
     pub fn label(&self, key: FilterKey) -> &str {
-        self.keys.iter().find(|(k, _)| *k == key).map_or(key.english(), |(_, w)| w.as_str())
+        self.keys
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map_or(key.english(), |(_, w)| w.as_str())
     }
 
     pub fn has_value(&self, word: &str) -> Option<HasFilter> {
         let w = word.to_lowercase();
-        self.has.iter().find(|(n, _)| n.to_lowercase() == w).map(|(_, h)| *h).or_else(|| HasFilter::parse(&w))
+        self.has
+            .iter()
+            .find(|(n, _)| n.to_lowercase() == w)
+            .map(|(_, h)| *h)
+            .or_else(|| HasFilter::parse(&w))
     }
 
     pub fn has_label(&self, h: HasFilter) -> &str {
-        self.has.iter().find(|(_, x)| *x == h).map_or(h.english(), |(n, _)| n.as_str())
+        self.has
+            .iter()
+            .find(|(_, x)| *x == h)
+            .map_or(h.english(), |(n, _)| n.as_str())
     }
 
     pub fn author_type(&self, word: &str) -> Option<String> {
@@ -356,12 +439,19 @@ impl SearchKeys {
             None => (false, word),
         };
         let w = w.to_lowercase();
-        let t = self.author_types.iter().find(|(n, _)| n.to_lowercase() == w).map(|(_, t)| *t)?;
+        let t = self
+            .author_types
+            .iter()
+            .find(|(n, _)| n.to_lowercase() == w)
+            .map(|(_, t)| *t)?;
         Some(if neg { format!("-{t}") } else { t.to_owned() })
     }
 
     pub fn author_label(&self, t: &str) -> &str {
-        self.author_types.iter().find(|(_, x)| *x == t).map_or("", |(n, _)| n.as_str())
+        self.author_types
+            .iter()
+            .find(|(_, x)| *x == t)
+            .map_or("", |(n, _)| n.as_str())
     }
 }
 
@@ -412,7 +502,8 @@ pub fn parse_search_with(input: &str, keys: &SearchKeys) -> ParsedSearch {
                 true
             }
             Some(FilterKey::In) => {
-                out.in_channels.push(val.trim_start_matches('#').to_string());
+                out.in_channels
+                    .push(val.trim_start_matches('#').to_string());
                 true
             }
             Some(FilterKey::Has) => match keys.has_value(&val) {
@@ -498,11 +589,19 @@ pub fn pending_filter(input: &str, keys: &SearchKeys) -> Option<PendingFilter> {
     let last = &input[start..];
     let (k, v) = last.split_once(':')?;
     let key = keys.key(k)?;
-    Some(PendingFilter { key, start: start + k.len() + 1, partial: v.trim_start_matches('"').to_owned() })
+    Some(PendingFilter {
+        key,
+        start: start + k.len() + 1,
+        partial: v.trim_start_matches('"').to_owned(),
+    })
 }
 
 pub fn complete_filter(input: &str, pending: &PendingFilter, value: &str) -> String {
-    let v = if value.contains(char::is_whitespace) { format!("\"{value}\"") } else { value.to_owned() };
+    let v = if value.contains(char::is_whitespace) {
+        format!("\"{value}\"")
+    } else {
+        value.to_owned()
+    };
     format!("{}{v} ", &input[..pending.start])
 }
 
@@ -567,9 +666,14 @@ pub struct SearchResponse {
     pub threads: Vec<Channel>,
 }
 
-fn lenient_channels<'de, D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Vec<Channel>, D::Error> {
+fn lenient_channels<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<Vec<Channel>, D::Error> {
     let v: Option<Vec<serde_json::Value>> = Option::deserialize(d)?;
-    Ok(v.unwrap_or_default().into_iter().filter_map(|t| serde_json::from_value(t).ok()).collect())
+    Ok(v.unwrap_or_default()
+        .into_iter()
+        .filter_map(|t| serde_json::from_value(t).ok())
+        .collect())
 }
 
 impl SearchResponse {
@@ -592,7 +696,11 @@ fn parse_search_reply(status: StatusCode, bytes: &[u8]) -> Result<SearchOutcome>
             retry_after: Option<f64>,
         }
         let p: Option<Pending> = serde_json::from_slice(bytes).ok();
-        let retry_after = p.and_then(|p| p.retry_after).filter(|r| *r > 0.).unwrap_or(5.0).clamp(0.5, 60.0);
+        let retry_after = p
+            .and_then(|p| p.retry_after)
+            .filter(|r| *r > 0.)
+            .unwrap_or(5.0)
+            .clamp(0.5, 60.0);
         return Ok(SearchOutcome::Indexing { retry_after });
     }
     Ok(SearchOutcome::Results(serde_json::from_slice(bytes)?))
@@ -717,20 +825,34 @@ struct StickerPacks {
 }
 
 impl RestClient {
-    pub async fn search_guild_messages(&self, guild: GuildId, q: &SearchQuery) -> Result<SearchOutcome> {
+    pub async fn search_guild_messages(
+        &self,
+        guild: GuildId,
+        q: &SearchQuery,
+    ) -> Result<SearchOutcome> {
         let path = format!("/guilds/{guild}/messages/search?{}", q.to_query());
         let (status, bytes) = self.raw(Method::GET, &path, Body::None).await?;
         parse_search_reply(status, &bytes)
     }
 
-    pub async fn search_channel_messages(&self, channel: ChannelId, q: &SearchQuery) -> Result<SearchOutcome> {
+    pub async fn search_channel_messages(
+        &self,
+        channel: ChannelId,
+        q: &SearchQuery,
+    ) -> Result<SearchOutcome> {
         let path = format!("/channels/{channel}/messages/search?{}", q.to_query());
         let (status, bytes) = self.raw(Method::GET, &path, Body::None).await?;
         parse_search_reply(status, &bytes)
     }
 
     pub async fn search_dms_tabs(&self, q: &SearchQuery, limit: u32) -> Result<SearchOutcome> {
-        let (status, bytes) = self.raw(Method::POST, "/users/@me/messages/search/tabs", Body::Json(q.to_tabs_body(limit))).await?;
+        let (status, bytes) = self
+            .raw(
+                Method::POST,
+                "/users/@me/messages/search/tabs",
+                Body::Json(q.to_tabs_body(limit)),
+            )
+            .await?;
         parse_tabs_reply(status, &bytes)
     }
 
@@ -759,13 +881,21 @@ impl RestClient {
     }
 
     pub async fn get_sticker_packs(&self, locale: &str) -> Result<Vec<StickerPack>> {
-        let path = format!("/sticker-packs?locale={}", url::form_urlencoded::byte_serialize(locale.as_bytes()).collect::<String>());
+        let path = format!(
+            "/sticker-packs?locale={}",
+            url::form_urlencoded::byte_serialize(locale.as_bytes()).collect::<String>()
+        );
         let r: StickerPacks = self.call(Method::GET, &path, Body::None).await?;
         Ok(r.sticker_packs)
     }
 
     pub async fn get_guild_stickers(&self, guild: GuildId) -> Result<Vec<Sticker>> {
-        self.call(Method::GET, &format!("/guilds/{guild}/stickers"), Body::None).await
+        self.call(
+            Method::GET,
+            &format!("/guilds/{guild}/stickers"),
+            Body::None,
+        )
+        .await
     }
 }
 
@@ -775,7 +905,8 @@ mod tests {
 
     #[test]
     fn parses_filters() {
-        let p = parse_search(r#"hello from:bob in:#general has:image has:link world from:"Big Al""#);
+        let p =
+            parse_search(r#"hello from:bob in:#general has:image has:link world from:"Big Al""#);
         assert_eq!(p.content, "hello world");
         assert_eq!(p.from, vec!["bob", "Big Al"]);
         assert_eq!(p.in_channels, vec!["general"]);
@@ -813,7 +944,11 @@ mod tests {
                 k(FilterKey::Pinned, "épinglé"),
                 k(FilterKey::AuthorType, "auteur"),
             ],
-            vec![("lien".into(), HasFilter::Link), ("transférer".into(), HasFilter::Snapshot), ("vidéo".into(), HasFilter::Video)],
+            vec![
+                ("lien".into(), HasFilter::Link),
+                ("transférer".into(), HasFilter::Snapshot),
+                ("vidéo".into(), HasFilter::Video),
+            ],
             vec![("utilisateur".into(), "user"), ("bot".into(), "bot")],
         )
     }
@@ -821,7 +956,10 @@ mod tests {
     #[test]
     fn french_keys_and_values() {
         let fr = french();
-        let p = parse_search_with(r#"salut de:ninette dans:"Coin Café" contient:lien contient:transférer Épinglé:true avant:2026-01-02 le:hier auteur:-utilisateur"#, &fr);
+        let p = parse_search_with(
+            r#"salut de:ninette dans:"Coin Café" contient:lien contient:transférer Épinglé:true avant:2026-01-02 le:hier auteur:-utilisateur"#,
+            &fr,
+        );
         assert_eq!(p.content, "salut");
         assert_eq!(p.from, vec!["ninette"]);
         assert_eq!(p.in_channels, vec!["Coin Café"]);
@@ -837,48 +975,89 @@ mod tests {
         assert_eq!(en.content, "pinned:maybe");
         assert_eq!(fr.label(FilterKey::From), "de");
         assert_eq!(fr.has_label(HasFilter::Snapshot), "transférer");
-        assert_eq!(SearchKeys::english().has_label(HasFilter::Snapshot), "forward");
+        assert_eq!(
+            SearchKeys::english().has_label(HasFilter::Snapshot),
+            "forward"
+        );
         assert_eq!(HasFilter::parse("snapshot"), Some(HasFilter::Snapshot));
     }
 
     #[test]
     fn link_and_file_filters() {
-        let p = parse_search("logs linkFrom:github.com fileType:png filetype:png fileName:crash.txt fileType:");
+        let p = parse_search(
+            "logs linkFrom:github.com fileType:png filetype:png fileName:crash.txt fileType:",
+        );
         assert_eq!(p.content, "logs fileType:");
         assert_eq!(p.link_from, vec!["github.com"]);
         assert_eq!(p.file_types, vec!["png"]);
         assert_eq!(p.file_names, vec!["crash.txt"]);
         let fr = SearchKeys::localized(
-            vec![(FilterKey::LinkFrom, "lienDe".into()), (FilterKey::FileType, "typeFichier".into()), (FilterKey::FileName, "nomFichier".into())],
+            vec![
+                (FilterKey::LinkFrom, "lienDe".into()),
+                (FilterKey::FileType, "typeFichier".into()),
+                (FilterKey::FileName, "nomFichier".into()),
+            ],
             vec![],
             vec![],
         );
         let f = parse_search_with("liende:youtube.com typeFichier:mp4 nomFichier:clip", &fr);
-        assert_eq!((f.link_from, f.file_types, f.file_names), (vec!["youtube.com".to_owned()], vec!["mp4".to_owned()], vec!["clip".to_owned()]));
+        assert_eq!(
+            (f.link_from, f.file_types, f.file_names),
+            (
+                vec!["youtube.com".to_owned()],
+                vec!["mp4".to_owned()],
+                vec!["clip".to_owned()]
+            )
+        );
         assert_eq!(fr.label(FilterKey::FileType), "typeFichier");
-        let q = SearchQuery { link_hostnames: vec!["github.com".into()], attachment_filenames: vec!["crash.txt".into()], ..Default::default() };
+        let q = SearchQuery {
+            link_hostnames: vec!["github.com".into()],
+            attachment_filenames: vec!["crash.txt".into()],
+            ..Default::default()
+        };
         assert!(!q.is_empty());
-        assert_eq!(q.to_query(), "attachment_filename=crash.txt&link_hostname=github.com&sort_by=timestamp&sort_order=desc");
+        assert_eq!(
+            q.to_query(),
+            "attachment_filename=crash.txt&link_hostname=github.com&sort_by=timestamp&sort_order=desc"
+        );
         let b = q.to_tabs_body(25);
-        assert_eq!(b["tabs"]["messages"]["link_hostname"], serde_json::json!(["github.com"]));
-        assert_eq!(b["tabs"]["messages"]["attachment_filename"], serde_json::json!(["crash.txt"]));
+        assert_eq!(
+            b["tabs"]["messages"]["link_hostname"],
+            serde_json::json!(["github.com"])
+        );
+        assert_eq!(
+            b["tabs"]["messages"]["attachment_filename"],
+            serde_json::json!(["crash.txt"])
+        );
     }
 
     #[test]
     fn pending_filter_tracks_the_last_token() {
         let fr = french();
         let p = pending_filter("salut de:nin", &fr).unwrap();
-        assert_eq!((p.key, p.partial.as_str(), p.start), (FilterKey::From, "nin", 9));
-        assert_eq!(complete_filter("salut de:nin", &p, "ninette"), "salut de:ninette ");
+        assert_eq!(
+            (p.key, p.partial.as_str(), p.start),
+            (FilterKey::From, "nin", 9)
+        );
+        assert_eq!(
+            complete_filter("salut de:nin", &p, "ninette"),
+            "salut de:ninette "
+        );
         let q = pending_filter(r#"dans:"Coin Ca"#, &fr).unwrap();
         assert_eq!((q.key, q.partial.as_str()), (FilterKey::In, "Coin Ca"));
-        assert_eq!(complete_filter(r#"dans:"Coin Ca"#, &q, "Coin Café"), "dans:\"Coin Café\" ");
+        assert_eq!(
+            complete_filter(r#"dans:"Coin Ca"#, &q, "Coin Café"),
+            "dans:\"Coin Café\" "
+        );
         let e = pending_filter("contient:", &fr).unwrap();
         assert_eq!((e.key, e.partial.as_str()), (FilterKey::Has, ""));
         assert_eq!(pending_filter("de:ninette ", &fr), None);
         assert_eq!(pending_filter("hello", &fr), None);
         assert_eq!(pending_filter("http://x", &fr), None);
-        assert_eq!(pending_filter("épinglé:t", &fr).map(|p| p.key), Some(FilterKey::Pinned));
+        assert_eq!(
+            pending_filter("épinglé:t", &fr).map(|p| p.key),
+            Some(FilterKey::Pinned)
+        );
     }
 
     #[test]
@@ -907,12 +1086,31 @@ mod tests {
         );
         assert!(!q.is_empty());
         assert!(SearchQuery::text("  ").is_empty());
-        let r = SearchQuery { sort: SearchSort::Relevance, ..Default::default() };
+        let r = SearchQuery {
+            sort: SearchSort::Relevance,
+            ..Default::default()
+        };
         assert_eq!(r.to_query(), "sort_by=relevance&sort_order=desc");
-        let m = SearchQuery { author_ids: vec![Snowflake(4)], attachment_extensions: vec!["png".into(), "mp4".into()], ..Default::default() };
-        assert_eq!(m.to_query(), "author_id=4&attachment_extension=png&attachment_extension=mp4&sort_by=timestamp&sort_order=desc");
-        assert!(!SearchQuery { attachment_extensions: vec!["gif".into()], ..Default::default() }.is_empty());
-        assert_eq!(m.to_tabs_body(25)["tabs"]["messages"]["attachment_extension"], serde_json::json!(["png", "mp4"]));
+        let m = SearchQuery {
+            author_ids: vec![Snowflake(4)],
+            attachment_extensions: vec!["png".into(), "mp4".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            m.to_query(),
+            "author_id=4&attachment_extension=png&attachment_extension=mp4&sort_by=timestamp&sort_order=desc"
+        );
+        assert!(
+            !SearchQuery {
+                attachment_extensions: vec!["gif".into()],
+                ..Default::default()
+            }
+            .is_empty()
+        );
+        assert_eq!(
+            m.to_tabs_body(25)["tabs"]["messages"]["attachment_extension"],
+            serde_json::json!(["png", "mp4"])
+        );
     }
 
     #[test]
@@ -936,7 +1134,11 @@ mod tests {
                 "track_exact_total_hits": true
             })
         );
-        let r = SearchQuery { sort: SearchSort::Oldest, ..Default::default() }.to_tabs_body(25);
+        let r = SearchQuery {
+            sort: SearchSort::Oldest,
+            ..Default::default()
+        }
+        .to_tabs_body(25);
         assert_eq!(r["tabs"]["messages"]["sort_order"], "asc");
         assert!(r.get("channel_ids").is_none());
     }
@@ -944,7 +1146,9 @@ mod tests {
     #[test]
     fn tabs_reply() {
         let m = r#"{"id":"10","channel_id":"5","author":{"id":"1","username":"a","discriminator":"0"},"content":"hi","timestamp":"2024-01-01T00:00:00+00:00","edited_timestamp":null,"tts":false,"mention_everyone":false,"mentions":[],"mention_roles":[],"attachments":[],"embeds":[],"pinned":false,"type":0}"#;
-        let body = format!(r#"{{"analytics_id":"x","tabs":{{"messages":{{"total_results":4,"messages":[[{m}],{m}],"cursor":{{}}}}}}}}"#);
+        let body = format!(
+            r#"{{"analytics_id":"x","tabs":{{"messages":{{"total_results":4,"messages":[[{m}],{m}],"cursor":{{}}}}}}}}"#
+        );
         match parse_tabs_reply(StatusCode::OK, body.as_bytes()).unwrap() {
             SearchOutcome::Results(r) => {
                 assert_eq!(r.total_results, 4);
@@ -958,9 +1162,14 @@ mod tests {
     #[test]
     fn replies_keep_the_threads_of_their_hits() {
         let t = r#"{"id":"5","type":11,"guild_id":"2","parent_id":"3","name":"old thread","thread_metadata":{"archived":true,"archive_timestamp":"2024-01-01T00:00:00+00:00","auto_archive_duration":1440,"locked":false}}"#;
-        let tabs = format!(r#"{{"tabs":{{"messages":{{"total_results":0,"messages":[],"threads":[{t}]}}}}}}"#);
+        let tabs = format!(
+            r#"{{"tabs":{{"messages":{{"total_results":0,"messages":[],"threads":[{t}]}}}}}}"#
+        );
         let classic = format!(r#"{{"total_results":0,"messages":[],"threads":[{t}]}}"#);
-        for out in [parse_tabs_reply(StatusCode::OK, tabs.as_bytes()), parse_search_reply(StatusCode::OK, classic.as_bytes())] {
+        for out in [
+            parse_tabs_reply(StatusCode::OK, tabs.as_bytes()),
+            parse_search_reply(StatusCode::OK, classic.as_bytes()),
+        ] {
             match out.unwrap() {
                 SearchOutcome::Results(r) => {
                     assert_eq!(r.threads.len(), 1);
@@ -982,7 +1191,12 @@ mod tests {
             }
             _ => panic!(),
         }
-        match parse_search_reply(StatusCode::ACCEPTED, br#"{"message":"Index not yet available","code":110000,"retry_after":3}"#).unwrap() {
+        match parse_search_reply(
+            StatusCode::ACCEPTED,
+            br#"{"message":"Index not yet available","code":110000,"retry_after":3}"#,
+        )
+        .unwrap()
+        {
             SearchOutcome::Indexing { retry_after } => assert_eq!(retry_after, 3.0),
             _ => panic!(),
         }
@@ -1000,7 +1214,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(g[0].width, 220);
-        assert_eq!(gif_query(&[("q", "cat dog")], "en-US", GifFormat::Mp4), "q=cat+dog&media_format=mp4&locale=en-US");
+        assert_eq!(
+            gif_query(&[("q", "cat dog")], "en-US", GifFormat::Mp4),
+            "q=cat+dog&media_format=mp4&locale=en-US"
+        );
     }
 
     #[test]

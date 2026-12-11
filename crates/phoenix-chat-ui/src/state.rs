@@ -3,8 +3,8 @@ use std::{path::PathBuf, sync::Arc, time::Instant};
 use gpui::{Entity, Pixels, Point, SharedString, Subscription};
 use gpui_component::input::InputState;
 use phoenix_backend::backend::Upload;
+pub use phoenix_backend::file_types::is_image_name;
 use phoenix_model::{Id, Message, Reaction, ThreadRef};
-pub use phoenix_backend::file_types::{is_image_name};
 
 pub const MAX_FILES: usize = phoenix_api::rest::uploads::MAX_ATTACHMENTS;
 pub const QUICK_REACTIONS: [&str; 4] = ["👍", "❤️", "😂", "🔥"];
@@ -89,7 +89,8 @@ impl Sending {
         if self.size == 0 {
             return 1.;
         }
-        (self.sent.load(std::sync::atomic::Ordering::Relaxed) as f64 / self.size as f64).clamp(0., 1.) as f32
+        (self.sent.load(std::sync::atomic::Ordering::Relaxed) as f64 / self.size as f64)
+            .clamp(0., 1.) as f32
     }
 }
 
@@ -114,7 +115,11 @@ pub fn unread_since(msgs: &[Message], last: Id) -> Option<NewMessages> {
     let oldest = msgs.iter().find(|m| m.id > last)?;
     let count = msgs.iter().filter(|m| m.id > last).count() as u32;
     let estimated = !msgs.iter().any(|m| m.id <= last);
-    Some(NewMessages { count, since: oldest.timestamp, estimated })
+    Some(NewMessages {
+        count,
+        since: oldest.timestamp,
+        estimated,
+    })
 }
 
 pub struct ChatState {
@@ -156,10 +161,28 @@ pub struct QuickReaction {
 }
 
 impl ChatState {
-    pub fn quick_reactions_for(&self, guild: Option<Id>, premium: bool, n: usize) -> Vec<QuickReaction> {
+    pub fn quick_reactions_for(
+        &self,
+        guild: Option<Id>,
+        premium: bool,
+        n: usize,
+    ) -> Vec<QuickReaction> {
         match &self.quick_reactions {
-            Some(q) => q.iter().filter(|r| premium || r.guild.is_none() || r.guild == guild).take(n).cloned().collect(),
-            None => QUICK_REACTIONS.iter().take(n).map(|e| QuickReaction { emoji: (*e).into(), id: None, guild: None }).collect(),
+            Some(q) => q
+                .iter()
+                .filter(|r| premium || r.guild.is_none() || r.guild == guild)
+                .take(n)
+                .cloned()
+                .collect(),
+            None => QUICK_REACTIONS
+                .iter()
+                .take(n)
+                .map(|e| QuickReaction {
+                    emoji: (*e).into(),
+                    id: None,
+                    guild: None,
+                })
+                .collect(),
         }
     }
 }
@@ -222,7 +245,13 @@ pub fn apply_reaction(m: &mut Message, emoji: &str, emoji_id: Option<Id>, add: b
             true
         }
         None if add => {
-            m.reactions.push(Reaction { emoji: emoji.to_string().into(), count: 1, me: true, emoji_id, ..Default::default() });
+            m.reactions.push(Reaction {
+                emoji: emoji.to_string().into(),
+                count: 1,
+                me: true,
+                emoji_id,
+                ..Default::default()
+            });
             true
         }
         None => false,
@@ -234,12 +263,19 @@ pub fn read_paths(paths: Vec<PathBuf>, max: u64) -> Vec<Result<(String, Vec<u8>)
         .into_iter()
         .filter(|p| p.is_file())
         .map(|p| {
-            let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
+            let name = p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "file".into());
             let len = std::fs::metadata(&p).map(|m| m.len()).unwrap_or(0);
             if len > max {
-                return Err(phoenix_i18n::t!("chat.too_large", name = name, max = max >> 20).to_string());
+                return Err(
+                    phoenix_i18n::t!("chat.too_large", name = name, max = max >> 20).to_string(),
+                );
             }
-            std::fs::read(&p).map(|b| (name.clone(), b)).map_err(|e| format!("{name}: {e}"))
+            std::fs::read(&p)
+                .map(|b| (name.clone(), b))
+                .map_err(|e| format!("{name}: {e}"))
         })
         .collect()
 }
@@ -253,7 +289,10 @@ pub fn check_direct(files: &[(String, Vec<u8>)]) -> Result<(), SharedString> {
     }
     let total: u64 = files.iter().map(|(_, b)| b.len() as u64).sum();
     if total > phoenix_api::rest::uploads::MAX_TOTAL_SIZE {
-        return Err(phoenix_i18n::t!("chat.total_too_large", max = phoenix_api::rest::uploads::MAX_TOTAL_SIZE >> 20));
+        return Err(phoenix_i18n::t!(
+            "chat.total_too_large",
+            max = phoenix_api::rest::uploads::MAX_TOTAL_SIZE >> 20
+        ));
     }
     Ok(())
 }
@@ -271,7 +310,11 @@ pub fn to_upload(f: PendingFile) -> Upload {
 
 pub fn pending_file(name: String, bytes: Vec<u8>) -> PendingFile {
     let kind = crate::upload_preview::kind(&name);
-    let decode = std::cell::Cell::new(if kind.is_media() { PreviewState::Idle } else { PreviewState::Done });
+    let decode = std::cell::Cell::new(if kind.is_media() {
+        PreviewState::Idle
+    } else {
+        PreviewState::Done
+    });
     PendingFile {
         name: name.into(),
         bytes: Arc::new(bytes),
@@ -287,10 +330,13 @@ pub fn pending_file(name: String, bytes: Vec<u8>) -> PendingFile {
     }
 }
 
-
 pub fn file_uris(text: &str) -> Option<Vec<PathBuf>> {
     let mut out = Vec::new();
-    for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+    for line in text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    {
         let path = line.strip_prefix("file://")?;
         let path = path.strip_prefix("localhost").unwrap_or(path);
         if !path.starts_with('/') {
@@ -350,7 +396,10 @@ mod tests {
     fn pasted_file_uris() {
         assert_eq!(
             file_uris("file:///home/me/a%20b.png\r\nfile:///tmp/c.txt\n"),
-            Some(vec![PathBuf::from("/home/me/a b.png"), PathBuf::from("/tmp/c.txt")])
+            Some(vec![
+                PathBuf::from("/home/me/a b.png"),
+                PathBuf::from("/tmp/c.txt")
+            ])
         );
         assert_eq!(file_uris("hello"), None);
         assert_eq!(file_uris("file:///a.png\nhttps://x.y/z"), None);
@@ -383,7 +432,13 @@ mod tests {
     #[test]
     fn custom_reaction_matches_by_id() {
         let mut m = Message::default();
-        m.reactions.push(Reaction { emoji: "<:a:7>".into(), count: 2, me: false, emoji_id: Some(Id(7)), ..Default::default() });
+        m.reactions.push(Reaction {
+            emoji: "<:a:7>".into(),
+            count: 2,
+            me: false,
+            emoji_id: Some(Id(7)),
+            ..Default::default()
+        });
         assert!(apply_reaction(&mut m, "<:renamed:7>", Some(Id(7)), true));
         assert_eq!(m.reactions.len(), 1);
         assert_eq!(m.reactions[0].count, 3);
@@ -396,7 +451,12 @@ mod unread_tests {
 
     #[test]
     fn new_messages_bar_counts_like_the_read_state() {
-        let mk = |id, author, ts| Message { id: Id(id), author: Id(author), timestamp: ts, ..Default::default() };
+        let mk = |id, author, ts| Message {
+            id: Id(id),
+            author: Id(author),
+            timestamp: ts,
+            ..Default::default()
+        };
         let msgs = [mk(10, 5, 100), mk(11, 1, 110), mk(12, 5, 120)];
         let n = unread_since(&msgs, Id(10)).unwrap();
         assert_eq!((n.count, n.since, n.estimated), (2, 110, false));
@@ -406,17 +466,29 @@ mod unread_tests {
     }
 }
 
-pub fn quick_reactions(customs: &[phoenix_backend::types::pickers::GuildEmoji], f: &phoenix_backend::types::pickers::Frecency, tone: u8) -> Vec<QuickReaction> {
+pub fn quick_reactions(
+    customs: &[phoenix_backend::types::pickers::GuildEmoji],
+    f: &phoenix_backend::types::pickers::Frecency,
+    tone: u8,
+) -> Vec<QuickReaction> {
     use phoenix_text::emoji_table as emoji;
     let mut out: Vec<QuickReaction> = Vec::new();
     for key in f.favorite_emojis.iter().chain(f.reactions.iter()) {
         let q = match key.parse::<u64>() {
             Ok(id) => match customs.iter().find(|e| e.id.0 == id && e.available) {
-                Some(e) => QuickReaction { emoji: e.token().into(), id: Some(e.id), guild: Some(e.guild) },
+                Some(e) => QuickReaction {
+                    emoji: e.token().into(),
+                    id: Some(e.id),
+                    guild: Some(e.guild),
+                },
                 None => continue,
             },
             Err(_) => match emoji::by_shortcode(key).or_else(|| emoji::index_of(key)) {
-                Some(ix) => QuickReaction { emoji: emoji::toned(ix, tone).into(), id: None, guild: None },
+                Some(ix) => QuickReaction {
+                    emoji: emoji::toned(ix, tone).into(),
+                    id: None,
+                    guild: None,
+                },
                 None => continue,
             },
         };

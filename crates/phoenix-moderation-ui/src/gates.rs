@@ -1,4 +1,7 @@
-use gpui::{App, ClickEvent, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, svg};
+use gpui::{
+    App, ClickEvent, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    prelude::*, svg,
+};
 use phoenix_i18n::t;
 use phoenix_theme::{Palette, c, ca, icons, z};
 
@@ -25,11 +28,18 @@ impl Default for NsfwGate {
 
 impl NsfwGate {
     pub fn new() -> Self {
-        Self { on_nope: noop(), on_continue: noop(), spoiler: None }
+        Self {
+            on_nope: noop(),
+            on_continue: noop(),
+            spoiler: None,
+        }
     }
 
     pub fn spoiler(title: SharedString, topic: Option<SharedString>) -> Self {
-        Self { spoiler: Some((title, topic)), ..Self::new() }
+        Self {
+            spoiler: Some((title, topic)),
+            ..Self::new()
+        }
     }
 
     pub fn on_nope(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
@@ -47,15 +57,33 @@ impl RenderOnce for NsfwGate {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let (nope, go) = (self.on_nope, self.on_continue);
         let spoiler = self.spoiler.is_some();
-        let (title, topic) = self.spoiler.unwrap_or_else(|| (t!("join_flow.nsfw_title"), None));
+        let (title, topic) = self
+            .spoiler
+            .unwrap_or_else(|| (t!("join_flow.nsfw_title"), None));
         let (desc, nope_label, go_label) = if spoiler {
-            (t!("spoiler_gate.desc"), t!("spoiler_gate.back"), t!("spoiler_gate.continue"))
+            (
+                t!("spoiler_gate.desc"),
+                t!("spoiler_gate.back"),
+                t!("spoiler_gate.continue"),
+            )
         } else {
-            (t!("join_flow.nsfw_desc"), t!("join_flow.nsfw_nope"), t!("join_flow.nsfw_continue"))
+            (
+                t!("join_flow.nsfw_desc"),
+                t!("join_flow.nsfw_nope"),
+                t!("join_flow.nsfw_continue"),
+            )
         };
-        let accent = if spoiler { c(Palette::BLURPLE) } else { c(Palette::RED) };
+        let accent = if spoiler {
+            c(Palette::BLURPLE)
+        } else {
+            c(Palette::RED)
+        };
         div()
-            .id(if spoiler { "spoiler-channel-gate" } else { "nsfw-age-gate" })
+            .id(if spoiler {
+                "spoiler-channel-gate"
+            } else {
+                "nsfw-age-gate"
+            })
             .absolute()
             .inset_0()
             .occlude()
@@ -80,7 +108,16 @@ impl RenderOnce for NsfwGate {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(svg().path(icons::path(if spoiler { "settings/eye" } else { "warning" })).size(z(28.)).text_color(accent)),
+                            .child(
+                                svg()
+                                    .path(icons::path(if spoiler {
+                                        "settings/eye"
+                                    } else {
+                                        "warning"
+                                    }))
+                                    .size(z(28.))
+                                    .text_color(accent),
+                            ),
                     )
                     .child(
                         div()
@@ -90,7 +127,14 @@ impl RenderOnce for NsfwGate {
                             .text_center()
                             .child(title),
                     )
-                    .children(topic.map(|t| div().text_size(z(14.)).text_color(c(Palette::TEXT_MUTED)).text_center().line_clamp(3).child(t)))
+                    .children(topic.map(|t| {
+                        div()
+                            .text_size(z(14.))
+                            .text_color(c(Palette::TEXT_MUTED))
+                            .text_center()
+                            .line_clamp(3)
+                            .child(t)
+                    }))
                     .child(
                         div()
                             .text_size(z(14.))
@@ -171,8 +215,18 @@ impl RenderOnce for VerificationBanner {
             .flex()
             .items_center()
             .gap(z(8.))
-            .child(svg().path(icons::path("warning")).size(z(16.)).text_color(c(Palette::YELLOW)))
-            .child(div().text_size(z(13.)).text_color(c(Palette::TEXT_NORMAL)).child(self.message))
+            .child(
+                svg()
+                    .path(icons::path("warning"))
+                    .size(z(16.))
+                    .text_color(c(Palette::YELLOW)),
+            )
+            .child(
+                div()
+                    .text_size(z(13.))
+                    .text_color(c(Palette::TEXT_NORMAL))
+                    .child(self.message),
+            )
     }
 }
 
@@ -192,7 +246,11 @@ pub struct LurkerBanner {
 
 impl LurkerBanner {
     pub fn new(props: LurkerProps) -> Self {
-        Self { props, on_back: noop(), on_join: noop() }
+        Self {
+            props,
+            on_back: noop(),
+            on_join: noop(),
+        }
     }
 
     pub fn on_back(mut self, f: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
@@ -212,10 +270,20 @@ impl RenderOnce for LurkerBanner {
         let pending = p.pending;
         let (back, join) = (self.on_back, self.on_join);
         let button = |id: &'static str| {
-            div().id(id).flex_none().px(z(10.)).py(z(3.)).rounded(z(6.))
-                .border_1().border_color(gpui::white()).text_size(z(13.)).font_weight(FontWeight::SEMIBOLD)
+            div()
+                .id(id)
+                .flex_none()
+                .px(z(10.))
+                .py(z(3.))
+                .rounded(z(6.))
+                .border_1()
+                .border_color(gpui::white())
+                .text_size(z(13.))
+                .font_weight(FontWeight::SEMIBOLD)
                 .when(pending, |d| d.opacity(0.6))
-                .when(!pending, |d| d.cursor_pointer().hover(|s| s.bg(ca(0xFFFFFF26))))
+                .when(!pending, |d| {
+                    d.cursor_pointer().hover(|s| s.bg(ca(0xFFFFFF26)))
+                })
         };
         div()
             .id("lurker-preview-banner")
@@ -231,7 +299,11 @@ impl RenderOnce for LurkerBanner {
             .flex()
             .items_center()
             .gap(z(12.))
-            .child(button("lurker-back-btn").on_click(move |e, w, cx| back(e, w, cx)).child(t!("join_flow.preview_back")))
+            .child(
+                button("lurker-back-btn")
+                    .on_click(move |e, w, cx| back(e, w, cx))
+                    .child(t!("join_flow.preview_back")),
+            )
             .child(
                 div()
                     .flex_1()

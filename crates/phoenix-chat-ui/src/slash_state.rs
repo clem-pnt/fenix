@@ -15,8 +15,22 @@ pub trait SlashHost: phoenix_home_ui::slices::UiSlices + 'static + Sized {
     fn slash_builtins(&self) -> Vec<SlashCommand>;
     fn slash_set_error(&mut self, error: Option<SharedString>);
     fn slash_fetch(&self, ch: Id, cx: &mut Context<Self>);
-    fn slash_autocomplete(&self, ch: Id, cmd: &SlashCommand, options: Value, nonce: u64, cx: &mut Context<Self>);
-    fn slash_run(&mut self, cmd: SlashCommand, vals: Vec<Value>, ch: Id, window: &mut Window, cx: &mut Context<Self>);
+    fn slash_autocomplete(
+        &self,
+        ch: Id,
+        cmd: &SlashCommand,
+        options: Value,
+        nonce: u64,
+        cx: &mut Context<Self>,
+    );
+    fn slash_run(
+        &mut self,
+        cmd: SlashCommand,
+        vals: Vec<Value>,
+        ch: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    );
 }
 
 #[derive(Default)]
@@ -76,7 +90,9 @@ pub fn ensure_loaded<H: SlashHost>(app: &H, cx: &mut Context<H>) {
 }
 
 pub fn cached_commands<H: SlashHost>(app: &H, cx: &App) -> Vec<SlashCommand> {
-    let Some(ch) = app.sel().channel else { return vec![] };
+    let Some(ch) = app.sel().channel else {
+        return vec![];
+    };
     let nsfw = app.slash_allow_nsfw(ch);
     cx.try_global::<SlashUi>()
         .and_then(|s| s.cache.get(&ch))
@@ -93,18 +109,29 @@ pub fn user_commands<H: SlashHost>(app: &H, cx: &App) -> Vec<SlashCommand> {
 }
 
 fn context_commands<H: SlashHost>(app: &H, kind: u8, cx: &App) -> Vec<SlashCommand> {
-    let mut v: Vec<SlashCommand> = cached_commands(app, cx).into_iter().filter(|c| c.kind == kind).collect();
+    let mut v: Vec<SlashCommand> = cached_commands(app, cx)
+        .into_iter()
+        .filter(|c| c.kind == kind)
+        .collect();
     v.sort_by(|a, b| a.app_name.cmp(&b.app_name).then(a.name.cmp(&b.name)));
     v
 }
 
 fn all_slash<H: SlashHost>(app: &H, cx: &App) -> Vec<SlashCommand> {
-    let Some(ch) = app.sel().channel else { return vec![] };
+    let Some(ch) = app.sel().channel else {
+        return vec![];
+    };
     let cached = cx.try_global::<SlashUi>().and_then(|s| s.cache.get(&ch));
     let nsfw = app.slash_allow_nsfw(ch);
     app.slash_builtins()
         .into_iter()
-        .chain(cached.into_iter().flatten().filter(|c| c.kind == 1 && (nsfw || !c.nsfw)).cloned())
+        .chain(
+            cached
+                .into_iter()
+                .flatten()
+                .filter(|c| c.kind == 1 && (nsfw || !c.nsfw))
+                .cloned(),
+        )
         .collect()
 }
 
@@ -113,7 +140,12 @@ fn matches<H: SlashHost>(app: &H, q: &str, cx: &App) -> Vec<SlashCommand> {
     let q = q.trim();
     if q.is_empty() {
         let mut v = all;
-        v.sort_by(|a, b| a.builtin().cmp(&b.builtin()).then(a.app_name.cmp(&b.app_name)).then(a.name.cmp(&b.name)));
+        v.sort_by(|a, b| {
+            a.builtin()
+                .cmp(&b.builtin())
+                .then(a.app_name.cmp(&b.app_name))
+                .then(a.name.cmp(&b.name))
+        });
         v.truncate(50);
         return v;
     }
@@ -135,20 +167,33 @@ fn find<H: SlashHost>(app: &H, text: &str, cx: &App) -> Option<(SlashCommand, St
 fn list_open<H: SlashHost>(app: &H, cx: &App) -> Option<(String, Vec<SlashCommand>)> {
     let t = text(app, cx);
     let q = name_query(&t)?;
-    if cx.try_global::<SlashUi>().is_some_and(|s| s.dismissed.as_deref() == Some(t.as_str())) {
+    if cx
+        .try_global::<SlashUi>()
+        .is_some_and(|s| s.dismissed.as_deref() == Some(t.as_str()))
+    {
         return None;
     }
     let m = matches(app, q, cx);
     (!m.is_empty()).then(|| (t.clone(), m))
 }
 
-pub fn fill<H: SlashHost>(app: &mut H, cmd: &SlashCommand, window: &mut Window, cx: &mut Context<H>) {
-    let first_req = cmd.options().iter().find(|o| slash::required(o)).map(slash::name);
+pub fn fill<H: SlashHost>(
+    app: &mut H,
+    cmd: &SlashCommand,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
+    let first_req = cmd
+        .options()
+        .iter()
+        .find(|o| slash::required(o))
+        .map(slash::name);
     let v = match first_req {
         Some(o) => format!("/{} {}:", cmd.name, o),
         None => format!("/{} ", cmd.name),
     };
-    app.composer().update(cx, |s, cx| set_value_at_end(s, v, window, cx));
+    app.composer()
+        .update(cx, |s, cx| set_value_at_end(s, v, window, cx));
     let st = state(cx);
     st.selected = 0;
     st.auto_choices.clear();
@@ -156,7 +201,14 @@ pub fn fill<H: SlashHost>(app: &mut H, cmd: &SlashCommand, window: &mut Window, 
     cx.notify();
 }
 
-fn fill_option<H: SlashHost>(app: &mut H, cmd_name: &str, opt_name: &str, val: Option<&str>, window: &mut Window, cx: &mut Context<H>) {
+fn fill_option<H: SlashHost>(
+    app: &mut H,
+    cmd_name: &str,
+    opt_name: &str,
+    val: Option<&str>,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     let cur = text(app, cx);
     let next = if let Some(v) = val {
         let prefix = format!("{opt_name}:");
@@ -170,7 +222,8 @@ fn fill_option<H: SlashHost>(app: &mut H, cmd_name: &str, opt_name: &str, val: O
     } else {
         format!("{} {opt_name}:", cur.trim_end())
     };
-    app.composer().update(cx, |s, cx| set_value_at_end(s, next, window, cx));
+    app.composer()
+        .update(cx, |s, cx| set_value_at_end(s, next, window, cx));
     cx.notify();
 }
 
@@ -178,8 +231,16 @@ fn maybe_autocomplete<H: SlashHost>(app: &H, cmd: &SlashCommand, args: &str, cx:
     if cmd.builtin() {
         return;
     }
-    let Some((opt_name, raw_val)) = slash::option_at(args, args.len()) else { return };
-    let Some(opt) = cmd.options().iter().find(|o| slash::name(o) == opt_name && slash::autocomplete(o)) else { return };
+    let Some((opt_name, raw_val)) = slash::option_at(args, args.len()) else {
+        return;
+    };
+    let Some(opt) = cmd
+        .options()
+        .iter()
+        .find(|o| slash::name(o) == opt_name && slash::autocomplete(o))
+    else {
+        return;
+    };
     let Some(ch) = app.sel().channel else { return };
     let key = format!("{}:{}:{opt_name}:{raw_val}", ch.0, cmd.id);
     if state(cx).auto_key == key {
@@ -194,25 +255,37 @@ fn maybe_autocomplete<H: SlashHost>(app: &H, cmd: &SlashCommand, args: &str, cx:
     let mut leaf_opts = Vec::new();
     for (k, v) in slash::pairs(args) {
         if k == opt_name {
-            leaf_opts.push(json!({ "name": k, "type": slash::kind(opt), "value": raw_val, "focused": true }));
+            leaf_opts.push(
+                json!({ "name": k, "type": slash::kind(opt), "value": raw_val, "focused": true }),
+            );
         } else if let Some(o) = cmd.options().iter().find(|o| slash::name(o) == k)
             && let Ok(tv) = slash::typed(o, &v, &[])
         {
             leaf_opts.push(json!({ "name": k, "type": slash::kind(o), "value": tv }));
         }
     }
-    if !leaf_opts.iter().any(|o| o.get("name").and_then(Value::as_str) == Some(opt_name.as_str())) {
+    if !leaf_opts
+        .iter()
+        .any(|o| o.get("name").and_then(Value::as_str) == Some(opt_name.as_str()))
+    {
         leaf_opts.push(json!({ "name": opt_name, "type": slash::kind(opt), "value": raw_val, "focused": true }));
     }
     let options = slash::wrap(&cmd.path, leaf_opts);
     app.slash_autocomplete(ch, cmd, options, nonce, cx);
 }
 
-pub fn on_key<H: SlashHost>(app: &mut H, key: &str, window: &mut Window, cx: &mut Context<H>) -> bool {
+pub fn on_key<H: SlashHost>(
+    app: &mut H,
+    key: &str,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> bool {
     if app.slash_legacy() {
         return false;
     }
-    let Some((t, items)) = list_open(app, cx) else { return false };
+    let Some((t, items)) = list_open(app, cx) else {
+        return false;
+    };
     let n = items.len();
     let sel = state(cx).selected.min(n - 1);
     match key {
@@ -233,16 +306,27 @@ pub fn command_active<H: SlashHost>(app: &H, cx: &App) -> bool {
 
 pub fn submit<H: SlashHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) -> bool {
     let t = text(app, cx);
-    let Some((cmd, args)) = find(app, t.trim(), cx) else { return false };
-    let Some(ch) = app.sel().channel else { return false };
+    let Some((cmd, args)) = find(app, t.trim(), cx) else {
+        return false;
+    };
+    let Some(ch) = app.sel().channel else {
+        return false;
+    };
     if app.slash_legacy() && !cmd.builtin() {
         return false;
     }
-    let auto = cx.try_global::<SlashUi>().map(|s| s.auto_choices.clone()).unwrap_or_default();
+    let auto = cx
+        .try_global::<SlashUi>()
+        .map(|s| s.auto_choices.clone())
+        .unwrap_or_default();
     match slash::leaf_values(&cmd.leaf, &args, &auto) {
         Ok(vals) => app.slash_run(cmd, vals, ch, window, cx),
         Err(err) => {
-            app.slash_set_error(Some(if err.option.is_empty() { err.message.into() } else { format!("{}: {}", err.option, err.message).into() }));
+            app.slash_set_error(Some(if err.option.is_empty() {
+                err.message.into()
+            } else {
+                format!("{}: {}", err.option, err.message).into()
+            }));
             cx.notify();
         }
     }
@@ -257,11 +341,16 @@ pub fn render<H: SlashHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement> 
     ensure_loaded(app, cx);
     let ev = slash_view::Events::<H> { fill, fill_option };
     if let Some(q) = name_query(&t) {
-        let loading = cx.try_global::<SlashUi>().is_some_and(|s| s.loading == app.sel().channel);
+        let loading = cx
+            .try_global::<SlashUi>()
+            .is_some_and(|s| s.loading == app.sel().channel);
         let Some((_, items)) = list_open(app, cx) else {
             return loading.then(slash_view::loading);
         };
-        let sel = cx.try_global::<SlashUi>().map_or(0, |s| s.selected).min(items.len() - 1);
+        let sel = cx
+            .try_global::<SlashUi>()
+            .map_or(0, |s| s.selected)
+            .min(items.len() - 1);
         return Some(slash_view::command_list(q, &items, sel, ev, cx));
     }
     let (cmd, args) = find(app, t.trim_start(), cx)?;

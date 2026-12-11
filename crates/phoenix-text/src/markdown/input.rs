@@ -65,10 +65,17 @@ fn gap(style: u16) -> Option<(f32, f32)> {
     }
 }
 
-type Scan = (Vec<(Range<usize>, u16)>, Vec<CodeBlock>, Vec<(Range<usize>, f32, f32)>);
+type Scan = (
+    Vec<(Range<usize>, u16)>,
+    Vec<CodeBlock>,
+    Vec<(Range<usize>, f32, f32)>,
+);
 
 fn scan(text: &str) -> Scan {
-    let mut out = Out { spans: Vec::new(), gaps: Vec::new() };
+    let mut out = Out {
+        spans: Vec::new(),
+        gaps: Vec::new(),
+    };
     let mut code = Vec::new();
     let mut i = 0;
     while i < text.len() {
@@ -81,13 +88,20 @@ fn scan(text: &str) -> Scan {
             let mut lang = None;
             if let Some(nl) = body.find('\n') {
                 let l = &body[..nl];
-                if !l.is_empty() && l.bytes().all(|b| b.is_ascii_alphanumeric() || b"_+-.#".contains(&b)) {
+                if !l.is_empty()
+                    && l.bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"_+-.#".contains(&b))
+                {
                     out.push(body_start..body_start + nl, LANG);
                     lang = Some(l.to_ascii_lowercase());
                 }
             }
             let close = end.map(|e| body_start + e);
-            code.push(CodeBlock { open: i, close, lang });
+            code.push(CodeBlock {
+                open: i,
+                close,
+                lang,
+            });
             match close {
                 Some(close) => {
                     out.push(close..close + 3, FENCE);
@@ -101,7 +115,11 @@ fn scan(text: &str) -> Scan {
         let next_fence = rest.find("```").map(|n| i + n).filter(|&f| f < line_end);
         let stop = next_fence.unwrap_or(line_end);
         line(text, i, stop, &mut out);
-        i = if next_fence.is_some() { stop } else { line_end + 1 };
+        i = if next_fence.is_some() {
+            stop
+        } else {
+            line_end + 1
+        };
     }
     (out.spans, code, out.gaps)
 }
@@ -173,14 +191,22 @@ fn token_end(rest: &str) -> Option<usize> {
     }
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
     let ok = inner.strip_prefix("@&").is_some_and(digits)
-        || inner.strip_prefix("@!").or_else(|| inner.strip_prefix('@')).is_some_and(digits)
+        || inner
+            .strip_prefix("@!")
+            .or_else(|| inner.strip_prefix('@'))
+            .is_some_and(digits)
         || inner.strip_prefix('#').is_some_and(digits)
-        || inner.strip_prefix("t:").is_some_and(|t| digits(t.split(':').next().unwrap_or("")))
-        || inner.strip_prefix("sound:").is_some_and(|t| t.split(':').all(digits))
+        || inner
+            .strip_prefix("t:")
+            .is_some_and(|t| digits(t.split(':').next().unwrap_or("")))
+        || inner
+            .strip_prefix("sound:")
+            .is_some_and(|t| t.split(':').all(digits))
         || inner.strip_prefix("id:").is_some()
         || {
             let e = inner.strip_prefix("a:").or_else(|| inner.strip_prefix(':'));
-            e.and_then(|e| e.split_once(':')).is_some_and(|(n, id)| !n.is_empty() && digits(id))
+            e.and_then(|e| e.split_once(':'))
+                .is_some_and(|(n, id)| !n.is_empty() && digits(id))
         };
     ok.then_some(end + 1)
 }
@@ -204,7 +230,11 @@ fn run(text: &str, start: usize, end: usize, attrs: u16, out: &mut Out) {
         let c = bytes[i];
         let at = start + i;
 
-        if c == b'\\' && i + 1 < bytes.len() && !bytes[i + 1].is_ascii_alphanumeric() && !src[i + 1..].starts_with(char::is_whitespace) {
+        if c == b'\\'
+            && i + 1 < bytes.len()
+            && !bytes[i + 1].is_ascii_alphanumeric()
+            && !src[i + 1..].starts_with(char::is_whitespace)
+        {
             out.push(start + plain..at, attrs);
             out.push(at..at + 1, SYNTAX | LIGHT);
             let len = src[i + 1..].chars().next().map_or(1, char::len_utf8);
@@ -243,10 +273,18 @@ fn run(text: &str, start: usize, end: usize, attrs: u16, out: &mut Out) {
             && let Some(m) = super::link::match_at(rest)
         {
             let label = &rest[m.label.clone()];
-            if super::link::validate_url(&rest[m.url.clone()]).is_some() && super::link::label_ok(label, false) {
+            if super::link::validate_url(&rest[m.url.clone()]).is_some()
+                && super::link::label_ok(label, false)
+            {
                 out.push(start + plain..at, attrs);
                 out.push(at..at + 1, SYNTAX | LIGHT);
-                run(text, at + m.label.start, at + m.label.end, attrs | LINK, out);
+                run(
+                    text,
+                    at + m.label.start,
+                    at + m.label.end,
+                    attrs | LINK,
+                    out,
+                );
                 out.push(at + m.label.end..at + m.len, SYNTAX | LIGHT);
                 i += m.len;
                 plain = i;
@@ -254,8 +292,13 @@ fn run(text: &str, start: usize, end: usize, attrs: u16, out: &mut Out) {
             }
         }
 
-        if c == b'h' && (rest.starts_with("https://") || rest.starts_with("http://")) && (i == 0 || !bytes[i - 1].is_ascii_alphanumeric()) {
-            let mut len = rest.find(|ch: char| ch.is_whitespace() || ch == '<' || ch == '>').unwrap_or(rest.len());
+        if c == b'h'
+            && (rest.starts_with("https://") || rest.starts_with("http://"))
+            && (i == 0 || !bytes[i - 1].is_ascii_alphanumeric())
+        {
+            let mut len = rest
+                .find(|ch: char| ch.is_whitespace() || ch == '<' || ch == '>')
+                .unwrap_or(rest.len());
             while rest[..len].ends_with(['.', ',', ')', '!', '?', ':', ';']) {
                 len -= 1;
             }
@@ -298,13 +341,19 @@ mod tests {
 
     fn at(text: &str, needle: &str) -> u16 {
         let p = text.find(needle).expect("needle");
-        spans(text).into_iter().find(|(r, _)| r.contains(&p)).map_or(0, |(_, a)| a)
+        spans(text)
+            .into_iter()
+            .find(|(r, _)| r.contains(&p))
+            .map_or(0, |(_, a)| a)
     }
 
     #[test]
     fn bold_content_and_semibold_markers() {
         let t = "a **bold** b";
-        assert_eq!(spans(t), vec![(2..4, SYNTAX), (4..8, BOLD), (8..10, SYNTAX)]);
+        assert_eq!(
+            spans(t),
+            vec![(2..4, SYNTAX), (4..8, BOLD), (8..10, SYNTAX)]
+        );
     }
 
     #[test]
@@ -350,10 +399,16 @@ mod tests {
     #[test]
     fn escapes_links_and_subtext() {
         let t = r"\*x\*";
-        assert_eq!(spans(t), vec![(0..1, SYNTAX | LIGHT), (3..4, SYNTAX | LIGHT)]);
+        assert_eq!(
+            spans(t),
+            vec![(0..1, SYNTAX | LIGHT), (3..4, SYNTAX | LIGHT)]
+        );
         assert_eq!(at("see https://x.io/a.", "x.io"), LINK);
         assert_eq!(at("see https://x.io/a.", "a."), LINK);
-        assert_eq!(spans("see https://x.io/a.").last().map(|(r, _)| r.end), Some(18));
+        assert_eq!(
+            spans("see https://x.io/a.").last().map(|(r, _)| r.end),
+            Some(18)
+        );
         let s = "-# small **b**";
         assert_eq!(at(s, "-#"), SUBTEXT_MARK);
         assert_eq!(at(s, "small"), SUBTEXT);
@@ -378,7 +433,11 @@ mod tests {
         let b = blocks(t);
         let lines: Vec<&str> = b.code_lines.iter().map(|(r, _)| &t[r.clone()]).collect();
         assert_eq!(lines, vec!["let a = 1;", "> no"]);
-        assert!(b.code_lines.iter().all(|(_, l)| l.as_deref() == Some("rust")));
+        assert!(
+            b.code_lines
+                .iter()
+                .all(|(_, l)| l.as_deref() == Some("rust"))
+        );
         let quotes: Vec<&str> = b.quotes.iter().map(|r| &t[r.clone()]).collect();
         assert_eq!(quotes, vec!["> quoted", "> yes"]);
         assert_eq!(b.code.len(), 1);

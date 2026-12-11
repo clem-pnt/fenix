@@ -46,15 +46,24 @@ impl Default for Cache {
 
 impl std::fmt::Debug for Cache {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Cache").field("version", &self.version()).finish_non_exhaustive()
+        f.debug_struct("Cache")
+            .field("version", &self.version())
+            .finish_non_exhaustive()
     }
 }
 
-fn trim_message_channels(messages: &mut HashMap<ChannelId, VecDeque<Arc<Message>>>, keep: ChannelId) {
+fn trim_message_channels(
+    messages: &mut HashMap<ChannelId, VecDeque<Arc<Message>>>,
+    keep: ChannelId,
+) {
     if messages.len() <= MESSAGE_CHANNEL_CAP {
         return;
     }
-    let oldest = messages.iter().filter(|(c, _)| **c != keep).min_by_key(|(_, q)| q.back().map(|m| m.id)).map(|(c, _)| *c);
+    let oldest = messages
+        .iter()
+        .filter(|(c, _)| **c != keep)
+        .min_by_key(|(_, q)| q.back().map(|m| m.id))
+        .map(|(c, _)| *c);
     if let Some(c) = oldest {
         messages.remove(&c);
     }
@@ -63,7 +72,11 @@ fn trim_message_channels(messages: &mut HashMap<ChannelId, VecDeque<Arc<Message>
 impl Cache {
     pub fn new(message_cap: usize) -> Self {
         Self {
-            inner: Arc::new(Inner { state: RwLock::new(State::default()), version: AtomicU64::new(0), message_cap: message_cap.max(1) }),
+            inner: Arc::new(Inner {
+                state: RwLock::new(State::default()),
+                version: AtomicU64::new(0),
+                message_cap: message_cap.max(1),
+            }),
         }
     }
 
@@ -90,7 +103,10 @@ impl Cache {
 
     pub fn guilds(&self) -> Vec<Arc<Guild>> {
         let s = self.inner.state.read();
-        s.guild_order.iter().filter_map(|id| s.guilds.get(id).cloned()).collect()
+        s.guild_order
+            .iter()
+            .filter_map(|id| s.guilds.get(id).cloned())
+            .collect()
     }
 
     pub fn channel(&self, id: ChannelId) -> Option<Arc<Channel>> {
@@ -112,20 +128,34 @@ impl Cache {
 
     pub fn private_channels(&self) -> Vec<Arc<Channel>> {
         let s = self.inner.state.read();
-        let mut v: Vec<_> = s.private_channels.iter().filter_map(|id| s.channels.get(id))
+        let mut v: Vec<_> = s
+            .private_channels
+            .iter()
+            .filter_map(|id| s.channels.get(id))
             .filter(|channel| channel.kind.is_private() && channel.guild_id.is_none())
-            .cloned().collect();
+            .cloned()
+            .collect();
         v.sort_by_key(|c| std::cmp::Reverse(c.last_message_id.unwrap_or(c.id)));
         v
     }
 
     pub fn messages(&self, channel: ChannelId) -> Vec<Arc<Message>> {
-        self.inner.state.read().messages.get(&channel).map(|q| q.iter().cloned().collect()).unwrap_or_default()
+        self.inner
+            .state
+            .read()
+            .messages
+            .get(&channel)
+            .map(|q| q.iter().cloned().collect())
+            .unwrap_or_default()
     }
 
     pub fn message(&self, channel: ChannelId, id: MessageId) -> Option<Arc<Message>> {
         let s = self.inner.state.read();
-        s.messages.get(&channel)?.iter().find(|m| m.id == id).cloned()
+        s.messages
+            .get(&channel)?
+            .iter()
+            .find(|m| m.id == id)
+            .cloned()
     }
 
     pub fn member(&self, guild: GuildId, user: UserId) -> Option<Arc<Member>> {
@@ -134,42 +164,83 @@ impl Cache {
 
     pub fn voice_states(&self, guild: Option<GuildId>) -> Vec<Arc<VoiceState>> {
         let s = self.inner.state.read();
-        s.voice_states.iter().filter(|((g, _), _)| *g == guild).map(|(_, v)| v.clone()).collect()
+        s.voice_states
+            .iter()
+            .filter(|((g, _), _)| *g == guild)
+            .map(|(_, v)| v.clone())
+            .collect()
     }
 
     pub fn entity_hashes(&self, guild: GuildId) -> Option<crate::gateway::EntityHashes> {
         let g = self.guild(guild)?;
-        let channels: Vec<u64> = self.guild_channels(guild).iter().filter(|c| !c.kind.is_thread()).map(|c| c.id.0).collect();
+        let channels: Vec<u64> = self
+            .guild_channels(guild)
+            .iter()
+            .filter(|c| !c.kind.is_thread())
+            .map(|c| c.id.0)
+            .collect();
         let roles: Vec<u64> = g.roles.iter().map(|r| r.id.0).collect();
         let emojis: Vec<u64> = g.emojis.iter().filter_map(|e| e.id).map(|e| e.0).collect();
-        let stickers: Vec<u64> = g.stickers.iter().filter_map(|v| v.get("id")?.as_str()?.parse().ok()).collect();
-        Some(crate::gateway::EntityHashes::new(&channels, &roles, &emojis, &stickers))
+        let stickers: Vec<u64> = g
+            .stickers
+            .iter()
+            .filter_map(|v| v.get("id")?.as_str()?.parse().ok())
+            .collect();
+        Some(crate::gateway::EntityHashes::new(
+            &channels, &roles, &emojis, &stickers,
+        ))
     }
 
     pub fn deleted_entities(&self, d: &crate::gateway::DeletedEntityIds) -> Vec<GatewayEvent> {
         let mut out = Vec::new();
         if let Some(keep) = &d.channels {
-            for c in self.guild_channels(d.guild_id).into_iter().filter(|c| !c.kind.is_thread() && !keep.contains(&c.id)) {
+            for c in self
+                .guild_channels(d.guild_id)
+                .into_iter()
+                .filter(|c| !c.kind.is_thread() && !keep.contains(&c.id))
+            {
                 out.push(GatewayEvent::ChannelDelete(Box::new((*c).clone())));
             }
         }
-        let Some(g) = self.guild(d.guild_id) else { return out };
+        let Some(g) = self.guild(d.guild_id) else {
+            return out;
+        };
         if let Some(keep) = &d.roles {
             for r in g.roles.iter().filter(|r| !keep.contains(&r.id)) {
-                out.push(GatewayEvent::GuildRoleDelete(crate::gateway::GuildRoleDelete { guild_id: d.guild_id, role_id: r.id }));
+                out.push(GatewayEvent::GuildRoleDelete(
+                    crate::gateway::GuildRoleDelete {
+                        guild_id: d.guild_id,
+                        role_id: r.id,
+                    },
+                ));
             }
         }
         if let Some(keep) = &d.emojis {
-            let emojis: Vec<Emoji> = g.emojis.iter().filter(|e| e.id.is_some_and(|i| keep.contains(&i))).cloned().collect();
+            let emojis: Vec<Emoji> = g
+                .emojis
+                .iter()
+                .filter(|e| e.id.is_some_and(|i| keep.contains(&i)))
+                .cloned()
+                .collect();
             if emojis.len() != g.emojis.len() {
-                out.push(GatewayEvent::GuildEmojisUpdate(crate::gateway::GuildEmojisUpdate { guild_id: d.guild_id, emojis }));
+                out.push(GatewayEvent::GuildEmojisUpdate(
+                    crate::gateway::GuildEmojisUpdate {
+                        guild_id: d.guild_id,
+                        emojis,
+                    },
+                ));
             }
         }
         if let Some(keep) = &d.stickers {
             let stickers: Vec<Value> = g
                 .stickers
                 .iter()
-                .filter(|v| v.get("id").and_then(Value::as_str).and_then(|x| x.parse().ok()).is_some_and(|i| keep.contains(&Snowflake(i))))
+                .filter(|v| {
+                    v.get("id")
+                        .and_then(Value::as_str)
+                        .and_then(|x| x.parse().ok())
+                        .is_some_and(|i| keep.contains(&Snowflake(i)))
+                })
                 .cloned()
                 .collect();
             if stickers.len() != g.stickers.len() {
@@ -183,7 +254,13 @@ impl Cache {
     }
 
     pub fn relationships(&self) -> Vec<Arc<Relationship>> {
-        self.inner.state.read().relationships.values().cloned().collect()
+        self.inner
+            .state
+            .read()
+            .relationships
+            .values()
+            .cloned()
+            .collect()
     }
 
     pub fn relationship(&self, user: UserId) -> Option<Arc<Relationship>> {
@@ -199,25 +276,53 @@ impl Cache {
         let (Some(me), Some(guild)) = (&state.me, state.guilds.get(&id)) else {
             return Permissions::empty();
         };
-        let member_roles = state.members.get(&(id, me.id)).map_or(&[][..], |member| member.roles.as_slice());
+        let member_roles = state
+            .members
+            .get(&(id, me.id))
+            .map_or(&[][..], |member| member.roles.as_slice());
         compute_base_permissions(id, guild.owner_id(), me.id, member_roles, &guild.roles)
     }
 
     pub fn permissions_in(&self, channel: ChannelId) -> Permissions {
         let s = self.inner.state.read();
-        let Some(ch) = s.channels.get(&channel) else { return Permissions::empty() };
-        let Some(gid) = ch.guild_id else { return Permissions::all() };
-        let (Some(me), Some(guild)) = (&s.me, s.guilds.get(&gid)) else { return Permissions::empty() };
+        let Some(ch) = s.channels.get(&channel) else {
+            return Permissions::empty();
+        };
+        let Some(gid) = ch.guild_id else {
+            return Permissions::all();
+        };
+        let (Some(me), Some(guild)) = (&s.me, s.guilds.get(&gid)) else {
+            return Permissions::empty();
+        };
         let member = s.members.get(&(gid, me.id));
         let roles = member.map(|m| m.roles.clone()).unwrap_or_default();
-        let ow_src = if ch.kind.is_thread() { ch.parent_id.and_then(|p| s.channels.get(&p)).unwrap_or(ch) } else { ch };
-        let perms = compute_channel_permissions(gid, guild.owner_id(), me.id, &roles, &guild.roles, &ow_src.permission_overwrites);
+        let ow_src = if ch.kind.is_thread() {
+            ch.parent_id.and_then(|p| s.channels.get(&p)).unwrap_or(ch)
+        } else {
+            ch
+        };
+        let perms = compute_channel_permissions(
+            gid,
+            guild.owner_id(),
+            me.id,
+            &roles,
+            &guild.roles,
+            &ow_src.permission_overwrites,
+        );
         if guild.owner_id() == Some(me.id) {
             return perms;
         }
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        let muted = member.is_some_and(|m| timed_out(m.communication_disabled_until.as_deref(), now));
-        restrict_member(perms, muted, member.is_some_and(|m| m.pending == Some(true)))
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let muted =
+            member.is_some_and(|m| timed_out(m.communication_disabled_until.as_deref(), now));
+        restrict_member(
+            perms,
+            muted,
+            member.is_some_and(|m| m.pending == Some(true)),
+        )
     }
 
     pub fn member_permissions_in(&self, channel: ChannelId, user: UserId) -> Option<Permissions> {
@@ -226,17 +331,43 @@ impl Cache {
         let gid = ch.guild_id?;
         let guild = s.guilds.get(&gid)?;
         let roles = s.members.get(&(gid, user))?.roles.clone();
-        let ow_src = if ch.kind.is_thread() { ch.parent_id.and_then(|p| s.channels.get(&p)).unwrap_or(ch) } else { ch };
-        Some(compute_channel_permissions(gid, guild.owner_id(), user, &roles, &guild.roles, &ow_src.permission_overwrites))
+        let ow_src = if ch.kind.is_thread() {
+            ch.parent_id.and_then(|p| s.channels.get(&p)).unwrap_or(ch)
+        } else {
+            ch
+        };
+        Some(compute_channel_permissions(
+            gid,
+            guild.owner_id(),
+            user,
+            &roles,
+            &guild.roles,
+            &ow_src.permission_overwrites,
+        ))
     }
 
-    pub fn roles_permissions_in(&self, channel: ChannelId, roles: &[RoleId]) -> Option<Permissions> {
+    pub fn roles_permissions_in(
+        &self,
+        channel: ChannelId,
+        roles: &[RoleId],
+    ) -> Option<Permissions> {
         let s = self.inner.state.read();
         let ch = s.channels.get(&channel)?;
         let gid = ch.guild_id?;
         let guild = s.guilds.get(&gid)?;
-        let ow_src = if ch.kind.is_thread() { ch.parent_id.and_then(|p| s.channels.get(&p)).unwrap_or(ch) } else { ch };
-        Some(compute_channel_permissions(gid, None, Snowflake(0), roles, &guild.roles, &ow_src.permission_overwrites))
+        let ow_src = if ch.kind.is_thread() {
+            ch.parent_id.and_then(|p| s.channels.get(&p)).unwrap_or(ch)
+        } else {
+            ch
+        };
+        Some(compute_channel_permissions(
+            gid,
+            None,
+            Snowflake(0),
+            roles,
+            &guild.roles,
+            &ow_src.permission_overwrites,
+        ))
     }
 
     pub fn insert_messages(&self, channel: ChannelId, msgs: impl IntoIterator<Item = Message>) {
@@ -289,7 +420,11 @@ impl Cache {
                     }
                     let mut c = c.clone();
                     if c.recipients.is_empty() {
-                        c.recipients = c.recipient_ids.iter().filter_map(|id| s.users.get(id).map(|u| (**u).clone())).collect();
+                        c.recipients = c
+                            .recipient_ids
+                            .iter()
+                            .filter_map(|id| s.users.get(id).map(|u| (**u).clone()))
+                            .collect();
                     }
                     for u in &c.recipients {
                         s.users.entry(u.id).or_insert_with(|| Arc::new(u.clone()));
@@ -325,7 +460,10 @@ impl Cache {
             }
             GatewayEvent::PresenceUpdate(p) if p.user.username.is_some() => {
                 let old = s.users.get(&p.user.id);
-                let mut u = old.map(|u| (**u).clone()).unwrap_or_else(|| User { id: p.user.id, ..Default::default() });
+                let mut u = old.map(|u| (**u).clone()).unwrap_or_else(|| User {
+                    id: p.user.id,
+                    ..Default::default()
+                });
                 if !p.user.merge_into(&mut u) || old.is_some_and(|o| **o == u) {
                     return false;
                 }
@@ -359,7 +497,9 @@ impl Cache {
                 }
             }
             GatewayEvent::GuildMemberAdd(m) | GatewayEvent::GuildMemberUpdate(m) => {
-                let (Some(gid), Some(uid)) = (m.guild_id, m.user_id()) else { return false };
+                let (Some(gid), Some(uid)) = (m.guild_id, m.user_id()) else {
+                    return false;
+                };
                 if let Some(u) = &m.user {
                     s.users.insert(u.id, Arc::new(u.clone()));
                 }
@@ -384,7 +524,9 @@ impl Cache {
                 for op in &l.ops {
                     let items: Vec<&MemberListItem> = match op {
                         MemberListOp::Sync { items, .. } => items.iter().collect(),
-                        MemberListOp::Insert { item, .. } | MemberListOp::Update { item, .. } => vec![item],
+                        MemberListOp::Insert { item, .. } | MemberListOp::Update { item, .. } => {
+                            vec![item]
+                        }
                         _ => vec![],
                     };
                     for it in items {
@@ -397,8 +539,12 @@ impl Cache {
                                 s.users.insert(u.id, Arc::new(u.clone()));
                                 changed = true;
                             }
-                            if s.members.get(&(l.guild_id, uid)).is_none_or(|o| **o != m.member) {
-                                s.members.insert((l.guild_id, uid), Arc::new(m.member.clone()));
+                            if s.members
+                                .get(&(l.guild_id, uid))
+                                .is_none_or(|o| **o != m.member)
+                            {
+                                s.members
+                                    .insert((l.guild_id, uid), Arc::new(m.member.clone()));
                                 changed = true;
                             }
                         }
@@ -415,17 +561,30 @@ impl Cache {
                 });
             }
             GatewayEvent::GuildRoleDelete(r) => {
-                return modify_guild(&mut s, r.guild_id, |g| g.roles.retain(|x| x.id != r.role_id));
+                return modify_guild(&mut s, r.guild_id, |g| {
+                    g.roles.retain(|x| x.id != r.role_id)
+                });
             }
             GatewayEvent::GuildEmojisUpdate(e) => {
                 return modify_guild(&mut s, e.guild_id, |g| g.emojis = e.emojis.clone());
             }
             GatewayEvent::Unknown { name, data } if name == "GUILD_STICKERS_UPDATE" => {
-                let Some(id) = data.get("guild_id").and_then(Value::as_str).and_then(|x| x.parse().ok()).map(Snowflake) else { return false };
-                let Some(list) = data.get("stickers").and_then(Value::as_array) else { return false };
+                let Some(id) = data
+                    .get("guild_id")
+                    .and_then(Value::as_str)
+                    .and_then(|x| x.parse().ok())
+                    .map(Snowflake)
+                else {
+                    return false;
+                };
+                let Some(list) = data.get("stickers").and_then(Value::as_array) else {
+                    return false;
+                };
                 return modify_guild(&mut s, id, |g| g.stickers = list.clone());
             }
-            GatewayEvent::ChannelCreate(c) | GatewayEvent::ChannelUpdate(c) | GatewayEvent::ThreadCreate(c) => insert_channel(&mut s, (**c).clone()),
+            GatewayEvent::ChannelCreate(c)
+            | GatewayEvent::ChannelUpdate(c)
+            | GatewayEvent::ThreadCreate(c) => insert_channel(&mut s, (**c).clone()),
             GatewayEvent::ThreadUpdate(c) => {
                 let mut c = (**c).clone();
                 if c.member.is_none() {
@@ -433,14 +592,30 @@ impl Cache {
                 }
                 insert_channel(&mut s, c);
             }
-            GatewayEvent::Unknown { name, data } if name == "CHANNEL_RECIPIENT_ADD" || name == "CHANNEL_RECIPIENT_REMOVE" => {
-                let Some(id) = data.get("channel_id").and_then(Value::as_str).and_then(|x| x.parse().ok()).map(Snowflake) else { return false };
-                let Some(u) = data.get("user").and_then(|u| serde_json::from_value::<User>(u.clone()).ok()) else { return false };
+            GatewayEvent::Unknown { name, data }
+                if name == "CHANNEL_RECIPIENT_ADD" || name == "CHANNEL_RECIPIENT_REMOVE" =>
+            {
+                let Some(id) = data
+                    .get("channel_id")
+                    .and_then(Value::as_str)
+                    .and_then(|x| x.parse().ok())
+                    .map(Snowflake)
+                else {
+                    return false;
+                };
+                let Some(u) = data
+                    .get("user")
+                    .and_then(|u| serde_json::from_value::<User>(u.clone()).ok())
+                else {
+                    return false;
+                };
                 let add = name == "CHANNEL_RECIPIENT_ADD";
                 if add {
                     s.users.entry(u.id).or_insert_with(|| Arc::new(u.clone()));
                 }
-                let Some(ch) = s.channels.get_mut(&id) else { return false };
+                let Some(ch) = s.channels.get_mut(&id) else {
+                    return false;
+                };
                 let ch = Arc::make_mut(ch);
                 ch.recipients.retain(|r| r.id != u.id);
                 ch.recipient_ids.retain(|r| *r != u.id);
@@ -450,17 +625,38 @@ impl Cache {
                 }
             }
             GatewayEvent::Unknown { name, data } if name == "THREAD_MEMBER_UPDATE" => {
-                let Some(id) = data.get("id").and_then(Value::as_str).and_then(|x| x.parse().ok()).map(Snowflake) else { return false };
-                let Some(ch) = s.channels.get_mut(&id) else { return false };
+                let Some(id) = data
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .and_then(|x| x.parse().ok())
+                    .map(Snowflake)
+                else {
+                    return false;
+                };
+                let Some(ch) = s.channels.get_mut(&id) else {
+                    return false;
+                };
                 Arc::make_mut(ch).member = Some(data.clone());
             }
             GatewayEvent::Unknown { name, data } if name == "THREAD_MEMBERS_UPDATE" => {
-                let Some(me) = s.me.as_ref().map(|u| u.id.0.to_string()) else { return false };
-                let Some(id) = data.get("id").and_then(Value::as_str).and_then(|x| x.parse().ok()).map(Snowflake) else { return false };
+                let Some(me) = s.me.as_ref().map(|u| u.id.0.to_string()) else {
+                    return false;
+                };
+                let Some(id) = data
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .and_then(|x| x.parse().ok())
+                    .map(Snowflake)
+                else {
+                    return false;
+                };
                 let added = data
                     .get("added_members")
                     .and_then(Value::as_array)
-                    .and_then(|v| v.iter().find(|m| m.get("user_id").and_then(Value::as_str) == Some(me.as_str())))
+                    .and_then(|v| {
+                        v.iter()
+                            .find(|m| m.get("user_id").and_then(Value::as_str) == Some(me.as_str()))
+                    })
                     .cloned();
                 let removed = data
                     .get("removed_member_ids")
@@ -470,8 +666,16 @@ impl Cache {
                 let preview: Option<Vec<Snowflake>> = data
                     .get("member_ids_preview")
                     .and_then(Value::as_array)
-                    .map(|v| v.iter().filter_map(Value::as_str).filter_map(|x| x.parse().ok()).map(Snowflake).collect());
-                let Some(ch) = s.channels.get_mut(&id) else { return false };
+                    .map(|v| {
+                        v.iter()
+                            .filter_map(Value::as_str)
+                            .filter_map(|x| x.parse().ok())
+                            .map(Snowflake)
+                            .collect()
+                    });
+                let Some(ch) = s.channels.get_mut(&id) else {
+                    return false;
+                };
                 let ch = Arc::make_mut(ch);
                 if let Some(m) = added {
                     ch.member = Some(m);
@@ -488,7 +692,10 @@ impl Cache {
             GatewayEvent::ChannelDelete(c) | GatewayEvent::ThreadDelete(c) => {
                 let cached = s.channels.remove(&c.id);
                 s.messages.remove(&c.id);
-                if let Some(g) = c.guild_id.or_else(|| cached.and_then(|channel| channel.guild_id)) {
+                if let Some(g) = c
+                    .guild_id
+                    .or_else(|| cached.and_then(|channel| channel.guild_id))
+                {
                     if let Some(v) = s.guild_channels.get_mut(&g) {
                         v.retain(|x| *x != c.id);
                     }
@@ -513,7 +720,9 @@ impl Cache {
                 }
                 let q = s.messages.entry(m.channel_id).or_default();
                 if let Some(n) = &m.nonce
-                    && let Some(i) = q.iter().position(|x| x.nonce.as_ref() == Some(n) && x.author.id == m.author.id)
+                    && let Some(i) = q
+                        .iter()
+                        .position(|x| x.nonce.as_ref() == Some(n) && x.author.id == m.author.id)
                 {
                     q.remove(i);
                 }
@@ -525,10 +734,20 @@ impl Cache {
                 trim_message_channels(&mut s.messages, channel);
             }
             GatewayEvent::MessageUpdate(v) => {
-                let (Some(cid), Some(mid)) = (snowflake_field(v, "channel_id"), snowflake_field(v, "id")) else { return false };
-                let Some(q) = s.messages.get_mut(&cid) else { return false };
-                let Some(slot) = q.iter_mut().find(|m| m.id == mid) else { return false };
-                let Ok(mut base) = serde_json::to_value(&**slot) else { return false };
+                let (Some(cid), Some(mid)) =
+                    (snowflake_field(v, "channel_id"), snowflake_field(v, "id"))
+                else {
+                    return false;
+                };
+                let Some(q) = s.messages.get_mut(&cid) else {
+                    return false;
+                };
+                let Some(slot) = q.iter_mut().find(|m| m.id == mid) else {
+                    return false;
+                };
+                let Ok(mut base) = serde_json::to_value(&**slot) else {
+                    return false;
+                };
                 if let (Value::Object(b), Value::Object(u)) = (&mut base, &**v) {
                     for (k, val) in u {
                         b.insert(k.clone(), val.clone());
@@ -540,13 +759,17 @@ impl Cache {
                 }
             }
             GatewayEvent::MessageDelete(d) => {
-                let Some(q) = s.messages.get_mut(&d.channel_id) else { return false };
+                let Some(q) = s.messages.get_mut(&d.channel_id) else {
+                    return false;
+                };
                 let before = q.len();
                 q.retain(|m| m.id != d.id);
                 return q.len() != before;
             }
             GatewayEvent::MessageDeleteBulk(d) => {
-                let Some(q) = s.messages.get_mut(&d.channel_id) else { return false };
+                let Some(q) = s.messages.get_mut(&d.channel_id) else {
+                    return false;
+                };
                 q.retain(|m| !d.ids.contains(&m.id));
             }
             GatewayEvent::MessageReactionAdd(r) | GatewayEvent::MessageReactionRemove(r) => {
@@ -556,7 +779,10 @@ impl Cache {
                     m.apply_reaction(&r.emoji, me, add, r.burst);
                     if add
                         && r.burst
-                        && let Some(x) = m.reactions.iter_mut().find(|x| x.emoji.same_as(&r.emoji) && x.burst_colors.is_empty())
+                        && let Some(x) = m
+                            .reactions
+                            .iter_mut()
+                            .find(|x| x.emoji.same_as(&r.emoji) && x.burst_colors.is_empty())
                     {
                         x.burst_colors = r.burst_colors.clone();
                     }
@@ -577,13 +803,19 @@ impl Cache {
             }
             GatewayEvent::MessageReactionRemoveEmoji(r) => {
                 let Some(e) = &r.emoji else { return false };
-                return modify_message(&mut s, r.channel_id, r.message_id, |m| m.reactions.retain(|x| !x.emoji.same_as(e)));
+                return modify_message(&mut s, r.channel_id, r.message_id, |m| {
+                    m.reactions.retain(|x| !x.emoji.same_as(e))
+                });
             }
             GatewayEvent::ChannelUnreads { channels, .. } => {
                 let mut changed = false;
                 for p in channels {
-                    let Some(c) = s.channels.get(&p.id) else { continue };
-                    if c.last_message_id == p.last_message_id && c.last_pin_timestamp == p.last_pin_timestamp {
+                    let Some(c) = s.channels.get(&p.id) else {
+                        continue;
+                    };
+                    if c.last_message_id == p.last_message_id
+                        && c.last_pin_timestamp == p.last_pin_timestamp
+                    {
                         continue;
                     }
                     let mut c = (**c).clone();
@@ -612,10 +844,23 @@ impl Cache {
                 s.relationships.remove(&r.id);
             }
             GatewayEvent::Unknown { name, data } if name == "RELATIONSHIP_UPDATE" => {
-                let Some(id) = data.get("id").and_then(Value::as_str).and_then(|x| x.parse().ok()).map(Snowflake) else { return false };
-                let Some(r) = s.relationships.get_mut(&id) else { return false };
+                let Some(id) = data
+                    .get("id")
+                    .and_then(Value::as_str)
+                    .and_then(|x| x.parse().ok())
+                    .map(Snowflake)
+                else {
+                    return false;
+                };
+                let Some(r) = s.relationships.get_mut(&id) else {
+                    return false;
+                };
                 let r = Arc::make_mut(r);
-                if let Some(k) = data.get("type").and_then(Value::as_u64).and_then(|k| u8::try_from(k).ok()) {
+                if let Some(k) = data
+                    .get("type")
+                    .and_then(Value::as_u64)
+                    .and_then(|k| u8::try_from(k).ok())
+                {
                     r.kind = RelationshipType::from(k);
                 }
                 if let Some(n) = data.get("nickname") {
@@ -744,8 +989,15 @@ fn modify_guild(s: &mut State, id: GuildId, f: impl FnOnce(&mut Guild)) -> bool 
     }
 }
 
-fn modify_message(s: &mut State, ch: ChannelId, id: MessageId, f: impl FnOnce(&mut Message)) -> bool {
-    let Some(q) = s.messages.get_mut(&ch) else { return false };
+fn modify_message(
+    s: &mut State,
+    ch: ChannelId,
+    id: MessageId,
+    f: impl FnOnce(&mut Message),
+) -> bool {
+    let Some(q) = s.messages.get_mut(&ch) else {
+        return false;
+    };
     match q.iter_mut().find(|m| m.id == id) {
         Some(m) => {
             f(Arc::make_mut(m));
@@ -761,7 +1013,11 @@ mod tests {
     use crate::gateway::parse_dispatch;
 
     fn fixture(name: &str) -> String {
-        std::fs::read_to_string(format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+        std::fs::read_to_string(format!(
+            "{}/tests/fixtures/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .unwrap()
     }
 
     #[test]
@@ -775,12 +1031,19 @@ mod tests {
         assert_eq!(cache.version(), v);
         let renamed = r#"{"user":{"id":"900","username":"ann","global_name":"Annie","avatar":null},"status":"online","activities":[]}"#;
         assert!(cache.apply(&parse_dispatch("PRESENCE_UPDATE", renamed)));
-        assert_eq!(cache.user(Snowflake(900)).unwrap().global_name.as_deref(), Some("Annie"));
+        assert_eq!(
+            cache.user(Snowflake(900)).unwrap().global_name.as_deref(),
+            Some("Annie")
+        );
         let list = r#"{"guild_id":"300000000000000001","id":"everyone","groups":[{"id":"online","count":1}],"ops":[{"op":"SYNC","range":[0,99],"items":[{"group":{"id":"online","count":1}},{"member":{"user":{"id":"901","username":"bo"},"roles":["5"],"presence":{"status":"online"}}}]}]}"#;
         assert!(cache.apply(&parse_dispatch("GUILD_MEMBER_LIST_UPDATE", list)));
         let v = cache.version();
         assert!(!cache.apply(&parse_dispatch("GUILD_MEMBER_LIST_UPDATE", list)));
-        assert!(cache.member(Snowflake(300000000000000001), Snowflake(901)).is_some());
+        assert!(
+            cache
+                .member(Snowflake(300000000000000001), Snowflake(901))
+                .is_some()
+        );
         assert_eq!(cache.version(), v);
     }
 }

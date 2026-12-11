@@ -27,12 +27,18 @@ pub fn words(text: SharedString) -> Div {
         .flex()
         .flex_row_reverse()
         .gap(gpui::px(4.))
-        .children(text.split_whitespace().map(|w| gpui::div().child(SharedString::from(w.to_owned()))).collect::<Vec<_>>())
+        .children(
+            text.split_whitespace()
+                .map(|w| gpui::div().child(SharedString::from(w.to_owned())))
+                .collect::<Vec<_>>(),
+        )
 }
 
 pub fn sentence(text: SharedString) -> Div {
     let core = text.trim_end();
-    let word = core.trim_end_matches(|ch: char| ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…'));
+    let word = core.trim_end_matches(|ch: char| {
+        ch.is_ascii_punctuation() || matches!(ch, '،' | '؛' | '؟' | '…')
+    });
     if !phoenix_i18n::is_rtl() || !has_rtl(word) || word.len() == core.len() || word.is_empty() {
         return gpui::div().child(text);
     }
@@ -70,7 +76,9 @@ fn mirror(ch: char) -> Option<char> {
 }
 
 fn rtl_display(text: &str) -> Option<String> {
-    let first = text.chars().find(|ch| is_rtl_char(*ch) || ch.is_alphabetic())?;
+    let first = text
+        .chars()
+        .find(|ch| is_rtl_char(*ch) || ch.is_alphabetic())?;
     if !is_rtl_char(first) {
         return None;
     }
@@ -80,7 +88,18 @@ fn rtl_display(text: &str) -> Option<String> {
         .map(|(i, ch)| (ch, info.levels[i].number(), info.original_classes[i]))
         .collect();
     let glue = |(ch, l, c): (char, u8, BidiClass)| {
-        l % 2 == 1 && !ch.is_whitespace() && mirror(ch).is_none() && !matches!(c, BidiClass::L | BidiClass::R | BidiClass::AL | BidiClass::EN | BidiClass::AN | BidiClass::NSM)
+        l % 2 == 1
+            && !ch.is_whitespace()
+            && mirror(ch).is_none()
+            && !matches!(
+                c,
+                BidiClass::L
+                    | BidiClass::R
+                    | BidiClass::AL
+                    | BidiClass::EN
+                    | BidiClass::AN
+                    | BidiClass::NSM
+            )
     };
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
@@ -89,7 +108,11 @@ fn rtl_display(text: &str) -> Option<String> {
         while i < chars.len() && glue(chars[i]) {
             i += 1;
         }
-        if i > start && i < chars.len() && chars[i].2 == BidiClass::L && chars[i].1.is_multiple_of(2) {
+        if i > start
+            && i < chars.len()
+            && chars[i].2 == BidiClass::L
+            && chars[i].1.is_multiple_of(2)
+        {
             let mut end = i;
             while end < chars.len() && chars[end].1.is_multiple_of(2) {
                 end += 1;
@@ -101,13 +124,22 @@ fn rtl_display(text: &str) -> Option<String> {
         }
         i = start;
         let (ch, l, _) = chars[i];
-        out.push(if l % 2 == 1 { mirror(ch).unwrap_or(ch) } else { ch });
+        out.push(if l % 2 == 1 {
+            mirror(ch).unwrap_or(ch)
+        } else {
+            ch
+        });
         i += 1;
     }
     (out != text).then_some(out)
 }
 
-pub fn item_levels(text: &str, items: &[Range<usize>], neutral: &[Range<usize>], rtl_base: bool) -> Vec<u8> {
+pub fn item_levels(
+    text: &str,
+    items: &[Range<usize>],
+    neutral: &[Range<usize>],
+    rtl_base: bool,
+) -> Vec<u8> {
     let mut bytes = text.as_bytes().to_vec();
     for r in neutral {
         for b in bytes.get_mut(r.clone()).into_iter().flatten() {
@@ -122,7 +154,11 @@ pub fn item_levels(text: &str, items: &[Range<usize>], neutral: &[Range<usize>],
         .map(|r| {
             let at = masked
                 .get(r.clone())
-                .and_then(|s| s.char_indices().find(|(_, ch)| !ch.is_whitespace()).map(|(i, _)| r.start + i))
+                .and_then(|s| {
+                    s.char_indices()
+                        .find(|(_, ch)| !ch.is_whitespace())
+                        .map(|(i, _)| r.start + i)
+                })
                 .unwrap_or(r.start);
             info.levels.get(at).map_or(base.number(), Level::number)
         })
@@ -144,14 +180,23 @@ pub fn nest(items: Vec<(u8, AnyElement)>, level: u8, inner: &dyn Fn() -> Div) ->
     out
 }
 
-fn flush(buf: &mut Vec<(u8, AnyElement)>, out: &mut Vec<AnyElement>, level: u8, inner: &dyn Fn() -> Div) {
+fn flush(
+    buf: &mut Vec<(u8, AnyElement)>,
+    out: &mut Vec<AnyElement>,
+    level: u8,
+    inner: &dyn Fn() -> Div,
+) {
     if buf.is_empty() {
         return;
     }
     let next = level + 1;
     let children = nest(std::mem::take(buf), next, inner);
     let d = inner().flex().max_w_full().min_w_0();
-    let d = if next % 2 == 1 { d.flex_row_reverse().justify_end() } else { d };
+    let d = if next % 2 == 1 {
+        d.flex_row_reverse().justify_end()
+    } else {
+        d
+    };
     out.push(d.children(children).into_any_element());
 }
 
@@ -174,7 +219,13 @@ impl Pieces {
         self
     }
 
-    pub fn into_row(self, text: &str, neutral: &[Range<usize>], row: Div, inner: &dyn Fn() -> Div) -> Div {
+    pub fn into_row(
+        self,
+        text: &str,
+        neutral: &[Range<usize>],
+        row: Div,
+        inner: &dyn Fn() -> Div,
+    ) -> Div {
         if !has_rtl(text) {
             return row.children(self.0.into_iter().map(|p| match p {
                 Piece::Item(_, e) | Piece::Break(e) => e,
@@ -205,8 +256,15 @@ impl Pieces {
 #[cfg(test)]
 fn visual_order(levels: &[u8]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..levels.len()).collect();
-    let Some(&max) = levels.iter().max() else { return order };
-    let min_odd = levels.iter().copied().filter(|l| l % 2 == 1).min().unwrap_or(max + 1);
+    let Some(&max) = levels.iter().max() else {
+        return order;
+    };
+    let min_odd = levels
+        .iter()
+        .copied()
+        .filter(|l| l % 2 == 1)
+        .min()
+        .unwrap_or(max + 1);
     let mut lvl = max;
     while lvl >= min_odd && lvl > 0 {
         let mut i = 0;
@@ -251,7 +309,10 @@ mod tests {
 
     #[test]
     fn rtl_label_keeps_mention_prefix_on_the_name() {
-        assert_eq!(rtl_display("مراسلة @Wumpus").as_deref(), Some("مراسلة Wumpus@"));
+        assert_eq!(
+            rtl_display("مراسلة @Wumpus").as_deref(),
+            Some("مراسلة Wumpus@")
+        );
     }
 
     #[test]
@@ -271,7 +332,11 @@ mod tests {
     fn latin_text_stays_level_zero() {
         let t = "hello 😀 world";
         assert!(!has_rtl(t));
-        assert!(item_levels(t, &words(t), &[], false).iter().all(|l| *l == 0));
+        assert!(
+            item_levels(t, &words(t), &[], false)
+                .iter()
+                .all(|l| *l == 0)
+        );
     }
 
     #[test]
@@ -289,7 +354,12 @@ mod tests {
         let t = "مرحبا 😀 بكم";
         let ws = words(t);
         let e = t.find('😀').unwrap();
-        let levels = item_levels(t, &ws, std::slice::from_ref(&(e..e + '😀'.len_utf8())), false);
+        let levels = item_levels(
+            t,
+            &ws,
+            std::slice::from_ref(&(e..e + '😀'.len_utf8())),
+            false,
+        );
         assert_eq!(levels, vec![1, 1, 1]);
         assert_eq!(visual_order(&levels), vec![2, 1, 0]);
     }

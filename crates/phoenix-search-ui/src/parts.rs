@@ -1,11 +1,14 @@
-use gpui::{AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, prelude::*,
+    px,
+};
 use phoenix_api::rest::search::FilterKey;
 use phoenix_backend::types::search::{SearchRequest, SortOrder};
 use phoenix_host::AppHost;
-use phoenix_ui_kit::tag::Tag as _;
-use phoenix_ui_kit::tokens::{named, tk};
 use phoenix_text::search_highlight::Highlighter;
 use phoenix_theme::{generated::idx, z};
+use phoenix_ui_kit::tag::Tag as _;
+use phoenix_ui_kit::tokens::{named, tk};
 
 use crate::query as sq;
 
@@ -20,7 +23,11 @@ pub fn results_width() -> gpui::Pixels {
 pub const WIDTH: f32 = 418.;
 
 pub fn quote(v: &str) -> String {
-    if v.contains(' ') { format!("\"{v}\"") } else { v.to_owned() }
+    if v.contains(' ') {
+        format!("\"{v}\"")
+    } else {
+        v.to_owned()
+    }
 }
 
 pub fn strip_in(q: &str) -> String {
@@ -45,7 +52,11 @@ pub fn strip_key(q: &str, key: &str) -> String {
         }
         out.push_str(&rest[..i]);
         let v = rest[i + n..].trim_start();
-        let end = if let Some(stripped) = v.strip_prefix('"') { stripped.find('"').map_or(v.len(), |e| e + 2) } else { v.find(' ').unwrap_or(v.len()) };
+        let end = if let Some(stripped) = v.strip_prefix('"') {
+            stripped.find('"').map_or(v.len(), |e| e + 2)
+        } else {
+            v.find(' ').unwrap_or(v.len())
+        };
         rest = &v[end..];
     }
     out.push_str(rest);
@@ -65,13 +76,20 @@ pub fn indexing_text(req: &SearchRequest) -> SharedString {
 }
 
 pub fn highlight_plain(text: SharedString, hl: &Highlighter) -> gpui::StyledText {
-    let style = gpui::HighlightStyle { background_color: Some(gpui::rgba(phoenix_text::search_highlight::HIGHLIGHT_RGBA).into()), ..Default::default() };
+    let style = gpui::HighlightStyle {
+        background_color: Some(gpui::rgba(phoenix_text::search_highlight::HIGHLIGHT_RGBA).into()),
+        ..Default::default()
+    };
     let ranges = hl.ranges(&text);
     gpui::StyledText::new(text).with_highlights(ranges.into_iter().map(|r| (r, style)))
 }
 
 pub fn group_digits(n: u32) -> String {
-    let sep = if phoenix_i18n::locale() == "en" { ',' } else { '\u{202f}' };
+    let sep = if phoenix_i18n::locale() == "en" {
+        ','
+    } else {
+        '\u{202f}'
+    };
     let d = n.to_string();
     let mut out = String::new();
     for (i, ch) in d.chars().enumerate() {
@@ -84,7 +102,13 @@ pub fn group_digits(n: u32) -> String {
 }
 
 pub fn page_items(cur: u32, last: u32) -> Vec<Option<u32>> {
-    let mut want: Vec<u32> = vec![1, last, cur.saturating_sub(1).max(1), cur, (cur + 1).min(last)];
+    let mut want: Vec<u32> = vec![
+        1,
+        last,
+        cur.saturating_sub(1).max(1),
+        cur,
+        (cur + 1).min(last),
+    ];
     if cur <= 2 {
         want.push(3.min(last));
     }
@@ -105,7 +129,11 @@ pub fn page_items(cur: u32, last: u32) -> Vec<Option<u32>> {
     out
 }
 
-pub fn sm_secondary(id: &'static str, glyph: &str, label: SharedString) -> gpui::Stateful<gpui::Div> {
+pub fn sm_secondary(
+    id: &'static str,
+    glyph: &str,
+    label: SharedString,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .h(z(32.))
@@ -129,63 +157,115 @@ pub fn sm_secondary(id: &'static str, glyph: &str, label: SharedString) -> gpui:
 }
 
 pub fn header_name(name: SharedString, hl: &Highlighter) -> AnyElement {
-    let emoji: Vec<_> = phoenix_text::richtext::emoji_ranges(&name).into_iter().map(|(r, _)| r).filter(|r| !name[r.clone()].starts_with('<')).collect();
+    let emoji: Vec<_> = phoenix_text::richtext::emoji_ranges(&name)
+        .into_iter()
+        .map(|(r, _)| r)
+        .filter(|r| !name[r.clone()].starts_with('<'))
+        .collect();
     if emoji.is_empty() {
         return highlight_plain(name, hl).into_any_element();
     }
     let size = 22. * phoenix_theme::zoom();
-    let mut row = div().flex().items_center().min_w_0().overflow_hidden().whitespace_nowrap();
+    let mut row = div()
+        .flex()
+        .items_center()
+        .min_w_0()
+        .overflow_hidden()
+        .whitespace_nowrap();
     let mut at = 0;
     for r in emoji {
         if r.start > at {
-            row = row.child(div().flex_none().child(highlight_plain(name[at..r.start].to_string().into(), hl)));
+            row = row.child(
+                div()
+                    .flex_none()
+                    .child(highlight_plain(name[at..r.start].to_string().into(), hl)),
+            );
         }
-        row = row.child(div().flex_none().mx(px(1.)).child(phoenix_media::emoji::emoji_element(&name[r.clone()], size)));
+        row = row.child(
+            div()
+                .flex_none()
+                .mx(px(1.))
+                .child(phoenix_media::emoji::emoji_element(&name[r.clone()], size)),
+        );
         at = r.end;
     }
     if at < name.len() {
-        row = row.child(div().min_w_0().truncate().child(highlight_plain(name[at..].to_string().into(), hl)));
+        row = row.child(
+            div()
+                .min_w_0()
+                .truncate()
+                .child(highlight_plain(name[at..].to_string().into(), hl)),
+        );
     }
     row.into_any_element()
 }
 
 pub fn empty_state(text: SharedString, error: bool) -> gpui::Div {
-    div().min_h(z(600.)).p(z(20.)).flex().items_center().justify_center().child(
-        div()
-            .w(z(280.))
-            .pb(z(40.))
-            .flex()
-            .flex_col()
-            .items_center()
-            .gap(z(40.))
-            .child(
-                div()
-                    .size(z(160.))
-                    .rounded_full()
-                    .border_1()
-                    .border_color(tk(idx::BORDER_SUBTLE))
-                    .bg(tk(idx::BACKGROUND_MOD_SUBTLE))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(named(if error { "warning" } else { "search" }, 72., tk(if error { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_MUTED }))),
-            )
-            .child(
-                div()
-                    .text_center()
-                    .text_size(z(16.))
-                    .line_height(z(24.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(tk(if error { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_DEFAULT }))
-                    .child(text),
-            ),
-    )
+    div()
+        .min_h(z(600.))
+        .p(z(20.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .w(z(280.))
+                .pb(z(40.))
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(z(40.))
+                .child(
+                    div()
+                        .size(z(160.))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(tk(idx::BORDER_SUBTLE))
+                        .bg(tk(idx::BACKGROUND_MOD_SUBTLE))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(named(
+                            if error { "warning" } else { "search" },
+                            72.,
+                            tk(if error {
+                                idx::TEXT_FEEDBACK_CRITICAL
+                            } else {
+                                idx::TEXT_MUTED
+                            }),
+                        )),
+                )
+                .child(
+                    div()
+                        .text_center()
+                        .text_size(z(16.))
+                        .line_height(z(24.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(tk(if error {
+                            idx::TEXT_FEEDBACK_CRITICAL
+                        } else {
+                            idx::TEXT_DEFAULT
+                        }))
+                        .child(text),
+                ),
+        )
 }
 
-pub fn pager_with<H: AppHost>(cur: u32, pages: u32, go: GoPage<H>, cx: &mut Context<H>) -> gpui::Div {
+pub fn pager_with<H: AppHost>(
+    cur: u32,
+    pages: u32,
+    go: GoPage<H>,
+    cx: &mut Context<H>,
+) -> gpui::Div {
     let caret = |next: bool| {
         let g = named("chevron-right", 16., tk(idx::TEXT_STRONG));
-        if next { g } else { g.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI))) }
+        if next {
+            g
+        } else {
+            g.with_transformation(gpui::Transformation::rotate(gpui::radians(
+                std::f32::consts::PI,
+            )))
+        }
     };
     let end = |id: &'static str, label: SharedString, next: bool, enabled: bool| {
         div()
@@ -202,13 +282,21 @@ pub fn pager_with<H: AppHost>(cur: u32, pages: u32, go: GoPage<H>, cx: &mut Cont
             .font_weight(FontWeight::SEMIBOLD)
             .text_color(tk(idx::TEXT_STRONG))
             .when(!enabled, |d| d.opacity(0.5))
-            .when(enabled, |d| d.cursor_pointer().hover(|s| s.bg(tk(idx::BACKGROUND_MOD_SUBTLE))))
+            .when(enabled, |d| {
+                d.cursor_pointer()
+                    .hover(|s| s.bg(tk(idx::BACKGROUND_MOD_SUBTLE)))
+            })
             .when(!next, |d| d.child(caret(false)))
             .child(label)
             .when(next, |d| d.child(caret(true)))
     };
     let mut nav = div().flex().items_center().gap(z(8.));
-    let mut prev = end("search-prev", phoenix_i18n::t!("search.prev_page"), false, cur > 1);
+    let mut prev = end(
+        "search-prev",
+        phoenix_i18n::t!("search.prev_page"),
+        false,
+        cur > 1,
+    );
     if cur > 1 {
         let go = go.clone();
         prev = prev.on_click(cx.listener(move |a, _, _, cx| go(a, cur - 1, cx)));
@@ -243,18 +331,33 @@ pub fn pager_with<H: AppHost>(cur: u32, pages: u32, go: GoPage<H>, cx: &mut Cont
                     .when(on, |d| d.bg(tk(idx::BRAND_500)).text_color(tk(idx::WHITE)))
                     .when(!on, |d| {
                         let go = go.clone();
-                        d.text_color(tk(idx::TEXT_STRONG)).cursor_pointer().hover(|s| s.bg(tk(idx::BACKGROUND_MOD_SUBTLE))).on_click(cx.listener(move |a, _, _, cx| go(a, p, cx)))
+                        d.text_color(tk(idx::TEXT_STRONG))
+                            .cursor_pointer()
+                            .hover(|s| s.bg(tk(idx::BACKGROUND_MOD_SUBTLE)))
+                            .on_click(cx.listener(move |a, _, _, cx| go(a, p, cx)))
                     })
                     .child(p.to_string())
             }
         });
     }
-    let mut next = end("search-next", phoenix_i18n::t!("common.next"), true, cur < pages);
+    let mut next = end(
+        "search-next",
+        phoenix_i18n::t!("common.next"),
+        true,
+        cur < pages,
+    );
     if cur < pages {
         next = next.on_click(cx.listener(move |a, _, _, cx| go(a, cur + 1, cx)));
     }
     nav = nav.child(next);
-    div().flex_none().h(z(56.)).px(z(16.)).flex().items_center().justify_center().child(nav)
+    div()
+        .flex_none()
+        .h(z(56.))
+        .px(z(16.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(nav)
 }
 
 pub fn icon_secondary(id: &'static str, glyph: &str) -> gpui::Stateful<gpui::Div> {
@@ -274,7 +377,11 @@ pub fn icon_secondary(id: &'static str, glyph: &str) -> gpui::Stateful<gpui::Div
         .child(named(glyph, 16., tk(idx::TEXT_STRONG)))
 }
 
-pub fn dm_popover<H: AppHost>(all: bool, on_pick: OnDmScope<H>, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
+pub fn dm_popover<H: AppHost>(
+    all: bool,
+    on_pick: OnDmScope<H>,
+    cx: &mut Context<H>,
+) -> gpui::Stateful<gpui::Div> {
     let row = |key: &'static str, on: bool, value: bool, cx: &mut Context<H>| {
         let on_pick = on_pick.clone();
         div()
@@ -288,7 +395,14 @@ pub fn dm_popover<H: AppHost>(all: bool, on_pick: OnDmScope<H>, cx: &mut Context
             .cursor_pointer()
             .hover(|s| s.bg(tk(idx::BACKGROUND_MOD_SUBTLE)))
             .on_click(cx.listener(move |a, _, w, cx| on_pick(a, value, w, cx)))
-            .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_STRONG)).child(phoenix_i18n::t!(key)))
+            .child(
+                div()
+                    .text_size(z(14.))
+                    .line_height(z(18.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tk(idx::TEXT_STRONG))
+                    .child(phoenix_i18n::t!(key)),
+            )
             .child(phoenix_ui_kit::controls::radio_indicator(on))
     };
     div()
@@ -321,8 +435,16 @@ pub fn dm_popover<H: AppHost>(all: bool, on_pick: OnDmScope<H>, cx: &mut Context
         .child(row("search.dm_all", all, true, cx))
 }
 
-pub fn sort_popover<H: AppHost>(cur: SortOrder, on_pick: OnSort<H>, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
-    let items = [(SortOrder::Newest, "search.newest"), (SortOrder::Oldest, "search.sort_date"), (SortOrder::Relevance, "search.relevance")];
+pub fn sort_popover<H: AppHost>(
+    cur: SortOrder,
+    on_pick: OnSort<H>,
+    cx: &mut Context<H>,
+) -> gpui::Stateful<gpui::Div> {
+    let items = [
+        (SortOrder::Newest, "search.newest"),
+        (SortOrder::Oldest, "search.sort_date"),
+        (SortOrder::Relevance, "search.relevance"),
+    ];
     div()
         .id("search-sort-menu")
         .absolute()
@@ -354,7 +476,14 @@ pub fn sort_popover<H: AppHost>(cur: SortOrder, on_pick: OnSort<H>, cx: &mut Con
                     let on_pick = on_pick.clone();
                     cx.listener(move |a, _, w, cx| on_pick(a, o, w, cx))
                 })
-                .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_STRONG)).child(phoenix_i18n::t!(key)))
+                .child(
+                    div()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(tk(idx::TEXT_STRONG))
+                        .child(phoenix_i18n::t!(key)),
+                )
                 .child(phoenix_ui_kit::controls::radio_indicator(o == cur))
         }))
 }
@@ -369,9 +498,15 @@ pub fn history_segments(q: &str) -> Vec<HistorySeg> {
     let keys = sq::keys();
     let mut out: Vec<HistorySeg> = Vec::new();
     for word in q.split_whitespace() {
-        let filter = word.split_once(':').filter(|(_, v)| !v.is_empty()).and_then(|(k, v)| keys.key(k).map(|k| (k, v)));
+        let filter = word
+            .split_once(':')
+            .filter(|(_, v)| !v.is_empty())
+            .and_then(|(k, v)| keys.key(k).map(|k| (k, v)));
         if let Some((key, value)) = filter {
-            out.push(HistorySeg::Filter { key, value: value.to_owned() });
+            out.push(HistorySeg::Filter {
+                key,
+                value: value.to_owned(),
+            });
         } else if let Some(HistorySeg::Text(t)) = out.last_mut() {
             t.push(' ');
             t.push_str(word);
@@ -420,24 +555,44 @@ pub fn two_line(label: AnyElement, sub: AnyElement) -> gpui::Div {
 }
 
 pub fn text_14(weight: FontWeight, color: usize, s: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(z(14.)).line_height(z(18.)).font_weight(weight).text_color(tk(color)).child(s.into())
+    div()
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .font_weight(weight)
+        .text_color(tk(color))
+        .child(s.into())
 }
 
 pub fn divider() -> gpui::Div {
-    div().my(z(8.)).mx(z(-8.)).h(z(1.)).bg(tk(idx::BORDER_SUBTLE))
+    div()
+        .my(z(8.))
+        .mx(z(-8.))
+        .h(z(1.))
+        .bg(tk(idx::BORDER_SUBTLE))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-
     #[test]
     fn pager_pages() {
-        assert_eq!(page_items(1, 164), vec![Some(1), Some(2), Some(3), None, Some(164)]);
-        assert_eq!(page_items(2, 164), vec![Some(1), Some(2), Some(3), None, Some(164)]);
-        assert_eq!(page_items(10, 164), vec![Some(1), None, Some(9), Some(10), Some(11), None, Some(164)]);
-        assert_eq!(page_items(164, 164), vec![Some(1), None, Some(162), Some(163), Some(164)]);
+        assert_eq!(
+            page_items(1, 164),
+            vec![Some(1), Some(2), Some(3), None, Some(164)]
+        );
+        assert_eq!(
+            page_items(2, 164),
+            vec![Some(1), Some(2), Some(3), None, Some(164)]
+        );
+        assert_eq!(
+            page_items(10, 164),
+            vec![Some(1), None, Some(9), Some(10), Some(11), None, Some(164)]
+        );
+        assert_eq!(
+            page_items(164, 164),
+            vec![Some(1), None, Some(162), Some(163), Some(164)]
+        );
         assert_eq!(page_items(1, 2), vec![Some(1), Some(2)]);
     }
 
@@ -447,11 +602,20 @@ mod tests {
             history_segments("hello world from:kasiopy has:image"),
             vec![
                 HistorySeg::Text("hello world".into()),
-                HistorySeg::Filter { key: FilterKey::From, value: "kasiopy".into() },
-                HistorySeg::Filter { key: FilterKey::Has, value: "image".into() },
+                HistorySeg::Filter {
+                    key: FilterKey::From,
+                    value: "kasiopy".into()
+                },
+                HistorySeg::Filter {
+                    key: FilterKey::Has,
+                    value: "image".into()
+                },
             ]
         );
-        assert_eq!(history_segments("from:"), vec![HistorySeg::Text("from:".into())]);
+        assert_eq!(
+            history_segments("from:"),
+            vec![HistorySeg::Text("from:".into())]
+        );
     }
 
     #[test]
@@ -463,4 +627,3 @@ mod tests {
         assert_eq!(quote("a b"), "\"a b\"");
     }
 }
-

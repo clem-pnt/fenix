@@ -2,7 +2,15 @@ use std::sync::Arc;
 
 use super::VideoFrame;
 
-const BARS: [[u8; 3]; 7] = [[191, 191, 191], [191, 191, 0], [0, 191, 191], [0, 191, 0], [191, 0, 191], [191, 0, 0], [0, 0, 191]];
+const BARS: [[u8; 3]; 7] = [
+    [191, 191, 191],
+    [191, 191, 0],
+    [0, 191, 191],
+    [0, 191, 0],
+    [191, 0, 191],
+    [191, 0, 0],
+    [0, 0, 191],
+];
 
 pub struct TestPattern {
     pub width: u32,
@@ -13,7 +21,12 @@ pub struct TestPattern {
 
 impl TestPattern {
     pub fn new(width: u32, height: u32, fps: u32) -> Self {
-        Self { width, height, fps: fps.max(1), n: 0 }
+        Self {
+            width,
+            height,
+            fps: fps.max(1),
+            n: 0,
+        }
     }
 
     pub fn pixel(&self, x: u32, y: u32, n: u64) -> [u8; 4] {
@@ -29,7 +42,11 @@ impl TestPattern {
         if y >= h - h / 8 {
             let bit = (x * 16 / w) as u64;
             let on = (n >> (15 - bit)) & 1 == 1;
-            return if on { [235, 235, 235, 255] } else { [16, 16, 16, 255] };
+            return if on {
+                [235, 235, 235, 255]
+            } else {
+                [16, 16, 16, 255]
+            };
         }
         let c = BARS[((x * 7 / w) as usize).min(6)];
         [c[0], c[1], c[2], 255]
@@ -44,7 +61,9 @@ impl TestPattern {
                 [c[0], c[1], c[2], 255]
             })
             .collect();
-        let counter: Vec<u8> = (0..self.width).flat_map(|x| self.pixel(x, self.height - 1, n)).collect();
+        let counter: Vec<u8> = (0..self.width)
+            .flat_map(|x| self.pixel(x, self.height - 1, n))
+            .collect();
         let side = (self.height / 4).max(4) as usize;
         let travel = w.saturating_sub(side).max(1) as u64;
         let pos = (n * 6) % (travel * 2);
@@ -67,7 +86,12 @@ impl TestPattern {
         }
         let pts_us = n * 1_000_000 / self.fps as u64;
         self.n += 1;
-        VideoFrame { width: self.width, height: self.height, pts_us, data: Arc::from(data) }
+        VideoFrame {
+            width: self.width,
+            height: self.height,
+            pts_us,
+            data: Arc::from(data),
+        }
     }
 }
 

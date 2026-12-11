@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::codec::CodecOffer;
 use crate::{Error, Result};
@@ -47,7 +47,10 @@ pub struct VoiceConnectInfo {
 
 impl VoiceConnectInfo {
     pub fn url(&self) -> String {
-        let host = self.endpoint.trim_start_matches("wss://").trim_end_matches('/');
+        let host = self
+            .endpoint
+            .trim_start_matches("wss://")
+            .trim_end_matches('/');
         format!("wss://{host}/?v=8")
     }
 }
@@ -128,28 +131,57 @@ pub mod speaking {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DaveServerMessage {
-    PrepareTransition { transition_id: u16, protocol_version: u16 },
-    ExecuteTransition { transition_id: u16 },
-    PrepareEpoch { epoch: u64, protocol_version: u16 },
+    PrepareTransition {
+        transition_id: u16,
+        protocol_version: u16,
+    },
+    ExecuteTransition {
+        transition_id: u16,
+    },
+    PrepareEpoch {
+        epoch: u64,
+        protocol_version: u16,
+    },
     ExternalSender(Vec<u8>),
     Proposals(Vec<u8>),
-    AnnounceCommit { transition_id: u16, commit: Vec<u8> },
-    Welcome { transition_id: u16, welcome: Vec<u8> },
+    AnnounceCommit {
+        transition_id: u16,
+        commit: Vec<u8>,
+    },
+    Welcome {
+        transition_id: u16,
+        welcome: Vec<u8>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ServerMessage {
-    Hello { heartbeat_interval_ms: f64 },
+    Hello {
+        heartbeat_interval_ms: f64,
+    },
     Ready(Ready),
     SessionDescription(SessionDescription),
-    HeartbeatAck { nonce: u64 },
+    HeartbeatAck {
+        nonce: u64,
+    },
     Resumed,
-    Speaking { user_id: Option<String>, ssrc: u32, speaking: u32 },
-    ClientsConnect { user_ids: Vec<String> },
-    ClientDisconnect { user_id: String },
+    Speaking {
+        user_id: Option<String>,
+        ssrc: u32,
+        speaking: u32,
+    },
+    ClientsConnect {
+        user_ids: Vec<String>,
+    },
+    ClientDisconnect {
+        user_id: String,
+    },
     Video(VideoPayload),
     Dave(DaveServerMessage),
-    Other { op: u8, d: Value },
+    Other {
+        op: u8,
+        d: Value,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -164,18 +196,28 @@ fn u16_field(d: &Value, k: &str) -> u16 {
 
 pub fn decode_text(text: &str) -> Result<Decoded> {
     let v: Value = serde_json::from_str(text)?;
-    let opn = v.get("op").and_then(Value::as_u64).ok_or(Error::Protocol("missing op".into()))?;
+    let opn = v
+        .get("op")
+        .and_then(Value::as_u64)
+        .ok_or(Error::Protocol("missing op".into()))?;
     let op = u8::try_from(opn).map_err(|_| Error::Protocol("op out of range".into()))?;
     let seq = v.get("seq").and_then(Value::as_u64);
     let d = v.get("d").cloned().unwrap_or(Value::Null);
     let msg = match op {
         op::HELLO => ServerMessage::Hello {
-            heartbeat_interval_ms: d.get("heartbeat_interval").and_then(Value::as_f64).ok_or(Error::Protocol("hello".into()))?,
+            heartbeat_interval_ms: d
+                .get("heartbeat_interval")
+                .and_then(Value::as_f64)
+                .ok_or(Error::Protocol("hello".into()))?,
         },
         op::READY => ServerMessage::Ready(serde_json::from_value(d)?),
         op::SESSION_DESCRIPTION => ServerMessage::SessionDescription(serde_json::from_value(d)?),
         op::HEARTBEAT_ACK => ServerMessage::HeartbeatAck {
-            nonce: d.get("t").and_then(Value::as_u64).or_else(|| d.as_u64()).unwrap_or(0),
+            nonce: d
+                .get("t")
+                .and_then(Value::as_u64)
+                .or_else(|| d.as_u64())
+                .unwrap_or(0),
         },
         op::RESUMED => ServerMessage::Resumed,
         op::SPEAKING => ServerMessage::Speaking {
@@ -184,10 +226,16 @@ pub fn decode_text(text: &str) -> Result<Decoded> {
             speaking: d.get("speaking").and_then(Value::as_u64).unwrap_or(0) as u32,
         },
         op::CLIENTS_CONNECT => ServerMessage::ClientsConnect {
-            user_ids: serde_json::from_value(d.get("user_ids").cloned().unwrap_or(Value::Array(vec![])))?,
+            user_ids: serde_json::from_value(
+                d.get("user_ids").cloned().unwrap_or(Value::Array(vec![])),
+            )?,
         },
         op::CLIENT_DISCONNECT => ServerMessage::ClientDisconnect {
-            user_id: d.get("user_id").and_then(Value::as_str).unwrap_or_default().to_string(),
+            user_id: d
+                .get("user_id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
         },
         op::VIDEO => ServerMessage::Video(serde_json::from_value(d)?),
         op::DAVE_PREPARE_TRANSITION => ServerMessage::Dave(DaveServerMessage::PrepareTransition {
@@ -224,15 +272,24 @@ pub fn decode_binary(b: &[u8]) -> Result<Decoded> {
         op::DAVE_MLS_PROPOSALS => DaveServerMessage::Proposals(p.to_vec()),
         op::DAVE_MLS_ANNOUNCE_COMMIT_TRANSITION => {
             let (transition_id, commit) = tid(p)?;
-            DaveServerMessage::AnnounceCommit { transition_id, commit }
+            DaveServerMessage::AnnounceCommit {
+                transition_id,
+                commit,
+            }
         }
         op::DAVE_MLS_WELCOME => {
             let (transition_id, welcome) = tid(p)?;
-            DaveServerMessage::Welcome { transition_id, welcome }
+            DaveServerMessage::Welcome {
+                transition_id,
+                welcome,
+            }
         }
         other => return Err(Error::Protocol(format!("unknown binary opcode {other}"))),
     };
-    Ok(Decoded { seq: Some(seq), msg: ServerMessage::Dave(msg) })
+    Ok(Decoded {
+        seq: Some(seq),
+        msg: ServerMessage::Dave(msg),
+    })
 }
 
 pub fn encode_binary(opcode: u8, payload: &[u8]) -> Vec<u8> {
@@ -274,7 +331,10 @@ pub fn resume(info: &VoiceConnectInfo, seq_ack: Option<u64>) -> String {
 }
 
 pub fn heartbeat(nonce: u64, seq_ack: Option<u64>) -> String {
-    text(op::HEARTBEAT, json!({ "t": nonce, "seq_ack": seq_ack.map(|s| s as i64).unwrap_or(-1) }))
+    text(
+        op::HEARTBEAT,
+        json!({ "t": nonce, "seq_ack": seq_ack.map(|s| s as i64).unwrap_or(-1) }),
+    )
 }
 
 pub fn select_protocol(address: &str, port: u16, mode: &str, codecs: &[CodecOffer]) -> String {
@@ -289,7 +349,10 @@ pub fn select_protocol(address: &str, port: u16, mode: &str, codecs: &[CodecOffe
 }
 
 pub fn speaking(flags: u32, ssrc: u32) -> String {
-    text(op::SPEAKING, json!({ "speaking": flags, "delay": 0, "ssrc": ssrc }))
+    text(
+        op::SPEAKING,
+        json!({ "speaking": flags, "delay": 0, "ssrc": ssrc }),
+    )
 }
 
 pub fn video(p: &VideoPayload) -> Result<String> {
@@ -301,15 +364,24 @@ pub fn media_sink_wants(wants: &Value) -> String {
 }
 
 pub fn dave_transition_ready(transition_id: u16) -> String {
-    text(op::DAVE_TRANSITION_READY, json!({ "transition_id": transition_id }))
+    text(
+        op::DAVE_TRANSITION_READY,
+        json!({ "transition_id": transition_id }),
+    )
 }
 
 pub fn dave_invalid_commit_welcome(transition_id: u16) -> String {
-    text(op::DAVE_MLS_INVALID_COMMIT_WELCOME, json!({ "transition_id": transition_id }))
+    text(
+        op::DAVE_MLS_INVALID_COMMIT_WELCOME,
+        json!({ "transition_id": transition_id }),
+    )
 }
 
 pub fn close_code_resumable(code: u16) -> bool {
-    !matches!(code, 1000 | 4003 | 4004 | 4005 | 4006 | 4009 | 4011 | 4012 | 4014 | 4016 | 4021 | 4022)
+    !matches!(
+        code,
+        1000 | 4003 | 4004 | 4005 | 4006 | 4009 | 4011 | 4012 | 4014 | 4016 | 4021 | 4022
+    )
 }
 
 #[cfg(test)]
@@ -320,17 +392,26 @@ mod tests {
     fn decode_ready_and_binary() {
         let r = decode_text(r#"{"op":2,"seq":3,"d":{"ssrc":1,"ip":"1.2.3.4","port":5,"modes":["aead_aes256_gcm_rtpsize"],"streams":[{"type":"video","rid":"100","ssrc":2,"rtx_ssrc":3,"active":false,"quality":100}]}}"#).unwrap();
         assert_eq!(r.seq, Some(3));
-        let ServerMessage::Ready(ready) = r.msg else { panic!("not ready") };
+        let ServerMessage::Ready(ready) = r.msg else {
+            panic!("not ready")
+        };
         assert_eq!(ready.streams[0].rtx_ssrc, 3);
         let b = decode_binary(&[0, 9, 29, 0, 7, 0xaa]).unwrap();
         assert_eq!(b.seq, Some(9));
-        assert_eq!(b.msg, ServerMessage::Dave(DaveServerMessage::AnnounceCommit { transition_id: 7, commit: vec![0xaa] }));
+        assert_eq!(
+            b.msg,
+            ServerMessage::Dave(DaveServerMessage::AnnounceCommit {
+                transition_id: 7,
+                commit: vec![0xaa]
+            })
+        );
         assert!(decode_binary(&[0, 1]).is_err());
     }
 
     #[test]
     fn media_sink_wants_is_op15() {
-        let v: Value = serde_json::from_str(&media_sink_wants(&json!({"any": 90, "123": 0}))).unwrap();
+        let v: Value =
+            serde_json::from_str(&media_sink_wants(&json!({"any": 90, "123": 0}))).unwrap();
         assert_eq!(v["op"], 15);
         assert_eq!(v["d"]["any"], 90);
         assert_eq!(v["d"]["123"], 0);
@@ -352,7 +433,11 @@ mod tests {
                 quality: 100,
                 max_bitrate: Some(2_500_000),
                 max_framerate: Some(30),
-                max_resolution: Some(Resolution { kind: "fixed".into(), width: 1280, height: 720 }),
+                max_resolution: Some(Resolution {
+                    kind: "fixed".into(),
+                    width: 1280,
+                    height: 720,
+                }),
             }],
         };
         let s = video(&p).unwrap();
@@ -365,13 +450,33 @@ mod tests {
     #[test]
     fn server_video_op_without_stream_types_still_decodes() {
         let r = decode_text(r#"{"op":12,"seq":7,"d":{"user_id":"42","audio_ssrc":2732,"video_ssrc":2733,"streams":[{"rid":"100","ssrc":2733,"rtx_ssrc":2734,"active":true,"quality":100,"max_resolution":{"width":1280,"height":720}}]}}"#).unwrap();
-        let ServerMessage::Video(v) = r.msg else { panic!("not video") };
-        assert_eq!((v.user_id.as_deref(), v.audio_ssrc, v.video_ssrc, v.rtx_ssrc), (Some("42"), 2732, 2733, 0));
+        let ServerMessage::Video(v) = r.msg else {
+            panic!("not video")
+        };
+        assert_eq!(
+            (v.user_id.as_deref(), v.audio_ssrc, v.video_ssrc, v.rtx_ssrc),
+            (Some("42"), 2732, 2733, 0)
+        );
         assert_eq!(v.streams[0].kind, "");
-        assert_eq!((v.streams[0].ssrc, v.streams[0].rtx_ssrc, v.streams[0].active), (2733, 2734, true));
-        assert_eq!(v.streams[0].max_resolution.as_ref().map(|m| (m.width, m.height)), Some((1280, 720)));
+        assert_eq!(
+            (
+                v.streams[0].ssrc,
+                v.streams[0].rtx_ssrc,
+                v.streams[0].active
+            ),
+            (2733, 2734, true)
+        );
+        assert_eq!(
+            v.streams[0]
+                .max_resolution
+                .as_ref()
+                .map(|m| (m.width, m.height)),
+            Some((1280, 720))
+        );
         let r = decode_text(r#"{"op":12,"d":{"user_id":"42","audio_ssrc":2732}}"#).unwrap();
-        let ServerMessage::Video(v) = r.msg else { panic!("not video") };
+        let ServerMessage::Video(v) = r.msg else {
+            panic!("not video")
+        };
         assert!(v.streams.is_empty() && v.video_ssrc == 0);
     }
 

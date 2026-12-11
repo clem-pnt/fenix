@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use phoenix_backend::{backend::Backend as _, types::home::RelationshipKind};
 use phoenix_model::Id;
 use phoenix_theme::{Palette, c, generated::idx, tok, z};
@@ -30,7 +33,13 @@ thread_local! {
 }
 
 pub fn communication_probability(user: Id) -> Option<f64> {
-    AFFINITIES.with(|a| a.borrow().list.iter().find(|x| x.user == user).map(|x| x.communication_probability))
+    AFFINITIES.with(|a| {
+        a.borrow()
+            .list
+            .iter()
+            .find(|x| x.user == user)
+            .map(|x| x.communication_probability)
+    })
 }
 
 pub fn sort_by_affinity(users: &mut [phoenix_model::User]) {
@@ -72,7 +81,12 @@ fn load_affinities<H: FriendsHost>(app: &H, cx: &mut Context<H>) {
         cx.spawn(async move |this, cx| {
             let res = fut.await;
             let _ = this.update(cx, |_, cx| {
-                let sort = res.ok().and_then(|l| affinity_sort(phoenix_api::rest::experiments::bucket(&l, VOICE_AFFINITY_EXPERIMENT)));
+                let sort = res.ok().and_then(|l| {
+                    affinity_sort(phoenix_api::rest::experiments::bucket(
+                        &l,
+                        VOICE_AFFINITY_EXPERIMENT,
+                    ))
+                });
                 AFFINITIES.with(|a| {
                     let mut a = a.borrow_mut();
                     a.sort = Some(sort);
@@ -85,13 +99,25 @@ fn load_affinities<H: FriendsHost>(app: &H, cx: &mut Context<H>) {
     }
 }
 
-fn first_game<H: FriendsHost>(app: &H, u: Id) -> Option<&phoenix_backend::types::presence::Activity> {
-    app.activities(u).and_then(|v| v.iter().find(|a| a.kind != phoenix_backend::types::presence::ActivityKind::Custom))
+fn first_game<H: FriendsHost>(
+    app: &H,
+    u: Id,
+) -> Option<&phoenix_backend::types::presence::Activity> {
+    app.activities(u).and_then(|v| {
+        v.iter()
+            .find(|a| a.kind != phoenix_backend::types::presence::ActivityKind::Custom)
+    })
 }
 
 fn now_friends<H: FriendsHost>(app: &H) -> Vec<NowFriend> {
     let voice_of = |u: Id| app.voice_channel_of(u);
-    let friends: Vec<Id> = app.nav().relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect();
+    let friends: Vec<Id> = app
+        .nav()
+        .relationships
+        .iter()
+        .filter(|r| r.kind == RelationshipKind::Friend)
+        .map(|r| r.user)
+        .collect();
     let ids = AFFINITIES.with(|a| now_playing_ids(&a.borrow().list, &friends));
     ids.into_iter()
         .filter(|u| *u != app.me().id)
@@ -109,7 +135,13 @@ fn now_friends<H: FriendsHost>(app: &H) -> Vec<NowFriend> {
                 spotify: a.is_spotify(),
                 xbox: a.is_xbox(),
             });
-            Some(NowFriend { user: id, name: u.name.clone(), voice: voice_of(id), game, stream: phoenix_backend::voice_flags::flags(id).stream })
+            Some(NowFriend {
+                user: id,
+                name: u.name.clone(),
+                voice: voice_of(id),
+                game,
+                stream: phoenix_backend::voice_flags::flags(id).stream,
+            })
         })
         .collect()
 }
@@ -118,9 +150,19 @@ fn cards_for<H: FriendsHost>(app: &H) -> Vec<NowCard> {
     let friends = now_friends(app);
     let (sort, weights) = AFFINITIES.with(|a| {
         let a = a.borrow();
-        (a.sort.flatten(), a.list.iter().map(|x| (x.user, (x.vc_probability, x.communication_probability))).collect::<HashMap<_, _>>())
+        (
+            a.sort.flatten(),
+            a.list
+                .iter()
+                .map(|x| (x.user, (x.vc_probability, x.communication_probability)))
+                .collect::<HashMap<_, _>>(),
+        )
     });
-    let voice_members = |v: Id| app.channel(v).map(|c| c.voice_users.clone()).unwrap_or_default();
+    let voice_members = |v: Id| {
+        app.channel(v)
+            .map(|c| c.voice_users.clone())
+            .unwrap_or_default()
+    };
     let party_members = |p: &str| {
         let mut out: Vec<Id> = app
             .all_activities()
@@ -131,11 +173,27 @@ fn cards_for<H: FriendsHost>(app: &H) -> Vec<NowCard> {
         out.sort_by_key(|u| u.0);
         out
     };
-    let is_friend = |u: Id| app.nav().relationships.iter().any(|r| r.user == u && r.kind == RelationshipKind::Friend);
-    let blocked = |u: Id| app.nav().is_blocked(u) || app.nav().relationships.iter().any(|r| r.user == u && r.ignored);
+    let is_friend = |u: Id| {
+        app.nav()
+            .relationships
+            .iter()
+            .any(|r| r.user == u && r.kind == RelationshipKind::Friend)
+    };
+    let blocked = |u: Id| {
+        app.nav().is_blocked(u)
+            || app
+                .nav()
+                .relationships
+                .iter()
+                .any(|r| r.user == u && r.ignored)
+    };
     let weight = |u: Id| {
         let (vc, comm) = weights.get(&u).copied().unwrap_or_default();
-        if sort == Some(AffinitySort::Voice) { vc } else { comm }
+        if sort == Some(AffinitySort::Voice) {
+            vc
+        } else {
+            comm
+        }
     };
     let undiscoverable = |u: Id| phoenix_backend::voice_flags::flags(u).undiscoverable;
     let ctx = NowCtx {
@@ -210,8 +268,16 @@ fn active_now_column<H: FriendsHost>(app: &H, cx: &mut Context<H>) -> gpui::Stat
     col
 }
 
-fn activity_of<'a, H: FriendsHost>(app: &'a H, g: &CardGame) -> Option<&'a phoenix_backend::types::presence::Activity> {
-    app.activities(g.user).and_then(|v| v.iter().find(|a| a.kind != phoenix_backend::types::presence::ActivityKind::Custom && game_key(a) == g.game.key))
+fn activity_of<'a, H: FriendsHost>(
+    app: &'a H,
+    g: &CardGame,
+) -> Option<&'a phoenix_backend::types::presence::Activity> {
+    app.activities(g.user).and_then(|v| {
+        v.iter().find(|a| {
+            a.kind != phoenix_backend::types::presence::ActivityKind::Custom
+                && game_key(a) == g.game.key
+        })
+    })
 }
 
 fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) -> AnyElement {
@@ -240,15 +306,26 @@ fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) ->
     let icon: Option<AnyElement> = match line {
         HeaderLine::Multiple => Some(multiple_icon()),
         HeaderLine::Xbox => platform_icon::<H>("xbox", 24.),
-        HeaderLine::Listening if first.is_some_and(|g| g.game.spotify) => platform_icon::<H>("spotify", 24.),
+        HeaderLine::Listening if first.is_some_and(|g| g.game.spotify) => {
+            platform_icon::<H>("spotify", 24.)
+        }
         HeaderLine::Timer if first.is_some_and(|g| g.game.xbox) => platform_icon::<H>("xbox", 24.),
         HeaderLine::Timer | HeaderLine::Twitch | HeaderLine::Listening | HeaderLine::Watching => {
-            first_act.and_then(|a| a.image.clone()).map(|i| game_thumb(Some(i), 24.).into_any_element())
+            first_act
+                .and_then(|a| a.image.clone())
+                .map(|i| game_thumb(Some(i), 24.).into_any_element())
         }
         _ => None,
     };
-    let names: Vec<SharedString> =
-        card_info.partied.iter().map(|id| app.known_user(*id).map(|u| u.display_name.clone()).unwrap_or_default()).collect();
+    let names: Vec<SharedString> = card_info
+        .partied
+        .iter()
+        .map(|id| {
+            app.known_user(*id)
+                .map(|u| u.display_name.clone())
+                .unwrap_or_default()
+        })
+        .collect();
     let title: SharedString = card_title(&names).into();
     let mut sections: Vec<AnyElement> = Vec::new();
     if let Some(v) = card_info.voice {
@@ -258,7 +335,14 @@ fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) ->
         sections.push(go_live_section(app, *owner, cx));
     }
     for g in &card_info.games {
-        if let Some(s) = game_section(app, g, card_info.games.len(), card_info.partied.len() == 1, card_info.voice, cx) {
+        if let Some(s) = game_section(
+            app,
+            g,
+            card_info.games.len(),
+            card_info.partied.len() == 1,
+            card_info.voice,
+            cx,
+        ) {
             sections.push(s);
         }
     }
@@ -294,7 +378,12 @@ fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) ->
                             32.,
                             app.presence_of(user),
                             c(Palette::BG_PRIMARY),
-                            |d| d.bg(c(Palette::BG_MSG_HOVER)).group_hover("active-card-head", |s| s.bg(c(Palette::BG_MOD_HOVER))),
+                            |d| {
+                                d.bg(c(Palette::BG_MSG_HOVER))
+                                    .group_hover("active-card-head", |s| {
+                                        s.bg(c(Palette::BG_MOD_HOVER))
+                                    })
+                            },
                             H::deco_source(u),
                         ))
                         .child(
@@ -312,7 +401,12 @@ fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) ->
                                 )
                                 .when_some(sub, |d, sub| {
                                     d.child(
-                                        div().text_size(z(14.)).line_height(z(18.)).text_color(c(Palette::TEXT_MUTED)).text_ellipsis().child(sub),
+                                        div()
+                                            .text_size(z(14.))
+                                            .line_height(z(18.))
+                                            .text_color(c(Palette::TEXT_MUTED))
+                                            .text_ellipsis()
+                                            .child(sub),
                                     )
                                 }),
                         )
@@ -320,7 +414,12 @@ fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) ->
                 ),
         )
         .children(sections.into_iter().enumerate().map(|(i, s)| {
-            div().when(i > 0, |d| d.border_t_1().border_color(c(tok(idx::BORDER_SUBTLE)))).child(s).into_any_element()
+            div()
+                .when(i > 0, |d| {
+                    d.border_t_1().border_color(c(tok(idx::BORDER_SUBTLE)))
+                })
+                .child(s)
+                .into_any_element()
         }))
         .into_any_element()
 }
@@ -329,7 +428,11 @@ fn party_pile<H: FriendsHost>(app: &H, members: &[Id]) -> gpui::Div {
     let (shown, plus) = facepile(members.len());
     let mut pile = div().flex().items_center().flex_none();
     for (i, m) in members.iter().take(shown).enumerate() {
-        pile = pile.child(div().when(i > 0, |d| d.ml(z(-2.))).child(avatar(app.known_user(*m), 24.)));
+        pile = pile.child(
+            div()
+                .when(i > 0, |d| d.ml(z(-2.)))
+                .child(avatar(app.known_user(*m), 24.)),
+        );
     }
     if let Some(n) = plus {
         pile = pile.child(
@@ -355,10 +458,23 @@ fn party_pile<H: FriendsHost>(app: &H, members: &[Id]) -> gpui::Div {
 
 fn platform_icon<H: FriendsHost>(kind: &str, size: f32) -> Option<AnyElement> {
     let (url, _) = H::connection_icon(kind)?;
-    Some(gpui::img(SharedString::from(url)).size(z(size)).flex_none().object_fit(gpui::ObjectFit::Contain).into_any_element())
+    Some(
+        gpui::img(SharedString::from(url))
+            .size(z(size))
+            .flex_none()
+            .object_fit(gpui::ObjectFit::Contain)
+            .into_any_element(),
+    )
 }
 
-fn game_section<H: FriendsHost>(app: &H, g: &CardGame, games: usize, solo: bool, voice: Option<Id>, cx: &mut Context<H>) -> Option<AnyElement> {
+fn game_section<H: FriendsHost>(
+    app: &H,
+    g: &CardGame,
+    games: usize,
+    solo: bool,
+    voice: Option<Id>,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     use phoenix_backend::types::presence::ActivityKind as K;
     let a = activity_of(app, g)?;
     let lead = app.known_user(g.user);
@@ -389,7 +505,13 @@ fn game_section<H: FriendsHost>(app: &H, g: &CardGame, games: usize, solo: bool,
                 .items_center()
                 .gap(z(12.))
                 .child(game_thumb(a.image.clone(), 32.))
-                .child(div().flex_1().min_w_0().child(section_text(a.name.clone(), true)).child(section_text(people, false)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(section_text(a.name.clone(), true))
+                        .child(section_text(people, false)),
+                )
                 .child(party_pile(app, &g.playing))
                 .into_any_element(),
         );
@@ -397,7 +519,11 @@ fn game_section<H: FriendsHost>(app: &H, g: &CardGame, games: usize, solo: bool,
     if !rich && a.image.is_none() {
         return None;
     }
-    let title = a.details.clone().filter(|d| !d.is_empty()).unwrap_or_else(|| a.name.clone());
+    let title = a
+        .details
+        .clone()
+        .filter(|d| !d.is_empty())
+        .unwrap_or_else(|| a.name.clone());
     Some(
         div()
             .p(z(16.))
@@ -417,13 +543,34 @@ fn game_section<H: FriendsHost>(app: &H, g: &CardGame, games: usize, solo: bool,
     )
 }
 
-fn spotify_section<H: FriendsHost>(app: &H, g: &CardGame, a: &phoenix_backend::types::presence::Activity, solo: bool) -> AnyElement {
+fn spotify_section<H: FriendsHost>(
+    app: &H,
+    g: &CardGame,
+    a: &phoenix_backend::types::presence::Activity,
+    solo: bool,
+) -> AnyElement {
     let art = div()
         .relative()
         .size(z(32.))
         .flex_none()
-        .when_some(a.image.clone(), |d, url| d.child(gpui::img(url).size_full().object_fit(gpui::ObjectFit::Cover)))
-        .when(!solo, |d| d.children(platform_icon::<H>("spotify", 16.).map(|i| div().absolute().right(z(-4.)).bottom(z(-4.)).size(z(16.)).rounded_full().child(i))));
+        .when_some(a.image.clone(), |d, url| {
+            d.child(
+                gpui::img(url)
+                    .size_full()
+                    .object_fit(gpui::ObjectFit::Cover),
+            )
+        })
+        .when(!solo, |d| {
+            d.children(platform_icon::<H>("spotify", 16.).map(|i| {
+                div()
+                    .absolute()
+                    .right(z(-4.))
+                    .bottom(z(-4.))
+                    .size(z(16.))
+                    .rounded_full()
+                    .child(i)
+            }))
+        });
     div()
         .p(z(16.))
         .flex()
@@ -435,15 +582,28 @@ fn spotify_section<H: FriendsHost>(app: &H, g: &CardGame, a: &phoenix_backend::t
                 .flex_1()
                 .min_w_0()
                 .when_some(a.details.clone(), |d, t| d.child(section_text(t, true)))
-                .when_some(a.state.clone(), |d, t| d.child(section_text(spotify_artists(&t).into(), false))),
+                .when_some(a.state.clone(), |d, t| {
+                    d.child(section_text(spotify_artists(&t).into(), false))
+                }),
         )
         .child(party_pile(app, &g.playing))
         .into_any_element()
 }
 
-fn embedded_section<H: FriendsHost>(app: &H, g: &CardGame, a: &phoenix_backend::types::presence::Activity, voice: Id, cx: &mut Context<H>) -> AnyElement {
+fn embedded_section<H: FriendsHost>(
+    app: &H,
+    g: &CardGame,
+    a: &phoenix_backend::types::presence::Activity,
+    voice: Id,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let now = H::now();
-    let others: Vec<Id> = g.playing.iter().copied().filter(|u| *u != app.me().id).collect();
+    let others: Vec<Id> = g
+        .playing
+        .iter()
+        .copied()
+        .filter(|u| *u != app.me().id)
+        .collect();
     div()
         .p(z(16.))
         .flex()
@@ -454,7 +614,12 @@ fn embedded_section<H: FriendsHost>(app: &H, g: &CardGame, a: &phoenix_backend::
                 .items_center()
                 .mb(z(8.))
                 .child(div().mr(z(8.)).child(game_thumb(a.image.clone(), 24.)))
-                .child(div().flex_1().min_w_0().child(section_text(a.name.clone(), true)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(section_text(a.name.clone(), true)),
+                )
                 .when_some(a.start, |d, st| {
                     d.child(
                         div()
@@ -487,12 +652,18 @@ fn embedded_section<H: FriendsHost>(app: &H, g: &CardGame, a: &phoenix_backend::
                         .child(party_pile(app, &others))
                         .child(
                             div().mt(z(8.)).child(
-                                H::mana_button(("now-embedded-join", voice.0), phoenix_i18n::t!("profile.voice_join"), true, false).on_click(
-                                    cx.listener(move |a, _, _, cx| {
+                                H::mana_button(
+                                    ("now-embedded-join", voice.0),
+                                    phoenix_i18n::t!("profile.voice_join"),
+                                    true,
+                                    false,
+                                )
+                                .on_click(cx.listener(
+                                    move |a, _, _, cx| {
                                         cx.stop_propagation();
                                         a.select_channel(voice, cx);
-                                    }),
-                                ),
+                                    },
+                                )),
                             ),
                         ),
                 ),
@@ -500,7 +671,11 @@ fn embedded_section<H: FriendsHost>(app: &H, g: &CardGame, a: &phoenix_backend::
         .into_any_element()
 }
 
-fn twitch_section<H: FriendsHost>(app: &H, user: Id, s: &phoenix_backend::types::presence::Activity) -> AnyElement {
+fn twitch_section<H: FriendsHost>(
+    app: &H,
+    user: Id,
+    s: &phoenix_backend::types::presence::Activity,
+) -> AnyElement {
     let u = app.known_user(user);
     div()
         .p(z(16.))
@@ -517,8 +692,14 @@ fn twitch_section<H: FriendsHost>(app: &H, user: Id, s: &phoenix_backend::types:
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(section_text(u.map(|u| u.display_name.clone()).unwrap_or_default(), true))
-                        .child(section_text(s.details.clone().unwrap_or(s.name.clone()), false)),
+                        .child(section_text(
+                            u.map(|u| u.display_name.clone()).unwrap_or_default(),
+                            true,
+                        ))
+                        .child(section_text(
+                            s.details.clone().unwrap_or(s.name.clone()),
+                            false,
+                        )),
                 )
                 .child(
                     div()
@@ -545,7 +726,13 @@ fn twitch_section<H: FriendsHost>(app: &H, user: Id, s: &phoenix_backend::types:
                 .flex()
                 .items_center()
                 .justify_center()
-                .when_some(s.image.clone(), |d, url| d.child(gpui::img(url).size_full().object_fit(gpui::ObjectFit::Cover))),
+                .when_some(s.image.clone(), |d, url| {
+                    d.child(
+                        gpui::img(url)
+                            .size_full()
+                            .object_fit(gpui::ObjectFit::Cover),
+                    )
+                }),
         )
         .into_any_element()
 }
@@ -555,12 +742,23 @@ fn voice_section<H: FriendsHost>(app: &H, voice: Id, cx: &mut Context<H>) -> Any
     let guild = ch.and_then(|c| c.guild).and_then(|g| app.guild(g));
     let guild_id = guild.map(|g| g.id);
     let mut members: Vec<Id> = ch.map(|c| c.voice_users.clone()).unwrap_or_default();
-    members.sort_by_key(|u| !app.nav().relationships.iter().any(|r| r.user == *u && r.kind == RelationshipKind::Friend));
+    members.sort_by_key(|u| {
+        !app.nav()
+            .relationships
+            .iter()
+            .any(|r| r.user == *u && r.kind == RelationshipKind::Friend)
+    });
     let icon_box = match guild.map(|g| &g.icon) {
-        Some(phoenix_model::ImageRef::Url(url)) => gpui::img(url.clone()).size(z(32.)).rounded_full().into_any_element(),
+        Some(phoenix_model::ImageRef::Url(url)) => gpui::img(url.clone())
+            .size(z(32.))
+            .rounded_full()
+            .into_any_element(),
         _ => {
             let acr = guild.map(|g| g.acronym.clone()).unwrap_or_default();
-            let size = [14., 14., 12., 12., 10., 8., 6.].get(acr.chars().count()).copied().unwrap_or(6.);
+            let size = [14., 14., 12., 12., 10., 8., 6.]
+                .get(acr.chars().count())
+                .copied()
+                .unwrap_or(6.);
             div()
                 .size(z(32.))
                 .rounded_full()
@@ -597,7 +795,12 @@ fn voice_section<H: FriendsHost>(app: &H, voice: Id, cx: &mut Context<H>) -> Any
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(gpui::svg().path(phoenix_theme::icons::path("speaker")).size(z(10.)).text_color(c(tok(idx::TEXT_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("speaker"))
+                        .size(z(10.))
+                        .text_color(c(tok(idx::TEXT_DEFAULT))),
+                ),
         );
     let group: SharedString = format!("active-voice-{}", voice.0).into();
     div()
@@ -617,8 +820,14 @@ fn voice_section<H: FriendsHost>(app: &H, voice: Id, cx: &mut Context<H>) -> Any
                     cx.stop_propagation();
                     a.select_channel(voice, cx);
                 }))
-                .child(section_text(guild.map(|g| g.name.clone()).unwrap_or_default(), true).group_hover(group.clone(), |s| s.underline()))
-                .child(section_text(ch.map(|c| c.name.clone()).unwrap_or_default(), false).group_hover(group, |s| s.underline())),
+                .child(
+                    section_text(guild.map(|g| g.name.clone()).unwrap_or_default(), true)
+                        .group_hover(group.clone(), |s| s.underline()),
+                )
+                .child(
+                    section_text(ch.map(|c| c.name.clone()).unwrap_or_default(), false)
+                        .group_hover(group, |s| s.underline()),
+                ),
         )
         .child(party_pile(app, &members))
         .into_any_element()
@@ -630,10 +839,17 @@ fn hover_text_fade(el: gpui::Div, key: u64) -> AnyElement {
     let on = state.is_some_and(|s| s.0);
     let (from, to) = if on { (0., 1.) } else { (1., 0.) };
     let ms = phoenix_base::prefs::motion(HOVER_TEXT_MS);
-    let t = state
-        .filter(|(_, at)| at.elapsed() < ms)
-        .map(|(_, at)| gpui::Transition::ease(ms, gpui::CubicBezier(0.25, 0.1, 0.25, 1.)).start(at).opacity(from, to));
-    el.opacity(to).present_transition(gpui::ElementId::NamedInteger("active-stream-hover-pt".into(), key), t).into_any_element()
+    let t = state.filter(|(_, at)| at.elapsed() < ms).map(|(_, at)| {
+        gpui::Transition::ease(ms, gpui::CubicBezier(0.25, 0.1, 0.25, 1.))
+            .start(at)
+            .opacity(from, to)
+    });
+    el.opacity(to)
+        .present_transition(
+            gpui::ElementId::NamedInteger("active-stream-hover-pt".into(), key),
+            t,
+        )
+        .into_any_element()
 }
 
 fn go_live_section<H: FriendsHost>(app: &H, owner: Id, cx: &mut Context<H>) -> AnyElement {
@@ -647,10 +863,19 @@ fn go_live_section<H: FriendsHost>(app: &H, owner: Id, cx: &mut Context<H>) -> A
     let own = owner == app.me().id;
     let watching = key.as_deref().is_some_and(H::watching_stream);
     let action: SharedString = phoenix_i18n::t!(stream_action(own, watching));
-    let allowed = key.as_deref().is_some_and(|k| app.stream_preview_allowed(k));
+    let allowed = key
+        .as_deref()
+        .is_some_and(|k| app.stream_preview_allowed(k));
     let hover_key = phoenix_ui_kit::hover::key(("active-stream-hover", owner.0));
     let empty = if loading {
-        div().absolute().inset_0().flex().items_center().justify_center().child(phoenix_ui_kit::spinner::spinner()).into_any_element()
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(phoenix_ui_kit::spinner::spinner())
+            .into_any_element()
     } else {
         div()
             .absolute()
@@ -666,7 +891,11 @@ fn go_live_section<H: FriendsHost>(app: &H, owner: Id, cx: &mut Context<H>) -> A
                     .h(gpui::relative(0.6))
                     .flex()
                     .justify_center()
-                    .child(gpui::img(H::stream_empty_preview(phoenix_theme::is_light())).h_full().object_fit(gpui::ObjectFit::Contain)),
+                    .child(
+                        gpui::img(H::stream_empty_preview(phoenix_theme::is_light()))
+                            .h_full()
+                            .object_fit(gpui::ObjectFit::Contain),
+                    ),
             )
             .child(
                 div()
@@ -674,7 +903,11 @@ fn go_live_section<H: FriendsHost>(app: &H, owner: Id, cx: &mut Context<H>) -> A
                     .line_height(z(18.))
                     .text_color(c(tok(idx::TEXT_DEFAULT)))
                     .text_center()
-                    .child(if allowed { phoenix_i18n::t!("friends.now_stream_started") } else { phoenix_i18n::t!("friends.now_no_permission") }),
+                    .child(if allowed {
+                        phoenix_i18n::t!("friends.now_stream_started")
+                    } else {
+                        phoenix_i18n::t!("friends.now_no_permission")
+                    }),
             )
             .into_any_element()
     };
@@ -693,8 +926,14 @@ fn go_live_section<H: FriendsHost>(app: &H, owner: Id, cx: &mut Context<H>) -> A
                     div()
                         .flex_1()
                         .min_w_0()
-                        .child(section_text(u.map(|u| u.display_name.clone()).unwrap_or_default(), true))
-                        .child(section_text(phoenix_i18n::t!("friends.now_sharing_screen"), false)),
+                        .child(section_text(
+                            u.map(|u| u.display_name.clone()).unwrap_or_default(),
+                            true,
+                        ))
+                        .child(section_text(
+                            phoenix_i18n::t!("friends.now_sharing_screen"),
+                            false,
+                        )),
                 )
                 .child(
                     div()
@@ -731,7 +970,10 @@ fn go_live_section<H: FriendsHost>(app: &H, owner: Id, cx: &mut Context<H>) -> A
                     }
                 }))
                 .child(match url {
-                    Some(url) => gpui::img(url).size_full().object_fit(gpui::ObjectFit::Contain).into_any_element(),
+                    Some(url) => gpui::img(url)
+                        .size_full()
+                        .object_fit(gpui::ObjectFit::Contain)
+                        .into_any_element(),
                     None => empty,
                 })
                 .child(

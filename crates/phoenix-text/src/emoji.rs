@@ -9,10 +9,16 @@ pub struct CustomEmoji {
     pub animated: bool,
 }
 
-const CDN_SIZES: [u32; 17] = [16, 20, 22, 24, 28, 32, 40, 44, 48, 56, 60, 64, 80, 96, 100, 128, 160];
+const CDN_SIZES: [u32; 17] = [
+    16, 20, 22, 24, 28, 32, 40, 44, 48, 56, 60, 64, 80, 96, 100, 128, 160,
+];
 
 pub fn cdn_size(want: u32) -> u32 {
-    CDN_SIZES.iter().copied().find(|s| *s >= want).unwrap_or_else(|| want.next_power_of_two().min(4096))
+    CDN_SIZES
+        .iter()
+        .copied()
+        .find(|s| *s >= want)
+        .unwrap_or_else(|| want.next_power_of_two().min(4096))
 }
 
 impl CustomEmoji {
@@ -22,14 +28,24 @@ impl CustomEmoji {
             return format!("local/{d}/{}.{ext}", self.id).into();
         }
         let anim = if self.animated { "&animated=true" } else { "" };
-        format!("https://cdn.discordapp.com/emojis/{}.webp?size={}{anim}", self.id, cdn_size(size)).into()
+        format!(
+            "https://cdn.discordapp.com/emojis/{}.webp?size={}{anim}",
+            self.id,
+            cdn_size(size)
+        )
+        .into()
     }
 
     pub fn static_url(&self, size: u32) -> SharedString {
         if let Some(d) = LOCAL_DIR.get() {
             return format!("local/{d}/{}.png", self.id).into();
         }
-        format!("https://cdn.discordapp.com/emojis/{}.webp?size={}", self.id, cdn_size(size)).into()
+        format!(
+            "https://cdn.discordapp.com/emojis/{}.webp?size={}",
+            self.id,
+            cdn_size(size)
+        )
+        .into()
     }
 
     pub fn unsized_url(&self, play: bool) -> Option<SharedString> {
@@ -57,7 +73,11 @@ pub fn parse_custom(s: &str) -> Option<CustomEmoji> {
     if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || c == '_') {
         return None;
     }
-    Some(CustomEmoji { name: name.to_owned().into(), id: id.parse().ok()?, animated })
+    Some(CustomEmoji {
+        name: name.to_owned().into(),
+        id: id.parse().ok()?,
+        animated,
+    })
 }
 
 pub fn find_custom(text: &str) -> Vec<(std::ops::Range<usize>, CustomEmoji)> {
@@ -90,20 +110,31 @@ fn table() -> &'static Table {
     T.get_or_init(|| {
         let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
         let mut canon = std::collections::HashMap::new();
-        let extra: Vec<&'static str> =
-            (0x1F1E6..=0x1F1FF).chain(0x1F3FB..=0x1F3FF).filter_map(char::from_u32).map(|c| leak(c.to_string())).collect();
+        let extra: Vec<&'static str> = (0x1F1E6..=0x1F1FF)
+            .chain(0x1F3FB..=0x1F3FF)
+            .filter_map(char::from_u32)
+            .map(|c| leak(c.to_string()))
+            .collect();
         for s in crate::emoji_seqs::SEQUENCES.iter().copied().chain(extra) {
             canon.insert(s, s);
             if !s.contains('\u{200D}') && s.contains('\u{FE0F}') {
                 canon.entry(leak(s.replace('\u{FE0F}', ""))).or_insert(s);
             }
         }
-        if let Some(eye) = crate::emoji_seqs::SEQUENCES.iter().copied().find(|s| s.starts_with("\u{1F441}\u{FE0F}\u{200D}")) {
+        if let Some(eye) = crate::emoji_seqs::SEQUENCES
+            .iter()
+            .copied()
+            .find(|s| s.starts_with("\u{1F441}\u{FE0F}\u{200D}"))
+        {
             canon.insert("\u{1F441}\u{200D}\u{1F5E8}", eye);
         }
         let starts = canon.keys().filter_map(|k| k.chars().next()).collect();
         let max_chars = canon.keys().map(|k| k.chars().count()).max().unwrap_or(1);
-        Table { canon, starts, max_chars }
+        Table {
+            canon,
+            starts,
+            max_chars,
+        }
     })
 }
 
@@ -113,22 +144,42 @@ pub fn unicode_emoji_at(text: &str, i: usize) -> Option<usize> {
     if !rest.chars().next().is_some_and(|c| t.starts.contains(&c)) {
         return None;
     }
-    let ends: Vec<usize> = rest.char_indices().skip(1).map(|(j, _)| j).chain([rest.len()]).take(t.max_chars).collect();
-    let end = ends.into_iter().rev().find(|&e| t.canon.contains_key(&rest[..e]))?;
-    let end = if rest[end..].starts_with('\u{FE0F}') { end + 3 } else { end };
+    let ends: Vec<usize> = rest
+        .char_indices()
+        .skip(1)
+        .map(|(j, _)| j)
+        .chain([rest.len()])
+        .take(t.max_chars)
+        .collect();
+    let end = ends
+        .into_iter()
+        .rev()
+        .find(|&e| t.canon.contains_key(&rest[..e]))?;
+    let end = if rest[end..].starts_with('\u{FE0F}') {
+        end + 3
+    } else {
+        end
+    };
     Some(i + end)
 }
 
 fn canonical(e: &str) -> Option<&'static str> {
     let t = table();
-    t.canon.get(e).or_else(|| t.canon.get(e.strip_suffix('\u{FE0F}')?)).copied()
+    t.canon
+        .get(e)
+        .or_else(|| t.canon.get(e.strip_suffix('\u{FE0F}')?))
+        .copied()
 }
 
 pub fn twemoji_code(e: &str) -> Option<String> {
     let e = canonical(e)?;
     let eye = e.starts_with("\u{1F441}\u{FE0F}\u{200D}");
     let keep = e.contains('\u{200D}') && !eye;
-    let parts: Vec<String> = e.chars().filter(|&c| keep || c != '\u{FE0F}').map(|c| format!("{:x}", c as u32)).collect();
+    let parts: Vec<String> = e
+        .chars()
+        .filter(|&c| keep || c != '\u{FE0F}')
+        .map(|c| format!("{:x}", c as u32))
+        .collect();
     Some(parts.join("-"))
 }
 
@@ -142,7 +193,14 @@ mod tests {
 
     #[test]
     fn custom_tokens() {
-        assert_eq!(parse_custom("<:blob:123>"), Some(CustomEmoji { name: "blob".into(), id: 123, animated: false }));
+        assert_eq!(
+            parse_custom("<:blob:123>"),
+            Some(CustomEmoji {
+                name: "blob".into(),
+                id: 123,
+                animated: false
+            })
+        );
         assert!(parse_custom("<a:dance:9>").unwrap().animated);
         assert_eq!(parse_custom("<@123>"), None);
         let found = find_custom("hi <:a:1> and <a:b:2> <#3>");
@@ -152,11 +210,27 @@ mod tests {
 
     #[test]
     fn client_cdn_urls() {
-        let e = CustomEmoji { name: "dance".into(), id: 9, animated: true };
-        assert_eq!(e.url(48).as_ref(), "https://cdn.discordapp.com/emojis/9.webp?size=48&animated=true");
-        assert_eq!(e.static_url(48).as_ref(), "https://cdn.discordapp.com/emojis/9.webp?size=48");
-        let s = CustomEmoji { animated: false, ..e };
-        assert_eq!(s.url(60).as_ref(), "https://cdn.discordapp.com/emojis/9.webp?size=60");
+        let e = CustomEmoji {
+            name: "dance".into(),
+            id: 9,
+            animated: true,
+        };
+        assert_eq!(
+            e.url(48).as_ref(),
+            "https://cdn.discordapp.com/emojis/9.webp?size=48&animated=true"
+        );
+        assert_eq!(
+            e.static_url(48).as_ref(),
+            "https://cdn.discordapp.com/emojis/9.webp?size=48"
+        );
+        let s = CustomEmoji {
+            animated: false,
+            ..e
+        };
+        assert_eq!(
+            s.url(60).as_ref(),
+            "https://cdn.discordapp.com/emojis/9.webp?size=60"
+        );
     }
 
     #[test]
@@ -169,9 +243,19 @@ mod tests {
 
     #[test]
     fn unsized_fallback_keeps_the_format() {
-        let e = CustomEmoji { name: "x".into(), id: 7, animated: true };
-        assert_eq!(e.unsized_url(true).as_deref(), Some("https://cdn.discordapp.com/emojis/7.gif"));
-        assert_eq!(e.unsized_url(false).as_deref(), Some("https://cdn.discordapp.com/emojis/7.png"));
+        let e = CustomEmoji {
+            name: "x".into(),
+            id: 7,
+            animated: true,
+        };
+        assert_eq!(
+            e.unsized_url(true).as_deref(),
+            Some("https://cdn.discordapp.com/emojis/7.gif")
+        );
+        assert_eq!(
+            e.unsized_url(false).as_deref(),
+            Some("https://cdn.discordapp.com/emojis/7.png")
+        );
     }
 
     #[test]
@@ -186,7 +270,10 @@ mod tests {
         assert_eq!(twemoji_code("🏳️‍🌈").as_deref(), Some("1f3f3-fe0f-200d-1f308"));
         assert_eq!(twemoji_code("👁️‍🗨️").as_deref(), Some("1f441-200d-1f5e8"));
         assert_eq!(twemoji_code("👍🏽").as_deref(), Some("1f44d-1f3fd"));
-        assert_eq!(twemoji_code("🏴󠁧󠁢󠁳󠁣󠁴󠁿").as_deref(), Some("1f3f4-e0067-e0062-e0073-e0063-e0074-e007f"));
+        assert_eq!(
+            twemoji_code("🏴󠁧󠁢󠁳󠁣󠁴󠁿").as_deref(),
+            Some("1f3f4-e0067-e0062-e0073-e0063-e0074-e007f")
+        );
         for t in ["→", "★", "∞", "✓", "■", "♡", "1"] {
             assert_eq!(twemoji_code(t), None, "{t}");
         }

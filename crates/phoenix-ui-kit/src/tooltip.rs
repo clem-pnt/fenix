@@ -1,5 +1,8 @@
+use gpui::{
+    AnyView, App, AppContext, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled,
+    Window, div, prelude::FluentBuilder, px,
+};
 use phoenix_theme::z;
-use gpui::{AnyView, App, AppContext, FontWeight, IntoElement, ParentElement, Render, SharedString, Styled, Window, div, prelude::FluentBuilder, px};
 
 use phoenix_theme::{c, generated::idx, tok};
 
@@ -8,7 +11,9 @@ struct Tip(SharedString);
 impl Render for Tip {
     fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
         let arrow = |color| {
-            (0..5).fold(div().flex().flex_col().items_center(), |d, i| d.child(div().w(px(1. + 2. * i as f32)).h(z(1.)).bg(color)))
+            (0..5).fold(div().flex().flex_col().items_center(), |d, i| {
+                d.child(div().w(px(1. + 2. * i as f32)).h(z(1.)).bg(color))
+            })
         };
         let pointer = arrow(c(tok(idx::BORDER_SUBTLE)));
         let fill = div()
@@ -60,8 +65,9 @@ pub fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> A
 use std::time::{Duration, Instant};
 
 use gpui::{
-    Anchor, AnchoredPositionMode, AnyElement, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, HitboxBehavior, HitboxId, InspectorElementId,
-    LayoutId, MouseMoveEvent, Pixels, Style, anchored, canvas, point,
+    Anchor, AnchoredPositionMode, AnyElement, AvailableSpace, Bounds, Element, ElementId,
+    GlobalElementId, HitboxBehavior, HitboxId, InspectorElementId, LayoutId, MouseMoveEvent,
+    Pixels, Style, anchored, canvas, point,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -84,7 +90,12 @@ fn caret(down: bool) -> gpui::Div {
     let mut col = div().flex().flex_col().items_center();
     for i in 0..5 {
         let i = if down { 4 - i } else { i };
-        col = col.child(div().w(px(1. + 2. * i as f32)).h(z(1.)).bg(c(tok(idx::BACKGROUND_SURFACE_HIGH))));
+        col = col.child(
+            div()
+                .w(px(1. + 2. * i as f32))
+                .h(z(1.))
+                .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH))),
+        );
     }
     col
 }
@@ -132,7 +143,9 @@ fn badge_card(b: BadgeTip) -> gpui::Div {
             div().relative().w_full().h(z(64.)).mt(z(16.)).child(
                 gpui::img(b.icon)
                     .absolute()
-                    .when(b.animated, |d| d.top(z(-12.8)).left(z(-35.2)).w(z(246.4)).h(z(89.6)))
+                    .when(b.animated, |d| {
+                        d.top(z(-12.8)).left(z(-35.2)).w(z(246.4)).h(z(89.6))
+                    })
                     .when(!b.animated, |d| d.top_0().left_0().size_full())
                     .object_fit(gpui::ObjectFit::Contain),
             ),
@@ -150,7 +163,9 @@ fn badge_card(b: BadgeTip) -> gpui::Div {
                     div()
                         .w_full()
                         .text_center()
-                        .font_family(phoenix_text::fonts::display_family(phoenix_text::fonts::NITRO))
+                        .font_family(phoenix_text::fonts::display_family(
+                            phoenix_text::fonts::NITRO,
+                        ))
                         .text_size(z(16.))
                         .line_height(z(16.))
                         .font_weight(FontWeight::BLACK)
@@ -198,15 +213,39 @@ fn asset_card(token: SharedString, title: SharedString, body: SharedString) -> g
         .gap(z(8.))
         .px(z(12.))
         .py(z(8.))
-        .child(div().w(z(48.)).flex_none().flex().items_center().justify_center().child(phoenix_media::emoji::emoji_element(&token, f32::from(z(48.)))))
+        .child(
+            div()
+                .w(z(48.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(phoenix_media::emoji::emoji_element(
+                    &token,
+                    f32::from(z(48.)),
+                )),
+        )
         .child(
             div()
                 .flex()
                 .flex_col()
                 .flex_1()
                 .min_w_0()
-                .child(div().truncate().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(title))
-                .when(!body.is_empty(), |d| d.child(div().font_weight(FontWeight::NORMAL).text_color(c(tok(idx::TEXT_SUBTLE))).child(body))),
+                .child(
+                    div()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(c(tok(idx::TEXT_DEFAULT)))
+                        .child(title),
+                )
+                .when(!body.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(c(tok(idx::TEXT_SUBTLE)))
+                            .child(body),
+                    )
+                }),
         )
 }
 
@@ -229,10 +268,24 @@ fn card(body: Body) -> gpui::Div {
                         .items_center()
                         .gap(z(4.))
                         .font_weight(FontWeight::SEMIBOLD)
-                        .child(gpui::svg().path(icon).size(z(16.)).mr(z(2.)).flex_none().text_color(c(tok(idx::TEXT_DEFAULT))))
+                        .child(
+                            gpui::svg()
+                                .path(icon)
+                                .size(z(16.))
+                                .mr(z(2.))
+                                .flex_none()
+                                .text_color(c(tok(idx::TEXT_DEFAULT))),
+                        )
                         .child(div().truncate().child(text)),
                 )
-                .when(!note.is_empty(), |d| d.child(div().font_weight(FontWeight::NORMAL).text_color(c(tok(idx::TEXT_MUTED))).child(note))),
+                .when(!note.is_empty(), |d| {
+                    d.child(
+                        div()
+                            .font_weight(FontWeight::NORMAL)
+                            .text_color(c(tok(idx::TEXT_MUTED)))
+                            .child(note),
+                    )
+                }),
         ),
         Body::Rich(title, note) => (
             272.,
@@ -242,7 +295,12 @@ fn card(body: Body) -> gpui::Div {
                 .items_center()
                 .text_center()
                 .child(title)
-                .child(div().font_weight(FontWeight::NORMAL).text_color(c(tok(idx::TEXT_MUTED))).child(note)),
+                .child(
+                    div()
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(c(tok(idx::TEXT_MUTED)))
+                        .child(note),
+                ),
         ),
     };
     div()
@@ -286,9 +344,25 @@ fn layer(text: Body, b: Bounds<Pixels>, side: Side, view_h: f32) -> gpui::AnyEle
     };
     let frame = div().w(px(span)).flex().flex_col().items_center();
     let (frame, corner, y) = if below {
-        (crate::hover::tip_zoom("tip-zoom", (0.5, 0.), frame.child(caret(false)).child(card(text))), Anchor::TopLeft, bottom + gap - caret_h)
+        (
+            crate::hover::tip_zoom(
+                "tip-zoom",
+                (0.5, 0.),
+                frame.child(caret(false)).child(card(text)),
+            ),
+            Anchor::TopLeft,
+            bottom + gap - caret_h,
+        )
     } else {
-        (crate::hover::tip_zoom("tip-zoom", (0.5, 1.), frame.child(card(text)).child(caret(true))), Anchor::BottomLeft, top - gap + caret_h)
+        (
+            crate::hover::tip_zoom(
+                "tip-zoom",
+                (0.5, 1.),
+                frame.child(card(text)).child(caret(true)),
+            ),
+            Anchor::BottomLeft,
+            top - gap + caret_h,
+        )
     };
     anchored()
         .position_mode(AnchoredPositionMode::Window)
@@ -328,7 +402,13 @@ impl Element for HoverLayer {
         None
     }
 
-    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, ()) {
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
         (window.request_layout(Style::default(), [], cx), ())
     }
 
@@ -344,15 +424,25 @@ impl Element for HoverLayer {
         let ready = self.delay.is_zero()
             || window.with_element_state(id.unwrap(), |since: Option<Option<Instant>>, _| {
                 let since = since.flatten();
-                (since.is_some_and(|since| since.elapsed() >= self.delay), since)
+                (
+                    since.is_some_and(|since| since.elapsed() >= self.delay),
+                    since,
+                )
             });
         if !ready {
             return None;
         }
 
         let view_h = f32::from(window.viewport_size().height);
-        let mut element = phoenix_theme::profile_theme::scoped(None, || layer(self.body.take().unwrap(), self.bounds, self.side, view_h));
-        element.prepaint_as_root(point(px(0.), px(0.)), AvailableSpace::min_size(), window, cx);
+        let mut element = phoenix_theme::profile_theme::scoped(None, || {
+            layer(self.body.take().unwrap(), self.bounds, self.side, view_h)
+        });
+        element.prepaint_as_root(
+            point(px(0.), px(0.)),
+            AvailableSpace::min_size(),
+            window,
+            cx,
+        );
         Some(element)
     }
 
@@ -372,7 +462,10 @@ impl Element for HoverLayer {
                 if hovered && element.is_none() {
                     window.request_animation_frame();
                 }
-                ((), hovered.then(|| since.flatten().unwrap_or_else(Instant::now)))
+                (
+                    (),
+                    hovered.then(|| since.flatten().unwrap_or_else(Instant::now)),
+                )
             });
         }
         if hovered && let Some(element) = element {
@@ -385,8 +478,17 @@ fn probe(key: u64, body: Body, side: Side, delay: Duration) -> AnyElement {
     canvas(
         move |bounds, window, cx| {
             let hitbox = window.insert_hitbox(bounds, HitboxBehavior::Normal);
-            if bounds.intersect(&hitbox.content_mask.bounds).contains(&window.mouse_position()) {
-                let geometry = [bounds.origin.x, bounds.origin.y, bounds.size.width, bounds.size.height].map(|value| f32::from(value).to_bits());
+            if bounds
+                .intersect(&hitbox.content_mask.bounds)
+                .contains(&window.mouse_position())
+            {
+                let geometry = [
+                    bounds.origin.x,
+                    bounds.origin.y,
+                    bounds.size.width,
+                    bounds.size.height,
+                ]
+                .map(|value| f32::from(value).to_bits());
                 let mut overlay = HoverLayer {
                     key: crate::hover::key((key, geometry)),
                     hitbox: hitbox.id,
@@ -426,7 +528,12 @@ pub trait Tipped: ParentElement + Styled + Sized {
         self.tip_body(Body::Plain(text.into()), side)
     }
 
-    fn tip_rich(self, title: impl Into<SharedString>, note: impl Into<SharedString>, side: Side) -> Self {
+    fn tip_rich(
+        self,
+        title: impl Into<SharedString>,
+        note: impl Into<SharedString>,
+        side: Side,
+    ) -> Self {
         self.tip_body(Body::Rich(title.into(), note.into()), side)
     }
 
@@ -443,7 +550,12 @@ pub trait Tipped: ParentElement + Styled + Sized {
             Body::Plain(t) => t.to_string(),
             Body::Icon(i, t, n) => format!("{i}\n{t}\n{n}"),
             Body::Rich(t, n) => format!("{t}\n{n}"),
-            Body::Badge(b) => format!("{}\n{}\n{}", b.icon, b.title, b.body.as_deref().unwrap_or_default()),
+            Body::Badge(b) => format!(
+                "{}\n{}\n{}",
+                b.icon,
+                b.title,
+                b.body.as_deref().unwrap_or_default()
+            ),
             Body::Asset(a, t, n) => format!("{a}\n{t}\n{n}"),
         };
         let key = crate::hover::key(("tip", id, side == Side::Top));

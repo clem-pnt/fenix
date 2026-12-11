@@ -22,9 +22,17 @@ pub fn folders_json(folders: &[FolderSync]) -> Value {
 }
 
 pub fn parse_event(v: &serde_json::Value) -> Option<GuildEvent> {
-    let sid = |k: &str| v.get(k).and_then(|x| x.as_str()).and_then(|x| x.parse::<u64>().ok()).map(Id);
+    let sid = |k: &str| {
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .and_then(|x| x.parse::<u64>().ok())
+            .map(Id)
+    };
     let time = |k: &str| {
-        v.get(k).and_then(|x| x.as_str()).and_then(|x| chrono::DateTime::parse_from_rfc3339(x).ok()).map(|d| d.timestamp())
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .and_then(|x| chrono::DateTime::parse_from_rfc3339(x).ok())
+            .map(|d| d.timestamp())
     };
     let s = |k: &str| v.get(k).and_then(|x| x.as_str()).map(str::to_owned);
     Some(GuildEvent {
@@ -35,7 +43,11 @@ pub fn parse_event(v: &serde_json::Value) -> Option<GuildEvent> {
         end: time("scheduled_end_time"),
         status: v.get("status").and_then(|x| x.as_u64()).unwrap_or(1) as u8,
         channel: sid("channel_id"),
-        location: v.get("entity_metadata").and_then(|m| m.get("location")).and_then(|x| x.as_str()).map(str::to_owned),
+        location: v
+            .get("entity_metadata")
+            .and_then(|m| m.get("location"))
+            .and_then(|x| x.as_str())
+            .map(str::to_owned),
         user_count: v.get("user_count").and_then(|x| x.as_u64()).unwrap_or(0) as u32,
         creator: sid("creator_id"),
         image: s("image"),
@@ -61,9 +73,21 @@ mod event_tests {
 }
 
 pub fn parse_onboarding(v: &serde_json::Value) -> Vec<OnboardingPrompt> {
-    let sid = |v: &serde_json::Value, k: &str| v.get(k).and_then(|x| x.as_str()).and_then(|x| x.parse::<u64>().ok()).map(Id);
-    let s = |v: &serde_json::Value, k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_owned();
-    let Some(prompts) = v.get("prompts").and_then(|p| p.as_array()) else { return Vec::new() };
+    let sid = |v: &serde_json::Value, k: &str| {
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .and_then(|x| x.parse::<u64>().ok())
+            .map(Id)
+    };
+    let s = |v: &serde_json::Value, k: &str| {
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let Some(prompts) = v.get("prompts").and_then(|p| p.as_array()) else {
+        return Vec::new();
+    };
     prompts
         .iter()
         .filter_map(|p| {
@@ -79,8 +103,14 @@ pub fn parse_onboarding(v: &serde_json::Value) -> Vec<OnboardingPrompt> {
                                 title: s(o, "title"),
                                 description: s(o, "description"),
                                 emoji_id: emoji.and_then(|e| sid(e, "id")),
-                                emoji_name: emoji.and_then(|e| e.get("name")).and_then(|x| x.as_str()).map(str::to_owned),
-                                animated: emoji.and_then(|e| e.get("animated")).and_then(|x| x.as_bool()).unwrap_or(false),
+                                emoji_name: emoji
+                                    .and_then(|e| e.get("name"))
+                                    .and_then(|x| x.as_str())
+                                    .map(str::to_owned),
+                                animated: emoji
+                                    .and_then(|e| e.get("animated"))
+                                    .and_then(|x| x.as_bool())
+                                    .unwrap_or(false),
                                 unseen: !seen(v, "onboarding_responses_seen", o),
                             })
                         })
@@ -90,7 +120,10 @@ pub fn parse_onboarding(v: &serde_json::Value) -> Vec<OnboardingPrompt> {
             Some(OnboardingPrompt {
                 id: sid(p, "id")?,
                 title: s(p, "title"),
-                single_select: p.get("single_select").and_then(|x| x.as_bool()).unwrap_or(false),
+                single_select: p
+                    .get("single_select")
+                    .and_then(|x| x.as_bool())
+                    .unwrap_or(false),
                 is_new: !seen(v, "onboarding_prompts_seen", p),
                 options,
             })
@@ -99,11 +132,19 @@ pub fn parse_onboarding(v: &serde_json::Value) -> Vec<OnboardingPrompt> {
 }
 
 fn seen(v: &serde_json::Value, map: &str, item: &serde_json::Value) -> bool {
-    let Some(id) = item.get("id").and_then(|x| x.as_str()) else { return false };
-    v.get(map).and_then(|m| m.get(id)).is_some_and(|x| !x.is_null())
+    let Some(id) = item.get("id").and_then(|x| x.as_str()) else {
+        return false;
+    };
+    v.get(map)
+        .and_then(|m| m.get(id))
+        .is_some_and(|x| !x.is_null())
 }
 
-pub fn shows_new_badge(prompt: &OnboardingPrompt, option: &OnboardingOption, selected: bool) -> bool {
+pub fn shows_new_badge(
+    prompt: &OnboardingPrompt,
+    option: &OnboardingOption,
+    selected: bool,
+) -> bool {
     !prompt.is_new && !selected && option.unseen
 }
 

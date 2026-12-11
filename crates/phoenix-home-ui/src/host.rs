@@ -1,9 +1,12 @@
 use gpui::{AnyElement, App, Context, Pixels, Point, SharedString, Window};
-use phoenix_backend::{backend::BackendError, types::home::{NavReply, NavRequest}};
 use phoenix_backend::types::presence::Activity;
+use phoenix_backend::{
+    backend::BackendError,
+    types::home::{NavReply, NavRequest},
+};
+use phoenix_host::AppHost;
 use phoenix_model::{ChannelKind, Id, User};
 use phoenix_ui_kit::icon::Icon;
-use phoenix_host::AppHost;
 
 use crate::{nitro::model::Cta, state::Overlay};
 
@@ -60,14 +63,34 @@ pub trait FriendsHost: AppHost + phoenix_host::SharedHost + crate::slices::UiSli
     fn now() -> i64;
     fn since_short(start_ms: i64, now_s: i64) -> String;
     fn elapsed(start_ms: i64, now_s: i64) -> String;
-    fn mana_button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, primary: bool, md: bool) -> gpui::Stateful<gpui::Div>;
+    fn mana_button(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<SharedString>,
+        primary: bool,
+        md: bool,
+    ) -> gpui::Stateful<gpui::Div>;
 }
 
 pub trait DiscoveryHost: AppHost + phoenix_host::SharedHost {
-    fn select_guild_from_discovery(&mut self, guild: Option<phoenix_model::Id>, cx: &mut Context<Self>);
-    fn open_discovery_popout(&mut self, guild: phoenix_model::Id, click: gpui::Point<gpui::Pixels>, window: &mut gpui::Window, cx: &mut Context<Self>);
+    fn select_guild_from_discovery(
+        &mut self,
+        guild: Option<phoenix_model::Id>,
+        cx: &mut Context<Self>,
+    );
+    fn open_discovery_popout(
+        &mut self,
+        guild: phoenix_model::Id,
+        click: gpui::Point<gpui::Pixels>,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    );
     fn mark_lurking(guild: phoenix_model::Id);
     fn app_profile_current() -> Option<u64>;
     fn open_app_profile(id: u64);
-    fn app_profile_page(&self, id: u64, window: &mut gpui::Window, cx: &mut Context<Self>) -> AnyElement;
+    fn app_profile_page(
+        &self,
+        id: u64,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement;
 }

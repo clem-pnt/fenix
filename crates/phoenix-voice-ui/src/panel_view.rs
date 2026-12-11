@@ -1,4 +1,7 @@
-use gpui::{AnyElement, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px, svg};
+use gpui::{
+    AnyElement, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*, px, svg,
+};
 use phoenix_backend::types::voice::{PING_HISTORY, Quality, VoiceUi};
 use phoenix_i18n::t;
 use phoenix_theme::{Palette, c, generated::idx, tok, z};
@@ -27,15 +30,30 @@ pub fn large_ping(q: Quality, bg: Hsla) -> impl IntoElement {
         .flex()
         .items_center()
         .justify_center()
-        .child(svg().path(phoenix_theme::icons::path(name)).size(z(18.)).flex_none().text_color(tk(fg)))
+        .child(
+            svg()
+                .path(phoenix_theme::icons::path(name))
+                .size(z(18.))
+                .flex_none()
+                .text_color(tk(fg)),
+        )
 }
 
 pub fn speaking_ring(avatar: AnyElement, size: f32, speaking: bool) -> AnyElement {
     speaking_ring_alpha(avatar, size, if speaking { 1. } else { 0. }, false)
 }
 
-pub fn speaking_ring_alpha(avatar: AnyElement, size: f32, alpha: f32, soundboard: bool) -> AnyElement {
-    let color = tk(if soundboard { idx::BRAND_500 } else { idx::STATUS_SPEAKING });
+pub fn speaking_ring_alpha(
+    avatar: AnyElement,
+    size: f32,
+    alpha: f32,
+    soundboard: bool,
+) -> AnyElement {
+    let color = tk(if soundboard {
+        idx::BRAND_500
+    } else {
+        idx::STATUS_SPEAKING
+    });
     div()
         .size(px(size))
         .flex_none()
@@ -50,21 +68,37 @@ pub fn speaking_ring_alpha(avatar: AnyElement, size: f32, alpha: f32, soundboard
                     .opacity(alpha)
                     .border(z(2.))
                     .border_color(color)
-                    .child(div().size_full().rounded_full().border(z(1.)).border_color(tk(idx::BACKGROUND_BASE_LOWER))),
+                    .child(
+                        div()
+                            .size_full()
+                            .rounded_full()
+                            .border(z(1.))
+                            .border_color(tk(idx::BACKGROUND_BASE_LOWER)),
+                    ),
             )
         })
         .into_any_element()
 }
 
 pub fn self_speaking_overlay(inset: f32, soundboard: bool) -> AnyElement {
-    let color = tk(if soundboard { idx::BRAND_500 } else { idx::STATUS_SPEAKING });
+    let color = tk(if soundboard {
+        idx::BRAND_500
+    } else {
+        idx::STATUS_SPEAKING
+    });
     div()
         .absolute()
         .inset_0()
         .rounded_full()
         .border(z(inset))
         .border_color(color)
-        .child(div().size_full().rounded_full().border(z(1.)).border_color(tk(idx::BACKGROUND_BASE_LOWER)))
+        .child(
+            div()
+                .size_full()
+                .rounded_full()
+                .border(z(1.))
+                .border_color(tk(idx::BACKGROUND_BASE_LOWER)),
+        )
         .into_any_element()
 }
 
@@ -81,7 +115,9 @@ pub fn server_tag(tag: &(SharedString, Option<SharedString>), size: f32) -> AnyE
         .flex()
         .items_center()
         .gap(z(2.))
-        .when_some(tag.1.clone(), |d, url| d.child(gpui::img(url).size(z(size)).flex_none()))
+        .when_some(tag.1.clone(), |d, url| {
+            d.child(gpui::img(url).size(z(size)).flex_none())
+        })
         .child(
             div()
                 .flex_none()
@@ -127,12 +163,28 @@ pub fn stat(label: SharedString, value: String) -> impl IntoElement {
         .gap(z(8.))
         .text_size(z(14.))
         .line_height(z(20.))
-        .child(div().flex_none().text_color(c(Palette::TEXT_MUTED)).child(label))
-        .child(div().min_w_0().text_ellipsis().font_weight(FontWeight::SEMIBOLD).text_color(c(Palette::TEXT_NORMAL)).child(value))
+        .child(
+            div()
+                .flex_none()
+                .text_color(c(Palette::TEXT_MUTED))
+                .child(label),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .text_ellipsis()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(c(Palette::TEXT_NORMAL))
+                .child(value),
+        )
 }
 
 pub fn privacy_body(v: &VoiceUi, mono: &'static str) -> AnyElement {
-    let groups: Vec<String> = v.privacy_code.as_deref().map(|c| c.split(' ').map(str::to_string).collect()).unwrap_or_default();
+    let groups: Vec<String> = v
+        .privacy_code
+        .as_deref()
+        .map(|c| c.split(' ').map(str::to_string).collect())
+        .unwrap_or_default();
     div()
         .flex()
         .flex_col()
@@ -142,39 +194,69 @@ pub fn privacy_body(v: &VoiceUi, mono: &'static str) -> AnyElement {
                 .flex()
                 .items_center()
                 .gap(z(8.))
-                .child(asset_icon(SHIELD, 20., c(if v.e2ee { Palette::GREEN } else { Palette::TEXT_MUTED })))
+                .child(asset_icon(
+                    SHIELD,
+                    20.,
+                    c(if v.e2ee {
+                        Palette::GREEN
+                    } else {
+                        Palette::TEXT_MUTED
+                    }),
+                ))
                 .child(
                     div()
                         .text_size(z(16.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(c(Palette::TEXT_HEADER))
-                        .child(if v.e2ee { t!("voice.e2ee") } else { t!("voice.not_e2ee") }),
+                        .child(if v.e2ee {
+                            t!("voice.e2ee")
+                        } else {
+                            t!("voice.not_e2ee")
+                        }),
                 ),
         )
-        .child(div().text_size(z(14.)).line_height(z(18.)).text_color(c(Palette::TEXT_MUTED)).child(if v.e2ee {
-            t!("voice.e2ee_note")
-        } else {
-            t!("voice.transport_only")
-        }))
+        .child(
+            div()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(c(Palette::TEXT_MUTED))
+                .child(if v.e2ee {
+                    t!("voice.e2ee_note")
+                } else {
+                    t!("voice.transport_only")
+                }),
+        )
         .when(!groups.is_empty(), |d| {
-            d.child(div().text_size(z(12.)).font_weight(FontWeight::BOLD).text_color(c(Palette::TEXT_MUTED)).child(t!("voice.privacy_code")))
-                .child(div().flex().flex_wrap().gap(z(8.)).children(groups.into_iter().map(|g| {
-                    div()
-                        .px(z(8.))
-                        .py(z(4.))
-                        .rounded(z(4.))
-                        .bg(c(Palette::BG_TERTIARY))
-                        .font_family(mono)
-                        .text_size(z(16.))
-                        .text_color(c(Palette::TEXT_NORMAL))
-                        .child(g)
-                })))
-                .child(
-                    div()
-                        .text_size(z(12.))
-                        .text_color(c(Palette::TEXT_MUTED))
-                        .child(t!("voice.code_changes")),
-                )
+            d.child(
+                div()
+                    .text_size(z(12.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(c(Palette::TEXT_MUTED))
+                    .child(t!("voice.privacy_code")),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(z(8.))
+                    .children(groups.into_iter().map(|g| {
+                        div()
+                            .px(z(8.))
+                            .py(z(4.))
+                            .rounded(z(4.))
+                            .bg(c(Palette::BG_TERTIARY))
+                            .font_family(mono)
+                            .text_size(z(16.))
+                            .text_color(c(Palette::TEXT_NORMAL))
+                            .child(g)
+                    })),
+            )
+            .child(
+                div()
+                    .text_size(z(12.))
+                    .text_color(c(Palette::TEXT_MUTED))
+                    .child(t!("voice.code_changes")),
+            )
         })
         .into_any_element()
 }
@@ -186,11 +268,26 @@ pub fn connection_body(v: &VoiceUi) -> AnyElement {
         .flex_col()
         .gap(z(8.))
         .child(ping_graph(&history))
-        .child(stat(t!("voice.avg_ping"), dash(v.average_ping().map(|p| format!("{p} ms")))))
-        .child(stat(t!("voice.last_ping"), dash(v.ping_ms.map(|p| format!("{p} ms")))))
-        .child(stat(t!("voice.out_loss"), dash(v.stats.outbound_loss_pct.map(|l| format!("{l:.1}%")))))
-        .child(stat(t!("voice.in_loss"), format!("{:.1}%", v.inbound_loss_pct())))
-        .child(stat(t!("voice.packets"), format!("{} / {}", v.stats.packets_sent, v.stats.packets_received)))
+        .child(stat(
+            t!("voice.avg_ping"),
+            dash(v.average_ping().map(|p| format!("{p} ms"))),
+        ))
+        .child(stat(
+            t!("voice.last_ping"),
+            dash(v.ping_ms.map(|p| format!("{p} ms"))),
+        ))
+        .child(stat(
+            t!("voice.out_loss"),
+            dash(v.stats.outbound_loss_pct.map(|l| format!("{l:.1}%"))),
+        ))
+        .child(stat(
+            t!("voice.in_loss"),
+            format!("{:.1}%", v.inbound_loss_pct()),
+        ))
+        .child(stat(
+            t!("voice.packets"),
+            format!("{} / {}", v.stats.packets_sent, v.stats.packets_received),
+        ))
         .child(div().h(z(1.)).my(z(4.)).bg(c(Palette::DIVIDER)))
         .child(stat(t!("voice.server"), dash(v.endpoint.clone())))
         .child(stat(t!("voice.encryption"), dash(v.mode.clone())))

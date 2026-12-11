@@ -691,7 +691,9 @@ fn camera_button<H: VoicePanelHost>(app: &H, cx: &mut Context<H>) -> impl IntoEl
         .border_1()
         .border_color(c(Palette::BORDER_MUTED))
         .bg(bg)
-        .node(if on { "button-on" } else { "button" }, || "voice-camera".into())
+        .node(if on { "button-on" } else { "button" }, || {
+            "voice-camera".into()
+        })
         .hover(move |s| s.bg(hover))
         .cursor_pointer()
         .flex()
@@ -757,7 +759,9 @@ fn screen_button<H: VoicePanelHost>(app: &H, cx: &mut Context<H>) -> impl IntoEl
         .border_1()
         .border_color(c(Palette::BORDER_MUTED))
         .bg(bg)
-        .node(if on { "button-on" } else { "button" }, || "voice-screen".into())
+        .node(if on { "button-on" } else { "button" }, || {
+            "voice-screen".into()
+        })
         .hover(move |s| s.bg(hover))
         .cursor_pointer()
         .flex()
@@ -1356,8 +1360,13 @@ pub fn user_menu_items<H: VoicePanelHost>(
         }
         if tile {
             let entity = cx.entity();
-            let focused = matches!(crate::call::focus(), crate::call::Focus::Tile(u, false) if u == user);
-            let label = if focused { t!("voice.unfocus_participant") } else { t!("voice.focus_participant") };
+            let focused =
+                matches!(crate::call::focus(), crate::call::Focus::Tile(u, false) if u == user);
+            let label = if focused {
+                t!("voice.unfocus_participant")
+            } else {
+                t!("voice.focus_participant")
+            };
             items.push(MenuItem::action(label, None, move |_, _, cx| {
                 entity.update(cx, |app, cx| {
                     if focused {

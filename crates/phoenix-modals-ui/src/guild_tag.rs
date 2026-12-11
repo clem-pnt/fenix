@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div,
+    img, prelude::*,
+};
 
 use phoenix_model::Id;
 use phoenix_theme::{c, generated::idx, tok, z};
@@ -27,12 +30,35 @@ pub struct ChipStyle {
     pub color: usize,
 }
 
-pub const MENU_CHIP: ChipStyle = ChipStyle { text: 12., line: 16., badge: 14., color: idx::TEXT_DEFAULT };
-pub const ROW_CHIP: ChipStyle = ChipStyle { text: 14., line: 18., badge: 16., color: idx::INTERACTIVE_TEXT_DEFAULT };
-pub const PREVIEW_CHIP: ChipStyle = ChipStyle { text: 12., line: 16., badge: 12., color: idx::TEXT_DEFAULT };
+pub const MENU_CHIP: ChipStyle = ChipStyle {
+    text: 12.,
+    line: 16.,
+    badge: 14.,
+    color: idx::TEXT_DEFAULT,
+};
+pub const ROW_CHIP: ChipStyle = ChipStyle {
+    text: 14.,
+    line: 18.,
+    badge: 16.,
+    color: idx::INTERACTIVE_TEXT_DEFAULT,
+};
+pub const PREVIEW_CHIP: ChipStyle = ChipStyle {
+    text: 12.,
+    line: 16.,
+    badge: 12.,
+    color: idx::TEXT_DEFAULT,
+};
 
 pub fn chip(guild: Id, tag: &str, badge: Option<&str>, s: &ChipStyle) -> gpui::Div {
-    chip_with(tag, badge.map(|b| img(badge_url(guild, b, 32)).size(z(s.badge)).into_any_element()), s)
+    chip_with(
+        tag,
+        badge.map(|b| {
+            img(badge_url(guild, b, 32))
+                .size(z(s.badge))
+                .into_any_element()
+        }),
+        s,
+    )
 }
 
 pub fn chip_with(tag: &str, badge: Option<AnyElement>, s: &ChipStyle) -> gpui::Div {
@@ -47,27 +73,64 @@ pub fn chip_with(tag: &str, badge: Option<AnyElement>, s: &ChipStyle) -> gpui::D
         .line_height(z(s.line.max(16.)))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(tok(s.color)))
-        .when_some(badge, |d, b| d.child(div().mr(z(2.)).flex_none().flex().items_center().child(b)))
-        .child(div().max_w(z(70.)).overflow_hidden().whitespace_nowrap().child(SharedString::from(tag.to_owned())))
+        .when_some(badge, |d, b| {
+            d.child(div().mr(z(2.)).flex_none().flex().items_center().child(b))
+        })
+        .child(
+            div()
+                .max_w(z(70.))
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(SharedString::from(tag.to_owned())),
+        )
 }
 
 fn color(i: usize) -> Hsla {
     c(tok(i))
 }
 
-fn preview_message(avatar: Option<&std::path::PathBuf>, name: &'static str, name_color: usize, message: SharedString, deco: Option<AnyElement>, focused: bool) -> gpui::Div {
+fn preview_message(
+    avatar: Option<&std::path::PathBuf>,
+    name: &'static str,
+    name_color: usize,
+    message: SharedString,
+    deco: Option<AnyElement>,
+    focused: bool,
+) -> gpui::Div {
     let face = match avatar {
-        Some(p) => img(p.clone()).size(z(40.)).rounded_full().into_any_element(),
-        None => div().size(z(40.)).rounded_full().bg(color(idx::BACKGROUND_MOD_STRONG)).into_any_element(),
+        Some(p) => img(p.clone())
+            .size(z(40.))
+            .rounded_full()
+            .into_any_element(),
+        None => div()
+            .size(z(40.))
+            .rounded_full()
+            .bg(color(idx::BACKGROUND_MOD_STRONG))
+            .into_any_element(),
     };
     message_row(face, name.into(), name_color, message, deco, focused)
 }
 
-pub fn message_row(face: AnyElement, name: SharedString, name_color: usize, message: SharedString, deco: Option<AnyElement>, focused: bool) -> gpui::Div {
+pub fn message_row(
+    face: AnyElement,
+    name: SharedString,
+    name_color: usize,
+    message: SharedString,
+    deco: Option<AnyElement>,
+    focused: bool,
+) -> gpui::Div {
     div()
         .flex()
         .when(!focused, |d| d.opacity(0.2))
-        .child(div().size(z(40.)).mr(z(12.)).flex_none().rounded_full().overflow_hidden().child(face))
+        .child(
+            div()
+                .size(z(40.))
+                .mr(z(12.))
+                .flex_none()
+                .rounded_full()
+                .overflow_hidden()
+                .child(face),
+        )
         .child(
             div()
                 .flex()
@@ -77,10 +140,24 @@ pub fn message_row(face: AnyElement, name: SharedString, name_color: usize, mess
                 .child(
                     div()
                         .flex()
-                        .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(color(name_color)).child(name))
+                        .child(
+                            div()
+                                .text_size(z(16.))
+                                .line_height(z(20.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(color(name_color))
+                                .child(name),
+                        )
                         .children(deco.map(|d| div().ml(z(4.)).flex().items_center().child(d))),
                 )
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(color(idx::TEXT_DEFAULT)).child(message)),
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(color(idx::TEXT_DEFAULT))
+                        .child(message),
+                ),
         )
 }
 
@@ -100,11 +177,46 @@ pub fn preview_with(lily_chip: AnyElement) -> gpui::Div {
         .gap(z(12.))
         .rounded(z(4.))
         .bg(color(idx::BACKGROUND_BASE_LOWEST))
-        .child(preview_message(a(0), "Roka", idx::BRAND_400, phoenix_i18n::t!("guild_tag.preview.roka"), None, false))
-        .child(preview_message(a(1), "hongo", idx::GREEN_230, phoenix_i18n::t!("guild_tag.preview.hongo"), None, false))
-        .child(preview_message(a(2), "Lily", idx::ORANGE_300, phoenix_i18n::t!("guild_tag.preview.lily"), Some(lily_chip), true))
-        .child(preview_message(a(3), "sharon", idx::BRAND_400, phoenix_i18n::t!("guild_tag.preview.sharon"), None, false))
-        .child(preview_message(a(2), "Lily", idx::ORANGE_300, phoenix_i18n::t!("guild_tag.preview.lily_again"), None, false))
+        .child(preview_message(
+            a(0),
+            "Roka",
+            idx::BRAND_400,
+            phoenix_i18n::t!("guild_tag.preview.roka"),
+            None,
+            false,
+        ))
+        .child(preview_message(
+            a(1),
+            "hongo",
+            idx::GREEN_230,
+            phoenix_i18n::t!("guild_tag.preview.hongo"),
+            None,
+            false,
+        ))
+        .child(preview_message(
+            a(2),
+            "Lily",
+            idx::ORANGE_300,
+            phoenix_i18n::t!("guild_tag.preview.lily"),
+            Some(lily_chip),
+            true,
+        ))
+        .child(preview_message(
+            a(3),
+            "sharon",
+            idx::BRAND_400,
+            phoenix_i18n::t!("guild_tag.preview.sharon"),
+            None,
+            false,
+        ))
+        .child(preview_message(
+            a(2),
+            "Lily",
+            idx::ORANGE_300,
+            phoenix_i18n::t!("guild_tag.preview.lily_again"),
+            None,
+            false,
+        ))
 }
 
 pub fn render<H: ModalsHost>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
@@ -128,20 +240,25 @@ pub fn render<H: ModalsHost>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElem
         .justify_between()
         .min_w_0()
         .child(
-            div().flex().items_center().min_w_0().child(div().flex_none().child(icon)).child(
-                div().pl(z(8.)).min_w_0().flex_1().child(
-                    div()
-                        .mr(z(4.))
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
-                        .text_size(z(16.))
-                        .line_height(z(20.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(color(idx::TEXT_STRONG))
-                        .child(name.clone()),
+            div()
+                .flex()
+                .items_center()
+                .min_w_0()
+                .child(div().flex_none().child(icon))
+                .child(
+                    div().pl(z(8.)).min_w_0().flex_1().child(
+                        div()
+                            .mr(z(4.))
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .whitespace_nowrap()
+                            .text_size(z(16.))
+                            .line_height(z(20.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(color(idx::TEXT_STRONG))
+                            .child(name.clone()),
+                    ),
                 ),
-            ),
         )
         .child(
             chip(guild, &tag, badge.as_deref(), &ROW_CHIP)
@@ -151,18 +268,37 @@ pub fn render<H: ModalsHost>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElem
                 .border_1()
                 .border_color(color(idx::BORDER_STRONG)),
         );
-    let adopt = button("tag-adopt", phoenix_i18n::t!("guild_tag.adopt"), BtnKind::Primary).w_full();
+    let adopt = button(
+        "tag-adopt",
+        phoenix_i18n::t!("guild_tag.adopt"),
+        BtnKind::Primary,
+    )
+    .w_full();
     let adopt = if done {
-        div().id("tag-adopt-wrap").w_full().child(adopt.opacity(0.5).cursor_not_allowed()).tip(phoenix_i18n::t!("guild_tag.already")).into_any_element()
+        div()
+            .id("tag-adopt-wrap")
+            .w_full()
+            .child(adopt.opacity(0.5).cursor_not_allowed())
+            .tip(phoenix_i18n::t!("guild_tag.already"))
+            .into_any_element()
     } else {
         adopt
             .on_click(cx.listener(move |a, _, _, cx| {
                 a.close_modal(cx);
-                a.blocked_write(phoenix_backend::guard::GuardedWrite::set_guild_identity(guild.0, true), cx);
+                a.blocked_write(
+                    phoenix_backend::guard::GuardedWrite::set_guild_identity(guild.0, true),
+                    cx,
+                );
             }))
             .into_any_element()
     };
-    let edit = button("tag-edit-profile", phoenix_i18n::t!("guild_tag.edit_profile"), BtnKind::Secondary).w_full().on_click(cx.listener(|a, _, _, cx| {
+    let edit = button(
+        "tag-edit-profile",
+        phoenix_i18n::t!("guild_tag.edit_profile"),
+        BtnKind::Secondary,
+    )
+    .w_full()
+    .on_click(cx.listener(|a, _, _, cx| {
         a.close_modal(cx);
         a.open_profile_settings(cx);
     }));
@@ -184,8 +320,21 @@ pub fn render<H: ModalsHost>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElem
                         .flex()
                         .flex_col()
                         .gap(z(4.))
-                        .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(color(idx::TEXT_STRONG)).child(phoenix_i18n::t!("guild_tag.title")))
-                        .child(div().text_size(z(16.)).line_height(z(20.)).text_color(color(idx::TEXT_DEFAULT)).child(phoenix_i18n::t!("guild_tag.body"))),
+                        .child(
+                            div()
+                                .text_size(z(20.))
+                                .line_height(z(24.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(color(idx::TEXT_STRONG))
+                                .child(phoenix_i18n::t!("guild_tag.title")),
+                        )
+                        .child(
+                            div()
+                                .text_size(z(16.))
+                                .line_height(z(20.))
+                                .text_color(color(idx::TEXT_DEFAULT))
+                                .child(phoenix_i18n::t!("guild_tag.body")),
+                        ),
                 )
                 .child(div().flex().child(row))
                 .child(div().flex().flex_col().gap(z(8.)).child(adopt).child(edit)),
@@ -232,7 +381,12 @@ pub fn render<H: ModalsHost>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElem
                 .cursor_pointer()
                 .hover(|s| s.bg(color(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER)))
                 .on_click(move |_, w, cx| close(w, cx))
-                .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(24.)).text_color(color(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("close"))
+                        .size(z(24.))
+                        .text_color(color(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)),
+                ),
         );
     phoenix_ui_kit::modal::frame("tag-adopt-backdrop", close2, card)
 }
@@ -248,7 +402,19 @@ mod tests {
 
     #[test]
     fn preview_strings_exist() {
-        for k in ["guild_tag.preview.roka", "guild_tag.preview.hongo", "guild_tag.preview.lily", "guild_tag.preview.sharon", "guild_tag.preview.lily_again", "guild_tag.title", "guild_tag.body", "guild_tag.adopt", "guild_tag.already", "guild_tag.edit_profile", "guild_tag.menu"] {
+        for k in [
+            "guild_tag.preview.roka",
+            "guild_tag.preview.hongo",
+            "guild_tag.preview.lily",
+            "guild_tag.preview.sharon",
+            "guild_tag.preview.lily_again",
+            "guild_tag.title",
+            "guild_tag.body",
+            "guild_tag.adopt",
+            "guild_tag.already",
+            "guild_tag.edit_profile",
+            "guild_tag.menu",
+        ] {
             assert_ne!(phoenix_i18n::t!(k).as_ref(), k, "{k}");
         }
     }

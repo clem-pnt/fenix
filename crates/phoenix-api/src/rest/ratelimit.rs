@@ -154,7 +154,14 @@ impl RateLimiter {
             Some(b) if b.reset_at > now => remaining.min(b.remaining),
             _ => remaining,
         };
-        inner.buckets.insert(id, Bucket { limit, remaining, reset_at: now + reset_after });
+        inner.buckets.insert(
+            id,
+            Bucket {
+                limit,
+                remaining,
+                reset_at: now + reset_after,
+            },
+        );
     }
 
     pub fn release(&self, route: &str, major: &str) {
@@ -163,7 +170,14 @@ impl RateLimiter {
         inner.probes.remove(&id);
     }
 
-    pub fn on_429(&self, route: &str, major: &str, retry_after: Duration, global: bool, now: Instant) {
+    pub fn on_429(
+        &self,
+        route: &str,
+        major: &str,
+        retry_after: Duration,
+        global: bool,
+        now: Instant,
+    ) {
         let mut inner = self.inner.lock();
         if global {
             inner.global_until = Some(now + retry_after);
@@ -172,7 +186,11 @@ impl RateLimiter {
         let id = Self::bucket_id(&inner, route, major);
         inner.probes.remove(&id);
         inner.unlimited.remove(&id);
-        let b = inner.buckets.entry(id).or_insert(Bucket { limit: 1, remaining: 0, reset_at: now });
+        let b = inner.buckets.entry(id).or_insert(Bucket {
+            limit: 1,
+            remaining: 0,
+            reset_at: now,
+        });
         b.remaining = 0;
         b.reset_at = now + retry_after;
     }
@@ -190,8 +208,12 @@ pub fn paced_kind(method: &str, path: &str) -> Option<PacedKind> {
     let segs: Vec<&str> = path.trim_matches('/').split('/').collect();
     match (method, segs.as_slice()) {
         ("POST", ["channels", _, "messages"]) => Some(PacedKind::Message),
-        ("PUT" | "DELETE", ["channels", _, "messages", _, "reactions", ..]) => Some(PacedKind::Reaction),
-        ("POST", ["channels", _, "threads"] | ["channels", _, "messages", _, "threads"]) => Some(PacedKind::Thread),
+        ("PUT" | "DELETE", ["channels", _, "messages", _, "reactions", ..]) => {
+            Some(PacedKind::Reaction)
+        }
+        ("POST", ["channels", _, "threads"] | ["channels", _, "messages", _, "threads"]) => {
+            Some(PacedKind::Thread)
+        }
         _ => None,
     }
 }
@@ -207,12 +229,42 @@ pub struct PaceRule {
 pub fn pace_rule(kind: PacedKind, agent: bool) -> PaceRule {
     let ms = Duration::from_millis;
     match (kind, agent) {
-        (PacedKind::Message, false) => PaceRule { min_gap: ms(300), window: ms(10_000), per_window: 10, per_channel: 5 },
-        (PacedKind::Message, true) => PaceRule { min_gap: ms(5_000), window: ms(60_000), per_window: 6, per_channel: 6 },
-        (PacedKind::Reaction, false) => PaceRule { min_gap: ms(250), window: ms(10_000), per_window: 20, per_channel: 20 },
-        (PacedKind::Reaction, true) => PaceRule { min_gap: ms(2_000), window: ms(60_000), per_window: 10, per_channel: 10 },
-        (PacedKind::Thread, false) => PaceRule { min_gap: ms(1_000), window: ms(60_000), per_window: 5, per_channel: 5 },
-        (PacedKind::Thread, true) => PaceRule { min_gap: ms(10_000), window: ms(60_000), per_window: 2, per_channel: 2 },
+        (PacedKind::Message, false) => PaceRule {
+            min_gap: ms(300),
+            window: ms(10_000),
+            per_window: 10,
+            per_channel: 5,
+        },
+        (PacedKind::Message, true) => PaceRule {
+            min_gap: ms(5_000),
+            window: ms(60_000),
+            per_window: 6,
+            per_channel: 6,
+        },
+        (PacedKind::Reaction, false) => PaceRule {
+            min_gap: ms(250),
+            window: ms(10_000),
+            per_window: 20,
+            per_channel: 20,
+        },
+        (PacedKind::Reaction, true) => PaceRule {
+            min_gap: ms(2_000),
+            window: ms(60_000),
+            per_window: 10,
+            per_channel: 10,
+        },
+        (PacedKind::Thread, false) => PaceRule {
+            min_gap: ms(1_000),
+            window: ms(60_000),
+            per_window: 5,
+            per_channel: 5,
+        },
+        (PacedKind::Thread, true) => PaceRule {
+            min_gap: ms(10_000),
+            window: ms(60_000),
+            per_window: 2,
+            per_channel: 2,
+        },
     }
 }
 
@@ -224,14 +276,20 @@ pub struct SendPacer {
 
 impl SendPacer {
     pub fn new(agent: bool) -> Self {
-        Self { agent, sent: Mutex::default() }
+        Self {
+            agent,
+            sent: Mutex::default(),
+        }
     }
 
     pub fn acquire(&self, kind: PacedKind, channel: &str, now: Instant) -> Option<Duration> {
         let rule = pace_rule(kind, self.agent);
         let mut sent = self.sent.lock();
         let log = sent.entry(kind).or_default();
-        while log.front().is_some_and(|(t, _)| now.saturating_duration_since(*t) >= rule.window) {
+        while log
+            .front()
+            .is_some_and(|(t, _)| now.saturating_duration_since(*t) >= rule.window)
+        {
             log.pop_front();
         }
         let mut wait = Duration::ZERO;
@@ -243,9 +301,15 @@ impl SendPacer {
         {
             wait = wait.max((*first + rule.window).saturating_duration_since(now));
         }
-        let mine: Vec<Instant> = log.iter().filter(|(_, c)| c == channel).map(|(t, _)| *t).collect();
+        let mine: Vec<Instant> = log
+            .iter()
+            .filter(|(_, c)| c == channel)
+            .map(|(t, _)| *t)
+            .collect();
         if mine.len() >= rule.per_channel {
-            wait = wait.max((mine[mine.len() - rule.per_channel] + rule.window).saturating_duration_since(now));
+            wait = wait.max(
+                (mine[mine.len() - rule.per_channel] + rule.window).saturating_duration_since(now),
+            );
         }
         if wait > Duration::ZERO {
             return Some(wait);
@@ -270,7 +334,10 @@ mod tests {
             route_key("PUT", "/channels/1/messages/2/reactions/%F0%9F%91%8D/@me"),
             "PUT /channels/1/messages/:id/reactions/*"
         );
-        assert_eq!(route_key("GET", "/users/@me/guilds?limit=200"), "GET /users/@me/guilds");
+        assert_eq!(
+            route_key("GET", "/users/@me/guilds?limit=200"),
+            "GET /users/@me/guilds"
+        );
         assert_eq!(route_key("GET", "/users/42"), "GET /users/:id");
         assert_eq!(major_param("/channels/99/typing"), "99");
         assert_eq!(major_param("/users/@me"), "");
@@ -333,10 +400,16 @@ mod tests {
         rl.update(
             "DELETE /channels/1/messages/:id",
             "1",
-            &RateLimitInfo { bucket: Some("shared".into()), ..Default::default() },
+            &RateLimitInfo {
+                bucket: Some("shared".into()),
+                ..Default::default()
+            },
             t0,
         );
-        assert!(rl.acquire("DELETE /channels/1/messages/:id", "1", t0).is_some());
+        assert!(
+            rl.acquire("DELETE /channels/1/messages/:id", "1", t0)
+                .is_some()
+        );
     }
 
     #[test]
@@ -344,7 +417,10 @@ mod tests {
         let rl = RateLimiter::new();
         let t0 = Instant::now();
         rl.on_429("GET /x", "", Duration::from_millis(500), false, t0);
-        assert_eq!(rl.acquire("GET /x", "", t0), Some(Duration::from_millis(500)));
+        assert_eq!(
+            rl.acquire("GET /x", "", t0),
+            Some(Duration::from_millis(500))
+        );
         assert_eq!(rl.acquire("GET /y", "", t0), None);
         rl.on_429("GET /y", "", Duration::from_secs(1), true, t0);
         assert_eq!(rl.acquire("GET /z", "", t0), Some(Duration::from_secs(1)));
@@ -420,12 +496,21 @@ mod tests {
 
     #[test]
     fn paced_routes() {
-        assert_eq!(paced_kind("POST", "/channels/1/messages"), Some(PacedKind::Message));
+        assert_eq!(
+            paced_kind("POST", "/channels/1/messages"),
+            Some(PacedKind::Message)
+        );
         assert_eq!(paced_kind("POST", "/channels/1/messages/2/ack"), None);
         assert_eq!(paced_kind("POST", "/channels/1/typing"), None);
         assert_eq!(paced_kind("GET", "/channels/1/messages?limit=50"), None);
-        assert_eq!(paced_kind("PUT", "/channels/1/messages/2/reactions/%F0%9F%91%8D/@me"), Some(PacedKind::Reaction));
-        assert_eq!(paced_kind("POST", "/channels/1/messages/2/threads"), Some(PacedKind::Thread));
+        assert_eq!(
+            paced_kind("PUT", "/channels/1/messages/2/reactions/%F0%9F%91%8D/@me"),
+            Some(PacedKind::Reaction)
+        );
+        assert_eq!(
+            paced_kind("POST", "/channels/1/messages/2/threads"),
+            Some(PacedKind::Thread)
+        );
     }
 
     #[test]
@@ -433,17 +518,26 @@ mod tests {
         let p = SendPacer::new(false);
         let t0 = Instant::now();
         assert_eq!(p.acquire(PacedKind::Message, "1", t0), None);
-        assert_eq!(p.acquire(PacedKind::Message, "1", t0), Some(Duration::from_millis(300)));
+        assert_eq!(
+            p.acquire(PacedKind::Message, "1", t0),
+            Some(Duration::from_millis(300))
+        );
         let mut t = t0;
         for _ in 0..4 {
             t += Duration::from_millis(300);
             assert_eq!(p.acquire(PacedKind::Message, "1", t), None);
         }
         t += Duration::from_millis(300);
-        assert_eq!(p.acquire(PacedKind::Message, "1", t), Some(t0 + Duration::from_secs(10) - t));
+        assert_eq!(
+            p.acquire(PacedKind::Message, "1", t),
+            Some(t0 + Duration::from_secs(10) - t)
+        );
         assert_eq!(p.acquire(PacedKind::Message, "2", t), None);
         assert_eq!(p.acquire(PacedKind::Reaction, "1", t), None);
-        assert_eq!(p.acquire(PacedKind::Message, "1", t0 + Duration::from_secs(10)), None);
+        assert_eq!(
+            p.acquire(PacedKind::Message, "1", t0 + Duration::from_secs(10)),
+            None
+        );
     }
 
     #[test]
@@ -451,13 +545,19 @@ mod tests {
         let p = SendPacer::new(true);
         let t0 = Instant::now();
         assert_eq!(p.acquire(PacedKind::Message, "1", t0), None);
-        assert_eq!(p.acquire(PacedKind::Message, "2", t0 + Duration::from_secs(1)), Some(Duration::from_secs(4)));
+        assert_eq!(
+            p.acquire(PacedKind::Message, "2", t0 + Duration::from_secs(1)),
+            Some(Duration::from_secs(4))
+        );
         let mut t = t0;
         for c in 0..5 {
             t += Duration::from_secs(5);
             assert_eq!(p.acquire(PacedKind::Message, &c.to_string(), t), None);
         }
         t += Duration::from_secs(5);
-        assert_eq!(p.acquire(PacedKind::Message, "9", t), Some(t0 + Duration::from_secs(60) - t));
+        assert_eq!(
+            p.acquire(PacedKind::Message, "9", t),
+            Some(t0 + Duration::from_secs(60) - t)
+        );
     }
 }

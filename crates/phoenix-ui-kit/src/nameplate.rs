@@ -3,7 +3,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use futures::AsyncReadExt;
-use gpui::{div, img, prelude::*, AnyElement, App, Global, Hsla, ImageCacheError, RenderImage, Rgba, SharedString};
+use gpui::{
+    AnyElement, App, Global, Hsla, ImageCacheError, RenderImage, Rgba, SharedString, div, img,
+    prelude::*,
+};
 
 use phoenix_media::lru::Seen;
 use phoenix_model::User;
@@ -43,7 +46,13 @@ pub enum Place {
     Account,
 }
 
-pub fn layer(user: &User, h: f32, place: Place, hovered: bool, selected: bool) -> Option<AnyElement> {
+pub fn layer(
+    user: &User,
+    h: f32,
+    place: Place,
+    hovered: bool,
+    selected: bool,
+) -> Option<AnyElement> {
     layer_with_fade(user, h, place, hovered, selected, Fade::Fixed(220.))
 }
 
@@ -72,7 +81,10 @@ pub fn width_probe(place: Place, id: u64) -> impl IntoElement {
     gpui::canvas(
         move |b, window, cx| {
             let w = f32::from(b.size.width) / phoenix_theme::zoom();
-            let old = cx.default_global::<Widths>().0.insert((place_key(place), id), w);
+            let old = cx
+                .default_global::<Widths>()
+                .0
+                .insert((place_key(place), id), w);
             if old.is_none_or(|o| (o - w).abs() > 0.25) {
                 window.refresh();
             }
@@ -88,14 +100,24 @@ pub fn width_probe(place: Place, id: u64) -> impl IntoElement {
 #[derive(Clone, Copy)]
 pub enum Fade {
     Fixed(f32),
-    Measured { place: Place, id: u64, offset: f32, fallback: f32 },
+    Measured {
+        place: Place,
+        id: u64,
+        offset: f32,
+        fallback: f32,
+    },
 }
 
 impl Fade {
     fn resolve(self, cx: &App) -> f32 {
         match self {
             Fade::Fixed(v) => v,
-            Fade::Measured { place, id, offset, fallback } => cx
+            Fade::Measured {
+                place,
+                id,
+                offset,
+                fallback,
+            } => cx
                 .try_global::<Widths>()
                 .and_then(|w| w.0.get(&(place_key(place), id)).copied())
                 .map_or(fallback, |w| w + offset),
@@ -144,7 +166,8 @@ impl Store {
             }
         }
         let images = &self.images;
-        self.sources.retain(|url, _| images.keys().any(|k| k.url == *url));
+        self.sources
+            .retain(|url, _| images.keys().any(|k| k.url == *url));
         gone
     }
 
@@ -174,11 +197,15 @@ fn bake_masked(bytes: &[u8], start: f32, end: f32) -> Option<RenderImage> {
     if w == 0 || h == 0 {
         return None;
     }
-    let col_alpha: Vec<f32> = (0..w).map(|x| mask_alpha((x as f32 + 0.5) / w as f32, start, end)).collect();
+    let col_alpha: Vec<f32> = (0..w)
+        .map(|x| mask_alpha((x as f32 + 0.5) / w as f32, start, end))
+        .collect();
     let mut out = image::RgbaImage::new(w, h);
     for (x, y, p) in out.enumerate_pixels_mut() {
         let [r, g, b, a] = src.get_pixel(x, y).0;
-        let out_a = ((a as f32) * col_alpha[x as usize]).round().clamp(0.0, 255.0) as u8;
+        let out_a = ((a as f32) * col_alpha[x as usize])
+            .round()
+            .clamp(0.0, 255.0) as u8;
         *p = image::Rgba([b, g, r, out_a]);
     }
     Some(RenderImage::new(vec![image::Frame::new(out)]))
@@ -192,7 +219,11 @@ fn load_masked(
 ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
     let start_q = (start_ratio.clamp(0.0, MAX_RATIO) * 1000.0).round() as u16;
     let end_q = (end_ratio.clamp(0.0, MAX_RATIO) * 1000.0).round() as u16;
-    let key = MaskKey { url: url.clone(), start_q, end_q };
+    let key = MaskKey {
+        url: url.clone(),
+        start_q,
+        end_q,
+    };
 
     let store = cx.default_global::<Store>();
     store.loads += 1;
@@ -207,14 +238,21 @@ fn load_masked(
             .images
             .iter()
             .filter(|(k, _)| k.url == *url)
-            .find_map(|(_, (st, _, _))| if let State::Ready(img) = st { Some(Ok(img.clone())) } else { None })
+            .find_map(|(_, (st, _, _))| {
+                if let State::Ready(img) = st {
+                    Some(Ok(img.clone()))
+                } else {
+                    None
+                }
+            })
     };
     let rebake = match store.images.get(&key) {
         Some((State::Left, _, _)) => Some(store.source(url)),
         _ => None,
     };
     if let Some(source) = rebake {
-        let baked = source.and_then(|bytes| bake_masked(&bytes, start_q as f32 / 1000.0, end_q as f32 / 1000.0));
+        let baked = source
+            .and_then(|bytes| bake_masked(&bytes, start_q as f32 / 1000.0, end_q as f32 / 1000.0));
         match baked {
             Some(img) => {
                 let img = Arc::new(img);
@@ -233,7 +271,9 @@ fn load_masked(
         match st {
             State::Loading | State::Left => None,
             State::Ready(img) => Some(Ok(img.clone())),
-            State::Failed => Some(Err(ImageCacheError::Other(Arc::new(anyhow::anyhow!("nameplate decode failed"))))),
+            State::Failed => Some(Err(ImageCacheError::Other(Arc::new(anyhow::anyhow!(
+                "nameplate decode failed"
+            ))))),
         }
     });
     if let Some(res) = cached {
@@ -268,7 +308,9 @@ fn load_masked(
             .unwrap_or(State::Failed);
         let res = match &state {
             State::Ready(img) => Some(Ok(img.clone())),
-            _ => Some(Err(ImageCacheError::Other(Arc::new(anyhow::anyhow!("nameplate local decode failed"))))),
+            _ => Some(Err(ImageCacheError::Other(Arc::new(anyhow::anyhow!(
+                "nameplate local decode failed"
+            ))))),
         };
         let mut seen = Seen::default();
         seen.mark();
@@ -279,7 +321,9 @@ fn load_masked(
     let fallback = same_url(store);
     let mut seen = Seen::default();
     seen.mark();
-    store.images.insert(key.clone(), (State::Loading, Instant::now(), seen));
+    store
+        .images
+        .insert(key.clone(), (State::Loading, Instant::now(), seen));
     let http = cx.http_client();
     let fetch = url.clone();
     let s = start_q as f32 / 1000.0;
@@ -287,12 +331,19 @@ fn load_masked(
     cx.spawn(async move |cx| {
         let mut bytes = Vec::new();
         let ok = match http.get(&fetch, Default::default(), true).await {
-            Ok(mut r) => r.status().is_success() && r.body_mut().read_to_end(&mut bytes).await.is_ok(),
+            Ok(mut r) => {
+                r.status().is_success() && r.body_mut().read_to_end(&mut bytes).await.is_ok()
+            }
             Err(_) => false,
         };
         let bytes: Arc<[u8]> = Arc::from(bytes);
         let baking = bytes.clone();
-        let img = if ok { cx.background_spawn(async move { bake_masked(&baking, s, e) }).await } else { None };
+        let img = if ok {
+            cx.background_spawn(async move { bake_masked(&baking, s, e) })
+                .await
+        } else {
+            None
+        };
         cx.update(|cx| {
             let store = cx.default_global::<Store>();
             if img.is_some() {
@@ -311,7 +362,14 @@ fn load_masked(
     fallback
 }
 
-pub fn layer_with_fade(user: &User, h: f32, place: Place, hovered: bool, selected: bool, fade: Fade) -> Option<AnyElement> {
+pub fn layer_with_fade(
+    user: &User,
+    h: f32,
+    place: Place,
+    hovered: bool,
+    selected: bool,
+    fade: Fade,
+) -> Option<AnyElement> {
     let (url, pal) = user.nameplate.clone()?;
     let base_opacity = match (place, selected, hovered) {
         (Place::Account, _, _) => 0.4,
@@ -321,9 +379,22 @@ pub fn layer_with_fade(user: &User, h: f32, place: Place, hovered: bool, selecte
     };
 
     let mut d = if place == Place::Account {
-        div().absolute().top(z(-1.)).left_0().bottom(z(-1.)).right(z(-1.)).rounded(z(8.)).overflow_hidden()
+        div()
+            .absolute()
+            .top(z(-1.))
+            .left_0()
+            .bottom(z(-1.))
+            .right(z(-1.))
+            .rounded(z(8.))
+            .overflow_hidden()
     } else {
-        div().absolute().top_0().left_0().size_full().rounded(z(8.)).overflow_hidden()
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .rounded(z(8.))
+            .overflow_hidden()
     };
 
     if let Some(dark_rgb) = pal {
@@ -342,7 +413,11 @@ pub fn layer_with_fade(user: &User, h: f32, place: Place, hovered: bool, selecte
                 ))
         };
         if place == Place::Account {
-            let end_a = if phoenix_theme::is_light() { 0x4D as f32 / 255. } else { 0x66 as f32 / 255. };
+            let end_a = if phoenix_theme::is_light() {
+                0x4D as f32 / 255.
+            } else {
+                0x66 as f32 / 255.
+            };
             d = d.child(seg(0., 1., 0x1A as f32 / 255., end_a).rounded(z(8.)));
         } else {
             let end_a = if selected {
@@ -377,7 +452,14 @@ pub fn layer_with_fade(user: &User, h: f32, place: Place, hovered: bool, selecte
         } else {
             gpui::ImageSource::from(url)
         };
-        d = d.child(frame.child(img(src).size_full().object_fit(gpui::ObjectFit::Fill).rounded_r(z(8.))));
+        d = d.child(
+            frame.child(
+                img(src)
+                    .size_full()
+                    .object_fit(gpui::ObjectFit::Fill)
+                    .rounded_r(z(8.)),
+            ),
+        );
     } else {
         d = d.child(
             frame.child(
@@ -392,7 +474,10 @@ pub fn layer_with_fade(user: &User, h: f32, place: Place, hovered: bool, selecte
         );
     }
 
-    Some(d.node("nameplate", move || format!("{tag}-nameplate-{uid}")).into_any_element())
+    Some(
+        d.node("nameplate", move || format!("{tag}-nameplate-{uid}"))
+            .into_any_element(),
+    )
 }
 
 #[cfg(test)]

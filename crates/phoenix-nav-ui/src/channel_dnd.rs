@@ -28,10 +28,20 @@ pub struct Slot {
 }
 
 pub fn ordered(slots: &[Slot], of: Class) -> Vec<Slot> {
-    let mut cats: Vec<&Slot> = slots.iter().filter(|s| class(s.kind) == Class::Category).collect();
+    let mut cats: Vec<&Slot> = slots
+        .iter()
+        .filter(|s| class(s.kind) == Class::Category)
+        .collect();
     cats.sort_by_key(|s| (s.position, s.id.0));
-    let cat_ix = |p: Option<Id>| p.and_then(|p| cats.iter().position(|c| c.id == p)).map_or(-1, |i| i as i64);
-    let mut out: Vec<Slot> = slots.iter().filter(|s| class(s.kind) == of).copied().collect();
+    let cat_ix = |p: Option<Id>| {
+        p.and_then(|p| cats.iter().position(|c| c.id == p))
+            .map_or(-1, |i| i as i64)
+    };
+    let mut out: Vec<Slot> = slots
+        .iter()
+        .filter(|s| class(s.kind) == of)
+        .copied()
+        .collect();
     if of == Class::Category {
         out.sort_by_key(|s| (s.position, s.id.0));
     } else {
@@ -49,7 +59,9 @@ pub fn can_drop(slots: &[Slot], dragged: Id, target: Id) -> bool {
 }
 
 pub fn lands_after(slots: &[Slot], dragged: Id, target: Id) -> bool {
-    let Some(d) = slots.iter().find(|s| s.id == dragged) else { return false };
+    let Some(d) = slots.iter().find(|s| s.id == dragged) else {
+        return false;
+    };
     let list = ordered(slots, class(d.kind));
     let ix = |id: Id| list.iter().position(|s| s.id == id);
     matches!((ix(dragged), ix(target)), (Some(a), Some(b)) if a < b)
@@ -63,7 +75,12 @@ pub fn reorder_body(slots: &[Slot], dragged: Id, target: Id) -> Option<Value> {
     move_body(slots, dragged, Some(target), t.parent)
 }
 
-pub fn move_body(slots: &[Slot], dragged: Id, reference: Option<Id>, parent: Option<Id>) -> Option<Value> {
+pub fn move_body(
+    slots: &[Slot],
+    dragged: Id,
+    reference: Option<Id>,
+    parent: Option<Id>,
+) -> Option<Value> {
     let d = *slots.iter().find(|s| s.id == dragged)?;
     let mut list = ordered(slots, class(d.kind));
     let a = list.iter().position(|s| s.id == dragged)?;
@@ -102,7 +119,11 @@ pub fn move_body(slots: &[Slot], dragged: Id, reference: Option<Id>, parent: Opt
 
 pub fn display(slots: &[Slot]) -> Vec<Slot> {
     let in_class = |parent: Option<Id>, of: Class| {
-        let mut v: Vec<Slot> = slots.iter().filter(|s| s.parent == parent && class(s.kind) == of).copied().collect();
+        let mut v: Vec<Slot> = slots
+            .iter()
+            .filter(|s| s.parent == parent && class(s.kind) == of)
+            .copied()
+            .collect();
         v.sort_by_key(|s| (s.position, s.id.0));
         v
     };
@@ -134,12 +155,26 @@ pub fn category_drop(slots: &[Slot], dragged: Id, category: Id) -> Option<Catego
     let same = |s: &Slot| class(s.kind) == class(d.kind);
     let is = |s: &Slot, c: Class| class(s.kind) == c;
     let near = |down: bool| {
-        if down { list[to..].iter().copied().find(&same) } else { list[..=to].iter().rev().copied().find(&same) }
+        if down {
+            list[to..].iter().copied().find(&same)
+        } else {
+            list[..=to].iter().rev().copied().find(&same)
+        }
     };
-    let at = |reference: Id, parent: Option<Id>, after: bool| Some(CategoryDrop { reference: Some(reference), parent, after });
+    let at = |reference: Id, parent: Option<Id>, after: bool| {
+        Some(CategoryDrop {
+            reference: Some(reference),
+            parent,
+            after,
+        })
+    };
     if to < from {
         let Some(prev) = to.checked_sub(1).map(|i| list[i]) else {
-            return Some(CategoryDrop { reference: None, parent: None, after: false });
+            return Some(CategoryDrop {
+                reference: None,
+                parent: None,
+                after: false,
+            });
         };
         let t = near(true)?;
         if same(&prev) || (is(&d, Class::Vocal) && is(&prev, Class::Text)) {
@@ -153,14 +188,23 @@ pub fn category_drop(slots: &[Slot], dragged: Id, category: Id) -> Option<Catego
     let t = near(false)?;
     match list.get(to + 1) {
         None => at(t.id, Some(category), true),
-        Some(n) if same(n) || (is(&d, Class::Text) && is(n, Class::Vocal)) => at(t.id, n.parent, true),
+        Some(n) if same(n) || (is(&d, Class::Text) && is(n, Class::Vocal)) => {
+            at(t.id, n.parent, true)
+        }
         Some(n) if is(n, Class::Category) => at(t.id, Some(category), true),
         _ => None,
     }
 }
 
-pub fn wants_sync_prompt(can_manage_roles: bool, synced_with_new: Option<bool>, old_parent: Option<Id>, synced_with_old: Option<bool>) -> bool {
-    can_manage_roles && synced_with_new == Some(false) && (old_parent.is_none() || synced_with_old == Some(true))
+pub fn wants_sync_prompt(
+    can_manage_roles: bool,
+    synced_with_new: Option<bool>,
+    old_parent: Option<Id>,
+    synced_with_old: Option<bool>,
+) -> bool {
+    can_manage_roles
+        && synced_with_new == Some(false)
+        && (old_parent.is_none() || synced_with_old == Some(true))
 }
 
 thread_local! {
@@ -182,7 +226,12 @@ mod tests {
     use super::*;
 
     fn s(id: u64, kind: ChannelKind, parent: Option<u64>, position: i32) -> Slot {
-        Slot { id: Id(id), kind, parent: parent.map(Id), position }
+        Slot {
+            id: Id(id),
+            kind,
+            parent: parent.map(Id),
+            position,
+        }
     }
 
     fn guild() -> Vec<Slot> {
@@ -201,7 +250,12 @@ mod tests {
 
     #[test]
     fn orders_by_category_then_position() {
-        let ids = |c| ordered(&guild(), c).iter().map(|s| s.id.0).collect::<Vec<_>>();
+        let ids = |c| {
+            ordered(&guild(), c)
+                .iter()
+                .map(|s| s.id.0)
+                .collect::<Vec<_>>()
+        };
         assert_eq!(ids(Class::Text), vec![10, 11, 12, 14]);
         assert_eq!(ids(Class::Vocal), vec![13, 15]);
         assert_eq!(ids(Class::Category), vec![1, 2]);
@@ -210,7 +264,10 @@ mod tests {
     #[test]
     fn moving_up_within_a_category_sends_position_deltas() {
         let b = reorder_body(&guild(), Id(12), Id(11)).unwrap();
-        assert_eq!(b, json!([{"id": "12", "position": 1}, {"id": "11", "position": 2}]));
+        assert_eq!(
+            b,
+            json!([{"id": "12", "position": 1}, {"id": "11", "position": 2}])
+        );
         assert!(!lands_after(&guild(), Id(12), Id(11)));
     }
 
@@ -223,36 +280,86 @@ mod tests {
         );
         assert!(lands_after(&guild(), Id(10), Id(14)));
         let up = reorder_body(&guild(), Id(14), Id(10)).unwrap();
-        assert_eq!(up, json!([{"id": "14", "position": 0, "parent_id": null}, {"id": "10", "position": 1}, {"id": "11", "position": 2}, {"id": "12", "position": 3}]));
+        assert_eq!(
+            up,
+            json!([{"id": "14", "position": 0, "parent_id": null}, {"id": "10", "position": 1}, {"id": "11", "position": 2}, {"id": "12", "position": 3}])
+        );
     }
 
     #[test]
     fn dropping_down_on_a_category_header_puts_the_channel_at_its_top() {
         let d = category_drop(&guild(), Id(10), Id(2)).unwrap();
-        assert_eq!(d, CategoryDrop { reference: Some(Id(12)), parent: Some(Id(2)), after: true });
+        assert_eq!(
+            d,
+            CategoryDrop {
+                reference: Some(Id(12)),
+                parent: Some(Id(2)),
+                after: true
+            }
+        );
         let b = move_body(&guild(), Id(10), d.reference, d.parent).unwrap();
-        assert_eq!(b, json!([{"id": "11", "position": 0}, {"id": "12", "position": 1}, {"id": "10", "position": 2, "parent_id": "2"}]));
+        assert_eq!(
+            b,
+            json!([{"id": "11", "position": 0}, {"id": "12", "position": 1}, {"id": "10", "position": 2, "parent_id": "2"}])
+        );
     }
 
     #[test]
     fn dropping_up_on_a_category_header_puts_the_channel_at_the_end_of_the_one_above() {
         let stage = category_drop(&guild(), Id(15), Id(2)).unwrap();
-        assert_eq!(stage, CategoryDrop { reference: Some(Id(15)), parent: Some(Id(1)), after: false });
-        assert_eq!(move_body(&guild(), Id(15), stage.reference, stage.parent).unwrap(), json!([{"id": "15", "parent_id": "1"}]));
+        assert_eq!(
+            stage,
+            CategoryDrop {
+                reference: Some(Id(15)),
+                parent: Some(Id(1)),
+                after: false
+            }
+        );
+        assert_eq!(
+            move_body(&guild(), Id(15), stage.reference, stage.parent).unwrap(),
+            json!([{"id": "15", "parent_id": "1"}])
+        );
         assert_eq!(category_drop(&guild(), Id(14), Id(2)), None);
         let first = category_drop(&guild(), Id(11), Id(1)).unwrap();
-        assert_eq!(first, CategoryDrop { reference: Some(Id(11)), parent: None, after: false });
-        assert_eq!(move_body(&guild(), Id(11), first.reference, first.parent).unwrap(), json!([{"id": "11", "parent_id": null}]));
+        assert_eq!(
+            first,
+            CategoryDrop {
+                reference: Some(Id(11)),
+                parent: None,
+                after: false
+            }
+        );
+        assert_eq!(
+            move_body(&guild(), Id(11), first.reference, first.parent).unwrap(),
+            json!([{"id": "11", "parent_id": null}])
+        );
         let top = category_drop(&guild(), Id(10), Id(1)).unwrap();
-        assert_eq!(top, CategoryDrop { reference: Some(Id(10)), parent: Some(Id(1)), after: true });
+        assert_eq!(
+            top,
+            CategoryDrop {
+                reference: Some(Id(10)),
+                parent: Some(Id(1)),
+                after: true
+            }
+        );
         assert_eq!(category_drop(&guild(), Id(1), Id(2)), None);
     }
 
     #[test]
     fn the_sync_prompt_follows_the_client_rules() {
         assert!(wants_sync_prompt(true, Some(false), None, None));
-        assert!(wants_sync_prompt(true, Some(false), Some(Id(1)), Some(true)));
-        assert!(!wants_sync_prompt(true, Some(false), Some(Id(1)), Some(false)));
+        assert!(wants_sync_prompt(
+            true,
+            Some(false),
+            Some(Id(1)),
+            Some(true)
+        ));
+        assert!(!wants_sync_prompt(
+            true,
+            Some(false),
+            Some(Id(1)),
+            Some(false)
+        ));
         assert!(!wants_sync_prompt(true, Some(true), None, None));
         assert!(!wants_sync_prompt(false, Some(false), None, None));
     }
@@ -262,7 +369,13 @@ mod tests {
         assert_eq!(reorder_body(&guild(), Id(13), Id(11)), None);
         assert_eq!(reorder_body(&guild(), Id(1), Id(11)), None);
         assert_eq!(reorder_body(&guild(), Id(11), Id(11)), None);
-        assert_eq!(reorder_body(&guild(), Id(2), Id(1)).unwrap(), json!([{"id": "2", "position": 0}, {"id": "1", "position": 1}]));
-        assert_eq!(reorder_body(&guild(), Id(15), Id(13)).unwrap(), json!([{"id": "15", "position": 0, "parent_id": "1"}, {"id": "13", "position": 1}]));
+        assert_eq!(
+            reorder_body(&guild(), Id(2), Id(1)).unwrap(),
+            json!([{"id": "2", "position": 0}, {"id": "1", "position": 1}])
+        );
+        assert_eq!(
+            reorder_body(&guild(), Id(15), Id(13)).unwrap(),
+            json!([{"id": "15", "position": 0, "parent_id": "1"}, {"id": "13", "position": 1}])
+        );
     }
 }

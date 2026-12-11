@@ -24,17 +24,28 @@ pub struct Activity {
 
 fn activity_entry(instance: &Value) -> Option<((String, u64), Activity)> {
     let location = instance.get("location")?;
-    let key = (location.get("id")?.as_str()?.to_string(), id(instance.get("application_id"))?);
+    let key = (
+        location.get("id")?.as_str()?.to_string(),
+        id(instance.get("application_id"))?,
+    );
     let users = instance
         .get("participants")
         .and_then(Value::as_array)
         .map(|p| p.iter().filter_map(|u| id(u.get("user_id"))).collect())
         .unwrap_or_default();
-    Some((key, Activity { channel: id(location.get("channel_id")), users }))
+    Some((
+        key,
+        Activity {
+            channel: id(location.get("channel_id")),
+            users,
+        },
+    ))
 }
 
 fn upsert_activity(l: &mut Live, instance: &Value) -> bool {
-    let Some((key, a)) = activity_entry(instance) else { return false };
+    let Some((key, a)) = activity_entry(instance) else {
+        return false;
+    };
     if a.users.is_empty() {
         l.activities.remove(&key).is_some()
     } else {
@@ -49,7 +60,9 @@ fn activity_guild(instance: &Value) -> Option<u64> {
 static STORE: Mutex<Option<HashMap<u64, Live>>> = Mutex::new(None);
 
 fn store() -> MutexGuard<'static, Option<HashMap<u64, Live>>> {
-    STORE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    STORE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn id(v: Option<&Value>) -> Option<u64> {
@@ -61,7 +74,11 @@ fn id(v: Option<&Value>) -> Option<u64> {
 }
 
 fn topic(instance: &Value) -> String {
-    instance.get("topic").and_then(Value::as_str).unwrap_or_default().to_owned()
+    instance
+        .get("topic")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 
 pub fn stage_topic(guild: u64, channel: u64) -> Option<String> {
@@ -69,7 +86,10 @@ pub fn stage_topic(guild: u64, channel: u64) -> Option<String> {
 }
 
 pub fn active_event(e: &Value) -> bool {
-    e.get("status").and_then(Value::as_u64) == Some(EVENT_ACTIVE) && e.get("entity_type").and_then(Value::as_u64).is_some_and(|t| t != ENTITY_NONE)
+    e.get("status").and_then(Value::as_u64) == Some(EVENT_ACTIVE)
+        && e.get("entity_type")
+            .and_then(Value::as_u64)
+            .is_some_and(|t| t != ENTITY_NONE)
 }
 
 pub fn from_guild(stages: &[Value], events: &[Value], activities: &[Value]) -> Live {
@@ -92,12 +112,17 @@ pub fn from_guild(stages: &[Value], events: &[Value], activities: &[Value]) -> L
 }
 
 pub fn load(guild: u64, stages: &[Value], events: &[Value], activities: &[Value]) {
-    store().get_or_insert_with(HashMap::new).insert(guild, from_guild(stages, events, activities));
+    store()
+        .get_or_insert_with(HashMap::new)
+        .insert(guild, from_guild(stages, events, activities));
 }
 
 pub fn load_activities(guild: u64, activities: &[Value]) {
     let mut st = store();
-    let l = st.get_or_insert_with(HashMap::new).entry(guild).or_default();
+    let l = st
+        .get_or_insert_with(HashMap::new)
+        .entry(guild)
+        .or_default();
     l.activities.clear();
     for a in activities {
         upsert_activity(l, a);
@@ -112,10 +137,14 @@ pub fn forget(guild: u64) {
 
 pub fn apply(live: &mut HashMap<u64, Live>, name: &str, data: &Value) -> bool {
     if name == "EMBEDDED_ACTIVITY_UPDATE_V2" {
-        let Some(guild) = activity_guild(data) else { return false };
+        let Some(guild) = activity_guild(data) else {
+            return false;
+        };
         return upsert_activity(live.entry(guild).or_default(), data);
     }
-    let (Some(guild), Some(i)) = (id(data.get("guild_id")), id(data.get("id"))) else { return false };
+    let (Some(guild), Some(i)) = (id(data.get("guild_id")), id(data.get("id"))) else {
+        return false;
+    };
     let l = live.entry(guild).or_default();
     match name {
         "STAGE_INSTANCE_CREATE" | "STAGE_INSTANCE_UPDATE" => match id(data.get("channel_id")) {
@@ -134,8 +163,12 @@ pub fn apply(live: &mut HashMap<u64, Live>, name: &str, data: &Value) -> bool {
             }
             None => false,
         },
-        "GUILD_SCHEDULED_EVENT_CREATE" | "GUILD_SCHEDULED_EVENT_UPDATE" if active_event(data) => l.events.insert(i, id(data.get("channel_id"))).is_none(),
-        "GUILD_SCHEDULED_EVENT_CREATE" | "GUILD_SCHEDULED_EVENT_UPDATE" | "GUILD_SCHEDULED_EVENT_DELETE" => l.events.remove(&i).is_some(),
+        "GUILD_SCHEDULED_EVENT_CREATE" | "GUILD_SCHEDULED_EVENT_UPDATE" if active_event(data) => {
+            l.events.insert(i, id(data.get("channel_id"))).is_none()
+        }
+        "GUILD_SCHEDULED_EVENT_CREATE"
+        | "GUILD_SCHEDULED_EVENT_UPDATE"
+        | "GUILD_SCHEDULED_EVENT_DELETE" => l.events.remove(&i).is_some(),
         _ => false,
     }
 }
@@ -145,7 +178,10 @@ pub fn on_event(name: &str, data: &Value) -> bool {
 }
 
 pub fn get(guild: u64) -> Live {
-    store().as_ref().and_then(|m| m.get(&guild).cloned()).unwrap_or_default()
+    store()
+        .as_ref()
+        .and_then(|m| m.get(&guild).cloned())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -179,9 +215,19 @@ mod tests {
                 "participants": users.iter().map(|u| json!({ "user_id": u, "session_id": "s" })).collect::<Vec<_>>(),
             })
         };
-        let l = from_guild(&[], &[], &[inst(&["1", "2"]), json!({ "application_id": "9" })]);
+        let l = from_guild(
+            &[],
+            &[],
+            &[inst(&["1", "2"]), json!({ "application_id": "9" })],
+        );
         assert_eq!(l.activities.len(), 1);
-        assert_eq!(l.activities[&("gc-5-50".to_string(), 880218394199220334)], Activity { channel: Some(50), users: vec![1, 2] });
+        assert_eq!(
+            l.activities[&("gc-5-50".to_string(), 880218394199220334)],
+            Activity {
+                channel: Some(50),
+                users: vec![1, 2]
+            }
+        );
         let mut m = HashMap::new();
         assert!(apply(&mut m, "EMBEDDED_ACTIVITY_UPDATE_V2", &inst(&["1"])));
         assert!(!apply(&mut m, "EMBEDDED_ACTIVITY_UPDATE_V2", &inst(&["1"])));
@@ -193,17 +239,45 @@ mod tests {
     #[test]
     fn gateway_events_update_the_store() {
         let mut m = HashMap::new();
-        assert!(apply(&mut m, "STAGE_INSTANCE_CREATE", &json!({ "id": "1", "guild_id": "5", "channel_id": "50" })));
-        assert!(!apply(&mut m, "STAGE_INSTANCE_UPDATE", &json!({ "id": "1", "guild_id": "5", "channel_id": "50" })));
-        assert!(apply(&mut m, "STAGE_INSTANCE_UPDATE", &json!({ "id": "1", "guild_id": "5", "channel_id": "50", "topic": "Q&A" })));
+        assert!(apply(
+            &mut m,
+            "STAGE_INSTANCE_CREATE",
+            &json!({ "id": "1", "guild_id": "5", "channel_id": "50" })
+        ));
+        assert!(!apply(
+            &mut m,
+            "STAGE_INSTANCE_UPDATE",
+            &json!({ "id": "1", "guild_id": "5", "channel_id": "50" })
+        ));
+        assert!(apply(
+            &mut m,
+            "STAGE_INSTANCE_UPDATE",
+            &json!({ "id": "1", "guild_id": "5", "channel_id": "50", "topic": "Q&A" })
+        ));
         assert_eq!(m[&5].topics.get(&50).map(String::as_str), Some("Q&A"));
-        assert!(apply(&mut m, "GUILD_SCHEDULED_EVENT_UPDATE", &json!({ "id": "2", "guild_id": "5", "status": 2, "entity_type": 1, "channel_id": "50" })));
+        assert!(apply(
+            &mut m,
+            "GUILD_SCHEDULED_EVENT_UPDATE",
+            &json!({ "id": "2", "guild_id": "5", "status": 2, "entity_type": 1, "channel_id": "50" })
+        ));
         assert_eq!(m[&5].events.get(&2), Some(&Some(50)));
-        assert!(apply(&mut m, "GUILD_SCHEDULED_EVENT_UPDATE", &json!({ "id": "2", "guild_id": "5", "status": 3, "entity_type": 1 })));
+        assert!(apply(
+            &mut m,
+            "GUILD_SCHEDULED_EVENT_UPDATE",
+            &json!({ "id": "2", "guild_id": "5", "status": 3, "entity_type": 1 })
+        ));
         assert!(m[&5].events.is_empty());
-        assert!(apply(&mut m, "STAGE_INSTANCE_DELETE", &json!({ "id": "1", "guild_id": "5" })));
+        assert!(apply(
+            &mut m,
+            "STAGE_INSTANCE_DELETE",
+            &json!({ "id": "1", "guild_id": "5" })
+        ));
         assert!(m[&5].stages.is_empty());
         assert!(m[&5].topics.is_empty());
-        assert!(!apply(&mut m, "MESSAGE_CREATE", &json!({ "id": "1", "guild_id": "5" })));
+        assert!(!apply(
+            &mut m,
+            "MESSAGE_CREATE",
+            &json!({ "id": "1", "guild_id": "5" })
+        ));
     }
 }

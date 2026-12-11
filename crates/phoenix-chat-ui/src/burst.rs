@@ -555,7 +555,11 @@ pub fn freeze(at: Option<Duration>) {
 pub fn playing(key: &Key) -> Option<(Arc<RenderImage>, Instant)> {
     let now = Instant::now();
     if let Some(d) = FREEZE.with(|f| f.get()) {
-        return ACTIVE.with(|a| a.borrow().get(key).and_then(|x| Some((x.img.clone()?, now.checked_sub(d).unwrap_or(now)))));
+        return ACTIVE.with(|a| {
+            a.borrow()
+                .get(key)
+                .and_then(|x| Some((x.img.clone()?, now.checked_sub(d).unwrap_or(now))))
+        });
     }
     ACTIVE.with(|a| {
         a.borrow()
@@ -709,11 +713,18 @@ pub fn glow(color: Rgba) -> AnyElement {
     .into_any_element()
 }
 
-pub fn outside_strips(b: gpui::Bounds<gpui::Pixels>, r: f32, m: f32, steps: usize) -> Vec<gpui::Bounds<gpui::Pixels>> {
+pub fn outside_strips(
+    b: gpui::Bounds<gpui::Pixels>,
+    r: f32,
+    m: f32,
+    steps: usize,
+) -> Vec<gpui::Bounds<gpui::Pixels>> {
     use gpui::{Bounds, point, px, size};
     let (x, y) = (f32::from(b.origin.x), f32::from(b.origin.y));
     let (w, h) = (f32::from(b.size.width), f32::from(b.size.height));
-    let rect = |x: f32, y: f32, w: f32, h: f32| Bounds::new(point(px(x), px(y)), size(px(w.max(0.)), px(h.max(0.))));
+    let rect = |x: f32, y: f32, w: f32, h: f32| {
+        Bounds::new(point(px(x), px(y)), size(px(w.max(0.)), px(h.max(0.))))
+    };
     let mut out = vec![
         rect(x - m, y - m, w + 2. * m, m),
         rect(x - m, y + h, w + 2. * m, m),
@@ -775,7 +786,9 @@ pub fn rounded_svg(w: f32, h: f32, r: f32, ring: bool) -> String {
     if ring {
         d.push_str(&rr(1., 1., w - 2., h - 2., (r - 1.).max(0.)));
     }
-    format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}"><path fill="white" fill-rule="evenodd" d="{d}"/></svg>"#)
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}"><path fill="white" fill-rule="evenodd" d="{d}"/></svg>"#
+    )
 }
 
 pub fn tilted(fill: gpui::Hsla, border: gpui::Hsla, deg: f32) -> AnyElement {
@@ -791,15 +804,22 @@ pub fn tilted(fill: gpui::Hsla, border: gpui::Hsla, deg: f32) -> AnyElement {
             let center = b.center();
             let (cx0, cy0) = (f32::from(center.x) * s, f32::from(center.y) * s);
             let m = gpui::TransformationMatrix::unit()
-                .translate(gpui::point(gpui::ScaledPixels(cx0), gpui::ScaledPixels(cy0)))
+                .translate(gpui::point(
+                    gpui::ScaledPixels(cx0),
+                    gpui::ScaledPixels(cy0),
+                ))
                 .rotate(gpui::radians(deg.to_radians()))
-                .translate(gpui::point(gpui::ScaledPixels(-cx0), gpui::ScaledPixels(-cy0)));
+                .translate(gpui::point(
+                    gpui::ScaledPixels(-cx0),
+                    gpui::ScaledPixels(-cy0),
+                ));
             for (ring, color) in [(false, fill), (true, border)] {
                 if color.a <= 0. {
                     continue;
                 }
                 let svg = rounded_svg(w, h, r, ring);
-                let key = gpui::SharedString::from(format!("burst-pill/{w:.2}x{h:.2}/{r:.2}/{ring}"));
+                let key =
+                    gpui::SharedString::from(format!("burst-pill/{w:.2}x{h:.2}/{r:.2}/{ring}"));
                 let _ = window.paint_svg(b, key, Some(svg.as_bytes()), m, color, cx);
             }
         },
@@ -870,7 +890,8 @@ fn effect_frames(img: Arc<RenderImage>, started: Instant) -> impl IntoElement {
             let ix = frame_at(delays.iter().copied(), elapsed);
             let _ = window.paint_image(b, b, gpui::Corners::default(), img.clone(), ix, false);
             if let Some(at) = next_frame_ms(delays, elapsed) {
-                window.request_animation_frame_at(started + std::time::Duration::from_millis(at), cx);
+                window
+                    .request_animation_frame_at(started + std::time::Duration::from_millis(at), cx);
             }
         },
     )
@@ -996,7 +1017,9 @@ mod tests {
 
     #[test]
     fn shake_follows_the_keyframes() {
-        let near = |a: (f32, f32, f32), b: (f32, f32, f32)| (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3 && (a.2 - b.2).abs() < 1e-3;
+        let near = |a: (f32, f32, f32), b: (f32, f32, f32)| {
+            (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 1e-3 && (a.2 - b.2).abs() < 1e-3
+        };
         assert!(near(shake_at(0.), (1., 1., 0.)));
         assert!(near(shake_at(1.), (1., -1., -1.)));
         assert!(near(shake_at(0.2), (-2., 0., 1.)));
@@ -1006,7 +1029,10 @@ mod tests {
 
     #[test]
     fn glow_strips_stay_outside_the_pill() {
-        let b = gpui::Bounds::new(gpui::point(gpui::px(10.), gpui::px(20.)), gpui::size(gpui::px(52.), gpui::px(30.)));
+        let b = gpui::Bounds::new(
+            gpui::point(gpui::px(10.), gpui::px(20.)),
+            gpui::size(gpui::px(52.), gpui::px(30.)),
+        );
         let r = 8.;
         let inside = |x: f32, y: f32| {
             let (l, t, rr, bb) = (10., 20., 62., 50.);
@@ -1020,7 +1046,12 @@ mod tests {
         for s in outside_strips(b, r, 26., 4) {
             let (x0, y0) = (f32::from(s.origin.x), f32::from(s.origin.y));
             let (x1, y1) = (x0 + f32::from(s.size.width), y0 + f32::from(s.size.height));
-            for (x, y) in [(x0 + 0.01, y0 + 0.01), (x1 - 0.01, y0 + 0.01), (x0 + 0.01, y1 - 0.01), (x1 - 0.01, y1 - 0.01)] {
+            for (x, y) in [
+                (x0 + 0.01, y0 + 0.01),
+                (x1 - 0.01, y0 + 0.01),
+                (x0 + 0.01, y1 - 0.01),
+                (x1 - 0.01, y1 - 0.01),
+            ] {
                 assert!(!inside(x, y), "strip corner {x},{y} is inside the pill");
             }
         }
@@ -1028,10 +1059,18 @@ mod tests {
 
     #[test]
     fn ambient_rolls_once_per_mounted_pill() {
-        let k = Key { channel: Id(1), msg: Id(2), emoji: "x".into() };
+        let k = Key {
+            channel: Id(1),
+            msg: Id(2),
+            emoji: "x".into(),
+        };
         clear();
         seen(&k, "x", None, (1, 2, 3), 5);
-        assert!(SEEN.with(|s| s.borrow().get(&k).is_some_and(|e| !e.done && e.next <= Instant::now())));
+        assert!(SEEN.with(|s| {
+            s.borrow()
+                .get(&k)
+                .is_some_and(|e| !e.done && e.next <= Instant::now())
+        }));
         clear();
     }
 
@@ -1039,10 +1078,18 @@ mod tests {
     fn dominant_colour_skips_white_and_transparent_pixels() {
         let mut img = image::RgbaImage::new(32, 32);
         for (x, _, p) in img.enumerate_pixels_mut() {
-            *p = if x < 4 { image::Rgba([255, 255, 255, 255]) } else if x < 8 { image::Rgba([0, 0, 255, 10]) } else { image::Rgba([200, 30, 40, 255]) };
+            *p = if x < 4 {
+                image::Rgba([255, 255, 255, 255])
+            } else if x < 8 {
+                image::Rgba([0, 0, 255, 10])
+            } else {
+                image::Rgba([200, 30, 40, 255])
+            };
         }
         let mut png = Vec::new();
-        image::DynamicImage::ImageRgba8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        image::DynamicImage::ImageRgba8(img)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
         let (r, g, b) = dominant(&png).unwrap();
         assert!(r > 150 && g < 80 && b < 80);
     }

@@ -26,11 +26,19 @@ fn read_vl(bytes: &[u8]) -> Result<&[u8]> {
     let first = *bytes.first().ok_or(Error::Malformed("empty vector"))?;
     let (len, hdr) = match first >> 6 {
         0 => (first as usize & 0x3f, 1),
-        1 if bytes.len() >= 2 => ((u16::from_be_bytes([bytes[0], bytes[1]]) & 0x3fff) as usize, 2),
-        2 if bytes.len() >= 4 => ((u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) & 0x3fff_ffff) as usize, 4),
+        1 if bytes.len() >= 2 => (
+            (u16::from_be_bytes([bytes[0], bytes[1]]) & 0x3fff) as usize,
+            2,
+        ),
+        2 if bytes.len() >= 4 => (
+            (u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) & 0x3fff_ffff) as usize,
+            4,
+        ),
         _ => return Err(Error::Malformed("vector length")),
     };
-    bytes.get(hdr..hdr + len).ok_or(Error::Malformed("vector truncated"))
+    bytes
+        .get(hdr..hdr + len)
+        .ok_or(Error::Malformed("vector truncated"))
 }
 
 pub struct OpenMlsSession {
@@ -50,22 +58,45 @@ impl OpenMlsSession {
         Self::with_signer(user_id, group_id, None)
     }
 
-    pub fn with_signer(user_id: u64, group_id: u64, signer: Option<SignatureKeyPair>) -> Result<Self> {
+    pub fn with_signer(
+        user_id: u64,
+        group_id: u64,
+        signer: Option<SignatureKeyPair>,
+    ) -> Result<Self> {
         let provider = OpenMlsRustCrypto::default();
         let signer = match signer {
             Some(s) => s,
-            None => SignatureKeyPair::new(CIPHERSUITE.signature_algorithm()).map_err(mls("signature key"))?,
+            None => SignatureKeyPair::new(CIPHERSUITE.signature_algorithm())
+                .map_err(mls("signature key"))?,
         };
-        signer.store(provider.storage()).map_err(mls("store signer"))?;
+        signer
+            .store(provider.storage())
+            .map_err(mls("store signer"))?;
         let credential = CredentialWithKey {
             credential: BasicCredential::new(user_id.to_be_bytes().to_vec()).into(),
             signature_key: signer.public().into(),
         };
-        Ok(Self { provider, signer, user_id, group_id, credential, external_sender: None, pending: None, group: None, our_commit: None })
+        Ok(Self {
+            provider,
+            signer,
+            user_id,
+            group_id,
+            credential,
+            external_sender: None,
+            pending: None,
+            group: None,
+            our_commit: None,
+        })
     }
 
     fn capabilities() -> Capabilities {
-        Capabilities::new(Some(&[ProtocolVersion::Mls10]), Some(&[CIPHERSUITE]), Some(&[]), Some(&[]), Some(&[CredentialType::Basic]))
+        Capabilities::new(
+            Some(&[ProtocolVersion::Mls10]),
+            Some(&[CIPHERSUITE]),
+            Some(&[]),
+            Some(&[]),
+            Some(&[CredentialType::Basic]),
+        )
     }
 
     fn join_config() -> MlsGroupJoinConfig {
@@ -77,7 +108,10 @@ impl OpenMlsSession {
     }
 
     fn drop_groups(&mut self) {
-        for g in [self.pending.take(), self.group.take()].into_iter().flatten() {
+        for g in [self.pending.take(), self.group.take()]
+            .into_iter()
+            .flatten()
+        {
             let mut g = g;
             let _ = g.delete(self.provider.storage());
         }
@@ -85,11 +119,15 @@ impl OpenMlsSession {
     }
 
     fn create_pending_group(&mut self) -> Result<()> {
-        let sender = self.external_sender.clone().ok_or(Error::Mls("no external sender".into()))?;
+        let sender = self
+            .external_sender
+            .clone()
+            .ok_or(Error::Mls("no external sender".into()))?;
         if let Some(mut g) = self.pending.take() {
             let _ = g.delete(self.provider.storage());
         }
-        let ext = Extensions::single(Extension::ExternalSenders(vec![sender])).map_err(mls("extensions"))?;
+        let ext = Extensions::single(Extension::ExternalSenders(vec![sender]))
+            .map_err(mls("extensions"))?;
         let cfg = MlsGroupCreateConfig::builder()
             .ciphersuite(CIPHERSUITE)
             .capabilities(Self::capabilities())
@@ -136,15 +174,33 @@ impl MlsSession for OpenMlsSession {
         let kp = KeyPackage::builder()
             .leaf_node_capabilities(Self::capabilities())
             .key_package_lifetime(key_package_lifetime())
-            .build(CIPHERSUITE, &self.provider, &self.signer, self.credential.clone())
+            .build(
+                CIPHERSUITE,
+                &self.provider,
+                &self.signer,
+                self.credential.clone(),
+            )
             .map_err(mls("key package"))?;
-        let bytes = kp.key_package().tls_serialize_detached().map_err(mls("serialize key package"))?;
-        tracing::debug!(user = self.user_id, bytes = bytes.len(), "dave: key package built");
+        let bytes = kp
+            .key_package()
+            .tls_serialize_detached()
+            .map_err(mls("serialize key package"))?;
+        tracing::debug!(
+            user = self.user_id,
+            bytes = bytes.len(),
+            "dave: key package built"
+        );
         Ok(bytes)
     }
 
-    fn process_proposals(&mut self, payload: &[u8], recognized_user_ids: &[u64]) -> Result<Option<CommitWelcome>> {
-        let (&op, rest) = payload.split_first().ok_or(Error::Malformed("empty proposals"))?;
+    fn process_proposals(
+        &mut self,
+        payload: &[u8],
+        recognized_user_ids: &[u64],
+    ) -> Result<Option<CommitWelcome>> {
+        let (&op, rest) = payload
+            .split_first()
+            .ok_or(Error::Malformed("empty proposals"))?;
         let body = read_vl(rest)?;
         let mut recognized = recognized_user_ids.to_vec();
         recognized.push(self.user_id);
@@ -153,8 +209,12 @@ impl MlsSession for OpenMlsSession {
         let mut r = body;
         while !r.is_empty() {
             match op {
-                0 => msgs.push(MlsMessageIn::tls_deserialize(&mut r).map_err(mls("proposal message"))?),
-                1 => refs.push(openmls::prelude::hash_ref::ProposalRef::tls_deserialize(&mut r).map_err(mls("proposal ref"))?),
+                0 => msgs
+                    .push(MlsMessageIn::tls_deserialize(&mut r).map_err(mls("proposal message"))?),
+                1 => refs.push(
+                    openmls::prelude::hash_ref::ProposalRef::tls_deserialize(&mut r)
+                        .map_err(mls("proposal ref"))?,
+                ),
                 _ => return Err(Error::Protocol(format!("unknown proposals op {op}"))),
             }
         }
@@ -168,11 +228,17 @@ impl MlsSession for OpenMlsSession {
             }
         };
         if group.pending_commit().is_some() {
-            group.clear_pending_commit(provider.storage()).map_err(mls("clear commit"))?;
+            group
+                .clear_pending_commit(provider.storage())
+                .map_err(mls("clear commit"))?;
         }
         for m in msgs {
-            let pm = m.try_into_protocol_message().map_err(mls("proposal framing"))?;
-            let processed = group.process_message(provider, pm).map_err(mls("process proposal"))?;
+            let pm = m
+                .try_into_protocol_message()
+                .map_err(mls("proposal framing"))?;
+            let processed = group
+                .process_message(provider, pm)
+                .map_err(mls("process proposal"))?;
             match processed.into_content() {
                 ProcessedMessageContent::ProposalMessage(qp) => {
                     if !matches!(qp.sender(), Sender::External(_)) {
@@ -187,7 +253,9 @@ impl MlsSession for OpenMlsSession {
                     } else if !matches!(qp.proposal(), Proposal::Remove(_)) {
                         return Err(Error::Mls("unexpected proposal type".into()));
                     }
-                    group.store_pending_proposal(provider.storage(), *qp).map_err(mls("store proposal"))?;
+                    group
+                        .store_pending_proposal(provider.storage(), *qp)
+                        .map_err(mls("store proposal"))?;
                 }
                 _ => return Err(Error::Mls("expected a proposal".into())),
             }
@@ -198,9 +266,14 @@ impl MlsSession for OpenMlsSession {
         if !group.has_pending_proposals() {
             return Ok(None);
         }
-        let (commit, welcome, _) = group.commit_to_pending_proposals(provider, &self.signer).map_err(mls("commit"))?;
+        let (commit, welcome, _) = group
+            .commit_to_pending_proposals(provider, &self.signer)
+            .map_err(mls("commit"))?;
         let commit = commit.to_bytes().map_err(mls("serialize commit"))?;
-        let welcome = welcome.map(|w| w.to_bytes()).transpose().map_err(mls("serialize welcome"))?;
+        let welcome = welcome
+            .map(|w| w.to_bytes())
+            .transpose()
+            .map_err(mls("serialize welcome"))?;
         self.our_commit = Some(commit.clone());
         Ok(Some(CommitWelcome { commit, welcome }))
     }
@@ -211,11 +284,15 @@ impl MlsSession for OpenMlsSession {
             let g = match self.group.as_mut() {
                 Some(g) => g,
                 None => {
-                    let p = self.pending.take().ok_or(Error::Mls("no pending group".into()))?;
+                    let p = self
+                        .pending
+                        .take()
+                        .ok_or(Error::Mls("no pending group".into()))?;
                     self.group.insert(p)
                 }
             };
-            g.merge_pending_commit(&self.provider).map_err(mls("merge own commit"))?;
+            g.merge_pending_commit(&self.provider)
+                .map_err(mls("merge own commit"))?;
             tracing::debug!(epoch = g.epoch().as_u64(), "dave: own commit merged");
             return Ok(());
         }
@@ -223,15 +300,21 @@ impl MlsSession for OpenMlsSession {
             return Err(Error::Mls("commit received before joining".into()));
         };
         if g.pending_commit().is_some() {
-            g.clear_pending_commit(self.provider.storage()).map_err(mls("clear commit"))?;
+            g.clear_pending_commit(self.provider.storage())
+                .map_err(mls("clear commit"))?;
         }
         let msg = MlsMessageIn::tls_deserialize_exact(commit).map_err(mls("commit message"))?;
-        let pm = msg.try_into_protocol_message().map_err(mls("commit framing"))?;
-        let processed = g.process_message(&self.provider, pm).map_err(mls("process commit"))?;
+        let pm = msg
+            .try_into_protocol_message()
+            .map_err(mls("commit framing"))?;
+        let processed = g
+            .process_message(&self.provider, pm)
+            .map_err(mls("process commit"))?;
         match processed.into_content() {
             ProcessedMessageContent::StagedCommitMessage(sc) => {
                 let removed = sc.self_removed();
-                g.merge_staged_commit(&self.provider, *sc).map_err(mls("merge commit"))?;
+                g.merge_staged_commit(&self.provider, *sc)
+                    .map_err(mls("merge commit"))?;
                 tracing::debug!(epoch = g.epoch().as_u64(), "dave: commit merged");
                 if removed {
                     self.reset();
@@ -243,41 +326,72 @@ impl MlsSession for OpenMlsSession {
         }
     }
 
-    fn process_welcome(&mut self, _transition_id: u16, welcome: &[u8], recognized_user_ids: &[u64]) -> Result<()> {
-        let w = match MlsMessageIn::tls_deserialize_exact(welcome).ok().and_then(|m| match m.extract() { MlsMessageBodyIn::Welcome(w) => Some(w), _ => None }) {
+    fn process_welcome(
+        &mut self,
+        _transition_id: u16,
+        welcome: &[u8],
+        recognized_user_ids: &[u64],
+    ) -> Result<()> {
+        let w = match MlsMessageIn::tls_deserialize_exact(welcome)
+            .ok()
+            .and_then(|m| match m.extract() {
+                MlsMessageBodyIn::Welcome(w) => Some(w),
+                _ => None,
+            }) {
             Some(w) => w,
             None => Welcome::tls_deserialize_exact(welcome).map_err(mls("welcome"))?,
         };
         self.drop_groups();
-        let staged = StagedWelcome::new_from_welcome(&self.provider, &Self::join_config(), w, None).map_err(mls("stage welcome"))?;
+        let staged = StagedWelcome::new_from_welcome(&self.provider, &Self::join_config(), w, None)
+            .map_err(mls("stage welcome"))?;
         if let Some(es) = &self.external_sender {
-            let ok = staged.group_context().extensions().external_senders().is_some_and(|v| v.len() == 1 && &v[0] == es);
+            let ok = staged
+                .group_context()
+                .extensions()
+                .external_senders()
+                .is_some_and(|v| v.len() == 1 && &v[0] == es);
             if !ok {
                 return Err(Error::Mls("welcome external sender mismatch".into()));
             }
         }
         for m in staged.members() {
-            let uid = credential_user_id(&m.credential).ok_or(Error::Mls("member credential".into()))?;
+            let uid =
+                credential_user_id(&m.credential).ok_or(Error::Mls("member credential".into()))?;
             if uid != self.user_id && !recognized_user_ids.contains(&uid) {
-                return Err(Error::Mls(format!("welcome contains unrecognized user {uid}")));
+                return Err(Error::Mls(format!(
+                    "welcome contains unrecognized user {uid}"
+                )));
             }
         }
-        let g = staged.into_group(&self.provider).map_err(mls("join group"))?;
+        let g = staged
+            .into_group(&self.provider)
+            .map_err(mls("join group"))?;
         tracing::info!(epoch = g.epoch().as_u64(), members = ?g.members().filter_map(|m| credential_user_id(&m.credential)).collect::<Vec<_>>(), "dave: joined the group from a welcome");
         self.group = Some(g);
         Ok(())
     }
 
     fn export_sender_secret(&self, user_id: u64) -> Result<[u8; 16]> {
-        let g = self.group.as_ref().ok_or(Error::Mls("not in group".into()))?;
+        let g = self
+            .group
+            .as_ref()
+            .ok_or(Error::Mls("not in group".into()))?;
         let v = g
-            .export_secret(self.provider.crypto(), super::EXPORTER_LABEL, &user_id.to_le_bytes(), 16)
+            .export_secret(
+                self.provider.crypto(),
+                super::EXPORTER_LABEL,
+                &user_id.to_le_bytes(),
+                16,
+            )
             .map_err(mls("export"))?;
         v.try_into().map_err(|_| Error::Mls("export length".into()))
     }
 
     fn epoch_authenticator(&self) -> Result<Vec<u8>> {
-        let g = self.group.as_ref().ok_or(Error::Mls("not in group".into()))?;
+        let g = self
+            .group
+            .as_ref()
+            .ok_or(Error::Mls("not in group".into()))?;
         Ok(g.epoch_authenticator().as_slice().to_vec())
     }
 
@@ -286,7 +400,14 @@ impl MlsSession for OpenMlsSession {
     }
 
     fn member_ids(&self) -> Vec<u64> {
-        self.group.as_ref().map(|g| g.members().filter_map(|m| credential_user_id(&m.credential)).collect()).unwrap_or_default()
+        self.group
+            .as_ref()
+            .map(|g| {
+                g.members()
+                    .filter_map(|m| credential_user_id(&m.credential))
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 }
 
@@ -306,9 +427,12 @@ mod tests {
             Self { provider, signer }
         }
         fn external_sender(&self) -> Vec<u8> {
-            ExternalSender::new(self.signer.public().into(), BasicCredential::new(b"voice".to_vec()).into())
-                .tls_serialize_detached()
-                .unwrap()
+            ExternalSender::new(
+                self.signer.public().into(),
+                BasicCredential::new(b"voice".to_vec()).into(),
+            )
+            .tls_serialize_detached()
+            .unwrap()
         }
         fn add(&self, kp: &[u8], epoch: u64) -> Vec<u8> {
             let kp = KeyPackageIn::tls_deserialize_exact(kp)
@@ -346,9 +470,15 @@ mod tests {
     }
 
     fn assert_same_keys(a: &OpenMlsSession, b: &OpenMlsSession, users: &[u64]) {
-        assert_eq!(a.epoch_authenticator().unwrap(), b.epoch_authenticator().unwrap());
+        assert_eq!(
+            a.epoch_authenticator().unwrap(),
+            b.epoch_authenticator().unwrap()
+        );
         for u in users {
-            assert_eq!(a.export_sender_secret(*u).unwrap(), b.export_sender_secret(*u).unwrap());
+            assert_eq!(
+                a.export_sender_secret(*u).unwrap(),
+                b.export_sender_secret(*u).unwrap()
+            );
         }
     }
 
@@ -359,7 +489,10 @@ mod tests {
             .unwrap()
             .validate(a.provider.crypto(), ProtocolVersion::Mls10)
             .unwrap();
-        assert_eq!((kp.life_time().not_before(), kp.life_time().not_after()), (0, u64::MAX));
+        assert_eq!(
+            (kp.life_time().not_before(), kp.life_time().not_after()),
+            (0, u64::MAX)
+        );
         assert_eq!(credential_user_id(kp.leaf_node().credential()), Some(7));
         assert_eq!(kp.ciphersuite(), CIPHERSUITE);
         assert_eq!(kp.extensions().iter().count(), 0);
@@ -368,10 +501,13 @@ mod tests {
 
     #[test]
     fn a_persisted_key_signs_every_key_package() {
+        use crate::dave::persisted_key::{PersistentKey, load_or_create};
         use std::sync::Arc;
-        use crate::dave::persisted_key::{load_or_create, PersistentKey};
         let store = Arc::new(crate::dave::persisted_key::tests::MemStore::default());
-        let key = PersistentKey { store, session_id: "s1".into() };
+        let key = PersistentKey {
+            store,
+            session_id: "s1".into(),
+        };
         let public = |s: &mut OpenMlsSession| {
             let kp = KeyPackageIn::tls_deserialize_exact(s.key_package().unwrap())
                 .unwrap()
@@ -402,7 +538,10 @@ mod tests {
 
         let p = proposals(0, &[server.add(&kb, 0)]);
         let cw = a.process_proposals(&p, &[ub]).unwrap().unwrap();
-        assert!(b.process_proposals(&proposals(0, &[server.add(&kc, 0)]), &[]).is_err());
+        assert!(
+            b.process_proposals(&proposals(0, &[server.add(&kc, 0)]), &[])
+                .is_err()
+        );
         a.process_commit(1, &cw.commit).unwrap();
         b.reset();
         b.process_welcome(1, &welcome_only(&cw), &[ua]).unwrap();
@@ -416,9 +555,13 @@ mod tests {
         let cwb = b.process_proposals(&p, &[ua, uc]).unwrap().unwrap();
         b.process_commit(2, &cwb.commit).unwrap();
         a.process_commit(2, &cwb.commit).unwrap();
-        c.process_welcome(2, &welcome_only(&cwb), &[ua, ub]).unwrap();
+        c.process_welcome(2, &welcome_only(&cwb), &[ua, ub])
+            .unwrap();
         assert_same_keys(&a, &b, &[ua, ub, uc]);
         assert_same_keys(&a, &c, &[ua, ub, uc]);
-        assert_ne!(a.export_sender_secret(ua).unwrap(), a.export_sender_secret(ub).unwrap());
+        assert_ne!(
+            a.export_sender_secret(ua).unwrap(),
+            a.export_sender_secret(ub).unwrap()
+        );
     }
 }

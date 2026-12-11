@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, prelude::*,
+};
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
 use phoenix_model::Id;
 use phoenix_theme::{c, generated::idx, icons, tok, z};
@@ -10,7 +13,12 @@ use phoenix_ui_kit::{
 use crate::{card::card, host::ModalsHost, slot};
 
 pub trait PollHost: ModalsHost {
-    fn open_poll_emoji_picker(&mut self, answer: usize, window: &mut Window, cx: &mut Context<Self>);
+    fn open_poll_emoji_picker(
+        &mut self,
+        answer: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    );
     fn open_poll_schedule(&mut self, cx: &mut Context<Self>);
     fn submit_poll(&mut self, cx: &mut Context<Self>);
     fn poll_schedule_label(at: Option<i64>) -> SharedString;
@@ -31,7 +39,12 @@ pub struct AnswerEmoji {
 impl AnswerEmoji {
     pub fn token(&self) -> String {
         match self.id {
-            Some(id) => format!("<{}:{}:{}>", if self.animated { "a" } else { "" }, self.name, id.0),
+            Some(id) => format!(
+                "<{}:{}:{}>",
+                if self.animated { "a" } else { "" },
+                self.name,
+                id.0
+            ),
             None => self.name.to_string(),
         }
     }
@@ -77,13 +90,18 @@ impl State {
 pub fn prepare<H: 'static>(s: &mut State, window: &mut Window, cx: &mut Context<H>) {
     if s.question.is_none() {
         let ph = phoenix_i18n::t!("poll.question_ph");
-        let q = cx.new(|cx| TextareaState::new(window, cx).auto_grow(1, 5).placeholder(ph));
+        let q = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(1, 5)
+                .placeholder(ph)
+        });
         q.update(cx, |st, cx| st.focus(window, cx));
         s.question_subscription = Some(cx.observe(&q, |_, _, cx| cx.notify()));
         s.question = Some(q);
     }
     for a in s.answers.iter_mut().filter(|a| a.input.is_none()) {
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("poll.answer_ph")));
+        let input = cx
+            .new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("poll.answer_ph")));
         a.subscription = Some(cx.observe(&input, |_, _, cx| cx.notify()));
         a.input = Some(input);
     }
@@ -98,7 +116,10 @@ pub fn clear_emoji(index: usize) {
     });
 }
 
-fn emoji_menu<H: PollHost>(at: (usize, gpui::Point<gpui::Pixels>), cx: &mut Context<H>) -> AnyElement {
+fn emoji_menu<H: PollHost>(
+    at: (usize, gpui::Point<gpui::Pixels>),
+    cx: &mut Context<H>,
+) -> AnyElement {
     use phoenix_ui_kit::context_menu::{self, MenuItem};
     let (i, pos) = at;
     let replace = cx.entity();
@@ -108,14 +129,22 @@ fn emoji_menu<H: PollHost>(at: (usize, gpui::Point<gpui::Pixels>), cx: &mut Cont
         pos,
         gpui::Anchor::TopLeft,
         vec![
-            MenuItem::action(phoenix_i18n::t!("poll.emoji_replace"), None, move |_, w, cx| {
-                update(|s| s.emoji_menu = None);
-                replace.update(cx, |a, cx| a.open_poll_emoji_picker(i, w, cx));
-            }),
-            MenuItem::danger(phoenix_i18n::t!("poll.emoji_remove"), None, move |_, _, cx| {
-                clear_emoji(i);
-                remove.update(cx, |_, cx| cx.notify());
-            }),
+            MenuItem::action(
+                phoenix_i18n::t!("poll.emoji_replace"),
+                None,
+                move |_, w, cx| {
+                    update(|s| s.emoji_menu = None);
+                    replace.update(cx, |a, cx| a.open_poll_emoji_picker(i, w, cx));
+                },
+            ),
+            MenuItem::danger(
+                phoenix_i18n::t!("poll.emoji_remove"),
+                None,
+                move |_, _, cx| {
+                    clear_emoji(i);
+                    remove.update(cx, |_, cx| cx.notify());
+                },
+            ),
         ],
         std::rc::Rc::new(move |_, cx| {
             update(|s| s.emoji_menu = None);
@@ -149,7 +178,13 @@ pub fn update(f: impl FnOnce(&mut State)) {
 }
 
 fn label(t: SharedString) -> gpui::Div {
-    div().mb(z(8.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(t)
+    div()
+        .mb(z(8.))
+        .text_size(z(16.))
+        .line_height(z(20.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(c(tok(idx::TEXT_STRONG)))
+        .child(t)
 }
 
 fn field_box() -> gpui::Div {
@@ -168,16 +203,31 @@ pub fn question_is_valid(question: &str) -> bool {
 }
 
 pub fn render<H: PollHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
-    let question = s.question.as_ref().map(|q| q.read(cx).value()).unwrap_or_default();
+    let question = s
+        .question
+        .as_ref()
+        .map(|q| q.read(cx).value())
+        .unwrap_or_default();
     let qlen = question.chars().count();
     let can_post = !s.sending
         && question_is_valid(&question)
-        && s.answers.iter().any(|slot| slot.input.as_ref().is_some_and(|input| !input.read(cx).value().trim().is_empty()));
+        && s.answers.iter().any(|slot| {
+            slot.input
+                .as_ref()
+                .is_some_and(|input| !input.read(cx).value().trim().is_empty())
+        });
     let mut body = div().pt(z(8.)).flex().flex_col();
     if let Some(q) = &s.question {
         body = body
             .child(label(phoenix_i18n::t!("poll.question")))
-            .child(field_box().min_h(z(48.)).py(z(6.)).px(z(10.)).child(div().flex_1().min_w_0().child(Textarea::new(q).appearance(false).bordered(false))))
+            .child(
+                field_box().min_h(z(48.)).py(z(6.)).px(z(10.)).child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Textarea::new(q).appearance(false).bordered(false)),
+                ),
+            )
             .child(
                 div()
                     .mt(z(4.))
@@ -185,18 +235,31 @@ pub fn render<H: PollHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
                     .justify_end()
                     .text_size(z(12.))
                     .line_height(z(16.))
-                    .text_color(c(tok(if qlen > MAX_QUESTION { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_DEFAULT })))
+                    .text_color(c(tok(if qlen > MAX_QUESTION {
+                        idx::TEXT_FEEDBACK_CRITICAL
+                    } else {
+                        idx::TEXT_DEFAULT
+                    })))
                     .child(format!("{qlen} / {MAX_QUESTION}")),
             );
     }
     let n = s.answers.len();
-    let mut answers = div().mt(z(26.)).flex().flex_col().gap(z(4.)).child(label(phoenix_i18n::t!("poll.answers")).mb(z(4.)));
+    let mut answers = div()
+        .mt(z(26.))
+        .flex()
+        .flex_col()
+        .gap(z(4.))
+        .child(label(phoenix_i18n::t!("poll.answers")).mb(z(4.)));
     for (i, slot) in s.answers.iter().enumerate() {
         let Some(a) = &slot.input else { continue };
         let has_emoji = slot.emoji.is_some();
         let emoji_el = match &slot.emoji {
             Some(e) => phoenix_media::emoji::emoji_element(&e.token(), 18. * phoenix_theme::zoom()),
-            None => gpui::svg().path(icons::path("emoji")).size(z(18.)).text_color(c(tok(idx::INTERACTIVE_ICON_DEFAULT))).into_any_element(),
+            None => gpui::svg()
+                .path(icons::path("emoji"))
+                .size(z(18.))
+                .text_color(c(tok(idx::INTERACTIVE_ICON_DEFAULT)))
+                .into_any_element(),
         };
         answers = answers.child(
             field_box()
@@ -223,7 +286,12 @@ pub fn render<H: PollHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
                             }
                         })),
                 )
-                .child(div().flex_1().min_w_0().child(Input::new(a).appearance(false).bordered(false)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(Input::new(a).appearance(false).bordered(false)),
+                )
                 .child(
                     div()
                         .id(("poll-answer-del", i))
@@ -234,7 +302,12 @@ pub fn render<H: PollHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
                         .justify_center()
                         .cursor_pointer()
                         .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
-                        .child(gpui::svg().path(icons::path("chat/trash")).size(z(16.)).text_color(c(tok(idx::TEXT_STRONG))))
+                        .child(
+                            gpui::svg()
+                                .path(icons::path("chat/trash"))
+                                .size(z(16.))
+                                .text_color(c(tok(idx::TEXT_STRONG))),
+                        )
                         .tooltip(tip(phoenix_i18n::t!("poll.remove_answer", n = i + 1)))
                         .on_click(cx.listener(move |_, _, _, cx| {
                             update(|s| {
@@ -249,12 +322,18 @@ pub fn render<H: PollHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
     }
     if n < MAX_ANSWERS {
         answers = answers.child(
-            div().flex().justify_end().child(button_icon("poll-add-answer", "plus", phoenix_i18n::t!("poll.add_answer"), BtnKind::Secondary).on_click(cx.listener(
-                |_, _, _, cx| {
+            div().flex().justify_end().child(
+                button_icon(
+                    "poll-add-answer",
+                    "plus",
+                    phoenix_i18n::t!("poll.add_answer"),
+                    BtnKind::Secondary,
+                )
+                .on_click(cx.listener(|_, _, _, cx| {
                     update(|s| s.answers.push(AnswerSlot::default()));
                     cx.notify();
-                },
-            ))),
+                })),
+            ),
         );
     }
     body = body.child(answers);
@@ -265,10 +344,14 @@ pub fn render<H: PollHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
         .flex()
         .flex_col()
         .child(label(phoenix_i18n::t!("poll.duration")))
-        .child(select_field("poll-duration", duration_label(DURATIONS[dur])).on_click(cx.listener(|_, _, _, cx| {
-            update(|s| s.list_open = !s.list_open);
-            cx.notify();
-        })));
+        .child(
+            select_field("poll-duration", duration_label(DURATIONS[dur])).on_click(cx.listener(
+                |_, _, _, cx| {
+                    update(|s| s.list_open = !s.list_open);
+                    cx.notify();
+                },
+            )),
+        );
     if s.list_open {
         let mut list = div()
             .mt(z(4.))
@@ -313,36 +396,62 @@ pub fn render<H: PollHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
         .flex()
         .items_center()
         .justify_between()
-        .child(checkbox_option("poll-multi", phoenix_i18n::t!("poll.allow_multi"), multi).on_click(cx.listener(|_, _, _, cx| {
-            update(|s| s.multi = !s.multi);
-            cx.notify();
-        })))
+        .child(
+            checkbox_option("poll-multi", phoenix_i18n::t!("poll.allow_multi"), multi).on_click(
+                cx.listener(|_, _, _, cx| {
+                    update(|s| s.multi = !s.multi);
+                    cx.notify();
+                }),
+            ),
+        )
         .child(
             div()
                 .flex()
                 .gap(z(8.))
                 .child(
-                    button("poll-schedule", SharedString::default(), if scheduled.is_some() { BtnKind::Active } else { BtnKind::Secondary })
-                        .w(z(40.))
-                        .min_w(z(40.))
-                        .px(z(0.))
-                        .child(gpui::svg().path(icons::path("inbox/schedule")).size(z(20.)).text_color(c(tok(if scheduled.is_some() {
-                            idx::CONTROL_CONNECTED_TEXT_DEFAULT
+                    button(
+                        "poll-schedule",
+                        SharedString::default(),
+                        if scheduled.is_some() {
+                            BtnKind::Active
                         } else {
-                            idx::CONTROL_SECONDARY_TEXT_DEFAULT
-                        }))))
-                        .tooltip(tip(H::poll_schedule_label(scheduled)))
-                        .on_click(cx.listener(|a, _, _, cx| a.open_poll_schedule(cx))),
+                            BtnKind::Secondary
+                        },
+                    )
+                    .w(z(40.))
+                    .min_w(z(40.))
+                    .px(z(0.))
+                    .child(
+                        gpui::svg()
+                            .path(icons::path("inbox/schedule"))
+                            .size(z(20.))
+                            .text_color(c(tok(if scheduled.is_some() {
+                                idx::CONTROL_CONNECTED_TEXT_DEFAULT
+                            } else {
+                                idx::CONTROL_SECONDARY_TEXT_DEFAULT
+                            }))),
+                    )
+                    .tooltip(tip(H::poll_schedule_label(scheduled)))
+                    .on_click(cx.listener(|a, _, _, cx| a.open_poll_schedule(cx))),
                 )
                 .child(
                     button("poll-post", phoenix_i18n::t!("poll.post"), BtnKind::Primary)
                         .min_w(z(100.))
                         .when(!can_post, |b| b.opacity(0.5).cursor_not_allowed())
-                        .when(can_post, |b| b.on_click(cx.listener(|a, _, _, cx| a.submit_poll(cx)))),
+                        .when(can_post, |b| {
+                            b.on_click(cx.listener(|a, _, _, cx| a.submit_poll(cx)))
+                        }),
                 ),
         );
     let body = body.children(s.emoji_menu.map(|m| emoji_menu(m, cx)));
-    card(480., phoenix_i18n::t!("poll.create_title"), None, body.into_any_element(), Some(footer.into_any_element()), cx)
+    card(
+        480.,
+        phoenix_i18n::t!("poll.create_title"),
+        None,
+        body.into_any_element(),
+        Some(footer.into_any_element()),
+        cx,
+    )
 }
 
 #[cfg(test)]
@@ -353,13 +462,19 @@ mod tests {
     fn poll_question_validates_what_the_counter_displays() {
         assert!(!question_is_valid(" \n\t "));
         assert!(question_is_valid(&"é".repeat(MAX_QUESTION)));
-        assert!(!question_is_valid(&format!(" {}", "é".repeat(MAX_QUESTION))));
+        assert!(!question_is_valid(&format!(
+            " {}",
+            "é".repeat(MAX_QUESTION)
+        )));
     }
 
     #[test]
     fn durations_match_the_client_list() {
         assert_eq!(DURATIONS[State::new(Id(1)).duration], 24);
-        let labels: Vec<String> = DURATIONS.iter().map(|h| duration_label(*h).to_string()).collect();
+        let labels: Vec<String> = DURATIONS
+            .iter()
+            .map(|h| duration_label(*h).to_string())
+            .collect();
         assert_eq!(labels.len(), 7);
         assert!(labels[3].starts_with("24"));
         assert!(labels[6].starts_with('2'));
@@ -367,9 +482,17 @@ mod tests {
 
     #[test]
     fn answer_emoji_token_formats_unicode_and_custom() {
-        let u = AnswerEmoji { id: None, name: "🔥".into(), animated: false };
+        let u = AnswerEmoji {
+            id: None,
+            name: "🔥".into(),
+            animated: false,
+        };
         assert_eq!(u.token(), "🔥");
-        let c = AnswerEmoji { id: Some(Id(42)), name: "party".into(), animated: true };
+        let c = AnswerEmoji {
+            id: Some(Id(42)),
+            name: "party".into(),
+            animated: true,
+        };
         assert_eq!(c.token(), "<a:party:42>");
     }
 }

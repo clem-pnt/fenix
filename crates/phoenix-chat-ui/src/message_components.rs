@@ -1,4 +1,6 @@
-use gpui::{AnyElement, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
+};
 use phoenix_api::models as api;
 use phoenix_theme::{generated::idx, z};
 
@@ -43,7 +45,13 @@ pub fn spoiler_cover(key: SharedString, veil: bool) -> gpui::Stateful<gpui::Div>
         .flex()
         .items_center()
         .justify_center()
-        .when(veil, |d| d.child(blurred_veil(tk(idx::BACKGROUND_SURFACE_HIGH), 44. * phoenix_theme::zoom(), 8. * phoenix_theme::zoom())))
+        .when(veil, |d| {
+            d.child(blurred_veil(
+                tk(idx::BACKGROUND_SURFACE_HIGH),
+                44. * phoenix_theme::zoom(),
+                8. * phoenix_theme::zoom(),
+            ))
+        })
         .child(
             div()
                 .px(z(12.))
@@ -54,7 +62,10 @@ pub fn spoiler_cover(key: SharedString, veil: bool) -> gpui::Stateful<gpui::Div>
                 .line_height(z(15.))
                 .font_weight(FontWeight::SEMIBOLD)
                 .text_color(tk(idx::SPOILER_WARNING_TEXT_COLOR))
-                .group_hover(group, |s| s.bg(tk(idx::SPOILER_WARNING_BACKGROUND_COLOR_HOVER)).text_color(tk(idx::SPOILER_WARNING_TEXT_COLOR_HOVER)))
+                .group_hover(group, |s| {
+                    s.bg(tk(idx::SPOILER_WARNING_BACKGROUND_COLOR_HOVER))
+                        .text_color(tk(idx::SPOILER_WARNING_TEXT_COLOR_HOVER))
+                })
                 .child(phoenix_i18n::t!("chat.spoiler")),
         )
         .on_click(move |_, _, cx| phoenix_media::reveal(key.clone(), cx))
@@ -64,7 +75,11 @@ pub fn erf(x: f32) -> f32 {
     let s = x.signum();
     let x = x.abs();
     let t = 1. / (1. + 0.327_591_1 * x);
-    let y = 1. - (((((1.061_405_4 * t - 1.453_152_1) * t) + 1.421_413_7) * t - 0.284_496_74) * t + 0.254_829_6) * t * (-x * x).exp();
+    let y = 1.
+        - (((((1.061_405_4 * t - 1.453_152_1) * t) + 1.421_413_7) * t - 0.284_496_74) * t
+            + 0.254_829_6)
+            * t
+            * (-x * x).exp();
     s * y
 }
 
@@ -84,20 +99,31 @@ pub fn blurred_veil(color: gpui::Hsla, sigma: f32, radius: f32) -> impl IntoElem
             let cell = (w.max(h) / 64.).max(4.);
             let (nx, ny) = ((w / cell).ceil() as usize, (h / cell).ceil() as usize);
             let (cw, chh) = (w / nx as f32, h / ny as f32);
-            let cols: Vec<f32> = (0..nx).map(|i| blur_coverage((i as f32 + 0.5) * cw, w, sigma)).collect();
+            let cols: Vec<f32> = (0..nx)
+                .map(|i| blur_coverage((i as f32 + 0.5) * cw, w, sigma))
+                .collect();
             for j in 0..ny {
                 let cy = (j as f32 + 0.5) * chh;
                 let ay = blur_coverage(cy, h, sigma);
                 for (i, ax) in cols.iter().enumerate() {
                     let cx = (i as f32 + 0.5) * cw;
-                    let (dx, dy) = ((radius - cx).max(cx - (w - radius)).max(0.), (radius - cy).max(cy - (h - radius)).max(0.));
+                    let (dx, dy) = (
+                        (radius - cx).max(cx - (w - radius)).max(0.),
+                        (radius - cy).max(cy - (h - radius)).max(0.),
+                    );
                     if dx * dx + dy * dy > radius * radius {
                         continue;
                     }
                     let mut c = color;
                     c.a *= ax * ay;
-                    let o = gpui::point(b.origin.x + gpui::px(i as f32 * cw), b.origin.y + gpui::px(j as f32 * chh));
-                    window.paint_quad(gpui::fill(gpui::Bounds::new(o, gpui::size(gpui::px(cw), gpui::px(chh))), c));
+                    let o = gpui::point(
+                        b.origin.x + gpui::px(i as f32 * cw),
+                        b.origin.y + gpui::px(j as f32 * chh),
+                    );
+                    window.paint_quad(gpui::fill(
+                        gpui::Bounds::new(o, gpui::size(gpui::px(cw), gpui::px(chh))),
+                        c,
+                    ));
                 }
             }
         },
@@ -152,9 +178,16 @@ pub enum ButtonAction {
 
 pub fn button_action(b: &api::Button) -> ButtonAction {
     match b.style {
-        api::ButtonStyle::Link => b.url.clone().filter(|u| !u.is_empty()).map_or(ButtonAction::None, ButtonAction::Open),
+        api::ButtonStyle::Link => b
+            .url
+            .clone()
+            .filter(|u| !u.is_empty())
+            .map_or(ButtonAction::None, ButtonAction::Open),
         api::ButtonStyle::Premium => ButtonAction::Store,
-        _ => b.custom_id.clone().map_or(ButtonAction::None, ButtonAction::Interact),
+        _ => b
+            .custom_id
+            .clone()
+            .map_or(ButtonAction::None, ButtonAction::Interact),
     }
 }
 
@@ -163,7 +196,12 @@ pub fn media_harm(flags: u64) -> u8 {
     (if flags & 1 != 0 { HARM_EXPLICIT } else { 0 }) | (if flags & 2 != 0 { HARM_GORE } else { 0 })
 }
 
-pub fn as_attachment(m: &api::UnfurledMedia, name: Option<&str>, size: u64, spoiler: bool) -> phoenix_model::Attachment {
+pub fn as_attachment(
+    m: &api::UnfurledMedia,
+    name: Option<&str>,
+    size: u64,
+    spoiler: bool,
+) -> phoenix_model::Attachment {
     use phoenix_model::AttachmentKind as K;
     let ct = m.content_type.as_deref().unwrap_or("");
     let sized = m.size().is_some();
@@ -184,7 +222,12 @@ pub fn as_attachment(m: &api::UnfurledMedia, name: Option<&str>, size: u64, spoi
     phoenix_model::Attachment {
         id: Default::default(),
         filename: base.into(),
-        url: if matches!(kind, K::Image | K::Video) { m.fetch_url().to_owned() } else { m.url.clone() }.into(),
+        url: if matches!(kind, K::Image | K::Video) {
+            m.fetch_url().to_owned()
+        } else {
+            m.url.clone()
+        }
+        .into(),
         width: w,
         height: h,
         is_image: kind == K::Image,
@@ -202,19 +245,37 @@ pub fn as_attachment(m: &api::UnfurledMedia, name: Option<&str>, size: u64, spoi
 }
 
 pub fn hash(s: &str) -> u64 {
-    s.bytes().fold(1469598103934665603u64, |h, b| (h ^ b as u64).wrapping_mul(1099511628211))
+    s.bytes().fold(1469598103934665603u64, |h, b| {
+        (h ^ b as u64).wrapping_mul(1099511628211)
+    })
 }
 
 pub fn votes_text(n: u32) -> String {
-    let one = if phoenix_i18n::locale() == "fr" { n < 2 } else { n == 1 };
-    if one { phoenix_i18n::t!("poll.vote_one", n = n).to_string() } else { phoenix_i18n::t!("poll.votes", n = n).to_string() }
+    let one = if phoenix_i18n::locale() == "fr" {
+        n < 2
+    } else {
+        n == 1
+    };
+    if one {
+        phoenix_i18n::t!("poll.vote_one", n = n).to_string()
+    } else {
+        phoenix_i18n::t!("poll.votes", n = n).to_string()
+    }
 }
 
 pub fn time_left(secs: i64) -> String {
-    let one = |n: i64| if phoenix_i18n::locale() == "fr" { n < 2 } else { n == 1 };
+    let one = |n: i64| {
+        if phoenix_i18n::locale() == "fr" {
+            n < 2
+        } else {
+            n == 1
+        }
+    };
     match secs {
         s if s >= 86_400 => phoenix_i18n::t!("poll.days_left", n = s / 86_400).to_string(),
-        s if s >= 3_600 && one(s / 3_600) => phoenix_i18n::t!("poll.hours_left_one", n = s / 3_600).to_string(),
+        s if s >= 3_600 && one(s / 3_600) => {
+            phoenix_i18n::t!("poll.hours_left_one", n = s / 3_600).to_string()
+        }
         s if s >= 3_600 => phoenix_i18n::t!("poll.hours_left", n = s / 3_600).to_string(),
         s if s >= 60 => phoenix_i18n::t!("poll.minutes_left", n = s / 60).to_string(),
         _ => phoenix_i18n::t!("poll.lt_minute").to_string(),
@@ -222,7 +283,11 @@ pub fn time_left(secs: i64) -> String {
 }
 
 pub fn percent(count: u32, total: u32) -> u32 {
-    if total == 0 { 0 } else { ((count as f64 * 100.) / total as f64).round() as u32 }
+    if total == 0 {
+        0
+    } else {
+        ((count as f64 * 100.) / total as f64).round() as u32
+    }
 }
 
 pub fn answer_style(expired: bool, leader: bool, self_vote: bool) -> (Option<usize>, usize) {
@@ -252,7 +317,6 @@ mod tests {
         assert_eq!(super::heading_px(2) / 16. * 22., 27.5);
     }
 
-
     #[test]
     fn spoiler_veil_matches_the_client_blur() {
         let a = super::blur_coverage(26.4, 52.85, 44.);
@@ -264,25 +328,72 @@ mod tests {
     #[test]
     fn poll_answer_styles_follow_the_client() {
         use phoenix_theme::generated::idx;
-        assert_eq!(super::answer_style(true, true, true), (Some(idx::STATUS_POSITIVE), idx::POLLS_VICTOR_FILL));
-        assert_eq!(super::answer_style(true, true, false), (Some(idx::STATUS_POSITIVE), idx::POLLS_VICTOR_FILL));
-        assert_eq!(super::answer_style(true, false, true), (None, idx::INTERACTIVE_BACKGROUND_ACTIVE));
-        assert_eq!(super::answer_style(false, true, true), (Some(idx::CONTROL_BRAND_FOREGROUND), idx::POLLS_VOTED_FILL));
-        assert_eq!(super::answer_style(false, true, false), (None, idx::INTERACTIVE_BACKGROUND_ACTIVE));
+        assert_eq!(
+            super::answer_style(true, true, true),
+            (Some(idx::STATUS_POSITIVE), idx::POLLS_VICTOR_FILL)
+        );
+        assert_eq!(
+            super::answer_style(true, true, false),
+            (Some(idx::STATUS_POSITIVE), idx::POLLS_VICTOR_FILL)
+        );
+        assert_eq!(
+            super::answer_style(true, false, true),
+            (None, idx::INTERACTIVE_BACKGROUND_ACTIVE)
+        );
+        assert_eq!(
+            super::answer_style(false, true, true),
+            (Some(idx::CONTROL_BRAND_FOREGROUND), idx::POLLS_VOTED_FILL)
+        );
+        assert_eq!(
+            super::answer_style(false, true, false),
+            (None, idx::INTERACTIVE_BACKGROUND_ACTIVE)
+        );
     }
 
     #[test]
     fn button_actions() {
         use phoenix_api::models::{Button, ButtonStyle};
-        let link = Button { style: ButtonStyle::Link, url: Some("https://example.com/a?b=1".into()), ..Default::default() };
-        assert_eq!(button_action(&link), ButtonAction::Open("https://example.com/a?b=1".into()));
-        let go = Button { style: ButtonStyle::Success, custom_id: Some("go".into()), ..Default::default() };
+        let link = Button {
+            style: ButtonStyle::Link,
+            url: Some("https://example.com/a?b=1".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            button_action(&link),
+            ButtonAction::Open("https://example.com/a?b=1".into())
+        );
+        let go = Button {
+            style: ButtonStyle::Success,
+            custom_id: Some("go".into()),
+            ..Default::default()
+        };
         assert_eq!(button_action(&go), ButtonAction::Interact("go".into()));
-        assert_eq!(button_action(&Button { style: ButtonStyle::Premium, ..Default::default() }), ButtonAction::Store);
-        assert_eq!(button_action(&Button { style: ButtonStyle::Link, ..Default::default() }), ButtonAction::None);
-        assert_eq!(button_tokens(ButtonStyle::Premium), button_tokens(ButtonStyle::Primary));
-        assert_eq!(button_tokens(ButtonStyle::Link), button_tokens(ButtonStyle::Secondary));
-        assert_eq!(button_tokens(ButtonStyle::Danger)[0], idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT);
+        assert_eq!(
+            button_action(&Button {
+                style: ButtonStyle::Premium,
+                ..Default::default()
+            }),
+            ButtonAction::Store
+        );
+        assert_eq!(
+            button_action(&Button {
+                style: ButtonStyle::Link,
+                ..Default::default()
+            }),
+            ButtonAction::None
+        );
+        assert_eq!(
+            button_tokens(ButtonStyle::Premium),
+            button_tokens(ButtonStyle::Primary)
+        );
+        assert_eq!(
+            button_tokens(ButtonStyle::Link),
+            button_tokens(ButtonStyle::Secondary)
+        );
+        assert_eq!(
+            button_tokens(ButtonStyle::Danger)[0],
+            idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT
+        );
     }
 
     #[test]
@@ -297,23 +408,54 @@ mod tests {
             ..Default::default()
         };
         let a = as_attachment(&m, None, 0, true);
-        assert_eq!((a.filename.as_ref(), a.url.as_ref(), a.width, a.spoiler), ("b.png", "https://media.example/a/b.png?ex=1", 800, true));
+        assert_eq!(
+            (a.filename.as_ref(), a.url.as_ref(), a.width, a.spoiler),
+            ("b.png", "https://media.example/a/b.png?ex=1", 800, true)
+        );
         assert_eq!(a.kind, phoenix_model::AttachmentKind::Image);
-        let f = UnfurledMedia { url: "https://cdn.example/t.html".into(), width: Some(0), height: Some(0), content_type: Some("text/html".into()), ..Default::default() };
+        let f = UnfurledMedia {
+            url: "https://cdn.example/t.html".into(),
+            width: Some(0),
+            height: Some(0),
+            content_type: Some("text/html".into()),
+            ..Default::default()
+        };
         let a = as_attachment(&f, Some("t.html"), 40104, false);
-        assert_eq!((a.kind, a.url.as_ref(), a.size), (phoenix_model::AttachmentKind::File, "https://cdn.example/t.html", 40104));
+        assert_eq!(
+            (a.kind, a.url.as_ref(), a.size),
+            (
+                phoenix_model::AttachmentKind::File,
+                "https://cdn.example/t.html",
+                40104
+            )
+        );
     }
 
     #[test]
     fn component_media_carries_its_scan_metadata() {
         use phoenix_api::models::{ContentScanMetadata, UnfurledMedia};
         let m: UnfurledMedia = serde_json::from_str(r#"{"url":"https://cdn.example/x.png","width":10,"height":10,"content_type":"image/png","content_scan_metadata":{"version":4,"flags":2}}"#).unwrap();
-        assert_eq!(m.content_scan_metadata, Some(ContentScanMetadata { version: Some(4), flags: 2 }));
+        assert_eq!(
+            m.content_scan_metadata,
+            Some(ContentScanMetadata {
+                version: Some(4),
+                flags: 2
+            })
+        );
         let a = as_attachment(&m, None, 0, false);
         assert_eq!((a.harm, a.unscanned), (phoenix_base::prefs::HARM_GORE, 0));
-        let bare = UnfurledMedia { url: "https://cdn.example/y.png".into(), ..Default::default() };
+        let bare = UnfurledMedia {
+            url: "https://cdn.example/y.png".into(),
+            ..Default::default()
+        };
         let b = as_attachment(&bare, None, 0, false);
-        assert_eq!((b.harm, b.unscanned), (0, phoenix_base::prefs::HARM_EXPLICIT | phoenix_base::prefs::HARM_GORE));
+        assert_eq!(
+            (b.harm, b.unscanned),
+            (
+                0,
+                phoenix_base::prefs::HARM_EXPLICIT | phoenix_base::prefs::HARM_GORE
+            )
+        );
         assert_eq!(media_harm(1), phoenix_base::prefs::HARM_EXPLICIT);
     }
 

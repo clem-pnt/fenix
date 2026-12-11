@@ -12,7 +12,13 @@ pub fn typing_geometry(size: f32) -> TypingGeometry {
     let k = r - st / 2.;
     let h = st + 2. * k;
     TypingGeometry {
-        hole: blob_mask::Hole { x: size - st - (1.5 * st + 2. * k) / 2., y: size - st - k, w: 2.5 * st + 2. * k, h, r: h / 2. },
+        hole: blob_mask::Hole {
+            x: size - st - (1.5 * st + 2. * k) / 2.,
+            y: size - st - k,
+            w: 2.5 * st + 2. * k,
+            h,
+            r: h / 2.,
+        },
         pill: (size - 1.75 * st, size - st, 2.5 * st, st),
         dots: (size - 1.375 * st, size - st / 1.333, st / 4.),
     }
@@ -30,27 +36,55 @@ pub fn typing_cutout_colored(content: impl IntoElement, size: f32, color: Hsla) 
     let (px_, py, pw, ph) = g.pill;
     let (dx, dy, dr) = g.dots;
     let focused = phoenix_media::emoji::window_focused();
-    let mut dots = div().absolute().left(px(dx)).top(px(dy)).w(px(7. * dr)).h(px(2. * dr));
+    let mut dots = div()
+        .absolute()
+        .left(px(dx))
+        .top(px(dy))
+        .w(px(7. * dr))
+        .h(px(2. * dr));
     for i in 0..3 {
         let cx = dr + dr * 2.5 * i as f32;
         let dot = div().rounded_full().bg(gpui::white());
         let dot = if focused {
-            dot.with_animation(("avatar-typing-dot", i), gpui::Animation::new(std::time::Duration::from_millis(1200)).repeat(), move |d, t| {
-                let (scale, opacity) = typing_dot_frame(i, t);
-                d.size(px(2. * dr * scale)).opacity(opacity)
-            })
+            dot.with_animation(
+                ("avatar-typing-dot", i),
+                gpui::Animation::new(std::time::Duration::from_millis(1200)).repeat(),
+                move |d, t| {
+                    let (scale, opacity) = typing_dot_frame(i, t);
+                    d.size(px(2. * dr * scale)).opacity(opacity)
+                },
+            )
             .into_any_element()
         } else {
             dot.size(px(2. * dr)).into_any_element()
         };
-        dots = dots.child(div().absolute().left(px(cx - dr)).top_0().size(px(2. * dr)).flex().items_center().justify_center().child(dot));
+        dots = dots.child(
+            div()
+                .absolute()
+                .left(px(cx - dr))
+                .top_0()
+                .size(px(2. * dr))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(dot),
+        );
     }
     div()
         .relative()
         .flex_none()
         .size(px(size))
         .child(blob_mask::cut(content, [g.hole]))
-        .child(div().absolute().left(px(px_)).top(px(py)).w(px(pw)).h(px(ph)).rounded(px(ph / 2.)).bg(color))
+        .child(
+            div()
+                .absolute()
+                .left(px(px_))
+                .top(px(py))
+                .w(px(pw))
+                .h(px(ph))
+                .rounded(px(ph / 2.))
+                .bg(color),
+        )
         .child(dots)
 }
 
@@ -75,9 +109,20 @@ mod typing_avatar_tests {
     #[test]
     fn typing_cutout_matches_the_client_mask_at_32() {
         let g = typing_geometry(32.);
-        assert_eq!(g.hole, blob_mask::Hole { x: 11.5, y: 19., w: 31., h: 16., r: 8. });
+        assert_eq!(
+            g.hole,
+            blob_mask::Hole {
+                x: 11.5,
+                y: 19.,
+                w: 31.,
+                h: 16.,
+                r: 8.
+            }
+        );
         assert_eq!(g.pill, (14.5, 22., 25., 10.));
-        assert!((g.dots.0 - 18.25).abs() < 1e-3 && (g.dots.1 - 24.5).abs() < 0.01 && g.dots.2 == 2.5);
+        assert!(
+            (g.dots.0 - 18.25).abs() < 1e-3 && (g.dots.1 - 24.5).abs() < 0.01 && g.dots.2 == 2.5
+        );
     }
 
     #[test]

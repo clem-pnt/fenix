@@ -1,5 +1,5 @@
 use gpui::SharedString;
-use phoenix_model::{Id, Channel, ImageRef};
+use phoenix_model::{Channel, Id, ImageRef};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RelationshipKind {
@@ -110,8 +110,15 @@ pub enum NavEvent {
     RelationshipUpsert(Relationship),
     RelationshipRemove(Id),
     GameRequests(Vec<(Id, Id)>),
-    GameRequest { user: Id, app: Id, incoming: bool },
-    Activity { user: Id, activity: Option<SharedString> },
+    GameRequest {
+        user: Id,
+        app: Id,
+        incoming: bool,
+    },
+    Activity {
+        user: Id,
+        activity: Option<SharedString>,
+    },
     ThreadUpsert(Channel),
     ThreadActive(Channel),
     ThreadDelete(Id),
@@ -140,31 +147,72 @@ pub enum NavRequest {
     FetchInviteEvent(String, Id),
     TopEmojis(Id),
     AcceptInvite(String, &'static str),
-    CreateGuild { name: String, icon: Option<String>, template: Option<String>, community: Option<bool> },
+    CreateGuild {
+        name: String,
+        icon: Option<String>,
+        template: Option<String>,
+        community: Option<bool>,
+    },
     ResolveTemplate(String),
-    CreateFromTemplate { code: String, name: String, icon: Option<String> },
+    CreateFromTemplate {
+        code: String,
+        name: String,
+        icon: Option<String>,
+    },
     FetchOnboarding(Id),
     FetchRoleMemberCounts(Id),
     FetchApplications(Vec<Id>),
-    SubmitApplication { guild: Id, body: serde_json::Value },
-    SubmitOnboarding { guild: Id, options: Vec<String>, prompts: Vec<String> },
+    SubmitApplication {
+        guild: Id,
+        body: serde_json::Value,
+    },
+    SubmitOnboarding {
+        guild: Id,
+        options: Vec<String>,
+        prompts: Vec<String>,
+    },
     FetchMemberVerification(Id),
-    SubmitMemberVerification { guild: Id, version: String, rules: Vec<String> },
+    SubmitMemberVerification {
+        guild: Id,
+        version: String,
+        rules: Vec<String>,
+    },
     JoinGuild(Id),
     CreateInvite(Id),
-    LeaveGuild { guild: Id, lurking: bool },
-    Relationship { user: Id, action: RelAction },
+    LeaveGuild {
+        guild: Id,
+        lurking: bool,
+    },
+    Relationship {
+        user: Id,
+        action: RelAction,
+    },
     FetchRelationships,
     OpenDm(Id),
     CloseDm(Id),
-    MessageRequest { channel: Id, accept: bool },
+    MessageRequest {
+        channel: Id,
+        accept: bool,
+    },
     RejectMessageRequests(Vec<Id>),
     MessageRequestPreviews(Vec<Id>),
     AckChannel(Id),
     AckGuilds(Vec<Id>),
-    Mute { guild: Option<Id>, channel: Option<Id>, muted: bool, secs: Option<u32> },
-    NotifyLevel { guild: Option<Id>, channel: Option<Id>, level: u8 },
-    GuildNotify { guild: Id, fields: serde_json::Value },
+    Mute {
+        guild: Option<Id>,
+        channel: Option<Id>,
+        muted: bool,
+        secs: Option<u32>,
+    },
+    NotifyLevel {
+        guild: Option<Id>,
+        channel: Option<Id>,
+        level: u8,
+    },
+    GuildNotify {
+        guild: Id,
+        fields: serde_json::Value,
+    },
     GuildSettingsBulk(serde_json::Value),
 }
 
@@ -176,6 +224,9 @@ pub enum NavReply {
     Text(SharedString),
     Channel(Channel),
     Json(serde_json::Value),
-    Relationships { records: Vec<Relationship>, users: Vec<phoenix_model::User> },
+    Relationships {
+        records: Vec<Relationship>,
+        users: Vec<phoenix_model::User>,
+    },
     Previews(Vec<(Id, Option<phoenix_model::Message>)>),
 }

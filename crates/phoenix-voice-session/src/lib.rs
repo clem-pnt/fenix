@@ -7,4 +7,6 @@ pub mod roster;
 pub mod soundboard;
 pub mod stream;
 
-use phoenix_backend::types::voice::{MediaFailure, StreamSource, StreamUiEvent, VoiceControl, VoiceStatus, VoiceUiEvent};
+use phoenix_backend::types::voice::{
+    MediaFailure, StreamSource, StreamUiEvent, VoiceControl, VoiceStatus, VoiceUiEvent,
+};

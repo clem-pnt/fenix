@@ -12,7 +12,13 @@ pub fn view_kept(view: gpui::EntityId) -> bool {
 }
 
 pub fn hovered_keys() -> Vec<u64> {
-    HOVER.with(|h| h.borrow().iter().filter(|(_, s)| s.0).map(|(k, _)| *k).collect())
+    HOVER.with(|h| {
+        h.borrow()
+            .iter()
+            .filter(|(_, s)| s.0)
+            .map(|(k, _)| *k)
+            .collect()
+    })
 }
 
 thread_local! {
@@ -49,8 +55,12 @@ pub fn state(key: u64) -> Option<(bool, std::time::Instant)> {
 pub fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32) -> impl Fn(f32) -> f32 + Copy + 'static {
     move |t: f32| {
         let t = t.clamp(0., 1.);
-        let bez = |p1: f32, p2: f32, s: f32| 3. * (1. - s) * (1. - s) * s * p1 + 3. * (1. - s) * s * s * p2 + s * s * s;
-        let dx = |s: f32| 3. * (1. - s) * (1. - s) * x1 + 6. * (1. - s) * s * (x2 - x1) + 3. * s * s * (1. - x2);
+        let bez = |p1: f32, p2: f32, s: f32| {
+            3. * (1. - s) * (1. - s) * s * p1 + 3. * (1. - s) * s * s * p2 + s * s * s
+        };
+        let dx = |s: f32| {
+            3. * (1. - s) * (1. - s) * x1 + 6. * (1. - s) * s * (x2 - x1) + 3. * s * s * (1. - x2)
+        };
         let mut s = t;
         for _ in 0..8 {
             let d = dx(s);
@@ -87,11 +97,12 @@ pub fn set_hover(key: u64, over: bool) -> bool {
 }
 
 pub fn track(el: gpui::Stateful<Div>, key: u64) -> gpui::Stateful<Div> {
-    el.child(hover_guard(key)).on_hover(move |over, window, cx| {
-        if set_hover(key, *over) {
-            redraw(key, window, cx);
-        }
-    })
+    el.child(hover_guard(key))
+        .on_hover(move |over, window, cx| {
+            if set_hover(key, *over) {
+                redraw(key, window, cx);
+            }
+        })
 }
 
 thread_local! {
@@ -101,7 +112,10 @@ thread_local! {
 }
 
 fn redraw(key: u64, window: &mut gpui::Window, cx: &mut gpui::App) {
-    match PAINTED_IN.with(|p| p.borrow().get(&key).copied()).filter(|v| view_kept(*v)) {
+    match PAINTED_IN
+        .with(|p| p.borrow().get(&key).copied())
+        .filter(|v| view_kept(*v))
+    {
         Some(view) => cx.notify(view),
         None => window.refresh(),
     }
@@ -131,7 +145,11 @@ pub fn begin_frame() {
 fn sweep(frame: u64) -> Vec<u64> {
     PAINTED.with(|p| {
         let mut p = p.borrow_mut();
-        let gone: Vec<u64> = p.iter().filter(|(_, seen)| **seen + 1 < frame).map(|(k, _)| *k).collect();
+        let gone: Vec<u64> = p
+            .iter()
+            .filter(|(_, seen)| **seen + 1 < frame)
+            .map(|(k, _)| *k)
+            .collect();
         for k in &gone {
             p.remove(k);
         }
@@ -143,10 +161,23 @@ fn sweep(frame: u64) -> Vec<u64> {
 pub fn mix(a: gpui::Hsla, b: gpui::Hsla, t: f32) -> gpui::Hsla {
     let (a, b): (gpui::Rgba, gpui::Rgba) = (a.into(), b.into());
     let l = |x: f32, y: f32| x + (y - x) * t;
-    gpui::Rgba { r: l(a.r, b.r), g: l(a.g, b.g), b: l(a.b, b.b), a: l(a.a, b.a) }.into()
+    gpui::Rgba {
+        r: l(a.r, b.r),
+        g: l(a.g, b.g),
+        b: l(a.b, b.b),
+        a: l(a.a, b.a),
+    }
+    .into()
 }
 
-pub fn fade_layer(key: u64, rest: gpui::Hsla, hover: gpui::Hsla, ms: u64, curve: gpui::CubicBezier, radius: f32) -> gpui::AnyElement {
+pub fn fade_layer(
+    key: u64,
+    rest: gpui::Hsla,
+    hover: gpui::Hsla,
+    ms: u64,
+    curve: gpui::CubicBezier,
+    radius: f32,
+) -> gpui::AnyElement {
     fade_layer_pressed(key, rest, hover, None, ms, curve, radius)
 }
 
@@ -163,15 +194,27 @@ pub fn fade_layer_pressed(
     let state = HOVER.with(|h| h.borrow().get(&key).copied());
     let on = state.is_some_and(|s| s.0);
     let (from, to) = if on { (rest, hover) } else { (hover, rest) };
-    let mut layer = div().absolute().top_0().left_0().size_full().rounded(z(radius)).id("fade-layer").bg(to);
+    let mut layer = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .rounded(z(radius))
+        .id("fade-layer")
+        .bg(to);
     if let Some((group, col)) = pressed {
         layer = layer.group_active(group, move |s| s.bg(col));
     }
     let t = state.and_then(|(_, at)| {
-        (at.elapsed().as_millis() < ms as u128)
-            .then(|| gpui::Transition::ease(std::time::Duration::from_millis(ms), curve).start(at).background(from, to))
+        (at.elapsed().as_millis() < ms as u128).then(|| {
+            gpui::Transition::ease(std::time::Duration::from_millis(ms), curve)
+                .start(at)
+                .background(from, to)
+        })
     });
-    layer.present_transition(gpui::ElementId::NamedInteger("fade-pt".into(), key), t).into_any_element()
+    layer
+        .present_transition(gpui::ElementId::NamedInteger("fade-pt".into(), key), t)
+        .into_any_element()
 }
 
 pub const EASE_OUT_QUAD: gpui::CubicBezier = gpui::CubicBezier(0.25, 0.46, 0.45, 0.94);
@@ -219,24 +262,44 @@ pub fn opacity_fade(key: u64, ms: u64, el: Div) -> gpui::AnyElement {
     let on = state.is_some_and(|s| s.0);
     let t = state.and_then(|(_, at)| {
         let (from, to) = if on { (0., 1.) } else { (1., 0.) };
-        (at.elapsed().as_millis() < ms as u128)
-            .then(|| gpui::Transition::ease(phoenix_base::prefs::motion(ms), EASE).start(at).opacity(from, to))
+        (at.elapsed().as_millis() < ms as u128).then(|| {
+            gpui::Transition::ease(phoenix_base::prefs::motion(ms), EASE)
+                .start(at)
+                .opacity(from, to)
+        })
     });
     let shown = on || t.is_some();
-    el.opacity(if shown { 1. } else { 0. }).id("opacity-fade").present_transition(gpui::ElementId::NamedInteger("opacity-pt".into(), key), t).into_any_element()
+    el.opacity(if shown { 1. } else { 0. })
+        .id("opacity-fade")
+        .present_transition(gpui::ElementId::NamedInteger("opacity-pt".into(), key), t)
+        .into_any_element()
 }
 
 pub fn ease_out(t: f32) -> f32 {
     1. - (1. - t) * (1. - t)
 }
 
-pub fn fade_to(key: u64, on: bool, rest: gpui::Hsla, hover: gpui::Hsla, ms: u64, curve: gpui::CubicBezier, radius: f32) -> gpui::AnyElement {
+pub fn fade_to(
+    key: u64,
+    on: bool,
+    rest: gpui::Hsla,
+    hover: gpui::Hsla,
+    ms: u64,
+    curve: gpui::CubicBezier,
+    radius: f32,
+) -> gpui::AnyElement {
     HOVER.with(|h| {
         let mut h = h.borrow_mut();
         match h.get(&key) {
             Some(s) if s.0 == on => {}
             None => {
-                h.insert(key, (on, std::time::Instant::now() - std::time::Duration::from_secs(1)));
+                h.insert(
+                    key,
+                    (
+                        on,
+                        std::time::Instant::now() - std::time::Duration::from_secs(1),
+                    ),
+                );
             }
             Some(_) => {
                 h.insert(key, (on, std::time::Instant::now()));
@@ -247,19 +310,32 @@ pub fn fade_to(key: u64, on: bool, rest: gpui::Hsla, hover: gpui::Hsla, ms: u64,
 }
 
 pub fn tip_transition(origin: (f32, f32)) -> gpui::Transition {
-    gpui::Transition::ease(phoenix_base::prefs::motion(100), EASE_OUT_QUAD).origin(origin.0, origin.1).scale(0.95, 1.)
+    gpui::Transition::ease(phoenix_base::prefs::motion(100), EASE_OUT_QUAD)
+        .origin(origin.0, origin.1)
+        .scale(0.95, 1.)
 }
 
-pub fn tip_zoom(id: &'static str, origin: (f32, f32), el: impl gpui::IntoElement + 'static) -> gpui::AnyElement {
+pub fn tip_zoom(
+    id: &'static str,
+    origin: (f32, f32),
+    el: impl gpui::IntoElement + 'static,
+) -> gpui::AnyElement {
     use gpui::{IntoElement, PresentTransitionExt};
-    el.present_transition(id, Some(tip_transition(origin))).into_any_element()
+    el.present_transition(id, Some(tip_transition(origin)))
+        .into_any_element()
 }
 
 pub fn forget(key: u64) {
     HOVER.with(|h| {
         let mut h = h.borrow_mut();
         if h.get(&key).is_none_or(|s| s.0) {
-            h.insert(key, (false, std::time::Instant::now() - std::time::Duration::from_secs(1)));
+            h.insert(
+                key,
+                (
+                    false,
+                    std::time::Instant::now() - std::time::Duration::from_secs(1),
+                ),
+            );
         }
     });
 }
@@ -322,7 +398,8 @@ mod sweep_tests {
 
     #[test]
     fn blur_resets_the_hovered_avatar_so_refocus_shows_the_first_frame() {
-        let url: gpui::SharedString = "https://cdn.discordapp.com/avatars/1/a_ff.gif?size=64".into();
+        let url: gpui::SharedString =
+            "https://cdn.discordapp.com/avatars/1/a_ff.gif?size=64".into();
         phoenix_media::HOVERED_AVATAR.with(|h| *h.borrow_mut() = Some(url.clone()));
         assert!(phoenix_media::avatar_hovered(&url));
         blur_all();

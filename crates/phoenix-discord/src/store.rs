@@ -1,5 +1,5 @@
+pub use phoenix_backend::types::secret::Secret;
 use std::sync::Mutex;
-pub use phoenix_backend::types::secret::{Secret};
 
 pub trait TokenStore: Send + Sync + 'static {
     fn load(&self) -> Result<Option<Secret>, String>;
@@ -62,7 +62,9 @@ impl TokenStore for KeyringStore {
         if keyring_off() {
             return Err("keyring disabled in sandbox".into());
         }
-        Self::entry()?.set_password(token.expose()).map_err(|e| e.to_string())
+        Self::entry()?
+            .set_password(token.expose())
+            .map_err(|e| e.to_string())
     }
     fn clear(&self) -> Result<(), String> {
         if keyring_off() {

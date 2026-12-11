@@ -9,11 +9,15 @@ pub struct Affinity {
 }
 
 pub fn personalization_consented(v: &serde_json::Value) -> bool {
-    v.get("personalization").and_then(|p| p.get("consented")).and_then(serde_json::Value::as_bool).unwrap_or(false)
+    v.get("personalization")
+        .and_then(|p| p.get("consented"))
+        .and_then(serde_json::Value::as_bool)
+        .unwrap_or(false)
 }
 
 pub fn parse_affinities(v: &serde_json::Value) -> Vec<Affinity> {
-    let num = |e: &serde_json::Value, k: &str| e.get(k).and_then(serde_json::Value::as_f64).unwrap_or(0.);
+    let num =
+        |e: &serde_json::Value, k: &str| e.get(k).and_then(serde_json::Value::as_f64).unwrap_or(0.);
     v.get("user_affinities")
         .and_then(serde_json::Value::as_array)
         .map(|a| {

@@ -25,7 +25,12 @@ pub struct UserAudio {
 
 impl Default for UserAudio {
     fn default() -> Self {
-        Self { volume: 100, muted: false, soundboard_muted: false, video_disabled: false }
+        Self {
+            volume: 100,
+            muted: false,
+            soundboard_muted: false,
+            video_disabled: false,
+        }
     }
 }
 
@@ -39,7 +44,10 @@ pub const STREAM_DEFAULT_VOLUME: f32 = 18.;
 
 impl Default for StreamAudio {
     fn default() -> Self {
-        Self { volume: STREAM_DEFAULT_VOLUME, muted: false }
+        Self {
+            volume: STREAM_DEFAULT_VOLUME,
+            muted: false,
+        }
     }
 }
 
@@ -133,11 +141,29 @@ impl VoicePrefs {
                 m.iter()
                     .filter_map(|(k, u)| {
                         let id = k.parse().ok()?;
-                        let volume = u.get("volume").and_then(Value::as_u64).unwrap_or(100).min(200) as u32;
+                        let volume = u
+                            .get("volume")
+                            .and_then(Value::as_u64)
+                            .unwrap_or(100)
+                            .min(200) as u32;
                         let muted = u.get("muted").and_then(Value::as_bool).unwrap_or(false);
-                        let soundboard_muted = u.get("soundboard_muted").and_then(Value::as_bool).unwrap_or(false);
-                        let video_disabled = u.get("video_disabled").and_then(Value::as_bool).unwrap_or(false);
-                        Some((id, UserAudio { volume, muted, soundboard_muted, video_disabled }))
+                        let soundboard_muted = u
+                            .get("soundboard_muted")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        let video_disabled = u
+                            .get("video_disabled")
+                            .and_then(Value::as_bool)
+                            .unwrap_or(false);
+                        Some((
+                            id,
+                            UserAudio {
+                                volume,
+                                muted,
+                                soundboard_muted,
+                                video_disabled,
+                            },
+                        ))
                     })
                     .collect()
             })
@@ -149,7 +175,10 @@ impl VoicePrefs {
                 m.iter()
                     .filter_map(|(k, u)| {
                         let id = k.parse().ok()?;
-                        let volume = u.get("volume").and_then(Value::as_f64).map_or(STREAM_DEFAULT_VOLUME, |x| x.clamp(0., 200.) as f32);
+                        let volume = u
+                            .get("volume")
+                            .and_then(Value::as_f64)
+                            .map_or(STREAM_DEFAULT_VOLUME, |x| x.clamp(0., 200.) as f32);
                         let muted = u.get("muted").and_then(Value::as_bool).unwrap_or(false);
                         Some((id, StreamAudio { volume, muted }))
                     })
@@ -160,26 +189,49 @@ impl VoicePrefs {
             input_device: s("input_device"),
             output_device: s("output_device"),
             camera_device: s("camera_device"),
-            input_volume: n("input_volume").map(|x| x.clamp(0., 100.) as u32).unwrap_or(d.input_volume),
-            output_volume: n("output_volume").map(|x| x.clamp(0., 200.) as u32).unwrap_or(d.output_volume),
-            input_mode: if s("input_mode").as_deref() == Some("ptt") { InputMode::PushToTalk } else { InputMode::VoiceActivity },
+            input_volume: n("input_volume")
+                .map(|x| x.clamp(0., 100.) as u32)
+                .unwrap_or(d.input_volume),
+            output_volume: n("output_volume")
+                .map(|x| x.clamp(0., 200.) as u32)
+                .unwrap_or(d.output_volume),
+            input_mode: if s("input_mode").as_deref() == Some("ptt") {
+                InputMode::PushToTalk
+            } else {
+                InputMode::VoiceActivity
+            },
             auto_sensitivity: b("auto_sensitivity", d.auto_sensitivity),
-            sensitivity_db: n("sensitivity_db").map(|x| (x as f32).clamp(-100., 0.)).unwrap_or(d.sensitivity_db),
+            sensitivity_db: n("sensitivity_db")
+                .map(|x| (x as f32).clamp(-100., 0.))
+                .unwrap_or(d.sensitivity_db),
             ptt_key: s("ptt_key"),
-            ptt_delay_ms: n("ptt_delay_ms").map(|x| x.clamp(0., 2000.) as u32).unwrap_or(d.ptt_delay_ms),
+            ptt_delay_ms: n("ptt_delay_ms")
+                .map(|x| x.clamp(0., 2000.) as u32)
+                .unwrap_or(d.ptt_delay_ms),
             echo_cancellation: b("echo_cancellation", d.echo_cancellation),
-            noise_suppression: if v.get("noise_cancellation").is_some() { b("noise_suppression", d.noise_suppression) } else { false },
-            noise_cancellation: b("noise_cancellation", b("noise_suppression", d.noise_cancellation)),
+            noise_suppression: if v.get("noise_cancellation").is_some() {
+                b("noise_suppression", d.noise_suppression)
+            } else {
+                false
+            },
+            noise_cancellation: b(
+                "noise_cancellation",
+                b("noise_suppression", d.noise_cancellation),
+            ),
             vad_use_krisp: b("vad_use_krisp", d.vad_use_krisp),
             agc: b("agc", d.agc),
-            attenuation: n("attenuation").map(|x| x.clamp(0., 100.) as u32).unwrap_or(d.attenuation),
+            attenuation: n("attenuation")
+                .map(|x| x.clamp(0., 100.) as u32)
+                .unwrap_or(d.attenuation),
             attenuate_self: b("attenuate_self", d.attenuate_self),
             attenuate_others: b("attenuate_others", d.attenuate_others),
             users,
             streams,
             self_mute: b("self_mute", false),
             self_deaf: b("self_deaf", false),
-            audio_profile: n("audio_profile").map(|x| x.clamp(0., 2.) as u32).unwrap_or(d.audio_profile),
+            audio_profile: n("audio_profile")
+                .map(|x| x.clamp(0., 2.) as u32)
+                .unwrap_or(d.audio_profile),
         }
     }
 
@@ -204,7 +256,12 @@ impl VoicePrefs {
             .streams
             .iter()
             .filter(|(_, s)| **s != StreamAudio::default())
-            .map(|(id, s)| (id.to_string(), json!({ "volume": s.volume, "muted": s.muted })))
+            .map(|(id, s)| {
+                (
+                    id.to_string(),
+                    json!({ "volume": s.volume, "muted": s.muted }),
+                )
+            })
             .collect();
         json!({
             "input_device": self.input_device,
@@ -267,7 +324,11 @@ impl VoicePrefs {
 
     pub fn user_gain(&self, id: Id) -> f32 {
         let u = self.user(id);
-        if u.muted { 0. } else { amplitude(u.volume as f32) }
+        if u.muted {
+            0.
+        } else {
+            amplitude(u.volume as f32)
+        }
     }
 
     pub fn processing(&self) -> Processing {
@@ -312,7 +373,11 @@ impl VoicePrefs {
             VoiceControl::SetOutputDevice(self.output_device.clone()),
             VoiceControl::SetInputVolume(amplitude(self.input_volume as f32)),
             VoiceControl::SetOutputVolume(amplitude(self.output_volume as f32)),
-            VoiceControl::SetSensitivity(if e.auto_sensitivity { None } else { Some(e.sensitivity_db) }),
+            VoiceControl::SetSensitivity(if e.auto_sensitivity {
+                None
+            } else {
+                Some(e.sensitivity_db)
+            }),
             VoiceControl::SetNoiseSuppression(e.noise_suppression),
             VoiceControl::SetNoiseCancellation(e.noise_cancellation),
             VoiceControl::SetVadKrisp(e.vad_use_krisp),
@@ -320,9 +385,17 @@ impl VoicePrefs {
             VoiceControl::SetAgc(e.agc),
             VoiceControl::SetPttDelay(self.ptt_delay_ms),
             VoiceControl::SetPushToTalk(e.push_to_talk),
-            VoiceControl::SetPttKey(if e.push_to_talk { self.ptt_key.clone() } else { None }),
+            VoiceControl::SetPttKey(if e.push_to_talk {
+                self.ptt_key.clone()
+            } else {
+                None
+            }),
         ];
-        v.extend(self.users.keys().map(|u| VoiceControl::SetUserVolume(Id(*u), self.user_gain(Id(*u)))));
+        v.extend(
+            self.users
+                .keys()
+                .map(|u| VoiceControl::SetUserVolume(Id(*u), self.user_gain(Id(*u)))),
+        );
         for (owner, s) in &self.streams {
             v.push(VoiceControl::SetStreamVolume(Id(*owner), s.volume / 100.));
             v.push(VoiceControl::SetStreamMute(Id(*owner), s.muted));
@@ -336,7 +409,11 @@ pub fn perceptual(v: f32) -> f32 {
         return 0.;
     }
     let n = v / 100.;
-    (if n < 1. { n.powf(1. / 2.8) } else { 20. * n.log10() / 6. + 1. }) * 100.
+    (if n < 1. {
+        n.powf(1. / 2.8)
+    } else {
+        20. * n.log10() / 6. + 1.
+    }) * 100.
 }
 
 pub fn amplitude(perceptual_pct: f32) -> f32 {
@@ -344,7 +421,11 @@ pub fn amplitude(perceptual_pct: f32) -> f32 {
         return 0.;
     }
     let n = perceptual_pct / 100.;
-    if n < 1. { n.powf(2.8) } else { 10f32.powf((n - 1.) * 6. / 20.) }
+    if n < 1. {
+        n.powf(2.8)
+    } else {
+        10f32.powf((n - 1.) * 6. / 20.)
+    }
 }
 
 pub fn prefs() -> &'static Mutex<VoicePrefs> {
@@ -379,7 +460,11 @@ pub fn stream_audio(owner: Id) -> StreamAudio {
 
 pub fn stream_slider(owner: Id) -> f32 {
     let s = stream_audio(owner);
-    if s.muted { 0. } else { perceptual(s.volume) / 200. }
+    if s.muted {
+        0.
+    } else {
+        perceptual(s.volume) / 200.
+    }
 }
 
 pub fn set_stream_slider(owner: Id, frac: f32, save: bool) {
@@ -408,7 +493,11 @@ pub fn toggle_stream_mute(owner: Id) {
 }
 
 pub fn participant_muted(user: Id, stream: bool) -> bool {
-    if stream { stream_audio(user).muted } else { prefs().lock().user(user).muted }
+    if stream {
+        stream_audio(user).muted
+    } else {
+        prefs().lock().user(user).muted
+    }
 }
 
 pub fn participant_slider(user: Id, stream: bool) -> f32 {
@@ -455,16 +544,42 @@ mod tests {
 
     #[test]
     fn roundtrip_and_clamp() {
-        let mut p = VoicePrefs { input_volume: 40, input_mode: InputMode::PushToTalk, ptt_key: Some("ctrl-a".into()), ..Default::default() };
-        p.users.insert(9, UserAudio { volume: 150, muted: true, ..Default::default() });
+        let mut p = VoicePrefs {
+            input_volume: 40,
+            input_mode: InputMode::PushToTalk,
+            ptt_key: Some("ctrl-a".into()),
+            ..Default::default()
+        };
+        p.users.insert(
+            9,
+            UserAudio {
+                volume: 150,
+                muted: true,
+                ..Default::default()
+            },
+        );
         assert_eq!(VoicePrefs::from_json(&p.to_json()), p);
         let c = VoicePrefs::from_json(&json!({"output_volume": 900, "sensitivity_db": -500}));
         assert_eq!((c.output_volume, c.sensitivity_db), (200, -100.));
         assert_eq!(p.user_gain(Id(9)), 0.);
         assert_eq!(p.user_gain(Id(1)), 1.);
-        p.users.insert(9, UserAudio { volume: 50, muted: false, ..Default::default() });
+        p.users.insert(
+            9,
+            UserAudio {
+                volume: 50,
+                muted: false,
+                ..Default::default()
+            },
+        );
         assert!((p.user_gain(Id(9)) - 0.5f32.powf(2.8)).abs() < 1e-6);
-        p.users.insert(9, UserAudio { volume: 200, muted: false, ..Default::default() });
+        p.users.insert(
+            9,
+            UserAudio {
+                volume: 200,
+                muted: false,
+                ..Default::default()
+            },
+        );
         assert!((p.user_gain(Id(9)) - 10f32.powf(0.3)).abs() < 1e-5);
         assert_eq!(amplitude(0.), 0.);
         assert!((amplitude(100.) - 1.).abs() < 1e-6);
@@ -474,9 +589,27 @@ mod tests {
     #[test]
     fn stream_audio_is_kept_apart_from_the_member_voice() {
         let mut p = VoicePrefs::default();
-        assert_eq!(p.stream(Id(5)), StreamAudio { volume: 18., muted: false });
-        p.streams.insert(5, StreamAudio { volume: 40., muted: true });
-        p.users.insert(5, UserAudio { volume: 120, ..Default::default() });
+        assert_eq!(
+            p.stream(Id(5)),
+            StreamAudio {
+                volume: 18.,
+                muted: false
+            }
+        );
+        p.streams.insert(
+            5,
+            StreamAudio {
+                volume: 40.,
+                muted: true,
+            },
+        );
+        p.users.insert(
+            5,
+            UserAudio {
+                volume: 120,
+                ..Default::default()
+            },
+        );
         let back = VoicePrefs::from_json(&p.to_json());
         assert_eq!(back, p);
         assert!(p.to_json()["streams"]["5"]["muted"].as_bool().unwrap());
@@ -503,15 +636,49 @@ mod tests {
             ..Default::default()
         };
         let e = custom.processing();
-        assert!(!e.echo_cancellation && e.noise_suppression && !e.noise_cancellation && !e.agc && e.push_to_talk);
+        assert!(
+            !e.echo_cancellation
+                && e.noise_suppression
+                && !e.noise_cancellation
+                && !e.agc
+                && e.push_to_talk
+        );
         assert_eq!(e.sensitivity_db, -40.);
-        let iso = VoicePrefs { audio_profile: PROFILE_ISOLATION, ..custom.clone() }.processing();
-        assert!(iso.echo_cancellation && !iso.noise_suppression && iso.noise_cancellation && iso.agc && iso.auto_sensitivity && iso.vad_use_krisp);
-        let studio = VoicePrefs { audio_profile: PROFILE_STUDIO, ..custom.clone() }.processing();
-        assert!(!studio.echo_cancellation && !studio.noise_suppression && !studio.noise_cancellation && !studio.agc && !studio.push_to_talk);
-        assert_eq!((studio.auto_sensitivity, studio.sensitivity_db), (false, -84.));
+        let iso = VoicePrefs {
+            audio_profile: PROFILE_ISOLATION,
+            ..custom.clone()
+        }
+        .processing();
+        assert!(
+            iso.echo_cancellation
+                && !iso.noise_suppression
+                && iso.noise_cancellation
+                && iso.agc
+                && iso.auto_sensitivity
+                && iso.vad_use_krisp
+        );
+        let studio = VoicePrefs {
+            audio_profile: PROFILE_STUDIO,
+            ..custom.clone()
+        }
+        .processing();
+        assert!(
+            !studio.echo_cancellation
+                && !studio.noise_suppression
+                && !studio.noise_cancellation
+                && !studio.agc
+                && !studio.push_to_talk
+        );
+        assert_eq!(
+            (studio.auto_sensitivity, studio.sensitivity_db),
+            (false, -84.)
+        );
         assert!(!studio.vad_use_krisp);
-        let c = VoicePrefs { audio_profile: PROFILE_STUDIO, ..custom }.controls();
+        let c = VoicePrefs {
+            audio_profile: PROFILE_STUDIO,
+            ..custom
+        }
+        .controls();
         assert!(c.contains(&VoiceControl::SetSensitivity(Some(-84.))));
         assert!(c.contains(&VoiceControl::SetPttKey(None)));
     }
@@ -523,7 +690,13 @@ mod tests {
         let off = VoicePrefs::from_json(&json!({"noise_suppression": false}));
         assert!(!off.noise_cancellation && !off.noise_suppression);
         let d = VoicePrefs::default();
-        assert!(d.echo_cancellation && !d.noise_suppression && d.noise_cancellation && d.agc && d.vad_use_krisp);
+        assert!(
+            d.echo_cancellation
+                && !d.noise_suppression
+                && d.noise_cancellation
+                && d.agc
+                && d.vad_use_krisp
+        );
         assert_eq!(d.audio_profile, PROFILE_CUSTOM);
     }
 }

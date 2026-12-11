@@ -4,7 +4,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::{Context, FontWeight, IntoElement, ParentElement, PresentTransitionExt, Styled, div, point, prelude::*, px};
+use gpui::{
+    Context, FontWeight, IntoElement, ParentElement, PresentTransitionExt, Styled, div, point,
+    prelude::*, px,
+};
 
 use phoenix_backend::state::lists::SidebarRow;
 use phoenix_model::{ChannelKind, Id};
@@ -76,18 +79,29 @@ impl Slot {
     }
 
     fn spring(&self) -> gpui::SpringConfig {
-        if self.legacy { legacy_spring() } else { STORE_SPRING }
+        if self.legacy {
+            legacy_spring()
+        } else {
+            STORE_SPRING
+        }
     }
 
     fn delay(&self) -> Duration {
-        if self.legacy && self.shown.is_some() { LEGACY_IN_DELAY } else { Duration::ZERO }
+        if self.legacy && self.shown.is_some() {
+            LEGACY_IN_DELAY
+        } else {
+            Duration::ZERO
+        }
     }
 
     fn hidden_at(&self, now: Instant) -> f32 {
         let Some(at) = self.toggled.filter(|_| self.animate) else {
             return self.target();
         };
-        let t = now.saturating_duration_since(at).saturating_sub(self.delay()).as_secs_f32();
+        let t = now
+            .saturating_duration_since(at)
+            .saturating_sub(self.delay())
+            .as_secs_f32();
         self.from + (self.target() - self.from) * gpui::spring_progress(self.spring(), t)
     }
 
@@ -132,7 +146,11 @@ impl Slot {
     }
 
     fn gone(&self, now: Instant) -> bool {
-        let after = if self.legacy { LEGACY_GONE_AFTER } else { STORE_GONE_AFTER };
+        let after = if self.legacy {
+            LEGACY_GONE_AFTER
+        } else {
+            STORE_GONE_AFTER
+        };
         self.shown.is_none()
             && self
                 .toggled
@@ -151,10 +169,25 @@ struct ScrollSample {
 }
 
 impl ScrollSample {
-    fn apply(&mut self, guild: Id, top: gpui::ListOffset, rows: &mut [Row], now: Instant) -> Option<Instant> {
-        let fresh = |rows: &[Row]| -> HashMap<(Id, bool), Seen> { rows.iter().map(|r| ((r.id, r.thread), (r.place, r.top_seen, r.bottom_seen))).collect() };
+    fn apply(
+        &mut self,
+        guild: Id,
+        top: gpui::ListOffset,
+        rows: &mut [Row],
+        now: Instant,
+    ) -> Option<Instant> {
+        let fresh = |rows: &[Row]| -> HashMap<(Id, bool), Seen> {
+            rows.iter()
+                .map(|r| ((r.id, r.thread), (r.place, r.top_seen, r.bottom_seen)))
+                .collect()
+        };
         if self.guild != Some(guild) {
-            *self = ScrollSample { guild: Some(guild), top, at: Some(now), places: fresh(rows) };
+            *self = ScrollSample {
+                guild: Some(guild),
+                top,
+                at: Some(now),
+                places: fresh(rows),
+            };
             return None;
         }
         if top == self.top {
@@ -239,14 +272,15 @@ fn rows<H: UnreadBarHost>(app: &H, hide_muted: bool) -> Vec<Row> {
             continue;
         };
         let ix = r + 1;
-        let (place, top_seen, bottom_seen) = match (list.item_is_above_viewport(ix), list.bounds_for_item(ix)) {
-            (Some(true), _) => (Place::Above, false, true),
-            (_, Some(b)) => {
-                let (t, bt) = (f32::from(b.top()), f32::from(b.bottom()));
-                (place_of(t, bt, vt, vb), t > vt, bt < vb)
-            }
-            _ => (Place::Below, true, false),
-        };
+        let (place, top_seen, bottom_seen) =
+            match (list.item_is_above_viewport(ix), list.bounds_for_item(ix)) {
+                (Some(true), _) => (Place::Above, false, true),
+                (_, Some(b)) => {
+                    let (t, bt) = (f32::from(b.top()), f32::from(b.bottom()));
+                    (place_of(t, bt, vt, vb), t > vt, bt < vb)
+                }
+                _ => (Place::Below, true, false),
+            };
         let category_hidden = !thread
             && category.is_some_and(|cat| {
                 app.side().collapsed.contains(&cat) && app.channel(cat).is_some_and(|c| c.muted)
@@ -314,7 +348,14 @@ fn voice_section<H: UnreadBarHost>(app: &H, guild: Id, rows: &[Row]) -> Option<(
         .guild_channel_ids(guild)
         .iter()
         .filter_map(|id| app.channel(*id))
-        .filter(|ch| vocal(ch.kind) && !prefs.is_channel_or_parent_opted_in(Some(guild.0), ch.id.0, ch.parent.map(|p| p.0)))
+        .filter(|ch| {
+            vocal(ch.kind)
+                && !prefs.is_channel_or_parent_opted_in(
+                    Some(guild.0),
+                    ch.id.0,
+                    ch.parent.map(|p| p.0),
+                )
+        })
         .collect();
     let seen = rows
         .iter()
@@ -324,7 +365,9 @@ fn voice_section<H: UnreadBarHost>(app: &H, guild: Id, rows: &[Row]) -> Option<(
         .filter(|ch| !ch.muted)
         .map(|ch| ch.voice_users.len() as u32)
         .sum();
-    let active = section.iter().any(|ch| !ch.muted && !ch.voice_users.is_empty());
+    let active = section
+        .iter()
+        .any(|ch| !ch.muted && !ch.voice_users.is_empty());
     if seen || !active {
         return None;
     }
@@ -335,7 +378,12 @@ fn voice_section<H: UnreadBarHost>(app: &H, guild: Id, rows: &[Row]) -> Option<(
     Some((target, users))
 }
 
-fn side(items: &[&Item], no_mention_seen: bool, no_unread_seen: bool, voice: Option<(usize, u32)>) -> Bar {
+fn side(
+    items: &[&Item],
+    no_mention_seen: bool,
+    no_unread_seen: bool,
+    voice: Option<(usize, u32)>,
+) -> Bar {
     let mentions: u32 = items.iter().map(|i| i.mentions).sum();
     if no_mention_seen && mentions > 0 {
         return items
@@ -367,15 +415,26 @@ fn pick(items: &[Item], voice: Option<(usize, u32)>) -> (Bar, Bar) {
         .filter(|i| i.place == Place::Above)
         .collect();
     let below: Vec<&Item> = items.iter().filter(|i| i.place == Place::Below).collect();
-    let top = if walk { side(&above, no_mention_seen, no_unread_seen, None) } else { None };
-    let bottom = if walk { side(&below, no_mention_seen, no_unread_seen, voice) } else { voice.map(|(ix, n)| (ix, Mode::Voice(n))) };
+    let top = if walk {
+        side(&above, no_mention_seen, no_unread_seen, None)
+    } else {
+        None
+    };
+    let bottom = if walk {
+        side(&below, no_mention_seen, no_unread_seen, voice)
+    } else {
+        voice.map(|(ix, n)| (ix, Mode::Voice(n)))
+    };
     let is_mention = |b: Bar| matches!(b, Some((_, Mode::Mentions(_))));
     let show_top = top.is_some() && (bottom.is_none() || (!is_mention(bottom) && is_mention(top)));
     let show_bottom = bottom.is_some() && (is_mention(bottom) || !show_top);
     (top.filter(|_| show_top), bottom.filter(|_| show_bottom))
 }
 
-fn walk<'a>(rows: impl Iterator<Item = &'a Row>, seen: impl Fn(&Row) -> bool) -> (Option<usize>, Option<usize>) {
+fn walk<'a>(
+    rows: impl Iterator<Item = &'a Row>,
+    seen: impl Fn(&Row) -> bool,
+) -> (Option<usize>, Option<usize>) {
     let (mut mention, mut unread) = (None, None);
     for r in rows {
         if seen(r) {
@@ -397,14 +456,25 @@ fn walk<'a>(rows: impl Iterator<Item = &'a Row>, seen: impl Fn(&Row) -> bool) ->
 fn legacy_bar(found: (Option<usize>, Option<usize>)) -> Bar {
     let (mention, unread) = found;
     let both = mention.is_some() && unread.is_some();
-    mention
-        .or(unread)
-        .map(|ix| (ix, Mode::New { mention: mention.is_some(), both }))
+    mention.or(unread).map(|ix| {
+        (
+            ix,
+            Mode::New {
+                mention: mention.is_some(),
+                both,
+            },
+        )
+    })
 }
 
 fn legacy(rows: &[Row]) -> (Bar, Bar) {
     let unread_visible = rows.iter().any(|r| {
-        !r.thread && !vocal(r.kind) && !r.category_hidden && !r.muted && r.place == Place::Visible && r.unread
+        !r.thread
+            && !vocal(r.kind)
+            && !r.category_hidden
+            && !r.muted
+            && r.place == Place::Visible
+            && r.unread
     });
     let top = walk(rows.iter(), |r| r.top_seen);
     let bottom = walk(rows.iter().rev(), |r| r.bottom_seen);
@@ -418,8 +488,7 @@ fn legacy(rows: &[Row]) -> (Bar, Bar) {
 
 pub fn render<H: UnreadBarHost>(app: &H, cx: &mut Context<H>) -> Vec<gpui::AnyElement> {
     let now = Instant::now();
-    let animate =
-        phoenix_media::emoji::window_focused() && !phoenix_base::prefs::reduced_motion();
+    let animate = phoenix_media::emoji::window_focused() && !phoenix_base::prefs::reduced_motion();
     let mut sampled = None;
     let want = bars(app, now, &mut sampled);
     let guild = app.selected_guild();
@@ -429,15 +498,25 @@ pub fn render<H: UnreadBarHost>(app: &H, cx: &mut Context<H>) -> Vec<gpui::AnyEl
     let (top, bottom, wake) = SLOTS.with_borrow_mut(|(g, top, bottom)| {
         if *g != guild || top.legacy != legacy {
             *g = guild;
-            *top = Slot { legacy, ..Slot::default() };
-            *bottom = Slot { legacy, ..Slot::default() };
+            *top = Slot {
+                legacy,
+                ..Slot::default()
+            };
+            *bottom = Slot {
+                legacy,
+                ..Slot::default()
+            };
         }
         let mut wake = sampled;
         if let Some((t, b)) = want {
-            wake = [top.update(t, now, animate), bottom.update(b, now, animate), sampled]
-                .into_iter()
-                .flatten()
-                .min();
+            wake = [
+                top.update(t, now, animate),
+                bottom.update(b, now, animate),
+                sampled,
+            ]
+            .into_iter()
+            .flatten()
+            .min();
         }
         let el = |s: &Slot, is_top: bool| {
             (!s.gone(now)).then(|| Shown {
@@ -465,12 +544,24 @@ pub fn render<H: UnreadBarHost>(app: &H, cx: &mut Context<H>) -> Vec<gpui::AnyEl
     [top, bottom]
         .into_iter()
         .flatten()
-        .map(|s| if s.legacy { legacy_el(app, s, view) } else { store_el(app, s, view) })
+        .map(|s| {
+            if s.legacy {
+                legacy_el(app, s, view)
+            } else {
+                store_el(app, s, view)
+            }
+        })
         .collect()
 }
 
 pub fn trace() -> String {
-    SLOTS.with_borrow(|(_, top, bottom)| format!("top={:?} bottom={:?}", top.shown.map(|b| b.0), bottom.shown.map(|b| b.0)))
+    SLOTS.with_borrow(|(_, top, bottom)| {
+        format!(
+            "top={:?} bottom={:?}",
+            top.shown.map(|b| b.0),
+            bottom.shown.map(|b| b.0)
+        )
+    })
 }
 
 #[derive(Clone, Copy)]
@@ -484,7 +575,13 @@ struct Shown {
     legacy: bool,
 }
 
-fn jump(list: &gpui::ListState, ix: usize, pad: f32, view: gpui::EntityId, window: &mut gpui::Window) {
+fn jump(
+    list: &gpui::ListState,
+    ix: usize,
+    pad: f32,
+    view: gpui::EntityId,
+    window: &mut gpui::Window,
+) {
     let vp = list.viewport_bounds();
     let reduced = phoenix_base::prefs::reduced_motion();
     let Some(node) = list.bounds_for_item(ix).filter(|_| vp.size.height > px(0.)) else {
@@ -513,14 +610,22 @@ fn jump_pad(mode: Mode) -> f32 {
         Mode::Unread | Mode::Mentions(_) => JUMP_PAD,
         Mode::Voice(_) => JUMP_PAD_NEAR,
         Mode::New { both, .. } => {
-            if both { JUMP_PAD } else { JUMP_PAD_NEAR }
+            if both {
+                JUMP_PAD
+            } else {
+                JUMP_PAD_NEAR
+            }
         }
     }
 }
 
 fn slide(s: Shown, h: f32) -> (Option<gpui::Transition>, Option<gpui::Pixels>) {
     let travel = if s.top { -h * TRAVEL } else { h * TRAVEL };
-    let spring = if s.legacy { legacy_spring() } else { STORE_SPRING };
+    let spring = if s.legacy {
+        legacy_spring()
+    } else {
+        STORE_SPRING
+    };
     let transition = s.toggled.map(|at| {
         gpui::Transition::spring(spring)
             .start(at)
@@ -531,7 +636,10 @@ fn slide(s: Shown, h: f32) -> (Option<gpui::Transition>, Option<gpui::Pixels>) {
             )
             .keep_masks()
     });
-    (transition, s.toggled.is_none().then(|| z(travel * s.target)))
+    (
+        transition,
+        s.toggled.is_none().then(|| z(travel * s.target)),
+    )
 }
 
 fn voice_faces<H: UnreadBarHost>(app: &H) -> Vec<Id> {
@@ -567,7 +675,11 @@ fn store_el<H: UnreadBarHost>(app: &H, s: Shown, view: gpui::EntityId) -> gpui::
         _ => None,
     };
     let pill = div()
-        .id(if s.top { "channels-unread-top" } else { "channels-unread-bottom" })
+        .id(if s.top {
+            "channels-unread-top"
+        } else {
+            "channels-unread-bottom"
+        })
         .relative()
         .when_some(still, |d, y| d.top(y))
         .mb(z(4.))
@@ -610,7 +722,11 @@ fn store_el<H: UnreadBarHost>(app: &H, s: Shown, view: gpui::EntityId) -> gpui::
         .when(matches!(s.bar, Some((_, Mode::Unread))), |d| {
             d.child(
                 gpui::svg()
-                    .path(phoenix_theme::icons::path(if s.top { "chevron-up" } else { "chevron" }))
+                    .path(phoenix_theme::icons::path(if s.top {
+                        "chevron-up"
+                    } else {
+                        "chevron"
+                    }))
                     .size(z(14.))
                     .mr(z(4.))
                     .flex_none()
@@ -620,9 +736,13 @@ fn store_el<H: UnreadBarHost>(app: &H, s: Shown, view: gpui::EntityId) -> gpui::
         .children(label.map(|l| l.to_uppercase()))
         .when(!faces.is_empty(), |d| {
             let n = faces.len();
-            d.child(div().ml(z(4.)).flex().flex_none().items_center().children(faces.iter().enumerate().map(|(k, u)| {
-                div().when(k + 1 < n, |d| d.mr(z(-3.))).child(phoenix_ui_kit::avatar::avatar(app.cached_user(*u), 16.))
-            })))
+            d.child(div().ml(z(4.)).flex().flex_none().items_center().children(
+                faces.iter().enumerate().map(|(k, u)| {
+                    div()
+                        .when(k + 1 < n, |d| d.mr(z(-3.)))
+                        .child(phoenix_ui_kit::avatar::avatar(app.cached_user(*u), 16.))
+                }),
+            ))
         })
         .when_some(s.bar, |d, (ix, mode)| {
             d.cursor_pointer()
@@ -639,7 +759,11 @@ fn store_el<H: UnreadBarHost>(app: &H, s: Shown, view: gpui::EntityId) -> gpui::
         .when(s.top, |d| d.top(z(8.)).pb(z(36.)))
         .when(!s.top, |d| d.bottom(z(panel_clearance() - 6.)).pt(z(16.)))
         .child(pill.present_transition(
-            if s.top { "channels-unread-top-slide" } else { "channels-unread-bottom-slide" },
+            if s.top {
+                "channels-unread-top-slide"
+            } else {
+                "channels-unread-bottom-slide"
+            },
             transition,
         ))
         .into_any_element()
@@ -650,7 +774,11 @@ fn legacy_el<H: UnreadBarHost>(app: &H, s: Shown, view: gpui::EntityId) -> gpui:
     let (transition, still) = slide(s, LEGACY_H);
     let mention = matches!(s.bar, Some((_, Mode::New { mention: true, .. })));
     let pill = div()
-        .id(if s.top { "channels-new-top" } else { "channels-new-bottom" })
+        .id(if s.top {
+            "channels-new-top"
+        } else {
+            "channels-new-bottom"
+        })
         .relative()
         .when_some(still, |d, y| d.top(y))
         .w_full()
@@ -680,14 +808,25 @@ fn legacy_el<H: UnreadBarHost>(app: &H, s: Shown, view: gpui::EntityId) -> gpui:
         .text_size(z(12.))
         .line_height(z(16.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(c(tok(if mention { idx::TEXT_OVERLAY_LIGHT } else { idx::TEXT_STRONG })))
+        .text_color(c(tok(if mention {
+            idx::TEXT_OVERLAY_LIGHT
+        } else {
+            idx::TEXT_STRONG
+        })))
         .child(
-            if mention { phoenix_i18n::t!("channels.new_mentions") } else { phoenix_i18n::t!("channels.unread_bar") }.to_uppercase(),
+            if mention {
+                phoenix_i18n::t!("channels.new_mentions")
+            } else {
+                phoenix_i18n::t!("channels.unread_bar")
+            }
+            .to_uppercase(),
         )
         .when_some(s.bar, |d, (ix, mode)| {
             d.cursor_pointer()
                 .occlude()
-                .when(mention, |d| d.active(|st| st.top(z(1.)).bg(c(tok(idx::RED_430)))))
+                .when(mention, |d| {
+                    d.active(|st| st.top(z(1.)).bg(c(tok(idx::RED_430))))
+                })
                 .when(!mention, |d| d.active(|st| st.top(z(1.))))
                 .on_click(move |_, w, _| jump(&list, ix, jump_pad(mode), view, w))
         });
@@ -700,7 +839,11 @@ fn legacy_el<H: UnreadBarHost>(app: &H, s: Shown, view: gpui::EntityId) -> gpui:
         .when(s.top, |d| d.top_0())
         .when(!s.top, |d| d.bottom(z(panel_clearance() - 2.)))
         .child(pill.present_transition(
-            if s.top { "channels-new-top-slide" } else { "channels-new-bottom-slide" },
+            if s.top {
+                "channels-new-top-slide"
+            } else {
+                "channels-new-bottom-slide"
+            },
             transition,
         ))
         .into_any_element()
@@ -732,7 +875,10 @@ mod tests {
     fn one_pill_at_a_time_like_the_channel_list_store() {
         let above = it(2, Place::Above, true, 0);
         assert_eq!(pick(&[above], None), (Some((2, Mode::Unread)), None));
-        assert_eq!(pick(&[above, it(5, Place::Visible, true, 0)], None), (None, None));
+        assert_eq!(
+            pick(&[above, it(5, Place::Visible, true, 0)], None),
+            (None, None)
+        );
         assert_eq!(
             pick(&[above, it(9, Place::Below, true, 0)], None),
             (None, Some((9, Mode::Unread)))
@@ -745,9 +891,15 @@ mod tests {
 
     #[test]
     fn pills_jump_to_the_nearest_channel() {
-        let r = pick(&[it(1, Place::Above, true, 0), it(3, Place::Above, true, 0)], None);
+        let r = pick(
+            &[it(1, Place::Above, true, 0), it(3, Place::Above, true, 0)],
+            None,
+        );
         assert_eq!(r, (Some((3, Mode::Unread)), None));
-        let r = pick(&[it(8, Place::Below, true, 0), it(12, Place::Below, true, 0)], None);
+        let r = pick(
+            &[it(8, Place::Below, true, 0), it(12, Place::Below, true, 0)],
+            None,
+        );
         assert_eq!(r, (None, Some((8, Mode::Unread))));
     }
 
@@ -763,29 +915,44 @@ mod tests {
 
     #[test]
     fn mentions_sum_and_win_over_unreads() {
-        let r = pick(&[
-            it(1, Place::Above, false, 2),
-            it(2, Place::Above, true, 3),
-            it(9, Place::Below, true, 0),
-        ], None);
+        let r = pick(
+            &[
+                it(1, Place::Above, false, 2),
+                it(2, Place::Above, true, 3),
+                it(9, Place::Below, true, 0),
+            ],
+            None,
+        );
         assert_eq!(r, (Some((2, Mode::Mentions(5))), None));
-        let r = pick(&[it(2, Place::Above, true, 1), it(9, Place::Below, false, 4)], None);
+        let r = pick(
+            &[it(2, Place::Above, true, 1), it(9, Place::Below, false, 4)],
+            None,
+        );
         assert_eq!(r, (None, Some((9, Mode::Mentions(4)))));
-        let r = pick(&[
-            it(4, Place::Visible, true, 0),
-            it(9, Place::Below, false, 1),
-        ], None);
+        let r = pick(
+            &[
+                it(4, Place::Visible, true, 0),
+                it(9, Place::Below, false, 1),
+            ],
+            None,
+        );
         assert_eq!(r, (None, Some((9, Mode::Mentions(1)))));
-        let r = pick(&[it(4, Place::Visible, true, 1), it(9, Place::Below, true, 1)], None);
+        let r = pick(
+            &[it(4, Place::Visible, true, 1), it(9, Place::Below, true, 1)],
+            None,
+        );
         assert_eq!(r, (None, None));
     }
 
     #[test]
     fn a_visible_mention_still_lets_unread_pills_show() {
-        let r = pick(&[
-            it(4, Place::Visible, false, 1),
-            it(9, Place::Below, true, 0),
-        ], None);
+        let r = pick(
+            &[
+                it(4, Place::Visible, false, 1),
+                it(9, Place::Below, true, 0),
+            ],
+            None,
+        );
         assert_eq!(r, (None, Some((9, Mode::Unread))));
     }
 
@@ -823,7 +990,10 @@ mod tests {
     fn voice_pill_shows_below_when_the_voice_channels_are_out_of_view() {
         assert_eq!(pick(&[], Some((20, 3))), (None, Some((20, Mode::Voice(3)))));
         let seen = [it(2, Place::Visible, true, 1)];
-        assert_eq!(pick(&seen, Some((20, 3))), (None, Some((20, Mode::Voice(3)))));
+        assert_eq!(
+            pick(&seen, Some((20, 3))),
+            (None, Some((20, Mode::Voice(3))))
+        );
         let r = pick(&[it(9, Place::Below, false, 2)], Some((20, 3)));
         assert_eq!(r, (None, Some((9, Mode::Mentions(2)))));
         let r = pick(&[it(9, Place::Below, true, 0)], Some((20, 3)));
@@ -857,13 +1027,37 @@ mod tests {
             row(3, Place::Visible, false, 0),
             row(9, Place::Below, false, 0),
         ];
-        assert_eq!(legacy(&rows), (Some((1, Mode::New { mention: false, both: false })), None));
+        assert_eq!(
+            legacy(&rows),
+            (
+                Some((
+                    1,
+                    Mode::New {
+                        mention: false,
+                        both: false
+                    }
+                )),
+                None
+            )
+        );
         let rows = [
             row(1, Place::Above, true, 0),
             row(2, Place::Above, false, 2),
             row(3, Place::Visible, false, 0),
         ];
-        assert_eq!(legacy(&rows), (Some((2, Mode::New { mention: true, both: true })), None));
+        assert_eq!(
+            legacy(&rows),
+            (
+                Some((
+                    2,
+                    Mode::New {
+                        mention: true,
+                        both: true
+                    }
+                )),
+                None
+            )
+        );
     }
 
     #[test]
@@ -873,12 +1067,59 @@ mod tests {
             row(3, Place::Visible, true, 0),
             row(9, Place::Below, false, 1),
         ];
-        assert_eq!(legacy(&rows), (None, Some((9, Mode::New { mention: true, both: false }))));
-        let rows = [row(1, Place::Above, true, 0), row(3, Place::Visible, false, 0), row(9, Place::Below, true, 0)];
-        assert_eq!(legacy(&rows), (None, Some((9, Mode::New { mention: false, both: false }))));
-        let rows = [row(1, Place::Above, false, 1), row(3, Place::Visible, true, 0), row(9, Place::Below, true, 0)];
-        assert_eq!(legacy(&rows), (Some((1, Mode::New { mention: true, both: false })), None));
-        let rows = [row(1, Place::Above, false, 0), row(3, Place::Visible, true, 0)];
+        assert_eq!(
+            legacy(&rows),
+            (
+                None,
+                Some((
+                    9,
+                    Mode::New {
+                        mention: true,
+                        both: false
+                    }
+                ))
+            )
+        );
+        let rows = [
+            row(1, Place::Above, true, 0),
+            row(3, Place::Visible, false, 0),
+            row(9, Place::Below, true, 0),
+        ];
+        assert_eq!(
+            legacy(&rows),
+            (
+                None,
+                Some((
+                    9,
+                    Mode::New {
+                        mention: false,
+                        both: false
+                    }
+                ))
+            )
+        );
+        let rows = [
+            row(1, Place::Above, false, 1),
+            row(3, Place::Visible, true, 0),
+            row(9, Place::Below, true, 0),
+        ];
+        assert_eq!(
+            legacy(&rows),
+            (
+                Some((
+                    1,
+                    Mode::New {
+                        mention: true,
+                        both: false
+                    }
+                )),
+                None
+            )
+        );
+        let rows = [
+            row(1, Place::Above, false, 0),
+            row(3, Place::Visible, true, 0),
+        ];
         assert_eq!(legacy(&rows), (None, None));
     }
 
@@ -892,8 +1133,17 @@ mod tests {
     #[test]
     fn non_community_bars_wait_for_the_debounce_and_slide_in_late() {
         let t0 = Instant::now();
-        let mut s = Slot { legacy: true, ..Slot::default() };
-        let want = Some((3, Mode::New { mention: false, both: false }));
+        let mut s = Slot {
+            legacy: true,
+            ..Slot::default()
+        };
+        let want = Some((
+            3,
+            Mode::New {
+                mention: false,
+                both: false,
+            },
+        ));
         assert_eq!(s.update(want, t0, true), Some(t0 + LEGACY_DEBOUNCE));
         assert_eq!(s.shown, None);
         assert_eq!(s.update(want, t0 + LEGACY_DEBOUNCE, true), None);
@@ -907,21 +1157,46 @@ mod tests {
 
     #[test]
     fn community_scroll_positions_reach_the_store_every_100_ms() {
-        let off = |px_: f32| gpui::ListOffset { item_ix: 0, offset_in_item: px(px_) };
+        let off = |px_: f32| gpui::ListOffset {
+            item_ix: 0,
+            offset_in_item: px(px_),
+        };
         let t0 = Instant::now();
         let mut s = ScrollSample::default();
         let mut rows = vec![row(1, Place::Visible, true, 0)];
         assert_eq!(s.apply(Id(100), off(0.), &mut rows, t0), None);
         let mut rows = vec![row(1, Place::Above, true, 0)];
-        assert_eq!(s.apply(Id(100), off(40.), &mut rows, t0 + Duration::from_millis(16)), Some(t0 + SCROLL_THROTTLE));
+        assert_eq!(
+            s.apply(Id(100), off(40.), &mut rows, t0 + Duration::from_millis(16)),
+            Some(t0 + SCROLL_THROTTLE)
+        );
         assert_eq!(rows[0].place, Place::Visible);
         let mut rows = vec![row(1, Place::Above, true, 0)];
-        assert_eq!(s.apply(Id(100), off(80.), &mut rows, t0 + SCROLL_THROTTLE), None);
+        assert_eq!(
+            s.apply(Id(100), off(80.), &mut rows, t0 + SCROLL_THROTTLE),
+            None
+        );
         assert_eq!(rows[0].place, Place::Above);
         let mut rows = vec![row(1, Place::Above, true, 0)];
-        assert_eq!(s.apply(Id(100), off(80.), &mut rows, t0 + SCROLL_THROTTLE + Duration::from_millis(16)), None);
+        assert_eq!(
+            s.apply(
+                Id(100),
+                off(80.),
+                &mut rows,
+                t0 + SCROLL_THROTTLE + Duration::from_millis(16)
+            ),
+            None
+        );
         let mut rows = vec![row(1, Place::Visible, true, 0)];
-        assert_eq!(s.apply(Id(101), off(120.), &mut rows, t0 + SCROLL_THROTTLE + Duration::from_millis(32)), None);
+        assert_eq!(
+            s.apply(
+                Id(101),
+                off(120.),
+                &mut rows,
+                t0 + SCROLL_THROTTLE + Duration::from_millis(32)
+            ),
+            None
+        );
         assert_eq!(rows[0].place, Place::Visible);
     }
 
@@ -932,7 +1207,10 @@ mod tests {
         let a = Some((3, Mode::Mentions(1)));
         let b = Some((9, Mode::Unread));
         assert_eq!(s.update(a, t0, true), None);
-        assert_eq!(s.update(b, t0 + Duration::from_millis(16), true), Some(t0 + STORE_THROTTLE));
+        assert_eq!(
+            s.update(b, t0 + Duration::from_millis(16), true),
+            Some(t0 + STORE_THROTTLE)
+        );
         assert_eq!(s.shown, a);
         assert_eq!(s.update(a, t0 + Duration::from_millis(32), true), None);
         assert_eq!(s.shown, a);
@@ -945,7 +1223,19 @@ mod tests {
         assert_eq!(jump_pad(Mode::Unread), 32.);
         assert_eq!(jump_pad(Mode::Mentions(2)), 32.);
         assert_eq!(jump_pad(Mode::Voice(2)), 8.);
-        assert_eq!(jump_pad(Mode::New { mention: true, both: true }), 32.);
-        assert_eq!(jump_pad(Mode::New { mention: true, both: false }), 8.);
+        assert_eq!(
+            jump_pad(Mode::New {
+                mention: true,
+                both: true
+            }),
+            32.
+        );
+        assert_eq!(
+            jump_pad(Mode::New {
+                mention: true,
+                both: false
+            }),
+            8.
+        );
     }
 }

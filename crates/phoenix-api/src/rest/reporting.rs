@@ -8,7 +8,9 @@ use super::{Body, RestClient};
 use crate::error::Result;
 use crate::models::Snowflake;
 
-fn nullable<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(d: D) -> std::result::Result<T, D::Error> {
+fn nullable<'de, D: Deserializer<'de>, T: Default + Deserialize<'de>>(
+    d: D,
+) -> std::result::Result<T, D::Error> {
     Ok(Option::<T>::deserialize(d)?.unwrap_or_default())
 }
 
@@ -53,28 +55,50 @@ pub struct ExternalLink {
 
 impl ReportElement {
     pub fn checkbox_options(&self) -> Vec<CheckboxOption> {
-        let Some(rows) = self.data.as_array() else { return Vec::new() };
+        let Some(rows) = self.data.as_array() else {
+            return Vec::new();
+        };
         rows.iter()
             .filter_map(|r| {
                 let r = r.as_array()?;
                 let s = |i: usize| r.get(i).and_then(Value::as_str).map(str::to_owned);
-                Some(CheckboxOption { key: s(0)?, label: s(1)?, description: s(2).filter(|d| !d.is_empty()), preselected: r.get(3).and_then(Value::as_bool).unwrap_or(false) })
+                Some(CheckboxOption {
+                    key: s(0)?,
+                    label: s(1)?,
+                    description: s(2).filter(|d| !d.is_empty()),
+                    preselected: r.get(3).and_then(Value::as_bool).unwrap_or(false),
+                })
             })
             .collect()
     }
 
     pub fn link(&self) -> Option<ExternalLink> {
         let d = &self.data;
-        let s = |k: &str| d.get(k).and_then(Value::as_str).filter(|v| !v.is_empty()).map(str::to_owned);
-        Some(ExternalLink { text: s("link_text")?, url: s("url")?, description: s("link_description") })
+        let s = |k: &str| {
+            d.get(k)
+                .and_then(Value::as_str)
+                .filter(|v| !v.is_empty())
+                .map(str::to_owned)
+        };
+        Some(ExternalLink {
+            text: s("link_text")?,
+            url: s("url")?,
+            description: s("link_description"),
+        })
     }
 
     pub fn link_localized(&self) -> bool {
-        self.data.get("is_localized").and_then(Value::as_bool).unwrap_or(false)
+        self.data
+            .get("is_localized")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
     }
 
     pub fn link_header_hidden(&self) -> bool {
-        self.data.get("is_header_hidden").and_then(Value::as_bool).unwrap_or(false)
+        self.data
+            .get("is_header_hidden")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
     }
 }
 
@@ -123,7 +147,11 @@ impl ReportNode {
 
     pub fn next_blocked(&self, picks: &[(String, String)]) -> bool {
         self.element("checkbox").is_some_and(|e| {
-            (e.should_submit_data && picks.is_empty()) || (e.require_all_options && e.checkbox_options().iter().any(|o| !picks.iter().any(|(k, _)| *k == o.key)))
+            (e.should_submit_data && picks.is_empty())
+                || (e.require_all_options
+                    && e.checkbox_options()
+                        .iter()
+                        .any(|o| !picks.iter().any(|(k, _)| *k == o.key)))
         })
     }
 }
@@ -157,10 +185,12 @@ impl ReportMenu {
         let mut t = target;
         for _ in 0..self.nodes.len() {
             match self.node(t) {
-                Some(n) if n.has("skip") && n.button_kind() == Some("next") => match n.button.as_ref().and_then(|b| b.target) {
-                    Some(next) => t = next,
-                    None => break,
-                },
+                Some(n) if n.has("skip") && n.button_kind() == Some("next") => {
+                    match n.button.as_ref().and_then(|b| b.target) {
+                        Some(next) => t = next,
+                        None => break,
+                    }
+                }
                 _ => break,
             }
         }
@@ -170,10 +200,21 @@ impl ReportMenu {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReportTarget {
-    Message { channel: Snowflake, message: Snowflake },
-    FirstDm { channel: Snowflake, message: Snowflake },
-    User { user: Snowflake, guild: Option<Snowflake> },
-    Guild { guild: Snowflake },
+    Message {
+        channel: Snowflake,
+        message: Snowflake,
+    },
+    FirstDm {
+        channel: Snowflake,
+        message: Snowflake,
+    },
+    User {
+        user: Snowflake,
+        guild: Option<Snowflake>,
+    },
+    Guild {
+        guild: Snowflake,
+    },
 }
 
 impl ReportTarget {
@@ -199,7 +240,10 @@ pub fn report_body(menu: &ReportMenu, target: ReportTarget, steps: &[ReportStep]
     let mut elements = Map::new();
     for s in steps {
         if let Some(cb) = menu.node(s.node).and_then(|n| n.element("checkbox")) {
-            elements.insert(cb.name.clone(), json!(s.picks.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>()));
+            elements.insert(
+                cb.name.clone(),
+                json!(s.picks.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>()),
+            );
         }
     }
     let mut v = json!({
@@ -228,11 +272,26 @@ pub fn report_body(menu: &ReportMenu, target: ReportTarget, steps: &[ReportStep]
 
 impl RestClient {
     pub async fn get_report_menu(&self, target: ReportTarget) -> Result<ReportMenu> {
-        self.call(Method::GET, &format!("/reporting/menu/{}", target.menu_name()), Body::None).await
+        self.call(
+            Method::GET,
+            &format!("/reporting/menu/{}", target.menu_name()),
+            Body::None,
+        )
+        .await
     }
 
-    pub async fn submit_report(&self, menu: &ReportMenu, target: ReportTarget, steps: &[ReportStep]) -> Result<()> {
-        self.call_empty(Method::POST, &format!("/reporting/{}", target.menu_name()), Body::Json(report_body(menu, target, steps))).await
+    pub async fn submit_report(
+        &self,
+        menu: &ReportMenu,
+        target: ReportTarget,
+        steps: &[ReportStep],
+    ) -> Result<()> {
+        self.call_empty(
+            Method::POST,
+            &format!("/reporting/{}", target.menu_name()),
+            Body::Json(report_body(menu, target, steps)),
+        )
+        .await
     }
 }
 
@@ -262,7 +321,10 @@ mod tests {
     }
 
     fn msg() -> ReportTarget {
-        ReportTarget::Message { channel: Snowflake(5), message: Snowflake(6) }
+        ReportTarget::Message {
+            channel: Snowflake(5),
+            message: Snowflake(6),
+        }
     }
 
     #[test]
@@ -306,9 +368,27 @@ mod tests {
     fn message_body_matches_the_client() {
         let m = menu();
         let steps = [
-            ReportStep { node: 7, label: "Private info".into(), target: 81, picks: vec![] },
-            ReportStep { node: 81, label: String::new(), target: 17, picks: vec![("ip_address".into(), "IP address".into()), ("face_pic".into(), "Face picture".into())] },
-            ReportStep { node: 17, label: String::new(), target: 72, picks: vec![] },
+            ReportStep {
+                node: 7,
+                label: "Private info".into(),
+                target: 81,
+                picks: vec![],
+            },
+            ReportStep {
+                node: 81,
+                label: String::new(),
+                target: 17,
+                picks: vec![
+                    ("ip_address".into(), "IP address".into()),
+                    ("face_pic".into(), "Face picture".into()),
+                ],
+            },
+            ReportStep {
+                node: 17,
+                label: String::new(),
+                target: 72,
+                picks: vec![],
+            },
         ];
         let v = report_body(&m, msg(), &steps);
         assert_eq!(
@@ -320,7 +400,20 @@ mod tests {
     #[test]
     fn auto_submit_body() {
         let m = menu();
-        let steps = [ReportStep { node: 7, label: "I don't like it".into(), target: 99, picks: vec![] }, ReportStep { node: 99, label: String::new(), target: 99, picks: vec![] }];
+        let steps = [
+            ReportStep {
+                node: 7,
+                label: "I don't like it".into(),
+                target: 99,
+                picks: vec![],
+            },
+            ReportStep {
+                node: 99,
+                label: String::new(),
+                target: 99,
+                picks: vec![],
+            },
+        ];
         let v = report_body(&m, msg(), &steps);
         assert_eq!(v["breadcrumbs"], json!([7, 99]));
         assert_eq!(v["elements"], json!({}));
@@ -330,17 +423,54 @@ mod tests {
     fn user_and_guild_bodies() {
         let mut m = menu();
         m.language = Some("fr".into());
-        let one = [ReportStep { node: 7, ..Default::default() }];
-        let dm = report_body(&m, ReportTarget::FirstDm { channel: Snowflake(5), message: Snowflake(6) }, &one);
-        assert_eq!((dm["name"].as_str(), dm["channel_id"].as_str(), dm["message_id"].as_str()), (Some("first_dm"), Some("5"), Some("6")));
-        let v = report_body(&m, ReportTarget::User { user: Snowflake(7), guild: Some(Snowflake(9)) }, &one);
+        let one = [ReportStep {
+            node: 7,
+            ..Default::default()
+        }];
+        let dm = report_body(
+            &m,
+            ReportTarget::FirstDm {
+                channel: Snowflake(5),
+                message: Snowflake(6),
+            },
+            &one,
+        );
+        assert_eq!(
+            (
+                dm["name"].as_str(),
+                dm["channel_id"].as_str(),
+                dm["message_id"].as_str()
+            ),
+            (Some("first_dm"), Some("5"), Some("6"))
+        );
+        let v = report_body(
+            &m,
+            ReportTarget::User {
+                user: Snowflake(7),
+                guild: Some(Snowflake(9)),
+            },
+            &one,
+        );
         assert_eq!(v["user_id"], "7");
         assert_eq!(v["guild_id"], "9");
         assert_eq!(v["language"], "fr");
         assert!(v.get("reported_user_id").is_none());
-        let v = report_body(&m, ReportTarget::User { user: Snowflake(7), guild: None }, &one);
+        let v = report_body(
+            &m,
+            ReportTarget::User {
+                user: Snowflake(7),
+                guild: None,
+            },
+            &one,
+        );
         assert!(v.get("guild_id").is_none());
-        let v = report_body(&m, ReportTarget::Guild { guild: Snowflake(3) }, &one);
+        let v = report_body(
+            &m,
+            ReportTarget::Guild {
+                guild: Snowflake(3),
+            },
+            &one,
+        );
         assert_eq!(v["name"], "guild");
         assert_eq!(v["guild_id"], "3");
     }

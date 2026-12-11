@@ -3,7 +3,12 @@ use phoenix_host::AppHost;
 use phoenix_model::Id;
 use phoenix_ui_kit::context_menu::MenuItem;
 
-pub trait MenusHost: AppHost + phoenix_host::SharedHost + phoenix_modals_ui::form::FormHost + phoenix_modals_ui::host::ModalsHost {
+pub trait MenusHost:
+    AppHost
+    + phoenix_host::SharedHost
+    + phoenix_modals_ui::form::FormHost
+    + phoenix_modals_ui::host::ModalsHost
+{
     fn copy_image(&mut self, url: SharedString, cx: &mut Context<Self>) {
         crate::extra_state::copy_image(url, cx);
     }

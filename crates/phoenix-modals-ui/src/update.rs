@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 
 use phoenix_desktop::updater::{self, UpdateStatus};
 use phoenix_host::AppHost;
@@ -10,24 +13,35 @@ use phoenix_ui_kit::controls::{BtnKind, button};
 use crate::card::card;
 
 pub trait UpdateHost: AppHost {
-    fn restart_for_update(&mut self, exe: std::path::PathBuf, window: &mut gpui::Window, cx: &mut Context<Self>);
+    fn restart_for_update(
+        &mut self,
+        exe: std::path::PathBuf,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    );
 }
 
 pub fn render_inline(inline: &Inline) -> AnyElement {
     let mut row = div().flex().flex_wrap().items_baseline();
     if inline.spans.is_empty() {
-        return div().child(SharedString::from(inline.text.clone())).into_any_element();
+        return div()
+            .child(SharedString::from(inline.text.clone()))
+            .into_any_element();
     }
     let mut cursor = 0;
     for span in &inline.spans {
         if span.range.start > cursor && span.range.start <= inline.text.len() {
-            row = row.child(SharedString::from(inline.text[cursor..span.range.start].to_owned()));
+            row = row.child(SharedString::from(
+                inline.text[cursor..span.range.start].to_owned(),
+            ));
         }
         if span.range.end <= inline.text.len() && span.range.start <= span.range.end {
             let seg = SharedString::from(inline.text[span.range.start..span.range.end].to_owned());
             let mut el = div().child(seg);
             if span.style.has(Style::BOLD) {
-                el = el.font_weight(FontWeight::BOLD).text_color(c(tok(idx::TEXT_STRONG)));
+                el = el
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(c(tok(idx::TEXT_STRONG)));
             }
             if span.style.has(Style::ITALIC) {
                 el = el.italic();
@@ -55,9 +69,21 @@ pub fn render_inline(inline: &Inline) -> AnyElement {
 
 fn render_markdown(body: &str) -> AnyElement {
     let blocks = parse(body, &NoResolve);
-    let mut col = div().flex().flex_col().gap(z(8.)).text_size(z(14.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_DEFAULT)));
+    let mut col = div()
+        .flex()
+        .flex_col()
+        .gap(z(8.))
+        .text_size(z(14.))
+        .line_height(z(20.))
+        .text_color(c(tok(idx::TEXT_DEFAULT)));
     if blocks.is_empty() {
-        return col.child(div().text_color(c(tok(idx::TEXT_MUTED))).child(t!("update.no_notes"))).into_any_element();
+        return col
+            .child(
+                div()
+                    .text_color(c(tok(idx::TEXT_MUTED)))
+                    .child(t!("update.no_notes")),
+            )
+            .into_any_element();
     }
     for block in blocks {
         match block {
@@ -80,7 +106,11 @@ fn render_markdown(body: &str) -> AnyElement {
             Block::Paragraph(inline) | Block::Subtext(inline) => {
                 col = col.child(render_inline(&inline));
             }
-            Block::ListItem { ordered, depth, inline } => {
+            Block::ListItem {
+                ordered,
+                depth,
+                inline,
+            } => {
                 let bullet = match ordered {
                     Some(n) => format!("{n}."),
                     None => "•".to_owned(),
@@ -91,7 +121,12 @@ fn render_markdown(body: &str) -> AnyElement {
                         .flex()
                         .items_start()
                         .gap(z(8.))
-                        .child(div().flex_none().text_color(c(tok(idx::TEXT_MUTED))).child(bullet))
+                        .child(
+                            div()
+                                .flex_none()
+                                .text_color(c(tok(idx::TEXT_MUTED)))
+                                .child(bullet),
+                        )
                         .child(div().flex_1().min_w_0().child(render_inline(&inline))),
                 );
             }
@@ -130,7 +165,14 @@ pub fn render<H: UpdateHost>(cx: &mut Context<H>) -> AnyElement {
             .text_size(z(14.))
             .text_color(c(tok(idx::TEXT_SUBTLE)))
             .child(t!("update.up_to_date"));
-        return card(460., t!("update.modal_title"), None, body.into_any_element(), None, cx);
+        return card(
+            460.,
+            t!("update.modal_title"),
+            None,
+            body.into_any_element(),
+            None,
+            cx,
+        );
     };
 
     let current = env!("CARGO_PKG_VERSION");
@@ -157,9 +199,20 @@ pub fn render<H: UpdateHost>(cx: &mut Context<H>) -> AnyElement {
                 .items_center()
                 .justify_between()
                 .gap(z(8.))
-                .child(div().text_size(z(13.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(asset.name.clone()))
+                .child(
+                    div()
+                        .text_size(z(13.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(c(tok(idx::TEXT_DEFAULT)))
+                        .child(asset.name.clone()),
+                )
                 .when(asset.size > 0, |d| {
-                    d.child(div().text_size(z(12.)).text_color(c(tok(idx::TEXT_MUTED))).child(updater::format_bytes(asset.size)))
+                    d.child(
+                        div()
+                            .text_size(z(12.))
+                            .text_color(c(tok(idx::TEXT_MUTED)))
+                            .child(updater::format_bytes(asset.size)),
+                    )
                 }),
         );
     }
@@ -174,15 +227,31 @@ pub fn render<H: UpdateHost>(cx: &mut Context<H>) -> AnyElement {
     );
 
     match &status {
-        UpdateStatus::Downloading { downloaded, total, .. } => {
-            let pct = if *total > 0 { ((*downloaded as f64 / *total as f64) * 100.0).min(100.0) } else { 0.0 };
-            let label = format!("{} ({} / {})", t!("update.downloading"), updater::format_bytes(*downloaded), updater::format_bytes(*total));
+        UpdateStatus::Downloading {
+            downloaded, total, ..
+        } => {
+            let pct = if *total > 0 {
+                ((*downloaded as f64 / *total as f64) * 100.0).min(100.0)
+            } else {
+                0.0
+            };
+            let label = format!(
+                "{} ({} / {})",
+                t!("update.downloading"),
+                updater::format_bytes(*downloaded),
+                updater::format_bytes(*total)
+            );
             body = body.child(
                 div()
                     .flex()
                     .flex_col()
                     .gap(z(6.))
-                    .child(div().text_size(z(13.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(label))
+                    .child(
+                        div()
+                            .text_size(z(13.))
+                            .text_color(c(tok(idx::TEXT_SUBTLE)))
+                            .child(label),
+                    )
                     .child(
                         div()
                             .w_full()
@@ -190,15 +259,31 @@ pub fn render<H: UpdateHost>(cx: &mut Context<H>) -> AnyElement {
                             .rounded(z(3.))
                             .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
                             .overflow_hidden()
-                            .child(div().h_full().w(gpui::relative((pct / 100.0) as f32)).bg(c(tok(idx::STATUS_WARNING)))),
+                            .child(
+                                div()
+                                    .h_full()
+                                    .w(gpui::relative((pct / 100.0) as f32))
+                                    .bg(c(tok(idx::STATUS_WARNING))),
+                            ),
                     ),
             );
         }
         UpdateStatus::Verifying(_) => {
-            body = body.child(div().text_size(z(13.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(t!("update.verifying")));
+            body = body.child(
+                div()
+                    .text_size(z(13.))
+                    .text_color(c(tok(idx::TEXT_SUBTLE)))
+                    .child(t!("update.verifying")),
+            );
         }
         UpdateStatus::ReadyToRestart { .. } => {
-            body = body.child(div().text_size(z(13.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_FEEDBACK_WARNING))).child(t!("update.ready_restart")));
+            body = body.child(
+                div()
+                    .text_size(z(13.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(c(tok(idx::TEXT_FEEDBACK_WARNING)))
+                    .child(t!("update.ready_restart")),
+            );
         }
         UpdateStatus::Installed { path, .. } => {
             body = body.child(
@@ -210,18 +295,29 @@ pub fn render<H: UpdateHost>(cx: &mut Context<H>) -> AnyElement {
             );
         }
         UpdateStatus::Error(err) => {
-            body = body.child(div().text_size(z(13.)).text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child(err.clone()));
+            body = body.child(
+                div()
+                    .text_size(z(13.))
+                    .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
+                    .child(err.clone()),
+            );
         }
         _ => {}
     }
 
     let open_url = release.html_url.clone();
-    let open_btn = button("update-open-release", t!("update.open_release"), BtnKind::Secondary)
-        .on_click(move |_, _, cx| cx.open_url(&open_url));
+    let open_btn = button(
+        "update-open-release",
+        t!("update.open_release"),
+        BtnKind::Secondary,
+    )
+    .on_click(move |_, _, cx| cx.open_url(&open_url));
 
     let primary_btn = match status {
-        UpdateStatus::ReadyToRestart { path, .. } => button("update-restart", t!("update.restart"), BtnKind::Warning)
-            .on_click(cx.listener(move |a, _, w, cx| a.restart_for_update(path.clone(), w, cx))),
+        UpdateStatus::ReadyToRestart { path, .. } => {
+            button("update-restart", t!("update.restart"), BtnKind::Warning)
+                .on_click(cx.listener(move |a, _, w, cx| a.restart_for_update(path.clone(), w, cx)))
+        }
         UpdateStatus::Downloading { .. } | UpdateStatus::Verifying(_) => {
             button("update-busy", t!("update.downloading"), BtnKind::Secondary).opacity(0.6)
         }
@@ -229,17 +325,32 @@ pub fn render<H: UpdateHost>(cx: &mut Context<H>) -> AnyElement {
             let rel_for_dl = release.clone();
             let has_asset = release.asset.is_some();
             let html_fallback = release.html_url.clone();
-            button("update-install", t!("update.install_now"), BtnKind::Warning).on_click(cx.listener(move |_, _, _, cx| {
-                if has_asset {
-                    updater::spawn_install(rel_for_dl.clone(), cx);
-                } else {
-                    cx.open_url(&html_fallback);
-                }
-            }))
+            button("update-install", t!("update.install_now"), BtnKind::Warning).on_click(
+                cx.listener(move |_, _, _, cx| {
+                    if has_asset {
+                        updater::spawn_install(rel_for_dl.clone(), cx);
+                    } else {
+                        cx.open_url(&html_fallback);
+                    }
+                }),
+            )
         }
     };
 
-    let footer = div().flex().items_center().justify_end().gap(z(8.)).child(open_btn).child(primary_btn);
+    let footer = div()
+        .flex()
+        .items_center()
+        .justify_end()
+        .gap(z(8.))
+        .child(open_btn)
+        .child(primary_btn);
 
-    card(520., t!("update.modal_title"), Some(subtitle), body.into_any_element(), Some(footer.into_any_element()), cx)
+    card(
+        520.,
+        t!("update.modal_title"),
+        Some(subtitle),
+        body.into_any_element(),
+        Some(footer.into_any_element()),
+        cx,
+    )
 }

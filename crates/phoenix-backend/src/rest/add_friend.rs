@@ -25,7 +25,12 @@ pub struct Failure {
 
 impl Failure {
     pub fn encode(&self) -> String {
-        format!("add-friend:{}:{}:{}", self.status, self.code.unwrap_or(0), u8::from(self.note_rejected))
+        format!(
+            "add-friend:{}:{}:{}",
+            self.status,
+            self.code.unwrap_or(0),
+            u8::from(self.note_rejected)
+        )
     }
 
     pub fn decode(s: &str) -> Option<Self> {
@@ -33,7 +38,11 @@ impl Failure {
         let status = it.next()?.parse().ok()?;
         let code: u32 = it.next()?.parse().ok()?;
         let note_rejected = it.next()? == "1";
-        Some(Self { status, code: (code != 0).then_some(code), note_rejected })
+        Some(Self {
+            status,
+            code: (code != 0).then_some(code),
+            note_rejected,
+        })
     }
 }
 
@@ -53,7 +62,9 @@ pub fn normalize(tag: &str) -> String {
 }
 
 fn plain_username(s: &str) -> bool {
-    !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\\' || c == '.')
+    !s.is_empty()
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '\\' || c == '.')
 }
 
 fn email_like(s: &str) -> bool {
@@ -71,12 +82,19 @@ fn legacy_tag(s: &str) -> bool {
 /// A Fenix handle, `name@instance` (only meaningful on a Fenix instance).
 fn handle(s: &str) -> bool {
     s.split_once('@').is_some_and(|(name, host)| {
-        plain_username(name) && !host.is_empty() && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'))
+        plain_username(name)
+            && !host.is_empty()
+            && host
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'))
     })
 }
 
 pub fn valid(tag: &str) -> bool {
-    !tag.contains('\n') && (plain_username(tag) || (phoenix_api::instance::is_fenix() && handle(tag)) || (tag.contains('#') && (email_like(tag) || legacy_tag(tag))))
+    !tag.contains('\n')
+        && (plain_username(tag)
+            || (phoenix_api::instance::is_fenix() && handle(tag))
+            || (tag.contains('#') && (email_like(tag) || legacy_tag(tag))))
 }
 
 fn parse_int(s: Option<&str>) -> Option<i64> {
@@ -107,7 +125,10 @@ pub fn request_body(tag: &str, note: Option<&str>) -> Value {
     let discriminator = parse_int(parts.next());
     let mut m = Map::new();
     m.insert("username".into(), json!(username));
-    m.insert("discriminator".into(), discriminator.map_or(Value::Null, Value::from));
+    m.insert(
+        "discriminator".into(),
+        discriminator.map_or(Value::Null, Value::from),
+    );
     if let Some(n) = note {
         m.insert("note".into(), json!(n));
     }
@@ -116,10 +137,14 @@ pub fn request_body(tag: &str, note: Option<&str>) -> Value {
 
 pub fn error_text(code: Option<u32>, tag: &str) -> SharedString {
     match code {
-        Some(RELATIONSHIP_INCOMING_DISABLED) => phoenix_i18n::t!("friends.err_incoming_disabled", tag = tag),
+        Some(RELATIONSHIP_INCOMING_DISABLED) => {
+            phoenix_i18n::t!("friends.err_incoming_disabled", tag = tag)
+        }
         Some(TOO_MANY_FRIENDS) => phoenix_i18n::t!("friends.err_too_many_friends"),
         Some(RELATIONSHIP_ALREADY_FRIENDS) => phoenix_i18n::t!("friends.err_already_friends"),
-        Some(USER_QUARANTINED | USER_FRIEND_REQUEST_LIMITED_ACCESS) => phoenix_i18n::t!("friends.err_limited"),
+        Some(USER_QUARANTINED | USER_FRIEND_REQUEST_LIMITED_ACCESS) => {
+            phoenix_i18n::t!("friends.err_limited")
+        }
         Some(TOO_MANY_BLOCKED_USERS) => phoenix_i18n::t!("friends.err_too_many_blocked"),
         Some(TOO_MANY_PENDING_OUTGOING) => phoenix_i18n::t!("friends.err_too_many_pending"),
         _ => phoenix_i18n::t!("friends.request_failed"),
@@ -127,7 +152,11 @@ pub fn error_text(code: Option<u32>, tag: &str) -> SharedString {
 }
 
 pub fn inline_error(f: &Failure, tag: &str) -> SharedString {
-    if f.note_rejected { phoenix_i18n::t!("friends.err_note") } else { error_text(f.code, tag) }
+    if f.note_rejected {
+        phoenix_i18n::t!("friends.err_note")
+    } else {
+        error_text(f.code, tag)
+    }
 }
 
 pub fn dialog(f: &Failure, tag: &str) -> Option<Dialog> {
@@ -149,11 +178,17 @@ pub struct FormState {
 
 impl FormState {
     pub fn on_change(&mut self, value: &str) {
-        *self = Self { can_send: !value.is_empty(), ..Self::default() };
+        *self = Self {
+            can_send: !value.is_empty(),
+            ..Self::default()
+        };
     }
 
     pub fn on_success(&mut self, tag: &str) {
-        *self = Self { success: Some(phoenix_i18n::t!("friends.request_sent", name = tag)), ..Self::default() };
+        *self = Self {
+            success: Some(phoenix_i18n::t!("friends.request_sent", name = tag)),
+            ..Self::default()
+        };
     }
 
     pub fn on_error(&mut self, text: SharedString) {
@@ -195,8 +230,14 @@ mod tests {
 
     #[test]
     fn body_matches_send_request() {
-        assert_eq!(request_body("wumpus", None), json!({ "username": "wumpus", "discriminator": null }));
-        assert_eq!(request_body("old#0042", Some("hi")), json!({ "username": "old", "discriminator": 42, "note": "hi" }));
+        assert_eq!(
+            request_body("wumpus", None),
+            json!({ "username": "wumpus", "discriminator": null })
+        );
+        assert_eq!(
+            request_body("old#0042", Some("hi")),
+            json!({ "username": "old", "discriminator": 42, "note": "hi" })
+        );
         assert_eq!(request_body("x#12ab", None)["discriminator"], json!(12));
     }
 
@@ -210,13 +251,57 @@ mod tests {
 
     #[test]
     fn failure_roundtrip_and_dialogs() {
-        let f = Failure { status: 400, code: Some(80007), note_rejected: false };
+        let f = Failure {
+            status: 400,
+            code: Some(80007),
+            note_rejected: false,
+        };
         assert_eq!(Failure::decode(&f.encode()), Some(f.clone()));
         assert!(matches!(dialog(&f, "a"), Some(Dialog::Failed(_))));
-        assert_eq!(dialog(&Failure { status: 429, code: None, note_rejected: false }, "a"), Some(Dialog::TooFast));
-        assert_eq!(dialog(&Failure { status: 403, code: Some(40002), note_rejected: false }, "a"), Some(Dialog::VerifyEmail));
-        assert_eq!(dialog(&Failure { status: 403, code: Some(340007), note_rejected: false }, "a"), None);
-        assert_eq!(dialog(&Failure { status: 400, code: Some(80013), note_rejected: false }, "a"), None);
+        assert_eq!(
+            dialog(
+                &Failure {
+                    status: 429,
+                    code: None,
+                    note_rejected: false
+                },
+                "a"
+            ),
+            Some(Dialog::TooFast)
+        );
+        assert_eq!(
+            dialog(
+                &Failure {
+                    status: 403,
+                    code: Some(40002),
+                    note_rejected: false
+                },
+                "a"
+            ),
+            Some(Dialog::VerifyEmail)
+        );
+        assert_eq!(
+            dialog(
+                &Failure {
+                    status: 403,
+                    code: Some(340007),
+                    note_rejected: false
+                },
+                "a"
+            ),
+            None
+        );
+        assert_eq!(
+            dialog(
+                &Failure {
+                    status: 400,
+                    code: Some(80013),
+                    note_rejected: false
+                },
+                "a"
+            ),
+            None
+        );
         assert_eq!(Failure::decode("other"), None);
     }
 

@@ -1,10 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
-use gpui::{AnyWeakEntity, Entity, ListAlignment, ListState, Pixels, Point, SharedString, Subscription, px};
+use gpui::{
+    AnyWeakEntity, Entity, ListAlignment, ListState, Pixels, Point, SharedString, Subscription, px,
+};
 use gpui_component::input::InputState;
 use phoenix_backend::types::pickers::{Frecency, StickerData, StickerPackData};
-use phoenix_model::{Id, SoundboardSound};
 use phoenix_modals_ui::host::Field;
+use phoenix_model::{Id, SoundboardSound};
 
 use crate::{grid::Grid, prefs::Prefs};
 

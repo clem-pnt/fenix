@@ -1,10 +1,17 @@
 use gpui::{Context, SharedString};
 use phoenix_api::rest::favorites::{CATEGORY, Favorites, Known, Move, Row, snowflake_at};
-use phoenix_backend::{backend::Backend, state::{lists::SidebarRow, side::SideState}, types::synced::SettingsPatch};
+use phoenix_backend::{
+    backend::Backend,
+    state::{lists::SidebarRow, side::SideState},
+    types::synced::SettingsPatch,
+};
 use phoenix_home_ui::host::FriendsHost;
 use phoenix_i18n::t;
+use phoenix_modals_ui::{
+    form::{Field, Form, FormHost},
+    forward::ForwardHost,
+};
 use phoenix_model::{ChannelKind, Id};
-use phoenix_modals_ui::{form::{Field, Form, FormHost}, forward::ForwardHost};
 
 use crate::{
     favorites::{ThreadSettings, apply_thread_prefs, thread_prefs, wire_type},
@@ -36,7 +43,9 @@ pub fn nickname<H: FavoritesHost>(app: &H, channel: Id) -> Option<SharedString> 
         return None;
     }
     app.channel(channel)?.guild?;
-    data(app).nickname(channel.0).map(|n| SharedString::from(n.to_owned()))
+    data(app)
+        .nickname(channel.0)
+        .map(|n| SharedString::from(n.to_owned()))
 }
 
 fn channel_type<H: FavoritesHost>(app: &H, id: Id) -> Option<u32> {
@@ -54,7 +63,10 @@ fn known<H: FavoritesHost>(app: &H, id: u64) -> Known {
 }
 
 fn now_ms() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 fn nitro<H: FavoritesHost>(app: &H) -> bool {
@@ -69,9 +81,15 @@ pub fn tooltip<H: FavoritesHost>(app: &H) -> crate::rail::GuildTooltipState {
     let mut stream = Vec::new();
     let mut activity = Vec::new();
     for id in data(app).favorite_channels.keys() {
-        let Some(ch) = app.channel(Id(*id)) else { continue };
+        let Some(ch) = app.channel(Id(*id)) else {
+            continue;
+        };
         if let Some(g) = ch.guild {
-            for a in phoenix_model::guild_live::get(g.0).activities.values().filter(|a| a.channel == Some(ch.id.0)) {
+            for a in phoenix_model::guild_live::get(g.0)
+                .activities
+                .values()
+                .filter(|a| a.channel == Some(ch.id.0))
+            {
                 activity.extend(a.users.iter().map(|u| Id(*u)));
             }
         }
@@ -82,7 +100,11 @@ pub fn tooltip<H: FavoritesHost>(app: &H) -> crate::rail::GuildTooltipState {
             }
             match ch.kind {
                 ChannelKind::Voice => voice.push(u),
-                ChannelKind::Stage => stage.push(crate::rail::StageParticipant { user: u, speaker: !flags.suppress, hidden_user: false }),
+                ChannelKind::Stage => stage.push(crate::rail::StageParticipant {
+                    user: u,
+                    speaker: !flags.suppress,
+                    hidden_user: false,
+                }),
                 _ => {}
             }
         }
@@ -90,18 +112,38 @@ pub fn tooltip<H: FavoritesHost>(app: &H) -> crate::rail::GuildTooltipState {
     favorites_tooltip(voice, &stage, stream, activity)
 }
 
-pub fn favorites_tooltip(voice: Vec<Id>, stage: &[crate::rail::StageParticipant], stream: Vec<Id>, activity: Vec<Id>) -> crate::rail::GuildTooltipState {
-    let dedup = |v: Vec<Id>| v.into_iter().fold(Vec::<Id>::new(), |mut out, u| {
-        if !out.contains(&u) {
-            out.push(u);
-        }
-        out
-    });
+pub fn favorites_tooltip(
+    voice: Vec<Id>,
+    stage: &[crate::rail::StageParticipant],
+    stream: Vec<Id>,
+    activity: Vec<Id>,
+) -> crate::rail::GuildTooltipState {
+    let dedup = |v: Vec<Id>| {
+        v.into_iter().fold(Vec::<Id>::new(), |mut out, u| {
+            if !out.contains(&u) {
+                out.push(u);
+            }
+            out
+        })
+    };
     let activity = dedup(activity);
-    let stream: Vec<Id> = dedup(stream).into_iter().filter(|u| !activity.contains(u)).collect();
-    let voice = dedup(voice).into_iter().filter(|u| !stream.contains(u) && !activity.contains(u)).collect();
+    let stream: Vec<Id> = dedup(stream)
+        .into_iter()
+        .filter(|u| !activity.contains(u))
+        .collect();
+    let voice = dedup(voice)
+        .into_iter()
+        .filter(|u| !stream.contains(u) && !activity.contains(u))
+        .collect();
     let (speakers, listeners) = crate::rail::stage_row(stage);
-    crate::rail::GuildTooltipState { stage: speakers, listeners, voice, stream, activity, ..Default::default() }
+    crate::rail::GuildTooltipState {
+        stage: speakers,
+        listeners,
+        voice,
+        stream,
+        activity,
+        ..Default::default()
+    }
 }
 
 pub fn badge<H: FavoritesHost>(app: &H) -> (bool, u32) {
@@ -140,7 +182,9 @@ pub fn rows<H: FavoritesHost>(app: &mut H) -> Vec<SidebarRow> {
                 let id = Id(id);
                 let ch = app.channel(id);
                 let selected = app.sel().channel == Some(id);
-                let keep = !collapsed || selected || ch.is_some_and(|c| (c.unread && !c.muted) || !c.voice_users.is_empty());
+                let keep = !collapsed
+                    || selected
+                    || ch.is_some_and(|c| (c.unread && !c.muted) || !c.voice_users.is_empty());
                 if keep {
                     out.push(SidebarRow::Channel(id));
                 }
@@ -153,11 +197,21 @@ pub fn rows<H: FavoritesHost>(app: &mut H) -> Vec<SidebarRow> {
 pub fn open<H: FavoritesHost>(app: &mut H, cx: &mut Context<H>) {
     app.side_mut().favorites_view = true;
     let fav = data(app).clone();
-    let first = fav.rows(|id| channel_type(app, Id(id))).into_iter().find_map(|r| match r {
-        Row::Channel(id) => app.channel(Id(id)).filter(|c| !matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage)).map(|c| c.id),
-        Row::Category(_) => None,
-    });
-    let target = app.side().favorites_last.filter(|c| fav.is_favorite(c.0)).or(first);
+    let first = fav
+        .rows(|id| channel_type(app, Id(id)))
+        .into_iter()
+        .find_map(|r| match r {
+            Row::Channel(id) => app
+                .channel(Id(id))
+                .filter(|c| !matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage))
+                .map(|c| c.id),
+            Row::Category(_) => None,
+        });
+    let target = app
+        .side()
+        .favorites_last
+        .filter(|c| fav.is_favorite(c.0))
+        .or(first);
     app.rebuild_sidebar();
     match target {
         Some(t) => app.open_channel_chat(t, cx),
@@ -193,7 +247,12 @@ fn save<H: FavoritesHost>(app: &mut H, fav: Favorites, cx: &mut Context<H>) {
     app.rebuild_sidebar();
 }
 
-fn added<H: FavoritesHost>(app: &mut H, fav: Favorites, res: Result<bool, usize>, cx: &mut Context<H>) {
+fn added<H: FavoritesHost>(
+    app: &mut H,
+    fav: Favorites,
+    res: Result<bool, usize>,
+    cx: &mut Context<H>,
+) {
     match res {
         Ok(true) => {
             save(app, fav, cx);
@@ -215,7 +274,10 @@ pub fn add<H: FavoritesHost>(app: &mut H, channel: Id, parent: Option<u64>, cx: 
 pub fn add_many<H: FavoritesHost>(app: &mut H, channels: &[Id], cx: &mut Context<H>) {
     let mut fav = data(app).clone();
     fav.prune(|id| known(app, id));
-    let list: Vec<(u64, Option<u32>)> = channels.iter().map(|c| (c.0, channel_type(app, *c))).collect();
+    let list: Vec<(u64, Option<u32>)> = channels
+        .iter()
+        .map(|c| (c.0, channel_type(app, *c)))
+        .collect();
     let res = fav.add(&list, None, nitro(app));
     added(app, fav, res, cx);
 }
@@ -255,20 +317,32 @@ pub fn open_create_category<H: FavoritesHost>(cx: &mut Context<H>) {
         danger: false,
         preview: None,
         width: 480.,
-        on_submit: std::rc::Rc::new(|a, v, _, cx| create_category(a, v.first().map(String::as_str).unwrap_or(""), cx)),
+        on_submit: std::rc::Rc::new(|a, v, _, cx| {
+            create_category(a, v.first().map(String::as_str).unwrap_or(""), cx)
+        }),
     };
     H::open_form(form, None);
     cx.notify();
 }
 
-pub fn add_to_new_category<H: FavoritesHost>(app: &mut H, channel: Id, name: &str, cx: &mut Context<H>) {
+pub fn add_to_new_category<H: FavoritesHost>(
+    app: &mut H,
+    channel: Id,
+    name: &str,
+    cx: &mut Context<H>,
+) {
     if name.trim().is_empty() {
         return;
     }
     let mut fav = data(app).clone();
     fav.prune(|id| known(app, id));
     let ty = channel_type(app, channel);
-    let res = fav.add_to_category(&[(channel.0, ty)], name.trim(), snowflake_at(now_ms()), nitro(app));
+    let res = fav.add_to_category(
+        &[(channel.0, ty)],
+        name.trim(),
+        snowflake_at(now_ms()),
+        nitro(app),
+    );
     added(app, fav, res, cx);
 }
 
@@ -284,13 +358,22 @@ pub fn remove<H: FavoritesHost>(app: &mut H, channel: Id, cx: &mut Context<H>) {
     save(app, fav, cx);
 }
 
-pub fn move_to<H: FavoritesHost>(app: &mut H, channel: Id, parent: Option<u64>, cx: &mut Context<H>) {
+pub fn move_to<H: FavoritesHost>(
+    app: &mut H,
+    channel: Id,
+    parent: Option<u64>,
+    cx: &mut Context<H>,
+) {
     let mut fav = data(app).clone();
     if !fav.is_favorite(channel.0) {
         return;
     }
     let position = fav.next_position();
-    fav.apply_moves(&[Move { id: channel.0, position: Some(position), parent: Some(parent) }]);
+    fav.apply_moves(&[Move {
+        id: channel.0,
+        position: Some(position),
+        parent: Some(parent),
+    }]);
     save(app, fav, cx);
 }
 
@@ -304,7 +387,11 @@ pub fn toggle<H: FavoritesHost>(app: &mut H, channel: Id, cx: &mut Context<H>) {
 
 pub fn open_thread_settings<H: FavoritesHost>(app: &H, cx: &mut Context<H>) {
     let initial = thread_prefs(data(app));
-    H::open_favorite_threads(ThreadSettings { initial, draft: initial, error: false });
+    H::open_favorite_threads(ThreadSettings {
+        initial,
+        draft: initial,
+        error: false,
+    });
     cx.notify();
 }
 
@@ -318,7 +405,13 @@ pub fn save_thread_settings<H: FavoritesHost>(app: &mut H, cx: &mut Context<H>) 
         return;
     }
     let mut fav = data(app).clone();
-    if let Err(limit) = apply_thread_prefs(&mut fav, st.initial, st.draft, snowflake_at(now_ms()), nitro(app)) {
+    if let Err(limit) = apply_thread_prefs(
+        &mut fav,
+        st.initial,
+        st.draft,
+        snowflake_at(now_ms()),
+        nitro(app),
+    ) {
         app.parity_toast(t!("fav.limit", count = limit), cx);
         return;
     }
@@ -333,8 +426,17 @@ mod tests {
 
     #[test]
     fn favorites_tooltip_splits_stage_voice_streams_and_activities() {
-        let sp = |u, speaker| StageParticipant { user: Id(u), speaker, hidden_user: false };
-        let s = favorites_tooltip(vec![Id(1), Id(2), Id(3), Id(1)], &[sp(7, true), sp(8, false), sp(9, false)], vec![Id(2), Id(4)], vec![Id(3), Id(4)]);
+        let sp = |u, speaker| StageParticipant {
+            user: Id(u),
+            speaker,
+            hidden_user: false,
+        };
+        let s = favorites_tooltip(
+            vec![Id(1), Id(2), Id(3), Id(1)],
+            &[sp(7, true), sp(8, false), sp(9, false)],
+            vec![Id(2), Id(4)],
+            vec![Id(3), Id(4)],
+        );
         assert_eq!(s.voice, vec![Id(1)]);
         assert_eq!(s.stream, vec![Id(2)]);
         assert_eq!(s.activity, vec![Id(3), Id(4)]);

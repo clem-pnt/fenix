@@ -4,9 +4,22 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 pub const NAME_STYLE_FAMILIES: &[&str] = &[
-    "Sakura", "Pricedown", "Journal", "Jellybean", "Headbang", "Mainframe", "Medieval",
-    "Modern", "Monkey Bars", "Munro", "Tempo", "Vampyre", "8Bit", "Corinthia",
-    "Delicious Handrawn", "Fraunces",
+    "Sakura",
+    "Pricedown",
+    "Journal",
+    "Jellybean",
+    "Headbang",
+    "Mainframe",
+    "Medieval",
+    "Modern",
+    "Monkey Bars",
+    "Munro",
+    "Tempo",
+    "Vampyre",
+    "8Bit",
+    "Corinthia",
+    "Delicious Handrawn",
+    "Fraunces",
 ];
 
 const MAGIC: [u8; 8] = [0x30, 0x5c, 0x72, 0xa7, 0x1b, 0x6d, 0xfb, 0xfc];
@@ -37,36 +50,59 @@ fn body(entry: &Path) -> Option<Vec<u8>> {
         return Some(raw.to_vec());
     }
     let mut out = Vec::new();
-    if brotli_decompressor::Decompressor::new(raw, 4096).read_to_end(&mut out).is_ok() {
+    if brotli_decompressor::Decompressor::new(raw, 4096)
+        .read_to_end(&mut out)
+        .is_ok()
+    {
         return Some(out);
     }
     out.clear();
-    flate2::read::GzDecoder::new(raw).read_to_end(&mut out).ok()?;
+    flate2::read::GzDecoder::new(raw)
+        .read_to_end(&mut out)
+        .ok()?;
     Some(out)
 }
 
 fn is_font(b: &[u8]) -> bool {
-    b.starts_with(b"wOF2") || b.starts_with(b"wOFF") || b.starts_with(&[0, 1, 0, 0]) || b.starts_with(b"OTTO")
+    b.starts_with(b"wOF2")
+        || b.starts_with(b"wOFF")
+        || b.starts_with(&[0, 1, 0, 0])
+        || b.starts_with(b"OTTO")
 }
 
 pub const UI_FAMILIES: &[&str] = &["gg sans", "gg mono"];
 
-pub const DISPLAY_FAMILIES: &[&str] = &["ABC Ginto Discord Nord", "ABC Ginto Discord", "ABC Ginto Nord"];
+pub const DISPLAY_FAMILIES: &[&str] = &[
+    "ABC Ginto Discord Nord",
+    "ABC Ginto Discord",
+    "ABC Ginto Nord",
+];
 
 pub const NITRO: &str = "ABC Ginto Discord Nord";
 pub const MARKETING: &str = "ABC Ginto Discord";
 pub const HEADLINE: &str = "ABC Ginto Nord";
 
 pub fn display_family(css: &str) -> gpui::SharedString {
-    FAMILIES.read().as_ref().and_then(|m| m.get(css).cloned()).unwrap_or_else(|| display_stand_in(css).into())
+    FAMILIES
+        .read()
+        .as_ref()
+        .and_then(|m| m.get(css).cloned())
+        .unwrap_or_else(|| display_stand_in(css).into())
 }
 
 pub fn display_stand_in(css: &str) -> &'static str {
-    if css == MARKETING { ui_family() } else { fallback::noto_family() }
+    if css == MARKETING {
+        ui_family()
+    } else {
+        fallback::noto_family()
+    }
 }
 
 pub fn parse_font_faces(css: &str) -> Vec<(String, u16, String)> {
-    parse_font_faces_styled(css).into_iter().map(|(f, w, _, a)| (f, w, a)).collect()
+    parse_font_faces_styled(css)
+        .into_iter()
+        .map(|(f, w, _, a)| (f, w, a))
+        .collect()
 }
 
 pub fn parse_font_faces_styled(css: &str) -> Vec<(String, u16, bool, String)> {
@@ -74,12 +110,22 @@ pub fn parse_font_faces_styled(css: &str) -> Vec<(String, u16, bool, String)> {
     for rule in css.split("@font-face{").skip(1) {
         let rule = rule.split('}').next().unwrap_or("");
         let prop = |k: &str| {
-            rule.split(';').find_map(|d| d.trim().strip_prefix(k)).map(|v| v.trim().trim_matches('"').trim_matches('\''))
+            rule.split(';')
+                .find_map(|d| d.trim().strip_prefix(k))
+                .map(|v| v.trim().trim_matches('"').trim_matches('\''))
         };
-        let Some(family) = prop("font-family:") else { continue };
-        let weight = prop("font-weight:").and_then(|w| w.parse().ok()).unwrap_or(400);
+        let Some(family) = prop("font-family:") else {
+            continue;
+        };
+        let weight = prop("font-weight:")
+            .and_then(|w| w.parse().ok())
+            .unwrap_or(400);
         let Some(src) = prop("src:") else { continue };
-        let Some(url) = src.split("/assets/").nth(1).and_then(|s| s.split(['"', ')', '\'']).next()) else {
+        let Some(url) = src
+            .split("/assets/")
+            .nth(1)
+            .and_then(|s| s.split(['"', ')', '\'']).next())
+        else {
             continue;
         };
         let italic = prop("font-style:") == Some("italic");
@@ -89,11 +135,17 @@ pub fn parse_font_faces_styled(css: &str) -> Vec<(String, u16, bool, String)> {
 }
 
 fn wanted(family: &str) -> bool {
-    NAME_STYLE_FAMILIES.contains(&family) || UI_FAMILIES.contains(&family) || DISPLAY_FAMILIES.contains(&family)
+    NAME_STYLE_FAMILIES.contains(&family)
+        || UI_FAMILIES.contains(&family)
+        || DISPLAY_FAMILIES.contains(&family)
 }
 
 pub fn face_file(family: &str, weight: u16, italic: bool, ext: &str) -> String {
-    format!("{}-{weight}{}.{ext}", family.replace(' ', "_"), if italic { "i" } else { "" })
+    format!(
+        "{}-{weight}{}.{ext}",
+        family.replace(' ', "_"),
+        if italic { "i" } else { "" }
+    )
 }
 
 pub struct Extracted {
@@ -104,7 +156,9 @@ pub struct Extracted {
 const SCAN_HEADER: &str = "phoenix-font-scan 1";
 
 fn relevant(key: &str) -> bool {
-    [".css", ".woff2", ".woff", ".ttf", ".otf"].iter().any(|e| key.ends_with(e))
+    [".css", ".woff2", ".woff", ".ttf", ".otf"]
+        .iter()
+        .any(|e| key.ends_with(e))
 }
 
 fn dir_stamp(cache: &Path) -> Option<u128> {
@@ -187,11 +241,18 @@ impl Scan {
             .map(|(n, a)| (dir.join(n), a.clone()))
             .filter(|(t, _)| !t.exists() && !t.with_extension("ttf").exists())
             .collect();
-        Some(Extracted { written: written.into_iter().filter(|p| !skip.contains(p)).collect(), missing })
+        Some(Extracted {
+            written: written.into_iter().filter(|p| !skip.contains(p)).collect(),
+            missing,
+        })
     }
 
     fn relevant(&self) -> Vec<(&String, &String)> {
-        let mut v: Vec<_> = self.seen.iter().filter_map(|(n, k)| Some((n, k.as_ref()?))).collect();
+        let mut v: Vec<_> = self
+            .seen
+            .iter()
+            .filter_map(|(n, k)| Some((n, k.as_ref()?)))
+            .collect();
         v.sort();
         v
     }
@@ -218,9 +279,14 @@ fn extract_skipping(cache: &Path, dir: &Path, skip: &[PathBuf]) -> Extracted {
         return e;
     }
     let prev = Scan::read(&manifest, false).unwrap_or_default();
-    let mut scan = Scan { stamp, ..Default::default() };
+    let mut scan = Scan {
+        stamp,
+        ..Default::default()
+    };
     for e in std::fs::read_dir(cache).into_iter().flatten().flatten() {
-        let Some(name) = e.file_name().to_str().map(str::to_owned) else { continue };
+        let Some(name) = e.file_name().to_str().map(str::to_owned) else {
+            continue;
+        };
         let key = match prev.seen.get(&name) {
             Some(k) => k.clone(),
             None => entry_key(&e.path()).filter(|k| relevant(k)),
@@ -234,7 +300,11 @@ fn extract_skipping(cache: &Path, dir: &Path, skip: &[PathBuf]) -> Extracted {
         scan.write(&manifest);
         return e;
     }
-    let entries: HashMap<String, PathBuf> = scan.seen.iter().filter_map(|(n, k)| Some((k.clone()?, cache.join(n)))).collect();
+    let entries: HashMap<String, PathBuf> = scan
+        .seen
+        .iter()
+        .filter_map(|(n, k)| Some((k.clone()?, cache.join(n))))
+        .collect();
     let mut faces = Vec::new();
     for (k, p) in &entries {
         if k.ends_with(".css")
@@ -244,7 +314,10 @@ fn extract_skipping(cache: &Path, dir: &Path, skip: &[PathBuf]) -> Extracted {
             faces.extend(parse_font_faces_styled(&css));
         }
     }
-    let mut out = Extracted { written: Vec::new(), missing: Vec::new() };
+    let mut out = Extracted {
+        written: Vec::new(),
+        missing: Vec::new(),
+    };
     let _ = std::fs::create_dir_all(dir);
     faces.sort();
     faces.dedup();
@@ -258,14 +331,20 @@ fn extract_skipping(cache: &Path, dir: &Path, skip: &[PathBuf]) -> Extracted {
         if skip.contains(&target) {
             continue;
         }
-        let Some(b) = entries.get(&asset).and_then(|p| body(p)).filter(|b| is_font(b)) else {
+        let Some(b) = entries
+            .get(&asset)
+            .and_then(|p| body(p))
+            .filter(|b| is_font(b))
+        else {
             if !target.exists() && !target.with_extension("ttf").exists() {
                 scan.missing.push((name, asset.clone()));
                 out.missing.push((target, asset));
             }
             continue;
         };
-        if std::fs::metadata(&target).is_ok_and(|m| m.len() == b.len() as u64) || std::fs::write(&target, &b).is_ok() {
+        if std::fs::metadata(&target).is_ok_and(|m| m.len() == b.len() as u64)
+            || std::fs::write(&target, &b).is_ok()
+        {
             scan.written.push(name);
             out.written.push(target);
         }
@@ -285,8 +364,13 @@ fn download(missing: Vec<(PathBuf, String)>) -> Vec<PathBuf> {
     }
     let mut got = Vec::new();
     for (target, asset) in missing {
-        let url = format!("https://discord.com/assets/{}", asset.trim_start_matches("/assets/"));
-        let Some(b) = phoenix_base::net::get(&url, None) else { continue };
+        let url = format!(
+            "https://discord.com/assets/{}",
+            asset.trim_start_matches("/assets/")
+        );
+        let Some(b) = phoenix_base::net::get(&url, None) else {
+            continue;
+        };
         if is_font(&b) && std::fs::write(&target, &b).is_ok() {
             got.push(target);
         }
@@ -300,9 +384,16 @@ pub fn init() -> Vec<PathBuf> {
         ("gg sans", 500, false, "b272b33815319bae.woff2"),
         ("gg sans", 600, false, "2df2c3ff74408972.woff2"),
         ("gg sans", 700, false, "189422196a4f8b53.woff2"),
-        ("ABC Ginto Discord Nord", 700, true, "404896f5b47121de.woff2"),
+        (
+            "ABC Ginto Discord Nord",
+            700,
+            true,
+            "404896f5b47121de.woff2",
+        ),
     ];
-    let Some(dir) = out_dir() else { return Vec::new() };
+    let Some(dir) = out_dir() else {
+        return Vec::new();
+    };
     let mut written = Vec::new();
     let mut missing: Vec<(PathBuf, String)> = Vec::new();
     for c in caches_newest_first(phoenix_theme::icons::discord_caches()) {
@@ -355,7 +446,8 @@ pub fn font_for_id(font_id: u32) -> Option<(&'static str, f32)> {
     })
 }
 
-static FAMILIES: parking_lot::RwLock<Option<HashMap<String, gpui::SharedString>>> = parking_lot::RwLock::new(None);
+static FAMILIES: parking_lot::RwLock<Option<HashMap<String, gpui::SharedString>>> =
+    parking_lot::RwLock::new(None);
 
 pub fn family_for_id(font_id: u32) -> Option<gpui::SharedString> {
     let (css, _) = font_for_id(font_id)?;
@@ -376,7 +468,10 @@ pub fn ttf_family(ttf: &[u8]) -> Option<String> {
     let face = ttf_parser::Face::parse(ttf, 0).ok()?;
     let names = face.names();
     [16u16, 1].iter().find_map(|&id| {
-        names.into_iter().filter(|n| n.name_id == id && n.is_unicode()).find_map(|n| n.to_string())
+        names
+            .into_iter()
+            .filter(|n| n.name_id == id && n.is_unicode())
+            .find_map(|n| n.to_string())
     })
 }
 
@@ -385,11 +480,19 @@ static GG_MONO: AtomicBool = AtomicBool::new(false);
 static GG_MONO_NAME: parking_lot::RwLock<&'static str> = parking_lot::RwLock::new("gg mono");
 
 pub fn ui_family() -> &'static str {
-    if GG_SANS.load(Ordering::Relaxed) { "gg sans" } else { fallback::noto_family() }
+    if GG_SANS.load(Ordering::Relaxed) {
+        "gg sans"
+    } else {
+        fallback::noto_family()
+    }
 }
 
 pub fn mono_family() -> &'static str {
-    if GG_MONO.load(Ordering::Relaxed) { *GG_MONO_NAME.read() } else { fallback::code_family() }
+    if GG_MONO.load(Ordering::Relaxed) {
+        *GG_MONO_NAME.read()
+    } else {
+        fallback::code_family()
+    }
 }
 
 pub fn ui_root<E: gpui::Styled>(mut el: E) -> E {
@@ -398,7 +501,9 @@ pub fn ui_root<E: gpui::Styled>(mut el: E) -> E {
 }
 
 pub fn nitro<E: gpui::Styled>(el: E, italic: bool) -> E {
-    let el = el.font_family(display_family(NITRO)).font_weight(gpui::FontWeight::BOLD);
+    let el = el
+        .font_family(display_family(NITRO))
+        .font_weight(gpui::FontWeight::BOLD);
     if italic { el.italic() } else { el }
 }
 
@@ -425,8 +530,12 @@ fn load_decoded(dir: &Path) -> Vec<Decoded> {
         if p.extension().is_none_or(|x| x != "ttf") {
             continue;
         }
-        let Some(key) = p.file_stem().and_then(|s| s.to_str()).map(str::to_owned) else { continue };
-        let Some(css) = key.rsplit_once('-').map(|(f, _)| f.replace('_', " ")) else { continue };
+        let Some(key) = p.file_stem().and_then(|s| s.to_str()).map(str::to_owned) else {
+            continue;
+        };
+        let Some(css) = key.rsplit_once('-').map(|(f, _)| f.replace('_', " ")) else {
+            continue;
+        };
         if INSTALLED.read().contains(&key) {
             continue;
         }
@@ -437,14 +546,23 @@ fn load_decoded(dir: &Path) -> Vec<Decoded> {
                 Err(_) => continue,
             },
         };
-        let Some(family) = ttf_family(&ttf) else { continue };
-        out.push(Decoded { key, css, family, ttf });
+        let Some(family) = ttf_family(&ttf) else {
+            continue;
+        };
+        out.push(Decoded {
+            key,
+            css,
+            family,
+            ttf,
+        });
     }
     out
 }
 
 fn extract_and_decode() -> Vec<Decoded> {
-    let Some(dir) = out_dir() else { return Vec::new() };
+    let Some(dir) = out_dir() else {
+        return Vec::new();
+    };
     for p in init() {
         let ttf_path = p.with_extension("ttf");
         if p.extension().is_some_and(|x| x == "ttf") || ttf_path.exists() {
@@ -479,7 +597,8 @@ fn install(fonts: Vec<Decoded>, cx: &mut gpui::App) -> bool {
     let mut blobs = Vec::new();
     let mut keys = Vec::new();
     for f in fonts {
-        map.entry(f.css).or_insert_with(|| gpui::SharedString::from(f.family));
+        map.entry(f.css)
+            .or_insert_with(|| gpui::SharedString::from(f.family));
         keys.push(f.key);
         blobs.push(f.ttf);
     }
@@ -528,9 +647,13 @@ fn register_faces(threaded: bool, cx: &mut gpui::App) {
         let _ = tx.send(extract_and_decode());
     };
     if threaded {
-        let _ = std::thread::Builder::new().name("phx-font-extract".into()).spawn(job);
+        let _ = std::thread::Builder::new()
+            .name("phx-font-extract".into())
+            .spawn(job);
     } else {
-        cx.background_executor().spawn(async move { job() }).detach();
+        cx.background_executor()
+            .spawn(async move { job() })
+            .detach();
     }
     cx.spawn(async move |cx| {
         let fonts = rx.await.unwrap_or_default();
@@ -559,8 +682,14 @@ pub fn name_style(user: Option<&phoenix_model::User>) -> Option<&(u32, u32, Vec<
     user.and_then(|u| u.name_style.as_ref())
 }
 
-pub fn styled_name<E: gpui::Styled>(el: E, user: Option<&phoenix_model::User>, in_profile: bool) -> E {
-    let Some((font, effect, colors)) = name_style(user) else { return el };
+pub fn styled_name<E: gpui::Styled>(
+    el: E,
+    user: Option<&phoenix_model::User>,
+    in_profile: bool,
+) -> E {
+    let Some((font, effect, colors)) = name_style(user) else {
+        return el;
+    };
     let el = match family_for_id(*font) {
         Some(f) => el.font_family(f),
         None => el,
@@ -575,7 +704,11 @@ pub use name_paint::Motion;
 
 pub fn role_fill(colors: [u32; 3], period: gpui::Pixels) -> name_paint::NameFill {
     let [a, b, c] = colors;
-    let stops = if c == a { vec![(a, 0.), (b, 0.5), (a, 1.)] } else { vec![(a, 0.), (b, 1. / 3.), (c, 2. / 3.), (a, 1.)] };
+    let stops = if c == a {
+        vec![(a, 0.), (b, 0.5), (a, 1.)]
+    } else {
+        vec![(a, 0.), (b, 1. / 3.), (c, 2. / 3.), (a, 1.)]
+    };
     name_paint::NameFill::Role { stops, period }
 }
 
@@ -592,14 +725,27 @@ fn dns_min_contrast(effect: u32) -> f64 {
 }
 
 pub fn dns_color(fg: u32, effect: u32) -> u32 {
-    let bg = if effect == 4 { 0x333333 } else { phoenix_theme::base_low_rgb() };
-    contrast_adjust(fg, bg, dns_min_contrast(effect), phoenix_theme::user_color_saturation() as f64)
+    let bg = if effect == 4 {
+        0x333333
+    } else {
+        phoenix_theme::base_low_rgb()
+    };
+    contrast_adjust(
+        fg,
+        bg,
+        dns_min_contrast(effect),
+        phoenix_theme::user_color_saturation() as f64,
+    )
 }
 
 type Rgb = [f64; 3];
 
 fn split_rgb(c: u32) -> Rgb {
-    [((c >> 16) & 0xff) as f64, ((c >> 8) & 0xff) as f64, (c & 0xff) as f64]
+    [
+        ((c >> 16) & 0xff) as f64,
+        ((c >> 8) & 0xff) as f64,
+        (c & 0xff) as f64,
+    ]
 }
 
 fn rgb_to_hsl([r, g, b]: Rgb) -> [f64; 3] {
@@ -610,7 +756,11 @@ fn rgb_to_hsl([r, g, b]: Rgb) -> [f64; 3] {
         return [f64::NAN, 0., l];
     }
     let d = max - min;
-    let s = if l < 0.5 { d / (max + min) } else { d / (2. - max - min) };
+    let s = if l < 0.5 {
+        d / (max + min)
+    } else {
+        d / (2. - max - min)
+    };
     let sector = if r == max {
         (g - b) / d
     } else if g == max {
@@ -652,7 +802,11 @@ fn hsl_to_rgb([h, s, l]: [f64; 3]) -> Rgb {
 fn luminance(c: Rgb) -> f64 {
     let lin = |x: f64| {
         let x = x.clamp(0., 255.) / 255.;
-        if x <= 0.03928 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+        if x <= 0.03928 {
+            x / 12.92
+        } else {
+            ((x + 0.055) / 1.055).powf(2.4)
+        }
     };
     0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
 }
@@ -710,7 +864,11 @@ pub fn dns_palette(main: u32) -> name_paint::Palette {
         dark1: lit((0.6 * l).max(0.)),
         dark2: lit((0.2 * l).max(0.)),
         toon_stroke: lit((0.4 * l).max(0.12)),
-        neon_stroke: pack_rgb(with_hsl(with_hsl(rgb, 1, (1.2 * s).min(1.)), 2, (l + 0.1).min(0.6))),
+        neon_stroke: pack_rgb(with_hsl(
+            with_hsl(rgb, 1, (1.2 * s).min(1.)),
+            2,
+            (l + 0.1).min(0.6),
+        )),
     }
 }
 
@@ -723,26 +881,38 @@ pub fn neon_flicker(main: u32) -> u32 {
 
 pub fn dns_fill(effect: u32, colors: &[u32], name: &str) -> Option<name_paint::NameFill> {
     use name_paint::NameFill;
-    let adjusted: Vec<u32> = colors.iter().filter(|&&c| c <= 0xffffff).map(|&c| dns_color(c, effect)).collect();
+    let adjusted: Vec<u32> = colors
+        .iter()
+        .filter(|&&c| c <= 0xffffff)
+        .map(|&c| dns_color(c, effect))
+        .collect();
     let n = adjusted.len();
     match (effect, adjusted.as_slice()) {
         (_, []) => None,
-        (2 | 6, [_, _, ..]) => {
-            Some(NameFill::Diagonal(adjusted.iter().enumerate().map(|(i, &c)| (c, (10. + 80. * i as f32 / (n - 1) as f32) / 100.)).collect()))
-        }
+        (2 | 6, [_, _, ..]) => Some(NameFill::Diagonal(
+            adjusted
+                .iter()
+                .enumerate()
+                .map(|(i, &c)| (c, (10. + 80. * i as f32 / (n - 1) as f32) / 100.))
+                .collect(),
+        )),
         (7, [_, _, ..]) => Some(NameFill::Prism {
-            stops: (0..=n).map(|i| (adjusted[i % n], i as f32 / n as f32)).collect(),
+            stops: (0..=n)
+                .map(|i| (adjusted[i % n], i as f32 / n as f32))
+                .collect(),
             chars: name.encode_utf16().count(),
             min: phoenix_theme::z(38.),
         }),
-        (3, [c, ..]) => Some(NameFill::Neon { palette: dns_palette(*c), flicker: neon_flicker(*c) }),
+        (3, [c, ..]) => Some(NameFill::Neon {
+            palette: dns_palette(*c),
+            flicker: neon_flicker(*c),
+        }),
         (4, [c, ..]) => Some(NameFill::Toon(dns_palette(*c))),
         (5, [c, ..]) => Some(NameFill::Pop(dns_palette(*c))),
         (8, _) => Some(NameFill::Gummy(adjusted.clone())),
         (_, [c, ..]) => Some(NameFill::Solid(*c)),
     }
 }
-
 
 mod built;
 pub mod fallback;
@@ -757,13 +927,26 @@ mod tests {
     fn effect_palettes_follow_the_client_lightness_steps() {
         let p = dns_palette(0x691ced);
         assert_eq!(
-            [p.light1, p.light2, p.dark1, p.dark2, p.toon_stroke, p.neon_stroke],
+            [
+                p.light1,
+                p.light2,
+                p.dark1,
+                p.dark2,
+                p.toon_stroke,
+                p.neon_stroke
+            ],
             [0x894df1, 0xcaaff9, 0x3e0c93, 0x150431, 0x290862, 0x7e33ff]
         );
         let toon = dns_palette(0xf42098);
-        assert_eq!([toon.light1, toon.light2, toon.toon_stroke], [0xf755b0, 0xfcbee1, 0x69053e]);
+        assert_eq!(
+            [toon.light1, toon.light2, toon.toon_stroke],
+            [0xf755b0, 0xfcbee1, 0x69053e]
+        );
         let grey = dns_palette(0x808080);
-        assert_eq!([grey.light1, grey.toon_stroke, grey.neon_stroke], [0x9a9a9a, 0x333333, 0x999999]);
+        assert_eq!(
+            [grey.light1, grey.toon_stroke, grey.neon_stroke],
+            [0x9a9a9a, 0x333333, 0x999999]
+        );
         assert_eq!(dns_palette(0x000000).toon_stroke, 0x1f1f1f);
     }
 
@@ -778,15 +961,27 @@ mod tests {
     fn neon_toon_pop_and_gummy_get_their_own_fills() {
         use name_paint::NameFill;
         let name = "Phoenix";
-        assert!(matches!(dns_fill(3, &[0x691ced], name), Some(NameFill::Neon { .. })));
+        assert!(matches!(
+            dns_fill(3, &[0x691ced], name),
+            Some(NameFill::Neon { .. })
+        ));
         let toon = dns_fill(4, &[0xf42098], name);
-        assert!(matches!(&toon, Some(NameFill::Toon(p)) if p.main == contrast_adjust(0xf42098, 0x333333, 3., 1.)));
-        assert!(matches!(dns_fill(5, &[0x0fcf86], name), Some(NameFill::Pop(_))));
-        let Some(NameFill::Gummy(colors)) = dns_fill(8, &[0xff0000, 0x00ff00, 0x0000ff], name) else {
+        assert!(
+            matches!(&toon, Some(NameFill::Toon(p)) if p.main == contrast_adjust(0xf42098, 0x333333, 3., 1.))
+        );
+        assert!(matches!(
+            dns_fill(5, &[0x0fcf86], name),
+            Some(NameFill::Pop(_))
+        ));
+        let Some(NameFill::Gummy(colors)) = dns_fill(8, &[0xff0000, 0x00ff00, 0x0000ff], name)
+        else {
             panic!("gummy fill");
         };
         assert_eq!(colors.len(), 3);
-        assert!(matches!(dns_fill(1, &[0x123456], name), Some(NameFill::Solid(_))));
+        assert!(matches!(
+            dns_fill(1, &[0x123456], name),
+            Some(NameFill::Solid(_))
+        ));
     }
 
     #[test]
@@ -819,15 +1014,36 @@ mod tests {
     #[test]
     fn black_to_white_display_name_gradient_in_the_dark_theme() {
         use name_paint::NameFill;
-        if phoenix_theme::active() != phoenix_theme::AppTheme::Dark || phoenix_theme::high_contrast() {
+        if phoenix_theme::active() != phoenix_theme::AppTheme::Dark
+            || phoenix_theme::high_contrast()
+        {
             return;
         }
-        assert_eq!(dns_fill(2, &[0x000000, 0xfffffe], "Clem"), Some(NameFill::Diagonal(vec![(0x666666, 0.1), (0xfffffe, 0.9)])));
-        assert_eq!(dns_fill(6, &[0x000000, 0xfffffe], "Clem"), Some(NameFill::Diagonal(vec![(0x666666, 0.1), (0xfffffe, 0.9)])));
+        assert_eq!(
+            dns_fill(2, &[0x000000, 0xfffffe], "Clem"),
+            Some(NameFill::Diagonal(vec![(0x666666, 0.1), (0xfffffe, 0.9)]))
+        );
+        assert_eq!(
+            dns_fill(6, &[0x000000, 0xfffffe], "Clem"),
+            Some(NameFill::Diagonal(vec![(0x666666, 0.1), (0xfffffe, 0.9)]))
+        );
         let three = dns_fill(2, &[0x3498db, 0x9b59b6, 0xe91e63], "x");
-        assert_eq!(three, Some(NameFill::Diagonal(vec![(0x3498db, 0.1), (0x9b59b6, 0.5), (0xe91e63, 0.9)])));
-        assert_eq!(dns_fill(1, &[0x000000], "Clem"), Some(NameFill::Solid(0x737373)));
-        assert_eq!(dns_fill(2, &[0x000000], "Clem"), Some(NameFill::Solid(0x666666)));
+        assert_eq!(
+            three,
+            Some(NameFill::Diagonal(vec![
+                (0x3498db, 0.1),
+                (0x9b59b6, 0.5),
+                (0xe91e63, 0.9)
+            ]))
+        );
+        assert_eq!(
+            dns_fill(1, &[0x000000], "Clem"),
+            Some(NameFill::Solid(0x737373))
+        );
+        assert_eq!(
+            dns_fill(2, &[0x000000], "Clem"),
+            Some(NameFill::Solid(0x666666))
+        );
         assert!(dns_fill(2, &[], "Clem").is_none());
         assert!(dns_fill(2, &[0x1000000], "Clem").is_none());
     }
@@ -835,10 +1051,14 @@ mod tests {
     #[test]
     fn prism_stops_cycle_back_to_the_first_colour_over_the_name_length() {
         use name_paint::NameFill;
-        if phoenix_theme::active() != phoenix_theme::AppTheme::Dark || phoenix_theme::high_contrast() {
+        if phoenix_theme::active() != phoenix_theme::AppTheme::Dark
+            || phoenix_theme::high_contrast()
+        {
             return;
         }
-        let Some(NameFill::Prism { stops, chars, min }) = dns_fill(7, &[0x3498db, 0xfffffe], "\u{1d538}\u{1d56b}_TV") else {
+        let Some(NameFill::Prism { stops, chars, min }) =
+            dns_fill(7, &[0x3498db, 0xfffffe], "\u{1d538}\u{1d56b}_TV")
+        else {
             panic!("prism fill");
         };
         assert_eq!(stops, vec![(0x3498db, 0.), (0xfffffe, 0.5), (0x3498db, 1.)]);
@@ -850,12 +1070,23 @@ mod tests {
     fn role_gradients_go_back_to_the_first_colour_like_the_client_classes() {
         use name_paint::NameFill;
         let two = role_fill([0x9e6bff, 0x9fc1ff, 0x9e6bff], gpui::px(100.));
-        assert_eq!(two, NameFill::Role { stops: vec![(0x9e6bff, 0.), (0x9fc1ff, 0.5), (0x9e6bff, 1.)], period: gpui::px(100.) });
+        assert_eq!(
+            two,
+            NameFill::Role {
+                stops: vec![(0x9e6bff, 0.), (0x9fc1ff, 0.5), (0x9e6bff, 1.)],
+                period: gpui::px(100.)
+            }
+        );
         let holo = role_fill([0xa9c9ff, 0xffbbec, 0xffc3a0], gpui::px(100.));
         assert_eq!(
             holo,
             NameFill::Role {
-                stops: vec![(0xa9c9ff, 0.), (0xffbbec, 1. / 3.), (0xffc3a0, 2. / 3.), (0xa9c9ff, 1.)],
+                stops: vec![
+                    (0xa9c9ff, 0.),
+                    (0xffbbec, 1. / 3.),
+                    (0xffc3a0, 2. / 3.),
+                    (0xa9c9ff, 1.)
+                ],
                 period: gpui::px(100.)
             }
         );
@@ -864,9 +1095,15 @@ mod tests {
     #[test]
     fn parses_font_face() {
         let css = r#"@font-face{font-display:swap;font-family:Sakura;font-weight:400;src:url("/assets/ab12.woff2") format("woff2")}"#;
-        assert_eq!(parse_font_faces(css), vec![("Sakura".into(), 400, "ab12.woff2".into())]);
+        assert_eq!(
+            parse_font_faces(css),
+            vec![("Sakura".into(), 400, "ab12.woff2".into())]
+        );
         let css = r#"@font-face{font-display:swap;font-family:gg sans;font-style:italic;font-weight:600;src:url(/assets/cd.woff2) format("woff2")}"#;
-        assert_eq!(parse_font_faces_styled(css), vec![("gg sans".into(), 600, true, "cd.woff2".into())]);
+        assert_eq!(
+            parse_font_faces_styled(css),
+            vec![("gg sans".into(), 600, true, "cd.woff2".into())]
+        );
     }
 
     fn cache_entry(dir: &Path, name: &str, key: &str, body: &[u8]) {
@@ -892,9 +1129,24 @@ mod tests {
         let (cache, out) = (root.join("Cache_Data"), root.join("fonts"));
         std::fs::create_dir_all(&cache).unwrap();
         let css = br#"@font-face{font-family:gg sans;font-weight:400;src:url(/assets/f1.woff2) format("woff2")}"#;
-        cache_entry(&cache, "aa_0", "1/0/_dk_https://discord.com https://discord.com/assets/a.css", css);
-        cache_entry(&cache, "bb_0", "1/0/_dk_https://discord.com https://discord.com/assets/f1.woff2", b"wOF2font");
-        cache_entry(&cache, "cc_0", "1/0/_dk_https://discord.com https://discord.com/assets/x.js", b"js");
+        cache_entry(
+            &cache,
+            "aa_0",
+            "1/0/_dk_https://discord.com https://discord.com/assets/a.css",
+            css,
+        );
+        cache_entry(
+            &cache,
+            "bb_0",
+            "1/0/_dk_https://discord.com https://discord.com/assets/f1.woff2",
+            b"wOF2font",
+        );
+        cache_entry(
+            &cache,
+            "cc_0",
+            "1/0/_dk_https://discord.com https://discord.com/assets/x.js",
+            b"js",
+        );
         touch_dir(&cache, 1_000);
         let target = out.join("gg_sans-400.woff2");
         assert_eq!(extract(&cache, &out).written, vec![target.clone()]);
@@ -902,7 +1154,12 @@ mod tests {
         cache_entry(&cache, "aa_0", "garbage", b"");
         touch_dir(&cache, 1_000);
         assert_eq!(extract(&cache, &out).written, vec![target.clone()]);
-        cache_entry(&cache, "dd_0", "1/0/_dk_https://discord.com https://discord.com/assets/y.png", b"png");
+        cache_entry(
+            &cache,
+            "dd_0",
+            "1/0/_dk_https://discord.com https://discord.com/assets/y.png",
+            b"png",
+        );
         touch_dir(&cache, 2_000);
         assert_eq!(extract(&cache, &out).written, vec![target.clone()]);
         std::fs::remove_file(&target).unwrap();
@@ -918,7 +1175,10 @@ mod tests {
         std::fs::create_dir_all(&new).unwrap();
         touch_dir(&old, 1_000);
         touch_dir(&new, 2_000);
-        assert_eq!(caches_newest_first(vec![old.clone(), root.join("gone"), new.clone()]), vec![new, old, root.join("gone")]);
+        assert_eq!(
+            caches_newest_first(vec![old.clone(), root.join("gone"), new.clone()]),
+            vec![new, old, root.join("gone")]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -950,18 +1210,34 @@ mod tests {
         Some((w.trim_end_matches('i').parse().ok()?, italic))
     }
 
-    fn font(family: &str, weight: f32, italic: bool, fallbacks: &gpui::FontFallbacks) -> gpui::Font {
+    fn font(
+        family: &str,
+        weight: f32,
+        italic: bool,
+        fallbacks: &gpui::FontFallbacks,
+    ) -> gpui::Font {
         gpui::Font {
             family: family.to_owned().into(),
             features: gpui::FontFeatures::default(),
             fallbacks: Some(fallbacks.clone()),
             weight: gpui::FontWeight(weight),
-            style: if italic { gpui::FontStyle::Italic } else { gpui::FontStyle::Normal },
+            style: if italic {
+                gpui::FontStyle::Italic
+            } else {
+                gpui::FontStyle::Normal
+            },
         }
     }
 
     fn run(text: &str, font: gpui::Font) -> gpui::TextRun {
-        gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None }
+        gpui::TextRun {
+            len: text.len(),
+            font,
+            color: gpui::black(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        }
     }
 
     #[test]
@@ -970,40 +1246,58 @@ mod tests {
         let faces = load_decoded(&dir);
         let client: Vec<&Decoded> = faces
             .iter()
-            .filter(|f| UI_FAMILIES.contains(&f.css.as_str()) || DISPLAY_FAMILIES.contains(&f.css.as_str()))
+            .filter(|f| {
+                UI_FAMILIES.contains(&f.css.as_str()) || DISPLAY_FAMILIES.contains(&f.css.as_str())
+            })
             .collect();
         if !client.iter().any(|f| f.key == "gg_sans-400") {
             return;
         }
         for key in ["gg_sans-400", "gg_sans-500", "gg_sans-600", "gg_sans-700"] {
-            assert!(client.iter().any(|f| f.key == key), "{key} missing from {dir:?}");
+            assert!(
+                client.iter().any(|f| f.key == key),
+                "{key} missing from {dir:?}"
+            );
         }
         for f in &client {
             let face = ttf_parser::Face::parse(&f.ttf, 0).expect("face");
-            let missing: Vec<char> = FR_EN.chars().filter(|c| *c != ' ' && face.glyph_index(*c).is_none()).collect();
+            let missing: Vec<char> = FR_EN
+                .chars()
+                .filter(|c| *c != ' ' && face.glyph_index(*c).is_none())
+                .collect();
             assert!(missing.is_empty(), "{} lacks {missing:?}", f.key);
         }
-        let web = std::fs::read(dir.join("fallback/Noto_Sans-400.ttf")).ok().and_then(|b| fallback::rename(&b, "Phx Noto Sans Web"));
+        let web = std::fs::read(dir.join("fallback/Noto_Sans-400.ttf"))
+            .ok()
+            .and_then(|b| fallback::rename(&b, "Phx Noto Sans Web"));
         let platform = gpui_platform::current_platform(true).text_system();
         let ts = std::sync::Arc::new(gpui::TextSystem::new(platform));
-        let mut blobs: Vec<std::borrow::Cow<'static, [u8]>> = client.iter().map(|f| f.ttf.clone()).collect();
+        let mut blobs: Vec<std::borrow::Cow<'static, [u8]>> =
+            client.iter().map(|f| f.ttf.clone()).collect();
         blobs.extend(web.clone().map(std::borrow::Cow::Owned));
         ts.add_fonts(blobs).expect("fonts");
         let wts = gpui::WindowTextSystem::new(ts.clone());
-        let fallbacks = gpui::FontFallbacks::from_fonts(vec!["Phx Noto Sans Web".into(), "DejaVu Sans".into()]);
+        let fallbacks =
+            gpui::FontFallbacks::from_fonts(vec!["Phx Noto Sans Web".into(), "DejaVu Sans".into()]);
         let mut seen: Vec<(String, gpui::FontId)> = Vec::new();
         for f in &client {
             let (weight, italic) = weight_style(&f.key).expect("key");
             let font = font(&f.family, weight, italic, &fallbacks);
             let id = ts.resolve_font(&font);
-            if let Some((other, _)) = seen.iter().find(|(k, i)| *i == id && k.rsplit_once('-').map(|x| x.0) == f.key.rsplit_once('-').map(|x| x.0)) {
+            if let Some((other, _)) = seen.iter().find(|(k, i)| {
+                *i == id && k.rsplit_once('-').map(|x| x.0) == f.key.rsplit_once('-').map(|x| x.0)
+            }) {
                 panic!("{} and {other} resolve to the same face", f.key);
             }
             seen.push((f.key.clone(), id));
             let line = wts.layout_line(FR_EN, gpui::px(16.), &[run(FR_EN, font.clone())], None);
             assert!(!line.runs.is_empty());
             for r in line.runs.iter() {
-                assert_eq!(r.font_id, id, "{}: part of the FR/EN text left the face", f.key);
+                assert_eq!(
+                    r.font_id, id,
+                    "{}: part of the FR/EN text left the face",
+                    f.key
+                );
             }
         }
         let gg = font("gg sans", 400., false, &fallbacks);
@@ -1013,15 +1307,26 @@ mod tests {
         assert_eq!(spaced.width, plain.width + gpui::px(6.));
         assert_eq!(spaced.x_for_index(1), plain.x_for_index(1) + gpui::px(2.));
         assert_eq!(spaced.x_for_index(2), plain.x_for_index(2) + gpui::px(4.));
-        assert_eq!(spaced.index_for_x(spaced.x_for_index(2) + gpui::px(0.5)), Some(2));
+        assert_eq!(
+            spaced.index_for_x(spaced.x_for_index(2) + gpui::px(0.5)),
+            Some(2)
+        );
         if web.is_some() {
             let text = "1\u{202f}234";
             let gg = font("gg sans", 400., false, &fallbacks);
             let gg_id = ts.resolve_font(&gg);
             let noto_id = ts.resolve_font(&gpui::font("Phx Noto Sans Web"));
             let line = wts.layout_line(text, gpui::px(16.), &[run(text, gg)], None);
-            let ids: Vec<gpui::FontId> = line.runs.iter().flat_map(|r| r.glyphs.iter().map(move |_| r.font_id)).collect();
-            assert_eq!(ids, vec![gg_id, noto_id, gg_id, gg_id, gg_id], "U+202F must take the web Noto Sans of the CSS stack");
+            let ids: Vec<gpui::FontId> = line
+                .runs
+                .iter()
+                .flat_map(|r| r.glyphs.iter().map(move |_| r.font_id))
+                .collect();
+            assert_eq!(
+                ids,
+                vec![gg_id, noto_id, gg_id, gg_id, gg_id],
+                "U+202F must take the web Noto Sans of the CSS stack"
+            );
         }
     }
 
@@ -1034,8 +1339,14 @@ mod tests {
 
     #[test]
     fn face_files_keep_weight_and_style() {
-        assert_eq!(face_file("gg sans", 800, true, "woff2"), "gg_sans-800i.woff2");
-        assert_eq!(weight_style("ABC_Ginto_Discord_Nord-700i"), Some((700., true)));
+        assert_eq!(
+            face_file("gg sans", 800, true, "woff2"),
+            "gg_sans-800i.woff2"
+        );
+        assert_eq!(
+            weight_style("ABC_Ginto_Discord_Nord-700i"),
+            Some((700., true))
+        );
         assert_eq!(weight_style("gg_sans-500"), Some((500., false)));
     }
 }

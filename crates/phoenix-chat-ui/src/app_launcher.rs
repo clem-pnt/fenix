@@ -1,14 +1,17 @@
 use std::cell::{Cell, RefCell};
 
-use gpui::{AnyElement, Bounds, Context, Entity, FontWeight, IntoElement, ParentElement, Pixels, SharedString, Styled, Window, div, img, prelude::*, px};
+use gpui::{
+    AnyElement, Bounds, Context, Entity, FontWeight, IntoElement, ParentElement, Pixels,
+    SharedString, Styled, Window, div, img, prelude::*, px,
+};
 use gpui_component::input::{InputEvent, InputState};
 use serde_json::Value;
 
 use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::commands::SlashCommand;
-use phoenix_host::AppHost;
 pub use phoenix_home_ui::app_launcher::*;
 pub use phoenix_home_ui::app_launcher_view::{app_icon, details, header};
+use phoenix_host::AppHost;
 use phoenix_model::Id;
 use phoenix_theme::generated::idx;
 use phoenix_ui_kit::scrollbar;
@@ -76,14 +79,21 @@ pub fn open_activities<H: LauncherHost>(app: &mut H, cx: &mut Context<H>) {
 }
 
 fn make_input<H: LauncherHost>(window: &mut Window, cx: &mut Context<H>, voice: bool) {
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("launcher.search")));
+    let input =
+        cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("launcher.search")));
     let sub = cx.subscribe_in(&input, window, |_, _, ev: &InputEvent, _, cx| {
         if matches!(ev, InputEvent::Change) {
             cx.notify();
         }
     });
     input.update(cx, |s, cx| s.focus(window, cx));
-    OPEN.with(|o| *o.borrow_mut() = Some(Open { input, _sub: sub, voice }));
+    OPEN.with(|o| {
+        *o.borrow_mut() = Some(Open {
+            input,
+            _sub: sub,
+            voice,
+        })
+    });
 }
 
 pub fn is_open() -> bool {
@@ -91,7 +101,11 @@ pub fn is_open() -> bool {
 }
 
 pub fn anchor_probe() -> impl IntoElement {
-    gpui::canvas(|b, _, _| ANCHOR.set(Some(b)), |_, _, _, _| {}).absolute().top_0().left_0().size_full()
+    gpui::canvas(|b, _, _| ANCHOR.set(Some(b)), |_, _, _, _| {})
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
 }
 
 pub fn toggle<H: LauncherHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
@@ -104,7 +118,9 @@ pub fn toggle<H: LauncherHost>(app: &mut H, window: &mut Window, cx: &mut Contex
     EXPANDED.with(|e| e.borrow_mut().clear());
     app.launcher_prepare(cx);
     if !REQUESTED.with(|r| r.replace(true)) {
-        let fut = app.backend().app_directory_collections(phoenix_i18n::locale().to_owned());
+        let fut = app
+            .backend()
+            .app_directory_collections(phoenix_i18n::locale().to_owned());
         cx.spawn(async move |this, cx| {
             let v = fut.await.unwrap_or(Value::Null);
             let cols = parse(&v);
@@ -125,7 +141,9 @@ pub fn close<H: LauncherHost>(app: &mut H, window: &mut Window, cx: &mut Context
     if let Some(o) = &was
         && !o.voice
     {
-        app.composer().clone().update(cx, |s, cx| s.focus(window, cx));
+        app.composer()
+            .clone()
+            .update(cx, |s, cx| s.focus(window, cx));
     }
     if was.is_some() || pending {
         cx.notify();
@@ -133,7 +151,10 @@ pub fn close<H: LauncherHost>(app: &mut H, window: &mut Window, cx: &mut Context
     was.is_some() || pending
 }
 
-fn pick<H: LauncherHost>(a: &LauncherApp, cx: &mut Context<H>) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
+fn pick<H: LauncherHost>(
+    a: &LauncherApp,
+    cx: &mut Context<H>,
+) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
     let name = a.name.clone();
     let id = a.id;
     cx.listener(move |app, _, w, cx| {
@@ -147,7 +168,14 @@ fn pick<H: LauncherHost>(a: &LauncherApp, cx: &mut Context<H>) -> impl Fn(&gpui:
 }
 
 fn card<H: LauncherHost>(a: &LauncherApp, cx: &mut Context<H>) -> AnyElement {
-    let banner = div().w_full().h(px(126.)).flex_none().bg(tk(idx::BACKGROUND_SURFACE_HIGHEST)).when_some(a.cover.clone(), |d, u| d.child(img(u).size_full().object_fit(gpui::ObjectFit::Cover)));
+    let banner = div()
+        .w_full()
+        .h(px(126.))
+        .flex_none()
+        .bg(tk(idx::BACKGROUND_SURFACE_HIGHEST))
+        .when_some(a.cover.clone(), |d, u| {
+            d.child(img(u).size_full().object_fit(gpui::ObjectFit::Cover))
+        });
     div()
         .id(SharedString::from(format!("launcher-card-{}", a.id)))
         .w(px(224.))
@@ -161,7 +189,15 @@ fn card<H: LauncherHost>(a: &LauncherApp, cx: &mut Context<H>) -> AnyElement {
         .flex()
         .flex_col()
         .child(banner)
-        .child(div().p(px(8.)).flex().items_center().gap(px(12.)).child(app_icon(a, 38.)).child(details(a)))
+        .child(
+            div()
+                .p(px(8.))
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .child(app_icon(a, 38.))
+                .child(details(a)),
+        )
         .on_click(pick(a, cx))
         .into_any_element()
 }
@@ -181,11 +217,13 @@ fn rows<H: LauncherHost>(apps: &[LauncherApp], cx: &mut Context<H>) -> AnyElemen
                 .items_center()
                 .gap(px(12.))
                 .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
-        .active(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
+                .hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
+                .active(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
                 .when(first, |d| d.rounded_tl(px(12.)).rounded_tr(px(12.)))
                 .when(last, |d| d.rounded_bl(px(12.)).rounded_br(px(12.)))
-                .when(!last, |d| d.border_b_1().border_color(tk(idx::BACKGROUND_MOD_SUBTLE)))
+                .when(!last, |d| {
+                    d.border_b_1().border_color(tk(idx::BACKGROUND_MOD_SUBTLE))
+                })
                 .cursor_pointer()
                 .child(app_icon(a, 40.))
                 .child(details(a))
@@ -210,12 +248,27 @@ fn section<H: LauncherHost>(col: &Collection, cx: &mut Context<H>) -> AnyElement
             .into_any_element()
     });
     let body = if col.cards {
-        div().flex().flex_wrap().gap(px(12.)).children(col.apps.iter().map(|a| card(a, cx))).into_any_element()
+        div()
+            .flex()
+            .flex_wrap()
+            .gap(px(12.))
+            .children(col.apps.iter().map(|a| card(a, cx)))
+            .into_any_element()
     } else {
-        let shown = if expanded { col.apps.len() } else { col.apps.len().min(ROWS) };
+        let shown = if expanded {
+            col.apps.len()
+        } else {
+            col.apps.len().min(ROWS)
+        };
         rows(&col.apps[..shown], cx)
     };
-    div().flex().flex_col().gap(px(8.)).child(header(col.title.clone(), more)).child(body).into_any_element()
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(header(col.title.clone(), more))
+        .child(body)
+        .into_any_element()
 }
 
 fn recents_section<H: LauncherHost>(apps: &[LauncherApp], cx: &mut Context<H>) -> AnyElement {
@@ -236,7 +289,13 @@ fn recents_section<H: LauncherHost>(apps: &[LauncherApp], cx: &mut Context<H>) -
                 .on_click(pick(a, cx))
         }))
         .into_any_element();
-    div().flex().flex_col().gap(px(8.)).child(header(phoenix_i18n::t!("launcher.recents"), None)).child(body).into_any_element()
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(8.))
+        .child(header(phoenix_i18n::t!("launcher.recents"), None))
+        .child(body)
+        .into_any_element()
 }
 
 fn command_rows<H: LauncherHost>(cmds: &[SlashCommand], cx: &mut Context<H>) -> AnyElement {
@@ -262,11 +321,13 @@ fn command_rows<H: LauncherHost>(cmds: &[SlashCommand], cx: &mut Context<H>) -> 
                 .items_center()
                 .gap(px(12.))
                 .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
-        .active(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
+                .hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
+                .active(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
                 .when(first, |d| d.rounded_tl(px(12.)).rounded_tr(px(12.)))
                 .when(last, |d| d.rounded_bl(px(12.)).rounded_br(px(12.)))
-                .when(!last, |d| d.border_b_1().border_color(tk(idx::BACKGROUND_MOD_SUBTLE)))
+                .when(!last, |d| {
+                    d.border_b_1().border_color(tk(idx::BACKGROUND_MOD_SUBTLE))
+                })
                 .cursor_pointer()
                 .child(app_icon(&icon, 40.))
                 .child(
@@ -321,7 +382,11 @@ fn command_rows<H: LauncherHost>(cmds: &[SlashCommand], cx: &mut Context<H>) -> 
         .into_any_element()
 }
 
-pub fn render<H: LauncherHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn render<H: LauncherHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     if PENDING_VOICE.replace(false) {
         make_input(window, cx, true);
     }
@@ -332,8 +397,14 @@ pub fn render<H: LauncherHost>(app: &H, window: &mut Window, cx: &mut Context<H>
         let h = H.min(vh - 16.).max(200.);
         (((vw - W) / 2.).max(8.), ((vh - h) / 2.).max(8.), h)
     } else {
-        let (right, bottom) = ANCHOR.get().map_or((vw - 16., vh - 75.), |b| (f32::from(b.right()), f32::from(b.top()) - 8.));
-        let h = if bottom - 8. < H { (bottom - 8.).max(200.) } else { H };
+        let (right, bottom) = ANCHOR.get().map_or((vw - 16., vh - 75.), |b| {
+            (f32::from(b.right()), f32::from(b.top()) - 8.)
+        });
+        let h = if bottom - 8. < H {
+            (bottom - 8.).max(200.)
+        } else {
+            H
+        };
         ((right - W).max(8.), bottom - h, h)
     };
     if voice {
@@ -344,7 +415,15 @@ pub fn render<H: LauncherHost>(app: &H, window: &mut Window, cx: &mut Context<H>
             Some(col) if !q.trim().is_empty() => {
                 let hits = search(std::slice::from_ref(&col), &q);
                 if hits.is_empty() {
-                    vec![div().pt(px(24.)).text_center().text_size(px(16.)).text_color(tk(idx::TEXT_SUBTLE)).child(phoenix_i18n::t!("launcher.no_results")).into_any_element()]
+                    vec![
+                        div()
+                            .pt(px(24.))
+                            .text_center()
+                            .text_size(px(16.))
+                            .text_color(tk(idx::TEXT_SUBTLE))
+                            .child(phoenix_i18n::t!("launcher.no_results"))
+                            .into_any_element(),
+                    ]
                 } else {
                     vec![rows(&hits, cx)]
                 }
@@ -366,18 +445,42 @@ pub fn render<H: LauncherHost>(app: &H, window: &mut Window, cx: &mut Context<H>
             let app_hits = search(cols, &q);
             let cmd_hits = search_commands(&cmds, &q);
             if app_hits.is_empty() && cmd_hits.is_empty() {
-                vec![div().pt(px(24.)).text_center().text_size(px(16.)).text_color(tk(idx::TEXT_SUBTLE)).child(phoenix_i18n::t!("launcher.no_results")).into_any_element()]
+                vec![
+                    div()
+                        .pt(px(24.))
+                        .text_center()
+                        .text_size(px(16.))
+                        .text_color(tk(idx::TEXT_SUBTLE))
+                        .child(phoenix_i18n::t!("launcher.no_results"))
+                        .into_any_element(),
+                ]
             } else {
                 let mut sections = Vec::new();
                 if !app_hits.is_empty() {
                     if !cmd_hits.is_empty() {
-                        sections.push(div().flex().flex_col().gap(px(8.)).child(header(phoenix_i18n::t!("launcher.apps"), None)).child(rows(&app_hits, cx)).into_any_element());
+                        sections.push(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap(px(8.))
+                                .child(header(phoenix_i18n::t!("launcher.apps"), None))
+                                .child(rows(&app_hits, cx))
+                                .into_any_element(),
+                        );
                     } else {
                         sections.push(rows(&app_hits, cx));
                     }
                 }
                 if !cmd_hits.is_empty() {
-                    sections.push(div().flex().flex_col().gap(px(8.)).child(header(phoenix_i18n::t!("launcher.commands"), None)).child(command_rows(&cmd_hits, cx)).into_any_element());
+                    sections.push(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.))
+                            .child(header(phoenix_i18n::t!("launcher.commands"), None))
+                            .child(command_rows(&cmd_hits, cx))
+                            .into_any_element(),
+                    );
                 }
                 sections
             }
@@ -395,7 +498,14 @@ pub fn render<H: LauncherHost>(app: &H, window: &mut Window, cx: &mut Context<H>
     Some(shell(left, top, h, &input, content, cx))
 }
 
-fn shell<H: LauncherHost>(left: f32, top: f32, h: f32, input: &Entity<InputState>, content: Vec<AnyElement>, cx: &mut Context<H>) -> AnyElement {
+fn shell<H: LauncherHost>(
+    left: f32,
+    top: f32,
+    h: f32,
+    input: &Entity<InputState>,
+    content: Vec<AnyElement>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     div()
         .id("launcher-layer")
         .absolute()
@@ -422,7 +532,13 @@ fn shell<H: LauncherHost>(left: f32, top: f32, h: f32, input: &Entity<InputState
                 .flex()
                 .flex_col()
                 .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .child(div().flex_none().p(px(16.)).flex().child(phoenix_pickers_ui::parts::search_box(input)))
+                .child(
+                    div()
+                        .flex_none()
+                        .p(px(16.))
+                        .flex()
+                        .child(phoenix_pickers_ui::parts::search_box(input)),
+                )
                 .child(
                     scrollbar::host(scrollbar::Bar::ThinFade)
                         .flex_1()
@@ -441,7 +557,10 @@ fn shell<H: LauncherHost>(left: f32, top: f32, h: f32, input: &Entity<InputState
                                 .gap(px(32.))
                                 .children(content),
                         )
-                        .children(scrollbar::bar_for("launcher-scroll", scrollbar::Bar::ThinFade)),
+                        .children(scrollbar::bar_for(
+                            "launcher-scroll",
+                            scrollbar::Bar::ThinFade,
+                        )),
                 ),
         )
         .into_any_element()

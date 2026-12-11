@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    prelude::*,
+};
 use phoenix_home_ui::slices::UiSlices;
 use phoenix_host::{AppHost, SharedHost};
 use phoenix_model::{Id, Message};
@@ -18,9 +21,12 @@ use crate::{
     state::{InboxState, InboxTab, UnreadCard},
 };
 
-pub trait InboxViewHost: InboxHost + PinsHost + SharedHost + UiSlices + AppHost<Inbox = InboxState> {
+pub trait InboxViewHost:
+    InboxHost + PinsHost + SharedHost + UiSlices + AppHost<Inbox = InboxState>
+{
     fn inbox_hides(&self, channel: Id) -> bool;
-    fn inbox_unread_card(&self, card: &UnreadCard, ix: usize, cx: &mut Context<Self>) -> AnyElement;
+    fn inbox_unread_card(&self, card: &UnreadCard, ix: usize, cx: &mut Context<Self>)
+    -> AnyElement;
     fn set_inbox_tab_view(&mut self, tab: InboxTab, cx: &mut Context<Self>);
     fn load_inbox_tab_view(&mut self, fresh: bool, cx: &mut Context<Self>);
     fn inbox_mark_all_read(&mut self, cx: &mut Context<Self>);
@@ -38,11 +44,13 @@ pub trait InboxViewHost: InboxHost + PinsHost + SharedHost + UiSlices + AppHost<
 
 pub fn filter_menu<H: InboxViewHost>(i: &InboxState, cx: &mut Context<H>) -> AnyElement {
     let toggle = |f: fn(&mut InboxState)| {
-        cx.listener(move |a: &mut H, _: &gpui::ClickEvent, _: &mut Window, cx: &mut Context<H>| {
-            f(a.inbox_mut());
-            a.load_inbox_tab_view(true, cx);
-            cx.notify();
-        })
+        cx.listener(
+            move |a: &mut H, _: &gpui::ClickEvent, _: &mut Window, cx: &mut Context<H>| {
+                f(a.inbox_mut());
+                a.load_inbox_tab_view(true, cx);
+                cx.notify();
+            },
+        )
     };
     let row = |id: &'static str, label: SharedString, on: bool| {
         div()
@@ -67,7 +75,10 @@ pub fn filter_menu<H: InboxViewHost>(i: &InboxState, cx: &mut Context<H>) -> Any
                     .rounded(z(4.))
                     .border_1()
                     .border_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
-                    .when(on, |d| d.bg(tk(idx::CONTROL_BRAND_FOREGROUND)).border_color(tk(idx::CONTROL_BRAND_FOREGROUND)))
+                    .when(on, |d| {
+                        d.bg(tk(idx::CONTROL_BRAND_FOREGROUND))
+                            .border_color(tk(idx::CONTROL_BRAND_FOREGROUND))
+                    })
                     .flex()
                     .items_center()
                     .justify_center()
@@ -88,9 +99,26 @@ pub fn filter_menu<H: InboxViewHost>(i: &InboxState, cx: &mut Context<H>) -> Any
         .occlude()
         .flex()
         .flex_col()
-        .child(row("f-everyone", phoenix_i18n::t!("inbox.f_everyone"), i.everyone).on_click(toggle(|i| i.everyone = !i.everyone)))
-        .child(row("f-roles", phoenix_i18n::t!("inbox.f_roles"), i.roles).on_click(toggle(|i| i.roles = !i.roles)))
-        .child(row("f-server", phoenix_i18n::t!("inbox.f_server"), i.this_server).on_click(toggle(|i| i.this_server = !i.this_server)))
+        .child(
+            row(
+                "f-everyone",
+                phoenix_i18n::t!("inbox.f_everyone"),
+                i.everyone,
+            )
+            .on_click(toggle(|i| i.everyone = !i.everyone)),
+        )
+        .child(
+            row("f-roles", phoenix_i18n::t!("inbox.f_roles"), i.roles)
+                .on_click(toggle(|i| i.roles = !i.roles)),
+        )
+        .child(
+            row(
+                "f-server",
+                phoenix_i18n::t!("inbox.f_server"),
+                i.this_server,
+            )
+            .on_click(toggle(|i| i.this_server = !i.this_server)),
+        )
         .into_any_element()
 }
 
@@ -117,10 +145,14 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
             )
         }
         InboxTab::Mentions => {
-            controls = controls.child(sm_icon_button("inbox-filter", "inbox/filter").node("button", || "inbox-filter".into()).on_click(cx.listener(|a, _, _, cx| {
-                a.inbox_mut().filter_menu = !a.inbox().filter_menu;
-                cx.notify();
-            })))
+            controls = controls.child(
+                sm_icon_button("inbox-filter", "inbox/filter")
+                    .node("button", || "inbox-filter".into())
+                    .on_click(cx.listener(|a, _, _, cx| {
+                        a.inbox_mut().filter_menu = !a.inbox().filter_menu;
+                        cx.notify();
+                    })),
+            )
         }
         _ => {}
     }
@@ -130,7 +162,9 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
             .w_auto()
             .min_w(z(32.))
             .gap(z(8.))
-            .when(pending > 0, |d| d.child(phoenix_ui_kit::count_badge::badge(pending)))
+            .when(pending > 0, |d| {
+                d.child(phoenix_ui_kit::count_badge::badge(pending))
+            })
             .node("button", || "inbox-friend-requests".into())
             .on_click(cx.listener(|a, _, _, cx| {
                 a.inbox_mut().open = false;
@@ -149,18 +183,45 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
                 .flex()
                 .items_center()
                 .child(named("inbox", 20., tk(idx::ICON_STRONG)).mr(z(8.)))
-                .child(div().flex_1().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).node("heading", || "inbox-title".into()).child(phoenix_i18n::t!("inbox.title")))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_size(z(20.))
+                        .line_height(z(24.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(tk(idx::TEXT_STRONG))
+                        .node("heading", || "inbox-title".into())
+                        .child(phoenix_i18n::t!("inbox.title")),
+                )
                 .child(controls),
         )
-        .child(tab_bar(i.tab, std::rc::Rc::new(|a: &mut H, t: InboxTab, cx: &mut Context<H>| a.set_inbox_tab_view(t, cx)), cx));
+        .child(tab_bar(
+            i.tab,
+            std::rc::Rc::new(|a: &mut H, t: InboxTab, cx: &mut Context<H>| {
+                a.set_inbox_tab_view(t, cx)
+            }),
+            cx,
+        ));
 
     let inbox_scroll = INBOX_SCROLL.with(|h| h.clone());
-    let mut list = div().id("inbox-list").flex_1().min_h_0().overflow_y_scroll().track_scroll(&inbox_scroll).flex().flex_col().node("list", || "inbox-list".into());
+    let mut list = div()
+        .id("inbox-list")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .track_scroll(&inbox_scroll)
+        .flex()
+        .flex_col()
+        .node("list", || "inbox-list".into());
     let scroller = |l: gpui::Stateful<gpui::Div>| l.pt(z(16. - STUCK_GAP)).pl(z(16.)).pr(z(24.));
     let mut padded = false;
     match i.tab {
         InboxTab::Mentions => {
-            let shown: Vec<&Message> = i.mentions.iter().filter(|m| !app.inbox_hides(m.channel)).collect();
+            let shown: Vec<&Message> = i
+                .mentions
+                .iter()
+                .filter(|m| !app.inbox_hides(m.channel))
+                .collect();
             if shown.is_empty() && !i.loading {
                 list = list.child(caught_up(None));
             } else {
@@ -168,7 +229,9 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
             }
             for (ix, m) in shown.into_iter().enumerate() {
                 let id = m.id;
-                list = list.child(message_entry(app, m, ix, cx, "check", move |a, cx| a.inbox_dismiss_mention(id, cx)));
+                list = list.child(message_entry(app, m, ix, cx, "check", move |a, cx| {
+                    a.inbox_dismiss_mention(id, cx)
+                }));
             }
             if !i.reached_end && !i.mentions.is_empty() && !i.loading {
                 list = list.child(
@@ -177,7 +240,14 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
                         .pb(z(16.))
                         .flex()
                         .justify_center()
-                        .child(sm_text_button("inbox-more-btn", phoenix_i18n::t!("common.load_more"), false).on_click(cx.listener(|a, _, _, cx| a.load_inbox_tab_view(false, cx)))),
+                        .child(
+                            sm_text_button(
+                                "inbox-more-btn",
+                                phoenix_i18n::t!("common.load_more"),
+                                false,
+                            )
+                            .on_click(cx.listener(|a, _, _, cx| a.load_inbox_tab_view(false, cx))),
+                        ),
                 );
             }
         }
@@ -186,30 +256,48 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
                 list = list.child(upsell(
                     "inbox/bookmark",
                     phoenix_i18n::t!("inbox.saved_title"),
-                    bold_middle(phoenix_i18n::t!("inbox.saved_body_a"), phoenix_i18n::t!("inbox.saved_body_b"), phoenix_i18n::t!("inbox.saved_body_c")),
-                    wumpus_demo(false, phoenix_i18n::stamps::format_time_full(chrono::Local::now().timestamp())),
+                    bold_middle(
+                        phoenix_i18n::t!("inbox.saved_body_a"),
+                        phoenix_i18n::t!("inbox.saved_body_b"),
+                        phoenix_i18n::t!("inbox.saved_body_c"),
+                    ),
+                    wumpus_demo(
+                        false,
+                        phoenix_i18n::stamps::format_time_full(chrono::Local::now().timestamp()),
+                    ),
                 ));
             } else {
                 (list, padded) = (scroller(list), true);
             }
             for (ix, m) in i.saved.iter().enumerate() {
                 let (ch, id) = (m.channel, m.id);
-                list = list.child(message_entry(app, m, ix, cx, "close", move |a, cx| a.inbox_unsave(ch, id, cx)));
+                list = list.child(message_entry(app, m, ix, cx, "close", move |a, cx| {
+                    a.inbox_unsave(ch, id, cx)
+                }));
             }
         }
         InboxTab::Reminders if !phoenix_actions::reminders::list().is_empty() => {
             (list, padded) = (scroller(list), true);
             for (ix, m) in phoenix_actions::reminders::list().into_iter().enumerate() {
                 let (ch, id) = (m.channel, m.id);
-                list = list.child(message_entry(app, &m, ix, cx, "check", move |a, cx| a.inbox_clear_reminder(ch, id, cx)));
+                list = list.child(message_entry(app, &m, ix, cx, "check", move |a, cx| {
+                    a.inbox_clear_reminder(ch, id, cx)
+                }));
             }
         }
         InboxTab::Reminders => {
             list = list.child(upsell(
                 "inbox/clock",
                 phoenix_i18n::t!("inbox.reminders_title"),
-                bold_middle(phoenix_i18n::t!("inbox.reminders_body_a"), phoenix_i18n::t!("inbox.reminders_body_b"), phoenix_i18n::t!("inbox.reminders_body_c")),
-                wumpus_demo(true, phoenix_i18n::stamps::format_time_full(chrono::Local::now().timestamp())),
+                bold_middle(
+                    phoenix_i18n::t!("inbox.reminders_body_a"),
+                    phoenix_i18n::t!("inbox.reminders_body_b"),
+                    phoenix_i18n::t!("inbox.reminders_body_c"),
+                ),
+                wumpus_demo(
+                    true,
+                    phoenix_i18n::stamps::format_time_full(chrono::Local::now().timestamp()),
+                ),
             ));
         }
         InboxTab::Scheduled if !i.scheduled.is_empty() => {
@@ -223,17 +311,26 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
                         .on_click(cx.listener(move |a, _, _, cx| a.inbox_sched_send_now(id, cx))),
                     sm_icon_button(("sched-text", id.0), "pen")
                         .tooltip(tip(phoenix_i18n::t!("sched.edit_message")))
-                        .on_click(cx.listener(move |a, _, w, cx| a.inbox_sched_edit_message(id, w, cx))),
+                        .on_click(
+                            cx.listener(move |a, _, w, cx| a.inbox_sched_edit_message(id, w, cx)),
+                        ),
                     sm_icon_button(("sched-edit", id.0), "inbox/clock")
                         .tooltip(tip(phoenix_i18n::t!("sched.edit_time")))
-                        .on_click(cx.listener(move |a, _, _, cx| a.inbox_sched_edit_time(id, at, cx))),
+                        .on_click(
+                            cx.listener(move |a, _, _, cx| a.inbox_sched_edit_time(id, at, cx)),
+                        ),
                     sm_icon_button(("sched-cancel", id.0), "settings/circle-x")
                         .tooltip(tip(phoenix_i18n::t!("sched.cancel")))
                         .on_click(cx.listener(move |a, _, _, cx| a.inbox_sched_cancel(id, cx))),
                 ];
                 let editor = i.sched_edit.as_ref().filter(|e| e.id == id).map(|e| {
-                    phoenix_chat_ui::message_ext::edit_frame(&e.input, &cx.entity(), |a: &mut H, w, cx| a.inbox_sched_cancel_edit(w, cx), |a: &mut H, w, cx| a.inbox_sched_save_edit(w, cx))
-                        .into_any_element()
+                    phoenix_chat_ui::message_ext::edit_frame(
+                        &e.input,
+                        &cx.entity(),
+                        |a: &mut H, w, cx| a.inbox_sched_cancel_edit(w, cx),
+                        |a: &mut H, w, cx| a.inbox_sched_save_edit(w, cx),
+                    )
+                    .into_any_element()
                 });
                 let s = stick(ix, head_height(app, m.channel, false));
                 list = list.child(
@@ -252,9 +349,19 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
                                         .text_color(tk(idx::TEXT_MUTED))
                                         .child(phoenix_chat_ui::scheduled::done_text(at)),
                                 )
-                                .child(div().pt(z(12.)).pb(z(12.)).child(cozy_message_with(app, m, 2., cx, editor))),
+                                .child(
+                                    div()
+                                        .pt(z(12.))
+                                        .pb(z(12.))
+                                        .child(cozy_message_with(app, m, 2., cx, editor)),
+                                ),
                         )
-                        .child(sticky_head(div().id(("sched-head", id.0)).child(channel_head(app, m.channel, buttons, s)), s)),
+                        .child(sticky_head(
+                            div()
+                                .id(("sched-head", id.0))
+                                .child(channel_head(app, m.channel, buttons, s)),
+                            s,
+                        )),
                 );
             }
         }
@@ -262,12 +369,20 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
             list = list.child(upsell(
                 "inbox/schedule",
                 phoenix_i18n::t!("inbox.scheduled_title"),
-                bold_middle(phoenix_i18n::t!("inbox.scheduled_body_a"), phoenix_i18n::t!("inbox.scheduled_body_b"), phoenix_i18n::t!("inbox.scheduled_body_c")),
+                bold_middle(
+                    phoenix_i18n::t!("inbox.scheduled_body_a"),
+                    phoenix_i18n::t!("inbox.scheduled_body_b"),
+                    phoenix_i18n::t!("inbox.scheduled_body_c"),
+                ),
                 scheduled_demo(),
             ));
         }
         InboxTab::Unreads => {
-            let shown: Vec<&UnreadCard> = i.unreads.iter().filter(|c| !app.inbox_hides(c.entry.channel)).collect();
+            let shown: Vec<&UnreadCard> = i
+                .unreads
+                .iter()
+                .filter(|c| !app.inbox_hides(c.entry.channel))
+                .collect();
             if shown.is_empty() {
                 list = list.child(caught_up(Some(phoenix_i18n::t!("inbox.unreads_tip"))));
             } else {
@@ -279,12 +394,17 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
                 let sort = card.entry.sort;
                 if prev_sort != Some(sort) {
                     let label = match sort {
-                        crate::inbox_unreads::SORT_REALLY_OLD => Some(phoenix_i18n::t!("inbox.older_than_10_days")),
-                        crate::inbox_unreads::SORT_NO_NOTIFICATIONS => Some(phoenix_i18n::t!("inbox.notifications_disabled")),
+                        crate::inbox_unreads::SORT_REALLY_OLD => {
+                            Some(phoenix_i18n::t!("inbox.older_than_10_days"))
+                        }
+                        crate::inbox_unreads::SORT_NO_NOTIFICATIONS => {
+                            Some(phoenix_i18n::t!("inbox.notifications_disabled"))
+                        }
                         _ => None,
                     };
                     if let Some(l) = label {
-                        list = list.child(day_divider(l).flex_none().mx(z(0.)).mt(z(48.)).mb(z(32.)));
+                        list =
+                            list.child(day_divider(l).flex_none().mx(z(0.)).mt(z(48.)).mb(z(32.)));
                         ix += 1;
                     }
                 }
@@ -311,7 +431,8 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
         gpui::deferred(
             div()
                 .id("inbox-popout")
-                .debug_selector(|| "inbox-popout".into()).tag(|| "inbox-popout".into())
+                .debug_selector(|| "inbox-popout".into())
+                .tag(|| "inbox-popout".into())
                 .map(|d| close_on_press_outside(d, cx))
                 .absolute()
                 .top(z(m::TITLE_BAR_H + 4.))
@@ -330,16 +451,24 @@ pub fn inbox_popout<H: InboxViewHost>(app: &H, cx: &mut Context<H>) -> Option<An
                 .flex_col()
                 .child(header)
                 .child(
-                    div().flex_1().min_h_0().flex().flex_col().when(padded, |d| d.pt(z(STUCK_GAP))).child(
-                        div()
-                            .relative()
-                            .flex_1()
-                            .min_h_0()
-                            .flex()
-                            .flex_col()
-                            .child(list)
-                            .children(phoenix_ui_kit::scrollbar::thin_scrollbar_div(&inbox_scroll)),
-                    ),
+                    div()
+                        .flex_1()
+                        .min_h_0()
+                        .flex()
+                        .flex_col()
+                        .when(padded, |d| d.pt(z(STUCK_GAP)))
+                        .child(
+                            div()
+                                .relative()
+                                .flex_1()
+                                .min_h_0()
+                                .flex()
+                                .flex_col()
+                                .child(list)
+                                .children(phoenix_ui_kit::scrollbar::thin_scrollbar_div(
+                                    &inbox_scroll,
+                                )),
+                        ),
                 )
                 .children(filter),
         )

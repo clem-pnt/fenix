@@ -60,7 +60,9 @@ pub fn recorded() -> Vec<Utterance> {
 }
 
 pub fn seen(id: Id) -> bool {
-    let Ok(mut q) = RECENT_IDS.lock() else { return false };
+    let Ok(mut q) = RECENT_IDS.lock() else {
+        return false;
+    };
     if q.contains(&id.0) {
         return true;
     }
@@ -85,7 +87,14 @@ fn set_current(v: Option<(Id, Id)>) {
 
 fn domain(url: &str) -> &str {
     let rest = url.split_once("://").map_or(url, |(_, r)| r);
-    let rest = if rest.get(..4).is_some_and(|w| w.eq_ignore_ascii_case("www.")) { &rest[4..] } else { rest };
+    let rest = if rest
+        .get(..4)
+        .is_some_and(|w| w.eq_ignore_ascii_case("www."))
+    {
+        &rest[4..]
+    } else {
+        rest
+    };
     let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     &rest[..end]
 }
@@ -123,18 +132,29 @@ pub fn shorten(text: &str, max: Option<usize>) -> String {
         && out.chars().count() > max
     {
         let cut: String = out.chars().take(max).collect();
-        out = cut.rfind(' ').map(|i| cut[..i].to_owned()).unwrap_or_default();
+        out = cut
+            .rfind(' ')
+            .map(|i| cut[..i].to_owned())
+            .unwrap_or_default();
     }
     out
 }
 
-fn replace_tokens(s: &str, open: &str, close: char, mut f: impl FnMut(&str) -> Option<String>) -> String {
+fn replace_tokens(
+    s: &str,
+    open: &str,
+    close: char,
+    mut f: impl FnMut(&str) -> Option<String>,
+) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
     while let Some(i) = rest.find(open) {
         out.push_str(&rest[..i]);
         let after = &rest[i + open.len()..];
-        match after.find(close).and_then(|j| f(&after[..j]).map(|r| (j, r))) {
+        match after
+            .find(close)
+            .and_then(|j| f(&after[..j]).map(|r| (j, r)))
+        {
             Some((j, r)) => {
                 out.push_str(&r);
                 rest = &after[j + close.len_utf8()..];
@@ -181,20 +201,30 @@ pub fn body(content: &str, r: &dyn MentionResolver) -> String {
     let s = spoilers(content);
     let s = replace_tokens(&s, "<@", '>', |t| {
         let id = digits(t.strip_prefix('!').unwrap_or(t))?;
-        Some(r.user(id).unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_user").to_string()))
+        Some(
+            r.user(id)
+                .unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_user").to_string()),
+        )
     });
     let s = replace_tokens(&s, "<@&", '>', |t| {
         let id = digits(t)?;
-        Some(r.role(id).unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_role").to_string()))
+        Some(
+            r.role(id)
+                .unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_role").to_string()),
+        )
     });
     let s = replace_tokens(&s, "<#", '>', |t| {
         let id = digits(t)?;
-        Some(r.channel(id).unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_channel").to_string()))
+        Some(
+            r.channel(id)
+                .unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_channel").to_string()),
+        )
     });
     let emoji = |t: &str| {
         let (name, id) = t.split_once(':')?;
         digits(id)?;
-        (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then(|| format!("{} {name}", phoenix_i18n::t!("tts.emoji")))
+        (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
+            .then(|| format!("{} {name}", phoenix_i18n::t!("tts.emoji")))
     };
     let s = replace_tokens(&s, "<a:", '>', emoji);
     let s = replace_tokens(&s, "<:", '>', emoji);
@@ -207,15 +237,25 @@ pub fn body(content: &str, r: &dyn MentionResolver) -> String {
         let (ts, style) = t.split_once(':')?;
         let ts: i64 = digits(ts)?.try_into().ok()?;
         let mut chars = style.chars();
-        let style = chars.next().filter(|c| c.is_ascii_alphabetic() && chars.next().is_none())?;
+        let style = chars
+            .next()
+            .filter(|c| c.is_ascii_alphabetic() && chars.next().is_none())?;
         phoenix_text::markdown::format_timestamp(ts, style)
     })
 }
 
-pub fn utterance(content: &str, author: &str, reply: Option<&str>, r: &dyn MentionResolver) -> String {
+pub fn utterance(
+    content: &str,
+    author: &str,
+    reply: Option<&str>,
+    r: &dyn MentionResolver,
+) -> String {
     let body = body(content, r);
     match reply {
-        Some(reply) => phoenix_i18n::t!("tts.replied", username = author, reply = reply, body = body).to_string(),
+        Some(reply) => {
+            phoenix_i18n::t!("tts.replied", username = author, reply = reply, body = body)
+                .to_string()
+        }
         None => phoenix_i18n::t!("tts.said", username = author, body = body).to_string(),
     }
 }
@@ -229,13 +269,25 @@ fn spd(args: &[&str]) -> Option<std::process::Child> {
     if phoenix_base::paths::is_sandboxed() {
         return None;
     }
-    Command::new("spd-say").args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().ok()
+    Command::new("spd-say")
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok()
 }
 
 fn sink_file(u: &Utterance) -> bool {
-    let Some(path) = phoenix_base::paths::env_dir("PHOENIX_TTS_SINK") else { return false };
+    let Some(path) = phoenix_base::paths::env_dir("PHOENIX_TTS_SINK") else {
+        return false;
+    };
     use std::io::Write as _;
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
         let _ = writeln!(f, "{}{}", if u.interrupt { "! " } else { "" }, u.text);
     }
     true
@@ -243,10 +295,23 @@ fn sink_file(u: &Utterance) -> bool {
 
 pub fn stop() {
     set_current(None);
-    if RECORDED.with_borrow_mut(|r| r.as_mut().map(|v| v.push(Utterance { text: String::new(), interrupt: true })).is_some()) {
+    if RECORDED.with_borrow_mut(|r| {
+        r.as_mut()
+            .map(|v| {
+                v.push(Utterance {
+                    text: String::new(),
+                    interrupt: true,
+                })
+            })
+            .is_some()
+    }) {
         return;
     }
-    if sink_file(&Utterance { text: String::new(), interrupt: true }) || !output() {
+    if sink_file(&Utterance {
+        text: String::new(),
+        interrupt: true,
+    }) || !output()
+    {
         return;
     }
     if let Some(mut c) = spd(&["-C"]) {
@@ -321,40 +386,111 @@ mod tests {
     }
 
     fn gate() -> Gate {
-        Gate { enable_tts: true, read_all: 2, in_view: true, tts_flag: true, ..Default::default() }
+        Gate {
+            enable_tts: true,
+            read_all: 2,
+            in_view: true,
+            tts_flag: true,
+            ..Default::default()
+        }
     }
 
     #[test]
     fn decides_like_the_client() {
         assert!(should_speak(gate()));
-        assert!(!should_speak(Gate { in_view: false, ..gate() }));
-        assert!(!should_speak(Gate { enable_tts: false, ..gate() }));
-        assert!(should_speak(Gate { own: true, ..gate() }));
-        assert!(!should_speak(Gate { self_deaf: true, ..gate() }));
-        assert!(!should_speak(Gate { blocked: true, ..gate() }));
-        assert!(!should_speak(Gate { muted: true, ..gate() }));
-        let plain = Gate { tts_flag: false, ..gate() };
+        assert!(!should_speak(Gate {
+            in_view: false,
+            ..gate()
+        }));
+        assert!(!should_speak(Gate {
+            enable_tts: false,
+            ..gate()
+        }));
+        assert!(should_speak(Gate {
+            own: true,
+            ..gate()
+        }));
+        assert!(!should_speak(Gate {
+            self_deaf: true,
+            ..gate()
+        }));
+        assert!(!should_speak(Gate {
+            blocked: true,
+            ..gate()
+        }));
+        assert!(!should_speak(Gate {
+            muted: true,
+            ..gate()
+        }));
+        let plain = Gate {
+            tts_flag: false,
+            ..gate()
+        };
         assert!(!should_speak(plain));
-        assert!(should_speak(Gate { read_all: 1, ..plain }));
-        assert!(!should_speak(Gate { read_all: 1, in_view: false, ..plain }));
-        assert!(should_speak(Gate { read_all: 0, in_view: false, ..plain }));
-        assert!(!should_speak(Gate { read_all: 0, own: true, ..plain }));
+        assert!(should_speak(Gate {
+            read_all: 1,
+            ..plain
+        }));
+        assert!(!should_speak(Gate {
+            read_all: 1,
+            in_view: false,
+            ..plain
+        }));
+        assert!(should_speak(Gate {
+            read_all: 0,
+            in_view: false,
+            ..plain
+        }));
+        assert!(!should_speak(Gate {
+            read_all: 0,
+            own: true,
+            ..plain
+        }));
     }
 
     #[test]
     fn formats_like_the_client() {
-        let (user, role, emoji, spoiler) = (phoenix_i18n::t!("tts.unknown_user"), phoenix_i18n::t!("tts.unknown_role"), phoenix_i18n::t!("tts.emoji"), phoenix_i18n::t!("tts.spoiler"));
-        assert_eq!(body("hi <@1> and <@!2> in <#5> as <@&9> <@&3>", &R), format!("hi Alice and {user} in général as Modo {role}"));
-        assert_eq!(body("look ||secret|| <:pog:123> <a:dance:4> </ping:77>", &R), format!("look {spoiler} {emoji} pog {emoji} dance /ping"));
-        assert_eq!(body("<@x> <#> <:bad name:1> <t:12>", &R), "<@x> <#> <:bad name:1> <t:12>");
-        assert_eq!(utterance("yo", "Bob", None, &R), phoenix_i18n::t!("tts.said", username = "Bob", body = "yo").to_string());
-        assert_eq!(utterance("yo", "Bob", Some("Alice"), &R), phoenix_i18n::t!("tts.replied", username = "Bob", reply = "Alice", body = "yo").to_string());
+        let (user, role, emoji, spoiler) = (
+            phoenix_i18n::t!("tts.unknown_user"),
+            phoenix_i18n::t!("tts.unknown_role"),
+            phoenix_i18n::t!("tts.emoji"),
+            phoenix_i18n::t!("tts.spoiler"),
+        );
+        assert_eq!(
+            body("hi <@1> and <@!2> in <#5> as <@&9> <@&3>", &R),
+            format!("hi Alice and {user} in général as Modo {role}")
+        );
+        assert_eq!(
+            body("look ||secret|| <:pog:123> <a:dance:4> </ping:77>", &R),
+            format!("look {spoiler} {emoji} pog {emoji} dance /ping")
+        );
+        assert_eq!(
+            body("<@x> <#> <:bad name:1> <t:12>", &R),
+            "<@x> <#> <:bad name:1> <t:12>"
+        );
+        assert_eq!(
+            utterance("yo", "Bob", None, &R),
+            phoenix_i18n::t!("tts.said", username = "Bob", body = "yo").to_string()
+        );
+        assert_eq!(
+            utterance("yo", "Bob", Some("Alice"), &R),
+            phoenix_i18n::t!(
+                "tts.replied",
+                username = "Bob",
+                reply = "Alice",
+                body = "yo"
+            )
+            .to_string()
+        );
         assert!(phoenix_i18n::t!("tts.said", username = "Bob", body = "yo").contains("Bob"));
     }
 
     #[test]
     fn shortens_links_and_long_text() {
-        assert_eq!(shorten("see https://www.example.com/a?b=1 now", None), "see example.com now");
+        assert_eq!(
+            shorten("see https://www.example.com/a?b=1 now", None),
+            "see example.com now"
+        );
         assert_eq!(shorten("(https://a.b/c)\nhttp://x.y", None), "(a.b\nx.y");
         assert_eq!(shorten("httpx https", None), "httpx https");
         assert_eq!(shorten("aaa bbb ccc", Some(9)), "aaa bbb");
@@ -370,7 +506,19 @@ mod tests {
         on_channel_select(Some(Id(7)));
         assert!(!speaking(Id(5), Id(6)));
         speak("   ".into(), true, None);
-        assert_eq!(recorded(), vec![Utterance { text: "Bob said hi".into(), interrupt: false }, Utterance { text: String::new(), interrupt: true }]);
+        assert_eq!(
+            recorded(),
+            vec![
+                Utterance {
+                    text: "Bob said hi".into(),
+                    interrupt: false
+                },
+                Utterance {
+                    text: String::new(),
+                    interrupt: true
+                }
+            ]
+        );
         assert!(!seen(Id(424242)));
         assert!(seen(Id(424242)));
     }

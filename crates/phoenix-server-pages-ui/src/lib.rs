@@ -1,14 +1,14 @@
 pub mod analytics;
 pub mod automod;
-pub mod boost_layer;
 pub mod boost;
+pub mod boost_layer;
 pub mod community;
 pub mod community_page;
 pub mod delete;
 pub mod expr_upload;
 pub mod guide;
-pub mod guild_template;
 pub mod guide_editors;
+pub mod guild_template;
 pub mod integrations;
 pub mod onboarding;
 pub mod onboarding_data;
@@ -25,7 +25,10 @@ pub use pages::{content, escape, modal, notice, open_sub, prepare};
 
 use std::{cell::RefCell, collections::HashMap};
 
-use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, App, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, SharedString,
+    Styled, div, prelude::*,
+};
 use gpui_component::input::{InputState, TextareaState};
 use phoenix_api::{
     models::Snowflake,
@@ -45,16 +48,42 @@ pub trait Host: phoenix_modals_ui::host::ModalsHost {
     fn checkbox(on: bool) -> gpui::Div;
     fn tag_adopted(&self, guild: Id) -> bool;
     fn tag_chip(tag: &str, badge: Option<AnyElement>) -> gpui::Div;
-    fn tag_message_row(face: AnyElement, name: SharedString, name_color: usize, message: SharedString, deco: Option<AnyElement>, focused: bool) -> gpui::Div;
+    fn tag_message_row(
+        face: AnyElement,
+        name: SharedString,
+        name_color: usize,
+        message: SharedString,
+        deco: Option<AnyElement>,
+        focused: bool,
+    ) -> gpui::Div;
     fn tag_preview(lily_chip: AnyElement) -> gpui::Div;
     fn open_boost_layer(guild: Id);
-    fn onboarding_wizard(&self, guild: Id, onboarding: &Value, cx: &mut Context<Self>) -> AnyElement;
+    fn onboarding_wizard(
+        &self,
+        guild: Id,
+        onboarding: &Value,
+        cx: &mut Context<Self>,
+    ) -> AnyElement;
     fn open_onboarding_preview(&mut self, guild: Id, onboarding: Value, cx: &mut Context<Self>);
     fn field_label(label: SharedString, required: bool) -> gpui::Div;
-    fn play_pcm(pcm: std::sync::Arc<phoenix_voice::audio::effects::Pcm>, volume: f32) -> Option<phoenix_voice::audio::effects::Handle>;
+    fn play_pcm(
+        pcm: std::sync::Arc<phoenix_voice::audio::effects::Pcm>,
+        volume: f32,
+    ) -> Option<phoenix_voice::audio::effects::Handle>;
     fn open_expr_emoji_picker(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>);
-    fn open_guide_emoji_picker(&mut self, answer: bool, window: &mut gpui::Window, cx: &mut Context<Self>);
-    fn volume_slider(id: &'static str, frac: f32, bubble: SharedString, on: OnSlide<Self>, cx: &mut Context<Self>) -> AnyElement;
+    fn open_guide_emoji_picker(
+        &mut self,
+        answer: bool,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    );
+    fn volume_slider(
+        id: &'static str,
+        frac: f32,
+        bubble: SharedString,
+        on: OnSlide<Self>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement;
 }
 
 pub type OnSlide<H> = std::rc::Rc<dyn Fn(&mut H, f32, bool, &mut Context<H>)>;
@@ -63,7 +92,11 @@ pub fn action<H: Host>(
     app: &mut H,
     req: ActionRequest,
     cx: &mut Context<H>,
-    done: impl FnOnce(&mut H, Result<ActionReply, phoenix_backend::backend::BackendError>, &mut Context<H>) + 'static,
+    done: impl FnOnce(
+        &mut H,
+        Result<ActionReply, phoenix_backend::backend::BackendError>,
+        &mut Context<H>,
+    ) + 'static,
 ) {
     let fut = app.backend().action(req);
     cx.spawn(async move |this, cx| {
@@ -140,7 +173,12 @@ pub fn set_sub(guild: Id, section: &'static str, v: Sub) {
     });
 }
 
-pub fn input<H: crate::Host>(guild: Id, key: &str, initial: &str, cx: &mut Context<H>) -> Option<Entity<InputState>> {
+pub fn input<H: crate::Host>(
+    guild: Id,
+    key: &str,
+    initial: &str,
+    cx: &mut Context<H>,
+) -> Option<Entity<InputState>> {
     let k = (guild, key.to_owned());
     if let Some(e) = with(|s| s.inputs.get(&k).cloned()) {
         let old = with(|s| s.seeded.get(&k).cloned()).filter(|old| old != initial);
@@ -168,14 +206,25 @@ pub fn input<H: crate::Host>(guild: Id, key: &str, initial: &str, cx: &mut Conte
     None
 }
 
-pub fn area<H: crate::Host>(guild: Id, key: &str, initial: &str, rows: usize, cx: &mut Context<H>) -> Option<Entity<TextareaState>> {
+pub fn area<H: crate::Host>(
+    guild: Id,
+    key: &str,
+    initial: &str,
+    rows: usize,
+    cx: &mut Context<H>,
+) -> Option<Entity<TextareaState>> {
     let k = (guild, key.to_owned());
     if let Some(e) = with(|s| s.areas.get(&k).cloned()) {
         return Some(e);
     }
     with(|s| {
-        if !s.want_area.iter().any(|(g, kk, _, _)| *g == guild && kk == key) {
-            s.want_area.push((guild, key.to_owned(), initial.to_owned(), rows));
+        if !s
+            .want_area
+            .iter()
+            .any(|(g, kk, _, _)| *g == guild && kk == key)
+        {
+            s.want_area
+                .push((guild, key.to_owned(), initial.to_owned(), rows));
         }
     });
     cx.notify();
@@ -188,13 +237,23 @@ pub fn area_value(guild: Id, key: &str, cx: &App) -> Option<String> {
 
 pub fn forget_prefix(guild: Id, prefix: &str) {
     with(|s| {
-        s.inputs.retain(|(g, k), _| !(*g == guild && k.starts_with(prefix)));
-        s.seeded.retain(|(g, k), _| !(*g == guild && k.starts_with(prefix)));
-        s.areas.retain(|(g, k), _| !(*g == guild && k.starts_with(prefix)));
+        s.inputs
+            .retain(|(g, k), _| !(*g == guild && k.starts_with(prefix)));
+        s.seeded
+            .retain(|(g, k), _| !(*g == guild && k.starts_with(prefix)));
+        s.areas
+            .retain(|(g, k), _| !(*g == guild && k.starts_with(prefix)));
     });
 }
 
-pub fn area_field<H: crate::Host>(guild: Id, key: &str, initial: &str, rows: usize, h: f32, cx: &mut Context<H>) -> gpui::Div {
+pub fn area_field<H: crate::Host>(
+    guild: Id,
+    key: &str,
+    initial: &str,
+    rows: usize,
+    h: f32,
+    cx: &mut Context<H>,
+) -> gpui::Div {
     let shell = div()
         .relative()
         .min_h(z(h))
@@ -207,14 +266,28 @@ pub fn area_field<H: crate::Host>(guild: Id, key: &str, initial: &str, rows: usi
         .text_size(z(16.))
         .line_height(z(20.));
     match area(guild, key, initial, rows, cx) {
-        Some(e) => shell.child(gpui_component::input::Textarea::new(&e).appearance(false).bordered(false)),
-        None => shell.child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, initial.to_owned())),
+        Some(e) => shell.child(
+            gpui_component::input::Textarea::new(&e)
+                .appearance(false)
+                .bordered(false),
+        ),
+        None => shell.child(text(
+            16.,
+            20.,
+            FontWeight::NORMAL,
+            idx::TEXT_DEFAULT,
+            initial.to_owned(),
+        )),
     }
 }
 
 pub fn split_list(v: &str, max: usize) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    for w in v.split([',', '\n']).map(str::trim).filter(|w| !w.is_empty()) {
+    for w in v
+        .split([',', '\n'])
+        .map(str::trim)
+        .filter(|w| !w.is_empty())
+    {
         if out.len() >= max {
             break;
         }
@@ -226,7 +299,8 @@ pub fn split_list(v: &str, max: usize) -> Vec<String> {
 }
 
 pub fn value(guild: Id, key: &str, cx: &App) -> Option<String> {
-    with(|s| s.inputs.get(&(guild, key.to_owned())).cloned()).map(|e| e.read(cx).value().to_string())
+    with(|s| s.inputs.get(&(guild, key.to_owned())).cloned())
+        .map(|e| e.read(cx).value().to_string())
 }
 
 pub fn forget_input(guild: Id, key: &str) {
@@ -236,7 +310,12 @@ pub fn forget_input(guild: Id, key: &str) {
     });
 }
 
-pub fn field<H: crate::Host>(guild: Id, key: &str, initial: &str, cx: &mut Context<H>) -> gpui::Div {
+pub fn field<H: crate::Host>(
+    guild: Id,
+    key: &str,
+    initial: &str,
+    cx: &mut Context<H>,
+) -> gpui::Div {
     match input(guild, key, initial, cx) {
         Some(e) => phoenix_modals_ui::card::input_box(&e),
         None => div()
@@ -248,7 +327,13 @@ pub fn field<H: crate::Host>(guild: Id, key: &str, initial: &str, cx: &mut Conte
             .border_color(t(idx::INPUT_BORDER_DEFAULT))
             .flex()
             .items_center()
-            .child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, initial.to_owned())),
+            .child(text(
+                16.,
+                20.,
+                FontWeight::NORMAL,
+                idx::TEXT_DEFAULT,
+                initial.to_owned(),
+            )),
     }
 }
 
@@ -299,7 +384,10 @@ pub fn merge_object(cur: &mut Value, reply: &Value) {
 pub fn upsert_by_id(list: &mut Value, item: &Value) {
     let Some(l) = list.as_array_mut() else { return };
     let id = item.get("id").cloned();
-    match l.iter_mut().find(|x| id.is_some() && x.get("id") == id.as_ref()) {
+    match l
+        .iter_mut()
+        .find(|x| id.is_some() && x.get("id") == id.as_ref())
+    {
         Some(x) => *x = item.clone(),
         None if item.is_object() => l.push(item.clone()),
         None => {}
@@ -318,7 +406,12 @@ pub fn cached(guild: Id, call: &ServerCall) -> Option<Value> {
     })
 }
 
-pub fn fetch<H: crate::Host>(app: &H, guild: Id, call: ServerCall, cx: &mut Context<H>) -> Option<Value> {
+pub fn fetch<H: crate::Host>(
+    app: &H,
+    guild: Id,
+    call: ServerCall,
+    cx: &mut Context<H>,
+) -> Option<Value> {
     debug_assert!(call.is_read());
     let key = phoenix_api::rest::guild_server::build(&call).path;
     let k = (guild, key);
@@ -331,7 +424,9 @@ pub fn fetch<H: crate::Host>(app: &H, guild: Id, call: ServerCall, cx: &mut Cont
     with(|s| {
         s.data.insert(k.clone(), Load::Pending);
     });
-    let fut = app.backend().action(ActionRequest::Admin(AdminCall::Server(call)));
+    let fut = app
+        .backend()
+        .action(ActionRequest::Admin(AdminCall::Server(call)));
     cx.spawn(async move |this, cx| {
         let r = fut.await;
         with(|s| {
@@ -358,7 +453,12 @@ pub fn failed(guild: Id, call: &ServerCall) -> Option<String> {
     })
 }
 
-pub fn write<H: crate::Host>(app: &mut H, call: ServerCall, ok: Option<SharedString>, cx: &mut Context<H>) {
+pub fn write<H: crate::Host>(
+    app: &mut H,
+    call: ServerCall,
+    ok: Option<SharedString>,
+    cx: &mut Context<H>,
+) {
     app.admin_toast(AdminCall::Server(call), ok, cx);
 }
 
@@ -374,8 +474,19 @@ pub fn t(i: usize) -> Hsla {
     c(tok(i))
 }
 
-pub fn text(size: f32, lh: f32, w: FontWeight, col: usize, s: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(lh)).font_weight(w).text_color(t(col)).child(s.into())
+pub fn text(
+    size: f32,
+    lh: f32,
+    w: FontWeight,
+    col: usize,
+    s: impl Into<SharedString>,
+) -> gpui::Div {
+    div()
+        .text_size(z(size))
+        .line_height(z(lh))
+        .font_weight(w)
+        .text_color(t(col))
+        .child(s.into())
 }
 
 pub fn title(s: impl Into<SharedString>) -> gpui::Div {
@@ -395,7 +506,9 @@ pub fn description(s: impl Into<SharedString>) -> gpui::Div {
 }
 
 pub fn link(s: impl Into<SharedString>) -> gpui::Div {
-    text(14., 18., FontWeight::MEDIUM, idx::TEXT_LINK, s).cursor_pointer().hover(|s| s.underline())
+    text(14., 18., FontWeight::MEDIUM, idx::TEXT_LINK, s)
+        .cursor_pointer()
+        .hover(|s| s.underline())
 }
 
 pub fn page() -> gpui::Div {
@@ -403,15 +516,29 @@ pub fn page() -> gpui::Div {
 }
 
 pub fn divider(my: f32) -> gpui::Div {
-    div().my(z(my)).h(z(1.)).flex_none().bg(t(idx::BORDER_SUBTLE)).node_opt("separator", phoenix_ui_kit::tag::seq("guild-separator"))
+    div()
+        .my(z(my))
+        .h(z(1.))
+        .flex_none()
+        .bg(t(idx::BORDER_SUBTLE))
+        .node_opt("separator", phoenix_ui_kit::tag::seq("guild-separator"))
 }
 
 pub fn card() -> gpui::Div {
-    div().bg(t(idx::CARD_BACKGROUND_DEFAULT)).border_1().border_color(t(idx::BORDER_SUBTLE)).rounded(z(8.)).node_opt("card", phoenix_ui_kit::tag::seq("guild-card"))
+    div()
+        .bg(t(idx::CARD_BACKGROUND_DEFAULT))
+        .border_1()
+        .border_color(t(idx::BORDER_SUBTLE))
+        .rounded(z(8.))
+        .node_opt("card", phoenix_ui_kit::tag::seq("guild-card"))
 }
 
 pub fn icon(name: &str, size: f32, col: usize) -> gpui::Svg {
-    gpui::svg().path(phoenix_theme::icons::path(name)).flex_none().size(z(size)).text_color(t(col))
+    gpui::svg()
+        .path(phoenix_theme::icons::path(name))
+        .flex_none()
+        .size(z(size))
+        .text_color(t(col))
 }
 
 pub fn pill(s: impl Into<SharedString>) -> gpui::Div {
@@ -427,7 +554,11 @@ pub fn pill(s: impl Into<SharedString>) -> gpui::Div {
         .child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_SUBTLE, s))
 }
 
-pub fn back<H: crate::Host>(guild: Id, section: &'static str, cx: &mut Context<H>) -> impl IntoElement {
+pub fn back<H: crate::Host>(
+    guild: Id,
+    section: &'static str,
+    cx: &mut Context<H>,
+) -> impl IntoElement {
     div()
         .id(SharedString::from(format!("gs-back-{section}")))
         .h(z(24.))
@@ -440,8 +571,18 @@ pub fn back<H: crate::Host>(guild: Id, section: &'static str, cx: &mut Context<H
             set_sub(guild, section, Sub::Root);
             cx.notify();
         }))
-        .child(icon("chevron-right", 24., idx::ICON_SUBTLE).with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI))))
-        .child(text(14., 18., FontWeight::SEMIBOLD, idx::TEXT_SUBTLE, phoenix_i18n::t!("gs2.back")))
+        .child(
+            icon("chevron-right", 24., idx::ICON_SUBTLE).with_transformation(
+                gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI)),
+            ),
+        )
+        .child(text(
+            14.,
+            18.,
+            FontWeight::SEMIBOLD,
+            idx::TEXT_SUBTLE,
+            phoenix_i18n::t!("gs2.back"),
+        ))
 }
 
 pub fn loading() -> AnyElement {
@@ -453,12 +594,26 @@ pub fn loading() -> AnyElement {
     });
     match err {
         Some(e) => error(e),
-        None => div().py(z(40.)).flex().justify_center().child(description(phoenix_i18n::t!("gs2.loading"))).into_any_element(),
+        None => div()
+            .py(z(40.))
+            .flex()
+            .justify_center()
+            .child(description(phoenix_i18n::t!("gs2.loading")))
+            .into_any_element(),
     }
 }
 
 pub fn error(e: String) -> AnyElement {
-    div().py(z(16.)).child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_FEEDBACK_CRITICAL, e)).into_any_element()
+    div()
+        .py(z(16.))
+        .child(text(
+            14.,
+            18.,
+            FontWeight::MEDIUM,
+            idx::TEXT_FEEDBACK_CRITICAL,
+            e,
+        ))
+        .into_any_element()
 }
 
 pub fn str_of<'a>(v: &'a Value, k: &str) -> &'a str {
@@ -466,11 +621,19 @@ pub fn str_of<'a>(v: &'a Value, k: &str) -> &'a str {
 }
 
 pub fn id_of(v: &Value, k: &str) -> Option<Id> {
-    v.get(k).and_then(Value::as_str).and_then(|s| s.parse().ok()).map(Id)
+    v.get(k)
+        .and_then(Value::as_str)
+        .and_then(|s| s.parse().ok())
+        .map(Id)
 }
 
 pub fn features(v: &Value) -> Vec<String> {
-    v.get("features").and_then(Value::as_array).into_iter().flatten().filter_map(|x| x.as_str().map(str::to_owned)).collect()
+    v.get("features")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|x| x.as_str().map(str::to_owned))
+        .collect()
 }
 
 pub fn channel_label<H: crate::Host>(app: &H, ch: Option<Id>) -> SharedString {
@@ -498,7 +661,10 @@ mod tests {
 
     #[test]
     fn keys() {
-        assert_eq!(features(&serde_json::json!({ "features": ["COMMUNITY", "NEWS"] })), vec!["COMMUNITY", "NEWS"]);
+        assert_eq!(
+            features(&serde_json::json!({ "features": ["COMMUNITY", "NEWS"] })),
+            vec!["COMMUNITY", "NEWS"]
+        );
         assert_eq!(id_of(&serde_json::json!({ "x": "12" }), "x"), Some(Id(12)));
     }
 }

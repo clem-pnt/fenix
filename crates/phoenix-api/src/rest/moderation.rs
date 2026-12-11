@@ -16,11 +16,24 @@ pub fn timeout_body(now_unix: u64, secs: u64) -> Value {
 }
 
 pub fn audit_reason(reason: Option<&str>) -> Vec<(&'static str, String)> {
-    let Some(r) = reason.map(str::trim).filter(|r| !r.is_empty()) else { return Vec::new() };
+    let Some(r) = reason.map(str::trim).filter(|r| !r.is_empty()) else {
+        return Vec::new();
+    };
     let mut out = String::with_capacity(r.len());
     for b in r.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')' => out.push(b as char),
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'!'
+            | b'~'
+            | b'*'
+            | b'\''
+            | b'('
+            | b')' => out.push(b as char),
             _ => out.push_str(&format!("%{b:02X}")),
         }
     }
@@ -38,20 +51,61 @@ pub(crate) fn rfc3339(unix: u64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z", rem / 3600, rem / 60 % 60, rem % 60)
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        rem / 60 % 60,
+        rem % 60
+    )
 }
 
 impl RestClient {
-    pub async fn timeout_member(&self, guild: GuildId, user: UserId, secs: u64, reason: Option<&str>) -> Result<()> {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
-        self.raw_with(Method::PATCH, &format!("/guilds/{guild}/members/{user}"), Body::Json(timeout_body(now, secs)), 0, &audit_reason(reason)).await.map(|_| ())
+    pub async fn timeout_member(
+        &self,
+        guild: GuildId,
+        user: UserId,
+        secs: u64,
+        reason: Option<&str>,
+    ) -> Result<()> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        self.raw_with(
+            Method::PATCH,
+            &format!("/guilds/{guild}/members/{user}"),
+            Body::Json(timeout_body(now, secs)),
+            0,
+            &audit_reason(reason),
+        )
+        .await
+        .map(|_| ())
     }
 
-    pub async fn kick_member(&self, guild: GuildId, user: UserId, reason: Option<&str>) -> Result<()> {
-        self.raw_with(Method::DELETE, &format!("/guilds/{guild}/members/{user}"), Body::None, 0, &audit_reason(reason)).await.map(|_| ())
+    pub async fn kick_member(
+        &self,
+        guild: GuildId,
+        user: UserId,
+        reason: Option<&str>,
+    ) -> Result<()> {
+        self.raw_with(
+            Method::DELETE,
+            &format!("/guilds/{guild}/members/{user}"),
+            Body::None,
+            0,
+            &audit_reason(reason),
+        )
+        .await
+        .map(|_| ())
     }
 
-    pub async fn ban_member(&self, guild: GuildId, user: UserId, delete_message_seconds: u32, reason: Option<&str>) -> Result<()> {
+    pub async fn ban_member(
+        &self,
+        guild: GuildId,
+        user: UserId,
+        delete_message_seconds: u32,
+        reason: Option<&str>,
+    ) -> Result<()> {
         self.raw_with(
             Method::PUT,
             &format!("/guilds/{guild}/bans/{user}"),
@@ -64,11 +118,21 @@ impl RestClient {
     }
 
     pub async fn unban_member(&self, guild: GuildId, user: UserId) -> Result<()> {
-        self.call_empty(Method::DELETE, &format!("/guilds/{guild}/bans/{user}"), Body::None).await
+        self.call_empty(
+            Method::DELETE,
+            &format!("/guilds/{guild}/bans/{user}"),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn bulk_delete_messages(&self, channel: ChannelId, ids: &[MessageId]) -> Result<()> {
-        self.call_empty(Method::POST, &format!("/channels/{channel}/messages/bulk-delete"), Body::Json(json!({ "messages": ids }))).await
+        self.call_empty(
+            Method::POST,
+            &format!("/channels/{channel}/messages/bulk-delete"),
+            Body::Json(json!({ "messages": ids })),
+        )
+        .await
     }
 }
 
@@ -78,16 +142,28 @@ mod tests {
 
     #[test]
     fn timeout_bodies() {
-        assert_eq!(timeout_body(0, 0), json!({"communication_disabled_until": null}));
-        assert_eq!(timeout_body(0, 60), json!({"communication_disabled_until": "1970-01-01T00:01:00Z"}));
+        assert_eq!(
+            timeout_body(0, 0),
+            json!({"communication_disabled_until": null})
+        );
+        assert_eq!(
+            timeout_body(0, 60),
+            json!({"communication_disabled_until": "1970-01-01T00:01:00Z"})
+        );
         assert_eq!(rfc3339(1_700_000_000), "2023-11-14T22:13:20Z");
-        assert_eq!(timeout_body(0, u64::MAX / 2)["communication_disabled_until"], "1970-01-29T00:00:00Z");
+        assert_eq!(
+            timeout_body(0, u64::MAX / 2)["communication_disabled_until"],
+            "1970-01-29T00:00:00Z"
+        );
     }
 
     #[test]
     fn audit_reason_is_uri_encoded() {
         assert!(audit_reason(None).is_empty());
         assert!(audit_reason(Some("  ")).is_empty());
-        assert_eq!(audit_reason(Some("Spam, raid é")), vec![("x-audit-log-reason", "Spam%2C%20raid%20%C3%A9".to_owned())]);
+        assert_eq!(
+            audit_reason(Some("Spam, raid é")),
+            vec![("x-audit-log-reason", "Spam%2C%20raid%20%C3%A9".to_owned())]
+        );
     }
 }

@@ -4,7 +4,11 @@ pub fn level_db(frame: &[f32]) -> f32 {
     }
     let sum: f32 = frame.iter().map(|s| s * s).sum();
     let rms = (sum / frame.len() as f32).sqrt();
-    if rms <= 1e-5 { -100.0 } else { (20.0 * rms.log10()).max(-100.0) }
+    if rms <= 1e-5 {
+        -100.0
+    } else {
+        (20.0 * rms.log10()).max(-100.0)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -19,13 +23,24 @@ pub struct NoiseGate {
 
 impl Default for NoiseGate {
     fn default() -> Self {
-        Self { automatic: true, threshold_db: -50.0, hangover_frames: 15, noise_floor: -70.0, hang: 0, open: false }
+        Self {
+            automatic: true,
+            threshold_db: -50.0,
+            hangover_frames: 15,
+            noise_floor: -70.0,
+            hang: 0,
+            open: false,
+        }
     }
 }
 
 impl NoiseGate {
     pub fn threshold(&self) -> f32 {
-        if self.automatic { (self.noise_floor + 12.0).max(-60.0) } else { self.threshold_db }
+        if self.automatic {
+            (self.noise_floor + 12.0).max(-60.0)
+        } else {
+            self.threshold_db
+        }
     }
 
     pub fn process(&mut self, db: f32) -> bool {
@@ -62,7 +77,13 @@ pub struct Resampler {
 
 impl Resampler {
     pub fn new(from: u32, to: u32, channels: usize) -> Self {
-        Self { from, to, channels: channels.max(1), pos: 0.0, last: vec![0.0; channels.max(1)] }
+        Self {
+            from,
+            to,
+            channels: channels.max(1),
+            pos: 0.0,
+            last: vec![0.0; channels.max(1)],
+        }
     }
 
     pub fn is_identity(&self) -> bool {
@@ -82,15 +103,24 @@ impl Resampler {
             let t = (self.pos - i) as f32;
             let i = i as isize;
             for c in 0..ch {
-                let a = if i < 1 { self.last[c] } else { input[(i as usize - 1) * ch + c] };
-                let b = if i < 0 { self.last[c] } else { input[i as usize * ch + c] };
+                let a = if i < 1 {
+                    self.last[c]
+                } else {
+                    input[(i as usize - 1) * ch + c]
+                };
+                let b = if i < 0 {
+                    self.last[c]
+                } else {
+                    input[i as usize * ch + c]
+                };
                 out.push(a + (b - a) * t);
             }
             self.pos += step;
         }
         self.pos -= frames as f64;
         if frames > 0 {
-            self.last.copy_from_slice(&input[(frames - 1) * ch..frames * ch]);
+            self.last
+                .copy_from_slice(&input[(frames - 1) * ch..frames * ch]);
         }
     }
 }
@@ -122,7 +152,9 @@ pub fn mix_into(acc: &mut [f32], src: &[i16], gain: f32) {
 }
 
 pub fn to_i16(x: &[f32]) -> Vec<i16> {
-    x.iter().map(|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16).collect()
+    x.iter()
+        .map(|s| (s.clamp(-1.0, 1.0) * 32767.0) as i16)
+        .collect()
 }
 
 #[cfg(test)]
@@ -131,7 +163,12 @@ mod tests {
 
     #[test]
     fn gate_opens_on_speech_and_closes_after_hangover() {
-        let mut g = NoiseGate { automatic: false, threshold_db: -40.0, hangover_frames: 2, ..Default::default() };
+        let mut g = NoiseGate {
+            automatic: false,
+            threshold_db: -40.0,
+            hangover_frames: 2,
+            ..Default::default()
+        };
         assert!(!g.process(-70.0));
         assert!(g.process(-20.0));
         assert!(g.process(-70.0));

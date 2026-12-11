@@ -1,7 +1,10 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{AnyElement, Bounds, Context, FontWeight, IntoElement, ParentElement, Pixels, SharedString, Size, Styled, div, point, prelude::*, px, svg};
+use gpui::{
+    AnyElement, Bounds, Context, FontWeight, IntoElement, ParentElement, Pixels, SharedString,
+    Size, Styled, div, point, prelude::*, px, svg,
+};
 use phoenix_backend::types::stream::{self, Preset, Quality, SourceKind};
 use phoenix_host::AppHost;
 use phoenix_theme::{c, generated::idx, icons, tok, z};
@@ -49,11 +52,26 @@ fn t(i: usize) -> gpui::Hsla {
 }
 
 pub fn height(viewport_h: f32) -> f32 {
-    if viewport_h <= 820. { HEIGHT.min(viewport_h - 90.).min(550.) } else { HEIGHT }
+    if viewport_h <= 820. {
+        HEIGHT.min(viewport_h - 90.).min(550.)
+    } else {
+        HEIGHT
+    }
 }
 
-fn tab<H: GoLiveHost>(id: &'static str, icon: &'static str, label: SharedString, selected: bool, select: impl Fn(&mut State) + 'static, cx: &mut Context<H>) -> AnyElement {
-    let fg = if selected { t(idx::INTERACTIVE_TEXT_ACTIVE) } else { t(idx::TEXT_SUBTLE) };
+fn tab<H: GoLiveHost>(
+    id: &'static str,
+    icon: &'static str,
+    label: SharedString,
+    selected: bool,
+    select: impl Fn(&mut State) + 'static,
+    cx: &mut Context<H>,
+) -> AnyElement {
+    let fg = if selected {
+        t(idx::INTERACTIVE_TEXT_ACTIVE)
+    } else {
+        t(idx::TEXT_SUBTLE)
+    };
     div()
         .id(id)
         .flex_1()
@@ -65,7 +83,9 @@ fn tab<H: GoLiveHost>(id: &'static str, icon: &'static str, label: SharedString,
         .justify_center()
         .cursor_pointer()
         .when(selected, |d| d.bg(t(idx::BACKGROUND_SURFACE_HIGH)))
-        .when(!selected, |d| d.hover(|s| s.bg(t(idx::BACKGROUND_MOD_SUBTLE))))
+        .when(!selected, |d| {
+            d.hover(|s| s.bg(t(idx::BACKGROUND_MOD_SUBTLE)))
+        })
         .child(
             div()
                 .flex()
@@ -75,7 +95,13 @@ fn tab<H: GoLiveHost>(id: &'static str, icon: &'static str, label: SharedString,
                 .line_height(z(16.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(fg)
-                .child(svg().path(icons::path(icon)).flex_none().size(z(16.)).text_color(t(idx::INTERACTIVE_ICON_DEFAULT)))
+                .child(
+                    svg()
+                        .path(icons::path(icon))
+                        .flex_none()
+                        .size(z(16.))
+                        .text_color(t(idx::INTERACTIVE_ICON_DEFAULT)),
+                )
                 .child(label),
         )
         .on_click(cx.listener(move |_, _, _, cx| update(cx, &select)))
@@ -83,11 +109,24 @@ fn tab<H: GoLiveHost>(id: &'static str, icon: &'static str, label: SharedString,
 }
 
 #[cfg(not(windows))]
-fn source_card<H: GoLiveHost>(id: &'static str, icon: &'static str, label: SharedString, kind: SourceKind, selected: bool, cx: &mut Context<H>) -> AnyElement {
+fn source_card<H: GoLiveHost>(
+    id: &'static str,
+    icon: &'static str,
+    label: SharedString,
+    kind: SourceKind,
+    selected: bool,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let (bg, fg) = if selected {
-        (t(idx::INTERACTIVE_BACKGROUND_ACTIVE), t(idx::INTERACTIVE_TEXT_ACTIVE))
+        (
+            t(idx::INTERACTIVE_BACKGROUND_ACTIVE),
+            t(idx::INTERACTIVE_TEXT_ACTIVE),
+        )
     } else {
-        (t(idx::BACKGROUND_BASE_LOWER), t(idx::INTERACTIVE_TEXT_DEFAULT))
+        (
+            t(idx::BACKGROUND_BASE_LOWER),
+            t(idx::INTERACTIVE_TEXT_DEFAULT),
+        )
     };
     div()
         .id(id)
@@ -97,11 +136,23 @@ fn source_card<H: GoLiveHost>(id: &'static str, icon: &'static str, label: Share
         .p(z(32.))
         .rounded(z(4.))
         .border_1()
-        .border_color(if selected { t(idx::BRAND_500) } else { t(idx::BORDER_SUBTLE) })
+        .border_color(if selected {
+            t(idx::BRAND_500)
+        } else {
+            t(idx::BORDER_SUBTLE)
+        })
         .bg(bg)
         .text_color(fg)
-        .when(!selected, |d| d.hover(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER)).text_color(t(idx::INTERACTIVE_TEXT_HOVER))))
-        .active(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_ACTIVE)).text_color(t(idx::INTERACTIVE_TEXT_ACTIVE)))
+        .when(!selected, |d| {
+            d.hover(|s| {
+                s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER))
+                    .text_color(t(idx::INTERACTIVE_TEXT_HOVER))
+            })
+        })
+        .active(|s| {
+            s.bg(t(idx::INTERACTIVE_BACKGROUND_ACTIVE))
+                .text_color(t(idx::INTERACTIVE_TEXT_ACTIVE))
+        })
         .cursor_pointer()
         .flex()
         .items_center()
@@ -114,8 +165,22 @@ fn source_card<H: GoLiveHost>(id: &'static str, icon: &'static str, label: Share
                 .flex_col()
                 .items_center()
                 .justify_around()
-                .child(svg().path(icons::path(icon)).flex_none().size(z(32.)).text_color(t(idx::INTERACTIVE_ICON_DEFAULT)))
-                .child(div().max_w(z(130.)).text_center().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).child(label)),
+                .child(
+                    svg()
+                        .path(icons::path(icon))
+                        .flex_none()
+                        .size(z(32.))
+                        .text_color(t(idx::INTERACTIVE_ICON_DEFAULT)),
+                )
+                .child(
+                    div()
+                        .max_w(z(130.))
+                        .text_center()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(label),
+                ),
         )
         .on_click(cx.listener(move |_, _, _, cx| update(cx, |s| s.kind = Some(kind))))
         .into_any_element()
@@ -123,16 +188,51 @@ fn source_card<H: GoLiveHost>(id: &'static str, icon: &'static str, label: Share
 
 #[cfg(not(windows))]
 fn tabs<H: GoLiveHost>(d: gpui::Div, s: &State, cx: &mut Context<H>) -> gpui::Div {
-    d.child(tab("golive-tab-apps", "golive/window", phoenix_i18n::t!("golive.applications"), !s.devices_tab, |s| s.devices_tab = false, cx))
-        .child(tab("golive-tab-devices", "video-call", phoenix_i18n::t!("golive.devices"), s.devices_tab, |s| s.devices_tab = true, cx))
+    d.child(tab(
+        "golive-tab-apps",
+        "golive/window",
+        phoenix_i18n::t!("golive.applications"),
+        !s.devices_tab,
+        |s| s.devices_tab = false,
+        cx,
+    ))
+    .child(tab(
+        "golive-tab-devices",
+        "video-call",
+        phoenix_i18n::t!("golive.devices"),
+        s.devices_tab,
+        |s| s.devices_tab = true,
+        cx,
+    ))
 }
 
 #[cfg(windows)]
 fn tabs<H: GoLiveHost>(d: gpui::Div, s: &State, cx: &mut Context<H>) -> gpui::Div {
     let apps = !s.devices_tab && !s.screens_tab;
-    d.child(tab("golive-tab-apps", "golive/window", phoenix_i18n::t!("golive.applications"), apps, |s| sources::switch(s, false, false), cx))
-        .child(tab("golive-tab-screens", "golive/screen", phoenix_i18n::t!("golive.screens"), s.screens_tab, |s| sources::switch(s, true, false), cx))
-        .child(tab("golive-tab-devices", "video-call", phoenix_i18n::t!("golive.devices"), s.devices_tab, |s| sources::switch(s, false, true), cx))
+    d.child(tab(
+        "golive-tab-apps",
+        "golive/window",
+        phoenix_i18n::t!("golive.applications"),
+        apps,
+        |s| sources::switch(s, false, false),
+        cx,
+    ))
+    .child(tab(
+        "golive-tab-screens",
+        "golive/screen",
+        phoenix_i18n::t!("golive.screens"),
+        s.screens_tab,
+        |s| sources::switch(s, true, false),
+        cx,
+    ))
+    .child(tab(
+        "golive-tab-devices",
+        "video-call",
+        phoenix_i18n::t!("golive.devices"),
+        s.devices_tab,
+        |s| sources::switch(s, false, true),
+        cx,
+    ))
 }
 
 #[cfg(windows)]
@@ -141,7 +241,10 @@ mod sources {
     use std::rc::Rc;
     use std::sync::Arc;
 
-    use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+    use gpui::{
+        AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+        prelude::*,
+    };
     use phoenix_voice::media::desktop::{Capture, Target};
 
     use phoenix_backend::types::voice::StreamSource;
@@ -179,14 +282,21 @@ mod sources {
         for p in pixels.pixels_mut() {
             p.0.swap(0, 2);
         }
-        Some(Arc::new(gpui::RenderImage::new(vec![image::Frame::new(pixels)])))
+        Some(Arc::new(gpui::RenderImage::new(vec![image::Frame::new(
+            pixels,
+        )])))
     }
 
     fn discover(screens: bool, devices: bool) -> Result<Vec<Choice>, String> {
         if devices {
             return Ok(phoenix_voice::media::camera::windows_cameras()
                 .into_iter()
-                .map(|name| Choice { label: name.clone(), screen: None, source: StreamSource::Camera(name), preview: None })
+                .map(|name| Choice {
+                    label: name.clone(),
+                    screen: None,
+                    source: StreamSource::Camera(name),
+                    preview: None,
+                })
                 .collect());
         }
         let entries = Capture::list(!screens).map_err(|e| e.to_string())?;
@@ -197,17 +307,25 @@ mod sources {
                 label,
                 screen: matches!(target, Target::Monitor(_)).then_some(i + 1),
                 preview: preview(&capture),
-                source: StreamSource::Selected { target, size: capture.size() },
+                source: StreamSource::Selected {
+                    target,
+                    size: capture.size(),
+                },
             })
             .collect())
     }
 
-    pub fn body<H: GoLiveHost>(s: &State, cx: &mut Context<H>) -> (AnyElement, Option<StreamSource>) {
+    pub fn body<H: GoLiveHost>(
+        s: &State,
+        cx: &mut Context<H>,
+    ) -> (AnyElement, Option<StreamSource>) {
         let p = &s.sources;
         if !p.requested.replace(true) {
             let (screens, devices) = (s.screens_tab, s.devices_tab);
             let current = p.requested.clone();
-            let job = cx.background_executor().spawn(async move { discover(screens, devices) });
+            let job = cx
+                .background_executor()
+                .spawn(async move { discover(screens, devices) });
             cx.spawn(async move |this, cx| {
                 let result = job.await;
                 let _ = this.update(cx, |_, cx| {
@@ -244,7 +362,14 @@ mod sources {
                     .flex()
                     .flex_wrap()
                     .gap(z(10.))
-                    .when(p.choices.is_empty(), |d| d.child(div().text_size(z(14.)).text_color(t(idx::TEXT_MUTED)).child(empty)))
+                    .when(p.choices.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .text_size(z(14.))
+                                .text_color(t(idx::TEXT_MUTED))
+                                .child(empty),
+                        )
+                    })
                     .children(p.choices.iter().enumerate().map(|(i, choice)| {
                         let label: SharedString = match choice.screen {
                             Some(n) => phoenix_i18n::t!("golive.screen_n", index = n),
@@ -257,13 +382,21 @@ mod sources {
                             .p(z(8.))
                             .rounded(z(6.))
                             .border_1()
-                            .border_color(t(if selected { idx::BRAND_500 } else { idx::BORDER_SUBTLE }))
-                            .when(!selected, |d| d.hover(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER))))
+                            .border_color(t(if selected {
+                                idx::BRAND_500
+                            } else {
+                                idx::BORDER_SUBTLE
+                            }))
+                            .when(!selected, |d| {
+                                d.hover(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER)))
+                            })
                             .cursor_pointer()
                             .flex()
                             .flex_col()
                             .gap(z(6.))
-                            .when_some(choice.preview.clone(), |d, img| d.child(gpui::img(img).w_full().h(z(125.))))
+                            .when_some(choice.preview.clone(), |d, img| {
+                                d.child(gpui::img(img).w_full().h(z(125.)))
+                            })
                             .child(
                                 div()
                                     .text_size(z(14.))
@@ -275,11 +408,16 @@ mod sources {
                                     .overflow_hidden()
                                     .child(label),
                             )
-                            .on_click(cx.listener(move |_, _, _, cx| update(cx, |s| s.sources.selected = Some(i))))
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                update(cx, |s| s.sources.selected = Some(i))
+                            }))
                     })),
             )
             .into_any_element();
-        let picked = p.selected.and_then(|i| p.choices.get(i)).map(|c| c.source.clone());
+        let picked = p
+            .selected
+            .and_then(|i| p.choices.get(i))
+            .map(|c| c.source.clone());
         (list, picked)
     }
 }
@@ -293,17 +431,34 @@ pub fn preset_name(q: Quality) -> SharedString {
 }
 
 pub fn resolution_label(r: u32) -> SharedString {
-    if r == 0 { phoenix_i18n::t!("golive.source") } else { format!("{r}p").into() }
+    if r == 0 {
+        phoenix_i18n::t!("golive.source")
+    } else {
+        format!("{r}p").into()
+    }
 }
 
 fn summary<H: AppHost>(app: &H) -> AnyElement {
     let q = crate::go_live::quality();
     let (r, f) = stream::resolve(q, crate::go_live::perks(app));
     let dot = || div().text_color(t(idx::BACKGROUND_MOD_SUBTLE)).child("•");
-    let mut detail = div().flex().items_center().gap(z(8.)).text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(t(idx::TEXT_MUTED));
-    detail = detail.child(dot()).child(resolution_label(r)).child(dot()).child(format!("{f}fps"));
+    let mut detail = div()
+        .flex()
+        .items_center()
+        .gap(z(8.))
+        .text_size(z(12.))
+        .line_height(z(16.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(t(idx::TEXT_MUTED));
+    detail = detail
+        .child(dot())
+        .child(resolution_label(r))
+        .child(dot())
+        .child(format!("{f}fps"));
     if q.sound {
-        detail = detail.child(dot()).child(phoenix_i18n::t!("golive.system_audio"));
+        detail = detail
+            .child(dot())
+            .child(phoenix_i18n::t!("golive.system_audio"));
     }
     div()
         .flex()
@@ -317,14 +472,29 @@ fn summary<H: AppHost>(app: &H) -> AnyElement {
                 .justify_center()
                 .gap(z(2.))
                 .min_w_0()
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_STRONG)).text_ellipsis().child(preset_name(q)))
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(t(idx::TEXT_STRONG))
+                        .text_ellipsis()
+                        .child(preset_name(q)),
+                )
                 .child(detail),
         )
         .into_any_element()
 }
 
 pub fn group_label(text: SharedString) -> AnyElement {
-    div().p(z(8.)).text_size(z(14.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(t(idx::TEXT_MUTED)).child(text).into_any_element()
+    div()
+        .p(z(8.))
+        .text_size(z(14.))
+        .line_height(z(20.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(t(idx::TEXT_MUTED))
+        .child(text)
+        .into_any_element()
 }
 
 pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<MenuItem> {
@@ -336,13 +506,22 @@ pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<Me
     };
     let set = Rc::new(set);
     let preset_sub = |p: Preset| {
-        let &(r, f) = stream::preset_choices(p).iter().find(|&&(r, f)| stream::allowed(perks, r, f, p == Preset::Documents)).unwrap_or(&(720, 30));
-        let key = if p == Preset::Video { "golive.gaming_d" } else { "golive.docs_d" };
+        let &(r, f) = stream::preset_choices(p)
+            .iter()
+            .find(|&&(r, f)| stream::allowed(perks, r, f, p == Preset::Documents))
+            .unwrap_or(&(720, 30));
+        let key = if p == Preset::Video {
+            "golive.gaming_d"
+        } else {
+            "golive.docs_d"
+        };
         phoenix_i18n::t!(key, res = resolution_label(r), fps = f)
     };
     let radio = |label: SharedString, p: Preset| {
         let (e, set) = (entity.clone(), set.clone());
-        MenuItem::radio(label, q.preset == p, move |_, _, cx| set(&e, cx, Quality { preset: p, ..q }))
+        MenuItem::radio(label, q.preset == p, move |_, _, cx| {
+            set(&e, cx, Quality { preset: p, ..q })
+        })
     };
     let upsell = |entity: &gpui::Entity<H>, cx: &mut gpui::App| {
         entity.update(cx, |a, cx| {
@@ -352,52 +531,118 @@ pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<Me
     };
     let mut res_items = Vec::new();
     let camera = crate::go_live::camera_source();
-    for r in OPTION_RESOLUTIONS.into_iter().filter(|&r| !(camera && r == 0)) {
+    for r in OPTION_RESOLUTIONS
+        .into_iter()
+        .filter(|&r| !(camera && r == 0))
+    {
         let (e, set) = (entity.clone(), set.clone());
         let ok = stream::allowed(perks, r, q.fps, false);
-        res_items.push(MenuItem::radio(resolution_label(r), q.resolution == r, move |_, _, cx| {
-            if ok { set(&e, cx, Quality { preset: Preset::Custom, resolution: r, ..q }) } else { upsell(&e, cx) }
-        }));
+        res_items.push(MenuItem::radio(
+            resolution_label(r),
+            q.resolution == r,
+            move |_, _, cx| {
+                if ok {
+                    set(
+                        &e,
+                        cx,
+                        Quality {
+                            preset: Preset::Custom,
+                            resolution: r,
+                            ..q
+                        },
+                    )
+                } else {
+                    upsell(&e, cx)
+                }
+            },
+        ));
     }
     let mut fps_items = Vec::new();
     for f in stream::FRAME_RATES {
         let (e, set) = (entity.clone(), set.clone());
         let ok = stream::allowed(perks, q.resolution, f, false);
-        fps_items.push(MenuItem::radio(fps_label(f), q.fps == f, move |_, _, cx| {
-            if ok { set(&e, cx, Quality { preset: Preset::Custom, fps: f, ..q }) } else { upsell(&e, cx) }
-        }));
+        fps_items.push(MenuItem::radio(
+            fps_label(f),
+            q.fps == f,
+            move |_, _, cx| {
+                if ok {
+                    set(
+                        &e,
+                        cx,
+                        Quality {
+                            preset: Preset::Custom,
+                            fps: f,
+                            ..q
+                        },
+                    )
+                } else {
+                    upsell(&e, cx)
+                }
+            },
+        ));
     }
     let (e, set2) = (entity.clone(), set.clone());
     let hide = stream::hide_preview();
     let e3 = entity.clone();
-    let mut advanced = vec![MenuItem::check(phoenix_i18n::t!("golive.hide_preview"), hide, move |_, _, cx| {
-        stream::set_hide_preview(!hide);
-        e3.update(cx, |_, cx| cx.notify());
-    })];
+    let mut advanced = vec![MenuItem::check(
+        phoenix_i18n::t!("golive.hide_preview"),
+        hide,
+        move |_, _, cx| {
+            stream::set_hide_preview(!hide);
+            e3.update(cx, |_, cx| cx.notify());
+        },
+    )];
     if crate::go_live::notify_shown(app) {
         let on = crate::go_live::notify_friends();
         let e4 = entity.clone();
-        advanced.push(MenuItem::check(phoenix_i18n::t!("golive.notify_friends"), on, move |_, _, cx| {
-            crate::go_live::set_notify_friends(!on);
-            e4.update(cx, |_, cx| cx.notify());
-        }));
+        advanced.push(MenuItem::check(
+            phoenix_i18n::t!("golive.notify_friends"),
+            on,
+            move |_, _, cx| {
+                crate::go_live::set_notify_friends(!on);
+                e4.update(cx, |_, cx| cx.notify());
+            },
+        ));
     }
     let mut items = vec![
         MenuItem::Custom(group_label(phoenix_i18n::t!("golive.mode"))),
-        radio(phoenix_i18n::t!("golive.gaming"), Preset::Video).with_subtext(preset_sub(Preset::Video)),
+        radio(phoenix_i18n::t!("golive.gaming"), Preset::Video)
+            .with_subtext(preset_sub(Preset::Video)),
     ];
     if !camera {
-        items.push(radio(phoenix_i18n::t!("golive.docs"), Preset::Documents).with_subtext(preset_sub(Preset::Documents)));
+        items.push(
+            radio(phoenix_i18n::t!("golive.docs"), Preset::Documents)
+                .with_subtext(preset_sub(Preset::Documents)),
+        );
     }
     items.push(radio(phoenix_i18n::t!("golive.custom"), Preset::Custom));
     if q.preset == Preset::Custom {
         items.push(MenuItem::Separator);
-        items.push(MenuItem::submenu(phoenix_i18n::t!("golive.resolution"), res_items));
+        items.push(MenuItem::submenu(
+            phoenix_i18n::t!("golive.resolution"),
+            res_items,
+        ));
         items.push(MenuItem::submenu(phoenix_i18n::t!("golive.fps"), fps_items));
     }
     items.push(MenuItem::Separator);
-    items.push(MenuItem::check(phoenix_i18n::t!("golive.mute"), !q.sound, move |_, _, cx| set2(&e, cx, Quality { sound: !q.sound, ..q })));
-    items.push(MenuItem::submenu(phoenix_i18n::t!("golive.advanced"), advanced));
+    items.push(MenuItem::check(
+        phoenix_i18n::t!("golive.mute"),
+        !q.sound,
+        move |_, _, cx| {
+            set2(
+                &e,
+                cx,
+                Quality {
+                    sound: !q.sound,
+                    ..q
+                },
+            )
+        },
+    ));
+    items.push(MenuItem::submenu(
+        phoenix_i18n::t!("golive.advanced"),
+        advanced,
+    ));
     items
 }
 
@@ -409,7 +654,9 @@ pub fn fps_label(f: u32) -> SharedString {
 
 pub fn render<H: GoLiveHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElement {
     let zoom = phoenix_theme::zoom();
-    let (vw, vh) = s.viewport.map_or((1536., 840.), |vp| (f32::from(vp.width) / zoom, f32::from(vp.height) / zoom));
+    let (vw, vh) = s.viewport.map_or((1536., 840.), |vp| {
+        (f32::from(vp.width) / zoom, f32::from(vp.height) / zoom)
+    });
     let w = WIDTH.min(vw - 48.);
     let h = height(vh);
     let close: phoenix_ui_kit::modal::Action = {
@@ -422,7 +669,15 @@ pub fn render<H: GoLiveHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
     let kind = s.kind;
     #[cfg(not(windows))]
     let body = if s.devices_tab {
-        div().size_full().flex().items_center().justify_center().text_size(z(14.)).text_color(t(idx::TEXT_MUTED)).child(phoenix_i18n::t!("golive.no_devices")).into_any_element()
+        div()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(z(14.))
+            .text_color(t(idx::TEXT_MUTED))
+            .child(phoenix_i18n::t!("golive.no_devices"))
+            .into_any_element()
     } else {
         div()
             .size_full()
@@ -433,20 +688,45 @@ pub fn render<H: GoLiveHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
             .flex_col()
             .items_center()
             .justify_center()
-            .child(div().mb(z(8.)).text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_DEFAULT)).child(phoenix_i18n::t!("golive.title")))
+            .child(
+                div()
+                    .mb(z(8.))
+                    .text_size(z(20.))
+                    .line_height(z(24.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(t(idx::TEXT_DEFAULT))
+                    .child(phoenix_i18n::t!("golive.title")),
+            )
             .child(
                 div()
                     .mt(z(32.))
                     .flex()
                     .gap(z(16.))
-                    .child(source_card("golive-screen", "golive/screen", phoenix_i18n::t!("golive.screen"), SourceKind::Screen, kind == Some(SourceKind::Screen), cx))
-                    .child(source_card("golive-window", "golive/window", phoenix_i18n::t!("golive.window"), SourceKind::Window, kind == Some(SourceKind::Window), cx)),
+                    .child(source_card(
+                        "golive-screen",
+                        "golive/screen",
+                        phoenix_i18n::t!("golive.screen"),
+                        SourceKind::Screen,
+                        kind == Some(SourceKind::Screen),
+                        cx,
+                    ))
+                    .child(source_card(
+                        "golive-window",
+                        "golive/window",
+                        phoenix_i18n::t!("golive.window"),
+                        SourceKind::Window,
+                        kind == Some(SourceKind::Window),
+                        cx,
+                    )),
             )
             .into_any_element()
     };
     let entity = cx.entity();
     #[cfg(not(windows))]
-    let (picked, ready) = (phoenix_backend::types::voice::StreamSource::Portal(kind.unwrap_or(SourceKind::Any)), true);
+    let (picked, ready) = (
+        phoenix_backend::types::voice::StreamSource::Portal(kind.unwrap_or(SourceKind::Any)),
+        true,
+    );
     #[cfg(windows)]
     let ready = picked.is_some();
     let go = cx.listener(move |a, _, _, cx| {
@@ -507,47 +787,83 @@ pub fn render<H: GoLiveHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                                     .flex()
                                     .items_center()
                                     .gap(z(8.))
-                                    .child(button("golive-go", phoenix_i18n::t!("golive.choose"), BtnKind::Primary).when(ready, |b| b.on_click(go)).when(!ready, |b| b.opacity(0.5)))
                                     .child(
-                                        hover::track(div().id("golive-options"), hover::key("golive-options"))
-                                            .relative()
-                                            .size(z(40.))
-                                            .flex_none()
-                                            .rounded(z(8.))
-                                            .border_1()
-                                            .border_color(t(idx::CONTROL_SECONDARY_BORDER_DEFAULT))
-                                            .bg(t(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
-                                            .hover(|s| s.bg(t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-                                            .cursor_pointer()
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .tip(phoenix_i18n::t!("golive.options"))
-                                            .child(gpui::canvas(|b, _, _| COG.with(|c| c.set(Some(b))), |_, _, _, _| {}).absolute().size_full())
-                                            .child(phoenix_ui_kit::hover_icon::icon(
-                                                hover::key("golive-options"),
-                                                phoenix_theme::icons::lottie_icons::Lottie::Settings,
-                                                false,
-                                                20. * phoenix_theme::zoom(),
-                                                (t(idx::CONTROL_SECONDARY_TEXT_DEFAULT), t(idx::CONTROL_SECONDARY_TEXT_DEFAULT)),
-                                                || svg().path(icons::path("gear")).size(z(20.)).text_color(t(idx::CONTROL_SECONDARY_TEXT_DEFAULT)).into_any_element(),
-                                            ))
-                                            .on_click(cx.listener(|_, _, _, cx| update(cx, |s| s.menu = !s.menu))),
+                                        button(
+                                            "golive-go",
+                                            phoenix_i18n::t!("golive.choose"),
+                                            BtnKind::Primary,
+                                        )
+                                        .when(ready, |b| b.on_click(go))
+                                        .when(!ready, |b| b.opacity(0.5)),
+                                    )
+                                    .child(
+                                        hover::track(
+                                            div().id("golive-options"),
+                                            hover::key("golive-options"),
+                                        )
+                                        .relative()
+                                        .size(z(40.))
+                                        .flex_none()
+                                        .rounded(z(8.))
+                                        .border_1()
+                                        .border_color(t(idx::CONTROL_SECONDARY_BORDER_DEFAULT))
+                                        .bg(t(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
+                                        .hover(|s| s.bg(t(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
+                                        .cursor_pointer()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .tip(phoenix_i18n::t!("golive.options"))
+                                        .child(
+                                            gpui::canvas(
+                                                |b, _, _| COG.with(|c| c.set(Some(b))),
+                                                |_, _, _, _| {},
+                                            )
+                                            .absolute()
+                                            .size_full(),
+                                        )
+                                        .child(phoenix_ui_kit::hover_icon::icon(
+                                            hover::key("golive-options"),
+                                            phoenix_theme::icons::lottie_icons::Lottie::Settings,
+                                            false,
+                                            20. * phoenix_theme::zoom(),
+                                            (
+                                                t(idx::CONTROL_SECONDARY_TEXT_DEFAULT),
+                                                t(idx::CONTROL_SECONDARY_TEXT_DEFAULT),
+                                            ),
+                                            || {
+                                                svg()
+                                                    .path(icons::path("gear"))
+                                                    .size(z(20.))
+                                                    .text_color(t(
+                                                        idx::CONTROL_SECONDARY_TEXT_DEFAULT,
+                                                    ))
+                                                    .into_any_element()
+                                            },
+                                        ))
+                                        .on_click(
+                                            cx.listener(|_, _, _, cx| {
+                                                update(cx, |s| s.menu = !s.menu)
+                                            }),
+                                        ),
                                     ),
                             ),
                     ),
                 ),
         );
-    let menu = (s.menu)
-        .then(|| COG.with(Cell::get))
-        .flatten()
-        .map(|b| {
-            let e = entity.clone();
-            let dismiss: Dismiss = Rc::new(move |_, cx| {
-                H::with_go_live(&mut |s| s.menu = false);
-                e.update(cx, |_, cx| cx.notify());
-            });
-            phoenix_ui_kit::context_menu::render_anchored_at(point(b.right(), b.top() - z(8.)), gpui::Anchor::BottomRight, settings_items(app, entity.clone()), dismiss, 30)
+    let menu = (s.menu).then(|| COG.with(Cell::get)).flatten().map(|b| {
+        let e = entity.clone();
+        let dismiss: Dismiss = Rc::new(move |_, cx| {
+            H::with_go_live(&mut |s| s.menu = false);
+            e.update(cx, |_, cx| cx.notify());
         });
+        phoenix_ui_kit::context_menu::render_anchored_at(
+            point(b.right(), b.top() - z(8.)),
+            gpui::Anchor::BottomRight,
+            settings_items(app, entity.clone()),
+            dismiss,
+            30,
+        )
+    });
     phoenix_ui_kit::modal::frame("golive-backdrop", close, card.children(menu))
 }

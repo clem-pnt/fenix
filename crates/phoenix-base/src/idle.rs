@@ -9,21 +9,26 @@ pub fn spawn(timeouts_ms: Vec<u32>, on: OnIdle) {
     }
     let on: Shared = std::sync::Arc::new(parking_lot::Mutex::new(on));
     let locks = on.clone();
-    let _ = std::thread::Builder::new().name("idle-watch".into()).spawn(move || {
-        if run(timeouts_ms, on).is_none() {
-            tracing::info!("no idle notifier on this session, staying online");
-        }
-    });
-    let _ = std::thread::Builder::new().name("lock-watch".into()).spawn(move || {
-        if watch_lock(locks).is_none() {
-            tracing::info!("no logind session, screen lock is not tracked");
-        }
-    });
+    let _ = std::thread::Builder::new()
+        .name("idle-watch".into())
+        .spawn(move || {
+            if run(timeouts_ms, on).is_none() {
+                tracing::info!("no idle notifier on this session, staying online");
+            }
+        });
+    let _ = std::thread::Builder::new()
+        .name("lock-watch".into())
+        .spawn(move || {
+            if watch_lock(locks).is_none() {
+                tracing::info!("no logind session, screen lock is not tracked");
+            }
+        });
 }
 
 #[cfg(target_os = "linux")]
 fn run(timeouts_ms: Vec<u32>, on: Shared) -> Option<()> {
-    if std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("WAYLAND_SOCKET").is_some() {
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("WAYLAND_SOCKET").is_some()
+    {
         return wl::run(timeouts_ms, on);
     }
     let x = x11::Idle::connect()?;
@@ -70,7 +75,10 @@ mod native {
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 
     pub fn idle_ms() -> Option<u64> {
-        let mut info = LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+        let mut info = LASTINPUTINFO {
+            cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
         // SAFETY: info is a valid, initialised LASTINPUTINFO with cbSize set, as the API requires.
         let ok = unsafe { GetLastInputInfo(&mut info) };
         if ok == 0 {
@@ -94,7 +102,8 @@ mod native {
 
     pub fn idle_ms() -> Option<u64> {
         // SAFETY: plain query on the HID system state, no pointers involved.
-        let secs = unsafe { CGEventSourceSecondsSinceLastEventType(HID_SYSTEM_STATE, ANY_INPUT_EVENT) };
+        let secs =
+            unsafe { CGEventSourceSecondsSinceLastEventType(HID_SYSTEM_STATE, ANY_INPUT_EVENT) };
         (secs.is_finite() && secs >= 0.).then(|| (secs * 1000.) as u64)
     }
 }
@@ -104,9 +113,19 @@ fn watch_lock(on: Shared) -> Option<()> {
     const LOGIND: &str = "org.freedesktop.login1";
     let (_conn, session) = zbus::block_on(async {
         let conn = zbus::Connection::system().await.ok()?;
-        let manager = zbus::Proxy::new(&conn, LOGIND, "/org/freedesktop/login1", "org.freedesktop.login1.Manager").await.ok()?;
-        let path: zbus::zvariant::OwnedObjectPath = manager.call("GetSession", &("auto",)).await.ok()?;
-        let session = zbus::Proxy::new(&conn, LOGIND, path, "org.freedesktop.login1.Session").await.ok()?;
+        let manager = zbus::Proxy::new(
+            &conn,
+            LOGIND,
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+        )
+        .await
+        .ok()?;
+        let path: zbus::zvariant::OwnedObjectPath =
+            manager.call("GetSession", &("auto",)).await.ok()?;
+        let session = zbus::Proxy::new(&conn, LOGIND, path, "org.freedesktop.login1.Session")
+            .await
+            .ok()?;
         Some((conn, session))
     })?;
     let mut locked = false;
@@ -170,7 +189,10 @@ mod x11 {
 
         pub(super) fn idle_ms(&self) -> Option<u64> {
             let req = query_info(self.opcode, self.root);
-            let cookie = self.conn.send_request_with_reply::<Info>(&[IoSlice::new(&req)], Vec::new()).ok()?;
+            let cookie = self
+                .conn
+                .send_request_with_reply::<Info>(&[IoSlice::new(&req)], Vec::new())
+                .ok()?;
             cookie.reply().ok().map(|i| u64::from(i.0))
         }
     }
@@ -190,10 +212,17 @@ mod x11 {
 #[cfg(target_os = "linux")]
 mod wl {
     use wayland_client::globals::{GlobalListContents, registry_queue_init};
-    use wayland_client::protocol::{wl_registry, wl_seat::{self, WlSeat}};
+    use wayland_client::protocol::{
+        wl_registry,
+        wl_seat::{self, WlSeat},
+    };
     use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
-    use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notification_v1::{self, ExtIdleNotificationV1};
-    use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::{self, ExtIdleNotifierV1};
+    use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notification_v1::{
+        self, ExtIdleNotificationV1,
+    };
+    use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::{
+        self, ExtIdleNotifierV1,
+    };
 
     use super::Shared;
 
@@ -202,15 +231,39 @@ mod wl {
     }
 
     impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
-        fn event(_: &mut Self, _: &wl_registry::WlRegistry, _: wl_registry::Event, _: &GlobalListContents, _: &Connection, _: &QueueHandle<Self>) {}
+        fn event(
+            _: &mut Self,
+            _: &wl_registry::WlRegistry,
+            _: wl_registry::Event,
+            _: &GlobalListContents,
+            _: &Connection,
+            _: &QueueHandle<Self>,
+        ) {
+        }
     }
 
     impl Dispatch<WlSeat, ()> for State {
-        fn event(_: &mut Self, _: &WlSeat, _: wl_seat::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+        fn event(
+            _: &mut Self,
+            _: &WlSeat,
+            _: wl_seat::Event,
+            _: &(),
+            _: &Connection,
+            _: &QueueHandle<Self>,
+        ) {
+        }
     }
 
     impl Dispatch<ExtIdleNotifierV1, ()> for State {
-        fn event(_: &mut Self, _: &ExtIdleNotifierV1, _: ext_idle_notifier_v1::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
+        fn event(
+            _: &mut Self,
+            _: &ExtIdleNotifierV1,
+            _: ext_idle_notifier_v1::Event,
+            _: &(),
+            _: &Connection,
+            _: &QueueHandle<Self>,
+        ) {
+        }
     }
 
     impl Dispatch<ExtIdleNotificationV1, usize> for State {
@@ -266,7 +319,10 @@ mod tests {
         assert_eq!(poll_changes(&t, &mut idled, 61_000), vec![(0, true)]);
         assert!(poll_changes(&t, &mut idled, 62_000).is_empty());
         assert_eq!(poll_changes(&t, &mut idled, 700_000), vec![(1, true)]);
-        assert_eq!(poll_changes(&t, &mut idled, 10), vec![(0, false), (1, false)]);
+        assert_eq!(
+            poll_changes(&t, &mut idled, 10),
+            vec![(0, false), (1, false)]
+        );
     }
 
     #[cfg(target_os = "linux")]

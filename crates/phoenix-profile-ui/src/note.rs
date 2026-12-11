@@ -1,6 +1,9 @@
 use std::cell::RefCell;
 
-use gpui::{AnyElement, Context, Entity, Focusable, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Entity, Focusable, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, prelude::*,
+};
 use gpui_component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
 
 use phoenix_backend::backend::Backend as _;
@@ -31,7 +34,12 @@ thread_local! {
 pub const MODAL_NOTE_ROWS: usize = 10;
 
 fn modal_editing(uid: Id) -> Option<Entity<TextareaState>> {
-    MODAL_EDIT.with(|e| e.borrow().as_ref().filter(|e| e.user == uid).map(|e| e.input.clone()))
+    MODAL_EDIT.with(|e| {
+        e.borrow()
+            .as_ref()
+            .filter(|e| e.user == uid)
+            .map(|e| e.input.clone())
+    })
 }
 
 pub fn close_modal() {
@@ -39,7 +47,12 @@ pub fn close_modal() {
 }
 
 pub fn editing(uid: Id) -> Option<Entity<InputState>> {
-    EDIT.with(|e| e.borrow().as_ref().filter(|e| e.user == uid).map(|e| e.input.clone()))
+    EDIT.with(|e| {
+        e.borrow()
+            .as_ref()
+            .filter(|e| e.user == uid)
+            .map(|e| e.input.clone())
+    })
 }
 
 pub fn close() {
@@ -48,22 +61,41 @@ pub fn close() {
 
 pub fn start_note_edit<H: AppHost>(host: &H, uid: Id, window: &mut Window, cx: &mut Context<H>) {
     let current = current_note(host, uid);
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("profile.note_placeholder")).default_value(current));
-    let sub = cx.subscribe_in(&input, window, move |this, input, ev: &InputEvent, _, cx| {
-        if commits(ev) {
-            let text = input.read(cx).value().trim().to_string();
-            save_note(this, uid, text, cx);
-            close();
-            cx.notify();
-        }
+    let input = cx.new(|cx| {
+        InputState::new(window, cx)
+            .placeholder(phoenix_i18n::t!("profile.note_placeholder"))
+            .default_value(current)
     });
+    let sub = cx.subscribe_in(
+        &input,
+        window,
+        move |this, input, ev: &InputEvent, _, cx| {
+            if commits(ev) {
+                let text = input.read(cx).value().trim().to_string();
+                save_note(this, uid, text, cx);
+                close();
+                cx.notify();
+            }
+        },
+    );
     let fh = input.read(cx).focus_handle(cx);
     fh.focus(window, cx);
-    EDIT.with(|e| *e.borrow_mut() = Some(Editor { user: uid, input, _sub: sub }));
+    EDIT.with(|e| {
+        *e.borrow_mut() = Some(Editor {
+            user: uid,
+            input,
+            _sub: sub,
+        })
+    });
     cx.notify();
 }
 
-pub fn start_modal_note_edit<H: AppHost>(host: &H, uid: Id, window: &mut Window, cx: &mut Context<H>) {
+pub fn start_modal_note_edit<H: AppHost>(
+    host: &H,
+    uid: Id,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     if modal_editing(uid).is_some() {
         return;
     }
@@ -75,29 +107,46 @@ pub fn start_modal_note_edit<H: AppHost>(host: &H, uid: Id, window: &mut Window,
             .placeholder(phoenix_i18n::t!("profile.note_placeholder"))
             .default_value(current)
     });
-    let sub = cx.subscribe_in(&input, window, move |this, input, ev: &InputEvent, _, cx| {
-        if commits(ev) {
-            let text = input.read(cx).value().trim().to_string();
-            save_note(this, uid, text, cx);
-            close_modal();
-            cx.notify();
-        }
-    });
+    let sub = cx.subscribe_in(
+        &input,
+        window,
+        move |this, input, ev: &InputEvent, _, cx| {
+            if commits(ev) {
+                let text = input.read(cx).value().trim().to_string();
+                save_note(this, uid, text, cx);
+                close_modal();
+                cx.notify();
+            }
+        },
+    );
     input.update(cx, |s, cx| s.focus(window, cx));
-    MODAL_EDIT.with(|e| *e.borrow_mut() = Some(ModalEditor { user: uid, input, _sub: sub }));
+    MODAL_EDIT.with(|e| {
+        *e.borrow_mut() = Some(ModalEditor {
+            user: uid,
+            input,
+            _sub: sub,
+        })
+    });
     cx.notify();
 }
 
 fn current_note<H: AppHost>(host: &H, uid: Id) -> String {
-    host.profile(uid).map(|p| p.note.to_string()).unwrap_or_default()
+    host.profile(uid)
+        .map(|p| p.note.to_string())
+        .unwrap_or_default()
 }
 
 fn commits(ev: &InputEvent) -> bool {
-    matches!(ev, InputEvent::Blur | InputEvent::PressEnter { shift: false, .. })
+    matches!(
+        ev,
+        InputEvent::Blur | InputEvent::PressEnter { shift: false, .. }
+    )
 }
 
 pub fn save_note<H: AppHost>(host: &mut H, uid: Id, text: String, cx: &mut Context<H>) {
-    let Some(p) = host.profile_mut(uid) else { return };
+    let Some(p) = host.profile_mut(uid) else {
+        return;
+    };
     if p.note.as_ref() == text {
         return;
     }
@@ -120,10 +169,18 @@ pub fn save_note<H: AppHost>(host: &mut H, uid: Id, text: String, cx: &mut Conte
 
 pub const CARD_GROUP: &str = "profile-note-card";
 
-pub fn note_button<H: AppHost>(uid: Id, note: Option<SharedString>, cx: &mut Context<H>) -> AnyElement {
+pub fn note_button<H: AppHost>(
+    uid: Id,
+    note: Option<SharedString>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let shown = editing(uid).is_some();
     let note = note.filter(|n| !n.is_empty());
-    let icon = if note.is_some() { "note-filled" } else { "note" };
+    let icon = if note.is_some() {
+        "note-filled"
+    } else {
+        "note"
+    };
     let tip = note.unwrap_or_else(|| phoenix_i18n::t!("profile.add_note"));
     div()
         .id(("profile-note-btn", uid.0))
@@ -144,11 +201,20 @@ pub fn note_button<H: AppHost>(uid: Id, note: Option<SharedString>, cx: &mut Con
             cx.stop_propagation();
             a.open_profile_modal_at(uid, 0, cx)
         }))
-        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).text_color(c(tok(idx::ICON_SUBTLE))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(16.))
+                .text_color(c(tok(idx::ICON_SUBTLE))),
+        )
         .into_any_element()
 }
 
-pub fn note_section<H: AppHost>(note: Option<SharedString>, uid: Id, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn note_section<H: AppHost>(
+    note: Option<SharedString>,
+    uid: Id,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     if let Some(input) = editing(uid) {
         return Some(
             div()
@@ -176,7 +242,9 @@ pub fn note_section<H: AppHost>(note: Option<SharedString>, uid: Id, cx: &mut Co
             .line_height(z(18.))
             .text_color(c(tok(idx::TEXT_DEFAULT)))
             .node("field", || "profile-note".into())
-            .on_click(cx.listener(move |a: &mut H, _, window, cx| start_note_edit(a, uid, window, cx)))
+            .on_click(
+                cx.listener(move |a: &mut H, _, window, cx| start_note_edit(a, uid, window, cx)),
+            )
             .child(note)
             .into_any_element(),
     )
@@ -205,7 +273,12 @@ pub enum NoteLook {
     Bot,
 }
 
-pub fn modal_note<H: AppHost>(note: SharedString, uid: Id, look: NoteLook, cx: &mut Context<H>) -> AnyElement {
+pub fn modal_note<H: AppHost>(
+    note: SharedString,
+    uid: Id,
+    look: NoteLook,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let editing = modal_editing(uid);
     let focused = editing.is_some();
     let base = div()
@@ -223,16 +296,25 @@ pub fn modal_note<H: AppHost>(note: SharedString, uid: Id, look: NoteLook, cx: &
                     .px(z(6.))
                     .border_1()
                     .border_color(gpui::transparent_black())
-                    .hover(|s| s.bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT))).border_color(c(tok(idx::BORDER_STRONG))))
+                    .hover(|s| {
+                        s.bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
+                            .border_color(c(tok(idx::BORDER_STRONG)))
+                    })
             })
             .when(focused, |d| {
-                d.py(z(3.)).px(z(5.)).border_2().border_color(c(tok(idx::INPUT_BORDER_ACTIVE))).bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
+                d.py(z(3.))
+                    .px(z(5.))
+                    .border_2()
+                    .border_color(c(tok(idx::INPUT_BORDER_ACTIVE)))
+                    .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
             }),
         NoteLook::Bot => base
             .p(z(4.))
             .min_h(z(46.))
             .rounded(z(3.))
-            .when(focused, |d| d.bg(c(tok(idx::USER_PROFILE_NOTE_BACKGROUND_FOCUS)))),
+            .when(focused, |d| {
+                d.bg(c(tok(idx::USER_PROFILE_NOTE_BACKGROUND_FOCUS)))
+            }),
     }
     .node("field", || "profile-note".into());
     let field = match editing {
@@ -244,7 +326,9 @@ pub fn modal_note<H: AppHost>(note: SharedString, uid: Id, look: NoteLook, cx: &
             }))
             .map(|d| {
                 if note.is_empty() {
-                    d.text_color(c(tok(idx::TEXT_MUTED))).italic().child(phoenix_i18n::t!("profile.note_placeholder"))
+                    d.text_color(c(tok(idx::TEXT_MUTED)))
+                        .italic()
+                        .child(phoenix_i18n::t!("profile.note_placeholder"))
                 } else {
                     d.child(note)
                 }

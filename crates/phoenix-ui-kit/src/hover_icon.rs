@@ -3,7 +3,10 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, App, Corners, DevicePixels, Hsla, ImageCacheError, IntoElement, ParentElement, PresentTransitionExt, RenderImage, Styled, SvgRenderer, SvgSize, Window, img, px, size};
+use gpui::{
+    AnyElement, App, Corners, DevicePixels, Hsla, ImageCacheError, IntoElement, ParentElement,
+    PresentTransitionExt, RenderImage, Styled, SvgRenderer, SvgSize, Window, img, px, size,
+};
 
 use phoenix_theme::icons::lottie_icons::{self, Anim, Lottie};
 
@@ -84,8 +87,19 @@ pub struct Player {
 
 impl Player {
     pub fn new(kind: Lottie, anim: &Anim, on: bool) -> Self {
-        let rest = action(kind, on).and_then(|a| anim.marker(a)).map_or(0., |m| m.start);
-        Player { kind, from: rest, to: rest, at: Instant::now(), held: Some(rest), last: None, hovered: false, on }
+        let rest = action(kind, on)
+            .and_then(|a| anim.marker(a))
+            .map_or(0., |m| m.start);
+        Player {
+            kind,
+            from: rest,
+            to: rest,
+            at: Instant::now(),
+            held: Some(rest),
+            last: None,
+            hovered: false,
+            on,
+        }
     }
 
     pub fn play(&mut self, anim: &Anim, name: &'static str, at: Instant, reduced: bool) {
@@ -143,7 +157,8 @@ impl Player {
     pub fn frame(&self, anim: &Anim, now: Instant) -> f64 {
         match self.held {
             Some(f) => f,
-            None => (self.from + now.saturating_duration_since(self.at).as_secs_f64() * anim.fps).min(self.to),
+            None => (self.from + now.saturating_duration_since(self.at).as_secs_f64() * anim.fps)
+                .min(self.to),
         }
     }
 
@@ -152,7 +167,11 @@ impl Player {
     }
 
     pub fn segment(&self) -> Option<Segment> {
-        self.held.is_none().then_some(Segment { from: self.from, to: self.to, at: self.at })
+        self.held.is_none().then_some(Segment {
+            from: self.from,
+            to: self.to,
+            at: self.at,
+        })
     }
 }
 
@@ -191,7 +210,9 @@ pub fn freeze(elapsed: Option<Duration>) {
 }
 
 fn now_for(p: &Player) -> Instant {
-    FROZEN.with(Cell::get).map_or_else(Instant::now, |d| p.at + d)
+    FROZEN
+        .with(Cell::get)
+        .map_or_else(Instant::now, |d| p.at + d)
 }
 
 fn reduced() -> bool {
@@ -199,8 +220,12 @@ fn reduced() -> bool {
 }
 
 pub fn clicked(key: u64) {
-    let Some(kind) = PLAYERS.with(|p| p.borrow().get(&key).map(|p| p.kind)) else { return };
-    let Some(anim) = lottie_icons::get(kind) else { return };
+    let Some(kind) = PLAYERS.with(|p| p.borrow().get(&key).map(|p| p.kind)) else {
+        return;
+    };
+    let Some(anim) = lottie_icons::get(kind) else {
+        return;
+    };
     PLAYERS.with(|p| {
         if let Some(pl) = p.borrow_mut().get_mut(&key) {
             pl.click(&anim, Instant::now(), reduced());
@@ -256,22 +281,49 @@ fn hex(c: Hsla) -> (String, f32) {
     (format!("#{:02x}{:02x}{:02x}", b(r.r), b(r.g), b(r.b)), r.a)
 }
 
-pub fn render_frame(anim: &Anim, frame: f64, px_size: u32, color: Hsla, cx: &App) -> Option<Arc<RenderImage>> {
+pub fn render_frame(
+    anim: &Anim,
+    frame: f64,
+    px_size: u32,
+    color: Hsla,
+    cx: &App,
+) -> Option<Arc<RenderImage>> {
     render_frame_with(&cx.svg_renderer(), anim, frame, px_size, color)
 }
 
-fn render_frame_with(r: &SvgRenderer, anim: &Anim, frame: f64, px_size: u32, color: Hsla) -> Option<Arc<RenderImage>> {
+fn render_frame_with(
+    r: &SvgRenderer,
+    anim: &Anim,
+    frame: f64,
+    px_size: u32,
+    color: Hsla,
+) -> Option<Arc<RenderImage>> {
     let (rgb, alpha) = hex(color);
     let root = anim.root()?;
-    let svg = phoenix_media::lottie::frame_svg_tinted(&root, frame, px_size.max(1), Some((&rgb, alpha)));
+    let svg =
+        phoenix_media::lottie::frame_svg_tinted(&root, frame, px_size.max(1), Some((&rgb, alpha)));
     let parsed = r.parse_svg(svg.as_bytes()).ok()?;
     let d = DevicePixels(px_size.max(1) as i32);
-    r.render_parsed(&parsed, SvgSize::ExactSize(size(d, d))).ok()
+    r.render_parsed(&parsed, SvgSize::ExactSize(size(d, d)))
+        .ok()
 }
 
-fn cached(kind: Lottie, anim: &Anim, frame: f64, logical: f32, color: Hsla, window: &mut Window, cx: &mut App) -> Option<Arc<RenderImage>> {
+fn cached(
+    kind: Lottie,
+    anim: &Anim,
+    frame: f64,
+    logical: f32,
+    color: Hsla,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<Arc<RenderImage>> {
     let px_size = (logical * window.scale_factor()).round().max(1.) as u32;
-    let key = FrameKey { kind, frame: frame.round() as i32, px: px_size, rgba: rgba(color) };
+    let key = FrameKey {
+        kind,
+        frame: frame.round() as i32,
+        px: px_size,
+        rgba: rgba(color),
+    };
     if let Some(i) = FRAMES.with(|f| f.borrow().0.get(&key).cloned()) {
         return Some(i);
     }
@@ -296,7 +348,13 @@ fn cached(kind: Lottie, anim: &Anim, frame: f64, logical: f32, color: Hsla, wind
     Some(made)
 }
 
-pub fn build_sheet(r: &SvgRenderer, anim: &Anim, frames: (i32, i32), px_size: u32, color: Hsla) -> Option<Arc<RenderImage>> {
+pub fn build_sheet(
+    r: &SvgRenderer,
+    anim: &Anim,
+    frames: (i32, i32),
+    px_size: u32,
+    color: Hsla,
+) -> Option<Arc<RenderImage>> {
     let count = (frames.1 - frames.0 + 1).max(1) as u32;
     let columns = sheet_columns(count);
     let rows = count.div_ceil(columns);
@@ -306,13 +364,18 @@ pub fn build_sheet(r: &SvgRenderer, anim: &Anim, frames: (i32, i32), px_size: u3
         let frame = render_frame_with(r, anim, f64::from(frames.0 + i as i32), cell, color)?;
         let bytes = frame.as_bytes(0)?;
         let s = frame.size(0);
-        let (w, h) = ((s.width.0.max(0) as u32).min(cell), (s.height.0.max(0) as u32).min(cell));
+        let (w, h) = (
+            (s.width.0.max(0) as u32).min(cell),
+            (s.height.0.max(0) as u32).min(cell),
+        );
         let (x0, y0) = ((i % columns) * cell, (i / columns) * cell);
         for y in 0..h {
             let src = (y * s.width.0.max(0) as u32 * 4) as usize;
             let dst = (((y0 + y) * columns * cell + x0) * 4) as usize;
             let len = (w * 4) as usize;
-            if let (Some(from), Some(to)) = (bytes.get(src..src + len), sheet.get_mut(dst..dst + len)) {
+            if let (Some(from), Some(to)) =
+                (bytes.get(src..src + len), sheet.get_mut(dst..dst + len))
+            {
                 to.copy_from_slice(from);
             }
         }
@@ -351,7 +414,9 @@ impl SheetCache {
     fn evict(&mut self, now: Instant) -> Vec<Arc<RenderImage>> {
         let mut out = Vec::new();
         while self.order.len() > MAX_SHEETS {
-            let Some(old) = self.order.pop_front() else { break };
+            let Some(old) = self.order.pop_front() else {
+                break;
+            };
             self.used.remove(&old);
             out.extend(self.sheets.remove(&old).flatten());
         }
@@ -362,7 +427,10 @@ impl SheetCache {
         let idle: Vec<SheetKey> = self
             .used
             .iter()
-            .filter(|(k, at)| now.saturating_duration_since(**at) >= SHEET_IDLE && self.sheets.get(*k).is_some_and(Option::is_some))
+            .filter(|(k, at)| {
+                now.saturating_duration_since(**at) >= SHEET_IDLE
+                    && self.sheets.get(*k).is_some_and(Option::is_some)
+            })
             .map(|(k, _)| *k)
             .collect();
         for k in idle {
@@ -381,8 +449,21 @@ fn per_frame() -> bool {
     *PER_FRAME.get_or_init(|| std::env::var_os("PHX_LOTTIE_PER_FRAME").is_some())
 }
 
-fn sheet(kind: Lottie, anim: &Arc<Anim>, frames: (i32, i32), px_size: u32, color: Hsla, cx: &mut App) -> Option<Arc<RenderImage>> {
-    let key = SheetKey { kind, first: frames.0, last: frames.1, px: px_size, rgba: rgba(color) };
+fn sheet(
+    kind: Lottie,
+    anim: &Arc<Anim>,
+    frames: (i32, i32),
+    px_size: u32,
+    color: Hsla,
+    cx: &mut App,
+) -> Option<Arc<RenderImage>> {
+    let key = SheetKey {
+        kind,
+        first: frames.0,
+        last: frames.1,
+        px: px_size,
+        rgba: rgba(color),
+    };
     let now = Instant::now();
     let (found, evicted) = SHEETS.with(|s| {
         let mut s = s.borrow_mut();
@@ -405,7 +486,9 @@ fn sheet(kind: Lottie, anim: &Arc<Anim>, frames: (i32, i32), px_size: u32, color
         s.used.insert(key, now);
     });
     let (r, anim) = (cx.svg_renderer(), anim.clone());
-    let task = cx.background_executor().spawn(async move { build_sheet(&r, &anim, frames, px_size, color) });
+    let task = cx
+        .background_executor()
+        .spawn(async move { build_sheet(&r, &anim, frames, px_size, color) });
     cx.spawn(async move |cx| {
         let made = task.await;
         cx.update(|cx| {
@@ -432,11 +515,22 @@ fn sheet(kind: Lottie, anim: &Arc<Anim>, frames: (i32, i32), px_size: u32, color
 
 fn segment_frames(anim: &Anim, name: &str) -> Option<(i32, i32)> {
     let m = anim.marker(name)?;
-    Some(Segment { from: m.start, to: (m.end() - 1.).max(m.start), at: Instant::now() }.frames())
+    Some(
+        Segment {
+            from: m.start,
+            to: (m.end() - 1.).max(m.start),
+            at: Instant::now(),
+        }
+        .frames(),
+    )
 }
 
 fn warm(kind: Lottie, anim: &Arc<Anim>, on: bool, px_size: u32, hover: Hsla, cx: &mut App) {
-    let names = [Some(hover_marker(kind, on)), action(kind, on), click_marker(kind)];
+    let names = [
+        Some(hover_marker(kind, on)),
+        action(kind, on),
+        click_marker(kind),
+    ];
     for name in names.into_iter().flatten() {
         if let Some(frames) = segment_frames(anim, name) {
             sheet(kind, anim, frames, px_size, hover, cx);
@@ -444,17 +538,34 @@ fn warm(kind: Lottie, anim: &Arc<Anim>, on: bool, px_size: u32, hover: Hsla, cx:
     }
 }
 
-pub fn icon(key: u64, kind: Lottie, on: bool, logical: f32, colors: (Hsla, Hsla), fallback: impl FnOnce() -> AnyElement) -> AnyElement {
-    let Some(anim) = lottie_icons::get(kind) else { return fallback() };
+pub fn icon(
+    key: u64,
+    kind: Lottie,
+    on: bool,
+    logical: f32,
+    colors: (Hsla, Hsla),
+    fallback: impl FnOnce() -> AnyElement,
+) -> AnyElement {
+    let Some(anim) = lottie_icons::get(kind) else {
+        return fallback();
+    };
     let (frame, playing, segment) = step(key, kind, &anim, on);
-    let color = if crate::hover::hovered(key) { colors.1 } else { colors.0 };
+    let color = if crate::hover::hovered(key) {
+        colors.1
+    } else {
+        colors.0
+    };
     if per_frame() {
-        return img(move |window: &mut Window, cx: &mut App| -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
-            if playing {
-                window.request_animation_frame();
-            }
-            cached(kind, &anim, frame, logical, color, window, cx).map(Ok)
-        })
+        return img(
+            move |window: &mut Window,
+                  cx: &mut App|
+                  -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
+                if playing {
+                    window.request_animation_frame();
+                }
+                cached(kind, &anim, frame, logical, color, window, cx).map(Ok)
+            },
+        )
         .size(px(logical))
         .flex_none()
         .into_any_element();
@@ -472,14 +583,25 @@ pub fn icon(key: u64, kind: Lottie, on: bool, logical: f32, colors: (Hsla, Hsla)
                 if let Some(sheet) = sheet(kind, &anim, frames, px_size, color, cx) {
                     let count = (frames.1 - frames.0 + 1) as u32;
                     window
-                        .paint_image_sequence(bounds, Corners::default(), sheet, sheet_columns(count), count, seg.at, anim.fps as f32, seg.phase())
+                        .paint_image_sequence(
+                            bounds,
+                            Corners::default(),
+                            sheet,
+                            sheet_columns(count),
+                            count,
+                            seg.at,
+                            anim.fps as f32,
+                            seg.phase(),
+                        )
                         .ok();
                     return;
                 }
                 window.request_animation_frame();
             }
             if let Some(i) = cached(kind, &anim, frame, logical, color, window, cx) {
-                window.paint_image(bounds, bounds, Corners::default(), i, 0, false).ok();
+                window
+                    .paint_image(bounds, bounds, Corners::default(), i, 0, false)
+                    .ok();
             }
         },
     )
@@ -502,7 +624,12 @@ pub struct Spring {
 
 impl Spring {
     pub fn new(at: Instant) -> Self {
-        Spring { target: 0., p0: 0., v0: 0., at }
+        Spring {
+            target: 0.,
+            p0: 0.,
+            v0: 0.,
+            at,
+        }
     }
 
     fn eval(&self, now: Instant) -> (f64, f64) {
@@ -528,8 +655,17 @@ impl Spring {
         if target == self.target {
             return;
         }
-        let (p, v) = if reduced { (target, 0.) } else { self.eval(now) };
-        *self = Spring { target, p0: p, v0: v, at: now };
+        let (p, v) = if reduced {
+            (target, 0.)
+        } else {
+            self.eval(now)
+        };
+        *self = Spring {
+            target,
+            p0: p,
+            v0: v,
+            at: now,
+        };
     }
 
     pub fn resting(&self, now: Instant) -> bool {
@@ -547,10 +683,21 @@ pub struct EmojiFace {
 
 impl EmojiFace {
     pub fn new(at: Instant) -> Self {
-        EmojiFace { face: phoenix_theme::icons::emoji_sprite::REST_FACE, hovered: false, spring: Spring::new(at) }
+        EmojiFace {
+            face: phoenix_theme::icons::emoji_sprite::REST_FACE,
+            hovered: false,
+            spring: Spring::new(at),
+        }
     }
 
-    pub fn hover(&mut self, over: bool, active: bool, at: Instant, pick: impl FnOnce() -> u32, reduced: bool) {
+    pub fn hover(
+        &mut self,
+        over: bool,
+        active: bool,
+        at: Instant,
+        pick: impl FnOnce() -> u32,
+        reduced: bool,
+    ) {
         let was = self.hovered || active;
         self.hovered = over;
         let lit = over || active;
@@ -573,7 +720,11 @@ thread_local! {
 fn random_face() -> u32 {
     use std::hash::{BuildHasher, Hasher};
     let mut h = std::collections::hash_map::RandomState::new().build_hasher();
-    h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+    h.write_u128(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos()),
+    );
     (h.finish() % u64::from(phoenix_theme::icons::emoji_sprite::FACES)) as u32
 }
 
@@ -604,7 +755,13 @@ fn cell_image(face: u32, colored: bool, tint: Hsla) -> Option<Arc<RenderImage>> 
     Some(img)
 }
 
-pub fn emoji_button(key: u64, active: bool, logical: f32, tint: Hsla, fallback: impl FnOnce() -> AnyElement) -> AnyElement {
+pub fn emoji_button(
+    key: u64,
+    active: bool,
+    logical: f32,
+    tint: Hsla,
+    fallback: impl FnOnce() -> AnyElement,
+) -> AnyElement {
     if phoenix_theme::icons::emoji_sprite::get().is_none() {
         return fallback();
     }
@@ -622,7 +779,11 @@ pub fn emoji_button(key: u64, active: bool, logical: f32, tint: Hsla, fallback: 
     let now = frozen.map_or_else(Instant::now, |d| st.spring.at + d);
     let lit = over || active;
     let moving = !st.spring.resting(now) && frozen.is_none();
-    let scale = if moving { 1. + (EMOJI_SCALE - 1.) * st.spring.target as f32 } else { st.scale(now) };
+    let scale = if moving {
+        1. + (EMOJI_SCALE - 1.) * st.spring.target as f32
+    } else {
+        st.scale(now)
+    };
     let face = st.face;
     let size = logical * scale;
     let off = (logical - size) / 2.;
@@ -632,21 +793,31 @@ pub fn emoji_button(key: u64, active: bool, logical: f32, tint: Hsla, fallback: 
         .size(px(logical))
         .flex_none()
         .child(
-            img(move |_: &mut Window, _: &mut App| -> Option<Result<Arc<RenderImage>, ImageCacheError>> { cell_image(face, lit, tint).map(Ok) })
-                .absolute()
-                .left(px(off))
-                .top(px(off))
-                .size(px(size))
-                .present_transition(gpui::ElementId::NamedInteger("emoji-spring".into(), key), t),
+            img(
+                move |_: &mut Window,
+                      _: &mut App|
+                      -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
+                    cell_image(face, lit, tint).map(Ok)
+                },
+            )
+            .absolute()
+            .left(px(off))
+            .top(px(off))
+            .size(px(size))
+            .present_transition(gpui::ElementId::NamedInteger("emoji-spring".into(), key), t),
         )
         .into_any_element()
 }
 
 pub fn emoji_transition(spring: &Spring, to_scale: f32) -> gpui::Transition {
     let from = 1. + (EMOJI_SCALE - 1.) * spring.p0 as f32;
-    gpui::Transition::spring(gpui::SpringConfig::new(SPRING_TENSION as f32, SPRING_FRICTION as f32, 1.))
-        .start(spring.at)
-        .scale(from / to_scale, 1.)
+    gpui::Transition::spring(gpui::SpringConfig::new(
+        SPRING_TENSION as f32,
+        SPRING_FRICTION as f32,
+        1.,
+    ))
+    .start(spring.at)
+    .scale(from / to_scale, 1.)
 }
 
 #[cfg(test)]
@@ -655,8 +826,18 @@ mod tests {
 
     #[test]
     fn sheets_of_icons_not_painted_for_a_while_are_released() {
-        let sheet = || Some(Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(4, 4))])));
-        let key = |first| SheetKey { kind: Lottie::Mute, first, last: first + 10, px: 30, rgba: 0 };
+        let sheet = || {
+            Some(Arc::new(RenderImage::new(vec![image::Frame::new(
+                image::RgbaImage::new(4, 4),
+            )])))
+        };
+        let key = |first| SheetKey {
+            kind: Lottie::Mute,
+            first,
+            last: first + 10,
+            px: 30,
+            rgba: 0,
+        };
         let t0 = Instant::now();
         let mut c = SheetCache::default();
         for (k, at) in [(key(0), t0), (key(1), t0 + SHEET_IDLE)] {
@@ -678,13 +859,28 @@ mod tests {
 
     fn anim(kind: Lottie) -> Anim {
         let markers: &[(&str, f64, f64)] = match kind {
-            Lottie::Mute => &[("mute", 0., 70.), ("unmute", 100., 70.), ("hover_unmuted", 180., 40.), ("hover_muted", 240., 40.)],
-            Lottie::Camera => &[("disable", 0., 70.), ("enable", 100., 70.), ("hover_enabled", 180., 70.), ("hover_disabled", 280., 70.)],
+            Lottie::Mute => &[
+                ("mute", 0., 70.),
+                ("unmute", 100., 70.),
+                ("hover_unmuted", 180., 40.),
+                ("hover_muted", 240., 40.),
+            ],
+            Lottie::Camera => &[
+                ("disable", 0., 70.),
+                ("enable", 100., 70.),
+                ("hover_enabled", 180., 70.),
+                ("hover_disabled", 280., 70.),
+            ],
             Lottie::Gif => &[("click", 0., 66.), ("hover", 90., 40.)],
             _ => &[("all", 0., 66.)],
         };
-        let m: Vec<_> = markers.iter().map(|(n, s, d)| serde_json::json!({"cm": n, "tm": s, "dr": d})).collect();
-        Anim::new(serde_json::json!({"fr": 60, "ip": 0, "op": 400, "w": 24, "h": 24, "layers": [], "markers": m}))
+        let m: Vec<_> = markers
+            .iter()
+            .map(|(n, s, d)| serde_json::json!({"cm": n, "tm": s, "dr": d}))
+            .collect();
+        Anim::new(
+            serde_json::json!({"fr": 60, "ip": 0, "op": 400, "w": 24, "h": 24, "layers": [], "markers": m}),
+        )
     }
 
     fn ms(t0: Instant, n: u64) -> Instant {
@@ -848,7 +1044,11 @@ mod tests {
         };
         for n in [0u64, 7, 16, 100, 333, 650, 2000] {
             let now = ms(t0, n);
-            assert_eq!(seq.index(gpui::gradient_clock(now)) as i32 + first, p.frame(&a, now).round() as i32, "{n} ms");
+            assert_eq!(
+                seq.index(gpui::gradient_clock(now)) as i32 + first,
+                p.frame(&a, now).round() as i32,
+                "{n} ms"
+            );
         }
         p.hover(&a, false, ms(t0, 2000), false);
         assert_eq!(p.segment(), None);

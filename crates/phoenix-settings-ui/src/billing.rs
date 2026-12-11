@@ -1,12 +1,14 @@
 use parking_lot::RwLock;
 use phoenix_backend::backend::Backend as _;
+pub use phoenix_backend::types::billing::group;
+pub use phoenix_backend::types::billing::parse_refund;
+pub use phoenix_backend::types::billing::{Billing, History, Payment, ReceiptIcon, Refund, Source};
+pub use phoenix_backend::types::billing::{
+    FIRST_PAGE, history_path, mark_default, parse_history, parse_sources, s, source_country,
+};
+pub use phoenix_backend::types::billing::{int, money, parse_receipt, source_label};
 use phoenix_host::AppHost;
 use serde_json::Value;
-pub use phoenix_backend::types::billing::{Source, ReceiptIcon, Payment, Refund, History, Billing};
-pub use phoenix_backend::types::billing::{FIRST_PAGE, s, parse_sources, source_country, mark_default, parse_history, history_path};
-pub use phoenix_backend::types::billing::{money, int, source_label, parse_receipt};
-pub use phoenix_backend::types::billing::{group};
-pub use phoenix_backend::types::billing::{parse_refund};
 
 pub const POLICY_GIFT: u64 = 2;
 pub const POLICY_IN_GAME: u64 = 5;
@@ -69,7 +71,11 @@ pub fn is_open(id: &str) -> bool {
 
 pub fn toggle(id: &str) {
     let mut o = OPEN.write();
-    *o = if o.as_deref() == Some(id) { None } else { Some(id.to_owned()) };
+    *o = if o.as_deref() == Some(id) {
+        None
+    } else {
+        Some(id.to_owned())
+    };
 }
 
 pub fn go_to<H: AppHost>(i: usize, app: &H, cx: &mut gpui::Context<H>) {
@@ -79,7 +85,9 @@ pub fn go_to<H: AppHost>(i: usize, app: &H, cx: &mut gpui::Context<H>) {
     if !wants_more(i, b.payments.len()) || LOADING.load(Ordering::Relaxed) {
         return;
     }
-    let Some(cursor) = b.cursor.clone() else { return };
+    let Some(cursor) = b.cursor.clone() else {
+        return;
+    };
     LOADING.store(true, Ordering::Relaxed);
     let fut = app.backend().billing_history(Some(cursor), NEXT_PAGE);
     cx.spawn(async move |this, cx| {
@@ -113,22 +121,45 @@ mod tests {
         let h = super::parse_history(&v);
         assert_eq!(h.cursor.as_deref(), Some("c1"));
         let a = &h.receipts[0];
-        assert_eq!((a.icon, a.amount.as_str(), a.total.as_str()), (super::ReceiptIcon::Nitro, "0,00\u{a0}€", "9,99\u{a0}€"));
+        assert_eq!(
+            (a.icon, a.amount.as_str(), a.total.as_str()),
+            (super::ReceiptIcon::Nitro, "0,00\u{a0}€", "9,99\u{a0}€")
+        );
         assert_eq!(a.subtotal.as_deref(), Some("8,33\u{a0}€"));
         assert_eq!(a.refunded.as_deref(), Some("-9,99\u{a0}€"));
         assert_eq!(a.source.as_deref(), Some("Visa"));
-        assert_eq!(a.refund, Some(super::Refund { policy: 1, eligible: false, window: Some((14, 70)) }));
+        assert_eq!(
+            a.refund,
+            Some(super::Refund {
+                policy: 1,
+                eligible: false,
+                window: Some((14, 70))
+            })
+        );
         let b = &h.receipts[1];
         assert!(b.orbs && b.gift && b.refund.is_none());
-        assert_eq!((b.description.as_str(), b.amount.as_str(), b.icon), ("Brouillard magique", "1\u{202f}200", super::ReceiptIcon::Shop));
+        assert_eq!(
+            (b.description.as_str(), b.amount.as_str(), b.icon),
+            (
+                "Brouillard magique",
+                "1\u{202f}200",
+                super::ReceiptIcon::Shop
+            )
+        );
     }
 
     #[test]
     fn pages_ten_receipts_and_fetches_two_pages_ahead() {
         let list = vec![super::Payment::default(); 30];
         assert_eq!(super::num_pages(30), 3);
-        assert_eq!(super::history_path(None, 30), "/users/@me/billing/history?limit=30");
-        assert_eq!(super::history_path(Some("c"), 10), "/users/@me/billing/history?before=c&limit=10");
+        assert_eq!(
+            super::history_path(None, 30),
+            "/users/@me/billing/history?limit=30"
+        );
+        assert_eq!(
+            super::history_path(Some("c"), 10),
+            "/users/@me/billing/history?before=c&limit=10"
+        );
         assert_eq!(super::num_pages(0), 1);
         assert_eq!(super::page(&list, 2).len(), 10);
         assert!(super::page(&list, 5).is_empty());
@@ -138,12 +169,16 @@ mod tests {
 
     #[test]
     fn parses_sources_and_payments() {
-        let s = super::parse_sources(&json!([{"type": 2, "email": "a@b.c", "default": true}, {"type": 1, "brand": "visa", "last_4": "4242"}]));
+        let s = super::parse_sources(
+            &json!([{"type": 2, "email": "a@b.c", "default": true}, {"type": 1, "brand": "visa", "last_4": "4242"}]),
+        );
         assert_eq!(s[0].brand, "PayPal");
         assert!(s[0].default);
         assert_eq!(s[1].sub, "•••• 4242");
         assert_eq!(s[1].brand, "Visa");
-        let p = super::parse_payments(&json!([{"created_at": "2026-10-18T10:00:00+00:00", "amount": 4100, "amount_refunded": 0, "currency": "discord_orb", "description": "x"}]));
+        let p = super::parse_payments(
+            &json!([{"created_at": "2026-10-18T10:00:00+00:00", "amount": 4100, "amount_refunded": 0, "currency": "discord_orb", "description": "x"}]),
+        );
         assert_eq!(p[0].date, "10/18/2026");
         assert_eq!(p[0].amount, "4\u{202f}100");
         assert!(p[0].orbs);

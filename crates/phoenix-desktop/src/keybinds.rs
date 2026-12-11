@@ -35,7 +35,13 @@ pub fn stroke_string(k: &Keystroke) -> String {
 
 pub fn add(list: &mut Vec<Keybind>) -> u64 {
     let id = list.iter().map(|k| k.id + 1).max().unwrap_or(0);
-    list.push(Keybind { id, action: Action::Unassigned, shortcut: String::new(), enabled: true, channel: None });
+    list.push(Keybind {
+        id,
+        action: Action::Unassigned,
+        shortcut: String::new(),
+        enabled: true,
+        channel: None,
+    });
     id
 }
 
@@ -88,7 +94,10 @@ fn windows_bound() -> &'static Mutex<Vec<(String, String)>> {
 
 fn portal_bound(id: u64) -> bool {
     #[cfg(windows)]
-    if windows_bound().lock().is_ok_and(|keys| keys.iter().any(|(key, _)| key == &portal_id(id))) {
+    if windows_bound()
+        .lock()
+        .is_ok_and(|keys| keys.iter().any(|(key, _)| key == &portal_id(id)))
+    {
         return true;
     }
     matches!(portal_trigger(id), Some(Some(_)))
@@ -102,7 +111,9 @@ fn global_tx() -> &'static Mutex<Option<GlobalTx>> {
 }
 
 pub fn global_event(id: &str, down: bool) {
-    let Some(n) = id.strip_prefix("kb-").and_then(|n| n.parse::<u64>().ok()) else { return };
+    let Some(n) = id.strip_prefix("kb-").and_then(|n| n.parse::<u64>().ok()) else {
+        return;
+    };
     if let Ok(tx) = global_tx().lock()
         && let Some(tx) = tx.as_ref()
     {
@@ -111,7 +122,9 @@ pub fn global_event(id: &str, down: bool) {
 }
 
 pub fn listen<H: KeybindHost>(cx: &mut Context<H>) {
-    let Ok(mut slot) = global_tx().lock() else { return };
+    let Ok(mut slot) = global_tx().lock() else {
+        return;
+    };
     if slot.is_some() {
         return;
     }
@@ -121,7 +134,10 @@ pub fn listen<H: KeybindHost>(cx: &mut Context<H>) {
     cx.spawn(async move |this, cx| {
         use futures::StreamExt;
         while let Some((id, down)) = rx.next().await {
-            if this.update(cx, |app: &mut H, cx| on_global(app, id, down, cx)).is_err() {
+            if this
+                .update(cx, |app: &mut H, cx| on_global(app, id, down, cx))
+                .is_err()
+            {
                 break;
             }
         }
@@ -133,7 +149,13 @@ pub fn global_list(list: &[Keybind]) -> Vec<(String, String, String)> {
     let mut out: Vec<(String, String, String)> = list
         .iter()
         .filter(|b| b.enabled && b.action != Action::Unassigned && !b.shortcut.is_empty())
-        .map(|b| (portal_id(b.id), b.action.label().to_string(), b.shortcut.clone()))
+        .map(|b| {
+            (
+                portal_id(b.id),
+                b.action.label().to_string(),
+                b.shortcut.clone(),
+            )
+        })
         .collect();
     out.sort();
     out
@@ -150,8 +172,15 @@ pub fn sync_global<H: KeybindHost>(app: &H) {
 }
 
 pub fn windows_keys(list: &[Keybind], available: impl Fn(Action) -> bool) -> Vec<(String, String)> {
-    let mut keys: Vec<(String, String)> = global_list(list).into_iter().map(|(id, _, shortcut)| (id, shortcut)).collect();
-    keys.retain(|(id, _)| list.iter().find(|b| portal_id(b.id) == *id).is_some_and(|b| available(b.action)));
+    let mut keys: Vec<(String, String)> = global_list(list)
+        .into_iter()
+        .map(|(id, _, shortcut)| (id, shortcut))
+        .collect();
+    keys.retain(|(id, _)| {
+        list.iter()
+            .find(|b| portal_id(b.id) == *id)
+            .is_some_and(|b| available(b.action))
+    });
     keys
 }
 
@@ -169,16 +198,17 @@ fn sync_windows<H: KeybindHost>(app: &H) {
     WORKER.with(|slot| {
         let mut worker = slot.borrow_mut();
         if worker.is_none() {
-            *worker = phoenix_voice::win_hotkey::Worker::start(
-                global_event,
-                |keys| {
-                    if let Ok(mut bound) = windows_bound().lock() {
-                        *bound = keys;
-                    }
-                },
-            ).ok();
+            *worker = phoenix_voice::win_hotkey::Worker::start(global_event, |keys| {
+                if let Ok(mut bound) = windows_bound().lock() {
+                    *bound = keys;
+                }
+            })
+            .ok();
         }
-        if worker.as_ref().is_some_and(|worker| worker.replace(keys.clone())) {
+        if worker
+            .as_ref()
+            .is_some_and(|worker| worker.replace(keys.clone()))
+        {
             LAST.with(|last| *last.borrow_mut() = keys);
         }
     });
@@ -193,7 +223,10 @@ fn sync_portal<H: KeybindHost>(app: &H) {
         return;
     }
     let list = global_list(app.keybinds());
-    let keys: Vec<(String, String)> = list.iter().map(|(i, _, k)| (i.clone(), k.clone())).collect();
+    let keys: Vec<(String, String)> = list
+        .iter()
+        .map(|(i, _, k)| (i.clone(), k.clone()))
+        .collect();
     let changed = LAST.with(|l| {
         let mut l = l.borrow_mut();
         if l.as_ref() == Some(&keys) {
@@ -211,7 +244,14 @@ fn on_global<H: KeybindHost>(app: &mut H, id: u64, down: bool, cx: &mut Context<
     if app.keybinds_suspended() {
         return;
     }
-    let Some(b) = app.keybinds().iter().find(|b| b.id == id && b.enabled).cloned() else { return };
+    let Some(b) = app
+        .keybinds()
+        .iter()
+        .find(|b| b.id == id && b.enabled)
+        .cloned()
+    else {
+        return;
+    };
     if b.action.hold() {
         app.keybind_hold(b.action, down);
     } else if !down {
@@ -233,7 +273,12 @@ pub fn on_key_down<H: KeybindHost>(app: &mut H, ev: &KeyDownEvent, cx: &mut Cont
         return false;
     }
     let stroke = stroke_string(&ev.keystroke);
-    let hits: Vec<Keybind> = app.keybinds().iter().filter(|b| b.fires_on(&stroke) && app.keybind_available(b.action) && !portal_bound(b.id)).cloned().collect();
+    let hits: Vec<Keybind> = app
+        .keybinds()
+        .iter()
+        .filter(|b| b.fires_on(&stroke) && app.keybind_available(b.action) && !portal_bound(b.id))
+        .cloned()
+        .collect();
     for b in hits {
         if b.action.hold() {
             app.keybind_hold(b.action, true);
@@ -246,7 +291,9 @@ pub fn on_key_down<H: KeybindHost>(app: &mut H, ev: &KeyDownEvent, cx: &mut Cont
 pub fn on_key_up<H: KeybindHost>(app: &mut H, ev: &KeyUpEvent, cx: &mut Context<H>) {
     let released: Vec<Keybind> = HELD.with(|h| {
         let mut h = h.borrow_mut();
-        let (out, keep): (Vec<Keybind>, Vec<Keybind>) = h.drain(..).partition(|b| phoenix_voice_session::ptt::base_key(&b.shortcut) == ev.keystroke.key);
+        let (out, keep): (Vec<Keybind>, Vec<Keybind>) = h
+            .drain(..)
+            .partition(|b| phoenix_voice_session::ptt::base_key(&b.shortcut) == ev.keystroke.key);
         *h = keep;
         out
     });
@@ -270,7 +317,13 @@ mod tests {
         assert_eq!(add(&mut list), 1);
         assert_eq!(list[1].action, Action::Unassigned);
         assert!(list[1].enabled && list[1].shortcut.is_empty());
-        list[0] = Keybind { id: 0, action: Action::SwitchToVoiceChannel, shortcut: "ctrl-shift-v".into(), enabled: false, channel: Some(42) };
+        list[0] = Keybind {
+            id: 0,
+            action: Action::SwitchToVoiceChannel,
+            shortcut: "ctrl-shift-v".into(),
+            enabled: false,
+            channel: Some(42),
+        };
         for k in &list {
             assert_eq!(Keybind::from_json(&k.to_json()).as_ref(), Some(k));
         }
@@ -282,8 +335,20 @@ mod tests {
 
     #[test]
     fn global_list_keeps_live_bindings_and_routes_portal_ids() {
-        let k = |id, action, shortcut: &str, enabled| Keybind { id, action, shortcut: shortcut.into(), enabled, channel: None };
-        let list = vec![k(3, Action::ToggleMute, "ctrl-m", true), k(1, Action::Unassigned, "f9", true), k(2, Action::ToggleDeafen, "", true), k(4, Action::PushToMute, "f10", false), k(0, Action::PushToTalk, "f8", true)];
+        let k = |id, action, shortcut: &str, enabled| Keybind {
+            id,
+            action,
+            shortcut: shortcut.into(),
+            enabled,
+            channel: None,
+        };
+        let list = vec![
+            k(3, Action::ToggleMute, "ctrl-m", true),
+            k(1, Action::Unassigned, "f9", true),
+            k(2, Action::ToggleDeafen, "", true),
+            k(4, Action::PushToMute, "f10", false),
+            k(0, Action::PushToTalk, "f8", true),
+        ];
         let ids: Vec<String> = global_list(&list).into_iter().map(|(i, _, _)| i).collect();
         assert_eq!(ids, ["kb-0", "kb-3"]);
         set_portal(Some(vec![("kb-3".into(), "Ctrl+M".into())]));
@@ -296,7 +361,13 @@ mod tests {
 
     #[test]
     fn windows_binds_every_live_global_keybind_it_can_use() {
-        let k = |id, action, shortcut: &str, enabled| Keybind { id, action, shortcut: shortcut.into(), enabled, channel: None };
+        let k = |id, action, shortcut: &str, enabled| Keybind {
+            id,
+            action,
+            shortcut: shortcut.into(),
+            enabled,
+            channel: None,
+        };
         let list = vec![
             k(0, Action::PushToTalk, "f8", true),
             k(1, Action::ToggleMute, "ctrl-shift-m", true),
@@ -306,7 +377,14 @@ mod tests {
             k(5, Action::Unassigned, "f11", true),
         ];
         let keys = windows_keys(&list, |a| a != Action::SaveClip);
-        assert_eq!(keys, [("kb-0".into(), "f8".into()), ("kb-1".into(), "ctrl-shift-m".into()), ("kb-2".into(), "ctrl-shift-d".into())]);
+        assert_eq!(
+            keys,
+            [
+                ("kb-0".into(), "f8".into()),
+                ("kb-1".into(), "ctrl-shift-m".into()),
+                ("kb-2".into(), "ctrl-shift-d".into())
+            ]
+        );
     }
 
     #[test]

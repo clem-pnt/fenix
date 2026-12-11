@@ -13,14 +13,23 @@ pub struct SavedAccount {
 
 impl SavedAccount {
     pub fn display_name(&self) -> &str {
-        self.global_name.as_deref().filter(|n| !n.is_empty()).unwrap_or(&self.username)
+        self.global_name
+            .as_deref()
+            .filter(|n| !n.is_empty())
+            .unwrap_or(&self.username)
     }
 
     pub fn avatar_ref(&self) -> crate::ImageRef {
         match &self.avatar {
             Some(h) => {
                 let ext = if h.starts_with("a_") { "gif" } else { "png" };
-                crate::ImageRef::Url(format!("https://cdn.discordapp.com/avatars/{}/{h}.{ext}?size=80", self.id).into())
+                crate::ImageRef::Url(
+                    format!(
+                        "https://cdn.discordapp.com/avatars/{}/{h}.{ext}?size=80",
+                        self.id
+                    )
+                    .into(),
+                )
             }
             None => crate::ImageRef::Default(((self.id >> 22) % 6) as u8),
         }
@@ -35,7 +44,10 @@ pub fn parse(v: &Value) -> Vec<SavedAccount> {
                     Some(SavedAccount {
                         id: e.get("id")?.as_str()?.parse().ok()?,
                         username: e.get("username")?.as_str()?.to_owned(),
-                        global_name: e.get("global_name").and_then(Value::as_str).map(str::to_owned),
+                        global_name: e
+                            .get("global_name")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned),
                         avatar: e.get("avatar").and_then(Value::as_str).map(str::to_owned),
                     })
                 })
@@ -59,14 +71,20 @@ pub fn load() -> Vec<SavedAccount> {
     if phoenix_base::paths::is_sandboxed() {
         return Vec::new();
     }
-    phoenix_base::paths::config_file(FILE).and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice::<Value>(&b).ok()).map(|v| parse(&v)).unwrap_or_default()
+    phoenix_base::paths::config_file(FILE)
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        .map(|v| parse(&v))
+        .unwrap_or_default()
 }
 
 pub fn save(list: &[SavedAccount]) {
     if phoenix_base::paths::is_sandboxed() {
         return;
     }
-    let Some(p) = phoenix_base::paths::config_file(FILE) else { return };
+    let Some(p) = phoenix_base::paths::config_file(FILE) else {
+        return;
+    };
     if let Some(dir) = p.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -96,7 +114,12 @@ mod tests {
     use super::*;
 
     fn acct(id: u64) -> SavedAccount {
-        SavedAccount { id, username: format!("u{id}"), global_name: None, avatar: None }
+        SavedAccount {
+            id,
+            username: format!("u{id}"),
+            global_name: None,
+            avatar: None,
+        }
     }
 
     #[test]

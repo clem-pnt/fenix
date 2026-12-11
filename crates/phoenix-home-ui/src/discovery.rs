@@ -1,7 +1,9 @@
 use gpui::SharedString;
 use serde_json::Value;
 
-pub use phoenix_backend::rest::discovery::{FEATURED_LIMIT, featured_path, encode, lurk_path, directory_path_allowed};
+pub use phoenix_backend::rest::discovery::{
+    FEATURED_LIMIT, directory_path_allowed, encode, featured_path, lurk_path,
+};
 
 pub const HEADER_H: f32 = 49.;
 pub const HERO_H: f32 = 348.;
@@ -39,7 +41,15 @@ pub enum Category {
     Hubs,
 }
 
-pub const CATEGORIES: [Category; 7] = [Category::Home, Category::Id(1), Category::Id(2), Category::Id(3), Category::Id(5), Category::Id(6), Category::Hubs];
+pub const CATEGORIES: [Category; 7] = [
+    Category::Home,
+    Category::Id(1),
+    Category::Id(2),
+    Category::Id(3),
+    Category::Id(5),
+    Category::Id(6),
+    Category::Hubs,
+];
 
 pub struct CategoryText {
     pub tab: &'static str,
@@ -50,20 +60,66 @@ pub struct CategoryText {
 
 pub fn category_text(c: Category) -> CategoryText {
     let (tab, title, desc, section) = match c {
-        Category::Home => ("discovery.cat.home", "discovery.hero_title", "discovery.hero_desc", Some("discovery.popular")),
-        Category::Id(1) => ("discovery.cat.gaming", "discovery.cat.gaming", "discovery.cat_desc.gaming", Some("discovery.cat_popular.gaming")),
-        Category::Id(2) => ("discovery.cat.music", "discovery.cat.music", "discovery.cat_desc.music", Some("discovery.cat_popular.music")),
-        Category::Id(3) => ("discovery.cat.entertainment", "discovery.cat.entertainment", "discovery.cat_desc.entertainment", Some("discovery.cat_popular.entertainment")),
-        Category::Id(5) => ("discovery.cat.science", "discovery.cat.science", "discovery.cat_desc.science", Some("discovery.cat_popular.science")),
-        Category::Id(6) => ("discovery.cat.education", "discovery.cat.education", "discovery.cat_desc.education", Some("discovery.cat_popular.education")),
-        _ => ("discovery.cat.hubs", "discovery.cat.hubs", "discovery.cat_desc.hubs", None),
+        Category::Home => (
+            "discovery.cat.home",
+            "discovery.hero_title",
+            "discovery.hero_desc",
+            Some("discovery.popular"),
+        ),
+        Category::Id(1) => (
+            "discovery.cat.gaming",
+            "discovery.cat.gaming",
+            "discovery.cat_desc.gaming",
+            Some("discovery.cat_popular.gaming"),
+        ),
+        Category::Id(2) => (
+            "discovery.cat.music",
+            "discovery.cat.music",
+            "discovery.cat_desc.music",
+            Some("discovery.cat_popular.music"),
+        ),
+        Category::Id(3) => (
+            "discovery.cat.entertainment",
+            "discovery.cat.entertainment",
+            "discovery.cat_desc.entertainment",
+            Some("discovery.cat_popular.entertainment"),
+        ),
+        Category::Id(5) => (
+            "discovery.cat.science",
+            "discovery.cat.science",
+            "discovery.cat_desc.science",
+            Some("discovery.cat_popular.science"),
+        ),
+        Category::Id(6) => (
+            "discovery.cat.education",
+            "discovery.cat.education",
+            "discovery.cat_desc.education",
+            Some("discovery.cat_popular.education"),
+        ),
+        _ => (
+            "discovery.cat.hubs",
+            "discovery.cat.hubs",
+            "discovery.cat_desc.hubs",
+            None,
+        ),
     };
-    CategoryText { tab, title, desc, section }
+    CategoryText {
+        tab,
+        title,
+        desc,
+        section,
+    }
 }
 
 pub const SEARCH_LIMIT: u32 = 12;
 
-pub fn search_path(query: &str, offset: u32, category: Option<i64>, language: Option<&str>, with_counts: bool) -> String {
+pub fn search_path(
+    query: &str,
+    offset: u32,
+    category: Option<i64>,
+    language: Option<&str>,
+    with_counts: bool,
+) -> String {
     let mut p = format!("/discoverable-guilds/search?query={}", encode(query));
     if let Some(c) = category.filter(|c| *c >= 0) {
         p.push_str(&format!("&category_id={c}"));
@@ -79,25 +135,40 @@ pub fn search_path(query: &str, offset: u32, category: Option<i64>, language: Op
 pub const EXCLUDED_LANGUAGES: &[&str] = &["en-GB"];
 
 pub fn search_languages() -> Vec<&'static phoenix_i18n::languages::Language> {
-    phoenix_i18n::languages::LANGUAGES.iter().filter(|l| !EXCLUDED_LANGUAGES.contains(&l.code)).collect()
+    phoenix_i18n::languages::LANGUAGES
+        .iter()
+        .filter(|l| !EXCLUDED_LANGUAGES.contains(&l.code))
+        .collect()
 }
 
 pub fn default_search_language(locale: &str) -> &'static str {
     let list = search_languages();
-    list.iter().find(|l| l.code == locale).or(list.first()).map_or("en-US", |l| l.code)
+    list.iter()
+        .find(|l| l.code == locale)
+        .or(list.first())
+        .map_or("en-US", |l| l.code)
 }
 
 pub fn language_name(code: &str) -> SharedString {
     if code == "en-US" {
         return phoenix_i18n::t!("discovery.lang_en_us");
     }
-    phoenix_i18n::languages::LANGUAGES.iter().find(|l| l.code == code).map_or_else(|| SharedString::from(code.to_owned()), |l| l.native.into())
+    phoenix_i18n::languages::LANGUAGES
+        .iter()
+        .find(|l| l.code == code)
+        .map_or_else(|| SharedString::from(code.to_owned()), |l| l.native.into())
 }
 
 pub const APP_SEARCH_PAGE_SIZE: u32 = 24;
 
 pub fn app_search_path(query: &str, page: u32, locale: &str) -> String {
-    format!("/application-directory-static/search?query={}&page={}&page_size={}&locale={}&source=0", encode(query), page, APP_SEARCH_PAGE_SIZE, encode(locale))
+    format!(
+        "/application-directory-static/search?query={}&page={}&page_size={}&locale={}&source=0",
+        encode(query),
+        page,
+        APP_SEARCH_PAGE_SIZE,
+        encode(locale)
+    )
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -110,18 +181,40 @@ pub struct SearchResults {
 pub fn parse_search(v: &Value) -> SearchResults {
     let counts = v["categories"]
         .as_array()
-        .map(|a| a.iter().filter_map(|c| Some((c["id"].as_str()?.parse().ok()?, c["count"].as_u64().unwrap_or(0)))).collect())
+        .map(|a| {
+            a.iter()
+                .filter_map(|c| {
+                    Some((
+                        c["id"].as_str()?.parse().ok()?,
+                        c["count"].as_u64().unwrap_or(0),
+                    ))
+                })
+                .collect()
+        })
         .unwrap_or_default();
-    SearchResults { guilds: parse_guilds(v), total: v["total_count"].as_u64().unwrap_or(0), counts }
+    SearchResults {
+        guilds: parse_guilds(v),
+        total: v["total_count"].as_u64().unwrap_or(0),
+        counts,
+    }
 }
 
 pub const SEARCH_SIDEBAR_ROWS: usize = 8;
 
-pub fn parse_category_names(v: &Value, locale: &str) -> std::collections::HashMap<i64, SharedString> {
-    let list = v.as_array().or_else(|| v.get("categories").and_then(Value::as_array)).cloned().unwrap_or_default();
+pub fn parse_category_names(
+    v: &Value,
+    locale: &str,
+) -> std::collections::HashMap<i64, SharedString> {
+    let list = v
+        .as_array()
+        .or_else(|| v.get("categories").and_then(Value::as_array))
+        .cloned()
+        .unwrap_or_default();
     list.iter()
         .filter_map(|c| {
-            let id = c["id"].as_i64().or_else(|| c["id"].as_str()?.parse().ok())?;
+            let id = c["id"]
+                .as_i64()
+                .or_else(|| c["id"].as_str()?.parse().ok())?;
             let n = &c["name"];
             let name = n
                 .as_str()
@@ -138,19 +231,29 @@ pub fn cdn(path: String) -> SharedString {
 }
 
 pub fn parse_guilds(v: &Value) -> Vec<DiscoverableGuild> {
-    let list = v.get("guilds").and_then(Value::as_array).or_else(|| v.as_array()).cloned().unwrap_or_default();
+    let list = v
+        .get("guilds")
+        .and_then(Value::as_array)
+        .or_else(|| v.as_array())
+        .cloned()
+        .unwrap_or_default();
     list.iter()
         .filter_map(|g| {
             let id = g["id"].as_str()?.parse().ok()?;
             let s = |k: &str| g[k].as_str().filter(|x| !x.is_empty()).map(str::to_owned);
-            let features: Vec<&str> = g["features"].as_array().map(|a| a.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
+            let features: Vec<&str> = g["features"]
+                .as_array()
+                .map(|a| a.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default();
             let ext = |h: &str| if h.starts_with("a_") { "gif" } else { "webp" };
             Some(DiscoverableGuild {
                 id,
                 name: s("name").unwrap_or_default().into(),
                 description: s("description").unwrap_or_default().into(),
                 icon: s("icon").map(|h| cdn(format!("icons/{id}/{h}.{}?size=128", ext(&h)))),
-                banner: s("discovery_splash").or_else(|| s("splash")).map(|h| cdn(format!("discovery-splashes/{id}/{h}.jpg?size=600"))),
+                banner: s("discovery_splash")
+                    .or_else(|| s("splash"))
+                    .map(|h| cdn(format!("discovery-splashes/{id}/{h}.jpg?size=600"))),
                 online: g["approximate_presence_count"].as_u64().unwrap_or(0),
                 members: g["approximate_member_count"].as_u64().unwrap_or(0),
                 verified: features.contains(&"VERIFIED"),
@@ -190,7 +293,10 @@ pub struct StaticCard {
 }
 
 pub fn acronym_size(acronym: &str) -> f32 {
-    ACRONYM_SIZES.get(acronym.chars().count()).copied().unwrap_or(ACRONYM_SIZES[ACRONYM_SIZES.len() - 1])
+    ACRONYM_SIZES
+        .get(acronym.chars().count())
+        .copied()
+        .unwrap_or(ACRONYM_SIZES[ACRONYM_SIZES.len() - 1])
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -231,7 +337,11 @@ pub fn tabs_container_width(bar_w: f32, state: SearchBar) -> f32 {
 }
 
 pub fn measured_sum(widths: &[f32]) -> f32 {
-    widths.iter().enumerate().map(|(n, w)| w + if n == 0 { 0. } else { TAB_MEASURE_GAP }).sum()
+    widths
+        .iter()
+        .enumerate()
+        .map(|(n, w)| w + if n == 0 { 0. } else { TAB_MEASURE_GAP })
+        .sum()
 }
 
 pub fn settle_search_bar(state: SearchBar, bar_w: f32, widths: &[f32], empty: bool) -> SearchBar {
@@ -253,7 +363,11 @@ pub fn last_visible(widths: &[f32], container: f32, overflow: f32) -> usize {
         if d.is_nan() || d > container {
             continue;
         }
-        let tail = if e + 1 == widths.len() { 0. } else { overflow + TAB_MEASURE_GAP };
+        let tail = if e + 1 == widths.len() {
+            0.
+        } else {
+            overflow + TAB_MEASURE_GAP
+        };
         if (used + d + tail).round() >= container.round() {
             break;
         }
@@ -263,7 +377,11 @@ pub fn last_visible(widths: &[f32], container: f32, overflow: f32) -> usize {
     last
 }
 
-pub const HERO_STOPS: [(f32, [f32; 4]); 3] = [(0., [47., 114., 193., 1.]), (0.3573, [37., 34., 154., 0.8]), (1., [25., 23., 92., 0.])];
+pub const HERO_STOPS: [(f32, [f32; 4]); 3] = [
+    (0., [47., 114., 193., 1.]),
+    (0.3573, [37., 34., 154., 0.8]),
+    (1., [25., 23., 92., 0.]),
+];
 pub const HERO_OPACITY: f32 = 0.7;
 
 pub fn hero_pixel(x: f32, y: f32) -> [u8; 3] {
@@ -276,14 +394,22 @@ pub fn hero_pixel(x: f32, y: f32) -> [u8; 3] {
             (a, b) = (w[0], w[1]);
         }
     }
-    let f = if b.0 > a.0 { (t - a.0) / (b.0 - a.0) } else { 0. };
+    let f = if b.0 > a.0 {
+        (t - a.0) / (b.0 - a.0)
+    } else {
+        0.
+    };
     let ch = |i: usize| a.1[i] + (b.1[i] - a.1[i]) * f;
     let alpha = ch(3) * HERO_OPACITY;
     let px = |i: usize| (ch(i) * alpha).round().clamp(0., 255.) as u8;
     [px(0), px(1), px(2)]
 }
 
-pub const HERO_LIGHT_STOPS: [(f32, [f32; 3]); 3] = [(0., [239., 248., 255.]), (0.3028, [215., 220., 255.]), (1., [253., 253., 255.])];
+pub const HERO_LIGHT_STOPS: [(f32, [f32; 3]); 3] = [
+    (0., [239., 248., 255.]),
+    (0.3028, [215., 220., 255.]),
+    (1., [253., 253., 255.]),
+];
 pub const HERO_LIGHT_OPACITY: f32 = 0.8;
 
 pub fn hero_pixel_light(x: f32, y: f32, under: [f32; 3]) -> [u8; 3] {
@@ -296,8 +422,17 @@ pub fn hero_pixel_light(x: f32, y: f32, under: [f32; 3]) -> [u8; 3] {
             (a, b) = (w[0], w[1]);
         }
     }
-    let f = if b.0 > a.0 { (t - a.0) / (b.0 - a.0) } else { 0. };
-    let px = |i: usize| ((a.1[i] + (b.1[i] - a.1[i]) * f) * HERO_LIGHT_OPACITY + under[i] * (1. - HERO_LIGHT_OPACITY)).round().clamp(0., 255.) as u8;
+    let f = if b.0 > a.0 {
+        (t - a.0) / (b.0 - a.0)
+    } else {
+        0.
+    };
+    let px = |i: usize| {
+        ((a.1[i] + (b.1[i] - a.1[i]) * f) * HERO_LIGHT_OPACITY
+            + under[i] * (1. - HERO_LIGHT_OPACITY))
+            .round()
+            .clamp(0., 255.) as u8
+    };
     [px(0), px(1), px(2)]
 }
 
@@ -343,7 +478,10 @@ fn parse_app(a: &Value) -> Option<DirectoryApp> {
         description: s(&a["description"]).unwrap_or_default().into(),
         icon: s(&a["icon"]).map(|h| cdn(format!("app-icons/{id}/{h}.png?size=64"))),
         banner,
-        category: a["categories"].get(0).and_then(|c| s(&c["name"])).map(Into::into),
+        category: a["categories"]
+            .get(0)
+            .and_then(|c| s(&c["name"]))
+            .map(Into::into),
         promoted: a["flags"].as_u64().unwrap_or(0) & PROMOTED_FLAG != 0,
     })
 }
@@ -353,10 +491,20 @@ pub fn parse_collections(v: &Value) -> Vec<Collection> {
     list.sort_by_key(|c| c["position"].as_i64().unwrap_or(i64::MAX));
     list.into_iter()
         .filter_map(|c| {
-            let mut items: Vec<&Value> = c["application_directory_collection_items"].as_array()?.iter().filter(|i| i["type"].as_u64() == Some(1)).collect();
+            let mut items: Vec<&Value> = c["application_directory_collection_items"]
+                .as_array()?
+                .iter()
+                .filter(|i| i["type"].as_u64() == Some(1))
+                .collect();
             items.sort_by_key(|i| i["position"].as_i64().unwrap_or(i64::MAX));
-            let apps: Vec<DirectoryApp> = items.into_iter().filter_map(|i| parse_app(&i["application"])).collect();
-            (!apps.is_empty()).then(|| Collection { title: s_of(&c["title"]), apps })
+            let apps: Vec<DirectoryApp> = items
+                .into_iter()
+                .filter_map(|i| parse_app(&i["application"]))
+                .collect();
+            (!apps.is_empty()).then(|| Collection {
+                title: s_of(&c["title"]),
+                apps,
+            })
         })
         .collect()
 }
@@ -372,8 +520,19 @@ pub struct AppSearchResults {
 }
 
 pub fn parse_app_search(v: &Value) -> AppSearchResults {
-    let apps = v["results"].as_array().map(|a| a.iter().filter(|r| r["type"].as_u64().unwrap_or(1) == 1).filter_map(|r| parse_app(&r["data"])).collect()).unwrap_or_default();
-    AppSearchResults { apps, num_pages: v["num_pages"].as_u64().unwrap_or(0) as u32 }
+    let apps = v["results"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter(|r| r["type"].as_u64().unwrap_or(1) == 1)
+                .filter_map(|r| parse_app(&r["data"]))
+                .collect()
+        })
+        .unwrap_or_default();
+    AppSearchResults {
+        apps,
+        num_pages: v["num_pages"].as_u64().unwrap_or(0) as u32,
+    }
 }
 
 pub fn app_columns(window_w: f32) -> usize {
@@ -399,10 +558,19 @@ mod tests {
         ]});
         let g = parse_guilds(&v);
         assert_eq!(g.len(), 2);
-        assert_eq!(g[0].icon.as_deref(), Some("https://cdn.discordapp.com/icons/11/ab.webp?size=128"));
-        assert_eq!(g[0].banner.as_deref(), Some("https://cdn.discordapp.com/discovery-splashes/11/sp.jpg?size=600"));
+        assert_eq!(
+            g[0].icon.as_deref(),
+            Some("https://cdn.discordapp.com/icons/11/ab.webp?size=128")
+        );
+        assert_eq!(
+            g[0].banner.as_deref(),
+            Some("https://cdn.discordapp.com/discovery-splashes/11/sp.jpg?size=600")
+        );
         assert!(g[0].verified && !g[0].partnered);
-        assert_eq!(g[1].banner.as_deref(), Some("https://cdn.discordapp.com/discovery-splashes/12/s2.jpg?size=600"));
+        assert_eq!(
+            g[1].banner.as_deref(),
+            Some("https://cdn.discordapp.com/discovery-splashes/12/s2.jpg?size=600")
+        );
         assert!(g[1].partnered && g[1].icon.is_none());
         assert_eq!(group_digits(941116), "941\u{202f}116");
         assert_eq!(group_digits(18149845), "18\u{202f}149\u{202f}845");
@@ -423,48 +591,108 @@ mod tests {
             {"title": "Empty", "position": 3, "application_directory_collection_items": []}
         ]);
         let c = parse_collections(&v);
-        assert_eq!(c.iter().map(|x| x.title.as_ref()).collect::<Vec<_>>(), ["Promoted Games", "Puzzle Games"]);
-        assert_eq!(c[0].apps.iter().map(|a| a.name.as_ref()).collect::<Vec<_>>(), ["EXOPLANET", "Werwulf"]);
+        assert_eq!(
+            c.iter().map(|x| x.title.as_ref()).collect::<Vec<_>>(),
+            ["Promoted Games", "Puzzle Games"]
+        );
+        assert_eq!(
+            c[0].apps
+                .iter()
+                .map(|a| a.name.as_ref())
+                .collect::<Vec<_>>(),
+            ["EXOPLANET", "Werwulf"]
+        );
         assert!(c[0].apps[1].promoted && c[0].apps[1].category.is_none());
-        assert_eq!(c[0].apps[1].banner.as_deref(), Some("https://cdn.discordapp.com/banners/9/bn.png?size=600"));
+        assert_eq!(
+            c[0].apps[1].banner.as_deref(),
+            Some("https://cdn.discordapp.com/banners/9/bn.png?size=600")
+        );
         let w = &c[1].apps[0];
         assert!(!w.promoted);
         assert_eq!(w.category.as_deref(), Some("Jeux"));
-        assert_eq!(w.banner.as_deref(), Some("https://cdn.discordapp.com/app-icons/7/cv.png?size=600"));
-        assert_eq!(w.icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/7/ic.png?size=64"));
-        assert_eq!((app_columns(1536.), app_columns(1000.), app_columns(700.)), (4, 2, 1));
+        assert_eq!(
+            w.banner.as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/7/cv.png?size=600")
+        );
+        assert_eq!(
+            w.icon.as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/7/ic.png?size=64")
+        );
+        assert_eq!(
+            (app_columns(1536.), app_columns(1000.), app_columns(700.)),
+            (4, 2, 1)
+        );
     }
 
     #[test]
     fn requests_match_the_client() {
-        assert_eq!(featured_path(None, 0), "/discoverable-guilds?offset=0&limit=30");
-        assert_eq!(featured_path(Some(1), 0), "/discoverable-guilds?categories=1");
-        assert_eq!(search_path("minecraft", 0, None, None, true), "/discoverable-guilds/search?query=minecraft&offset=0&limit=12&with_counts=true");
-        assert_eq!(search_path("a b", 12, Some(1), Some("fr"), false), "/discoverable-guilds/search?query=a%20b&category_id=1&offset=12&limit=12&language_code=fr&with_counts=false");
-        assert_eq!(search_path("x", 0, Some(-1), None, true), "/discoverable-guilds/search?query=x&offset=0&limit=12&with_counts=true");
+        assert_eq!(
+            featured_path(None, 0),
+            "/discoverable-guilds?offset=0&limit=30"
+        );
+        assert_eq!(
+            featured_path(Some(1), 0),
+            "/discoverable-guilds?categories=1"
+        );
+        assert_eq!(
+            search_path("minecraft", 0, None, None, true),
+            "/discoverable-guilds/search?query=minecraft&offset=0&limit=12&with_counts=true"
+        );
+        assert_eq!(
+            search_path("a b", 12, Some(1), Some("fr"), false),
+            "/discoverable-guilds/search?query=a%20b&category_id=1&offset=12&limit=12&language_code=fr&with_counts=false"
+        );
+        assert_eq!(
+            search_path("x", 0, Some(-1), None, true),
+            "/discoverable-guilds/search?query=x&offset=0&limit=12&with_counts=true"
+        );
         assert_eq!(default_search_language("fr"), "fr");
         assert_eq!(default_search_language("en-GB"), "da");
         assert!(!search_languages().iter().any(|l| l.code == "en-GB"));
-        assert_eq!(lurk_path(42, "abc"), "/guilds/42/members/@me?lurker=true&session_id=abc");
+        assert_eq!(
+            lurk_path(42, "abc"),
+            "/guilds/42/members/@me?lurker=true&session_id=abc"
+        );
         assert_eq!(lurk_path(42, ""), "/guilds/42/members/@me?lurker=true");
-        assert!(directory_path_allowed("/discoverable-guilds/search?query=x"));
-        assert!(directory_path_allowed("/application-directory-static/search?query=x&page=1&page_size=24&locale=fr"));
-        assert!(directory_path_allowed("/application-directory-static/applications/123/similar?locale=fr"));
+        assert!(directory_path_allowed(
+            "/discoverable-guilds/search?query=x"
+        ));
+        assert!(directory_path_allowed(
+            "/application-directory-static/search?query=x&page=1&page_size=24&locale=fr"
+        ));
+        assert!(directory_path_allowed(
+            "/application-directory-static/applications/123/similar?locale=fr"
+        ));
         assert!(directory_path_allowed("/quests/@me/claimed"));
-        assert!(!directory_path_allowed("/application-directory-static/applications/abc"));
+        assert!(!directory_path_allowed(
+            "/application-directory-static/applications/abc"
+        ));
         assert!(!directory_path_allowed("/users/@me/settings-proto/1"));
         assert!(!directory_path_allowed("/guilds/1/members/@me"));
-        assert!(directory_path_allowed("/users/7/sessions/abc123/activities/0/metadata"));
-        assert!(!directory_path_allowed("/users/@me/sessions/abc/activities/0/metadata"));
-        assert_eq!(app_search_path("word game", 2, "fr"), "/application-directory-static/search?query=word%20game&page=2&page_size=24&locale=fr&source=0");
+        assert!(directory_path_allowed(
+            "/users/7/sessions/abc123/activities/0/metadata"
+        ));
+        assert!(!directory_path_allowed(
+            "/users/@me/sessions/abc/activities/0/metadata"
+        ));
+        assert_eq!(
+            app_search_path("word game", 2, "fr"),
+            "/application-directory-static/search?query=word%20game&page=2&page_size=24&locale=fr&source=0"
+        );
         assert_eq!(CATEGORIES.len(), 7);
-        assert_eq!(category_text(Category::Id(1)).section, Some("discovery.cat_popular.gaming"));
+        assert_eq!(
+            category_text(Category::Id(1)).section,
+            Some("discovery.cat_popular.gaming")
+        );
         assert!(category_text(Category::Hubs).section.is_none());
     }
 
     #[test]
     fn category_names_accept_plain_and_localized_forms() {
-        let a = parse_category_names(&json!([{"id": 1, "name": "Gaming"}, {"id": "14", "name": {"default": "General Chatting", "localizations": {"fr": "Discussion générale"}}}]), "fr");
+        let a = parse_category_names(
+            &json!([{"id": 1, "name": "Gaming"}, {"id": "14", "name": {"default": "General Chatting", "localizations": {"fr": "Discussion générale"}}}]),
+            "fr",
+        );
         assert_eq!(a.get(&1).map(|x| x.as_ref()), Some("Gaming"));
         assert_eq!(a.get(&14).map(|x| x.as_ref()), Some("Discussion générale"));
     }
@@ -477,9 +705,15 @@ mod tests {
             {"type": 1, "data": {"id": "9", "name": "Werwulf", "flags": 537002498, "categories": [], "bot": {"id": "9", "banner": "bn"}}}
         ], "num_pages": 3, "counts_by_category": [{"id": 6, "count": 2}]});
         let r = parse_app_search(&v);
-        assert_eq!(r.apps.iter().map(|a| a.name.as_ref()).collect::<Vec<_>>(), ["Wordle", "Werwulf"]);
+        assert_eq!(
+            r.apps.iter().map(|a| a.name.as_ref()).collect::<Vec<_>>(),
+            ["Wordle", "Werwulf"]
+        );
         assert_eq!(r.num_pages, 3);
-        assert_eq!(r.apps[1].banner.as_deref(), Some("https://cdn.discordapp.com/banners/9/bn.png?size=600"));
+        assert_eq!(
+            r.apps[1].banner.as_deref(),
+            Some("https://cdn.discordapp.com/banners/9/bn.png?size=600")
+        );
         let empty = parse_app_search(&Value::Null);
         assert!(empty.apps.is_empty() && empty.num_pages == 0);
     }

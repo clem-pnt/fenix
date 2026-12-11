@@ -41,7 +41,12 @@ pub enum AppTheme {
 }
 
 impl AppTheme {
-    pub const ALL: [AppTheme; 4] = [AppTheme::Light, AppTheme::Ash, AppTheme::Dark, AppTheme::Onyx];
+    pub const ALL: [AppTheme; 4] = [
+        AppTheme::Light,
+        AppTheme::Ash,
+        AppTheme::Dark,
+        AppTheme::Onyx,
+    ];
     pub fn label(self) -> gpui::SharedString {
         match self {
             Self::Dark => phoenix_i18n::t!("settings.theme.dark"),
@@ -153,14 +158,22 @@ pub fn user_color(v: u32) -> u32 {
 }
 
 pub fn user_color_saturation() -> f32 {
-    if USER_COLORS.load(Ordering::Relaxed) { SATURATION.load(Ordering::Relaxed).min(100) as f32 / 100. } else { 1. }
+    if USER_COLORS.load(Ordering::Relaxed) {
+        SATURATION.load(Ordering::Relaxed).min(100) as f32 / 100.
+    } else {
+        1.
+    }
 }
 
 pub fn base_low_rgb() -> u32 {
     if let Some(v) = profile_theme::lookup(idx::BACKGROUND_BASE_LOW) {
         return v >> 8;
     }
-    let tables = if high_contrast() { &generated::THEMES_HC } else { &generated::THEMES };
+    let tables = if high_contrast() {
+        &generated::THEMES_HC
+    } else {
+        &generated::THEMES
+    };
     tables[THEME.load(Ordering::Relaxed) as usize][idx::BACKGROUND_BASE_LOW] >> 8
 }
 
@@ -215,16 +228,40 @@ pub fn density() -> Density {
 
 pub mod space {
     use super::density;
-    pub fn xxs() -> f32 { super::hot::size("space.xxs", density().scale()[0]) }
-    pub fn xs() -> f32 { super::hot::size("space.xs", density().scale()[1]) }
-    pub fn sm() -> f32 { super::hot::size("space.sm", density().scale()[2]) }
-    pub fn md() -> f32 { super::hot::size("space.md", density().scale()[3]) }
-    pub fn lg() -> f32 { super::hot::size("space.lg", density().scale()[4]) }
-    pub fn xl() -> f32 { super::hot::size("space.xl", density().scale()[5]) }
-    pub fn xxl() -> f32 { super::hot::size("space.xxl", density().scale()[6]) }
-    pub fn channels_name_lh() -> f32 { [20., 24., 28.][density() as usize] }
-    pub fn spine_left() -> f32 { [20., 24., 28.][density() as usize] }
-    pub fn category_before() -> f32 { if density() == super::Density::Compact { 8. } else { 16. } }
+    pub fn xxs() -> f32 {
+        super::hot::size("space.xxs", density().scale()[0])
+    }
+    pub fn xs() -> f32 {
+        super::hot::size("space.xs", density().scale()[1])
+    }
+    pub fn sm() -> f32 {
+        super::hot::size("space.sm", density().scale()[2])
+    }
+    pub fn md() -> f32 {
+        super::hot::size("space.md", density().scale()[3])
+    }
+    pub fn lg() -> f32 {
+        super::hot::size("space.lg", density().scale()[4])
+    }
+    pub fn xl() -> f32 {
+        super::hot::size("space.xl", density().scale()[5])
+    }
+    pub fn xxl() -> f32 {
+        super::hot::size("space.xxl", density().scale()[6])
+    }
+    pub fn channels_name_lh() -> f32 {
+        [20., 24., 28.][density() as usize]
+    }
+    pub fn spine_left() -> f32 {
+        [20., 24., 28.][density() as usize]
+    }
+    pub fn category_before() -> f32 {
+        if density() == super::Density::Compact {
+            8.
+        } else {
+            16.
+        }
+    }
 }
 pub static STYLE_GEN: AtomicU32 = AtomicU32::new(0);
 
@@ -257,7 +294,11 @@ pub fn resolve(hex: u32) -> u32 {
         if let Some(v) = client_theme::lookup(i) {
             return saturate(v);
         }
-        let tables = if high_contrast() { &generated::THEMES_HC } else { &generated::THEMES };
+        let tables = if high_contrast() {
+            &generated::THEMES_HC
+        } else {
+            &generated::THEMES
+        };
         saturate(tables[THEME.load(Ordering::Relaxed) as usize][i])
     } else {
         hex
@@ -352,11 +393,14 @@ pub mod m {
     pub const GUILD_ICON: f32 = g::GUILDBAR_AVATAR_SIZE;
     pub const SIDEBAR_W: f32 = g::CUSTOM_GUILD_SIDEBAR_WIDTH;
     pub fn member_list_w() -> f32 {
-        super::hot::size("member-list-w", match super::density() {
-            super::Density::Compact => 256.,
-            super::Density::Default => g::CUSTOM_MEMBER_LIST_WIDTH,
-            super::Density::Cozy => 268.,
-        })
+        super::hot::size(
+            "member-list-w",
+            match super::density() {
+                super::Density::Compact => 256.,
+                super::Density::Default => g::CUSTOM_MEMBER_LIST_WIDTH,
+                super::Density::Cozy => 268.,
+            },
+        )
     }
     pub const HEADER_H: f32 = g::CUSTOM_CHANNEL_HEADER_HEIGHT;
     pub const TITLE_BAR_H: f32 = g::CUSTOM_APP_TOP_BAR_HEIGHT;
@@ -381,15 +425,30 @@ mod tests {
         assert_eq!(m::rail_w(Density::Default), 72.);
         assert_eq!(m::rail_w(Density::Cozy), 80.);
         assert_eq!(m::SERVER_BAR_W, m::rail_w(Density::Cozy));
-        assert_eq!(m::SERVER_BAR_W + m::SIDEBAR_W - m::rail_w(Density::Default), m::SIDEBAR_W + 8.);
+        assert_eq!(
+            m::SERVER_BAR_W + m::SIDEBAR_W - m::rail_w(Density::Default),
+            m::SIDEBAR_W + 8.
+        );
     }
 
     #[test]
     fn responsive_density_follows_the_window_size() {
-        assert_eq!(effective_density(Density::Default, false, 940., 500.), Density::Default);
-        assert_eq!(effective_density(Density::Default, true, 1024., 820.), Density::Cozy);
-        assert_eq!(effective_density(Density::Default, true, 1023., 900.), Density::Compact);
-        assert_eq!(effective_density(Density::Default, true, 1920., 819.), Density::Compact);
+        assert_eq!(
+            effective_density(Density::Default, false, 940., 500.),
+            Density::Default
+        );
+        assert_eq!(
+            effective_density(Density::Default, true, 1024., 820.),
+            Density::Cozy
+        );
+        assert_eq!(
+            effective_density(Density::Default, true, 1023., 900.),
+            Density::Compact
+        );
+        assert_eq!(
+            effective_density(Density::Default, true, 1920., 819.),
+            Density::Compact
+        );
     }
 
     #[test]
@@ -398,12 +457,18 @@ mod tests {
         assert_eq!(generated::ASH[idx::BACKGROUND_BASE_LOW], 0x36373EFF);
         assert_eq!(generated::DARK[idx::TEXT_DEFAULT], 0xEFEFF1FF);
         assert_eq!(generated::DARK[idx::MENTION_BACKGROUND], 0x5865F23D);
-        assert_eq!(generated::NAMES[idx::BACKGROUND_BRAND], "--background-brand");
+        assert_eq!(
+            generated::NAMES[idx::BACKGROUND_BRAND],
+            "--background-brand"
+        );
         assert_eq!(global::SPACE_8, 8.0);
         assert_eq!(global::RADIUS_MD, 12.0);
         assert_eq!(global::GUILDBAR_AVATAR_SIZE, 40.0);
         assert_eq!(shadow::SHADOW_HIGH[0][0].blur, 24.0);
-        assert_eq!(resolve_for(Palette::BG_TERTIARY, AppTheme::Dark), 0x121214FF);
+        assert_eq!(
+            resolve_for(Palette::BG_TERTIARY, AppTheme::Dark),
+            0x121214FF
+        );
         assert_eq!(resolve_for(Palette::BLURPLE, AppTheme::Light), 0x5865F2FF);
     }
 }

@@ -1,4 +1,7 @@
-use gpui::{AnyElement, App, Div, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div};
+use gpui::{
+    AnyElement, App, Div, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, Styled,
+    Window, div,
+};
 use phoenix_theme::z;
 
 use crate::icons::{ChatIcon, icon};
@@ -13,11 +16,15 @@ pub struct MenuItemTarget {
 
 pub fn sticker_id(url: &str) -> Option<u64> {
     let rest = &url[url.find("/stickers/")? + "/stickers/".len()..];
-    let end = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+    let end = rest
+        .find(|c: char| !c.is_ascii_digit())
+        .unwrap_or(rest.len());
     rest[..end].parse().ok()
 }
 
-pub const REPLYABLE: [u8; 21] = [0, 7, 19, 20, 23, 24, 25, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 45, 46, 69];
+pub const REPLYABLE: [u8; 21] = [
+    0, 7, 19, 20, 23, 24, 25, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 45, 46, 69,
+];
 pub const FORWARDABLE: [u8; 5] = [0, 19, 20, 23, 35];
 pub const UNDELETABLE: [u8; 11] = [1, 2, 3, 4, 5, 21, 35, 56, 57, 64, 68];
 pub const USER_MESSAGE: [u8; 9] = [0, 19, 20, 23, 26, 41, 45, 47, 68];
@@ -84,7 +91,11 @@ pub fn keyframes(stops: &[(f32, f32)], p: f32) -> f32 {
     for w in stops.windows(2) {
         let ((t0, v0), (t1, v1)) = (w[0], w[1]);
         if p <= t1 {
-            let k = if t1 > t0 { ease((p - t0) / (t1 - t0)) } else { 1. };
+            let k = if t1 > t0 {
+                ease((p - t0) / (t1 - t0))
+            } else {
+                1.
+            };
             return v0 + (v1 - v0) * k;
         }
     }
@@ -97,7 +108,12 @@ pub fn icon_pose(p: f32) -> (f32, f32, f32, f32) {
     const Y: [f32; 7] = [0., -1., -10., -3., -8., -7., -6.];
     const O: [f32; 7] = [0.6, 0.68, 1., 1., 1., 1., 1.];
     const R: [f32; 7] = [0., 0., -36., -28., -32., -30.5, -30.];
-    let at = |v: &[f32; 7]| keyframes(&T.iter().copied().zip(v.iter().copied()).collect::<Vec<_>>(), p);
+    let at = |v: &[f32; 7]| {
+        keyframes(
+            &T.iter().copied().zip(v.iter().copied()).collect::<Vec<_>>(),
+            p,
+        )
+    };
     (at(&X), at(&Y), at(&O), at(&R))
 }
 
@@ -111,7 +127,16 @@ pub fn drop_scale(ms: f32, reduced: bool) -> f32 {
     if reduced {
         return 1.;
     }
-    keyframes(&[(0., 0.99), (0.333334, 1.005), (0.541667, 0.995), (0.708334, 1.), (1., 1.)], ms / 800.)
+    keyframes(
+        &[
+            (0., 0.99),
+            (0.333334, 1.005),
+            (0.541667, 0.995),
+            (0.708334, 1.),
+            (1., 1.),
+        ],
+        ms / 800.,
+    )
 }
 
 pub fn upload_icons_at(ms: Option<f32>) -> AnyElement {
@@ -121,7 +146,12 @@ pub fn upload_icons_at(ms: Option<f32>) -> AnyElement {
     };
     let pad = (art::UPLOAD_CANVAS_W - 100.) / 2.;
     let place = |p: &std::path::PathBuf, x: f32, y: f32| {
-        gpui::img(p.clone()).absolute().left(z(x - pad)).top(z(y)).w(z(art::UPLOAD_CANVAS_W)).h(z(art::UPLOAD_CANVAS_H))
+        gpui::img(p.clone())
+            .absolute()
+            .left(z(x - pad))
+            .top(z(y))
+            .w(z(art::UPLOAD_CANVAS_W))
+            .h(z(art::UPLOAD_CANVAS_H))
     };
     let (x, y, o, r) = ms.map_or((-44., -6., 1., -30.), |ms| icon_pose(ms / 800.));
     let tilt = ((-r).round().max(0.) as usize).min(art::UPLOAD_MAX_TILT);
@@ -133,7 +163,14 @@ pub fn upload_icons_at(ms: Option<f32>) -> AnyElement {
         .h(z(60.))
         .child(place(&arts.one[tilt], x, -70. + y).opacity(o))
         .child(place(&arts.three[tilt], -x, -70. + y).opacity(o))
-        .child(gpui::img(arts.two.clone()).absolute().left(z(-g)).top(z(-80. + y - g)).w(z(100. + 2. * g)).h(z(130. + 2. * g)))
+        .child(
+            gpui::img(arts.two.clone())
+                .absolute()
+                .left(z(-g))
+                .top(z(-80. + y - g))
+                .w(z(100. + 2. * g))
+                .h(z(130. + 2. * g)),
+        )
         .into_any_element()
 }
 
@@ -202,7 +239,9 @@ impl RenderOnce for DropCard {
 
 pub fn reaction_token(r: &phoenix_model::Reaction) -> String {
     match r.emoji_id {
-        Some(id) if phoenix_media::emoji::parse_custom(&r.emoji).is_none() => format!("<:{}:{}>", r.emoji, id.0),
+        Some(id) if phoenix_media::emoji::parse_custom(&r.emoji).is_none() => {
+            format!("<:{}:{}>", r.emoji, id.0)
+        }
         _ => r.emoji.to_string(),
     }
 }
@@ -227,29 +266,79 @@ mod tests {
     fn message_menu_follows_the_client_message_type_sets() {
         use super::{TypeRules, type_rules, wire_type};
         let text = type_rules(0);
-        assert_eq!(text, TypeRules { reply: true, forward: true, thread: true, pin: true, delete: true, report: true, configure: false });
+        assert_eq!(
+            text,
+            TypeRules {
+                reply: true,
+                forward: true,
+                thread: true,
+                pin: true,
+                delete: true,
+                report: true,
+                configure: false
+            }
+        );
         let join = type_rules(7);
-        assert!(join.reply && join.configure && join.delete && !join.forward && !join.thread && !join.pin);
+        assert!(
+            join.reply
+                && join.configure
+                && join.delete
+                && !join.forward
+                && !join.thread
+                && !join.pin
+        );
         let pin = type_rules(6);
         assert!(!pin.reply && !pin.forward && !pin.pin && pin.delete);
         let added = type_rules(1);
         assert!(!added.reply && !added.delete);
         assert!(!type_rules(67).report);
-        let join_msg = phoenix_model::Message { kind: phoenix_model::MessageKind::Join, ..Default::default() };
+        let join_msg = phoenix_model::Message {
+            kind: phoenix_model::MessageKind::Join,
+            ..Default::default()
+        };
         assert_eq!(wire_type(&join_msg), 7);
-        let typed = phoenix_model::Message { kind: phoenix_model::MessageKind::OtherSystem, type_id: 24, ..Default::default() };
+        let typed = phoenix_model::Message {
+            kind: phoenix_model::MessageKind::OtherSystem,
+            type_id: 24,
+            ..Default::default()
+        };
         assert_eq!(wire_type(&typed), 24);
         assert!(type_rules(wire_type(&typed)).reply);
     }
 
     #[test]
     fn forum_post_reaction_keeps_custom_token() {
-        let r = |emoji: &str, id: Option<u64>| phoenix_model::Reaction { emoji: emoji.to_string().into(), count: 1, me: false, emoji_id: id.map(phoenix_model::Id), ..Default::default() };
-        assert_eq!(super::reaction_token(&r("<:icon_vote_fleche_up:673309754604388380>", Some(673309754604388380))), "<:icon_vote_fleche_up:673309754604388380>");
-        assert_eq!(super::reaction_token(&r("<a:Content:1548639781192208474>", Some(1548639781192208474))), "<a:Content:1548639781192208474>");
+        let r = |emoji: &str, id: Option<u64>| phoenix_model::Reaction {
+            emoji: emoji.to_string().into(),
+            count: 1,
+            me: false,
+            emoji_id: id.map(phoenix_model::Id),
+            ..Default::default()
+        };
+        assert_eq!(
+            super::reaction_token(&r(
+                "<:icon_vote_fleche_up:673309754604388380>",
+                Some(673309754604388380)
+            )),
+            "<:icon_vote_fleche_up:673309754604388380>"
+        );
+        assert_eq!(
+            super::reaction_token(&r(
+                "<a:Content:1548639781192208474>",
+                Some(1548639781192208474)
+            )),
+            "<a:Content:1548639781192208474>"
+        );
         assert_eq!(super::reaction_token(&r("hihihi", Some(7))), "<:hihihi:7>");
         assert_eq!(super::reaction_token(&r("👍", None)), "👍");
-        assert!(phoenix_media::emoji::parse_custom(&super::reaction_token(&r("<a:Content:9>", Some(9)))).unwrap().animated);
+        assert!(
+            phoenix_media::emoji::parse_custom(&super::reaction_token(&r(
+                "<a:Content:9>",
+                Some(9)
+            )))
+            .unwrap()
+            .animated
+        );
     }
 
     #[test]
@@ -262,7 +351,10 @@ mod tests {
             (800., -44., -6., -30.),
         ] {
             let (px, py, _, pr) = super::icon_pose(ms / 800.);
-            assert!((px - x).abs() < 0.6 && (py - y).abs() < 0.6, "{ms}ms: ({px}, {py}) vs ({x}, {y})");
+            assert!(
+                (px - x).abs() < 0.6 && (py - y).abs() < 0.6,
+                "{ms}ms: ({px}, {py}) vs ({x}, {y})"
+            );
             assert!((pr - deg).abs() < 0.3, "{ms}ms: {pr}° vs {deg}°");
         }
     }

@@ -47,7 +47,10 @@ fn known(set: &Mutex<Vec<u64>>, s: &str) -> bool {
 
 pub fn scoped(agent: bool, base: &str) -> bool {
     let rest = base.strip_prefix("http://").unwrap_or(base);
-    agent && !(rest.starts_with("127.0.0.1:") || rest.starts_with("localhost:") || rest.starts_with("[::1]:"))
+    agent
+        && !(rest.starts_with("127.0.0.1:")
+            || rest.starts_with("localhost:")
+            || rest.starts_with("[::1]:"))
 }
 
 fn id(s: &str) -> Option<u64> {
@@ -66,7 +69,8 @@ fn body_channel(body: Option<&Value>) -> Option<u64> {
 }
 
 fn fields_within(body: Option<&Value>, allowed: &[&str]) -> bool {
-    body.and_then(Value::as_object).is_some_and(|o| !o.is_empty() && o.keys().all(|k| allowed.contains(&k.as_str())))
+    body.and_then(Value::as_object)
+        .is_some_and(|o| !o.is_empty() && o.keys().all(|k| allowed.contains(&k.as_str())))
 }
 
 fn sandboxed(s: Scope) -> bool {
@@ -83,14 +87,24 @@ fn channel(method: &Method, s: Scope, rest: &[&str], body: Option<&Value>) -> bo
         },
         ["messages"] => m(&[Method::POST]) && s != Scope::Voice,
         ["typing"] | ["attachments"] => m(&[Method::POST]) && s != Scope::Voice,
-        ["messages", msg] => m(&[Method::PATCH, Method::DELETE]) && sandboxed(s) && id(msg).is_some(),
-        ["messages", msg, "reactions", _, ..] => m(&[Method::PUT, Method::DELETE]) && sandboxed(s) && id(msg).is_some(),
-        ["pins", msg] | ["messages", "pins", msg] => m(&[Method::PUT, Method::DELETE]) && sandboxed(s) && id(msg).is_some(),
-        ["messages", msg, "threads"] => m(&[Method::POST]) && s == Scope::Sandbox && id(msg).is_some(),
+        ["messages", msg] => {
+            m(&[Method::PATCH, Method::DELETE]) && sandboxed(s) && id(msg).is_some()
+        }
+        ["messages", msg, "reactions", _, ..] => {
+            m(&[Method::PUT, Method::DELETE]) && sandboxed(s) && id(msg).is_some()
+        }
+        ["pins", msg] | ["messages", "pins", msg] => {
+            m(&[Method::PUT, Method::DELETE]) && sandboxed(s) && id(msg).is_some()
+        }
+        ["messages", msg, "threads"] => {
+            m(&[Method::POST]) && s == Scope::Sandbox && id(msg).is_some()
+        }
         ["threads"] => m(&[Method::POST]) && s == Scope::Sandbox,
         ["polls", msg, "answers", "@me"] => m(&[Method::PUT]) && sandboxed(s) && id(msg).is_some(),
         ["polls", msg, "expire"] => m(&[Method::POST]) && sandboxed(s) && id(msg).is_some(),
-        ["thread-members", "@me"] => m(&[Method::POST, Method::PUT, Method::DELETE]) && s == Scope::Thread,
+        ["thread-members", "@me"] => {
+            m(&[Method::POST, Method::PUT, Method::DELETE]) && s == Scope::Thread
+        }
         ["thread-members", "@me", "settings"] => m(&[Method::PATCH]) && s == Scope::Thread,
         ["send-soundboard-sound"] => m(&[Method::POST]) && s == Scope::Voice,
         _ => false,
@@ -108,20 +122,27 @@ pub fn allows(method: &Method, path: &str, body: Option<&Value>) -> bool {
     }
     let post = *method == Method::POST;
     match seg.as_slice() {
-        ["channels", c, rest @ ..] => id(c).and_then(scope).is_some_and(|s| channel(method, s, rest, body)),
+        ["channels", c, rest @ ..] => id(c)
+            .and_then(scope)
+            .is_some_and(|s| channel(method, s, rest, body)),
         ["interactions"] => post && body_channel(body).and_then(scope).is_some_and(sandboxed),
         ["users", "@me", "scheduled-messages"] => post && body_channel(body) == Some(SANDBOX),
-        ["users", "@me", "scheduled-messages", m] => (*method == Method::PATCH || *method == Method::DELETE) && known(&SCHEDULED, m),
+        ["users", "@me", "scheduled-messages", m] => {
+            (*method == Method::PATCH || *method == Method::DELETE) && known(&SCHEDULED, m)
+        }
         ["users", "@me", "scheduled-messages", m, "send"] => post && known(&SCHEDULED, m),
         ["streams", key, "preview"] => post && key.split(':').any(|p| id(p) == Some(VOICE)),
-        ["guilds", g, "members-search"] | ["guilds", g, "members", "supplemental"] => post && id(g).is_some(),
+        ["guilds", g, "members-search"] | ["guilds", g, "members", "supplemental"] => {
+            post && id(g).is_some()
+        }
         ["users", "@me", "messages", "search", "tabs"] => post,
         _ => false,
     }
 }
 
 pub fn refusal(method: &Method, path: &str, body: Option<&Value>) -> Option<Error> {
-    (!allows(method, path, body)).then(|| super::guard::blocked(method, format!("{path} (outside the agent test channels)")))
+    (!allows(method, path, body))
+        .then(|| super::guard::blocked(method, format!("{path} (outside the agent test channels)")))
 }
 
 pub fn observe(method: &Method, path: &str, reply: &[u8]) {
@@ -135,7 +156,9 @@ pub fn observe(method: &Method, path: &str, reply: &[u8]) {
     if !thread && !scheduled {
         return;
     }
-    let Ok(v) = serde_json::from_slice::<Value>(reply) else { return };
+    let Ok(v) = serde_json::from_slice::<Value>(reply) else {
+        return;
+    };
     let field = |k: &str| v.get(k).and_then(Value::as_str).and_then(id);
     let Some(new) = field("id") else { return };
     if thread && field("parent_id") == Some(SANDBOX) {
@@ -156,7 +179,12 @@ mod tests {
     }
 
     fn obj(pairs: &[(&str, Value)]) -> Value {
-        Value::Object(pairs.iter().map(|(k, v)| ((*k).to_owned(), v.clone())).collect())
+        Value::Object(
+            pairs
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), v.clone()))
+                .collect(),
+        )
     }
 
     #[test]
@@ -176,14 +204,36 @@ mod tests {
         assert!(!ok(Method::POST, &s));
         assert!(!allows(&Method::PATCH, &s, None));
         assert!(!allows(&Method::PATCH, &s, Some(&json!({}))));
-        for field in ["name", "nsfw", "position", "parent_id", "permission_overwrites", "type", "default_auto_archive_duration"] {
-            assert!(!allows(&Method::PATCH, &s, Some(&obj(&[(field, json!("x"))]))), "{field}");
-            assert!(!allows(&Method::PATCH, &s, Some(&obj(&[("topic", json!("t")), (field, json!("x"))]))), "{field}");
+        for field in [
+            "name",
+            "nsfw",
+            "position",
+            "parent_id",
+            "permission_overwrites",
+            "type",
+            "default_auto_archive_duration",
+        ] {
+            assert!(
+                !allows(&Method::PATCH, &s, Some(&obj(&[(field, json!("x"))]))),
+                "{field}"
+            );
+            assert!(
+                !allows(
+                    &Method::PATCH,
+                    &s,
+                    Some(&obj(&[("topic", json!("t")), (field, json!("x"))]))
+                ),
+                "{field}"
+            );
         }
         assert!(refusal(&Method::DELETE, &s, None).is_some_and(|e| e.is_write_blocked()));
         for c in [GENERAL, VOICE] {
             assert!(!ok(Method::DELETE, &format!("/channels/{c}")));
-            assert!(!allows(&Method::PATCH, &format!("/channels/{c}"), Some(&json!({ "topic": "t" }))));
+            assert!(!allows(
+                &Method::PATCH,
+                &format!("/channels/{c}"),
+                Some(&json!({ "topic": "t" }))
+            ));
         }
     }
 
@@ -191,21 +241,49 @@ mod tests {
     fn the_channel_builders_cannot_reach_the_sandbox_itself() {
         use super::super::guild_manage::{AdminCall, ChannelEdit, build};
         use crate::models::Snowflake;
-        let del = build(&AdminCall::DeleteChannel { channel: Snowflake(SANDBOX) });
+        let del = build(&AdminCall::DeleteChannel {
+            channel: Snowflake(SANDBOX),
+        });
         assert!(!allows(&del.method, &del.path, del.body.as_ref()));
-        let rename = build(&AdminCall::EditChannel { channel: Snowflake(SANDBOX), edit: ChannelEdit { name: Some("x".into()), ..Default::default() } });
+        let rename = build(&AdminCall::EditChannel {
+            channel: Snowflake(SANDBOX),
+            edit: ChannelEdit {
+                name: Some("x".into()),
+                ..Default::default()
+            },
+        });
         assert!(!allows(&rename.method, &rename.path, rename.body.as_ref()));
-        let slow = build(&AdminCall::EditChannel { channel: Snowflake(SANDBOX), edit: ChannelEdit { slowmode: Some(5), ..Default::default() } });
+        let slow = build(&AdminCall::EditChannel {
+            channel: Snowflake(SANDBOX),
+            edit: ChannelEdit {
+                slowmode: Some(5),
+                ..Default::default()
+            },
+        });
         assert!(allows(&slow.method, &slow.path, slow.body.as_ref()));
-        let topic = build(&AdminCall::EditChannel { channel: Snowflake(SANDBOX), edit: ChannelEdit { topic: Some("t".into()), ..Default::default() } });
+        let topic = build(&AdminCall::EditChannel {
+            channel: Snowflake(SANDBOX),
+            edit: ChannelEdit {
+                topic: Some("t".into()),
+                ..Default::default()
+            },
+        });
         assert!(allows(&topic.method, &topic.path, topic.body.as_ref()));
     }
 
     #[test]
     fn slowmode_and_topic_are_the_only_channel_fields() {
         let s = format!("/channels/{SANDBOX}");
-        assert!(allows(&Method::PATCH, &s, Some(&json!({ "rate_limit_per_user": 10 }))));
-        assert!(allows(&Method::PATCH, &s, Some(&json!({ "topic": "x", "rate_limit_per_user": 0 }))));
+        assert!(allows(
+            &Method::PATCH,
+            &s,
+            Some(&json!({ "rate_limit_per_user": 10 }))
+        ));
+        assert!(allows(
+            &Method::PATCH,
+            &s,
+            Some(&json!({ "topic": "x", "rate_limit_per_user": 0 }))
+        ));
     }
 
     #[test]
@@ -214,8 +292,14 @@ mod tests {
         assert!(ok(Method::POST, &format!("{s}/messages")));
         assert!(ok(Method::PATCH, &format!("{s}/messages/42")));
         assert!(ok(Method::DELETE, &format!("{s}/messages/42")));
-        assert!(ok(Method::PUT, &format!("{s}/messages/42/reactions/%F0%9F%91%8D/@me?location=Message&type=0")));
-        assert!(ok(Method::DELETE, &format!("{s}/messages/42/reactions/%F0%9F%91%8D/0/@me")));
+        assert!(ok(
+            Method::PUT,
+            &format!("{s}/messages/42/reactions/%F0%9F%91%8D/@me?location=Message&type=0")
+        ));
+        assert!(ok(
+            Method::DELETE,
+            &format!("{s}/messages/42/reactions/%F0%9F%91%8D/0/@me")
+        ));
         assert!(ok(Method::PUT, &format!("{s}/pins/42")));
         assert!(ok(Method::DELETE, &format!("{s}/messages/pins/42")));
         assert!(ok(Method::POST, &format!("{s}/messages/42/threads")));
@@ -259,10 +343,16 @@ mod tests {
         assert!(ok(Method::POST, &format!("{g}/attachments")));
         assert!(!ok(Method::PATCH, &format!("{g}/messages/42")));
         assert!(!ok(Method::DELETE, &format!("{g}/messages/42")));
-        assert!(!ok(Method::PUT, &format!("{g}/messages/42/reactions/x/@me")));
+        assert!(!ok(
+            Method::PUT,
+            &format!("{g}/messages/42/reactions/x/@me")
+        ));
         assert!(!ok(Method::PUT, &format!("{g}/pins/42")));
         assert!(!ok(Method::POST, &format!("{g}/threads")));
-        assert!(ok(Method::POST, &format!("/channels/{VOICE}/send-soundboard-sound")));
+        assert!(ok(
+            Method::POST,
+            &format!("/channels/{VOICE}/send-soundboard-sound")
+        ));
         assert!(!ok(Method::POST, &format!("/channels/{VOICE}/messages")));
     }
 
@@ -294,26 +384,68 @@ mod tests {
         ] {
             assert!(!ok(m.clone(), p), "{m} {p}");
         }
-        assert!(ok(Method::POST, "/guilds/1369382919948210248/members-search"));
+        assert!(ok(
+            Method::POST,
+            "/guilds/1369382919948210248/members-search"
+        ));
         assert!(ok(Method::POST, "/users/@me/messages/search/tabs"));
         assert!(ok(Method::GET, "/guilds/1369382919948210248/audit-logs"));
     }
 
     #[test]
     fn body_scoped_writes_need_the_sandbox() {
-        assert!(allows(&Method::POST, "/interactions", Some(&json!({ "channel_id": SANDBOX.to_string() }))));
-        assert!(!allows(&Method::POST, "/interactions", Some(&json!({ "channel_id": GENERAL.to_string() }))));
+        assert!(allows(
+            &Method::POST,
+            "/interactions",
+            Some(&json!({ "channel_id": SANDBOX.to_string() }))
+        ));
+        assert!(!allows(
+            &Method::POST,
+            "/interactions",
+            Some(&json!({ "channel_id": GENERAL.to_string() }))
+        ));
         assert!(!allows(&Method::POST, "/interactions", None));
-        assert!(allows(&Method::POST, "/users/@me/scheduled-messages", Some(&json!({ "channel_id": SANDBOX }))));
-        assert!(!allows(&Method::POST, "/users/@me/scheduled-messages", Some(&json!({ "channel_id": "1" }))));
+        assert!(allows(
+            &Method::POST,
+            "/users/@me/scheduled-messages",
+            Some(&json!({ "channel_id": SANDBOX }))
+        ));
+        assert!(!allows(
+            &Method::POST,
+            "/users/@me/scheduled-messages",
+            Some(&json!({ "channel_id": "1" }))
+        ));
         assert!(!ok(Method::PATCH, "/users/@me/scheduled-messages/9"));
-        observe(&Method::POST, "/users/@me/scheduled-messages", br#"{"id":"1575000000000000009","channel_id":"1576039645127385188"}"#);
-        assert!(ok(Method::PATCH, "/users/@me/scheduled-messages/1575000000000000009"));
-        assert!(ok(Method::DELETE, "/users/@me/scheduled-messages/1575000000000000009"));
-        assert!(ok(Method::POST, "/users/@me/scheduled-messages/1575000000000000009/send"));
-        observe(&Method::POST, "/users/@me/scheduled-messages", br#"{"id":"1575000000000000010","channel_id":"1"}"#);
-        assert!(!ok(Method::DELETE, "/users/@me/scheduled-messages/1575000000000000010"));
-        assert!(ok(Method::POST, &format!("/streams/guild:1369382919948210248:{VOICE}:1/preview")));
+        observe(
+            &Method::POST,
+            "/users/@me/scheduled-messages",
+            br#"{"id":"1575000000000000009","channel_id":"1576039645127385188"}"#,
+        );
+        assert!(ok(
+            Method::PATCH,
+            "/users/@me/scheduled-messages/1575000000000000009"
+        ));
+        assert!(ok(
+            Method::DELETE,
+            "/users/@me/scheduled-messages/1575000000000000009"
+        ));
+        assert!(ok(
+            Method::POST,
+            "/users/@me/scheduled-messages/1575000000000000009/send"
+        ));
+        observe(
+            &Method::POST,
+            "/users/@me/scheduled-messages",
+            br#"{"id":"1575000000000000010","channel_id":"1"}"#,
+        );
+        assert!(!ok(
+            Method::DELETE,
+            "/users/@me/scheduled-messages/1575000000000000010"
+        ));
+        assert!(ok(
+            Method::POST,
+            &format!("/streams/guild:1369382919948210248:{VOICE}:1/preview")
+        ));
         assert!(!ok(Method::POST, "/streams/guild:1:2:3/preview"));
     }
 
@@ -321,16 +453,39 @@ mod tests {
     fn threads_created_in_the_sandbox_get_message_rights_but_cannot_be_deleted() {
         let t = 1575000000000000001u64;
         assert!(!ok(Method::POST, &format!("/channels/{t}/messages")));
-        observe(&Method::POST, &format!("/channels/{SANDBOX}/messages/42/threads"), br#"{"id":"1575000000000000001","parent_id":"1576039645127385188"}"#);
+        observe(
+            &Method::POST,
+            &format!("/channels/{SANDBOX}/messages/42/threads"),
+            br#"{"id":"1575000000000000001","parent_id":"1576039645127385188"}"#,
+        );
         assert!(ok(Method::POST, &format!("/channels/{t}/messages")));
-        assert!(ok(Method::POST, &format!("/channels/{t}/thread-members/@me")));
-        assert!(allows(&Method::PATCH, &format!("/channels/{t}"), Some(&json!({ "archived": true }))));
-        assert!(!allows(&Method::PATCH, &format!("/channels/{t}"), Some(&json!({ "name": "x" }))));
+        assert!(ok(
+            Method::POST,
+            &format!("/channels/{t}/thread-members/@me")
+        ));
+        assert!(allows(
+            &Method::PATCH,
+            &format!("/channels/{t}"),
+            Some(&json!({ "archived": true }))
+        ));
+        assert!(!allows(
+            &Method::PATCH,
+            &format!("/channels/{t}"),
+            Some(&json!({ "name": "x" }))
+        ));
         assert!(!ok(Method::DELETE, &format!("/channels/{t}")));
         assert!(!ok(Method::POST, &format!("/channels/{t}/threads")));
-        observe(&Method::POST, &format!("/channels/{GENERAL}/threads"), br#"{"id":"1575000000000000002","parent_id":"1403447573389381652"}"#);
+        observe(
+            &Method::POST,
+            &format!("/channels/{GENERAL}/threads"),
+            br#"{"id":"1575000000000000002","parent_id":"1403447573389381652"}"#,
+        );
         assert!(!ok(Method::POST, "/channels/1575000000000000002/messages"));
-        observe(&Method::POST, &format!("/channels/{SANDBOX}/threads"), br#"{"id":"1575000000000000003","parent_id":"1369413820958904493"}"#);
+        observe(
+            &Method::POST,
+            &format!("/channels/{SANDBOX}/threads"),
+            br#"{"id":"1575000000000000003","parent_id":"1369413820958904493"}"#,
+        );
         assert!(!ok(Method::POST, "/channels/1575000000000000003/messages"));
     }
 

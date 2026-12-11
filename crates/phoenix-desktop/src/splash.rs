@@ -5,8 +5,9 @@ use std::{
 };
 
 use gpui::{
-    App, AppContext, Bounds, Context, FontWeight, IntoElement, ParentElement, Render, Styled, Window, WindowBounds,
-    WindowDecorations, WindowHandle, WindowKind, WindowOptions, div, img, px, rgb, size,
+    App, AppContext, Bounds, Context, FontWeight, IntoElement, ParentElement, Render, Styled,
+    Window, WindowBounds, WindowDecorations, WindowHandle, WindowKind, WindowOptions, div, img, px,
+    rgb, size,
 };
 
 pub const SPINNER_ASSET: &str = "splash/videos/connecting.webp";
@@ -17,11 +18,17 @@ const STATUS: u32 = 0xffffff;
 fn install_roots() -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut versioned = |root: PathBuf| {
-        let Ok(entries) = std::fs::read_dir(&root) else { return };
+        let Ok(entries) = std::fs::read_dir(&root) else {
+            return;
+        };
         let mut v: Vec<PathBuf> = entries
             .flatten()
             .map(|e| e.path())
-            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("app-")))
+            .filter(|p| {
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.starts_with("app-"))
+            })
             .collect();
         v.sort();
         out.extend(v.into_iter().rev().map(|p| p.join("resources")));
@@ -29,7 +36,10 @@ fn install_roots() -> Vec<PathBuf> {
     if let Some(h) = phoenix_base::paths::home() {
         for flavor in ["discord", "discordcanary", "discordptb"] {
             versioned(h.join(".config").join(flavor));
-            versioned(h.join(".var/app/com.discordapp.Discord/config").join(flavor));
+            versioned(
+                h.join(".var/app/com.discordapp.Discord/config")
+                    .join(flavor),
+            );
             versioned(h.join("Library/Application Support").join(flavor));
         }
         out.push(h.join(".local/share/flatpak/app/com.discordapp.Discord/current/active/files/discord/resources"));
@@ -39,11 +49,17 @@ fn install_roots() -> Vec<PathBuf> {
         let local = PathBuf::from(local);
         for flavor in ["Discord", "DiscordCanary", "DiscordPTB"] {
             let root = local.join(flavor);
-            let Ok(entries) = std::fs::read_dir(&root) else { continue };
+            let Ok(entries) = std::fs::read_dir(&root) else {
+                continue;
+            };
             let mut v: Vec<PathBuf> = entries
                 .flatten()
                 .map(|e| e.path())
-                .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("app-")))
+                .filter(|p| {
+                    p.file_name()
+                        .and_then(|n| n.to_str())
+                        .is_some_and(|n| n.starts_with("app-"))
+                })
                 .collect();
             v.sort();
             out.extend(v.into_iter().rev().map(|p| p.join("resources")));
@@ -92,14 +108,21 @@ pub fn asar_read(archive: &Path, inner: &str) -> Option<Vec<u8>> {
 }
 
 pub fn client_file(inner: &str) -> Option<Vec<u8>> {
-    install_roots().into_iter().map(|r| r.join("app.asar")).filter(|p| p.is_file()).find_map(|p| asar_read(&p, inner))
+    install_roots()
+        .into_iter()
+        .map(|r| r.join("app.asar"))
+        .filter(|p| p.is_file())
+        .find_map(|p| asar_read(&p, inner))
 }
 
 static SPINNER: OnceLock<Option<Arc<gpui::Image>>> = OnceLock::new();
 
 pub fn spinner() -> Option<Arc<gpui::Image>> {
     SPINNER
-        .get_or_init(|| client_file(SPINNER_ASSET).map(|b| Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Webp, b))))
+        .get_or_init(|| {
+            client_file(SPINNER_ASSET)
+                .map(|b| Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Webp, b)))
+        })
         .clone()
 }
 
@@ -169,7 +192,11 @@ impl Render for Splash {
 
 pub fn window_options(cx: &App) -> WindowOptions {
     WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(SIZE), px(SIZE)), cx))),
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
+            None,
+            size(px(SIZE), px(SIZE)),
+            cx,
+        ))),
         titlebar: None,
         focus: false,
         show: true,
@@ -185,7 +212,12 @@ pub fn window_options(cx: &App) -> WindowOptions {
 }
 
 pub fn open(cx: &mut App) -> Option<WindowHandle<Splash>> {
-    cx.open_window(window_options(cx), |_, cx| cx.new(|_| Splash { status: Status::CheckingForUpdates })).ok()
+    cx.open_window(window_options(cx), |_, cx| {
+        cx.new(|_| Splash {
+            status: Status::CheckingForUpdates,
+        })
+    })
+    .ok()
 }
 
 pub fn set_status(handle: WindowHandle<Splash>, status: Status, cx: &mut App) {
@@ -229,7 +261,10 @@ mod tests {
         let path = dir.join("app.asar");
         std::fs::write(&path, bytes).unwrap();
         assert_eq!(asar_read(&path, "a.txt").as_deref(), Some(&b"abc"[..]));
-        assert_eq!(asar_read(&path, SPINNER_ASSET).as_deref(), Some(&b"WEBP"[..]));
+        assert_eq!(
+            asar_read(&path, SPINNER_ASSET).as_deref(),
+            Some(&b"WEBP"[..])
+        );
         assert_eq!(asar_read(&path, "missing"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }

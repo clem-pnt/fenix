@@ -74,7 +74,12 @@ fn effects(kind: Kind, item: &Value) -> Vec<EffectLayer> {
         return Vec::new();
     }
     let n = |l: &Value, k: &str| l.get(k).and_then(Value::as_u64).unwrap_or(0);
-    let pos = |l: &Value, k: &str| l.get("position").and_then(|p| p.get(k)).and_then(Value::as_f64).unwrap_or(0.) as f32;
+    let pos = |l: &Value, k: &str| {
+        l.get("position")
+            .and_then(|p| p.get(k))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.) as f32
+    };
     let mut v: Vec<EffectLayer> = item
         .get("effects")
         .and_then(Value::as_array)
@@ -103,8 +108,21 @@ fn frame(kind: Kind, item: &Value) -> Option<FrameSpec> {
     }
     let sku = item.get("sku_id")?.as_str()?;
     let f = |k: &str| {
-        let camel: String = k.split('_').enumerate().map(|(i, w)| if i == 0 { w.to_owned() } else { w[..1].to_uppercase() + &w[1..] }).collect();
-        item.get(k).or_else(|| item.get(&camel)).and_then(Value::as_f64).unwrap_or(0.) as f32
+        let camel: String = k
+            .split('_')
+            .enumerate()
+            .map(|(i, w)| {
+                if i == 0 {
+                    w.to_owned()
+                } else {
+                    w[..1].to_uppercase() + &w[1..]
+                }
+            })
+            .collect();
+        item.get(k)
+            .or_else(|| item.get(&camel))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.) as f32
     };
     let raw = item.get("layers")?.as_array()?;
     let staple = raw
@@ -121,7 +139,10 @@ fn frame(kind: Kind, item: &Value) -> Option<FrameSpec> {
                 Some("bottom") => Anchor::Bottom,
                 _ => Anchor::Center,
             };
-            let url = format!("https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/{}/static", s("id")?);
+            let url = format!(
+                "https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/{}/static",
+                s("id")?
+            );
             Some((url.into(), anchor, s("order") != Some("back")))
         })
         .collect();
@@ -136,20 +157,48 @@ fn frame(kind: Kind, item: &Value) -> Option<FrameSpec> {
 }
 
 fn item(kind: Kind, sku: u64, name: SharedString, it: &Value) -> Collectible {
-    Collectible { sku, kind, name, preview: preview(kind, it), full: full(kind, it), effects: effects(kind, it), frame: frame(kind, it),
-        persistent: kind == Kind::Effect && it.get("animationType").and_then(Value::as_u64) == Some(1),
-        static_frame: (kind == Kind::Effect).then(|| it.get("staticFrameSrc").and_then(Value::as_str).map(|s| s.to_owned().into())).flatten() }
+    Collectible {
+        sku,
+        kind,
+        name,
+        preview: preview(kind, it),
+        full: full(kind, it),
+        effects: effects(kind, it),
+        frame: frame(kind, it),
+        persistent: kind == Kind::Effect
+            && it.get("animationType").and_then(Value::as_u64) == Some(1),
+        static_frame: (kind == Kind::Effect)
+            .then(|| {
+                it.get("staticFrameSrc")
+                    .and_then(Value::as_str)
+                    .map(|s| s.to_owned().into())
+            })
+            .flatten(),
+    }
 }
 
 pub fn parse_product(v: &Value) -> Option<Collectible> {
     let it = v.get("items")?.as_array()?.first()?;
     let kind = Kind::from_type(it.get("type")?.as_u64()?)?;
     let sku = it.get("sku_id")?.as_str()?.parse().ok()?;
-    Some(item(kind, sku, v.get("name").and_then(Value::as_str).unwrap_or_default().to_owned().into(), it))
+    Some(item(
+        kind,
+        sku,
+        v.get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+            .into(),
+        it,
+    ))
 }
 
 pub fn applied_skus(c: &[Value]) -> (Option<u64>, Option<u64>) {
-    let find = |t: u64| c.iter().find(|x| x.get("type").and_then(Value::as_u64) == Some(t)).and_then(|x| x.get("sku_id")?.as_str()?.parse().ok());
+    let find = |t: u64| {
+        c.iter()
+            .find(|x| x.get("type").and_then(Value::as_u64) == Some(t))
+            .and_then(|x| x.get("sku_id")?.as_str()?.parse().ok())
+    };
     (find(1), find(3))
 }
 
@@ -159,7 +208,13 @@ pub fn product_preview(p: &Value) -> Option<SharedString> {
 }
 
 fn full(kind: Kind, item: &Value) -> Option<SharedString> {
-    (kind == Kind::Effect).then(|| item.get("reducedMotionSrc").and_then(Value::as_str).map(|s| s.to_owned().into())).flatten()
+    (kind == Kind::Effect)
+        .then(|| {
+            item.get("reducedMotionSrc")
+                .and_then(Value::as_str)
+                .map(|s| s.to_owned().into())
+        })
+        .flatten()
 }
 
 pub fn item_preview(kind: Kind, item: &Value) -> Option<SharedString> {
@@ -187,22 +242,57 @@ fn frame_layer(item: &Value) -> Option<String> {
     let sku = item.get("sku_id")?.as_str()?;
     let layers = item.get("layers")?.as_array()?;
     let is = |l: &&Value, k: &str, v: &str| l.get(k).and_then(Value::as_str) == Some(v);
-    let l = layers.iter().find(|l| is(l, "type", "staple") && is(l, "order", "front")).or(layers.first())?;
-    Some(format!("https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/{}/static", l.get("id")?.as_str()?))
+    let l = layers
+        .iter()
+        .find(|l| is(l, "type", "staple") && is(l, "order", "front"))
+        .or(layers.first())?;
+    Some(format!(
+        "https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/{}/static",
+        l.get("id")?.as_str()?
+    ))
 }
 
 pub fn parse_shop(v: &Value) -> ShopCatalog {
     let mut out = ShopCatalog::default();
     let mut seen = std::collections::HashSet::new();
     for p in phoenix_api::rest::collectibles::products(v) {
-        let Some(kind) = p.get("type").and_then(Value::as_u64).and_then(Kind::from_type) else { continue };
-        let Some(it) = p.get("items").and_then(Value::as_array).and_then(|i| i.first()) else { continue };
-        let Some(sku) = it.get("sku_id").and_then(Value::as_str).and_then(|s| s.parse().ok()) else { continue };
+        let Some(kind) = p
+            .get("type")
+            .and_then(Value::as_u64)
+            .and_then(Kind::from_type)
+        else {
+            continue;
+        };
+        let Some(it) = p
+            .get("items")
+            .and_then(Value::as_array)
+            .and_then(|i| i.first())
+        else {
+            continue;
+        };
+        let Some(sku) = it
+            .get("sku_id")
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse().ok())
+        else {
+            continue;
+        };
         if !seen.insert(sku) {
             continue;
         }
-        let c = item(kind, sku, p.get("name").and_then(Value::as_str).unwrap_or_default().to_owned().into(), it);
-        if p.get("premium_type").and_then(Value::as_u64) == Some(phoenix_api::rest::collectibles::PREMIUM_TYPE_NITRO) {
+        let c = item(
+            kind,
+            sku,
+            p.get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+                .into(),
+            it,
+        );
+        if p.get("premium_type").and_then(Value::as_u64)
+            == Some(phoenix_api::rest::collectibles::PREMIUM_TYPE_NITRO)
+        {
             out.nitro.push(c);
         } else {
             out.shop.push(c);
@@ -227,11 +317,25 @@ pub fn parse_purchases(v: &Value) -> Vec<Collectible> {
         .into_iter()
         .flatten()
         .flat_map(|p| {
-            let name = p.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
-            p.get("items").and_then(Value::as_array).cloned().unwrap_or_default().into_iter().filter_map(move |it| {
-                let kind = Kind::from_type(it.get("type")?.as_u64()?)?;
-                Some(item(kind, it.get("sku_id")?.as_str()?.parse().ok()?, name.clone().into(), &it))
-            })
+            let name = p
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            p.get("items")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(move |it| {
+                    let kind = Kind::from_type(it.get("type")?.as_u64()?)?;
+                    Some(item(
+                        kind,
+                        it.get("sku_id")?.as_str()?.parse().ok()?,
+                        name.clone().into(),
+                        &it,
+                    ))
+                })
         })
         .collect()
 }
@@ -252,9 +356,20 @@ mod tests {
         let c = parse_purchases(&v);
         assert_eq!(c.len(), 3);
         assert_eq!(c[0].kind, Kind::Decoration);
-        assert!(c[0].preview.as_deref().unwrap().contains("avatar-decoration-presets/a_x.png"));
-        assert_eq!(c[1].preview.as_deref(), Some("https://t?width=100&height=195"));
-        assert_eq!(c[2].preview.as_deref(), Some("https://cdn.discordapp.com/assets/collectibles/nameplates/x/static.png"));
+        assert!(
+            c[0].preview
+                .as_deref()
+                .unwrap()
+                .contains("avatar-decoration-presets/a_x.png")
+        );
+        assert_eq!(
+            c[1].preview.as_deref(),
+            Some("https://t?width=100&height=195")
+        );
+        assert_eq!(
+            c[2].preview.as_deref(),
+            Some("https://cdn.discordapp.com/assets/collectibles/nameplates/x/static.png")
+        );
     }
 
     #[test]
@@ -274,7 +389,10 @@ mod tests {
         let mut v = s.shop.clone();
         promote(&mut v, &[3, 99]);
         assert_eq!(v.iter().map(|c| c.sku).collect::<Vec<_>>(), vec![3, 2]);
-        assert_eq!(s.shop[1].preview.as_deref(), Some("https://cdn.discordapp.com/media/v1/collectibles-shop/3/8/static"));
+        assert_eq!(
+            s.shop[1].preview.as_deref(),
+            Some("https://cdn.discordapp.com/media/v1/collectibles-shop/3/8/static")
+        );
         let f = s.shop[1].frame.as_ref().unwrap();
         assert_eq!(f.layers.len(), 2);
         assert_eq!(f.layers[1].1, Anchor::Center);
@@ -293,7 +411,10 @@ mod tests {
         assert!(c.effects[1].looping && c.effects[1].loop_delay == 4500);
         assert_eq!((c.effects[1].x, c.effects[1].y), (12., -8.));
         assert!(c.persistent && c.static_frame.as_deref() == Some("https://s"));
-        let a = applied_skus(&[json!({"type": 3, "sku_id": "5"}), json!({"type": 1, "sku_id": "7"})]);
+        let a = applied_skus(&[
+            json!({"type": 3, "sku_id": "5"}),
+            json!({"type": 1, "sku_id": "7"}),
+        ]);
         assert_eq!(a, (Some(7), Some(5)));
     }
 }

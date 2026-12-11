@@ -25,8 +25,13 @@ pub fn set_notify_friends(on: bool) {
 }
 
 pub fn notify_shown<H: AppHost>(app: &H) -> bool {
-    let guild = app.voice_channel().and_then(|c| app.channel(c)).and_then(|c| c.guild);
-    let members = guild.and_then(|g| app.guild(g)).and_then(|g| g.member_count);
+    let guild = app
+        .voice_channel()
+        .and_then(|c| app.channel(c))
+        .and_then(|c| c.guild);
+    let members = guild
+        .and_then(|g| app.guild(g))
+        .and_then(|g| g.member_count);
     stream::notify_option_shown(guild.is_some(), members)
 }
 
@@ -42,7 +47,14 @@ pub fn update_quality<H: AppHost>(app: &H, q: Quality) {
     set_quality(q);
     if live(app) {
         let (resolution, fps) = stream::resolve(q, perks(app));
-        drop(app.backend().voice_control(VoiceControl::UpdateStreamQuality { resolution, fps, sound: q.sound }));
+        drop(
+            app.backend()
+                .voice_control(VoiceControl::UpdateStreamQuality {
+                    resolution,
+                    fps,
+                    sound: q.sound,
+                }),
+        );
     }
 }
 
@@ -54,7 +66,10 @@ pub fn perks<H: AppHost>(app: &H) -> Perks {
         .or(app.selected_guild())
         .and_then(|g| app.guild(g))
         .map_or(0, |g| g.boost_tier);
-    Perks { nitro: app.backend().premium_tier2(), guild_tier }
+    Perks {
+        nitro: app.backend().premium_tier2(),
+        guild_tier,
+    }
 }
 
 pub fn live<H: AppHost>(app: &H) -> bool {
@@ -70,7 +85,12 @@ pub fn start<H: AppHost>(app: &H, source: StreamSource) {
         set_quality(q);
     }
     let (resolution, fps) = stream::resolve(q, perks(app));
-    drop(app.backend().voice_control(VoiceControl::StartStream { source, resolution, fps, sound: q.sound }));
+    drop(app.backend().voice_control(VoiceControl::StartStream {
+        source,
+        resolution,
+        fps,
+        sound: q.sound,
+    }));
 }
 
 pub fn stop<H: AppHost>(app: &H) {
@@ -78,5 +98,9 @@ pub fn stop<H: AppHost>(app: &H) {
 }
 
 pub fn label<H: AppHost>(app: &H) -> SharedString {
-    if live(app) { phoenix_i18n::t!("voice.stop_share") } else { phoenix_i18n::t!("voice.share_screen") }
+    if live(app) {
+        phoenix_i18n::t!("voice.stop_share")
+    } else {
+        phoenix_i18n::t!("voice.share_screen")
+    }
 }

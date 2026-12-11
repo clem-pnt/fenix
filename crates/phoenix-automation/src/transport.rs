@@ -1,8 +1,8 @@
+use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -57,7 +57,9 @@ impl Drop for Server {
 }
 
 pub fn dir() -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|p| p.is_absolute())?;
+    let base = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())?;
     Some(base.join(DIR_NAME))
 }
 
@@ -72,11 +74,17 @@ fn random_token() -> std::io::Result<String> {
 }
 
 fn same(a: &str, b: &str) -> bool {
-    a.len() == b.len() && a.bytes().zip(b.bytes()).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+    a.len() == b.len()
+        && a.bytes()
+            .zip(b.bytes())
+            .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+            == 0
 }
 
 pub fn addr_from_env() -> Option<PathBuf> {
-    std::env::var_os(ADDR_ENV).map(PathBuf::from).filter(|p| p.is_absolute())
+    std::env::var_os(ADDR_ENV)
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
 }
 
 pub fn start(name: &str) -> std::io::Result<Server> {
@@ -85,44 +93,75 @@ pub fn start(name: &str) -> std::io::Result<Server> {
 }
 
 pub fn start_at(socket: PathBuf) -> std::io::Result<Server> {
-    let dir = socket.parent().ok_or_else(|| std::io::Error::other("the socket path has no parent directory"))?;
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+    let dir = socket
+        .parent()
+        .ok_or_else(|| std::io::Error::other("the socket path has no parent directory"))?;
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(dir)?;
     std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))?;
     let token_file = token_path(&socket);
     if UnixStream::connect(&socket).is_ok() {
-        return Err(std::io::Error::new(std::io::ErrorKind::AddrInUse, format!("{} is already served", socket.display())));
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::AddrInUse,
+            format!("{} is already served", socket.display()),
+        ));
     }
     let _ = std::fs::remove_file(&socket);
     let token = random_token()?;
     let _ = std::fs::remove_file(&token_file);
-    std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&token_file)?.write_all(token.as_bytes())?;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&token_file)?
+        .write_all(token.as_bytes())?;
     let listener = UnixListener::bind(&socket)?;
     std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600))?;
     let (tx, rx) = unbounded();
     let lease = Arc::new(Mutex::new(None::<Lease>));
-    std::thread::Builder::new().name("automation-listen".into()).spawn(move || {
-        for stream in listener.incoming().flatten() {
-            let (tx, token, lease) = (tx.clone(), token.clone(), lease.clone());
-            let _ = std::thread::Builder::new().name("automation-conn".into()).spawn(move || serve(stream, &tx, &token, &lease));
-        }
-    })?;
+    std::thread::Builder::new()
+        .name("automation-listen".into())
+        .spawn(move || {
+            for stream in listener.incoming().flatten() {
+                let (tx, token, lease) = (tx.clone(), token.clone(), lease.clone());
+                let _ = std::thread::Builder::new()
+                    .name("automation-conn".into())
+                    .spawn(move || serve(stream, &tx, &token, &lease));
+            }
+        })?;
     tracing::warn!(socket = %socket.display(), "automation server listening");
-    Ok(Server { rx, socket, token_file })
+    Ok(Server {
+        rx,
+        socket,
+        token_file,
+    })
 }
 
 fn claim(lease: &Mutex<Option<Lease>>, session: &str, tool: &str) -> Result<(), String> {
     claim_at(lease, session, tool, Instant::now())
 }
 
-fn claim_at(lease: &Mutex<Option<Lease>>, session: &str, tool: &str, now: Instant) -> Result<(), String> {
+fn claim_at(
+    lease: &Mutex<Option<Lease>>,
+    session: &str,
+    tool: &str,
+    now: Instant,
+) -> Result<(), String> {
     let mut l = lease.lock().unwrap_or_else(|e| e.into_inner());
-    if l.as_ref().is_some_and(|cur| now.saturating_duration_since(cur.active) >= IDLE) {
+    if l.as_ref()
+        .is_some_and(|cur| now.saturating_duration_since(cur.active) >= IDLE)
+    {
         *l = None;
     }
     match l.as_mut() {
         Some(cur) if cur.owner != session => {
             let left = IDLE.saturating_sub(now.saturating_duration_since(cur.active));
-            Err(format!("instance busy: another session holds it, it frees after {} s without use", left.as_secs().max(1)))
+            Err(format!(
+                "instance busy: another session holds it, it frees after {} s without use",
+                left.as_secs().max(1)
+            ))
         }
         _ if tool == "release" => {
             *l = None;
@@ -135,14 +174,24 @@ fn claim_at(lease: &Mutex<Option<Lease>>, session: &str, tool: &str, now: Instan
             Ok(())
         }
         None => {
-            *l = Some(Lease { owner: session.to_owned(), active: now });
+            *l = Some(Lease {
+                owner: session.to_owned(),
+                active: now,
+            });
             Ok(())
         }
     }
 }
 
-fn serve(stream: UnixStream, tx: &UnboundedSender<Request>, token: &str, lease: &Mutex<Option<Lease>>) {
-    let Ok(mut out) = stream.try_clone() else { return };
+fn serve(
+    stream: UnixStream,
+    tx: &UnboundedSender<Request>,
+    token: &str,
+    lease: &Mutex<Option<Lease>>,
+) {
+    let Ok(mut out) = stream.try_clone() else {
+        return;
+    };
     let mut reader = BufReader::new(stream.take(u64::MAX));
     let mut line = String::new();
     loop {
@@ -169,7 +218,12 @@ fn serve(stream: UnixStream, tx: &UnboundedSender<Request>, token: &str, lease: 
 
 pub const OFF: &str = "automation is turned off: enable it in User Settings > Developer, or start Phoenix with PHX_AUTOMATION=1";
 
-fn handle(msg: &Value, tx: &UnboundedSender<Request>, token: &str, lease: &Mutex<Option<Lease>>) -> Result<Value, String> {
+fn handle(
+    msg: &Value,
+    tx: &UnboundedSender<Request>,
+    token: &str,
+    lease: &Mutex<Option<Lease>>,
+) -> Result<Value, String> {
     if !crate::allowed() {
         return Err(OFF.into());
     }
@@ -177,16 +231,26 @@ fn handle(msg: &Value, tx: &UnboundedSender<Request>, token: &str, lease: &Mutex
     if !same(given, token) {
         return Err("bad token".into());
     }
-    let tool = msg.get("tool").and_then(Value::as_str).ok_or("missing tool")?.to_owned();
-    let session = msg.get("session").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or("anonymous");
+    let tool = msg
+        .get("tool")
+        .and_then(Value::as_str)
+        .ok_or("missing tool")?
+        .to_owned();
+    let session = msg
+        .get("session")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("anonymous");
     claim(lease, session, &tool)?;
     if tool == "release" {
         return Ok(json!({ "released": true }));
     }
     let args = msg.get("args").cloned().unwrap_or_else(|| json!({}));
     let (reply, wait) = channel();
-    tx.unbounded_send(Request { tool, args, reply }).map_err(|_| "Phoenix is shutting down".to_string())?;
-    wait.recv_timeout(REPLY_TIMEOUT).map_err(|_| "Phoenix did not answer in time".to_string())?
+    tx.unbounded_send(Request { tool, args, reply })
+        .map_err(|_| "Phoenix is shutting down".to_string())?;
+    wait.recv_timeout(REPLY_TIMEOUT)
+        .map_err(|_| "Phoenix did not answer in time".to_string())?
 }
 
 #[cfg(test)]

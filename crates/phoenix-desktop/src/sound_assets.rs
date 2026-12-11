@@ -136,17 +136,30 @@ pub fn out_dir() -> Option<PathBuf> {
 
 pub fn parse_bundle(js: &str) -> HashMap<String, String> {
     let mut out = HashMap::new();
-    let Some(at) = js.find("\"./message1.mp3\":") else { return out };
+    let Some(at) = js.find("\"./message1.mp3\":") else {
+        return out;
+    };
     let start = js[..at].rfind('{').map_or(at, |i| i + 1);
     let end = js[at..].find('}').map_or(js.len(), |i| at + i);
     for pair in js[start..end].split(',') {
-        let Some((k, v)) = pair.split_once(':') else { continue };
-        let Some(name) = k.trim_matches('"').strip_prefix("./").and_then(|k| k.strip_suffix(".mp3")) else { continue };
+        let Some((k, v)) = pair.split_once(':') else {
+            continue;
+        };
+        let Some(name) = k
+            .trim_matches('"')
+            .strip_prefix("./")
+            .and_then(|k| k.strip_suffix(".mp3"))
+        else {
+            continue;
+        };
         let id = v.trim_matches('"');
         if id.is_empty() || !id.bytes().all(|b| b.is_ascii_digit()) {
             continue;
         }
-        for pat in [format!("{id}(e,t,n){{\"use strict\";e.exports=n.p+\""), format!("{id}(e){{\"use strict\";e.exports=\"/assets/")] {
+        for pat in [
+            format!("{id}(e,t,n){{\"use strict\";e.exports=n.p+\""),
+            format!("{id}(e){{\"use strict\";e.exports=\"/assets/"),
+        ] {
             let mut from = 0;
             while let Some(i) = js[from..].find(&pat) {
                 let i = from + i;
@@ -167,9 +180,16 @@ pub fn parse_bundle(js: &str) -> HashMap<String, String> {
 pub fn table() -> &'static HashMap<String, String> {
     static T: OnceLock<HashMap<String, String>> = OnceLock::new();
     T.get_or_init(|| {
-        let mut t: HashMap<String, String> = KNOWN.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
+        let mut t: HashMap<String, String> = KNOWN
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect();
         'caches: for cache in phoenix_theme::icons::discord_caches() {
-            for (_, entry) in phoenix_theme::icons::cache::js_entries(&cache).into_iter().filter(|(n, _)| n.starts_with("web.")).take(4) {
+            for (_, entry) in phoenix_theme::icons::cache::js_entries(&cache)
+                .into_iter()
+                .filter(|(n, _)| n.starts_with("web."))
+                .take(4)
+            {
                 if let Some(js) = phoenix_theme::icons::cache::read_body(&entry) {
                     let parsed = parse_bundle(&js);
                     if !parsed.is_empty() {
@@ -254,7 +274,10 @@ fn download_any(file: &str) -> Option<Vec<u8>> {
     if phoenix_api::offline::active() {
         return None;
     }
-    phoenix_base::net::get(&format!("https://discord.com/assets/{file}"), Some(std::time::Duration::from_secs(20)))
+    phoenix_base::net::get(
+        &format!("https://discord.com/assets/{file}"),
+        Some(std::time::Duration::from_secs(20)),
+    )
 }
 
 fn fetch_into(dir: &Path, name: &str, cached: &HashMap<String, PathBuf>) -> Option<Vec<u8>> {
@@ -285,25 +308,31 @@ pub fn asset_file(file: &str) -> Option<PathBuf> {
     }
     static PENDING: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
     {
-        let mut p = PENDING.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut p = PENDING
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if p.iter().any(|f| f == file) {
             return None;
         }
         p.push(file.to_owned());
     }
     let file = file.to_owned();
-    let _ = std::thread::Builder::new().name("asset-fetch".into()).spawn(move || {
-        let ext = file.rsplit_once('.').map_or(String::new(), |(_, e)| format!(".{e}"));
-        let bytes = cached_with(&ext)
-            .get(&file)
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|b| entry_body_any(&b))
-            .or_else(|| download_any(&file));
-        if let Some(b) = bytes {
-            let _ = std::fs::create_dir_all(&dir);
-            let _ = std::fs::write(dir.join(&file), b);
-        }
-    });
+    let _ = std::thread::Builder::new()
+        .name("asset-fetch".into())
+        .spawn(move || {
+            let ext = file
+                .rsplit_once('.')
+                .map_or(String::new(), |(_, e)| format!(".{e}"));
+            let bytes = cached_with(&ext)
+                .get(&file)
+                .and_then(|p| std::fs::read(p).ok())
+                .and_then(|b| entry_body_any(&b))
+                .or_else(|| download_any(&file));
+            if let Some(b) = bytes {
+                let _ = std::fs::create_dir_all(&dir);
+                let _ = std::fs::write(dir.join(&file), b);
+            }
+        });
     None
 }
 
@@ -319,7 +348,11 @@ fn entry_body_any(bytes: &[u8]) -> Option<Vec<u8>> {
     let end = memchr::memmem::find(bytes.get(off..)?, &EOF_MAGIC).map_or(bytes.len(), |p| p + off);
     let raw = &bytes[off..end];
     let mut out = Vec::new();
-    if brotli_decompressor::Decompressor::new(raw, 4096).read_to_end(&mut out).is_ok() && !out.is_empty() {
+    if brotli_decompressor::Decompressor::new(raw, 4096)
+        .read_to_end(&mut out)
+        .is_ok()
+        && !out.is_empty()
+    {
         return Some(out);
     }
     (!raw.is_empty()).then(|| raw.to_vec())
@@ -329,31 +362,50 @@ const PRELOAD: &[&str] = &["message1", "message3", "call_ringing"];
 
 pub fn init() {
     let Some(dir) = out_dir() else { return };
-    let _ = std::thread::Builder::new().name("sound-extract".into()).spawn(move || {
-        let missing: Vec<&str> = PRELOAD.iter().chain(VOICE_LIST).copied().filter(|n| !dir.join(format!("{n}.mp3")).is_file()).collect();
-        if missing.is_empty() {
-            return;
-        }
-        let cached = cached_assets();
-        for n in missing {
-            let _ = fetch_into(&dir, n, &cached);
-        }
-    });
+    let _ = std::thread::Builder::new()
+        .name("sound-extract".into())
+        .spawn(move || {
+            let missing: Vec<&str> = PRELOAD
+                .iter()
+                .chain(VOICE_LIST)
+                .copied()
+                .filter(|n| !dir.join(format!("{n}.mp3")).is_file())
+                .collect();
+            if missing.is_empty() {
+                return;
+            }
+            let cached = cached_assets();
+            for n in missing {
+                let _ = fetch_into(&dir, n, &cached);
+            }
+        });
 }
 
 pub fn decode(bytes: &[u8]) -> Option<Pcm> {
     use symphonia::core::{
-        audio::SampleBuffer, codecs::DecoderOptions, errors::Error, formats::FormatOptions, io::MediaSourceStream,
-        meta::MetadataOptions, probe::Hint,
+        audio::SampleBuffer, codecs::DecoderOptions, errors::Error, formats::FormatOptions,
+        io::MediaSourceStream, meta::MetadataOptions, probe::Hint,
     };
-    let mss = MediaSourceStream::new(Box::new(std::io::Cursor::new(bytes.to_vec())), Default::default());
+    let mss = MediaSourceStream::new(
+        Box::new(std::io::Cursor::new(bytes.to_vec())),
+        Default::default(),
+    );
     let mut hint = Hint::new();
     hint.with_extension("mp3");
-    let probed = symphonia::default::get_probe().format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default()).ok()?;
+    let probed = symphonia::default::get_probe()
+        .format(
+            &hint,
+            mss,
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
+        .ok()?;
     let mut format = probed.format;
     let track = format.default_track()?;
     let tid = track.id;
-    let mut dec = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default()).ok()?;
+    let mut dec = symphonia::default::get_codecs()
+        .make(&track.codec_params, &DecoderOptions::default())
+        .ok()?;
     let (mut samples, mut rate, mut channels) = (Vec::new(), 0u32, 0u16);
     while let Ok(pkt) = format.next_packet() {
         if pkt.track_id() != tid {
@@ -372,7 +424,11 @@ pub fn decode(bytes: &[u8]) -> Option<Pcm> {
             Err(_) => break,
         }
     }
-    (rate > 0 && channels > 0 && !samples.is_empty()).then_some(Pcm { rate, channels, samples })
+    (rate > 0 && channels > 0 && !samples.is_empty()).then_some(Pcm {
+        rate,
+        channels,
+        samples,
+    })
 }
 
 #[cfg(test)]

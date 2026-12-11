@@ -1,9 +1,9 @@
 use std::cell::RefCell;
 
 use gpui::{
-    AnyElement, AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FontWeight, Hsla, IntoElement,
-    ParentElement, SharedString, Styled, Subscription, TitlebarOptions, Window, WindowBounds, WindowDecorations,
-    WindowOptions, div, prelude::*, px, size, svg,
+    AnyElement, AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FontWeight, Hsla,
+    IntoElement, ParentElement, SharedString, Styled, Subscription, TitlebarOptions, Window,
+    WindowBounds, WindowDecorations, WindowOptions, div, prelude::*, px, size, svg,
 };
 use gpui_component::Root;
 use phoenix_model::{Id, ImageRef};
@@ -49,7 +49,10 @@ pub fn close(cx: &mut App) {
 
 pub fn open<H: CallPopoutHost>(app: Entity<H>, cx: &mut App) {
     if let Some(handle) = POPOUT_HANDLE.with(|h| *h.borrow()) {
-        if handle.update(cx, |_, window, _| window.activate_window()).is_ok() {
+        if handle
+            .update(cx, |_, window, _| window.activate_window())
+            .is_ok()
+        {
             return;
         }
         clear_handle();
@@ -108,13 +111,21 @@ impl<H: CallPopoutHost> CallPopoutView<H> {
 
 fn tile_color<H: CallPopoutHost>(app: &H, user: Id) -> Hsla {
     match app.user(user).map(|u| &u.avatar) {
-        Some(ImageRef::Url(url)) => H::popout_avatar_color(url).map(c).unwrap_or(t(idx::BACKGROUND_BASE_LOWER)),
+        Some(ImageRef::Url(url)) => H::popout_avatar_color(url)
+            .map(c)
+            .unwrap_or(t(idx::BACKGROUND_BASE_LOWER)),
         Some(ImageRef::Default(ix)) => c(DEFAULT_AVATAR[*ix as usize % DEFAULT_AVATAR.len()]),
         None => t(idx::BACKGROUND_BASE_LOWER),
     }
 }
 
-fn render_popout_tile<H: CallPopoutHost>(app: &H, user_id: Id, stream: bool, w: f32, h: f32) -> AnyElement {
+fn render_popout_tile<H: CallPopoutHost>(
+    app: &H,
+    user_id: Id,
+    stream: bool,
+    w: f32,
+    h: f32,
+) -> AnyElement {
     let u = app.user(user_id);
     let me = user_id == app.me().id;
     let flags = phoenix_backend::voice_flags::flags(user_id);
@@ -123,8 +134,15 @@ fn render_popout_tile<H: CallPopoutHost>(app: &H, user_id: Id, stream: bool, w: 
     let white = t(idx::WHITE);
     let video = if stream {
         let skey = app.stream_key(user_id);
-        let watching = skey.as_ref().is_some_and(|k| app.voice().watching.contains(k));
-        (if me || watching { stream_image(user_id, me) } else { None }).or_else(|| demo_still(user_id))
+        let watching = skey
+            .as_ref()
+            .is_some_and(|k| app.voice().watching.contains(k));
+        (if me || watching {
+            stream_image(user_id, me)
+        } else {
+            None
+        })
+        .or_else(|| demo_still(user_id))
     } else if flags.video && !prefs::prefs().lock().user(user_id).video_disabled {
         if me {
             camera_image()
@@ -151,9 +169,25 @@ fn render_popout_tile<H: CallPopoutHost>(app: &H, user_id: Id, stream: bool, w: 
         .items_center()
         .justify_center()
         .map(|d| match video {
-            Some(img) => d.child(gpui::img(img).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Contain)),
-            None if stream => d.child(svg().path("icons/voice/screen.svg").size(z(40.)).text_color(white)),
-            None => d.child(<H as crate::panel_host::VoicePanelHost>::speaking_avatar(u, 72. * zoom(), None, speaking)),
+            Some(img) => d.child(
+                gpui::img(img)
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .object_fit(gpui::ObjectFit::Contain),
+            ),
+            None if stream => d.child(
+                svg()
+                    .path("icons/voice/screen.svg")
+                    .size(z(40.))
+                    .text_color(white),
+            ),
+            None => d.child(<H as crate::panel_host::VoicePanelHost>::speaking_avatar(
+                u,
+                72. * zoom(),
+                None,
+                speaking,
+            )),
         })
         .when(stream, |d| {
             d.child(
@@ -198,7 +232,13 @@ fn render_popout_tile<H: CallPopoutHost>(app: &H, user_id: Id, stream: bool, w: 
         .into_any_element()
 }
 
-fn ctrl_btn(id: &'static str, icon: SharedString, danger: bool, active: bool, tip: SharedString) -> gpui::Stateful<gpui::Div> {
+fn ctrl_btn(
+    id: &'static str,
+    icon: SharedString,
+    danger: bool,
+    active: bool,
+    tip: SharedString,
+) -> gpui::Stateful<gpui::Div> {
     let bg = if danger {
         t(idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT)
     } else if active {
@@ -213,7 +253,11 @@ fn ctrl_btn(id: &'static str, icon: SharedString, danger: bool, active: bool, ti
     } else {
         t(idx::BACKGROUND_MOD_MUTED)
     };
-    let fg = if active && !danger { t(idx::RED_400) } else { t(idx::WHITE) };
+    let fg = if active && !danger {
+        t(idx::RED_400)
+    } else {
+        t(idx::WHITE)
+    };
     div()
         .id(id)
         .w(z(if danger { 56. } else { 40. }))
@@ -238,7 +282,10 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
             window.remove_window();
             return div().size_full().bg(t(idx::BLACK)).into_any_element();
         };
-        let ch_name = app.channel(ch_id).map(|c| app.channel_label(c)).unwrap_or_else(|| phoenix_i18n::t!("call.title"));
+        let ch_name = app
+            .channel(ch_id)
+            .map(|c| app.channel_label(c))
+            .unwrap_or_else(|| phoenix_i18n::t!("call.title"));
         let mut tiles = Vec::new();
         if let Some(ch) = app.channel(ch_id) {
             for &u in app.call_members(ch) {
@@ -262,7 +309,10 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
         let h = (f32::from(vp.height) / k - m::TITLE_BAR_H - 72. - 16.).max(100.);
         let (_cols, tw) = crate::call::grid(tiles.len(), w, h, 8.);
         let th = tw * 9. / 16.;
-        let rendered_tiles: Vec<AnyElement> = tiles.iter().map(|&(u, s)| render_popout_tile(app, u, s, tw, th)).collect();
+        let rendered_tiles: Vec<AnyElement> = tiles
+            .iter()
+            .map(|&(u, s)| render_popout_tile(app, u, s, tw, th))
+            .collect();
         let muted = app.vc().mic_muted || app.vc().deafened;
         let deafened = app.vc().deafened;
         let app_ent = self.app.clone();
@@ -310,7 +360,12 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
                             .items_center()
                             .gap(z(8.))
                             .min_w_0()
-                            .child(svg().path(phoenix_theme::icons::path("speaker")).size(z(16.)).text_color(t(idx::CHANNEL_ICON)))
+                            .child(
+                                svg()
+                                    .path(phoenix_theme::icons::path("speaker"))
+                                    .size(z(16.))
+                                    .text_color(t(idx::CHANNEL_ICON)),
+                            )
                             .child(
                                 div()
                                     .text_size(z(14.))
@@ -340,7 +395,9 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
                                     .text_size(z(12.))
                                     .text_color(t(idx::INTERACTIVE_TEXT_DEFAULT))
                                     .child(phoenix_i18n::t!("call.return_main"))
-                                    .on_click(cx.listener(|this, _, w, cx| this.return_to_main(w, cx))),
+                                    .on_click(
+                                        cx.listener(|this, _, w, cx| this.return_to_main(w, cx)),
+                                    ),
                             )
                             .child(
                                 div()
@@ -351,9 +408,18 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
                                     .items_center()
                                     .justify_center()
                                     .cursor_pointer()
-                                    .hover(|s| s.bg(t(idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT)))
-                                    .child(svg().path(phoenix_theme::icons::path("window/close")).size(z(12.)).text_color(white))
-                                    .on_click(cx.listener(|this, _, w, cx| this.return_to_main(w, cx))),
+                                    .hover(|s| {
+                                        s.bg(t(idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_DEFAULT))
+                                    })
+                                    .child(
+                                        svg()
+                                            .path(phoenix_theme::icons::path("window/close"))
+                                            .size(z(12.))
+                                            .text_color(white),
+                                    )
+                                    .on_click(
+                                        cx.listener(|this, _, w, cx| this.return_to_main(w, cx)),
+                                    ),
                             ),
                     ),
             )
@@ -384,7 +450,11 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
                             (if muted { Icon::MicOff } else { Icon::Mic }).path(),
                             false,
                             muted,
-                            if muted { phoenix_i18n::t!("voice.unmute") } else { phoenix_i18n::t!("voice.mute") },
+                            if muted {
+                                phoenix_i18n::t!("voice.unmute")
+                            } else {
+                                phoenix_i18n::t!("voice.mute")
+                            },
                         )
                         .on_click(cx.listener(move |_, _, _, cx| {
                             app_ent.update(cx, |a, cx| {
@@ -396,10 +466,19 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
                     .child(
                         ctrl_btn(
                             "popout-deafen",
-                            (if deafened { Icon::HeadphonesOff } else { Icon::Headphones }).path(),
+                            (if deafened {
+                                Icon::HeadphonesOff
+                            } else {
+                                Icon::Headphones
+                            })
+                            .path(),
                             false,
                             deafened,
-                            if deafened { phoenix_i18n::t!("voice.undeafen") } else { phoenix_i18n::t!("voice.deafen") },
+                            if deafened {
+                                phoenix_i18n::t!("voice.undeafen")
+                            } else {
+                                phoenix_i18n::t!("voice.deafen")
+                            },
                         )
                         .on_click(cx.listener(move |_, _, _, cx| {
                             app_ent_deaf.update(cx, |a, cx| {
@@ -409,8 +488,8 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
                         })),
                     )
                     .child(
-                        ctrl_btn("popout-hangup", hangup_icon, true, false, hangup_label)
-                            .on_click(cx.listener(move |_, _, w, cx| {
+                        ctrl_btn("popout-hangup", hangup_icon, true, false, hangup_label).on_click(
+                            cx.listener(move |_, _, w, cx| {
                                 if hangup_disconnects {
                                     clear_handle();
                                 }
@@ -418,7 +497,8 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
                                 if hangup_disconnects {
                                     w.remove_window();
                                 }
-                            })),
+                            }),
+                        ),
                     )
                     .child(
                         div()
@@ -431,8 +511,21 @@ impl<H: CallPopoutHost> gpui::Render for CallPopoutView<H> {
                             .bg(t(idx::BACKGROUND_SURFACE_HIGH))
                             .hover(|s| s.bg(t(idx::BACKGROUND_MOD_MUTED)))
                             .cursor_pointer()
-                            .tip(if window.is_fullscreen() { phoenix_i18n::t!("call.exit_fullscreen") } else { phoenix_i18n::t!("call.fullscreen") })
-                            .child(svg().path(if window.is_fullscreen() { "icons/call/fullscreen-exit.svg" } else { "icons/call/fullscreen.svg" }).size(z(20.)).text_color(white))
+                            .tip(if window.is_fullscreen() {
+                                phoenix_i18n::t!("call.exit_fullscreen")
+                            } else {
+                                phoenix_i18n::t!("call.fullscreen")
+                            })
+                            .child(
+                                svg()
+                                    .path(if window.is_fullscreen() {
+                                        "icons/call/fullscreen-exit.svg"
+                                    } else {
+                                        "icons/call/fullscreen.svg"
+                                    })
+                                    .size(z(20.))
+                                    .text_color(white),
+                            )
                             .on_click(cx.listener(|_, _, w, _| w.toggle_fullscreen())),
                     ),
             )

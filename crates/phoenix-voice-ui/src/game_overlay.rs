@@ -1,7 +1,8 @@
 use std::cell::Cell;
 
 use gpui::{
-    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FontWeight, MouseButton, ParentElement, SharedString, Styled, Subscription, Window, WindowBounds, WindowKind,
+    AnyWindowHandle, App, AppContext, Bounds, Context, Entity, FontWeight, MouseButton,
+    ParentElement, SharedString, Styled, Subscription, Window, WindowBounds, WindowKind,
     WindowOptions, div, point, prelude::*, px, size,
 };
 use phoenix_backend::voice_flags::flags;
@@ -92,7 +93,10 @@ fn open<H: OverlayHost>(app: Entity<H>, cx: &mut App) {
         });
         cx.new(|cx| {
             let refresh = cx.observe(&app, |_, _, cx| cx.notify());
-            Overlay { app, _refresh: refresh }
+            Overlay {
+                app,
+                _refresh: refresh,
+            }
         })
     }) {
         Ok(handle) => HANDLE.with(|slot| slot.set(Some(handle.into()))),
@@ -114,7 +118,9 @@ impl<H: OverlayHost> gpui::Render for Overlay<H> {
         let speaking_only = app.local_prefs().flag(SPEAKERS, false);
         let notify = app.local_prefs().flag(NOTIFICATIONS, true);
         let channel = app.voice_channel().and_then(|channel| app.channel(channel));
-        let mut people = channel.map(|channel| channel.voice_users.clone()).unwrap_or_default();
+        let mut people = channel
+            .map(|channel| channel.voice_users.clone())
+            .unwrap_or_default();
         if channel.is_some() && !people.contains(&app.me().id) {
             people.push(app.me().id);
         }
@@ -132,7 +138,9 @@ impl<H: OverlayHost> gpui::Render for Overlay<H> {
             })
             .collect();
         let message = app.clip_message();
-        let title = channel.map(|ch| ch.name.clone()).unwrap_or_else(|| t!("game.overlay.no_voice"));
+        let title = channel
+            .map(|ch| ch.name.clone())
+            .unwrap_or_else(|| t!("game.overlay.no_voice"));
         if !enabled {
             cx.defer(close);
         }
@@ -160,7 +168,11 @@ impl<H: OverlayHost> gpui::Render for Overlay<H> {
                             .text_ellipsis()
                             .whitespace_nowrap()
                             .font_weight(FontWeight::SEMIBOLD)
-                            .child(if show_voice { title } else { t!("game.overlay") }),
+                            .child(if show_voice {
+                                title
+                            } else {
+                                t!("game.overlay")
+                            }),
                     )
                     .child(
                         div()
@@ -190,14 +202,22 @@ impl<H: OverlayHost> gpui::Render for Overlay<H> {
                                 .items_center()
                                 .gap(px(7.))
                                 .py(px(3.))
+                                .child(div().size(px(8.)).flex_none().rounded_full().bg(
+                                    if speaking {
+                                        gpui::rgb(0x39a96b)
+                                    } else {
+                                        gpui::rgb(0x666973)
+                                    },
+                                ))
                                 .child(
                                     div()
-                                        .size(px(8.))
-                                        .flex_none()
-                                        .rounded_full()
-                                        .bg(if speaking { gpui::rgb(0x39a96b) } else { gpui::rgb(0x666973) }),
+                                        .flex_1()
+                                        .min_w_0()
+                                        .whitespace_nowrap()
+                                        .text_ellipsis()
+                                        .overflow_hidden()
+                                        .child(name),
                                 )
-                                .child(div().flex_1().min_w_0().whitespace_nowrap().text_ellipsis().overflow_hidden().child(name))
                                 .when(flags.self_mute || flags.server_mute, |d| {
                                     d.child(icon(Icon::MicOff, 14., c(tok(idx::TEXT_MUTED))))
                                 })

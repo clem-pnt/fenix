@@ -9,7 +9,15 @@ use super::model::*;
 use crate::state::{FriendsTab, NavState, initial_tab, pending_badge};
 
 fn rel(user: u64, kind: RelationshipKind, since: i64) -> Relationship {
-    Relationship { user: Id(user), kind, nickname: None, since: Some(since), ignored: false, spam: false, note: None }
+    Relationship {
+        user: Id(user),
+        kind,
+        nickname: None,
+        since: Some(since),
+        ignored: false,
+        spam: false,
+        note: None,
+    }
 }
 
 fn game(key: &str, party: Option<&str>, start: i64) -> NowGame {
@@ -25,10 +33,20 @@ fn game(key: &str, party: Option<&str>, start: i64) -> NowGame {
 }
 
 fn nf(user: u64, name: &str, voice: Option<u64>, activity: bool) -> NowFriend {
-    NowFriend { user: Id(user), name: name.into(), voice: voice.map(Id), game: activity.then(|| game(name, None, 0)), stream: false }
+    NowFriend {
+        user: Id(user),
+        name: name.into(),
+        voice: voice.map(Id),
+        game: activity.then(|| game(name, None, 0)),
+        stream: false,
+    }
 }
 
-fn cards(friends: &[NowFriend], voice: &dyn Fn(Id) -> Vec<Id>, party: &dyn Fn(&str) -> Vec<Id>) -> Vec<NowCard> {
+fn cards(
+    friends: &[NowFriend],
+    voice: &dyn Fn(Id) -> Vec<Id>,
+    party: &dyn Fn(&str) -> Vec<Id>,
+) -> Vec<NowCard> {
     let ctx = NowCtx {
         voice_members: voice,
         party_members: party,
@@ -42,9 +60,23 @@ fn cards(friends: &[NowFriend], voice: &dyn Fn(Id) -> Vec<Id>, party: &dyn Fn(&s
 
 #[test]
 fn friends_in_one_voice_channel_share_a_card_with_the_other_members() {
-    let mut friends = vec![nf(1, "alchi", Some(50), false), nf(2, "fox", Some(50), false), nf(3, "solo", None, true)];
+    let mut friends = vec![
+        nf(1, "alchi", Some(50), false),
+        nf(2, "fox", Some(50), false),
+        nf(3, "solo", None, true),
+    ];
     friends[0].stream = true;
-    let cards = cards(&friends, &|v| if v == Id(50) { vec![Id(900), Id(2), Id(1)] } else { vec![] }, &|_| vec![]);
+    let cards = cards(
+        &friends,
+        &|v| {
+            if v == Id(50) {
+                vec![Id(900), Id(2), Id(1)]
+            } else {
+                vec![]
+            }
+        },
+        &|_| vec![],
+    );
     assert_eq!(cards.len(), 2);
     assert_eq!(cards[0].voice, Some(Id(50)));
     assert_eq!(cards[0].priority, vec![Id(1), Id(2)]);
@@ -88,7 +120,13 @@ fn friends_in_one_game_party_share_a_card_with_the_party_members() {
     let mut b = nf(2, "bob", None, false);
     b.game = Some(game("123", Some("p1"), 20));
     let solo = nf(3, "cat", None, true);
-    let cards = cards(&[a, b, solo], &|_| vec![], &|p| if p == "p1" { vec![Id(200), Id(2), Id(1)] } else { vec![] });
+    let cards = cards(&[a, b, solo], &|_| vec![], &|p| {
+        if p == "p1" {
+            vec![Id(200), Id(2), Id(1)]
+        } else {
+            vec![]
+        }
+    });
     assert_eq!(cards.len(), 2);
     assert_eq!(cards[0].priority, vec![Id(1), Id(2)]);
     assert_eq!(cards[0].games.len(), 1);
@@ -111,13 +149,23 @@ fn different_games_in_one_voice_channel_read_playing_multiple_games() {
 #[test]
 fn a_single_member_header_follows_the_activity_type() {
     let mut a = nf(1, "amy", None, false);
-    a.game = Some(NowGame { kind: ActivityKind::Listening, ..game("spotify", None, 0) });
-    assert_eq!(header_line(&cards(&[a], &|_| vec![], &|_| vec![])[0]), HeaderLine::Listening);
+    a.game = Some(NowGame {
+        kind: ActivityKind::Listening,
+        ..game("spotify", None, 0)
+    });
+    assert_eq!(
+        header_line(&cards(&[a], &|_| vec![], &|_| vec![])[0]),
+        HeaderLine::Listening
+    );
 }
 
 #[test]
 fn undiscoverable_voice_states_sink_the_card_or_drop_it() {
-    let friends = [nf(1, "amy", Some(50), false), nf(2, "bob", Some(60), false), nf(3, "cat", Some(70), false)];
+    let friends = [
+        nf(1, "amy", Some(50), false),
+        nf(2, "bob", Some(60), false),
+        nf(3, "cat", Some(70), false),
+    ];
     let voice = |v: Id| match v.0 {
         50 => vec![Id(1), Id(801)],
         60 => vec![Id(2)],
@@ -131,8 +179,14 @@ fn undiscoverable_voice_states_sink_the_card_or_drop_it() {
 #[test]
 fn a_single_xbox_player_reads_playing_on_xbox() {
     let mut a = nf(1, "amy", None, false);
-    a.game = Some(NowGame { xbox: true, ..game("xbox", None, 0) });
-    assert_eq!(header_line(&cards(&[a], &|_| vec![], &|_| vec![])[0]), HeaderLine::Xbox);
+    a.game = Some(NowGame {
+        xbox: true,
+        ..game("xbox", None, 0)
+    });
+    assert_eq!(
+        header_line(&cards(&[a], &|_| vec![], &|_| vec![])[0]),
+        HeaderLine::Xbox
+    );
     assert_eq!(spotify_artists("A; B; C"), "A, B, C");
 }
 
@@ -144,7 +198,12 @@ fn a_card_with_a_blocked_member_is_dropped() {
 
 #[test]
 fn affinity_users_come_first_then_friends_without_duplicates() {
-    let aff = |u: u64, rank: u32| Affinity { user: Id(u), communication_rank: rank, communication_probability: 0., vc_probability: 0. };
+    let aff = |u: u64, rank: u32| Affinity {
+        user: Id(u),
+        communication_rank: rank,
+        communication_probability: 0.,
+        vc_probability: 0.,
+    };
     let ids = now_playing_ids(&[aff(7, 3), aff(8, 16), aff(2, 1)], &[Id(1), Id(2)]);
     assert_eq!(ids, vec![Id(7), Id(2), Id(1)]);
 }
@@ -154,10 +213,19 @@ fn affinities_and_consent_parse_like_the_client() {
     let v = serde_json::json!({"user_affinities": [{"other_user_id": "42", "communication_rank": 3, "communication_probability": 0.5, "vc_probability": 0.25}, {"communication_rank": 1}]});
     assert_eq!(
         parse_affinities(&v),
-        vec![Affinity { user: Id(42), communication_rank: 3, communication_probability: 0.5, vc_probability: 0.25 }]
+        vec![Affinity {
+            user: Id(42),
+            communication_rank: 3,
+            communication_probability: 0.5,
+            vc_probability: 0.25
+        }]
     );
-    assert!(personalization_consented(&serde_json::json!({"personalization": {"consented": true}})));
-    assert!(!personalization_consented(&serde_json::json!({"usage_statistics": {"consented": true}})));
+    assert!(personalization_consented(
+        &serde_json::json!({"personalization": {"consented": true}})
+    ));
+    assert!(!personalization_consented(
+        &serde_json::json!({"usage_statistics": {"consented": true}})
+    ));
     assert_eq!(affinity_sort(1), Some(AffinitySort::Voice));
     assert_eq!(affinity_sort(0), None);
 }
@@ -200,15 +268,39 @@ fn pending_hides_spam_and_ignored_incoming() {
     ignored.ignored = true;
     let plain = rel(3, RelationshipKind::Incoming, 0);
     let out = rel(4, RelationshipKind::Outgoing, 0);
-    let shown: Vec<u64> =
-        [&spam, &ignored, &plain, &out].iter().filter(|r| in_tab(r, FriendsTab::Pending, false)).map(|r| r.user.0).collect();
+    let shown: Vec<u64> = [&spam, &ignored, &plain, &out]
+        .iter()
+        .filter(|r| in_tab(r, FriendsTab::Pending, false))
+        .map(|r| r.user.0)
+        .collect();
     assert_eq!(shown, vec![3, 4]);
-    assert_eq!(pending_badge(&[spam.clone(), ignored.clone(), plain.clone(), out.clone()]), 1);
-    let mut nav = NavState { relationships: vec![spam, ignored, plain, out], ..Default::default() };
-    nav.apply(NavEvent::GameRequests(vec![(Id(1), Id(50)), (Id(8), Id(50))]));
-    nav.apply(NavEvent::GameRequest { user: Id(9), app: Id(51), incoming: true });
-    assert_eq!(nav.pending_requests(), 3, "game requests count too, except from spam or ignored users");
-    nav.apply(NavEvent::GameRequest { user: Id(9), app: Id(51), incoming: false });
+    assert_eq!(
+        pending_badge(&[spam.clone(), ignored.clone(), plain.clone(), out.clone()]),
+        1
+    );
+    let mut nav = NavState {
+        relationships: vec![spam, ignored, plain, out],
+        ..Default::default()
+    };
+    nav.apply(NavEvent::GameRequests(vec![
+        (Id(1), Id(50)),
+        (Id(8), Id(50)),
+    ]));
+    nav.apply(NavEvent::GameRequest {
+        user: Id(9),
+        app: Id(51),
+        incoming: true,
+    });
+    assert_eq!(
+        nav.pending_requests(),
+        3,
+        "game requests count too, except from spam or ignored users"
+    );
+    nav.apply(NavEvent::GameRequest {
+        user: Id(9),
+        app: Id(51),
+        incoming: false,
+    });
     assert_eq!(nav.pending_requests(), 2);
 }
 
@@ -226,14 +318,26 @@ fn pending_incoming_newest_first_outgoing_by_name() {
         _ => "x".to_owned(),
     };
     order(&mut v, names, FriendsTab::Pending);
-    assert_eq!(v.iter().map(|r| r.user.0).collect::<Vec<_>>(), vec![3, 2, 4, 1]);
+    assert_eq!(
+        v.iter().map(|r| r.user.0).collect::<Vec<_>>(),
+        vec![3, 2, 4, 1]
+    );
 }
 
 #[test]
 fn first_section_follows_the_client() {
-    assert_eq!(initial_tab(&[rel(1, RelationshipKind::Friend, 0)]), FriendsTab::Online);
-    assert_eq!(initial_tab(&[rel(1, RelationshipKind::Incoming, 0)]), FriendsTab::Pending);
-    assert_eq!(initial_tab(&[rel(1, RelationshipKind::Outgoing, 0)]), FriendsTab::AddFriend);
+    assert_eq!(
+        initial_tab(&[rel(1, RelationshipKind::Friend, 0)]),
+        FriendsTab::Online
+    );
+    assert_eq!(
+        initial_tab(&[rel(1, RelationshipKind::Incoming, 0)]),
+        FriendsTab::Pending
+    );
+    assert_eq!(
+        initial_tab(&[rel(1, RelationshipKind::Outgoing, 0)]),
+        FriendsTab::AddFriend
+    );
 }
 
 #[test]

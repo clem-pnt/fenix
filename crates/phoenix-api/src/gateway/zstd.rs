@@ -13,7 +13,10 @@ impl Default for ZstdStream {
 
 impl ZstdStream {
     pub fn new() -> Self {
-        Self { ctx: DCtx::create(), out: Vec::with_capacity(64 * 1024) }
+        Self {
+            ctx: DCtx::create(),
+            out: Vec::with_capacity(64 * 1024),
+        }
     }
 
     pub fn push(&mut self, frame: &[u8]) -> Result<Option<String>, String> {
@@ -25,7 +28,9 @@ impl ZstdStream {
             }
             let len = self.out.len();
             let mut output = OutBuffer::around_pos(&mut self.out, len);
-            self.ctx.decompress_stream(&mut output, &mut input).map_err(|c| zstd_safe::get_error_name(c).to_owned())?;
+            self.ctx
+                .decompress_stream(&mut output, &mut input)
+                .map_err(|c| zstd_safe::get_error_name(c).to_owned())?;
             let full = output.pos() == output.capacity();
             if input.pos() == frame.len() && !full {
                 break;
@@ -54,7 +59,9 @@ impl Default for ZstdEncoder {
 
 impl ZstdEncoder {
     pub fn new() -> Self {
-        Self { ctx: CCtx::create() }
+        Self {
+            ctx: CCtx::create(),
+        }
     }
 
     pub fn encode(&mut self, data: &[u8]) -> Vec<u8> {
@@ -63,7 +70,14 @@ impl ZstdEncoder {
         loop {
             let len = out.len();
             let mut output = OutBuffer::around_pos(&mut out, len);
-            let left = self.ctx.compress_stream2(&mut output, &mut input, zstd_safe::zstd_sys::ZSTD_EndDirective::ZSTD_e_flush).expect("zstd");
+            let left = self
+                .ctx
+                .compress_stream2(
+                    &mut output,
+                    &mut input,
+                    zstd_safe::zstd_sys::ZSTD_EndDirective::ZSTD_e_flush,
+                )
+                .expect("zstd");
             if left == 0 && input.pos() == data.len() {
                 break;
             }
@@ -82,7 +96,10 @@ mod tests {
         let mut enc = ZstdEncoder::new();
         let mut dec = ZstdStream::new();
         let hello = r#"{"op":10,"d":{"heartbeat_interval":41250}}"#;
-        assert_eq!(dec.push(&enc.encode(hello.as_bytes())).unwrap().unwrap(), hello);
+        assert_eq!(
+            dec.push(&enc.encode(hello.as_bytes())).unwrap().unwrap(),
+            hello
+        );
         let big = format!(r#"{{"t":"X","d":"{}"}}"#, "abc".repeat(200_000));
         assert_eq!(dec.push(&enc.encode(big.as_bytes())).unwrap().unwrap(), big);
         let again = enc.encode(hello.as_bytes());

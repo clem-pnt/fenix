@@ -5,10 +5,12 @@ use std::time::Duration;
 use futures_util::{SinkExt, StreamExt};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
-use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-pub use protocol::{DaveServerMessage, Ready, ServerMessage, SessionDescription, VideoPayload, VoiceConnectInfo};
+pub use protocol::{
+    DaveServerMessage, Ready, ServerMessage, SessionDescription, VideoPayload, VoiceConnectInfo,
+};
 
 use crate::{Error, Result};
 
@@ -73,7 +75,9 @@ impl GatewayMachine {
             self.seq_ack = Some(s);
         }
         match &d.msg {
-            ServerMessage::Hello { heartbeat_interval_ms } => {
+            ServerMessage::Hello {
+                heartbeat_interval_ms,
+            } => {
                 let ms = heartbeat_interval_ms.clamp(1.0, 600_000.0);
                 self.heartbeat_interval = Some(Duration::from_millis(ms as u64));
             }
@@ -143,14 +147,23 @@ pub struct GatewayHandle {
 
 impl GatewayHandle {
     fn send(&self, c: Command) -> Result<()> {
-        self.tx.send(c).map_err(|_| Error::Closed { code: None, reason: "gateway task ended".into() })
+        self.tx.send(c).map_err(|_| Error::Closed {
+            code: None,
+            reason: "gateway task ended".into(),
+        })
     }
 
     pub fn send_text(&self, s: String) -> Result<()> {
         self.send(Command::Text(s))
     }
 
-    pub fn select_protocol(&self, address: &str, port: u16, mode: &str, codecs: &[crate::codec::CodecOffer]) -> Result<()> {
+    pub fn select_protocol(
+        &self,
+        address: &str,
+        port: u16,
+        mode: &str,
+        codecs: &[crate::codec::CodecOffer],
+    ) -> Result<()> {
         self.send_text(protocol::select_protocol(address, port, mode, codecs))
     }
 
@@ -175,7 +188,10 @@ impl GatewayHandle {
     }
 
     pub fn dave_key_package(&self, kp: Vec<u8>) -> Result<()> {
-        self.send(Command::Binary { opcode: protocol::op::DAVE_MLS_KEY_PACKAGE, payload: kp })
+        self.send(Command::Binary {
+            opcode: protocol::op::DAVE_MLS_KEY_PACKAGE,
+            payload: kp,
+        })
     }
 
     pub fn dave_commit_welcome(&self, cw: &crate::dave::mls::CommitWelcome) -> Result<()> {
@@ -183,7 +199,10 @@ impl GatewayHandle {
         if let Some(w) = &cw.welcome {
             p.extend_from_slice(w);
         }
-        self.send(Command::Binary { opcode: protocol::op::DAVE_MLS_COMMIT_WELCOME, payload: p })
+        self.send(Command::Binary {
+            opcode: protocol::op::DAVE_MLS_COMMIT_WELCOME,
+            payload: p,
+        })
     }
 
     pub fn close(&self) -> Result<()> {
@@ -202,7 +221,11 @@ pub const HELLO_TIMEOUT: Duration = Duration::from_secs(20);
 
 impl Default for ReconnectPolicy {
     fn default() -> Self {
-        Self { max_attempts: 5, backoff: Duration::from_millis(500), hello_timeout: HELLO_TIMEOUT }
+        Self {
+            max_attempts: 5,
+            backoff: Duration::from_millis(500),
+            hello_timeout: HELLO_TIMEOUT,
+        }
     }
 }
 
@@ -210,7 +233,11 @@ pub fn spawn(
     info: VoiceConnectInfo,
     url: Option<String>,
     policy: ReconnectPolicy,
-) -> (GatewayHandle, mpsc::UnboundedReceiver<GatewayEvent>, JoinHandle<Result<()>>) {
+) -> (
+    GatewayHandle,
+    mpsc::UnboundedReceiver<GatewayEvent>,
+    JoinHandle<Result<()>>,
+) {
     let (tx, rx) = mpsc::unbounded_channel();
     let (etx, erx) = mpsc::unbounded_channel();
     let url = url.unwrap_or_else(|| info.url());
@@ -232,13 +259,17 @@ async fn run(
 ) -> Result<()> {
     let mut attempts = 0u32;
     loop {
-        let exit = match connect_once(&mut m, &url, policy.hello_timeout, &mut cmds, &events).await {
+        let exit = match connect_once(&mut m, &url, policy.hello_timeout, &mut cmds, &events).await
+        {
             Ok(e) => e,
             Err(e) => Exit::Closed(None, e.to_string()),
         };
         match exit {
             Exit::UserClose => {
-                let _ = events.send(GatewayEvent::Closed { code: Some(1000), reason: "closed by client".into() });
+                let _ = events.send(GatewayEvent::Closed {
+                    code: Some(1000),
+                    reason: "closed by client".into(),
+                });
                 return Ok(());
             }
             Exit::Closed(code, reason) => {
@@ -251,7 +282,10 @@ async fn run(
                     tokio::time::sleep(policy.backoff * attempts).await;
                     continue;
                 }
-                let _ = events.send(GatewayEvent::Closed { code, reason: reason.clone() });
+                let _ = events.send(GatewayEvent::Closed {
+                    code,
+                    reason: reason.clone(),
+                });
                 return Err(Error::Closed { code, reason });
             }
         }
@@ -266,8 +300,17 @@ async fn connect_once(
     events: &mpsc::UnboundedSender<GatewayEvent>,
 ) -> Result<Exit> {
     let hello_by = tokio::time::Instant::now() + hello_timeout;
-    let no_hello = || Exit::Closed(None, format!("did not receive OP_HELLO within {} ms", hello_timeout.as_millis()));
-    let Ok(open) = tokio::time::timeout_at(hello_by, tokio_tungstenite::connect_async(url)).await else {
+    let no_hello = || {
+        Exit::Closed(
+            None,
+            format!(
+                "did not receive OP_HELLO within {} ms",
+                hello_timeout.as_millis()
+            ),
+        )
+    };
+    let Ok(open) = tokio::time::timeout_at(hello_by, tokio_tungstenite::connect_async(url)).await
+    else {
         return Ok(no_hello());
     };
     let (mut ws, _) = open?;
@@ -357,9 +400,11 @@ mod tests {
     fn machine_identify_then_resume() {
         let mut m = GatewayMachine::new(info());
         assert!(m.on_open().contains("\"op\":0"));
-        m.on_text(r#"{"op":8,"d":{"heartbeat_interval":41250.5}}"#).unwrap();
+        m.on_text(r#"{"op":8,"d":{"heartbeat_interval":41250.5}}"#)
+            .unwrap();
         assert_eq!(m.heartbeat_interval(), Some(Duration::from_millis(41250)));
-        m.on_text(r#"{"op":2,"seq":4,"d":{"ssrc":1,"ip":"1.1.1.1","port":1,"modes":[]}}"#).unwrap();
+        m.on_text(r#"{"op":2,"seq":4,"d":{"ssrc":1,"ip":"1.1.1.1","port":1,"modes":[]}}"#)
+            .unwrap();
         assert_eq!(m.state(), State::Connected);
         m.on_binary(&[0, 5, 25, 1, 2]).unwrap();
         assert_eq!(m.seq_ack(), Some(5));
@@ -387,11 +432,18 @@ mod tests {
     }
 
     fn quick_hello(ms: u64) -> ReconnectPolicy {
-        ReconnectPolicy { max_attempts: 0, backoff: Duration::from_millis(10), hello_timeout: Duration::from_millis(ms) }
+        ReconnectPolicy {
+            max_attempts: 0,
+            backoff: Duration::from_millis(10),
+            hello_timeout: Duration::from_millis(ms),
+        }
     }
 
     async fn next(rx: &mut mpsc::UnboundedReceiver<GatewayEvent>) -> GatewayEvent {
-        tokio::time::timeout(Duration::from_secs(5), rx.recv()).await.expect("event timeout").expect("channel")
+        tokio::time::timeout(Duration::from_secs(5), rx.recv())
+            .await
+            .expect("event timeout")
+            .expect("channel")
     }
 
     #[tokio::test]
@@ -411,7 +463,9 @@ mod tests {
         });
         let (_h, mut rx, task) = spawn(info(), Some(format!("ws://{addr}")), quick_hello(300));
         match next(&mut rx).await {
-            GatewayEvent::Closed { code: None, reason } => assert!(reason.contains("OP_HELLO"), "{reason}"),
+            GatewayEvent::Closed { code: None, reason } => {
+                assert!(reason.contains("OP_HELLO"), "{reason}")
+            }
             e => panic!("unexpected {e:?}"),
         }
         let err = task.await.unwrap().unwrap_err();
@@ -429,8 +483,13 @@ mod tests {
             drop(s);
         });
         let (_h, mut rx, task) = spawn(info(), Some(format!("ws://{addr}")), quick_hello(300));
-        assert!(matches!(next(&mut rx).await, GatewayEvent::Closed { code: None, .. }));
-        assert!(crate::connection::retryable(&task.await.unwrap().unwrap_err()));
+        assert!(matches!(
+            next(&mut rx).await,
+            GatewayEvent::Closed { code: None, .. }
+        ));
+        assert!(crate::connection::retryable(
+            &task.await.unwrap().unwrap_err()
+        ));
         hold.abort();
     }
 
@@ -442,7 +501,11 @@ mod tests {
             let (s, _) = listener.accept().await.unwrap();
             let mut ws = tokio_tungstenite::accept_async(s).await.unwrap();
             let _ = ws.next().await;
-            ws.send(Message::Text(r#"{"op":8,"d":{"heartbeat_interval":5000}}"#.into())).await.unwrap();
+            ws.send(Message::Text(
+                r#"{"op":8,"d":{"heartbeat_interval":5000}}"#.into(),
+            ))
+            .await
+            .unwrap();
             ws.send(Message::Text(r#"{"op":2,"seq":1,"d":{"ssrc":11,"ip":"127.0.0.1","port":4000,"modes":["aead_aes256_gcm_rtpsize"],"streams":[]}}"#.into())).await.unwrap();
             tokio::time::sleep(Duration::from_millis(600)).await;
             let _ = ws.close(None).await;

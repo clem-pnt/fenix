@@ -35,14 +35,27 @@ impl Ladder {
     pub fn new(width: u32, height: u32) -> Self {
         let budget = width as u64 * height as u64;
         let ok = |v: u32| matches!(v % 16, 0 | 4 | 8 | 10);
-        let sizes: Vec<(u32, u32)> = (1..4096u32).filter(|h| (16 * h) % 9 == 0).map(|h| (16 * h / 9, h)).filter(|&(w, h)| ok(w) && ok(h)).collect();
+        let sizes: Vec<(u32, u32)> = (1..4096u32)
+            .filter(|h| (16 * h) % 9 == 0)
+            .map(|h| (16 * h / 9, h))
+            .filter(|&(w, h)| ok(w) && ok(h))
+            .collect();
         let mut rungs = Vec::new();
         let mut last_w = 0;
         let mut want = 100i32;
         for count in 1..=25u64 {
-            let fit = sizes.iter().take_while(|&&(w, h)| w as u64 * h as u64 * count <= budget).last().copied().unwrap_or((0, 0));
+            let fit = sizes
+                .iter()
+                .take_while(|&&(w, h)| w as u64 * h as u64 * count <= budget)
+                .last()
+                .copied()
+                .unwrap_or((0, 0));
             if fit.0 != last_w {
-                rungs.push(Rung { want: want.max(0) as u32, width: fit.0, height: fit.1 });
+                rungs.push(Rung {
+                    want: want.max(0) as u32,
+                    width: fit.0,
+                    height: fit.1,
+                });
                 want -= 10;
                 last_w = fit.0;
             }
@@ -57,7 +70,9 @@ impl Ladder {
     }
 
     pub fn max_sink_value(&self, participants: usize, pixels: u64) -> u32 {
-        let Some(first) = self.rungs.first() else { return 100 };
+        let Some(first) = self.rungs.first() else {
+            return 100;
+        };
         let mut n = first.want;
         for r in &self.rungs {
             if pixels > 0 && pixels < r.pixels() {
@@ -101,7 +116,17 @@ pub struct SinkWants {
 
 impl SinkWants {
     pub fn new(me: u64) -> Self {
-        Self { ladder: Ladder::default(), me, video: BTreeMap::new(), audio: BTreeMap::new(), view: CallView { incoming_video: true, ..Default::default() }, latest: any(100) }
+        Self {
+            ladder: Ladder::default(),
+            me,
+            video: BTreeMap::new(),
+            audio: BTreeMap::new(),
+            view: CallView {
+                incoming_video: true,
+                ..Default::default()
+            },
+            latest: any(100),
+        }
     }
 
     pub fn set_video(&mut self, user: u64, layers: &[Layer]) {
@@ -140,7 +165,11 @@ impl SinkWants {
     }
 
     pub fn compute(&self) -> Wants {
-        let count = self.video.keys().filter(|u| !self.view.video_disabled.contains(u)).count();
+        let count = self
+            .video
+            .keys()
+            .filter(|u| !self.view.video_disabled.contains(u))
+            .count();
         let n = self.ladder.max_sink_value(count, 0);
         let mut w = any(n);
         let one_to_one = self.view.others == 1;
@@ -192,7 +221,11 @@ impl SinkWants {
 }
 
 pub fn wants_json(w: &Wants) -> Value {
-    Value::Object(w.iter().map(|(k, v)| (k.clone(), json!(v))).collect::<Map<_, _>>())
+    Value::Object(
+        w.iter()
+            .map(|(k, v)| (k.clone(), json!(v)))
+            .collect::<Map<_, _>>(),
+    )
 }
 
 #[derive(Debug, Default)]
@@ -206,7 +239,11 @@ pub struct GoLiveWants {
 
 impl GoLiveWants {
     pub fn new() -> Self {
-        Self { zoom: 1.0, incoming_video: true, ..Default::default() }
+        Self {
+            zoom: 1.0,
+            incoming_video: true,
+            ..Default::default()
+        }
     }
 
     pub fn set_stream(&mut self, layers: &[Layer]) {
@@ -229,7 +266,8 @@ impl GoLiveWants {
             m.insert(key, json!(0));
             return Some(Value::Object(m));
         }
-        let px = (self.size.0 as f64 * self.size.1 as f64 * self.zoom as f64 * self.zoom as f64).floor() as u64;
+        let px = (self.size.0 as f64 * self.size.1 as f64 * self.zoom as f64 * self.zoom as f64)
+            .floor() as u64;
         let mut counts = Map::new();
         counts.insert(key.clone(), json!(px));
         m.insert(key, json!(100));
@@ -252,22 +290,40 @@ mod tests {
     use super::*;
 
     fn layer(ssrc: u32, quality: u32) -> Layer {
-        Layer { ssrc, rtx_ssrc: ssrc + 1, quality }
+        Layer {
+            ssrc,
+            rtx_ssrc: ssrc + 1,
+            quality,
+        }
     }
 
     #[test]
     fn ladder_matches_the_client_table() {
         let l = Ladder::default();
-        let r: Vec<(u32, u32, u32)> = l.rungs().iter().map(|r| (r.want, r.width, r.height)).collect();
+        let r: Vec<(u32, u32, u32)> = l
+            .rungs()
+            .iter()
+            .map(|r| (r.want, r.width, r.height))
+            .collect();
         assert_eq!(r.last(), Some(&(100, 1280, 720)));
         assert_eq!(r.iter().rev().nth(1), Some(&(90, 896, 504)));
         assert!(r.windows(2).all(|w| w[0].0 < w[1].0 && w[0].1 < w[1].1));
-        assert!(r.iter().all(|&(want, w, h)| want > 0 && want % 10 == 0 && w * 9 == h * 16));
+        assert!(
+            r.iter()
+                .all(|&(want, w, h)| want > 0 && want % 10 == 0 && w * 9 == h * 16)
+        );
         assert_eq!(l.max_sink_value(0, 0), 100);
         assert_eq!(l.max_sink_value(1, 0), 100);
         assert_eq!(l.max_sink_value(2, 0), 90);
         assert!(l.max_sink_value(9, 0) < l.max_sink_value(4, 0));
-        assert_eq!(l.max_sink_value(1, 320 * 180), l.rungs().iter().find(|r| r.pixels() > 320 * 180).unwrap().want);
+        assert_eq!(
+            l.max_sink_value(1, 320 * 180),
+            l.rungs()
+                .iter()
+                .find(|r| r.pixels() > 320 * 180)
+                .unwrap()
+                .want
+        );
         assert_eq!(l.max_sink_value(1, 4000 * 4000), 100);
     }
 
@@ -275,7 +331,11 @@ mod tests {
     fn one_camera_needs_no_op15_and_more_lower_the_any_level() {
         let mut s = SinkWants::new(1);
         s.set_video(2, &[layer(20, 100)]);
-        s.set_view(CallView { others: 3, incoming_video: true, ..Default::default() });
+        s.set_view(CallView {
+            others: 3,
+            incoming_video: true,
+            ..Default::default()
+        });
         assert_eq!(s.update(), None);
         s.set_video(3, &[layer(30, 100)]);
         let w = s.update().unwrap();
@@ -289,17 +349,32 @@ mod tests {
         let mut s = SinkWants::new(1);
         s.set_video(2, &[layer(20, 50), layer(22, 100)]);
         s.set_video(3, &[layer(30, 100)]);
-        s.set_view(CallView { others: 3, selected: Some(2), incoming_video: true, ..Default::default() });
+        s.set_view(CallView {
+            others: 3,
+            selected: Some(2),
+            incoming_video: true,
+            ..Default::default()
+        });
         let w = s.compute();
         assert_eq!(w.get("any"), Some(&90));
         assert_eq!(w.get("22"), Some(&100));
         assert_eq!(w.get("20"), Some(&0));
         assert_eq!(w.get("30"), None);
-        s.set_view(CallView { others: 3, incoming_video: true, ..Default::default() });
+        s.set_view(CallView {
+            others: 3,
+            incoming_video: true,
+            ..Default::default()
+        });
         let w = s.compute();
         assert_eq!(w.get("22"), Some(&0));
         assert_eq!(w.get("20"), None);
-        s.set_view(CallView { others: 3, selected: Some(2), pip: true, incoming_video: true, ..Default::default() });
+        s.set_view(CallView {
+            others: 3,
+            selected: Some(2),
+            pip: true,
+            incoming_video: true,
+            ..Default::default()
+        });
         assert_eq!(s.compute().get("22"), Some(&0));
     }
 
@@ -308,9 +383,19 @@ mod tests {
         let l = Ladder::default();
         let mut s = SinkWants::new(1);
         s.set_video(2, &[layer(20, 100)]);
-        s.set_view(CallView { others: 1, pixels: HashMap::from([(2, 400 * 225)]), incoming_video: true, ..Default::default() });
+        s.set_view(CallView {
+            others: 1,
+            pixels: HashMap::from([(2, 400 * 225)]),
+            incoming_video: true,
+            ..Default::default()
+        });
         assert_eq!(s.compute().get("20"), Some(&l.max_sink_value(1, 400 * 225)));
-        s.set_view(CallView { others: 1, pixels: HashMap::from([(2, 1920 * 1080)]), incoming_video: true, ..Default::default() });
+        s.set_view(CallView {
+            others: 1,
+            pixels: HashMap::from([(2, 1920 * 1080)]),
+            incoming_video: true,
+            ..Default::default()
+        });
         assert_eq!(s.compute().get("20"), Some(&100));
     }
 
@@ -321,13 +406,23 @@ mod tests {
         s.set_audio(1, 100);
         s.set_video(3, &[layer(30, 100)]);
         s.set_video(1, &[layer(10, 100)]);
-        s.set_view(CallView { others: 2, local_mutes: HashSet::from([2]), video_disabled: HashSet::from([3]), incoming_video: true, ..Default::default() });
+        s.set_view(CallView {
+            others: 2,
+            local_mutes: HashSet::from([2]),
+            video_disabled: HashSet::from([3]),
+            incoming_video: true,
+            ..Default::default()
+        });
         let w = s.compute();
         assert_eq!(w.get("200"), Some(&0));
         assert_eq!(w.get("30"), Some(&0));
         assert_eq!(w.get("10"), None);
         assert_eq!(w.get("100"), None);
-        s.set_view(CallView { others: 2, incoming_video: false, ..Default::default() });
+        s.set_view(CallView {
+            others: 2,
+            incoming_video: false,
+            ..Default::default()
+        });
         assert_eq!(s.compute().get("30"), Some(&0));
         s.remove_user(3);
         assert_eq!(s.compute(), any(100));
@@ -338,12 +433,21 @@ mod tests {
         let mut g = GoLiveWants::new();
         assert_eq!(g.update(), None);
         g.set_stream(&[layer(77, 100)]);
-        assert_eq!(g.update(), Some(json!({"77": 100, "pixelCounts": {"77": 0}})));
+        assert_eq!(
+            g.update(),
+            Some(json!({"77": 100, "pixelCounts": {"77": 0}}))
+        );
         g.set_size(1280, 720, 1.0);
-        assert_eq!(g.update(), Some(json!({"77": 100, "pixelCounts": {"77": 921600}})));
+        assert_eq!(
+            g.update(),
+            Some(json!({"77": 100, "pixelCounts": {"77": 921600}}))
+        );
         assert_eq!(g.update(), None);
         g.set_size(1280, 720, 2.0);
-        assert_eq!(g.compute(), Some(json!({"77": 100, "pixelCounts": {"77": 3686400}})));
+        assert_eq!(
+            g.compute(),
+            Some(json!({"77": 100, "pixelCounts": {"77": 3686400}}))
+        );
         g.set_incoming_video(false);
         assert_eq!(g.compute(), Some(json!({"77": 0})));
     }

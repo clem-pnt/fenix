@@ -49,7 +49,13 @@ impl Soundshare {
         let mut enc = OpusEncoder::new(true, BITRATE)?;
         let feed = match source {
             Source::Monitor => match Command::new("parec")
-                .args(["--device=@DEFAULT_MONITOR@", "--format=s16le", "--rate=48000", "--channels=2", "--latency-msec=20"])
+                .args([
+                    "--device=@DEFAULT_MONITOR@",
+                    "--format=s16le",
+                    "--rate=48000",
+                    "--channels=2",
+                    "--latency-msec=20",
+                ])
                 .stdin(Stdio::null())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::null())
@@ -78,13 +84,20 @@ impl Soundshare {
                 };
                 match feed {
                     Feed::Parec(mut parec) => {
-                        let Some(mut stdout) = parec.0.stdout.take() else { return };
+                        let Some(mut stdout) = parec.0.stdout.take() else {
+                            return;
+                        };
                         let mut buf = vec![0u8; FRAME_SAMPLES * 4];
                         while !s2.load(Ordering::Relaxed) {
                             if stdout.read_exact(&mut buf).is_err() {
                                 break;
                             }
-                            let pcm: Vec<i16> = buf.as_chunks::<2>().0.iter().map(|b| i16::from_le_bytes([b[0], b[1]])).collect();
+                            let pcm: Vec<i16> = buf
+                                .as_chunks::<2>()
+                                .0
+                                .iter()
+                                .map(|b| i16::from_le_bytes([b[0], b[1]]))
+                                .collect();
                             if !send(&pcm) {
                                 break;
                             }
@@ -113,7 +126,10 @@ impl Soundshare {
                 }
             })
             .map_err(Error::Io)?;
-        Ok(Self { stop, thread: Some(thread) })
+        Ok(Self {
+            stop,
+            thread: Some(thread),
+        })
     }
 }
 

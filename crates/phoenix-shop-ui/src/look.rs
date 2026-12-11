@@ -3,10 +3,12 @@ use std::{
     collections::HashMap,
 };
 
-use gpui::{AnyElement, IntoElement, ObjectFit, ParentElement, SharedString, Styled, div, img, prelude::*};
-use phoenix_theme::{c, generated::idx, tok, z};
+use gpui::{
+    AnyElement, IntoElement, ObjectFit, ParentElement, SharedString, Styled, div, img, prelude::*,
+};
 use phoenix_api::rest::collectibles::LookSku;
 use phoenix_backend::types::collectibles::Kind;
+use phoenix_theme::{c, generated::idx, tok, z};
 
 pub use crate::model::kind;
 
@@ -49,7 +51,11 @@ pub fn renderable(look: &Look) -> bool {
 }
 
 pub fn set_button_experiment(list: &[(u32, i64)]) {
-    BUTTON_EXP.with(|e| e.set(Some(phoenix_api::rest::experiments::bucket(list, BUTTON_EXPERIMENT) == 1)));
+    BUTTON_EXP.with(|e| {
+        e.set(Some(
+            phoenix_api::rest::experiments::bucket(list, BUTTON_EXPERIMENT) == 1,
+        ))
+    });
 }
 
 pub fn button_experiment_cached() -> bool {
@@ -70,13 +76,21 @@ pub fn button_shown(experiment: bool, look: &Look) -> bool {
 }
 
 pub fn preview(l: &LookSku) -> AnyElement {
-    let url = kind(l.kind).and_then(|k| phoenix_backend::types::collectibles::item_preview(k, &l.item));
+    let url =
+        kind(l.kind).and_then(|k| phoenix_backend::types::collectibles::item_preview(k, &l.item));
     let r = z(4.);
     match kind(l.kind) {
         Some(Kind::Decoration) => div()
             .relative()
             .size(z(42.))
-            .child(img(PLACEHOLDER_AVATAR).absolute().left(z(3.5)).top(z(3.5)).size(z(35.)).rounded_full())
+            .child(
+                img(PLACEHOLDER_AVATAR)
+                    .absolute()
+                    .left(z(3.5))
+                    .top(z(3.5))
+                    .size(z(35.))
+                    .rounded_full(),
+            )
             .children(url.map(|u| img(u).absolute().left_0().top_0().size(z(42.))))
             .into_any_element(),
         Some(Kind::Nameplate) => div()
@@ -105,15 +119,33 @@ pub fn skeleton(ix: usize) -> AnyElement {
         .items_center()
         .gap(z(8.))
         .p(z(8.))
-        .child(div().size(z(45.)).flex_none().rounded(z(4.)).bg(c(tok(idx::BACKGROUND_MOD_MUTED))))
+        .child(
+            div()
+                .size(z(45.))
+                .flex_none()
+                .rounded(z(4.))
+                .bg(c(tok(idx::BACKGROUND_MOD_MUTED))),
+        )
         .child(
             div()
                 .flex_1()
                 .flex()
                 .flex_col()
                 .gap(z(8.))
-                .child(div().h(z(14.)).w_full().rounded(z(4.)).bg(c(tok(idx::BACKGROUND_MOD_MUTED))))
-                .child(div().h(z(14.)).w(gpui::relative(0.7)).rounded(z(4.)).bg(c(tok(idx::BACKGROUND_MOD_MUTED)))),
+                .child(
+                    div()
+                        .h(z(14.))
+                        .w_full()
+                        .rounded(z(4.))
+                        .bg(c(tok(idx::BACKGROUND_MOD_MUTED))),
+                )
+                .child(
+                    div()
+                        .h(z(14.))
+                        .w(gpui::relative(0.7))
+                        .rounded(z(4.))
+                        .bg(c(tok(idx::BACKGROUND_MOD_MUTED))),
+                ),
         )
         .into_any_element()
 }

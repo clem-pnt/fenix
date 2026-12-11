@@ -28,7 +28,13 @@ pub fn standalone_thread_body(name: &str, kind: u8, auto_archive_minutes: u32) -
 }
 
 impl RestClient {
-    pub async fn create_standalone_thread(&self, channel: ChannelId, name: &str, kind: u8, auto_archive_minutes: u32) -> Result<Channel> {
+    pub async fn create_standalone_thread(
+        &self,
+        channel: ChannelId,
+        name: &str,
+        kind: u8,
+        auto_archive_minutes: u32,
+    ) -> Result<Channel> {
         self.call(
             Method::POST,
             &format!("/channels/{channel}/threads"),
@@ -57,8 +63,17 @@ mod tests {
         assert_eq!(b["name"], "release plans");
         assert_eq!(b["type"], 11);
         assert_eq!(b["auto_archive_duration"], 4320);
-        assert_eq!(standalone_thread_body(" ", PRIVATE_THREAD, 60)["name"], "New Thread");
-        assert_eq!(standalone_thread_body(&"x".repeat(150), 11, 60)["name"].as_str().unwrap().len(), 100);
+        assert_eq!(
+            standalone_thread_body(" ", PRIVATE_THREAD, 60)["name"],
+            "New Thread"
+        );
+        assert_eq!(
+            standalone_thread_body(&"x".repeat(150), 11, 60)["name"]
+                .as_str()
+                .unwrap()
+                .len(),
+            100
+        );
     }
 
     #[tokio::test]
@@ -76,7 +91,11 @@ mod tests {
                 if let Some(h) = text.find("\r\n\r\n") {
                     let len = text[..h]
                         .lines()
-                        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()))
+                        .find_map(|l| {
+                            l.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|v| v.trim().parse::<usize>().unwrap())
+                        })
                         .unwrap_or(0);
                     if buf.len() >= h + 4 + len {
                         break;
@@ -87,12 +106,22 @@ mod tests {
                 }
             }
             let body = r#"{"id":"42","type":11,"name":"plans","guild_id":"1","parent_id":"7"}"#;
-            let resp = format!("HTTP/1.1 201 Created\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len());
+            let resp = format!(
+                "HTTP/1.1 201 Created\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                body.len()
+            );
             sock.write_all(resp.as_bytes()).await.unwrap();
             String::from_utf8(buf).unwrap()
         });
-        let rest = RestClient::with_base(Some("test-token".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
-        let ch = rest.create_standalone_thread(Snowflake(7), "plans", PUBLIC_THREAD, 4320).await.unwrap();
+        let rest = RestClient::with_base(
+            Some("test-token".into()),
+            crate::ClientProperties::linux_desktop(),
+            format!("http://{addr}"),
+        );
+        let ch = rest
+            .create_standalone_thread(Snowflake(7), "plans", PUBLIC_THREAD, 4320)
+            .await
+            .unwrap();
         assert_eq!(ch.id, Snowflake(42));
         let req = server.await.unwrap();
         assert!(req.starts_with("POST /channels/7/threads "), "{req}");

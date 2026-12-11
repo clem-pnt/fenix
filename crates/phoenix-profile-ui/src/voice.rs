@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, Pixels, Styled, Window, div, prelude::*, svg};
+use gpui::{
+    AnyElement, Context, Entity, FontWeight, Hsla, IntoElement, ParentElement, Pixels, Styled,
+    Window, div, prelude::*, svg,
+};
 
 use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
@@ -7,7 +10,13 @@ use phoenix_theme::{c, generated::idx, tok, z};
 
 pub trait VoiceCardHost: AppHost + phoenix_host::SharedHost {
     fn voice_channel_of(&self, user: Id) -> Option<&Channel>;
-    fn voice_status(&self, entity: &Entity<Self>, channel: Id, src: &str, font_px: f32) -> AnyElement;
+    fn voice_status(
+        &self,
+        entity: &Entity<Self>,
+        channel: Id,
+        src: &str,
+        font_px: f32,
+    ) -> AnyElement;
     fn open_voice_activity_menu(pos: gpui::Point<Pixels>, user: Id, window: &mut Window);
     fn open_voice(&mut self, channel: Id, cx: &mut Context<Self>);
     fn open_voice_guild(&mut self, guild: Option<Id>, cx: &mut Context<Self>);
@@ -36,14 +45,24 @@ pub const SLOTS: [&[Slot]; 4] = [
     &[s(23., 23., 52.)],
     &[s(13., 13., 32.), s(41., 41., 44.)],
     &[s(9., 14., 31.), s(27., 53., 34.), s(52., 11., 36.)],
-    &[s(10., 10., 36.), s(10., 57., 31.), s(57., 10., 31.), s(52., 52., 36.)],
+    &[
+        s(10., 10., 36.),
+        s(10., 57., 31.),
+        s(57., 10., 31.),
+        s(52., 52., 36.),
+    ],
 ];
 
 pub const POPOUT_SLOTS: [&[Slot]; 4] = [
     &[s(15., 15., 28.)],
     &[s(7., 7., 20.), s(25., 25., 26.)],
     &[s(5., 10., 18.), s(15., 31., 22.), s(29., 5., 24.)],
-    &[s(5., 5., 22.), s(7., 33., 18.), s(33., 7., 18.), s(31., 31., 22.)],
+    &[
+        s(5., 5., 22.),
+        s(7., 33., 18.),
+        s(33., 7., 18.),
+        s(31., 31., 22.),
+    ],
 ];
 
 pub fn slots(count: usize) -> &'static [Slot] {
@@ -62,7 +81,11 @@ pub fn overflow(count: usize) -> Option<(usize, usize)> {
 }
 
 pub fn overflow_label(more: usize) -> String {
-    if more > 99 { ">99".into() } else { format!("+{more}") }
+    if more > 99 {
+        ">99".into()
+    } else {
+        format!("+{more}")
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -92,7 +115,11 @@ impl Colors {
     }
 
     pub fn sidebar(themed: bool) -> Self {
-        Self { header_size: 14., menu: false, ..Self::popout(themed) }
+        Self {
+            header_size: 14.,
+            menu: false,
+            ..Self::popout(themed)
+        }
     }
 
     pub fn modal(themed: bool) -> Self {
@@ -110,12 +137,28 @@ impl Colors {
 }
 
 fn thumbnail<H: VoiceCardHost>(app: &H, users: &[Id], themed: bool, popout: bool) -> AnyElement {
-    let (thumb, ring_w, set) = if popout { (POPOUT_THUMB, POPOUT_RING, popout_slots(users.len())) } else { (THUMB, RING, slots(users.len())) };
+    let (thumb, ring_w, set) = if popout {
+        (POPOUT_THUMB, POPOUT_RING, popout_slots(users.len()))
+    } else {
+        (THUMB, RING, slots(users.len()))
+    };
     let light = phoenix_theme::profile_theme::is_light();
     let (bg, ring, more_bg) = match (themed, light) {
-        (true, false) => (tok(idx::BACKGROUND_MOD_STRONG), tok(idx::OPACITY_WHITE_24), tok(idx::OPACITY_WHITE_24)),
-        (true, true) => (tok(idx::OPACITY_WHITE_52), tok(idx::OPACITY_WHITE_72), tok(idx::OPACITY_WHITE_72)),
-        _ => (tok(idx::CARD_BACKGROUND_DEFAULT), tok(idx::BACKGROUND_SURFACE_HIGHEST), tok(idx::BACKGROUND_SURFACE_HIGHEST)),
+        (true, false) => (
+            tok(idx::BACKGROUND_MOD_STRONG),
+            tok(idx::OPACITY_WHITE_24),
+            tok(idx::OPACITY_WHITE_24),
+        ),
+        (true, true) => (
+            tok(idx::OPACITY_WHITE_52),
+            tok(idx::OPACITY_WHITE_72),
+            tok(idx::OPACITY_WHITE_72),
+        ),
+        _ => (
+            tok(idx::CARD_BACKGROUND_DEFAULT),
+            tok(idx::BACKGROUND_SURFACE_HIGHEST),
+            tok(idx::BACKGROUND_SURFACE_HIGHEST),
+        ),
     };
     let over = overflow(users.len());
     let circles = set.iter().enumerate().filter_map(|(n, slot)| {
@@ -146,7 +189,13 @@ fn thumbnail<H: VoiceCardHost>(app: &H, users: &[Id], themed: bool, popout: bool
                 .rounded_full()
                 .bg(c(ring))
                 .shadow(phoenix_ui_kit::shadow::shadow_high())
-                .child(div().size(z(slot.size)).rounded_full().overflow_hidden().child(inner)),
+                .child(
+                    div()
+                        .size(z(slot.size))
+                        .rounded_full()
+                        .overflow_hidden()
+                        .child(inner),
+                ),
         )
     });
     div()
@@ -157,16 +206,31 @@ fn thumbnail<H: VoiceCardHost>(app: &H, users: &[Id], themed: bool, popout: bool
         .border_1()
         .border_color(c(tok(idx::BORDER_SUBTLE)))
         .bg(c(bg))
-        .when(!themed, |d| d.child(div().absolute().inset_0().rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))))
+        .when(!themed, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(z(8.))
+                    .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))),
+            )
+        })
         .children(circles)
         .into_any_element()
 }
 
-pub fn card<H: VoiceCardHost>(app: &H, user: Id, col: Colors, entity: Entity<H>) -> Option<AnyElement> {
+pub fn card<H: VoiceCardHost>(
+    app: &H,
+    user: Id,
+    col: Colors,
+    entity: Entity<H>,
+) -> Option<AnyElement> {
     let ch = app.voice_channel_of(user)?;
     let (cid, cname, gid) = (ch.id, ch.name.clone(), ch.guild);
     let users = ch.voice_users.clone();
-    let gname = gid.and_then(|g| app.guilds().iter().find(|x| x.id == g)).map(|g| g.name.clone());
+    let gname = gid
+        .and_then(|g| app.guilds().iter().find(|x| x.id == g))
+        .map(|g| g.name.clone());
     let perms = app.backend().channel_permissions(cid);
     let can_connect = perms.is_none_or(|p| p & CONNECT != 0);
     let joined = app.voice_channel() == Some(cid);
@@ -188,8 +252,15 @@ pub fn card<H: VoiceCardHost>(app: &H, user: Id, col: Colors, entity: Entity<H>)
             d.child(
                 div()
                     .id(("profile-voice-info", user.0))
-                    .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("profile.voice_only_visible")))
-                    .child(svg().path(phoenix_theme::icons::path("info")).size(z(12.)).text_color(col.header)),
+                    .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                        "profile.voice_only_visible"
+                    )))
+                    .child(
+                        svg()
+                            .path(phoenix_theme::icons::path("info"))
+                            .size(z(12.))
+                            .text_color(col.header),
+                    ),
             )
         });
     let header = div()
@@ -198,19 +269,28 @@ pub fn card<H: VoiceCardHost>(app: &H, user: Id, col: Colors, entity: Entity<H>)
         .justify_between()
         .gap(z(4.))
         .child(header_text)
-        .when(col.menu && !app.user(user).is_some_and(|u| u.bot), |d| d.child(
-            div()
-                .id(("profile-voice-more", user.0))
-                .mr(z(4.))
-                .flex_none()
-                .cursor_pointer()
-                .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("profile.more")))
-                .on_click(move |ev, w, cx| {
-                    cx.stop_propagation();
-                    H::open_voice_activity_menu(ev.position(), user, w);
-                })
-                .child(svg().path(phoenix_theme::icons::path("more-horizontal")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
-        ));
+        .when(col.menu && !app.user(user).is_some_and(|u| u.bot), |d| {
+            d.child(
+                div()
+                    .id(("profile-voice-more", user.0))
+                    .mr(z(4.))
+                    .flex_none()
+                    .cursor_pointer()
+                    .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                        "profile.more"
+                    )))
+                    .on_click(move |ev, w, cx| {
+                        cx.stop_propagation();
+                        H::open_voice_activity_menu(ev.position(), user, w);
+                    })
+                    .child(
+                        svg()
+                            .path(phoenix_theme::icons::path("more-horizontal"))
+                            .size(z(16.))
+                            .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
+                    ),
+            )
+        });
 
     let e_join = entity.clone();
     let name = div()
@@ -221,7 +301,14 @@ pub fn card<H: VoiceCardHost>(app: &H, user: Id, col: Colors, entity: Entity<H>)
         .flex()
         .items_center()
         .min_w_0()
-        .child(svg().path(phoenix_theme::icons::path("speaker")).size(z(12.)).mr(z(2.)).flex_none().text_color(col.strong))
+        .child(
+            svg()
+                .path(phoenix_theme::icons::path("speaker"))
+                .size(z(12.))
+                .mr(z(2.))
+                .flex_none()
+                .text_color(col.strong),
+        )
         .child(
             div()
                 .id(("profile-voice-name", user.0))
@@ -229,10 +316,12 @@ pub fn card<H: VoiceCardHost>(app: &H, user: Id, col: Colors, entity: Entity<H>)
                 .text_ellipsis()
                 .whitespace_nowrap()
                 .when(can_connect, |d| {
-                    d.cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx| {
-                        cx.stop_propagation();
-                        e_join.update(cx, |a, cx| a.open_voice(cid, cx));
-                    })
+                    d.cursor_pointer()
+                        .hover(|s| s.underline())
+                        .on_click(move |_, _, cx| {
+                            cx.stop_propagation();
+                            e_join.update(cx, |a, cx| a.open_voice(cid, cx));
+                        })
                 })
                 .child(cname),
         );
@@ -258,50 +347,56 @@ pub fn card<H: VoiceCardHost>(app: &H, user: Id, col: Colors, entity: Entity<H>)
             })
     });
     let e_status = entity.clone();
-    let status_row = if can_set_status {
-        Some(
-            div()
-                .id(("profile-voice-status", user.0))
-                .group("profile-voice-status")
-                .flex()
-                .items_center()
-                .gap(z(4.))
-                .cursor_pointer()
-                .hover(|s| s.underline())
-                .text_size(z(12.))
-                .line_height(z(16.))
-                .text_color(col.subtle)
-                .child(div().min_w_0().text_ellipsis().whitespace_nowrap().child(match &status {
-                    Some(st) => app.voice_status(&entity, cid, st, 12.),
-                    None => phoenix_i18n::t!("voice.set_status").into_any_element(),
-                }))
-                .child(
-                    svg()
-                        .path(phoenix_theme::icons::path("pen"))
-                        .size(z(12.))
-                        .flex_none()
-                        .text_color(col.subtle)
-                        .when(status.is_some(), |d| d.opacity(0.).group_hover("profile-voice-status", |s| s.opacity(1.))),
-                )
-                .on_click(move |_, _, cx| {
-                    cx.stop_propagation();
-                    e_status.update(cx, |a, cx| a.open_voice_status(cid, cx));
-                })
-                .into_any_element(),
-        )
-    } else {
-        status.map(|t| {
-            div()
-                .min_w_0()
-                .text_size(z(12.))
-                .line_height(z(16.))
-                .text_color(col.subtle)
-                .text_ellipsis()
-                .whitespace_nowrap()
-                .child(app.voice_status(&entity, cid, &t, 12.))
-                .into_any_element()
-        })
-    };
+    let status_row =
+        if can_set_status {
+            Some(
+                div()
+                    .id(("profile-voice-status", user.0))
+                    .group("profile-voice-status")
+                    .flex()
+                    .items_center()
+                    .gap(z(4.))
+                    .cursor_pointer()
+                    .hover(|s| s.underline())
+                    .text_size(z(12.))
+                    .line_height(z(16.))
+                    .text_color(col.subtle)
+                    .child(div().min_w_0().text_ellipsis().whitespace_nowrap().child(
+                        match &status {
+                            Some(st) => app.voice_status(&entity, cid, st, 12.),
+                            None => phoenix_i18n::t!("voice.set_status").into_any_element(),
+                        },
+                    ))
+                    .child(
+                        svg()
+                            .path(phoenix_theme::icons::path("pen"))
+                            .size(z(12.))
+                            .flex_none()
+                            .text_color(col.subtle)
+                            .when(status.is_some(), |d| {
+                                d.opacity(0.)
+                                    .group_hover("profile-voice-status", |s| s.opacity(1.))
+                            }),
+                    )
+                    .on_click(move |_, _, cx| {
+                        cx.stop_propagation();
+                        e_status.update(cx, |a, cx| a.open_voice_status(cid, cx));
+                    })
+                    .into_any_element(),
+            )
+        } else {
+            status.map(|t| {
+                div()
+                    .min_w_0()
+                    .text_size(z(12.))
+                    .line_height(z(16.))
+                    .text_color(col.subtle)
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .child(app.voice_status(&entity, cid, &t, 12.))
+                    .into_any_element()
+            })
+        };
     let entity_card = entity.clone();
     let e_open = entity;
     let popout = col.popout;
@@ -332,7 +427,11 @@ pub fn card<H: VoiceCardHost>(app: &H, user: Id, col: Colors, entity: Entity<H>)
         .child(div().flex().flex_col().child(name).children(guild_row))
         .children(status_row);
     let actions = action.map(|b| div().mt(z(4.)).flex().items_center().gap(z(8.)).child(b));
-    let (details, actions) = if popout { (details, actions) } else { (details.children(actions), None) };
+    let (details, actions) = if popout {
+        (details, actions)
+    } else {
+        (details.children(actions), None)
+    };
 
     let card = div()
         .id(("profile-voice-card-large", user.0))
@@ -342,9 +441,17 @@ pub fn card<H: VoiceCardHost>(app: &H, user: Id, col: Colors, entity: Entity<H>)
         .p(z(if popout { 8. } else { 12. }))
         .rounded(z(if popout { 8. } else { 12. }))
         .bg(col.card)
-        .when(light, |d| d.border_1().border_color(c(tok(idx::BORDER_STRONG))))
+        .when(light, |d| {
+            d.border_1().border_color(c(tok(idx::BORDER_STRONG)))
+        })
         .child(header)
-        .child(div().flex().gap(z(if popout { 8. } else { 12. })).child(thumbnail(app, &users, col.themed, popout)).child(details))
+        .child(
+            div()
+                .flex()
+                .gap(z(if popout { 8. } else { 12. }))
+                .child(thumbnail(app, &users, col.themed, popout))
+                .child(details),
+        )
         .children(actions);
     if !popout {
         return Some(card.into_any_element());
@@ -382,7 +489,9 @@ mod tests {
         assert_eq!(popout_slots(4)[3], s(31., 31., 22.));
         for set in POPOUT_SLOTS {
             for sl in set {
-                assert!(sl.top + sl.size <= POPOUT_THUMB - 2. && sl.left + sl.size <= POPOUT_THUMB - 2.);
+                assert!(
+                    sl.top + sl.size <= POPOUT_THUMB - 2. && sl.left + sl.size <= POPOUT_THUMB - 2.
+                );
             }
         }
     }

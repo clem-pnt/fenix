@@ -2,9 +2,9 @@ use parking_lot::RwLock;
 use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
 
-pub use phoenix_backend::types::subscriptions::{Member, Squad, Credit, Subs, Subscription};
+pub use phoenix_backend::types::subscriptions::plan;
+pub use phoenix_backend::types::subscriptions::{Credit, Member, Squad, Subs, Subscription};
 pub use phoenix_backend::types::subscriptions::{NITRO_APP, parse_credits};
-pub use phoenix_backend::types::subscriptions::{plan};
 pub use phoenix_backend::types::subscriptions::{OWNER, parse_subscriptions};
 
 pub const DISCORD_SUBSCRIPTIONS: &str = "https://discord.com/settings/subscriptions";
@@ -35,7 +35,11 @@ pub fn fetch<H: AppHost>(app: &H, cx: &mut gpui::Context<H>) {
 }
 
 pub fn months_label(n: u32) -> gpui::SharedString {
-    if n == 1 { phoenix_i18n::t!("sp.su.month1") } else { phoenix_i18n::t!("sp.su.months", n = n) }
+    if n == 1 {
+        phoenix_i18n::t!("sp.su.month1")
+    } else {
+        phoenix_i18n::t!("sp.su.months", n = n)
+    }
 }
 
 #[cfg(test)]
@@ -70,7 +74,10 @@ mod tests {
         ]);
         let c = super::parse_credits(&v);
         assert_eq!(c.len(), 2);
-        assert_eq!((c[0].plan, c[0].tier, c[0].months), ("sp.su.plan_basic_month", 0, 2));
+        assert_eq!(
+            (c[0].plan, c[0].tier, c[0].months),
+            ("sp.su.plan_basic_month", 0, 2)
+        );
         assert_eq!((c[1].tier, c[1].months), (2, 1));
     }
 }

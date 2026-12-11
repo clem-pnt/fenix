@@ -20,7 +20,12 @@ pub fn clamp_insert(old: &str, new: &str, max: usize) -> Option<(String, usize)>
     if utf16_len(new) <= max {
         return None;
     }
-    let prefix = old.char_indices().zip(new.chars()).take_while(|((_, a), b)| a == b).last().map_or(0, |((i, a), _)| i + a.len_utf8());
+    let prefix = old
+        .char_indices()
+        .zip(new.chars())
+        .take_while(|((_, a), b)| a == b)
+        .last()
+        .map_or(0, |((i, a), _)| i + a.len_utf8());
     let suffix = old[prefix..]
         .chars()
         .rev()
@@ -50,8 +55,19 @@ pub fn field_label(t: SharedString, required: bool) -> gpui::Div {
         .mb(z(8.))
         .text_size(z(16.))
         .line_height(z(20.))
-        .child(div().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(t))
-        .when(required, |d| d.child(div().text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child("*")))
+        .child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(t),
+        )
+        .when(required, |d| {
+            d.child(
+                div()
+                    .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
+                    .child("*"),
+            )
+        })
 }
 
 #[cfg(test)]
@@ -62,9 +78,15 @@ mod tests {
     fn max_length_truncates_the_inserted_text_like_a_textarea() {
         assert_eq!(clamp_insert("abc", "abcd", 4), None);
         assert_eq!(clamp_insert("abc", "abcdef", 4), Some(("abcd".into(), 4)));
-        assert_eq!(clamp_insert("abef", "abXYZef", 5), Some(("abXef".into(), 3)));
+        assert_eq!(
+            clamp_insert("abef", "abXYZef", 5),
+            Some(("abXef".into(), 3))
+        );
         assert_eq!(clamp_insert("ab", "ab😀", 3), Some(("ab".into(), 2)));
-        assert_eq!(clamp_insert("", "é😀x", 3), Some(("é😀".into(), "é😀".len())));
+        assert_eq!(
+            clamp_insert("", "é😀x", 3),
+            Some(("é😀".into(), "é😀".len()))
+        );
         assert_eq!(clamp_insert("aaaa", "aaaaa", 4), Some(("aaaa".into(), 4)));
     }
 }

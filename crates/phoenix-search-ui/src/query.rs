@@ -16,8 +16,11 @@ pub const HAS_VALUES: [(HasFilter, &str, &str); 9] = [
     (HasFilter::Snapshot, "search.kv.forward", "chat/forwarded"),
 ];
 
-pub const AUTHOR_VALUES: [(&str, &str, &str); 3] =
-    [("user", "search.kv.user", "search/user"), ("bot", "search.kv.bot", "mod/robot"), ("webhook", "search.kv.webhook", "settings/webhook")];
+pub const AUTHOR_VALUES: [(&str, &str, &str); 3] = [
+    ("user", "search.kv.user", "search/user"),
+    ("bot", "search.kv.bot", "mod/robot"),
+    ("webhook", "search.kv.webhook", "settings/webhook"),
+];
 
 const KEY_WORDS: [(FilterKey, &str); 13] = [
     (FilterKey::From, "search.kw.from"),
@@ -52,7 +55,9 @@ pub fn token(key: FilterKey) -> String {
 }
 
 pub fn localize_token(english: &str) -> String {
-    keys().key(english.trim_end_matches(':')).map_or_else(|| english.to_owned(), token)
+    keys()
+        .key(english.trim_end_matches(':'))
+        .map_or_else(|| english.to_owned(), token)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -88,11 +93,19 @@ fn day(d: NaiveDate) -> (NaiveDate, NaiveDate) {
 }
 
 fn week_start(today: NaiveDate, sunday_first: bool) -> NaiveDate {
-    let back = if sunday_first { today.weekday().num_days_from_sunday() } else { today.weekday().num_days_from_monday() };
+    let back = if sunday_first {
+        today.weekday().num_days_from_sunday()
+    } else {
+        today.weekday().num_days_from_monday()
+    };
     today - Days::new(back.into())
 }
 
-pub fn date_range(value: &str, today: NaiveDate, words: &DateWords) -> Option<(NaiveDate, NaiveDate)> {
+pub fn date_range(
+    value: &str,
+    today: NaiveDate,
+    words: &DateWords,
+) -> Option<(NaiveDate, NaiveDate)> {
     let v = value.trim().to_lowercase();
     let first_of_month = |y: i32, m: u32| NaiveDate::from_ymd_opt(y, m, 1);
     if v == words.today {
@@ -123,7 +136,11 @@ pub fn date_range(value: &str, today: NaiveDate, words: &DateWords) -> Option<(N
         return Some(day(start + Days::new(offset as u64)));
     }
     let parts: Vec<&str> = v.split('-').collect();
-    let num = |s: &str, max: usize| (!s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.parse::<u32>().ok()).flatten();
+    let num = |s: &str, max: usize| {
+        (!s.is_empty() && s.len() <= max && s.bytes().all(|b| b.is_ascii_digit()))
+            .then(|| s.parse::<u32>().ok())
+            .flatten()
+    };
     match parts.as_slice() {
         [y] if y.len() == 4 => {
             let y = num(y, 4)? as i32;
@@ -133,8 +150,12 @@ pub fn date_range(value: &str, today: NaiveDate, words: &DateWords) -> Option<(N
             }
             NaiveDate::from_ymd_opt(y, 1, 1).map(day)
         }
-        [y, m] if y.len() == 4 => NaiveDate::from_ymd_opt(num(y, 4)? as i32, num(m, 2)?, 1).map(day),
-        [y, m, d] if y.len() == 4 => NaiveDate::from_ymd_opt(num(y, 4)? as i32, num(m, 2)?, num(d, 2)?).map(day),
+        [y, m] if y.len() == 4 => {
+            NaiveDate::from_ymd_opt(num(y, 4)? as i32, num(m, 2)?, 1).map(day)
+        }
+        [y, m, d] if y.len() == 4 => {
+            NaiveDate::from_ymd_opt(num(y, 4)? as i32, num(m, 2)?, num(d, 2)?).map(day)
+        }
         _ => None,
     }
 }
@@ -168,7 +189,10 @@ pub struct Answer {
 
 pub fn fuzzy(needle: &str, hay: &str) -> bool {
     let mut it = hay.chars().flat_map(char::to_lowercase);
-    needle.chars().flat_map(char::to_lowercase).all(|c| it.any(|h| h == c))
+    needle
+        .chars()
+        .flat_map(char::to_lowercase)
+        .all(|c| it.any(|h| h == c))
 }
 
 pub fn group_title(key: FilterKey) -> SharedString {
@@ -194,7 +218,9 @@ pub fn cross_keys(skip_in: bool) -> Vec<FilterKey> {
 }
 
 pub fn free_word(input: &str, keys: &SearchKeys) -> Option<(usize, String)> {
-    if input.ends_with(char::is_whitespace) || phoenix_api::rest::search::pending_filter(input, keys).is_some() {
+    if input.ends_with(char::is_whitespace)
+        || phoenix_api::rest::search::pending_filter(input, keys).is_some()
+    {
         return None;
     }
     let mut quoted = false;
@@ -211,7 +237,11 @@ pub fn free_word(input: &str, keys: &SearchKeys) -> Option<(usize, String)> {
 }
 
 pub fn replace_word(input: &str, start: usize, key: FilterKey, value: &str) -> String {
-    let v = if value.contains(char::is_whitespace) { format!("\"{value}\"") } else { value.to_owned() };
+    let v = if value.contains(char::is_whitespace) {
+        format!("\"{value}\"")
+    } else {
+        value.to_owned()
+    };
     format!("{}{}{v} ", &input[..start], token(key))
 }
 
@@ -240,18 +270,54 @@ mod tests {
     fn dates_follow_the_client_forms() {
         let today = d(2026, 11, 26);
         let w = en();
-        assert_eq!(date_range("2026-01-02", today, &w), Some((d(2026, 1, 2), d(2026, 1, 3))));
-        assert_eq!(date_range("2026-1-2", today, &w), Some((d(2026, 1, 2), d(2026, 1, 3))));
-        assert_eq!(date_range("2026-05", today, &w), Some((d(2026, 5, 1), d(2026, 5, 2))));
-        assert_eq!(date_range("2024", today, &w), Some((d(2024, 1, 1), d(2025, 1, 1))));
-        assert_eq!(date_range("2014", today, &w), Some((d(2014, 1, 1), d(2014, 1, 2))));
-        assert_eq!(date_range("Today", today, &w), Some((today, d(2026, 11, 27))));
-        assert_eq!(date_range("yesterday", today, &w), Some((d(2026, 11, 25), today)));
-        assert_eq!(date_range("week", today, &w), Some((d(2026, 11, 22), d(2026, 11, 29))));
-        assert_eq!(date_range("month", today, &w), Some((d(2026, 11, 1), d(2026, 12, 1))));
-        assert_eq!(date_range("year", today, &w), Some((d(2026, 1, 1), d(2027, 1, 1))));
-        assert_eq!(date_range("march", today, &w), Some((d(2026, 3, 1), d(2026, 4, 1))));
-        assert_eq!(date_range("monday", today, &w), Some((d(2026, 11, 23), d(2026, 11, 24))));
+        assert_eq!(
+            date_range("2026-01-02", today, &w),
+            Some((d(2026, 1, 2), d(2026, 1, 3)))
+        );
+        assert_eq!(
+            date_range("2026-1-2", today, &w),
+            Some((d(2026, 1, 2), d(2026, 1, 3)))
+        );
+        assert_eq!(
+            date_range("2026-05", today, &w),
+            Some((d(2026, 5, 1), d(2026, 5, 2)))
+        );
+        assert_eq!(
+            date_range("2024", today, &w),
+            Some((d(2024, 1, 1), d(2025, 1, 1)))
+        );
+        assert_eq!(
+            date_range("2014", today, &w),
+            Some((d(2014, 1, 1), d(2014, 1, 2)))
+        );
+        assert_eq!(
+            date_range("Today", today, &w),
+            Some((today, d(2026, 11, 27)))
+        );
+        assert_eq!(
+            date_range("yesterday", today, &w),
+            Some((d(2026, 11, 25), today))
+        );
+        assert_eq!(
+            date_range("week", today, &w),
+            Some((d(2026, 11, 22), d(2026, 11, 29)))
+        );
+        assert_eq!(
+            date_range("month", today, &w),
+            Some((d(2026, 11, 1), d(2026, 12, 1)))
+        );
+        assert_eq!(
+            date_range("year", today, &w),
+            Some((d(2026, 1, 1), d(2027, 1, 1)))
+        );
+        assert_eq!(
+            date_range("march", today, &w),
+            Some((d(2026, 3, 1), d(2026, 4, 1)))
+        );
+        assert_eq!(
+            date_range("monday", today, &w),
+            Some((d(2026, 11, 23), d(2026, 11, 24)))
+        );
         assert_eq!(date_range("2026-13-01", today, &w), None);
         assert_eq!(date_range("soon", today, &w), None);
         assert_eq!(date_range("12345", today, &w), None);
@@ -259,11 +325,27 @@ mod tests {
 
     #[test]
     fn french_weeks_start_on_monday() {
-        let w = DateWords { sunday_first: false, weekdays: "dimanche,lundi,mardi,mercredi,jeudi,vendredi,samedi".split(',').map(Into::into).collect(), ..en() };
+        let w = DateWords {
+            sunday_first: false,
+            weekdays: "dimanche,lundi,mardi,mercredi,jeudi,vendredi,samedi"
+                .split(',')
+                .map(Into::into)
+                .collect(),
+            ..en()
+        };
         let today = d(2026, 11, 29);
-        assert_eq!(date_range("week", today, &w), Some((d(2026, 11, 23), d(2026, 11, 30))));
-        assert_eq!(date_range("lundi", today, &w), Some((d(2026, 11, 23), d(2026, 11, 24))));
-        assert_eq!(date_range("dimanche", today, &w), Some((d(2026, 11, 29), d(2026, 11, 30))));
+        assert_eq!(
+            date_range("week", today, &w),
+            Some((d(2026, 11, 23), d(2026, 11, 30)))
+        );
+        assert_eq!(
+            date_range("lundi", today, &w),
+            Some((d(2026, 11, 23), d(2026, 11, 24)))
+        );
+        assert_eq!(
+            date_range("dimanche", today, &w),
+            Some((d(2026, 11, 29), d(2026, 11, 30)))
+        );
     }
 
     #[test]
@@ -288,7 +370,10 @@ mod tests {
         assert_eq!(k.key(&w("search.kw.from")), Some(FilterKey::From));
         assert_eq!(k.key("from"), Some(FilterKey::From));
         assert_eq!(token(FilterKey::On), format!("{}:", w("search.kw.during")));
-        assert_eq!(k.has_value(&w("search.kv.forward")), Some(HasFilter::Snapshot));
+        assert_eq!(
+            k.has_value(&w("search.kv.forward")),
+            Some(HasFilter::Snapshot)
+        );
         assert_eq!(localize_token("from:"), token(FilterKey::From));
         assert_eq!(localize_token("authorType:"), token(FilterKey::AuthorType));
         assert_eq!(localize_token("nope:"), "nope:");
@@ -303,8 +388,14 @@ mod tests {
         assert_eq!(free_word("hello ", &k), None);
         assert_eq!(free_word("from:nin", &k), None);
         assert_eq!(free_word("", &k), None);
-        assert_eq!(replace_word("hello nin", 6, FilterKey::From, "ninette"), format!("hello {}ninette ", token(FilterKey::From)));
-        assert_eq!(replace_word("cafe", 0, FilterKey::In, "Coin Café"), format!("{}\"Coin Café\" ", token(FilterKey::In)));
+        assert_eq!(
+            replace_word("hello nin", 6, FilterKey::From, "ninette"),
+            format!("hello {}ninette ", token(FilterKey::From))
+        );
+        assert_eq!(
+            replace_word("cafe", 0, FilterKey::In, "Coin Café"),
+            format!("{}\"Coin Café\" ", token(FilterKey::In))
+        );
         assert_eq!(cross_keys(true), vec![FilterKey::From, FilterKey::Mentions]);
         assert_eq!(cross_keys(false).len(), 3);
     }

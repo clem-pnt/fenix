@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock};
 
 use regex::Regex;
-use tracing_subscriber::{EnvFilter, fmt::MakeWriter, layer::SubscriberExt, util::SubscriberInitExt};
+use tracing_subscriber::{
+    EnvFilter, fmt::MakeWriter, layer::SubscriberExt, util::SubscriberInitExt,
+};
 
 pub const FILE_NAME: &str = "phoenix.log";
 pub const MAX_BYTES: u64 = 5 * 1024 * 1024;
@@ -64,17 +66,30 @@ pub struct Rotating {
 impl Rotating {
     pub fn open(dir: &Path, max: u64, keep: usize) -> io::Result<Self> {
         std::fs::create_dir_all(dir)?;
-        let mut r = Self { dir: dir.to_path_buf(), max, keep: keep.max(1), file: None, len: 0 };
+        let mut r = Self {
+            dir: dir.to_path_buf(),
+            max,
+            keep: keep.max(1),
+            file: None,
+            len: 0,
+        };
         r.reopen()?;
         Ok(r)
     }
 
     fn path(&self, n: usize) -> PathBuf {
-        if n == 0 { self.dir.join(FILE_NAME) } else { self.dir.join(format!("{FILE_NAME}.{n}")) }
+        if n == 0 {
+            self.dir.join(FILE_NAME)
+        } else {
+            self.dir.join(format!("{FILE_NAME}.{n}"))
+        }
     }
 
     fn reopen(&mut self) -> io::Result<()> {
-        let f = OpenOptions::new().create(true).append(true).open(self.path(0))?;
+        let f = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.path(0))?;
         self.len = f.metadata().map(|m| m.len()).unwrap_or(0);
         self.file = Some(f);
         Ok(())
@@ -159,7 +174,10 @@ pub fn init(version: &str, commit: &str) -> Option<PathBuf> {
         });
         let path = file.as_ref().and_then(|_| log_file());
         let sink = Sink { file, stderr: true };
-        let layer = tracing_subscriber::fmt::layer().with_ansi(false).with_target(true).with_writer(sink);
+        let layer = tracing_subscriber::fmt::layer()
+            .with_ansi(false)
+            .with_target(true)
+            .with_writer(sink);
         let ok = tracing_subscriber::registry()
             .with(filter_from(std::env::var("RUST_LOG").ok().as_deref()))
             .with(layer)
@@ -177,7 +195,10 @@ pub fn init(version: &str, commit: &str) -> Option<PathBuf> {
 fn install_panic_hook() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let at = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        let at = info
+            .location()
+            .map(|l| format!("{}:{}", l.file(), l.line()))
+            .unwrap_or_default();
         let msg = info
             .payload()
             .downcast_ref::<&str>()
@@ -223,8 +244,13 @@ mod tests {
         let out = redact("set-cookie: __dcfduid=abc123; __sdcfduid=def456; Path=/");
         assert!(!out.contains("abc123") && !out.contains("def456"), "{out}");
         let out = redact("login failed for someone.private+x@example.co.uk");
-        assert!(!out.contains("someone.private") && out.contains("[email]"), "{out}");
-        let out = redact(r#"dispatch MESSAGE_CREATE {"id":"1","content":"secret \"plans\" tonight","channel_id":"2"}"#);
+        assert!(
+            !out.contains("someone.private") && out.contains("[email]"),
+            "{out}"
+        );
+        let out = redact(
+            r#"dispatch MESSAGE_CREATE {"id":"1","content":"secret \"plans\" tonight","channel_id":"2"}"#,
+        );
         assert!(!out.contains("plans") && !out.contains("tonight"), "{out}");
         assert!(out.contains(r#""channel_id":"2""#), "{out}");
         let out = redact(r#"Message { id: 1, content: "hello there", nonce: None }"#);
@@ -248,13 +274,20 @@ mod tests {
 
     #[test]
     fn rotation_keeps_three_capped_files() {
-        let dir = crate::paths::cache_dir().unwrap().join(format!("logs-rot-{}", std::process::id()));
+        let dir = crate::paths::cache_dir()
+            .unwrap()
+            .join(format!("logs-rot-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut r = Rotating::open(&dir, 100, 3).unwrap();
         for i in 0..40 {
-            r.write_line(format!("line {i:03} ........\n").as_bytes()).unwrap();
+            r.write_line(format!("line {i:03} ........\n").as_bytes())
+                .unwrap();
         }
-        let mut names: Vec<String> = std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let mut names: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
         names.sort();
         assert_eq!(names, ["phoenix.log", "phoenix.log.1", "phoenix.log.2"]);
         for n in &names {
@@ -265,7 +298,11 @@ mod tests {
         drop(r);
         let mut again = Rotating::open(&dir, 100, 3).unwrap();
         again.write_line(b"after restart\n").unwrap();
-        assert!(std::fs::read_to_string(dir.join("phoenix.log")).unwrap().contains("after restart"));
+        assert!(
+            std::fs::read_to_string(dir.join("phoenix.log"))
+                .unwrap()
+                .contains("after restart")
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -283,8 +320,17 @@ mod tests {
     fn filter_defaults_to_info() {
         use tracing_subscriber::filter::LevelFilter;
         assert_eq!(filter_from(None).max_level_hint(), Some(LevelFilter::INFO));
-        assert_eq!(filter_from(Some("  ")).max_level_hint(), Some(LevelFilter::INFO));
-        assert_eq!(filter_from(Some("debug")).max_level_hint(), Some(LevelFilter::DEBUG));
-        assert_eq!(filter_from(Some("phoenix_api=trace,warn")).max_level_hint(), Some(LevelFilter::TRACE));
+        assert_eq!(
+            filter_from(Some("  ")).max_level_hint(),
+            Some(LevelFilter::INFO)
+        );
+        assert_eq!(
+            filter_from(Some("debug")).max_level_hint(),
+            Some(LevelFilter::DEBUG)
+        );
+        assert_eq!(
+            filter_from(Some("phoenix_api=trace,warn")).max_level_hint(),
+            Some(LevelFilter::TRACE)
+        );
     }
 }

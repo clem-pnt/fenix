@@ -1,4 +1,4 @@
-use gpui::{AbsoluteLength, Bounds, Hsla, Pixels, Styled as _, StyleRefinement};
+use gpui::{AbsoluteLength, Bounds, Hsla, Pixels, StyleRefinement, Styled as _};
 
 static ENABLED: std::sync::OnceLock<fn() -> bool> = std::sync::OnceLock::new();
 
@@ -46,22 +46,48 @@ struct Own {
 
 fn own(s: &StyleRefinement) -> Own {
     Own {
-        background: s.background.as_ref().and_then(|f| f.color()).and_then(|b| b.as_solid()),
+        background: s
+            .background
+            .as_ref()
+            .and_then(|f| f.color())
+            .and_then(|b| b.as_solid()),
         radius: {
             let r = &s.corner_radii;
-            (r.top_left.is_some() || r.top_right.is_some() || r.bottom_left.is_some() || r.bottom_right.is_some()).then(|| r.top_left.unwrap_or(AbsoluteLength::Pixels(Pixels::ZERO)))
+            (r.top_left.is_some()
+                || r.top_right.is_some()
+                || r.bottom_left.is_some()
+                || r.bottom_right.is_some())
+            .then(|| r.top_left.unwrap_or(AbsoluteLength::Pixels(Pixels::ZERO)))
         },
         opacity: s.opacity,
-        border: [s.border_widths.top, s.border_widths.right, s.border_widths.bottom, s.border_widths.left],
+        border: [
+            s.border_widths.top,
+            s.border_widths.right,
+            s.border_widths.bottom,
+            s.border_widths.left,
+        ],
     }
 }
 
-fn outer(bounds: Bounds<Pixels>, border: [Option<AbsoluteLength>; 4], rem: Pixels) -> Bounds<Pixels> {
+fn outer(
+    bounds: Bounds<Pixels>,
+    border: [Option<AbsoluteLength>; 4],
+    rem: Pixels,
+) -> Bounds<Pixels> {
     let [t, r, b, l] = border.map(|w| w.map_or(Pixels::ZERO, |w| w.to_pixels(rem)));
-    Bounds::new(gpui::point(bounds.origin.x - l, bounds.origin.y - t), gpui::size(bounds.size.width + l + r, bounds.size.height + t + b))
+    Bounds::new(
+        gpui::point(bounds.origin.x - l, bounds.origin.y - t),
+        gpui::size(bounds.size.width + l + r, bounds.size.height + t + b),
+    )
 }
 
-fn record(id: String, role: Option<&'static str>, own: Own, bounds: Bounds<Pixels>, window: &gpui::Window) {
+fn record(
+    id: String,
+    role: Option<&'static str>,
+    own: Own,
+    bounds: Bounds<Pixels>,
+    window: &gpui::Window,
+) {
     let rem = window.rem_size();
     let bounds = outer(bounds, own.border, rem);
     let text = window.text_style();
@@ -74,7 +100,14 @@ fn record(id: String, role: Option<&'static str>, own: Own, bounds: Bounds<Pixel
         radius: own.radius.map(|r| f32::from(r.to_pixels(rem))),
         opacity: own.opacity,
     };
-    TAGS.with(|t| t.borrow_mut().push(Node { id, role, bounds, style }));
+    TAGS.with(|t| {
+        t.borrow_mut().push(Node {
+            id,
+            role,
+            bounds,
+            style,
+        })
+    });
 }
 
 pub trait Tag: gpui::ParentElement + gpui::Styled + Sized {
@@ -99,7 +132,13 @@ pub trait Tag: gpui::ParentElement + gpui::Styled + Sized {
         }
         let id = id();
         let own = own(self.style());
-        self.child(gpui::canvas(move |b, w, _| record(id, role, own, b, w), |_, _, _, _| {}).absolute().top_0().left_0().size_full())
+        self.child(
+            gpui::canvas(move |b, w, _| record(id, role, own, b, w), |_, _, _, _| {})
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full(),
+        )
     }
 }
 
@@ -141,7 +180,12 @@ pub fn nodes() -> Vec<Node> {
 }
 
 pub fn tags() -> Vec<(String, Bounds<Pixels>)> {
-    TAGS.with(|t| t.borrow().iter().map(|n| (n.id.clone(), n.bounds)).collect())
+    TAGS.with(|t| {
+        t.borrow()
+            .iter()
+            .map(|n| (n.id.clone(), n.bounds))
+            .collect()
+    })
 }
 
 pub fn note_text(id: &str, text: &str) {
@@ -164,7 +208,13 @@ pub fn css_color(c: Hsla) -> String {
     if r.a >= 0.999 {
         format!("rgb({}, {}, {})", ch(r.r), ch(r.g), ch(r.b))
     } else {
-        format!("rgba({}, {}, {}, {})", ch(r.r), ch(r.g), ch(r.b), (r.a * 1000.).round() / 1000.)
+        format!(
+            "rgba({}, {}, {}, {})",
+            ch(r.r),
+            ch(r.g),
+            ch(r.b),
+            (r.a * 1000.).round() / 1000.
+        )
     }
 }
 
@@ -190,33 +240,65 @@ mod tests {
     fn bordered_nodes_report_their_border_box() {
         let mut d = div().border_1();
         let o = own(gpui::Styled::style(&mut d));
-        let b = outer(Bounds::new(gpui::point(px(1029.), px(42.)), gpui::size(px(242.), px(30.))), o.border, px(16.));
-        assert_eq!(b, Bounds::new(gpui::point(px(1028.), px(41.)), gpui::size(px(244.), px(32.))));
+        let b = outer(
+            Bounds::new(
+                gpui::point(px(1029.), px(42.)),
+                gpui::size(px(242.), px(30.)),
+            ),
+            o.border,
+            px(16.),
+        );
+        assert_eq!(
+            b,
+            Bounds::new(
+                gpui::point(px(1028.), px(41.)),
+                gpui::size(px(244.), px(32.))
+            )
+        );
         let mut p = div();
         let plain = own(gpui::Styled::style(&mut p));
-        let b = outer(Bounds::new(gpui::point(px(5.), px(6.)), gpui::size(px(7.), px(8.))), plain.border, px(16.));
-        assert_eq!(b, Bounds::new(gpui::point(px(5.), px(6.)), gpui::size(px(7.), px(8.))));
+        let b = outer(
+            Bounds::new(gpui::point(px(5.), px(6.)), gpui::size(px(7.), px(8.))),
+            plain.border,
+            px(16.),
+        );
+        assert_eq!(
+            b,
+            Bounds::new(gpui::point(px(5.), px(6.)), gpui::size(px(7.), px(8.)))
+        );
     }
 
     #[test]
     fn own_style_reads_background_radius_and_opacity() {
         let mut d = div().bg(rgb(0x2b2d31)).rounded(px(8.)).opacity(0.5);
         let o = own(gpui::Styled::style(&mut d));
-        assert_eq!(o.background.map(css_color).as_deref(), Some("rgb(43, 45, 49)"));
+        assert_eq!(
+            o.background.map(css_color).as_deref(),
+            Some("rgb(43, 45, 49)")
+        );
         assert_eq!(o.radius, Some(AbsoluteLength::Pixels(px(8.))));
         assert_eq!(o.opacity, Some(0.5));
         let mut plain = div();
         let o = own(gpui::Styled::style(&mut plain));
         assert!(o.background.is_none() && o.radius.is_none() && o.opacity.is_none());
         let mut bl = div().rounded_bl(px(8.));
-        assert_eq!(own(gpui::Styled::style(&mut bl)).radius, Some(AbsoluteLength::Pixels(Pixels::ZERO)));
+        assert_eq!(
+            own(gpui::Styled::style(&mut bl)).radius,
+            Some(AbsoluteLength::Pixels(Pixels::ZERO))
+        );
         let mut t = div().rounded_t(px(4.));
-        assert_eq!(own(gpui::Styled::style(&mut t)).radius, Some(AbsoluteLength::Pixels(px(4.))));
+        assert_eq!(
+            own(gpui::Styled::style(&mut t)).radius,
+            Some(AbsoluteLength::Pixels(px(4.)))
+        );
     }
 
     #[test]
     fn slugs_are_stable_ids() {
-        assert_eq!(slug("Show Embeds & Link Previews"), "show-embeds-link-previews");
+        assert_eq!(
+            slug("Show Embeds & Link Previews"),
+            "show-embeds-link-previews"
+        );
         assert_eq!(slug("  Thème  "), "thème");
         assert_eq!(slug("---"), "");
     }
@@ -235,11 +317,19 @@ mod tests {
         let plain = t.elapsed();
         let t = std::time::Instant::now();
         for i in 0..n {
-            std::hint::black_box(div().w(px(i as f32)).node("button", || format!("button-{i}")).node_opt("row", id_for(|| format!("row-{i}"))));
+            std::hint::black_box(
+                div()
+                    .w(px(i as f32))
+                    .node("button", || format!("button-{i}"))
+                    .node_opt("row", id_for(|| format!("row-{i}"))),
+            );
         }
         let tagged = t.elapsed();
         let extra = (tagged.as_nanos() as f64 - plain.as_nanos() as f64) / n as f64;
-        eprintln!("plain {:?}, tagged {:?}, extra {extra:.1} ns per element", plain, tagged);
+        eprintln!(
+            "plain {:?}, tagged {:?}, extra {extra:.1} ns per element",
+            plain, tagged
+        );
         assert!(extra < 500., "{extra} ns per element");
     }
 

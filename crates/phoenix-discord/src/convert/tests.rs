@@ -1,7 +1,10 @@
 use super::*;
 use phoenix_api::gateway::events::parse_dispatch;
 
-const FIX: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../phoenix-api/tests/fixtures/");
+const FIX: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../phoenix-api/tests/fixtures/"
+);
 
 fn ev(name: &str, file: &str) -> GatewayEvent {
     let raw = std::fs::read_to_string(format!("{FIX}{file}")).unwrap();
@@ -12,7 +15,9 @@ fn ready_cache() -> (Cache, Box<Ready>) {
     let cache = Cache::default();
     let e = ev("READY", "ready_user.json");
     cache.apply(&e);
-    let GatewayEvent::Ready(r) = e else { panic!("not ready") };
+    let GatewayEvent::Ready(r) = e else {
+        panic!("not ready")
+    };
     (cache, r)
 }
 
@@ -25,7 +30,11 @@ fn ready_builds_guilds_and_dms() {
     assert!(d.guilds.iter().any(|g| g.name.as_ref() == "Rustaceans"));
     assert_eq!(d.dm_channels.len(), 2);
     assert_eq!(d.dm_channels[0].id, Id(900000000000000001));
-    assert!(d.dm_channels.iter().all(|c| c.guild.is_none() && !c.voice_users.is_empty()));
+    assert!(
+        d.dm_channels
+            .iter()
+            .all(|c| c.guild.is_none() && !c.voice_users.is_empty())
+    );
     let me = &d.users.iter().find(|u| u.id == d.me.id).unwrap().avatar;
     assert!(matches!(me, phoenix_model::ImageRef::Url(u) if u.contains("size=128")));
 }
@@ -37,10 +46,19 @@ fn message_create_maps() {
     let e = ev("MESSAGE_CREATE", "message_create.json");
     cache.apply(&e);
     let out = a.map(&cache, &e);
-    let m = out.iter().find_map(|x| match x { AppEvent::MessageCreate(m) => Some(m), _ => None }).unwrap();
+    let m = out
+        .iter()
+        .find_map(|x| match x {
+            AppEvent::MessageCreate(m) => Some(m),
+            _ => None,
+        })
+        .unwrap();
     assert_eq!(m.id, Id(700000000000000051));
     assert!(m.attachments[0].is_image && !m.attachments[0].url.is_empty());
-    assert!(out.iter().any(|x| matches!(x, AppEvent::Users(u) if u.iter().any(|u| u.name.as_ref() == "bob"))));
+    assert!(
+        out.iter()
+            .any(|x| matches!(x, AppEvent::Users(u) if u.iter().any(|u| u.name.as_ref() == "bob")))
+    );
 }
 
 #[test]
@@ -50,16 +68,29 @@ fn member_list_update_maps() {
     let e = ev("GUILD_MEMBER_LIST_UPDATE", "member_list_update.json");
     cache.apply(&e);
     let out = a.map(&cache, &e);
-    let ms = out.iter().find_map(|x| match x { AppEvent::GuildMembers { members, .. } => Some(members), _ => None }).unwrap();
+    let ms = out
+        .iter()
+        .find_map(|x| match x {
+            AppEvent::GuildMembers { members, .. } => Some(members),
+            _ => None,
+        })
+        .unwrap();
     assert_eq!(ms[0].presence, phoenix_model::Presence::Idle);
     assert!(ms.len() == 1 || (ms.len() == 2 && ms[1].user == Id(r.user.id.0)));
 }
 
 #[test]
 fn read_state_and_proto_order() {
-    let rs = serde_json::json!({"entries": [{"id": "5", "last_message_id": "10", "mention_count": 2}]});
+    let rs =
+        serde_json::json!({"entries": [{"id": "5", "last_message_id": "10", "mention_count": 2}]});
     let m = parse_read_state(Some(&rs));
-    assert_eq!(m[&5], ReadMark { last_read: 10, mentions: 2 });
+    assert_eq!(
+        m[&5],
+        ReadMark {
+            last_read: 10,
+            mentions: 2
+        }
+    );
     let mut folder = vec![0x0a, 16];
     folder.extend(7u64.to_le_bytes());
     folder.extend(3u64.to_le_bytes());
@@ -81,7 +112,10 @@ fn guild_resource_channels_are_listed_but_not_unread() {
     cache.apply(&parse_dispatch("CHANNEL_CREATE", &raw));
     let mut prefs = Prefs::from_ready(&r);
     let chs = guild_channels(&cache, g, &prefs.ctx());
-    let c = chs.iter().find(|c| c.id == Id(700000000000000077)).expect("resource channel listed");
+    let c = chs
+        .iter()
+        .find(|c| c.id == Id(700000000000000077))
+        .expect("resource channel listed");
     assert!(!c.unread && c.mentions == 0);
     prefs.mutes.opt_in.insert(g.0);
     let chs = guild_channels(&cache, g, &prefs.ctx());
@@ -92,13 +126,29 @@ fn guild_resource_channels_are_listed_but_not_unread() {
 fn voice_channel_chat_keeps_its_mentions_but_never_reads_as_unread() {
     let (cache, r) = ready_cache();
     let g = r.guilds.iter().find(|g| !g.unavailable).unwrap().id;
-    let raw = format!(r#"{{"id":"700000000000000078","type":2,"guild_id":"{g}","name":"campfire","position":0,"last_message_id":"700000000000000099"}}"#);
+    let raw = format!(
+        r#"{{"id":"700000000000000078","type":2,"guild_id":"{g}","name":"campfire","position":0,"last_message_id":"700000000000000099"}}"#
+    );
     cache.apply(&parse_dispatch("CHANNEL_CREATE", &raw));
     let mut prefs = Prefs::from_ready(&r);
-    prefs.reads.insert(700000000000000078, ReadMark { last_read: 700000000000000090, mentions: 1 });
-    let ch = cache.channel(api::Snowflake(700000000000000078)).expect("voice channel cached");
+    prefs.reads.insert(
+        700000000000000078,
+        ReadMark {
+            last_read: 700000000000000090,
+            mentions: 1,
+        },
+    );
+    let ch = cache
+        .channel(api::Snowflake(700000000000000078))
+        .expect("voice channel cached");
     assert_eq!(prefs.ctx().unread(&ch), (false, 1));
-    prefs.reads.insert(700000000000000078, ReadMark { last_read: 700000000000000090, mentions: 0 });
+    prefs.reads.insert(
+        700000000000000078,
+        ReadMark {
+            last_read: 700000000000000090,
+            mentions: 0,
+        },
+    );
     assert_eq!(prefs.ctx().unread(&ch), (false, 0));
 }
 
@@ -127,8 +177,16 @@ fn late_sync_of_the_previous_channel_is_not_shown() {
     let (cache, r) = ready_cache();
     let mut a = Adapter::new(r.user.id, Prefs::from_ready(&r));
     let g = "300000000000000001";
-    for (c, ow) in [("700000000000000081", "[]"), ("700000000000000082", r#"[{"id":"300000000000000001","type":0,"allow":"0","deny":"1024"}]"#)] {
-        let raw = format!(r#"{{"id":"{c}","type":0,"guild_id":"{g}","name":"c","position":0,"permission_overwrites":{ow}}}"#);
+    for (c, ow) in [
+        ("700000000000000081", "[]"),
+        (
+            "700000000000000082",
+            r#"[{"id":"300000000000000001","type":0,"allow":"0","deny":"1024"}]"#,
+        ),
+    ] {
+        let raw = format!(
+            r#"{{"id":"{c}","type":0,"guild_id":"{g}","name":"c","position":0,"permission_overwrites":{ow}}}"#
+        );
         cache.apply(&parse_dispatch("CHANNEL_CREATE", &raw));
     }
     let sync = |list: &str, user: &str| {
@@ -141,15 +199,22 @@ fn late_sync_of_the_previous_channel_is_not_shown() {
     };
     let rows_of = |out: &[AppEvent]| {
         out.iter().find_map(|x| match x {
-            AppEvent::MemberListRows { rows, .. } => Some(rows.iter().filter_map(|r| match r {
-                phoenix_backend::types::presence::ListEntry::Member(m, _) => Some(m.user.0),
-                _ => None,
-            }).collect::<Vec<_>>()),
+            AppEvent::MemberListRows { rows, .. } => Some(
+                rows.iter()
+                    .filter_map(|r| match r {
+                        phoenix_backend::types::presence::ListEntry::Member(m, _) => Some(m.user.0),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>(),
+            ),
             _ => None,
         })
     };
     a.show_list(&cache, api::Snowflake(700000000000000082));
-    assert!(a.show_list(&cache, api::Snowflake(700000000000000081)).is_empty());
+    assert!(
+        a.show_list(&cache, api::Snowflake(700000000000000081))
+            .is_empty()
+    );
     let open = a.map(&cache, &sync("everyone", "200000000000000011"));
     assert_eq!(rows_of(&open), Some(vec![200000000000000011]));
     let late = a.map(&cache, &sync("1834083668", "200000000000000012"));
@@ -163,7 +228,9 @@ fn member_lists_of_unsubscribed_guilds_are_dropped_until_the_next_sync() {
     let (cache, r) = ready_cache();
     let mut a = Adapter::new(r.user.id, Prefs::from_ready(&r));
     let g = "300000000000000001";
-    let raw = format!(r#"{{"id":"700000000000000081","type":0,"guild_id":"{g}","name":"c","position":0,"permission_overwrites":[]}}"#);
+    let raw = format!(
+        r#"{{"id":"700000000000000081","type":0,"guild_id":"{g}","name":"c","position":0,"permission_overwrites":[]}}"#
+    );
     cache.apply(&parse_dispatch("CHANNEL_CREATE", &raw));
     let sync = |user: &str| {
         let raw = format!(
@@ -173,12 +240,17 @@ fn member_lists_of_unsubscribed_guilds_are_dropped_until_the_next_sync() {
         );
         parse_dispatch("GUILD_MEMBER_LIST_UPDATE", &raw)
     };
-    let has_rows = |out: &[AppEvent]| out.iter().any(|x| matches!(x, AppEvent::MemberListRows { .. }));
+    let has_rows = |out: &[AppEvent]| {
+        out.iter()
+            .any(|x| matches!(x, AppEvent::MemberListRows { .. }))
+    };
     a.show_list(&cache, api::Snowflake(700000000000000081));
     assert!(has_rows(&a.map(&cache, &sync("200000000000000011"))));
     a.forget_lists(&[api::Snowflake(300000000000000001)]);
     assert!(a.lists.is_empty());
-    assert!(!has_rows(&a.show_list(&cache, api::Snowflake(700000000000000081))));
+    assert!(!has_rows(
+        &a.show_list(&cache, api::Snowflake(700000000000000081))
+    ));
     assert!(has_rows(&a.map(&cache, &sync("200000000000000012"))));
 }
 
@@ -226,12 +298,19 @@ fn authors_keep_their_member_through_history_live_messages_and_reconnects() {
 
     let create = ev("MESSAGE_CREATE", "message_create.json");
     cache.apply(&create);
-    assert!(cache.member(g, bob).is_some_and(|m| m.roles.contains(&colored)));
+    assert!(
+        cache
+            .member(g, bob)
+            .is_some_and(|m| m.roles.contains(&colored))
+    );
     a.map(&cache, &create);
     let (out, missing) = a.note_authors(&cache, g, [bob]);
     assert!(missing.is_empty());
     let ms = members_of(&out).expect("bob's member reaches the app");
-    assert!(ms.iter().any(|m| m.user == id(bob) && m.roles.contains(&id(colored))));
+    assert!(
+        ms.iter()
+            .any(|m| m.user == id(bob) && m.roles.contains(&id(colored)))
+    );
 
     let (out, _) = a.note_authors(&cache, g, [bob]);
     assert!(out.is_empty());
@@ -250,16 +329,29 @@ fn authors_keep_their_member_through_history_live_messages_and_reconnects() {
     assert!(ms.iter().any(|m| m.user == id(bob)) && ms.iter().any(|m| m.user == id(carol)));
 
     let authors = a.take_authors();
-    assert!(authors.get(&g.0).is_some_and(|ids| ids.contains(&bob) && ids.contains(&carol)));
+    assert!(
+        authors
+            .get(&g.0)
+            .is_some_and(|ids| ids.contains(&bob) && ids.contains(&carol))
+    );
 }
 
 #[test]
 fn webhook_authors_are_not_requested_and_replies_are() {
-    let mut raw: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(format!("{FIX}message_create.json")).unwrap()).unwrap();
+    let mut raw: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(format!("{FIX}message_create.json")).unwrap(),
+    )
+    .unwrap();
     let m: api::Message = serde_json::from_value(raw.clone()).unwrap();
     let mut ids = Vec::new();
     message_authors(&m, &mut ids);
-    assert_eq!(ids, vec![api::Snowflake(200000000000000003), api::Snowflake(200000000000000002)]);
+    assert_eq!(
+        ids,
+        vec![
+            api::Snowflake(200000000000000003),
+            api::Snowflake(200000000000000002)
+        ]
+    );
     raw["webhook_id"] = serde_json::json!("800000000000000001");
     let m: api::Message = serde_json::from_value(raw).unwrap();
     let mut ids = Vec::new();
@@ -276,25 +368,42 @@ fn role_colour_falls_back_from_colors_to_color_and_skips_zero() {
         {"id": "910000000000000005", "name": "d", "color": 42, "position": 0}
     ]))
     .unwrap();
-    let g = api::Guild { roles: rs, ..Default::default() };
+    let g = api::Guild {
+        roles: rs,
+        ..Default::default()
+    };
     let rs = roles(&g);
-    assert_eq!(rs.iter().map(|r| r.color).collect::<Vec<_>>(), vec![None, Some(1234), Some(5678), Some(42)]);
+    assert_eq!(
+        rs.iter().map(|r| r.color).collect::<Vec<_>>(),
+        vec![None, Some(1234), Some(5678), Some(42)]
+    );
 }
 
 #[test]
 fn age_restricted_guilds_and_embed_scan_state_come_from_the_payload() {
-    let props = |owner: Option<u8>, nsfw: Option<u8>| api::GuildProperties { owner_configured_content_level: owner, nsfw_level: nsfw, ..Default::default() };
+    let props = |owner: Option<u8>, nsfw: Option<u8>| api::GuildProperties {
+        owner_configured_content_level: owner,
+        nsfw_level: nsfw,
+        ..Default::default()
+    };
     assert!(guild_age_restricted(&props(Some(3), Some(0))));
     assert!(guild_age_restricted(&props(None, Some(1))));
     assert!(!guild_age_restricted(&props(Some(0), Some(3))));
     assert!(!guild_age_restricted(&props(None, None)));
-    let e: api::Embed = serde_json::from_str(r#"{"type":"image","flags":16,"image":{"url":"https://x/a.png","width":10,"height":10}}"#).unwrap();
+    let e: api::Embed = serde_json::from_str(
+        r#"{"type":"image","flags":16,"image":{"url":"https://x/a.png","width":10,"height":10}}"#,
+    )
+    .unwrap();
     assert_eq!(e.flags, 16);
     assert_ne!(embed_unscanned(&e, false), 0);
     assert_eq!(embed_unscanned(&e, true), 0);
-    let scanned: api::Embed = serde_json::from_str(r#"{"type":"image","content_scan_version":4}"#).unwrap();
+    let scanned: api::Embed =
+        serde_json::from_str(r#"{"type":"image","content_scan_version":4}"#).unwrap();
     assert_eq!(embed_unscanned(&scanned, false), 0);
-    let empty: api::Embed = serde_json::from_str(r#"{"type":"image","thumbnail":{"url":"https://x/b.png","width":0,"height":0}}"#).unwrap();
+    let empty: api::Embed = serde_json::from_str(
+        r#"{"type":"image","thumbnail":{"url":"https://x/b.png","width":0,"height":0}}"#,
+    )
+    .unwrap();
     assert_eq!(embed_unscanned(&empty, false), 0);
 }
 
@@ -302,7 +411,9 @@ fn age_restricted_guilds_and_embed_scan_state_come_from_the_payload() {
 fn empty_categories_follow_the_client_rule() {
     let (cache, r) = ready_cache();
     let g = r.guilds.iter().find(|g| !g.unavailable).unwrap().id;
-    let raw = format!(r#"{{"id":"700000000000000079","type":4,"guild_id":"{g}","name":"empty","position":9}}"#);
+    let raw = format!(
+        r#"{{"id":"700000000000000079","type":4,"guild_id":"{g}","name":"empty","position":9}}"#
+    );
     cache.apply(&parse_dispatch("CHANNEL_CREATE", &raw));
     let chs = guild_channels(&cache, g, &Prefs::from_ready(&r).ctx());
     let last = chs.last().expect("channels listed");
@@ -331,7 +442,10 @@ fn guild_event_read_state_lights_the_guild_until_acked() {
         {"id": "1369382919948210249", "read_state_type": 0, "last_message_id": "1446201930290413600"}
     ]});
     let mut ev = EventReads::from_read_state(Some(&rs));
-    assert_eq!(ev.acked.get(&1369382919948210248), Some(&1446201930290413500));
+    assert_eq!(
+        ev.acked.get(&1369382919948210248),
+        Some(&1446201930290413500)
+    );
     assert_eq!(ev.acked.len(), 1);
     let g = api::Guild {
         id: api::Snowflake(1369382919948210248),
@@ -365,8 +479,14 @@ fn guild_feature_ack_from_another_client_clears_the_event_dot() {
             data: serde_json::json!({"ack_type": 1, "entity_id": "1446201930290413588", "resource_id": "1369382919948210248"}),
         },
     );
-    assert_eq!(a.prefs.events.acked.get(&1369382919948210248), Some(&1446201930290413588));
-    assert!(out.iter().any(|e| matches!(e, AppEvent::GuildChannels { .. })));
+    assert_eq!(
+        a.prefs.events.acked.get(&1369382919948210248),
+        Some(&1446201930290413588)
+    );
+    assert!(
+        out.iter()
+            .any(|e| matches!(e, AppEvent::GuildChannels { .. }))
+    );
 }
 
 #[test]
@@ -377,19 +497,34 @@ fn guild_unread_matches_the_full_guild_build() {
         let c: api::Channel = serde_json::from_value(v).unwrap();
         cache.apply(&GatewayEvent::ChannelCreate(Box::new(c)));
     };
-    add(serde_json::json!({"id": "400000000000000100", "type": 4, "guild_id": g0.0.to_string(), "position": 9}));
-    add(serde_json::json!({"id": "400000000000000101", "type": 0, "guild_id": g0.0.to_string(), "parent_id": "400000000000000100", "last_message_id": "400000000000009000"}));
-    add(serde_json::json!({"id": "400000000000000102", "type": 2, "guild_id": g0.0.to_string(), "parent_id": "400000000000000100"}));
-    add(serde_json::json!({"id": "400000000000000103", "type": 0, "guild_id": g0.0.to_string(), "last_message_id": "400000000000009001",
-        "permission_overwrites": [{"id": g0.0.to_string(), "type": 0, "allow": "0", "deny": "1024"}]}));
-    add(serde_json::json!({"id": "400000000000000104", "type": 0, "guild_id": g0.0.to_string(), "parent_id": "400000000000099999", "last_message_id": "400000000000009002"}));
+    add(
+        serde_json::json!({"id": "400000000000000100", "type": 4, "guild_id": g0.0.to_string(), "position": 9}),
+    );
+    add(
+        serde_json::json!({"id": "400000000000000101", "type": 0, "guild_id": g0.0.to_string(), "parent_id": "400000000000000100", "last_message_id": "400000000000009000"}),
+    );
+    add(
+        serde_json::json!({"id": "400000000000000102", "type": 2, "guild_id": g0.0.to_string(), "parent_id": "400000000000000100"}),
+    );
+    add(
+        serde_json::json!({"id": "400000000000000103", "type": 0, "guild_id": g0.0.to_string(), "last_message_id": "400000000000009001",
+        "permission_overwrites": [{"id": g0.0.to_string(), "type": 0, "allow": "0", "deny": "1024"}]}),
+    );
+    add(
+        serde_json::json!({"id": "400000000000000104", "type": 0, "guild_id": g0.0.to_string(), "parent_id": "400000000000099999", "last_message_id": "400000000000009002"}),
+    );
     let mut prefs = Prefs::from_ready(&r);
     let check = |prefs: &Prefs| {
         for g in cache.guilds() {
             let rc = prefs.ctx();
             let chs = guild_channels(&cache, g.id, &rc);
             let full = guild_with_threads(&cache, &g, &chs, &rc);
-            assert_eq!(guild_unread(&cache, &g, &rc), (full.unread, full.mentions), "guild {}", g.id.0);
+            assert_eq!(
+                guild_unread(&cache, &g, &rc),
+                (full.unread, full.mentions),
+                "guild {}",
+                g.id.0
+            );
         }
     };
     check(&prefs);
@@ -400,7 +535,13 @@ fn guild_unread_matches_the_full_guild_build() {
         .map(|c| (c.id.0, c.kind == api::ChannelType::GuildCategory))
         .collect();
     for (i, (c, _)) in ids.iter().enumerate() {
-        prefs.reads.insert(*c, ReadMark { last_read: 0, mentions: (i % 3) as u32 });
+        prefs.reads.insert(
+            *c,
+            ReadMark {
+                last_read: 0,
+                mentions: (i % 3) as u32,
+            },
+        );
     }
     check(&prefs);
     prefs.mutes.channels.insert(400000000000000100);

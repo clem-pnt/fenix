@@ -11,7 +11,13 @@ use crate::{
 #[derive(Clone, Debug, PartialEq)]
 pub enum RailEntry {
     Guild(Id),
-    Folder { id: u64, name: SharedString, color: u32, guilds: Vec<Id>, open: bool },
+    Folder {
+        id: u64,
+        name: SharedString,
+        color: u32,
+        guilds: Vec<Id>,
+        open: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,11 +76,17 @@ pub trait RailHost: AppHost + phoenix_home_ui::slices::UiSlices + phoenix_host::
     fn premium_tier2(&self) -> bool {
         self.backend().premium_tier2()
     }
+    fn commerce(&self) -> bool {
+        self.backend().commerce()
+    }
     fn quest_row(&self) -> crate::dm_list::QuestRow;
     fn mark_quest_hero_seen();
     fn open_home_view(&mut self, view: phoenix_home_ui::state::HomeView, cx: &mut Context<Self>);
     fn stub(&mut self, what: &str, cx: &mut Context<Self>) {
-        self.nav_mut().open_overlay(phoenix_home_ui::state::Overlay::Stub(SharedString::from(what.to_owned())));
+        self.nav_mut()
+            .open_overlay(phoenix_home_ui::state::Overlay::Stub(SharedString::from(
+                what.to_owned(),
+            )));
         cx.notify();
     }
     fn dm_more_open() -> bool;
@@ -86,8 +98,18 @@ pub trait RailHost: AppHost + phoenix_home_ui::slices::UiSlices + phoenix_host::
     fn toggle_category(&mut self, id: Id, cx: &mut Context<Self>);
     fn select_thread(&mut self, id: Id, cx: &mut Context<Self>);
     fn open_thread_browser(&mut self, channel: Id, cx: &mut Context<Self>);
-    fn open_create_channel(&mut self, guild: Id, parent: Option<Id>, kind: phoenix_model::ChannelKind, cx: &mut Context<Self>);
-    fn channel_row_parts(&self, entity: &gpui::Entity<Self>, id: Id) -> Option<crate::channel_row::ChannelRowParts>;
+    fn open_create_channel(
+        &mut self,
+        guild: Id,
+        parent: Option<Id>,
+        kind: phoenix_model::ChannelKind,
+        cx: &mut Context<Self>,
+    );
+    fn channel_row_parts(
+        &self,
+        entity: &gpui::Entity<Self>,
+        id: Id,
+    ) -> Option<crate::channel_row::ChannelRowParts>;
     fn set_row_avatar_hover(id: Id, hovered: bool, cx: &mut gpui::App) -> bool;
     fn preload_channel(&mut self, id: Id, cx: &mut Context<Self>);
     fn open_invite_to(&mut self, guild: Id, channel: Option<Id>, cx: &mut Context<Self>);

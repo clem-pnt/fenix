@@ -1,4 +1,6 @@
-use gpui::{AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, prelude::*,
+};
 use phoenix_backend::{slash, types::commands::SlashCommand};
 use phoenix_theme::{Palette, c, fz, generated::idx, tok, z};
 use phoenix_ui_kit::scrollbar;
@@ -27,12 +29,26 @@ fn anchor(inner: gpui::Div) -> AnyElement {
 }
 
 pub fn loading() -> AnyElement {
-    anchor(popup().p(z(12.)).text_size(z(14.)).text_color(c(Palette::TEXT_MUTED)).child(phoenix_i18n::t!("slash.loading")))
+    anchor(
+        popup()
+            .p(z(12.))
+            .text_size(z(14.))
+            .text_color(c(Palette::TEXT_MUTED))
+            .child(phoenix_i18n::t!("slash.loading")),
+    )
 }
 
-fn command_row<H: 'static>(i: usize, sel: usize, cmd: &SlashCommand, ev: Events<H>, cx: &mut Context<H>) -> AnyElement {
+fn command_row<H: 'static>(
+    i: usize,
+    sel: usize,
+    cmd: &SlashCommand,
+    ev: Events<H>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let c2 = cmd.clone();
-    crate::slash::command_row(i, sel, cmd).on_click(cx.listener(move |a, _, w, cx| (ev.fill)(a, &c2, w, cx))).into_any_element()
+    crate::slash::command_row(i, sel, cmd)
+        .on_click(cx.listener(move |a, _, w, cx| (ev.fill)(a, &c2, w, cx)))
+        .into_any_element()
 }
 
 fn scrolled(list: gpui::Stateful<gpui::Div>) -> gpui::Div {
@@ -44,7 +60,13 @@ fn scrolled(list: gpui::Stateful<gpui::Div>) -> gpui::Div {
         .children(scrollbar::bar_for("slash-list", scrollbar::Bar::Thin))
 }
 
-pub fn command_list<H: 'static>(q: &str, items: &[SlashCommand], sel: usize, ev: Events<H>, cx: &mut Context<H>) -> AnyElement {
+pub fn command_list<H: 'static>(
+    q: &str,
+    items: &[SlashCommand],
+    sel: usize,
+    ev: Events<H>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let mut list = div()
         .id("slash-list")
         .flex_1()
@@ -68,7 +90,12 @@ pub fn command_list<H: 'static>(q: &str, items: &[SlashCommand], sel: usize, ev:
         for (i, cmd) in items.iter().enumerate() {
             list = list.child(command_row(i, sel, cmd, ev, cx));
         }
-        return anchor(popup().max_h(z(490.)).h(z((items.len() as f32 * 56. + 52.).min(490.))).child(scrolled(list)));
+        return anchor(
+            popup()
+                .max_h(z(490.))
+                .h(z((items.len() as f32 * 56. + 52.).min(490.)))
+                .child(scrolled(list)),
+        );
     }
     let mut rail = div()
         .w(z(48.))
@@ -88,7 +115,14 @@ pub fn command_list<H: 'static>(q: &str, items: &[SlashCommand], sel: usize, ev:
                 list = list.child(div().h(z(12.)).flex_none());
             }
             last_app = Some(cmd.app_name.as_str());
-            rail = rail.child(div().size(z(32.)).flex_none().rounded(z(4.)).cursor_pointer().child(app_icon(cmd, 32.)));
+            rail = rail.child(
+                div()
+                    .size(z(32.))
+                    .flex_none()
+                    .rounded(z(4.))
+                    .cursor_pointer()
+                    .child(app_icon(cmd, 32.)),
+            );
             list = list.child(
                 div()
                     .h(z(32.))
@@ -115,11 +149,26 @@ pub fn command_list<H: 'static>(q: &str, items: &[SlashCommand], sel: usize, ev:
         }
         list = list.child(command_row(i, sel, cmd, ev, cx));
     }
-    anchor(popup().h(z(420.)).flex_row().child(rail).child(scrolled(list)))
+    anchor(
+        popup()
+            .h(z(420.))
+            .flex_row()
+            .child(rail)
+            .child(scrolled(list)),
+    )
 }
 
-pub fn options_bar<H: 'static>(cmd: &SlashCommand, args: &str, auto_choices: Option<Vec<(String, Value)>>, ev: Events<H>, cx: &mut Context<H>) -> AnyElement {
-    let given: Vec<String> = slash::pairs(args).into_iter().map(|(k, _)| k.to_lowercase()).collect();
+pub fn options_bar<H: 'static>(
+    cmd: &SlashCommand,
+    args: &str,
+    auto_choices: Option<Vec<(String, Value)>>,
+    ev: Events<H>,
+    cx: &mut Context<H>,
+) -> AnyElement {
+    let given: Vec<String> = slash::pairs(args)
+        .into_iter()
+        .map(|(k, _)| k.to_lowercase())
+        .collect();
     let active_opt = slash::option_at(args, args.len());
     let mut chips = div().flex().flex_wrap().gap(z(6.)).items_center();
     chips = chips.child(
@@ -152,10 +201,28 @@ pub fn options_bar<H: 'static>(cmd: &SlashCommand, args: &str, auto_choices: Opt
                 .bg(tk(idx::BACKGROUND_MOD_NORMAL))
                 .flex()
                 .text_size(fz(14.))
-                .child(div().px(z(8.)).py(z(1.)).rounded_l(z(4.)).bg(tk(idx::BACKGROUND_SURFACE_HIGH)).text_color(c(tok(idx::TEXT_DEFAULT))).child(SharedString::from(n.to_owned())))
-                .child(div().px(z(8.)).py(z(1.)).text_color(c(tok(idx::TEXT_MUTED))).child(type_hint(kind)))
-                .when(req && !filled, |d| d.child(div().pr(z(6.)).text_color(c(Palette::RED)).child("*")))
-                .on_click(cx.listener(move |a, _, w, cx| (ev.fill_option)(a, &cn, &on, None, w, cx))),
+                .child(
+                    div()
+                        .px(z(8.))
+                        .py(z(1.))
+                        .rounded_l(z(4.))
+                        .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
+                        .text_color(c(tok(idx::TEXT_DEFAULT)))
+                        .child(SharedString::from(n.to_owned())),
+                )
+                .child(
+                    div()
+                        .px(z(8.))
+                        .py(z(1.))
+                        .text_color(c(tok(idx::TEXT_MUTED)))
+                        .child(type_hint(kind)),
+                )
+                .when(req && !filled, |d| {
+                    d.child(div().pr(z(6.)).text_color(c(Palette::RED)).child("*"))
+                })
+                .on_click(
+                    cx.listener(move |a, _, w, cx| (ev.fill_option)(a, &cn, &on, None, w, cx)),
+                ),
         );
     }
     let mut choices_el: Option<gpui::Div> = None;
@@ -167,8 +234,18 @@ pub fn options_bar<H: 'static>(cmd: &SlashCommand, args: &str, auto_choices: Opt
         if let Some(ch_list) = slash::choices(o) {
             for c_val in ch_list {
                 let label = slash::choice_name(c_val).to_owned();
-                let val = c_val.get("value").map(|v| v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string())).unwrap_or_default();
-                if q.is_empty() || label.to_lowercase().contains(&q) || val.to_lowercase().contains(&q) {
+                let val = c_val
+                    .get("value")
+                    .map(|v| {
+                        v.as_str()
+                            .map(str::to_owned)
+                            .unwrap_or_else(|| v.to_string())
+                    })
+                    .unwrap_or_default();
+                if q.is_empty()
+                    || label.to_lowercase().contains(&q)
+                    || val.to_lowercase().contains(&q)
+                {
                     items.push((label, val));
                 }
             }
@@ -182,12 +259,22 @@ pub fn options_bar<H: 'static>(cmd: &SlashCommand, args: &str, auto_choices: Opt
             && let Some(choices) = &auto_choices
         {
             for (label, v) in choices {
-                let val = v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string());
+                let val = v
+                    .as_str()
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| v.to_string());
                 items.push((label.clone(), val));
             }
         }
         if !items.is_empty() {
-            let mut list = div().mt(z(6.)).pt(z(6.)).border_t_1().border_color(tk(idx::BORDER_SUBTLE)).flex().flex_col().gap(z(2.));
+            let mut list = div()
+                .mt(z(6.))
+                .pt(z(6.))
+                .border_t_1()
+                .border_color(tk(idx::BORDER_SUBTLE))
+                .flex()
+                .flex_col()
+                .gap(z(2.));
             for (i, (label, val)) in items.into_iter().take(10).enumerate() {
                 let cn = cmd.name.clone();
                 let on = opt_name.clone();
@@ -203,7 +290,9 @@ pub fn options_bar<H: 'static>(cmd: &SlashCommand, args: &str, auto_choices: Opt
                         .text_size(fz(14.))
                         .text_color(c(tok(idx::TEXT_DEFAULT)))
                         .child(SharedString::from(label))
-                        .on_click(cx.listener(move |a, _, w, cx| (ev.fill_option)(a, &cn, &on, Some(&v2), w, cx))),
+                        .on_click(cx.listener(move |a, _, w, cx| {
+                            (ev.fill_option)(a, &cn, &on, Some(&v2), w, cx)
+                        })),
                 );
             }
             choices_el = Some(list);
@@ -213,7 +302,12 @@ pub fn options_bar<H: 'static>(cmd: &SlashCommand, args: &str, auto_choices: Opt
         .p(z(12.))
         .gap(z(6.))
         .child(chips)
-        .child(div().text_size(fz(12.)).text_color(c(tok(idx::TEXT_MUTED))).child(SharedString::from(desc.unwrap_or(cmd.description.clone()))))
+        .child(
+            div()
+                .text_size(fz(12.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(SharedString::from(desc.unwrap_or(cmd.description.clone()))),
+        )
         .children(choices_el);
     anchor(bar)
 }

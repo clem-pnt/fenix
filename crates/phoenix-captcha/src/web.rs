@@ -5,12 +5,24 @@ pub struct View(wry::WebView);
 
 fn bounds(window: &Window) -> wry::Rect {
     let vp = window.viewport_size();
-    wry::Rect { position: LogicalPosition::new(0.0, 0.0).into(), size: LogicalSize::new(f64::from(f32::from(vp.width)), f64::from(f32::from(vp.height))).into() }
+    wry::Rect {
+        position: LogicalPosition::new(0.0, 0.0).into(),
+        size: LogicalSize::new(
+            f64::from(f32::from(vp.width)),
+            f64::from(f32::from(vp.height)),
+        )
+        .into(),
+    }
 }
 
 impl View {
     pub fn open(window: &Window, url: &str) -> Option<Self> {
-        let view = wry::WebViewBuilder::new().with_url(url).with_transparent(true).with_focused(true).with_bounds(bounds(window)).build_as_child(window);
+        let view = wry::WebViewBuilder::new()
+            .with_url(url)
+            .with_transparent(true)
+            .with_focused(true)
+            .with_bounds(bounds(window))
+            .build_as_child(window);
         match view {
             Ok(v) => Some(Self(v)),
             Err(e) => {

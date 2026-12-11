@@ -5,8 +5,9 @@ use std::{
 };
 
 use gpui::{
-    AnchoredPositionMode, AnyElement, App, Context, ElementId, Entity, FontWeight, IntoElement, ParentElement, PresentTransitionExt,
-    Render, SharedString, Styled, Window, anchored, deferred, div, img, point, prelude::*, px,
+    AnchoredPositionMode, AnyElement, App, Context, ElementId, Entity, FontWeight, IntoElement,
+    ParentElement, PresentTransitionExt, Render, SharedString, Styled, Window, anchored, deferred,
+    div, img, point, prelude::*, px,
 };
 use phoenix_model::{Guild, Id, ImageRef};
 use phoenix_theme::{Palette, c, generated::idx, m, tok, z};
@@ -26,7 +27,9 @@ pub fn rail_window(h: &gpui::ScrollHandle) -> Option<(f32, f32)> {
 }
 
 pub fn offscreen(h: &gpui::ScrollHandle, ix: usize, window_y: Option<(f32, f32)>) -> bool {
-    let (Some((lo, hi)), Some(first), Some(b)) = (window_y, h.bounds_for_item(0), h.bounds_for_item(ix)) else {
+    let (Some((lo, hi)), Some(first), Some(b)) =
+        (window_y, h.bounds_for_item(0), h.bounds_for_item(ix))
+    else {
         return false;
     };
     let y = f32::from(b.origin.y - first.origin.y);
@@ -68,14 +71,23 @@ pub fn slot_visible(o: usize, bottom: bool, scroll_top: f32, view_h: f32, gap: f
     let stride = ICON + gap;
     let pos = stride * o as f32 + RAIL_TOP_INSET + 2. + gap;
     if bottom {
-        pos + stride + (stride - BADGE_SIZE) <= scroll_top + view_h + RAIL_UNDER_PANELS - BOTTOM_INSET
+        pos + stride + (stride - BADGE_SIZE)
+            <= scroll_top + view_h + RAIL_UNDER_PANELS - BOTTOM_INSET
     } else {
         pos >= scroll_top
     }
 }
 
-pub fn hidden_mention<T: Copy>(slots: &[Option<T>], bottom: bool, visible: impl Fn(usize) -> bool) -> Option<T> {
-    let order: Box<dyn Iterator<Item = usize>> = if bottom { Box::new((0..slots.len()).rev()) } else { Box::new(0..slots.len()) };
+pub fn hidden_mention<T: Copy>(
+    slots: &[Option<T>],
+    bottom: bool,
+    visible: impl Fn(usize) -> bool,
+) -> Option<T> {
+    let order: Box<dyn Iterator<Item = usize>> = if bottom {
+        Box::new((0..slots.len()).rev())
+    } else {
+        Box::new(0..slots.len())
+    };
     for o in order {
         if visible(o) {
             return None;
@@ -114,12 +126,21 @@ impl Bar {
     }
 
     fn delay(&self) -> Duration {
-        if self.shown.is_some() { BAR_IN_DELAY } else { Duration::ZERO }
+        if self.shown.is_some() {
+            BAR_IN_DELAY
+        } else {
+            Duration::ZERO
+        }
     }
 
     fn hidden_at(&self, now: Instant) -> f32 {
-        let Some(at) = self.toggled.filter(|_| self.animate) else { return self.target() };
-        let t = now.saturating_duration_since(at).saturating_sub(self.delay()).as_secs_f32();
+        let Some(at) = self.toggled.filter(|_| self.animate) else {
+            return self.target();
+        };
+        let t = now
+            .saturating_duration_since(at)
+            .saturating_sub(self.delay())
+            .as_secs_f32();
         self.from + (self.target() - self.from) * gpui::spring_progress(bar_spring(), t)
     }
 }
@@ -142,7 +163,12 @@ thread_local! {
     pub static RAIL_JUMP: RefCell<Option<(phoenix_chat_ui::page_scroll::Spring, f32)>> = const { RefCell::new(None) };
 }
 
-pub fn settle(bar: &mut Bar, want: Option<Jump>, moved: Option<Instant>, now: Instant) -> Option<Instant> {
+pub fn settle(
+    bar: &mut Bar,
+    want: Option<Jump>,
+    moved: Option<Instant>,
+    now: Instant,
+) -> Option<Instant> {
     if want == bar.shown {
         bar.want = None;
         bar.want_at = None;
@@ -152,14 +178,22 @@ pub fn settle(bar: &mut Bar, want: Option<Jump>, moved: Option<Instant>, now: In
         bar.want = Some(want);
         bar.want_at = Some(now);
     }
-    let ready = [bar.want_at.map(|t| t + CALC_DEBOUNCE), moved.map(|t| t + SCROLL_DEBOUNCE)].into_iter().flatten().max().unwrap_or(now);
+    let ready = [
+        bar.want_at.map(|t| t + CALC_DEBOUNCE),
+        moved.map(|t| t + SCROLL_DEBOUNCE),
+    ]
+    .into_iter()
+    .flatten()
+    .max()
+    .unwrap_or(now);
     if now < ready {
         return Some(ready);
     }
     if want.is_some() != bar.shown.is_some() {
         bar.from = bar.hidden_at(now);
         bar.toggled = Some(now);
-        bar.animate = phoenix_media::emoji::window_focused() && !phoenix_base::prefs::reduced_motion();
+        bar.animate =
+            phoenix_media::emoji::window_focused() && !phoenix_base::prefs::reduced_motion();
     }
     bar.shown = want;
     bar.want = None;
@@ -167,7 +201,11 @@ pub fn settle(bar: &mut Bar, want: Option<Jump>, moved: Option<Instant>, now: In
     None
 }
 
-pub fn unread_bars<T: 'static>(h: &gpui::ScrollHandle, slots: &[Option<Jump>], cx: &mut Context<T>) -> (Option<AnyElement>, Option<AnyElement>) {
+pub fn unread_bars<T: 'static>(
+    h: &gpui::ScrollHandle,
+    slots: &[Option<Jump>],
+    cx: &mut Context<T>,
+) -> (Option<AnyElement>, Option<AnyElement>) {
     let view = h.bounds();
     let zf = f32::from(z(1.));
     let now = Instant::now();
@@ -176,7 +214,13 @@ pub fn unread_bars<T: 'static>(h: &gpui::ScrollHandle, slots: &[Option<Jump>], c
     let measured = view.size.height > px(0.);
     let g = gap();
     let want = |bottom: bool| {
-        measured.then(|| hidden_mention(slots, bottom, |o| slot_visible(o, bottom, scroll_top, view_h, g))).flatten()
+        measured
+            .then(|| {
+                hidden_mention(slots, bottom, |o| {
+                    slot_visible(o, bottom, scroll_top, view_h, g)
+                })
+            })
+            .flatten()
     };
     let (want_top, want_bottom) = (want(false), want(true));
     let (top, bottom, wake) = BARS.with_borrow_mut(|b| {
@@ -185,7 +229,13 @@ pub fn unread_bars<T: 'static>(h: &gpui::ScrollHandle, slots: &[Option<Jump>], c
             b.moved = Some(now);
         }
         let moved = b.moved;
-        let wake = [settle(&mut b.top, want_top, moved, now), settle(&mut b.bottom, want_bottom, moved, now)].into_iter().flatten().min();
+        let wake = [
+            settle(&mut b.top, want_top, moved, now),
+            settle(&mut b.bottom, want_bottom, moved, now),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
         let wake = wake.filter(|w| b.wake.is_none_or(|old| old <= now || *w < old));
         if wake.is_some() {
             b.wake = wake;
@@ -194,30 +244,53 @@ pub fn unread_bars<T: 'static>(h: &gpui::ScrollHandle, slots: &[Option<Jump>], c
     });
     if let Some(at) = wake {
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(at.saturating_duration_since(Instant::now()) + Duration::from_millis(5)).await;
+            cx.background_executor()
+                .timer(at.saturating_duration_since(Instant::now()) + Duration::from_millis(5))
+                .await;
             let _ = this.update(cx, |_, cx| cx.notify());
         })
         .detach();
     }
-    (unread_bar(h, &top, true, now), unread_bar(h, &bottom, false, now))
+    (
+        unread_bar(h, &top, true, now),
+        unread_bar(h, &bottom, false, now),
+    )
 }
 
-pub fn unread_bar(h: &gpui::ScrollHandle, bar: &Bar, top: bool, now: Instant) -> Option<AnyElement> {
-    let gone = bar.toggled.is_none_or(|at| now.saturating_duration_since(at) >= BAR_HIDE_AFTER);
+pub fn unread_bar(
+    h: &gpui::ScrollHandle,
+    bar: &Bar,
+    top: bool,
+    now: Instant,
+) -> Option<AnyElement> {
+    let gone = bar
+        .toggled
+        .is_none_or(|at| now.saturating_duration_since(at) >= BAR_HIDE_AFTER);
     if bar.shown.is_none() && gone {
         return None;
     }
-    let travel = if top { -BAR_H * BAR_TRAVEL } else { BAR_H * BAR_TRAVEL };
+    let travel = if top {
+        -BAR_H * BAR_TRAVEL
+    } else {
+        BAR_H * BAR_TRAVEL
+    };
     let transition = bar.toggled.filter(|_| bar.animate).map(|at| {
         gpui::Transition::spring(bar_spring())
             .start(at)
             .delay(bar.delay())
-            .translate(point(px(0.), z(travel * bar.from)), point(px(0.), z(travel * bar.target())))
+            .translate(
+                point(px(0.), z(travel * bar.from)),
+                point(px(0.), z(travel * bar.target())),
+            )
             .keep_masks()
     });
     let still = (!bar.animate).then(|| z(travel * bar.target()));
     let mention = bar.shown.is_some();
-    let id = if top { "rail-unread-top" } else { "rail-unread-bottom" };
+    let id = if top {
+        "rail-unread-top"
+    } else {
+        "rail-unread-bottom"
+    };
     let pill = div()
         .id(id)
         .relative()
@@ -248,7 +321,11 @@ pub fn unread_bar(h: &gpui::ScrollHandle, bar: &Bar, top: bool, now: Instant) ->
         .text_size(z(12.))
         .line_height(z(16.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(c(tok(if mention { idx::TEXT_OVERLAY_LIGHT } else { idx::TEXT_STRONG })))
+        .text_color(c(tok(if mention {
+            idx::TEXT_OVERLAY_LIGHT
+        } else {
+            idx::TEXT_STRONG
+        })))
         .child(phoenix_i18n::t!("rail.unread_new").to_uppercase())
         .when_some(bar.shown, |d, j| {
             let h = h.clone();
@@ -265,25 +342,41 @@ pub fn unread_bar(h: &gpui::ScrollHandle, bar: &Bar, top: bool, now: Instant) ->
             .overflow_hidden()
             .when(top, |d| d.top_0().p(z(8.)))
             .when(!top, |d| d.bottom_0().pt(z(8.)).px(z(8.)))
-            .child(pill.present_transition(if top { "rail-unread-top-slide" } else { "rail-unread-bottom-slide" }, transition))
+            .child(pill.present_transition(
+                if top {
+                    "rail-unread-top-slide"
+                } else {
+                    "rail-unread-bottom-slide"
+                },
+                transition,
+            ))
             .into_any_element(),
     )
 }
 
 pub fn jump_to(h: &gpui::ScrollHandle, j: Jump, window: &mut Window) {
-    let Some(b) = h.bounds_for_item(j.ix) else { return };
+    let Some(b) = h.bounds_for_item(j.ix) else {
+        return;
+    };
     let zf = f32::from(z(1.));
     let view = h.bounds();
     let scroll_top = -f32::from(h.offset().y) / zf;
     let size = f32::from(view.size.height) / zf + RAIL_UNDER_PANELS;
     let start = f32::from(b.top() - view.top()) / zf + scroll_top + j.y;
-    let Some(to) = into_view(start, start + j.h, scroll_top, size) else { return };
+    let Some(to) = into_view(start, start + j.h, scroll_top, size) else {
+        return;
+    };
     let to = to.clamp(0., f32::from(h.max_offset().y) / zf);
     let idle = RAIL_JUMP.with_borrow_mut(|r| {
         let idle = r.is_none();
         match r.as_mut() {
             Some((spring, shown)) => spring.retarget(f64::from(*shown), f64::from(to)),
-            None => *r = Some((phoenix_chat_ui::page_scroll::Spring::new(f64::from(scroll_top), f64::from(to)), scroll_top)),
+            None => {
+                *r = Some((
+                    phoenix_chat_ui::page_scroll::Spring::new(f64::from(scroll_top), f64::from(to)),
+                    scroll_top,
+                ))
+            }
         }
         idle
     });
@@ -345,7 +438,6 @@ pub fn hovered(key: u64) -> bool {
     HOVERED.with(|h| h.get() == Some(key))
 }
 
-
 pub fn right_tooltip(text: SharedString, item_h: f32) -> AnyElement {
     right_tooltip_with(text, None, item_h)
 }
@@ -380,7 +472,11 @@ pub struct GuildTooltipState {
 
 impl GuildTooltipState {
     pub fn is_empty(&self) -> bool {
-        !self.muted && self.stage.is_empty() && self.voice.is_empty() && self.stream.is_empty() && self.activity.is_empty()
+        !self.muted
+            && self.stage.is_empty()
+            && self.voice.is_empty()
+            && self.stream.is_empty()
+            && self.activity.is_empty()
     }
 }
 
@@ -413,8 +509,15 @@ pub struct TooltipParticipant {
     pub streaming: bool,
 }
 
-pub fn guild_tooltip_state(guild_muted: bool, participants: &[TooltipParticipant], activity_users: &[Id]) -> GuildTooltipState {
-    let mut out = GuildTooltipState { muted: guild_muted, ..Default::default() };
+pub fn guild_tooltip_state(
+    guild_muted: bool,
+    participants: &[TooltipParticipant],
+    activity_users: &[Id],
+) -> GuildTooltipState {
+    let mut out = GuildTooltipState {
+        muted: guild_muted,
+        ..Default::default()
+    };
     for &u in activity_users {
         if !out.activity.contains(&u) {
             out.activity.push(u);
@@ -457,29 +560,57 @@ pub fn right_tooltip_el(head: AnyElement, extra: Option<gpui::Div>, item_h: f32)
         .tag(|| "rail-tooltip".into())
         .child(head)
         .children(extra);
-    let mut pointer = div().flex().flex_col().justify_center().items_end().w(z(5.));
+    let mut pointer = div()
+        .flex()
+        .flex_col()
+        .justify_center()
+        .items_end()
+        .w(z(5.));
     for i in 0..9 {
         let w = 5. - (4. - i as f32).abs();
-        pointer = pointer.child(div().w(z(w)).h(z(1.)).bg(c(tok(idx::BACKGROUND_SURFACE_HIGH))));
+        pointer = pointer.child(
+            div()
+                .w(z(w))
+                .h(z(1.))
+                .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH))),
+        );
     }
     let tip = deferred(
         anchored()
             .position_mode(AnchoredPositionMode::Local)
-            .position(point(z((m::server_bar_w() + item_h) / 2. + 12. - 5.), z(0.))).child(
-            div()
-                .h(z(item_h))
-                .flex()
-                .items_center()
-                .child(pointer)
-                .child(card.present_transition("rail-tip-zoom", Some(phoenix_ui_kit::hover::tip_transition((0., 0.5)))))
-                .present_transition(
-                    "rail-tip",
-                    Some(gpui::Transition::ease(phoenix_base::prefs::motion(100), EASE_OUT_QUINT).translate(point(z(4.), z(0.)), point(px(0.), px(0.)))),
-                ),
-        ),
+            .position(point(
+                z((m::server_bar_w() + item_h) / 2. + 12. - 5.),
+                z(0.),
+            ))
+            .child(
+                div()
+                    .h(z(item_h))
+                    .flex()
+                    .items_center()
+                    .child(pointer)
+                    .child(card.present_transition(
+                        "rail-tip-zoom",
+                        Some(phoenix_ui_kit::hover::tip_transition((0., 0.5))),
+                    ))
+                    .present_transition(
+                        "rail-tip",
+                        Some(
+                            gpui::Transition::ease(
+                                phoenix_base::prefs::motion(100),
+                                EASE_OUT_QUINT,
+                            )
+                            .translate(point(z(4.), z(0.)), point(px(0.), px(0.))),
+                        ),
+                    ),
+            ),
     )
     .with_priority(2);
-    div().absolute().top_0().left_0().child(tip).into_any_element()
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .child(tip)
+        .into_any_element()
 }
 
 pub fn pill(key: u64, selected: bool, hover: bool, unread: bool) -> AnyElement {
@@ -501,9 +632,27 @@ pub fn pill(key: u64, selected: bool, hover: bool, unread: bool) -> AnyElement {
         *e
     });
     let ms = phoenix_base::prefs::motion(PILL_MS);
-    let t = (from != to && at.elapsed() < ms).then(|| gpui::Transition::ease(ms, EASE_OUT_QUINT).start(at).height(z(from), z(to)));
-    let bar = div().w(z(4.)).rounded_r(z(4.)).bg(c(Palette::TEXT_HEADER)).h(z(if t.is_some() { to.max(from) } else { to })).present_transition(ElementId::NamedInteger("pill".into(), key), t);
-    div().absolute().left_0().top_0().h_full().w(z(4.)).flex().items_center().child(bar).into_any_element()
+    let t = (from != to && at.elapsed() < ms).then(|| {
+        gpui::Transition::ease(ms, EASE_OUT_QUINT)
+            .start(at)
+            .height(z(from), z(to))
+    });
+    let bar = div()
+        .w(z(4.))
+        .rounded_r(z(4.))
+        .bg(c(Palette::TEXT_HEADER))
+        .h(z(if t.is_some() { to.max(from) } else { to }))
+        .present_transition(ElementId::NamedInteger("pill".into(), key), t);
+    div()
+        .absolute()
+        .left_0()
+        .top_0()
+        .h_full()
+        .w(z(4.))
+        .flex()
+        .items_center()
+        .child(bar)
+        .into_any_element()
 }
 
 pub fn count(n: u32) -> Option<u32> {
@@ -522,7 +671,13 @@ pub struct MediaState {
 }
 
 impl MediaState {
-    pub fn with_live(mut self, live: &phoenix_model::guild_live::Live, muted: bool, here: Option<(u64, bool)>, visible: impl Fn(u64) -> bool) -> Self {
+    pub fn with_live(
+        mut self,
+        live: &phoenix_model::guild_live::Live,
+        muted: bool,
+        here: Option<(u64, bool)>,
+        visible: impl Fn(u64) -> bool,
+    ) -> Self {
         match here {
             Some((voice, stage)) => {
                 self.live_stage = stage;
@@ -537,8 +692,17 @@ impl MediaState {
         self
     }
 
-    pub fn with_activities(mut self, live: &phoenix_model::guild_live::Live, muted: bool, hidden_user: impl Fn(u64) -> bool, channel_ok: impl Fn(u64) -> bool) -> Self {
-        let mut shown = live.activities.values().filter(|a| !a.users.iter().any(|u| hidden_user(*u)));
+    pub fn with_activities(
+        mut self,
+        live: &phoenix_model::guild_live::Live,
+        muted: bool,
+        hidden_user: impl Fn(u64) -> bool,
+        channel_ok: impl Fn(u64) -> bool,
+    ) -> Self {
+        let mut shown = live
+            .activities
+            .values()
+            .filter(|a| !a.users.iter().any(|u| hidden_user(*u)));
         self.activity = if self.connected {
             shown.next().is_some()
         } else {
@@ -582,7 +746,13 @@ pub struct Here {
 
 pub fn media_state(here: Option<Here>, guild_muted: bool, presences: &[Presence]) -> MediaState {
     if let Some(h) = here {
-        return MediaState { audio: true, video: h.channel_has_video, screenshare: h.self_stream, connected: true, ..Default::default() };
+        return MediaState {
+            audio: true,
+            video: h.channel_has_video,
+            screenshare: h.self_stream,
+            connected: true,
+            ..Default::default()
+        };
     }
     if guild_muted {
         return MediaState::default();
@@ -599,7 +769,11 @@ pub fn media_state(here: Option<Here>, guild_muted: bool, presences: &[Presence]
 
 pub fn voice_badge(state: MediaState) -> Option<AnyElement> {
     let icon = state.icon()?;
-    let bg = tok(if state.connected { idx::STATUS_POSITIVE } else { idx::ICON_OVERLAY_DARK });
+    let bg = tok(if state.connected {
+        idx::STATUS_POSITIVE
+    } else {
+        idx::ICON_OVERLAY_DARK
+    });
     Some(phoenix_ui_kit::blob_mask::icon_badge(icon, c(bg)).into_any_element())
 }
 
@@ -628,7 +802,12 @@ pub fn rail_dm_ids(
     out
 }
 
-pub fn dm_media_state(here: bool, tracked: bool, self_stream: bool, users: &[phoenix_model::VoiceFlags]) -> MediaState {
+pub fn dm_media_state(
+    here: bool,
+    tracked: bool,
+    self_stream: bool,
+    users: &[phoenix_model::VoiceFlags],
+) -> MediaState {
     let in_call = here || !users.is_empty();
     let video_mode = tracked && (self_stream || users.iter().any(|f| f.video));
     MediaState {
@@ -639,7 +818,6 @@ pub fn dm_media_state(here: bool, tracked: bool, self_stream: bool, users: &[pho
         ..Default::default()
     }
 }
-
 
 pub const ADD_KEY: u64 = 2;
 pub const DISCOVER_KEY: u64 = 3;
@@ -654,9 +832,23 @@ thread_local! {
     pub static DISCODO_SHOWN: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
-pub fn discodo_click(state: (u32, Option<Instant>), now: Instant) -> ((u32, Option<Instant>), bool) {
-    let clicks = if state.1.is_some_and(|t| now.duration_since(t) < DISCODO_RESET) { state.0 } else { 0 };
-    if clicks + 1 == DISCODO_CLICKS { ((0, None), true) } else { ((clicks + 1, Some(now)), false) }
+pub fn discodo_click(
+    state: (u32, Option<Instant>),
+    now: Instant,
+) -> ((u32, Option<Instant>), bool) {
+    let clicks = if state
+        .1
+        .is_some_and(|t| now.duration_since(t) < DISCODO_RESET)
+    {
+        state.0
+    } else {
+        0
+    };
+    if clicks + 1 == DISCODO_CLICKS {
+        ((0, None), true)
+    } else {
+        ((clicks + 1, Some(now)), false)
+    }
 }
 
 pub const FAVORITES_KEY: u64 = 4;
@@ -668,13 +860,19 @@ pub fn preview_radii(i: usize) -> [f32; 4] {
 }
 
 pub fn corners<E: Styled>(el: E, r: [f32; 4]) -> E {
-    el.rounded_tl(z(r[0])).rounded_tr(z(r[1])).rounded_br(z(r[2])).rounded_bl(z(r[3]))
+    el.rounded_tl(z(r[0]))
+        .rounded_tr(z(r[1]))
+        .rounded_br(z(r[2]))
+        .rounded_bl(z(r[3]))
 }
 
 pub fn guild_inner(g: &Guild, size: f32, r: [f32; 4], play: bool) -> AnyElement {
     match &g.icon {
         ImageRef::Url(u) if phoenix_media::is_animated(u) => {
-            let still = corners(phoenix_media::lru::cached(img(phoenix_media::static_variant(u))).size(z(size)), r);
+            let still = corners(
+                phoenix_media::lru::cached(img(phoenix_media::static_variant(u))).size(z(size)),
+                r,
+            );
             if !(play && phoenix_media::emoji::window_focused()) {
                 return still.into_any_element();
             }
@@ -729,11 +927,18 @@ pub struct DraggedGuild {
 impl Render for DraggedGuild {
     fn render(&mut self, _w: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         if let Some(color) = self.folder {
-            return div().size(px(m::GUILD_ICON)).rounded(z(FOLDER_RADIUS)).bg(c(color).opacity(0.4)).opacity(0.8);
+            return div()
+                .size(px(m::GUILD_ICON))
+                .rounded(z(FOLDER_RADIUS))
+                .bg(c(color).opacity(0.4))
+                .opacity(0.8);
         }
         let inner: AnyElement = match &self.icon {
             ImageRef::Url(u) => img(u.clone()).size_full().into_any_element(),
-            _ => div().text_size(z(16.)).child(self.acronym.clone()).into_any_element(),
+            _ => div()
+                .text_size(z(16.))
+                .child(self.acronym.clone())
+                .into_any_element(),
         };
         div()
             .size(px(m::GUILD_ICON))
@@ -779,15 +984,28 @@ pub fn drop_line(top: f32) -> gpui::Div {
 }
 
 pub fn drop_shadow() -> gpui::BoxShadow {
-    gpui::BoxShadow { color: c(tok(idx::OPACITY_BLACK_28)), offset: point(px(0.), px(0.)), blur_radius: z(3.), spread_radius: px(0.), inset: false }
+    gpui::BoxShadow {
+        color: c(tok(idx::OPACITY_BLACK_28)),
+        offset: point(px(0.), px(0.)),
+        blur_radius: z(3.),
+        spread_radius: px(0.),
+        inset: false,
+    }
 }
 
 pub fn drop_marks(node: RailNode, folder: Option<u64>, last: bool, h: f32) -> Option<gpui::Div> {
     match rail_dnd::over()? {
         RailDrop::Before(n) if n == node => Some(drop_line(-6.)),
-        RailDrop::Combine(n) if n == node => {
-            Some(div().absolute().top(z(12.)).left(z(4.)).size(z(16.)).rounded_full().bg(c(tok(idx::STATUS_POSITIVE))).shadow(vec![drop_shadow()]))
-        }
+        RailDrop::Combine(n) if n == node => Some(
+            div()
+                .absolute()
+                .top(z(12.))
+                .left(z(4.))
+                .size(z(16.))
+                .rounded_full()
+                .bg(c(tok(idx::STATUS_POSITIVE)))
+                .shadow(vec![drop_shadow()]),
+        ),
         RailDrop::FolderEnd(f) if last && folder == Some(f) => Some(drop_line(h + 2.)),
         _ => None,
     }
@@ -804,7 +1022,14 @@ pub fn separator_tagged(id: &'static str) -> AnyElement {
         .flex_none()
         .flex()
         .justify_center()
-        .child(div().w(z(32.)).h(z(1.)).rounded(z(1.)).bg(c(Palette::GUILD_SEPARATOR)).node("separator", move || id.into()))
+        .child(
+            div()
+                .w(z(32.))
+                .h(z(1.))
+                .rounded(z(1.))
+                .bg(c(Palette::GUILD_SEPARATOR))
+                .node("separator", move || id.into()),
+        )
         .into_any_element()
 }
 
@@ -841,14 +1066,29 @@ mod rail_dm_tests {
 
     fn run(dms: &[u64], reads: &[(u64, u32)], hidden: &[u64], call: Option<u64>) -> Vec<u64> {
         let m = |d: Id| reads.iter().find(|(c, _)| *c == d.0).map(|(_, n)| *n);
-        rail_dm_ids(&ids(dms), m, |d| hidden.contains(&d.0), |_| false, call.map(Id)).into_iter().map(|d| d.0).collect()
+        rail_dm_ids(
+            &ids(dms),
+            m,
+            |d| hidden.contains(&d.0),
+            |_| false,
+            call.map(Id),
+        )
+        .into_iter()
+        .map(|d| d.0)
+        .collect()
     }
 
     #[test]
     fn favourite_dms_come_first_in_the_private_channel_order() {
         let reads = [(1, 1), (2, 1), (3, 1), (4, 1)];
         let m = |d: Id| reads.iter().find(|(c, _)| *c == d.0).map(|(_, n)| *n);
-        let out = rail_dm_ids(&ids(&[1, 2, 3, 4]), m, |_| false, |d| d.0 == 3 || d.0 == 4, None);
+        let out = rail_dm_ids(
+            &ids(&[1, 2, 3, 4]),
+            m,
+            |_| false,
+            |d| d.0 == 3 || d.0 == 4,
+            None,
+        );
         assert_eq!(out, ids(&[3, 4, 1, 2]));
     }
 
@@ -865,7 +1105,10 @@ mod rail_dm_tests {
 
     #[test]
     fn message_requests_and_spam_never_show() {
-        assert_eq!(run(&[1, 2, 3], &[(1, 1), (2, 1), (3, 1)], &[2, 3], None), vec![1]);
+        assert_eq!(
+            run(&[1, 2, 3], &[(1, 1), (2, 1), (3, 1)], &[2, 3], None),
+            vec![1]
+        );
     }
 
     #[test]
@@ -897,38 +1140,108 @@ mod media_tests {
     use phoenix_model::VoiceFlags;
 
     fn p(stream: bool, video: bool) -> Presence {
-        Presence { eligible: true, channel_muted: false, hidden_user: false, flags: VoiceFlags { stream, video, ..Default::default() } }
+        Presence {
+            eligible: true,
+            channel_muted: false,
+            hidden_user: false,
+            flags: VoiceFlags {
+                stream,
+                video,
+                ..Default::default()
+            },
+        }
     }
 
     #[test]
     fn dm_call_badge_follows_the_client_rtc_mode() {
         let voice = VoiceFlags::default();
-        let cam = VoiceFlags { video: true, ..Default::default() };
-        let live = VoiceFlags { stream: true, ..Default::default() };
+        let cam = VoiceFlags {
+            video: true,
+            ..Default::default()
+        };
+        let live = VoiceFlags {
+            stream: true,
+            ..Default::default()
+        };
         assert_eq!(dm_media_state(false, false, false, &[]).icon(), None);
-        assert_eq!(dm_media_state(false, false, false, &[voice]).icon(), Some("speaker"));
-        assert_eq!(dm_media_state(false, false, false, &[cam]).icon(), Some("speaker"));
-        assert_eq!(dm_media_state(false, true, false, &[cam]).icon(), Some("video-call"));
-        assert_eq!(dm_media_state(false, false, false, &[live]).icon(), Some("speaker"));
+        assert_eq!(
+            dm_media_state(false, false, false, &[voice]).icon(),
+            Some("speaker")
+        );
+        assert_eq!(
+            dm_media_state(false, false, false, &[cam]).icon(),
+            Some("speaker")
+        );
+        assert_eq!(
+            dm_media_state(false, true, false, &[cam]).icon(),
+            Some("video-call")
+        );
+        assert_eq!(
+            dm_media_state(false, false, false, &[live]).icon(),
+            Some("speaker")
+        );
         let here = dm_media_state(true, true, false, &[]);
-        assert_eq!(here, MediaState { audio: true, connected: true, ..Default::default() });
-        assert_eq!(dm_media_state(true, true, true, &[voice]).icon(), Some("golive/screen"));
+        assert_eq!(
+            here,
+            MediaState {
+                audio: true,
+                connected: true,
+                ..Default::default()
+            }
+        );
+        assert_eq!(
+            dm_media_state(true, true, true, &[voice]).icon(),
+            Some("golive/screen")
+        );
         assert!(!dm_media_state(true, true, true, &[voice]).audio);
     }
 
     #[test]
     fn remote_streamer_does_not_show_the_screen_badge() {
-        let s = media_state(None, false, &[p(false, false), p(true, false), p(false, false)]);
-        assert_eq!(s, MediaState { audio: true, video: false, screenshare: false, connected: false, ..Default::default() });
+        let s = media_state(
+            None,
+            false,
+            &[p(false, false), p(true, false), p(false, false)],
+        );
+        assert_eq!(
+            s,
+            MediaState {
+                audio: true,
+                video: false,
+                screenshare: false,
+                connected: false,
+                ..Default::default()
+            }
+        );
         assert_eq!(s.icon(), Some("speaker"));
     }
 
     #[test]
     fn icon_priority_is_screen_then_video_then_voice() {
-        assert_eq!(media_state(None, false, &[p(false, true)]).icon(), Some("video-call"));
-        assert_eq!(media_state(None, false, &[p(false, false)]).icon(), Some("speaker"));
-        assert_eq!(media_state(None, false, &[p(true, true)]).icon(), Some("video-call"));
-        assert_eq!(media_state(Some(Here { channel_has_video: true, self_stream: true }), false, &[]).icon(), Some("golive/screen"));
+        assert_eq!(
+            media_state(None, false, &[p(false, true)]).icon(),
+            Some("video-call")
+        );
+        assert_eq!(
+            media_state(None, false, &[p(false, false)]).icon(),
+            Some("speaker")
+        );
+        assert_eq!(
+            media_state(None, false, &[p(true, true)]).icon(),
+            Some("video-call")
+        );
+        assert_eq!(
+            media_state(
+                Some(Here {
+                    channel_has_video: true,
+                    self_stream: true
+                }),
+                false,
+                &[]
+            )
+            .icon(),
+            Some("golive/screen")
+        );
         assert_eq!(media_state(None, false, &[]).icon(), None);
     }
 
@@ -938,58 +1251,164 @@ mod media_tests {
         live.stages.insert(1, 10);
         live.events.insert(2, None);
         let base = media_state(None, false, &[p(true, true)]);
-        assert_eq!(base.with_live(&live, false, None, |_| true).icon(), Some("calendar"));
+        assert_eq!(
+            base.with_live(&live, false, None, |_| true).icon(),
+            Some("calendar")
+        );
         live.events.clear();
-        assert_eq!(base.with_live(&live, false, None, |_| true).icon(), Some("stage"));
-        assert_eq!(base.with_live(&live, false, None, |c| c != 10).icon(), Some("video-call"));
-        assert_eq!(MediaState::default().with_live(&live, true, None, |_| true).icon(), None);
+        assert_eq!(
+            base.with_live(&live, false, None, |_| true).icon(),
+            Some("stage")
+        );
+        assert_eq!(
+            base.with_live(&live, false, None, |c| c != 10).icon(),
+            Some("video-call")
+        );
+        assert_eq!(
+            MediaState::default()
+                .with_live(&live, true, None, |_| true)
+                .icon(),
+            None
+        );
         live.events.insert(3, Some(50));
-        let here = media_state(Some(Here { channel_has_video: false, self_stream: false }), false, &[]);
+        let here = media_state(
+            Some(Here {
+                channel_has_video: false,
+                self_stream: false,
+            }),
+            false,
+            &[],
+        );
         let s = here.with_live(&live, true, Some((50, false)), |_| true);
         assert_eq!((s.icon(), s.connected), (Some("calendar"), true));
-        assert_eq!(here.with_live(&live, false, Some((60, true)), |_| true).icon(), Some("stage"));
+        assert_eq!(
+            here.with_live(&live, false, Some((60, true)), |_| true)
+                .icon(),
+            Some("stage")
+        );
     }
 
     #[test]
     fn activities_come_last_and_skip_blocked_players() {
         let mut live = phoenix_model::guild_live::Live::default();
-        live.activities.insert(("gc".into(), 9), phoenix_model::guild_live::Activity { channel: Some(50), users: vec![1, 2] });
+        live.activities.insert(
+            ("gc".into(), 9),
+            phoenix_model::guild_live::Activity {
+                channel: Some(50),
+                users: vec![1, 2],
+            },
+        );
         let idle = MediaState::default();
-        assert_eq!(idle.with_activities(&live, false, |_| false, |_| true).icon(), Some("apps"));
-        assert_eq!(idle.with_activities(&live, false, |u| u == 2, |_| true).icon(), None);
-        assert_eq!(idle.with_activities(&live, true, |_| false, |_| true).icon(), None);
-        assert_eq!(idle.with_activities(&live, false, |_| false, |c| c != 50).icon(), None);
-        let voice = media_state(None, false, &[p(false, false)]).with_activities(&live, false, |_| false, |_| true);
+        assert_eq!(
+            idle.with_activities(&live, false, |_| false, |_| true)
+                .icon(),
+            Some("apps")
+        );
+        assert_eq!(
+            idle.with_activities(&live, false, |u| u == 2, |_| true)
+                .icon(),
+            None
+        );
+        assert_eq!(
+            idle.with_activities(&live, true, |_| false, |_| true)
+                .icon(),
+            None
+        );
+        assert_eq!(
+            idle.with_activities(&live, false, |_| false, |c| c != 50)
+                .icon(),
+            None
+        );
+        let voice = media_state(None, false, &[p(false, false)]).with_activities(
+            &live,
+            false,
+            |_| false,
+            |_| true,
+        );
         assert_eq!((voice.icon(), voice.activity), (Some("speaker"), true));
-        let here = media_state(Some(Here { channel_has_video: false, self_stream: false }), false, &[]);
-        assert!(here.with_activities(&live, true, |_| false, |_| false).activity);
+        let here = media_state(
+            Some(Here {
+                channel_has_video: false,
+                self_stream: false,
+            }),
+            false,
+            &[],
+        );
+        assert!(
+            here.with_activities(&live, true, |_| false, |_| false)
+                .activity
+        );
     }
 
     #[test]
     fn connected_guild_is_green_and_shows_own_stream_only() {
-        let s = media_state(Some(Here { channel_has_video: false, self_stream: false }), true, &[p(true, false)]);
-        assert_eq!(s, MediaState { audio: true, video: false, screenshare: false, connected: true, ..Default::default() });
+        let s = media_state(
+            Some(Here {
+                channel_has_video: false,
+                self_stream: false,
+            }),
+            true,
+            &[p(true, false)],
+        );
+        assert_eq!(
+            s,
+            MediaState {
+                audio: true,
+                video: false,
+                screenshare: false,
+                connected: true,
+                ..Default::default()
+            }
+        );
         assert_eq!(s.icon(), Some("speaker"));
-        let live = media_state(Some(Here { channel_has_video: true, self_stream: true }), false, &[]);
+        let live = media_state(
+            Some(Here {
+                channel_has_video: true,
+                self_stream: true,
+            }),
+            false,
+            &[],
+        );
         assert!(live.connected);
         assert_eq!(live.icon(), Some("golive/screen"));
     }
 
     #[test]
     fn muted_guilds_channels_and_hidden_users_are_skipped() {
-        assert_eq!(media_state(None, true, &[p(true, true)]), MediaState::default());
-        let muted = Presence { channel_muted: true, ..p(true, true) };
+        assert_eq!(
+            media_state(None, true, &[p(true, true)]),
+            MediaState::default()
+        );
+        let muted = Presence {
+            channel_muted: true,
+            ..p(true, true)
+        };
         assert_eq!(media_state(None, false, &[muted]).icon(), None);
-        let blocked = Presence { hidden_user: true, ..p(true, false) };
+        let blocked = Presence {
+            hidden_user: true,
+            ..p(true, false)
+        };
         assert_eq!(media_state(None, false, &[blocked]).icon(), None);
-        let afk = Presence { eligible: false, ..p(false, true) };
+        let afk = Presence {
+            eligible: false,
+            ..p(false, true)
+        };
         assert_eq!(media_state(None, false, &[afk]).icon(), None);
-        let afk_stream = Presence { eligible: false, ..p(true, false) };
+        let afk_stream = Presence {
+            eligible: false,
+            ..p(true, false)
+        };
         assert_eq!(media_state(None, false, &[afk_stream]).icon(), None);
     }
 
     fn tp(user: u64, streaming: bool) -> TooltipParticipant {
-        TooltipParticipant { user: Id(user), eligible: true, channel_muted: false, hidden_user: false, streaming }
+        TooltipParticipant {
+            user: Id(user),
+            eligible: true,
+            channel_muted: false,
+            hidden_user: false,
+            streaming,
+        }
     }
 
     #[test]
@@ -1003,13 +1422,27 @@ mod media_tests {
 
     #[test]
     fn stage_row_lists_visible_speakers_and_counts_every_listener() {
-        let sp = |u, speaker, hidden_user| StageParticipant { user: Id(u), speaker, hidden_user };
-        let (speakers, listeners) = stage_row(&[sp(1, true, false), sp(2, false, false), sp(3, true, true), sp(4, false, true), sp(1, true, false)]);
+        let sp = |u, speaker, hidden_user| StageParticipant {
+            user: Id(u),
+            speaker,
+            hidden_user,
+        };
+        let (speakers, listeners) = stage_row(&[
+            sp(1, true, false),
+            sp(2, false, false),
+            sp(3, true, true),
+            sp(4, false, true),
+            sp(1, true, false),
+        ]);
         assert_eq!(speakers, vec![Id(1)]);
         assert_eq!(listeners, 2);
         assert_eq!(tooltip_avatar_slice_max(3, TOOLTIP_MAX_SPEAKERS), (3, 0));
         assert_eq!(tooltip_avatar_slice_max(5, TOOLTIP_MAX_SPEAKERS), (2, 3));
-        let s = GuildTooltipState { stage: speakers, listeners, ..Default::default() };
+        let s = GuildTooltipState {
+            stage: speakers,
+            listeners,
+            ..Default::default()
+        };
         assert!(!s.is_empty());
     }
 
@@ -1017,7 +1450,14 @@ mod media_tests {
     fn tooltip_partitions_voice_stream_and_activity_without_duplicates() {
         let s = guild_tooltip_state(
             false,
-            &[tp(1, false), tp(2, true), tp(3, false), tp(1, false), tp(4, false), tp(5, true)],
+            &[
+                tp(1, false),
+                tp(2, true),
+                tp(3, false),
+                tp(1, false),
+                tp(4, false),
+                tp(5, true),
+            ],
             &[Id(4), Id(5)],
         );
         assert_eq!(s.voice, vec![Id(1), Id(3)]);
@@ -1029,7 +1469,13 @@ mod media_tests {
     #[test]
     fn tooltip_muted_guild_keeps_its_voice_and_stream_rows() {
         let empty = guild_tooltip_state(true, &[], &[]);
-        assert_eq!(empty, GuildTooltipState { muted: true, ..Default::default() });
+        assert_eq!(
+            empty,
+            GuildTooltipState {
+                muted: true,
+                ..Default::default()
+            }
+        );
         assert!(!empty.is_empty());
 
         let busy = guild_tooltip_state(true, &[tp(1, false), tp(2, true)], &[Id(3)]);
@@ -1044,11 +1490,23 @@ mod media_tests {
         let s = guild_tooltip_state(
             false,
             &[
-                TooltipParticipant { channel_muted: true, ..tp(1, false) },
-                TooltipParticipant { eligible: false, ..tp(2, false) },
-                TooltipParticipant { hidden_user: true, ..tp(3, false) },
+                TooltipParticipant {
+                    channel_muted: true,
+                    ..tp(1, false)
+                },
+                TooltipParticipant {
+                    eligible: false,
+                    ..tp(2, false)
+                },
+                TooltipParticipant {
+                    hidden_user: true,
+                    ..tp(3, false)
+                },
                 tp(4, false),
-                TooltipParticipant { eligible: false, ..tp(5, true) },
+                TooltipParticipant {
+                    eligible: false,
+                    ..tp(5, true)
+                },
             ],
             &[],
         );
@@ -1107,13 +1565,22 @@ mod unread_bar_tests {
         let wake = settle(&mut bar, j(4), Some(t0), t0);
         assert_eq!(wake, Some(t0 + SCROLL_DEBOUNCE));
         assert_eq!(bar.shown, None);
-        assert_eq!(settle(&mut bar, j(4), Some(t0), t0 + Duration::from_millis(399)), Some(t0 + SCROLL_DEBOUNCE));
+        assert_eq!(
+            settle(&mut bar, j(4), Some(t0), t0 + Duration::from_millis(399)),
+            Some(t0 + SCROLL_DEBOUNCE)
+        );
         assert_eq!(settle(&mut bar, j(4), Some(t0), t0 + SCROLL_DEBOUNCE), None);
         assert_eq!(bar.shown, j(4));
         assert_eq!(bar.toggled, Some(t0 + SCROLL_DEBOUNCE));
         let t1 = t0 + Duration::from_secs(2);
-        assert_eq!(settle(&mut bar, None, Some(t0), t1), Some(t1 + CALC_DEBOUNCE));
-        assert_eq!(settle(&mut bar, j(4), Some(t0), t1 + Duration::from_millis(50)), None);
+        assert_eq!(
+            settle(&mut bar, None, Some(t0), t1),
+            Some(t1 + CALC_DEBOUNCE)
+        );
+        assert_eq!(
+            settle(&mut bar, j(4), Some(t0), t1 + Duration::from_millis(50)),
+            None
+        );
         assert_eq!(bar.shown, j(4));
         assert_eq!(bar.want, None);
     }
@@ -1123,7 +1590,11 @@ mod unread_bar_tests {
         let s = bar_spring();
         assert!((s.stiffness - 1171.4).abs() < 0.1);
         assert!((s.damping - 31.).abs() < 1e-3);
-        let mut bar = Bar { animate: true, toggled: Some(Instant::now()), ..Bar::default() };
+        let mut bar = Bar {
+            animate: true,
+            toggled: Some(Instant::now()),
+            ..Bar::default()
+        };
         assert!(bar.hidden_at(Instant::now() + Duration::from_secs(3)) > 0.999);
         bar.shown = j(1);
         bar.from = 1.;

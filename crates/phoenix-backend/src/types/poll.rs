@@ -19,7 +19,11 @@ pub struct Emoji {
 impl Emoji {
     pub fn from_value(v: Option<&Value>) -> Option<Self> {
         let v = v?;
-        let name = v.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let name = v
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
         let id = v.get("id").and_then(snowflake);
         (id.is_some() || !name.is_empty()).then_some(Self {
             name,
@@ -30,7 +34,12 @@ impl Emoji {
 
     pub fn token(&self) -> String {
         match self.id {
-            Some(id) => format!("<{}:{}:{}>", if self.animated { "a" } else { "" }, self.name, id),
+            Some(id) => format!(
+                "<{}:{}:{}>",
+                if self.animated { "a" } else { "" },
+                self.name,
+                id
+            ),
             None => self.name.clone(),
         }
     }
@@ -74,7 +83,11 @@ impl PollView {
                 })
                 .collect(),
             multi: p.allow_multiselect,
-            expiry: p.expiry.as_deref().and_then(|e| chrono::DateTime::parse_from_rfc3339(e).ok()).map(|d| d.timestamp()),
+            expiry: p
+                .expiry
+                .as_deref()
+                .and_then(|e| chrono::DateTime::parse_from_rfc3339(e).ok())
+                .map(|d| d.timestamp()),
             finalized: p.results.as_ref().is_some_and(|r| r.is_finalized),
         })
     }
@@ -93,7 +106,11 @@ impl PollView {
 
     pub fn apply_vote(&mut self, answer: u32, add: bool, mine: bool) {
         if let Some(a) = self.answers.iter_mut().find(|a| a.id == answer) {
-            a.count = if add { a.count + 1 } else { a.count.saturating_sub(1) };
+            a.count = if add {
+                a.count + 1
+            } else {
+                a.count.saturating_sub(1)
+            };
             if mine {
                 a.me = add;
             }
@@ -124,8 +141,20 @@ mod tests {
 
     #[test]
     fn own_vote_replaces_previous() {
-        let a = |id, count, me| PollAnswer { id, text: String::new(), emoji: None, count, me };
-        let mut p = PollView { question: "q".into(), answers: vec![a(1, 2, true), a(2, 0, false)], multi: false, expiry: None, finalized: false };
+        let a = |id, count, me| PollAnswer {
+            id,
+            text: String::new(),
+            emoji: None,
+            count,
+            me,
+        };
+        let mut p = PollView {
+            question: "q".into(),
+            answers: vec![a(1, 2, true), a(2, 0, false)],
+            multi: false,
+            expiry: None,
+            finalized: false,
+        };
         apply_own_vote(&mut p, &[2]);
         assert_eq!((p.answers[0].count, p.answers[0].me), (1, false));
         assert_eq!((p.answers[1].count, p.answers[1].me), (1, true));

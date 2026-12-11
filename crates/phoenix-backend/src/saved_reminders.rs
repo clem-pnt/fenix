@@ -6,7 +6,10 @@ use std::{
     time::Duration,
 };
 
-use phoenix_api::{Cache, models as api, rest::message_actions::{Reminder, parse_reminders}};
+use phoenix_api::{
+    Cache, models as api,
+    rest::message_actions::{Reminder, parse_reminders},
+};
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
@@ -33,26 +36,47 @@ fn now_ms() -> i64 {
 }
 
 pub fn due_ms(s: &str) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(s).ok().map(|d| d.timestamp_millis())
+    chrono::DateTime::parse_from_rfc3339(s)
+        .ok()
+        .map(|d| d.timestamp_millis())
 }
 
 pub fn entry(r: &Reminder) -> Option<Entry> {
-    Some(Entry { channel: r.channel_id?.0, message_id: r.message_id?.0, due_ms: due_ms(&r.due_at)?, message: r.message.clone() })
+    Some(Entry {
+        channel: r.channel_id?.0,
+        message_id: r.message_id?.0,
+        due_ms: due_ms(&r.due_at)?,
+        message: r.message.clone(),
+    })
 }
 
 pub fn next_due(list: &[Entry], now: i64) -> Option<&Entry> {
-    list.iter().filter(|e| e.due_ms > now).min_by_key(|e| e.due_ms).filter(|e| e.due_ms - now <= WEEK_MS)
+    list.iter()
+        .filter(|e| e.due_ms > now)
+        .min_by_key(|e| e.due_ms)
+        .filter(|e| e.due_ms - now <= WEEK_MS)
 }
 
 pub fn upsert(list: &mut Vec<Entry>, data: &Value) {
-    let Some(r) = parse_reminders(&json!({ "reminders": [data] })).into_iter().next() else { return };
-    let (Some(c), Some(m)) = (r.channel_id, r.message_id) else { return };
+    let Some(r) = parse_reminders(&json!({ "reminders": [data] }))
+        .into_iter()
+        .next()
+    else {
+        return;
+    };
+    let (Some(c), Some(m)) = (r.channel_id, r.message_id) else {
+        return;
+    };
     list.retain(|e| !(e.channel == c.0 && e.message_id == m.0));
     list.extend(entry(&r));
 }
 
 pub fn remove(list: &mut Vec<Entry>, data: &Value) {
-    let id = |k: &str| data.get(k).and_then(Value::as_str).and_then(|s| s.parse::<u64>().ok());
+    let id = |k: &str| {
+        data.get(k)
+            .and_then(Value::as_str)
+            .and_then(|s| s.parse::<u64>().ok())
+    };
     if let (Some(c), Some(m)) = (id("channel_id"), id("message_id")) {
         list.retain(|e| !(e.channel == c && e.message_id == m));
     }

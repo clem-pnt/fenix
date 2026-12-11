@@ -7,10 +7,17 @@ pub const RING: f32 = 48.;
 pub fn video_size(viewport_w: f32, viewport_h: f32, portrait: bool) -> (f32, f32) {
     if portrait {
         let h = (viewport_h - 160.).max(240.);
-        let w = ((h + 2. - PORTRAIT_FOOTER_H) * 9. / 16.).ceil().min((viewport_w - 160.).max(375.)).max(375.);
+        let w = ((h + 2. - PORTRAIT_FOOTER_H) * 9. / 16.)
+            .ceil()
+            .min((viewport_w - 160.).max(375.))
+            .max(375.);
         (w, h)
     } else {
-        let w = (viewport_w - 110.).min((viewport_h - 310.) * 16. / 9.).min(VIDEO_MAX_W).ceil().max(500.);
+        let w = (viewport_w - 110.)
+            .min((viewport_h - 310.) * 16. / 9.)
+            .min(VIDEO_MAX_W)
+            .ceil()
+            .max(500.);
         (w, ((w - 2.) * 9. / 16.).round() + FOOTER_H + 2.)
     }
 }

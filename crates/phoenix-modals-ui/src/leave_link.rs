@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, StyledText, Styled, TextRun, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, StyledText,
+    TextRun, div, prelude::*,
+};
 
 use phoenix_host::AppHost;
 use phoenix_i18n::t;
@@ -20,7 +23,15 @@ pub struct State {
     pub trust: bool,
 }
 
-const DISCORD_HOSTS: [&str; 7] = ["discord.gg", "discord.gift", "discord.new", "media.discordapp.net", "discord.com", "open.spotify.com", "www.spotify.com"];
+const DISCORD_HOSTS: [&str; 7] = [
+    "discord.gg",
+    "discord.gift",
+    "discord.new",
+    "media.discordapp.net",
+    "discord.com",
+    "open.spotify.com",
+    "www.spotify.com",
+];
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Parts {
@@ -43,20 +54,42 @@ pub fn parts(url: &str) -> Option<Parts> {
         Some(i) if !host.is_empty() => after.get(i + host.len()..).unwrap_or_default().to_owned(),
         _ => after.to_owned(),
     };
-    Some(Parts { protocol, authority, host, rest })
+    Some(Parts {
+        protocol,
+        authority,
+        host,
+        rest,
+    })
 }
 
 pub fn discord_host(host: &str) -> bool {
     let h = host.to_lowercase();
     DISCORD_HOSTS.contains(&h.as_str())
-        || ["discordapp.com", "discord.com", "discordmerch.com"].iter().any(|d| h == *d || h.ends_with(&format!(".{d}")))
+        || ["discordapp.com", "discord.com", "discordmerch.com"]
+            .iter()
+            .any(|d| h == *d || h.ends_with(&format!(".{d}")))
 }
 
 fn span(text: String, strong: bool) -> (String, TextRun) {
     let mut font = ui_font();
-    font.weight = if strong { FontWeight::SEMIBOLD } else { FontWeight::NORMAL };
-    let color = c(tok(if strong { idx::TEXT_DEFAULT } else { idx::TEXT_MUTED }));
-    let run = TextRun { len: text.len(), font, color, background_color: None, underline: None, strikethrough: None };
+    font.weight = if strong {
+        FontWeight::SEMIBOLD
+    } else {
+        FontWeight::NORMAL
+    };
+    let color = c(tok(if strong {
+        idx::TEXT_DEFAULT
+    } else {
+        idx::TEXT_MUTED
+    }));
+    let run = TextRun {
+        len: text.len(),
+        font,
+        color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
     (text, run)
 }
 
@@ -66,7 +99,12 @@ fn styled(pieces: Vec<(String, TextRun)>) -> StyledText {
 }
 
 pub fn render<H: LeaveLinkHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
-    let p = parts(&s.url).unwrap_or(Parts { protocol: String::new(), authority: "", host: String::new(), rest: s.url.clone() });
+    let p = parts(&s.url).unwrap_or(Parts {
+        protocol: String::new(),
+        authority: "",
+        host: String::new(),
+        rest: s.url.clone(),
+    });
     let callout = div()
         .id("leave-link-url")
         .min_w(z(408.))
@@ -86,29 +124,61 @@ pub fn render<H: LeaveLinkHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
             span(p.rest.clone(), false),
         ]));
     let (lead, target) = if s.protocol {
-        (t!("link.trust_protocol"), p.protocol.trim_end_matches(':').to_owned())
+        (
+            t!("link.trust_protocol"),
+            p.protocol.trim_end_matches(':').to_owned(),
+        )
     } else {
         (t!("link.trust_domain"), p.host.clone())
     };
-    let label = styled(vec![span(lead.to_string(), false), span(target, true), span(t!("link.trust_suffix").to_string(), false)]);
-    let check = checkbox_option_el("leave-link-trust", label.into_any_element(), s.trust).on_click(cx.listener(|a, _, _, cx| a.toggle_leave_link_trust(cx)));
+    let label = styled(vec![
+        span(lead.to_string(), false),
+        span(target, true),
+        span(t!("link.trust_suffix").to_string(), false),
+    ]);
+    let check = checkbox_option_el("leave-link-trust", label.into_any_element(), s.trust)
+        .on_click(cx.listener(|a, _, _, cx| a.toggle_leave_link_trust(cx)));
     let body = div().flex().flex_col().child(callout).child(check);
     let footer = div()
         .flex_1()
         .flex()
         .gap(z(8.))
-        .child(button("leave-link-back", t!("link.back"), BtnKind::Secondary).flex_1().node("button", || "modal-secondary-btn".into()).on_click({
-            let close = close_action(cx);
-            move |_, w, cx| close(w, cx)
-        }))
         .child(
-            button("leave-link-go", if s.protocol { t!("link.open") } else { t!("link.visit") }, BtnKind::Primary)
+            button("leave-link-back", t!("link.back"), BtnKind::Secondary)
                 .flex_1()
-                .node("button", || "modal-primary-btn".into())
-                .on_click(cx.listener(|a, _, _, cx| a.confirm_leave_link(cx))),
+                .node("button", || "modal-secondary-btn".into())
+                .on_click({
+                    let close = close_action(cx);
+                    move |_, w, cx| close(w, cx)
+                }),
+        )
+        .child(
+            button(
+                "leave-link-go",
+                if s.protocol {
+                    t!("link.open")
+                } else {
+                    t!("link.visit")
+                },
+                BtnKind::Primary,
+            )
+            .flex_1()
+            .node("button", || "modal-primary-btn".into())
+            .on_click(cx.listener(|a, _, _, cx| a.confirm_leave_link(cx))),
         );
-    let subtitle = if s.protocol { t!("link.leaving_app") } else { t!("link.leaving_site") };
-    card(480., t!("link.leaving"), Some(subtitle), body.into_any_element(), Some(footer.into_any_element()), cx)
+    let subtitle = if s.protocol {
+        t!("link.leaving_app")
+    } else {
+        t!("link.leaving_site")
+    };
+    card(
+        480.,
+        t!("link.leaving"),
+        Some(subtitle),
+        body.into_any_element(),
+        Some(footer.into_any_element()),
+        cx,
+    )
 }
 
 #[cfg(test)]
@@ -118,9 +188,25 @@ mod tests {
     #[test]
     fn splits_like_the_client() {
         let p = parts("https://Example.com:8080/a/b?q=1#x").unwrap();
-        assert_eq!((p.protocol.as_str(), p.authority, p.host.as_str(), p.rest.as_str()), ("https:", "//", "example.com", ":8080/a/b?q=1#x"));
+        assert_eq!(
+            (
+                p.protocol.as_str(),
+                p.authority,
+                p.host.as_str(),
+                p.rest.as_str()
+            ),
+            ("https:", "//", "example.com", ":8080/a/b?q=1#x")
+        );
         let p = parts("steam://run/440").unwrap();
-        assert_eq!((p.protocol.as_str(), p.authority, p.host.as_str(), p.rest.as_str()), ("steam:", "//", "run", "/440"));
+        assert_eq!(
+            (
+                p.protocol.as_str(),
+                p.authority,
+                p.host.as_str(),
+                p.rest.as_str()
+            ),
+            ("steam:", "//", "run", "/440")
+        );
     }
 
     #[test]

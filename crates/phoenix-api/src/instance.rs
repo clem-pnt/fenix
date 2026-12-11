@@ -35,7 +35,12 @@ pub fn parse(input: &str) -> Option<String> {
     if t.is_empty() {
         return None;
     }
-    if t.contains("://") { normalize(t) } else { normalize(&format!("https://{t}")) }.filter(|u| {
+    if t.contains("://") {
+        normalize(t)
+    } else {
+        normalize(&format!("https://{t}"))
+    }
+    .filter(|u| {
         let host = u.split_once("://").map_or("", |(_, r)| r);
         !host.is_empty() && !host.contains(char::is_whitespace)
     })
@@ -56,7 +61,8 @@ pub fn load_saved() {
     if std::env::var_os(ENV).is_some() || crate::paths::is_sandboxed() {
         return;
     }
-    let saved = crate::paths::config_dir().and_then(|d| std::fs::read_to_string(d.join(SAVED)).ok());
+    let saved =
+        crate::paths::config_dir().and_then(|d| std::fs::read_to_string(d.join(SAVED)).ok());
     if let Some(url) = saved.as_deref().and_then(parse) {
         let _ = set(Some(&url));
     }
@@ -67,7 +73,9 @@ pub fn save() {
     if crate::paths::is_sandboxed() {
         return;
     }
-    let Some(dir) = crate::paths::config_dir() else { return };
+    let Some(dir) = crate::paths::config_dir() else {
+        return;
+    };
     let path = dir.join(SAVED);
     let _ = match base() {
         Some(b) => std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, b)),
@@ -80,11 +88,23 @@ pub fn is_fenix() -> bool {
 }
 
 pub fn api_base() -> String {
-    base().map_or_else(|| crate::rest::API_BASE.to_owned(), |b| format!("{b}/api/v9"))
+    base().map_or_else(
+        || crate::rest::API_BASE.to_owned(),
+        |b| format!("{b}/api/v9"),
+    )
 }
 
 pub fn gateway_url() -> String {
-    base().map_or_else(|| crate::gateway::GATEWAY_URL.to_owned(), |b| format!("{}/gateway", b.replacen("https://", "wss://", 1).replacen("http://", "ws://", 1)))
+    base().map_or_else(
+        || crate::gateway::GATEWAY_URL.to_owned(),
+        |b| {
+            format!(
+                "{}/gateway",
+                b.replacen("https://", "wss://", 1)
+                    .replacen("http://", "ws://", 1)
+            )
+        },
+    )
 }
 
 /// Origin the client claims in `Origin` and `Referer`.
@@ -118,15 +138,27 @@ mod tests {
 
     #[test]
     fn urls_are_normalized() {
-        assert_eq!(normalize("https://fenix.aragonite.fr/").as_deref(), Some("https://fenix.aragonite.fr"));
-        assert_eq!(normalize(" http://127.0.0.1:8080/api/v9 ").as_deref(), Some("http://127.0.0.1:8080"));
+        assert_eq!(
+            normalize("https://fenix.aragonite.fr/").as_deref(),
+            Some("https://fenix.aragonite.fr")
+        );
+        assert_eq!(
+            normalize(" http://127.0.0.1:8080/api/v9 ").as_deref(),
+            Some("http://127.0.0.1:8080")
+        );
         assert_eq!(normalize("fenix.aragonite.fr"), None);
     }
 
     #[test]
     fn typed_addresses_are_accepted() {
-        assert_eq!(parse("fenix.aragonite.fr").as_deref(), Some("https://fenix.aragonite.fr"));
-        assert_eq!(parse(" http://127.0.0.1:8080/ ").as_deref(), Some("http://127.0.0.1:8080"));
+        assert_eq!(
+            parse("fenix.aragonite.fr").as_deref(),
+            Some("https://fenix.aragonite.fr")
+        );
+        assert_eq!(
+            parse(" http://127.0.0.1:8080/ ").as_deref(),
+            Some("http://127.0.0.1:8080")
+        );
         assert_eq!(parse(""), None);
         assert_eq!(parse("https://"), None);
         assert_eq!(parse("pas une adresse"), None);

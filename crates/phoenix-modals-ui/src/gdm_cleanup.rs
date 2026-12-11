@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
-use gpui::{AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use phoenix_api::{models::Snowflake, rest::guild_manage::AdminCall};
 use phoenix_i18n::t;
 use phoenix_model::Id;
@@ -41,7 +44,11 @@ pub fn snowflake_ms(id: u64) -> i64 {
 
 pub fn inactive(groups: &[(Id, i64)], now_ms: i64) -> Vec<(Id, i64)> {
     let cutoff = now_ms - INACTIVE_DAYS * 86_400_000;
-    let mut v: Vec<(Id, i64)> = groups.iter().copied().filter(|(_, t)| *t < cutoff).collect();
+    let mut v: Vec<(Id, i64)> = groups
+        .iter()
+        .copied()
+        .filter(|(_, t)| *t < cutoff)
+        .collect();
     v.sort_by_key(|(_, t)| *t);
     v.truncate(MAX_LISTED);
     v
@@ -58,7 +65,13 @@ pub fn sorted(items: &[(Id, i64)], newest: bool) -> Vec<(Id, i64)> {
 }
 
 pub fn leave_call(selected: &HashSet<Id>, order: &[(Id, i64)]) -> AdminCall {
-    AdminCall::BulkLeaveGroupDms { channels: order.iter().filter(|(c, _)| selected.contains(c)).map(|(c, _)| Snowflake(c.0)).collect() }
+    AdminCall::BulkLeaveGroupDms {
+        channels: order
+            .iter()
+            .filter(|(c, _)| selected.contains(c))
+            .map(|(c, _)| Snowflake(c.0))
+            .collect(),
+    }
 }
 
 fn tk(i: usize) -> gpui::Hsla {
@@ -67,9 +80,15 @@ fn tk(i: usize) -> gpui::Hsla {
 
 fn check(selected: bool, disabled: bool) -> gpui::Div {
     let (bg, border) = if selected {
-        (idx::CHECKBOX_BACKGROUND_SELECTED_DEFAULT, idx::CHECKBOX_BORDER_SELECTED_DEFAULT)
+        (
+            idx::CHECKBOX_BACKGROUND_SELECTED_DEFAULT,
+            idx::CHECKBOX_BORDER_SELECTED_DEFAULT,
+        )
     } else {
-        (idx::CHECKBOX_BACKGROUND_DEFAULT, idx::CHECKBOX_BORDER_DEFAULT)
+        (
+            idx::CHECKBOX_BACKGROUND_DEFAULT,
+            idx::CHECKBOX_BORDER_DEFAULT,
+        )
     };
     div()
         .size(z(20.))
@@ -82,10 +101,24 @@ fn check(selected: bool, disabled: bool) -> gpui::Div {
         .flex()
         .items_center()
         .justify_center()
-        .when(selected, |d| d.child(gpui::svg().path(icons::path("check")).size(z(16.)).text_color(tk(idx::CHECKBOX_ICON_ACTIVE))))
+        .when(selected, |d| {
+            d.child(
+                gpui::svg()
+                    .path(icons::path("check"))
+                    .size(z(16.))
+                    .text_color(tk(idx::CHECKBOX_ICON_ACTIVE)),
+            )
+        })
 }
 
-fn row<H: GdmCleanupHost>(app: &H, ch: Id, selected: bool, disabled: bool, n: usize, cx: &mut Context<H>) -> AnyElement {
+fn row<H: GdmCleanupHost>(
+    app: &H,
+    ch: Id,
+    selected: bool,
+    disabled: bool,
+    n: usize,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let name = app.channel(ch).map(|c| c.name.clone()).unwrap_or_default();
     let members = app.group_member_count(ch);
     div()
@@ -132,7 +165,11 @@ fn row<H: GdmCleanupHost>(app: &H, ch: Id, selected: bool, disabled: bool, n: us
                         .text_size(z(14.))
                         .line_height(z(18.))
                         .text_color(tk(idx::TEXT_MUTED))
-                        .child(if members == 1 { t!("gdm.cleanup.member", n = members) } else { t!("gdm.cleanup.members", n = members) }),
+                        .child(if members == 1 {
+                            t!("gdm.cleanup.member", n = members)
+                        } else {
+                            t!("gdm.cleanup.members", n = members)
+                        }),
                 ),
         )
         .child(check(selected, disabled))
@@ -153,8 +190,22 @@ pub fn render<H: GdmCleanupHost>(app: &H, s: &Cleanup, cx: &mut Context<H>) -> A
             .items_center()
             .justify_center()
             .gap(z(4.))
-            .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_DEFAULT)).child(t!("gdm.cleanup.empty_title")))
-            .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_MUTED)).child(t!("gdm.cleanup.empty_body")))
+            .child(
+                div()
+                    .text_size(z(16.))
+                    .line_height(z(20.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tk(idx::TEXT_DEFAULT))
+                    .child(t!("gdm.cleanup.empty_title")),
+            )
+            .child(
+                div()
+                    .text_size(z(14.))
+                    .line_height(z(18.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(tk(idx::TEXT_MUTED))
+                    .child(t!("gdm.cleanup.empty_body")),
+            )
             .into_any_element()
     } else {
         let toggle_label = if all {
@@ -177,11 +228,18 @@ pub fn render<H: GdmCleanupHost>(app: &H, s: &Cleanup, cx: &mut Context<H>) -> A
             .hover(|st| st.text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
             .on_click(cx.listener(|_, ev: &gpui::ClickEvent, _, cx| {
                 let p = ev.position();
-                H::with_gdm_cleanup(&mut |s| s.sort_menu = Some(gpui::point(p.x, p.y + gpui::px(12.))));
+                H::with_gdm_cleanup(&mut |s| {
+                    s.sort_menu = Some(gpui::point(p.x, p.y + gpui::px(12.)))
+                });
                 cx.notify();
             }))
             .child(t!("gdm.cleanup.sort"))
-            .child(gpui::svg().path(icons::path("sort")).size(z(12.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)));
+            .child(
+                gpui::svg()
+                    .path(icons::path("sort"))
+                    .size(z(12.))
+                    .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)),
+            );
         let order_ids: Vec<Id> = order.iter().take(MAX_SELECTED).map(|(c, _)| *c).collect();
         let toggle = div()
             .id("gdm-clean-all")
@@ -204,7 +262,13 @@ pub fn render<H: GdmCleanupHost>(app: &H, s: &Cleanup, cx: &mut Context<H>) -> A
             }))
             .child(toggle_label);
         let full = count >= MAX_SELECTED;
-        let mut list = div().id("gdm-clean-list").h(z(LIST_H)).overflow_y_scroll().flex().flex_col().pb(z(16.));
+        let mut list = div()
+            .id("gdm-clean-list")
+            .h(z(LIST_H))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .pb(z(16.));
         for (n, (ch, _)) in order.iter().enumerate() {
             let sel = s.selected.contains(ch);
             list = list.child(row(app, *ch, sel, full && !sel, n, cx));
@@ -213,13 +277,24 @@ pub fn render<H: GdmCleanupHost>(app: &H, s: &Cleanup, cx: &mut Context<H>) -> A
             .flex()
             .flex_col()
             .gap(z(8.))
-            .child(div().flex().items_center().justify_between().child(sort).child(toggle))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(sort)
+                    .child(toggle),
+            )
             .child(list)
             .into_any_element()
     };
     let close = close_action(cx);
     let footer = if empty {
-        div().w_full().flex().child(button("gdm-clean-cancel", t!("common.cancel"), BtnKind::Secondary).flex_1().on_click(move |_, w, cx| close(w, cx)))
+        div().w_full().flex().child(
+            button("gdm-clean-cancel", t!("common.cancel"), BtnKind::Secondary)
+                .flex_1()
+                .on_click(move |_, w, cx| close(w, cx)),
+        )
     } else {
         let label = if count == 0 {
             t!("gdm.cleanup.leave")
@@ -248,14 +323,30 @@ pub fn render<H: GdmCleanupHost>(app: &H, s: &Cleanup, cx: &mut Context<H>) -> A
                 w.refresh();
             })
         };
-        let items = vec![pick(t!("gdm.cleanup.newest"), true), pick(t!("gdm.cleanup.oldest"), false)];
+        let items = vec![
+            pick(t!("gdm.cleanup.newest"), true),
+            pick(t!("gdm.cleanup.oldest"), false),
+        ];
         let dismiss: Dismiss = std::rc::Rc::new(|w, _| {
             H::with_gdm_cleanup(&mut |s| s.sort_menu = None);
             w.refresh();
         });
-        el = el.child(render_anchored_at(pos, gpui::Anchor::TopLeft, items, dismiss, 40));
+        el = el.child(render_anchored_at(
+            pos,
+            gpui::Anchor::TopLeft,
+            items,
+            dismiss,
+            40,
+        ));
     }
-    card(480., t!("gdm.cleanup.title"), Some(t!("gdm.cleanup.subtitle")), el.into_any_element(), Some(footer.into_any_element()), cx)
+    card(
+        480.,
+        t!("gdm.cleanup.title"),
+        Some(t!("gdm.cleanup.subtitle")),
+        el.into_any_element(),
+        Some(footer.into_any_element()),
+        cx,
+    )
 }
 
 #[cfg(test)]
@@ -266,9 +357,17 @@ mod tests {
     fn only_groups_idle_for_six_months_oldest_first() {
         let now = 1_795_600_000_000;
         let day = 86_400_000;
-        let g = vec![(Id(1), now - 10 * day), (Id(2), now - 200 * day), (Id(3), now - 400 * day), (Id(4), now - 181 * day)];
+        let g = vec![
+            (Id(1), now - 10 * day),
+            (Id(2), now - 200 * day),
+            (Id(3), now - 400 * day),
+            (Id(4), now - 181 * day),
+        ];
         let v = inactive(&g, now);
-        assert_eq!(v.iter().map(|x| x.0).collect::<Vec<_>>(), vec![Id(3), Id(2), Id(4)]);
+        assert_eq!(
+            v.iter().map(|x| x.0).collect::<Vec<_>>(),
+            vec![Id(3), Id(2), Id(4)]
+        );
         assert_eq!(sorted(&v, true).first().map(|x| x.0), Some(Id(4)));
         assert_eq!(snowflake_ms(1_574_797_385_463_496_724), 1_795_531_355_015);
     }
@@ -279,6 +378,9 @@ mod tests {
         let sel: HashSet<Id> = [Id(4), Id(3)].into_iter().collect();
         let r = phoenix_api::rest::guild_manage::build(&leave_call(&sel, &order));
         assert_eq!(r.path, "/users/@me/channels/bulk-leave");
-        assert_eq!(r.body.unwrap(), serde_json::json!({"channel_ids": ["3", "4"]}));
+        assert_eq!(
+            r.body.unwrap(),
+            serde_json::json!({"channel_ids": ["3", "4"]})
+        );
     }
 }

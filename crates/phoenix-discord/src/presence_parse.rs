@@ -1,6 +1,3 @@
-use phoenix_model::Id;
-use phoenix_model::Member;
-use phoenix_model::Presence;
 use gpui::SharedString;
 use phoenix_api::gateway::MemberListItem;
 use phoenix_backend::snowflake_time;
@@ -11,11 +8,16 @@ use phoenix_backend::types::presence::BadgeCatalog;
 use phoenix_backend::types::presence::Connection;
 use phoenix_backend::types::presence::ListEntry;
 use phoenix_backend::types::presence::Profile;
+use phoenix_model::Id;
+use phoenix_model::Member;
+use phoenix_model::Presence;
 use serde_json::Value;
 
-
 pub fn s(v: &Value, k: &str) -> Option<SharedString> {
-    v.get(k).and_then(Value::as_str).filter(|x| !x.trim().is_empty()).map(|x| SharedString::from(x.to_owned()))
+    v.get(k)
+        .and_then(Value::as_str)
+        .filter(|x| !x.trim().is_empty())
+        .map(|x| SharedString::from(x.to_owned()))
 }
 
 pub fn asset_url(a: &Value) -> Option<SharedString> {
@@ -26,7 +28,11 @@ pub fn asset_url(a: &Value) -> Option<SharedString> {
     if let Some(p) = key.strip_prefix("mp:") {
         return Some(format!("https://media.discordapp.net/{p}").into());
     }
-    let app = a.get("application_id").and_then(|v| v.as_str().map(str::to_owned).or_else(|| v.as_u64().map(|n| n.to_string())))?;
+    let app = a.get("application_id").and_then(|v| {
+        v.as_str()
+            .map(str::to_owned)
+            .or_else(|| v.as_u64().map(|n| n.to_string()))
+    })?;
     Some(format!("https://cdn.discordapp.com/app-assets/{app}/{key}.png").into())
 }
 
@@ -42,13 +48,27 @@ pub fn parse_activity(a: &Value) -> Option<Activity> {
         5 => ActivityKind::Competing,
         _ => ActivityKind::Playing,
     };
-    let emoji = a.get("emoji").and_then(|e| match e.get("id").and_then(|i| i.as_str().map(str::to_owned).or_else(|| i.as_u64().map(|n| n.to_string()))) {
-        Some(id) => {
-            let anim = if e.get("animated").and_then(Value::as_bool).unwrap_or(false) { "a" } else { "" };
-            let name = e.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()).unwrap_or("emoji");
-            Some(format!("<{anim}:{name}:{id}>").into())
+    let emoji = a.get("emoji").and_then(|e| {
+        match e.get("id").and_then(|i| {
+            i.as_str()
+                .map(str::to_owned)
+                .or_else(|| i.as_u64().map(|n| n.to_string()))
+        }) {
+            Some(id) => {
+                let anim = if e.get("animated").and_then(Value::as_bool).unwrap_or(false) {
+                    "a"
+                } else {
+                    ""
+                };
+                let name = e
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or("emoji");
+                Some(format!("<{anim}:{name}:{id}>").into())
+            }
+            None => s(e, "name"),
         }
-        None => s(e, "name"),
     });
     let act = Activity {
         kind,
@@ -57,16 +77,48 @@ pub fn parse_activity(a: &Value) -> Option<Activity> {
         state: s(a, "state"),
         emoji,
         url: s(a, "url"),
-        display_type: a.get("status_display_type").and_then(Value::as_u64).map(|n| n as u8),
+        display_type: a
+            .get("status_display_type")
+            .and_then(Value::as_u64)
+            .map(|n| n as u8),
         image: asset_url(a),
-        start: a.get("timestamps").and_then(|t| t.get("start")).and_then(Value::as_i64),
-        application_id: a.get("application_id").and_then(|v| v.as_str().map(str::to_owned).or_else(|| v.as_u64().map(|n| n.to_string()))).map(Into::into),
+        start: a
+            .get("timestamps")
+            .and_then(|t| t.get("start"))
+            .and_then(Value::as_i64),
+        application_id: a
+            .get("application_id")
+            .and_then(|v| {
+                v.as_str()
+                    .map(str::to_owned)
+                    .or_else(|| v.as_u64().map(|n| n.to_string()))
+            })
+            .map(Into::into),
         party: a.get("party").and_then(|p| s(p, "id")),
         platform: s(a, "platform"),
         flags: a.get("flags").and_then(Value::as_u64).unwrap_or(0),
-        end: a.get("timestamps").and_then(|t| t.get("end")).and_then(Value::as_i64),
-        party_size: a.get("party").and_then(|p| p.get("size")).and_then(Value::as_array).and_then(|v| Some((v.first()?.as_u64()?, v.get(1)?.as_u64()?))),
-        buttons: a.get("buttons").and_then(Value::as_array).map(|b| b.iter().filter_map(|x| x.as_str().or_else(|| x.get("label").and_then(Value::as_str))).map(|x| SharedString::from(x.to_owned())).collect()).unwrap_or_default(),
+        end: a
+            .get("timestamps")
+            .and_then(|t| t.get("end"))
+            .and_then(Value::as_i64),
+        party_size: a
+            .get("party")
+            .and_then(|p| p.get("size"))
+            .and_then(Value::as_array)
+            .and_then(|v| Some((v.first()?.as_u64()?, v.get(1)?.as_u64()?))),
+        buttons: a
+            .get("buttons")
+            .and_then(Value::as_array)
+            .map(|b| {
+                b.iter()
+                    .filter_map(|x| {
+                        x.as_str()
+                            .or_else(|| x.get("label").and_then(Value::as_str))
+                    })
+                    .map(|x| SharedString::from(x.to_owned()))
+                    .collect()
+            })
+            .unwrap_or_default(),
         sync_id: s(a, "sync_id"),
         session_id: s(a, "session_id"),
     };
@@ -98,7 +150,9 @@ pub fn status_str(p: Presence) -> &'static str {
     }
 }
 
-pub fn list_rows<'a>(items: impl Iterator<Item = &'a Option<MemberListItem>>) -> (Vec<ListEntry>, Vec<(Id, Vec<Activity>)>) {
+pub fn list_rows<'a>(
+    items: impl Iterator<Item = &'a Option<MemberListItem>>,
+) -> (Vec<ListEntry>, Vec<(Id, Vec<Activity>)>) {
     let (mut rows, mut acts) = (Vec::new(), Vec::new());
     for it in items {
         let (row, act) = list_row(it.as_ref());
@@ -111,13 +165,30 @@ pub fn list_rows<'a>(items: impl Iterator<Item = &'a Option<MemberListItem>>) ->
 pub fn list_row(item: Option<&MemberListItem>) -> (ListEntry, Option<(Id, Vec<Activity>)>) {
     let m = match item {
         None => return (ListEntry::Loading, None),
-        Some(MemberListItem::Group { id, count }) => return (ListEntry::Group { id: id.clone().into(), count: *count }, None),
+        Some(MemberListItem::Group { id, count }) => {
+            return (
+                ListEntry::Group {
+                    id: id.clone().into(),
+                    count: *count,
+                },
+                None,
+            );
+        }
         Some(MemberListItem::Member(m)) => m,
     };
-    let Some(u) = &m.member.user else { return (ListEntry::Loading, None) };
+    let Some(u) = &m.member.user else {
+        return (ListEntry::Loading, None);
+    };
     let p = m.presence.as_ref();
-    let a = p.and_then(|p| p.get("activities")).and_then(Value::as_array).map(|a| parse_activities(a)).unwrap_or_default();
-    let status = p.and_then(|p| p.get("status")).and_then(Value::as_str).unwrap_or("offline");
+    let a = p
+        .and_then(|p| p.get("activities"))
+        .and_then(Value::as_array)
+        .map(|a| parse_activities(a))
+        .unwrap_or_default();
+    let status = p
+        .and_then(|p| p.get("status"))
+        .and_then(Value::as_str)
+        .unwrap_or("offline");
     let uid = Id(u.id.0);
     let row = ListEntry::Member(
         Member {
@@ -133,7 +204,11 @@ pub fn list_row(item: Option<&MemberListItem>) -> (ListEntry, Option<(Id, Vec<Ac
             rejoined: m.member.flags & 1 != 0,
             premium_since: m.member.premium_since.as_deref().and_then(iso_to_unix),
         },
-        m.member.nick.clone().filter(|n| !n.is_empty()).map(Into::into),
+        m.member
+            .nick
+            .clone()
+            .filter(|n| !n.is_empty())
+            .map(Into::into),
     );
     (row, Some((uid, a)))
 }
@@ -198,17 +273,38 @@ pub fn catalog_badge_id(legacy: &str) -> Option<u64> {
 }
 
 pub fn apply_badge_catalog(badges: &mut [Badge], catalog: &Value, legacy_username: Option<&str>) {
-    let Some(list) = catalog.get("badges").and_then(Value::as_array) else { return };
-    let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(|s| SharedString::from(s.to_owned()));
+    let Some(list) = catalog.get("badges").and_then(Value::as_array) else {
+        return;
+    };
+    let text = |v: &Value, k: &str| {
+        v.get(k)
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .map(|s| SharedString::from(s.to_owned()))
+    };
     for b in badges.iter_mut() {
-        let Some(want) = catalog_badge_id(&b.id) else { continue };
-        let Some(v) = list.iter().find(|v| v.get("badge_id").and_then(Value::as_u64) == Some(want)) else { continue };
+        let Some(want) = catalog_badge_id(&b.id) else {
+            continue;
+        };
+        let Some(v) = list
+            .iter()
+            .find(|v| v.get("badge_id").and_then(Value::as_u64) == Some(want))
+        else {
+            continue;
+        };
         let tier = v.get("current_tier").and_then(Value::as_str).and_then(|k| {
-            v.get("tiers")?.as_array()?.iter().find(|t| t.get("key").and_then(Value::as_str) == Some(k))
+            v.get("tiers")?
+                .as_array()?
+                .iter()
+                .find(|t| t.get("key").and_then(Value::as_str) == Some(k))
         });
         let tier_name = tier.and_then(|t| text(t, "name"));
         let nitro = want == 1;
-        let name = if nitro { phoenix_i18n::t!("badge.nitro") } else { text(v, "name").unwrap_or_else(|| b.description.clone()) };
+        let name = if nitro {
+            phoenix_i18n::t!("badge.nitro")
+        } else {
+            text(v, "name").unwrap_or_else(|| b.description.clone())
+        };
         let (eyebrow, title) = match (nitro, tier_name) {
             (true, Some(t)) => (None, SharedString::from(format!("{name} {t}"))),
             (true, None) => (None, name),
@@ -222,9 +318,18 @@ pub fn apply_badge_catalog(badges: &mut [Badge], catalog: &Value, legacy_usernam
             .or_else(|| v.get("obtained_at").and_then(Value::as_str))
             .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok());
         let body = if want == 13 {
-            legacy_username.filter(|s| !s.is_empty()).map(|s| SharedString::from(s.to_owned()))
+            legacy_username
+                .filter(|s| !s.is_empty())
+                .map(|s| SharedString::from(s.to_owned()))
         } else {
-            text(v, "info_label").or_else(|| obtained.map(|d| phoenix_i18n::t!("badge.unlocked_on", date = phoenix_i18n::short_date(d.with_timezone(&chrono::Local)))))
+            text(v, "info_label").or_else(|| {
+                obtained.map(|d| {
+                    phoenix_i18n::t!(
+                        "badge.unlocked_on",
+                        date = phoenix_i18n::short_date(d.with_timezone(&chrono::Local))
+                    )
+                })
+            })
         };
         b.tip = Some(BadgeCatalog {
             eyebrow: if want == 13 { None } else { eyebrow },
@@ -255,14 +360,25 @@ pub fn connection_url(kind: &str, id: &str, name: &str) -> Option<String> {
 }
 
 pub fn parse_connections(v: Option<&Value>) -> Vec<Connection> {
-    let Some(list) = v.and_then(Value::as_array) else { return Vec::new() };
+    let Some(list) = v.and_then(Value::as_array) else {
+        return Vec::new();
+    };
     list.iter()
         .filter_map(|c| {
             let kind = c.get("type")?.as_str()?;
             let name = c.get("name").and_then(Value::as_str).unwrap_or_default();
             let id = c.get("id").and_then(Value::as_str).unwrap_or_default();
-            let since = c.get("metadata").and_then(|m| m.get("created_at")).and_then(Value::as_str).and_then(iso_to_unix);
-            Some(Connection { kind: kind.to_owned().into(), name: name.to_owned().into(), url: connection_url(kind, id, name).map(Into::into), since })
+            let since = c
+                .get("metadata")
+                .and_then(|m| m.get("created_at"))
+                .and_then(Value::as_str)
+                .and_then(iso_to_unix);
+            Some(Connection {
+                kind: kind.to_owned().into(),
+                name: name.to_owned().into(),
+                url: connection_url(kind, id, name).map(Into::into),
+                since,
+            })
         })
         .collect()
 }
@@ -279,15 +395,30 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
         );
     }
     let ext = |h: &str| if h.starts_with("a_") { "gif" } else { "png" };
-    let guild_banner = p.guild_member_profile.as_ref().and_then(|g| Some((g.guild_id?, g.banner.clone()?))).map(|(g, h)| {
-        SharedString::from(format!("https://cdn.discordapp.com/guilds/{}/users/{}/banners/{h}.{}?size=600", g.0, u.id, ext(&h)))
-    });
+    let guild_banner = p
+        .guild_member_profile
+        .as_ref()
+        .and_then(|g| Some((g.guild_id?, g.banner.clone()?)))
+        .map(|(g, h)| {
+            SharedString::from(format!(
+                "https://cdn.discordapp.com/guilds/{}/users/{}/banners/{h}.{}?size=600",
+                g.0,
+                u.id,
+                ext(&h)
+            ))
+        });
     let banner = guild_banner.or_else(|| {
         p.user_profile
             .as_ref()
             .and_then(|g| g.banner.clone())
             .or_else(|| u.banner.clone())
-            .map(|h| SharedString::from(format!("https://cdn.discordapp.com/banners/{}/{h}.{}?size=600", u.id, ext(&h))))
+            .map(|h| {
+                SharedString::from(format!(
+                    "https://cdn.discordapp.com/banners/{}/{h}.{}?size=600",
+                    u.id,
+                    ext(&h)
+                ))
+            })
     });
     let decoration = u
         .avatar_decoration_data
@@ -296,7 +427,12 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
     let accent = p
         .user_profile
         .as_ref()
-        .and_then(|x| x.theme_colors.as_ref().and_then(|t| t.first().copied()).or(x.accent_color))
+        .and_then(|x| {
+            x.theme_colors
+                .as_ref()
+                .and_then(|t| t.first().copied())
+                .or(x.accent_color)
+        })
         .or(u.accent_color);
     let gm = p.guild_member.as_ref();
     let fx = [p.guild_member_profile.as_ref(), p.user_profile.as_ref()]
@@ -312,14 +448,21 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
         decoration,
         pronouns: p.pronouns().to_owned().into(),
         bio: p.bio().to_owned().into(),
-        roles: gm.map(|m| m.roles.iter().map(|r| Id(r.0)).collect()).unwrap_or_default(),
+        roles: gm
+            .map(|m| m.roles.iter().map(|r| Id(r.0)).collect())
+            .unwrap_or_default(),
         nick: gm.and_then(|m| m.nick.clone()).map(Into::into),
         created: snowflake_time(u.id.0),
         premium_since: p.premium_since.as_deref().and_then(iso_to_unix),
-        joined: gm.and_then(|m| m.joined_at.as_deref()).and_then(iso_to_unix),
+        joined: gm
+            .and_then(|m| m.joined_at.as_deref())
+            .and_then(iso_to_unix),
         note: note.into(),
         mutual_guilds: p.mutual_guilds.len(),
-        mutual_friends_count: p.mutual_friends_count.unwrap_or(0).max(p.mutual_friends.len() as u32) as usize,
+        mutual_friends_count: p
+            .mutual_friends_count
+            .unwrap_or(0)
+            .max(p.mutual_friends.len() as u32) as usize,
         mutual_friends: p.mutual_friends.iter().map(crate::convert::user).collect(),
         mutual_guild_ids: p.mutual_guilds.iter().map(|g| Id(g.id.0)).collect(),
         badges: p
@@ -327,12 +470,21 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
             .iter()
             .filter_map(|b| {
                 let icon = b.get("icon")?.as_str()?;
-                let text = |k: &str| b.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+                let text = |k: &str| {
+                    b.get(k)
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned()
+                };
                 Some(Badge {
                     id: text("id").into(),
                     description: text("description").into(),
                     icon: format!("https://cdn.discordapp.com/badge-icons/{icon}.png").into(),
-                    link: b.get("link").and_then(Value::as_str).filter(|l| !l.is_empty()).map(|l| l.to_owned().into()),
+                    link: b
+                        .get("link")
+                        .and_then(Value::as_str)
+                        .filter(|l| !l.is_empty())
+                        .map(|l| l.to_owned().into()),
                     tip: None,
                 })
             })
@@ -345,9 +497,15 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
         effect_sku: fx.0,
         frame_sku: fx.1,
         look_skus: look_skus(p, fx),
-        discriminator: Some(u.discriminator.as_str()).filter(|d| !d.is_empty() && *d != "0").map(|d| d.to_owned().into()),
+        discriminator: Some(u.discriminator.as_str())
+            .filter(|d| !d.is_empty() && *d != "0")
+            .map(|d| d.to_owned().into()),
         connections: parse_connections(p.extra.get("connected_accounts")),
-        private: p.extra.get("private").and_then(Value::as_bool).unwrap_or(false),
+        private: p
+            .extra
+            .get("private")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
         popular_commands: popular_commands(&p.extra),
     }
 }
@@ -359,7 +517,11 @@ pub fn popular_commands(extra: &serde_json::Map<String, Value>) -> Vec<Id> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(|v| v.as_str().and_then(|s| s.parse().ok()).or_else(|| v.as_u64()))
+        .filter_map(|v| {
+            v.as_str()
+                .and_then(|s| s.parse().ok())
+                .or_else(|| v.as_u64())
+        })
         .map(Id)
         .collect()
 }
@@ -368,16 +530,32 @@ pub fn sku_of(v: Option<&Value>) -> Option<u64> {
     v?.get("sku_id")?.as_str()?.parse().ok()
 }
 
-pub fn look_skus(p: &phoenix_api::rest::profile::UserProfile, fx: (Option<u64>, Option<u64>)) -> Vec<u64> {
+pub fn look_skus(
+    p: &phoenix_api::rest::profile::UserProfile,
+    fx: (Option<u64>, Option<u64>),
+) -> Vec<u64> {
     let gm = p.guild_member.as_ref();
-    let deco = sku_of(gm.and_then(|m| m.avatar_decoration_data.as_ref())).or_else(|| sku_of(p.user.avatar_decoration_data.as_ref()));
-    let plate = sku_of(gm.and_then(|m| m.collectibles.as_ref()).and_then(|c| c.get("nameplate")))
-        .or_else(|| sku_of(p.user.collectibles.as_deref().and_then(|c| c.get("nameplate"))));
+    let deco = sku_of(gm.and_then(|m| m.avatar_decoration_data.as_ref()))
+        .or_else(|| sku_of(p.user.avatar_decoration_data.as_ref()));
+    let plate = sku_of(
+        gm.and_then(|m| m.collectibles.as_ref())
+            .and_then(|c| c.get("nameplate")),
+    )
+    .or_else(|| {
+        sku_of(
+            p.user
+                .collectibles
+                .as_deref()
+                .and_then(|c| c.get("nameplate")),
+        )
+    });
     [deco, plate, fx.0, fx.1].into_iter().flatten().collect()
 }
 
 pub fn iso_to_unix(s: &str) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(s).ok().map(|d| d.timestamp())
+    chrono::DateTime::parse_from_rfc3339(s)
+        .ok()
+        .map(|d| d.timestamp())
 }
 
 pub fn ranges_for(first_visible: usize) -> Vec<[u32; 2]> {
@@ -400,9 +578,27 @@ mod tests {
     #[test]
     fn badge_catalog_gives_the_nitro_tier_title_and_info_label() {
         let mut badges = vec![
-            Badge { id: "premium".into(), description: "Abonné depuis le 31 déc. 2025".into(), icon: "p.png".into(), link: None, tip: None },
-            Badge { id: "hypesquad_house_1".into(), description: "HypeSquad Bravery".into(), icon: "h.png".into(), link: None, tip: None },
-            Badge { id: "unknown_badge".into(), description: "x".into(), icon: "x.png".into(), link: None, tip: None },
+            Badge {
+                id: "premium".into(),
+                description: "Abonné depuis le 31 déc. 2025".into(),
+                icon: "p.png".into(),
+                link: None,
+                tip: None,
+            },
+            Badge {
+                id: "hypesquad_house_1".into(),
+                description: "HypeSquad Bravery".into(),
+                icon: "h.png".into(),
+                link: None,
+                tip: None,
+            },
+            Badge {
+                id: "unknown_badge".into(),
+                description: "x".into(),
+                icon: "x.png".into(),
+                link: None,
+                tip: None,
+            },
         ];
         let catalog = json!({"badges": [
             {"badge_id": 1, "name": "Nitro", "info_label": "Abonné depuis 31/12/2025", "current_tier": "gold",
@@ -427,7 +623,13 @@ mod tests {
 
     #[test]
     fn account_age_badge_shows_its_tier_under_the_badge_name() {
-        let mut badges = vec![Badge { id: "account_age".into(), description: "Discord".into(), icon: "a.png".into(), link: None, tip: None }];
+        let mut badges = vec![Badge {
+            id: "account_age".into(),
+            description: "Discord".into(),
+            icon: "a.png".into(),
+            link: None,
+            tip: None,
+        }];
         let catalog = json!({"badges": [
             {"badge_id": 18, "name": "Account Age", "owned": true, "current_tier": "y5",
              "tiers": [{"key": "y1", "name": "1 Year"}, {"key": "y5", "name": "5 Years"}],
@@ -462,9 +664,13 @@ mod tests {
 
     #[test]
     fn custom_status_custom_emoji_become_tokens() {
-        let a = parse_activities(&[json!({"type": 4, "name": "Custom Status", "emoji": {"name": "dance", "id": "42", "animated": true}})]);
+        let a = parse_activities(&[
+            json!({"type": 4, "name": "Custom Status", "emoji": {"name": "dance", "id": "42", "animated": true}}),
+        ]);
         assert_eq!(a[0].emoji.as_deref(), Some("<a:dance:42>"));
-        let a = parse_activities(&[json!({"type": 4, "name": "Custom Status", "state": "x", "emoji": {"name": "blob", "id": "7"}})]);
+        let a = parse_activities(&[
+            json!({"type": 4, "name": "Custom Status", "state": "x", "emoji": {"name": "blob", "id": "7"}}),
+        ]);
         assert_eq!(a[0].emoji.as_deref(), Some("<:blob:7>"));
     }
 
@@ -527,7 +733,10 @@ mod tests {
     #[test]
     fn reads_bot_popular_commands_and_activity_extras() {
         let extra = json!({"application": {"id": "5", "popular_application_command_ids": ["11", "12", "x"]}});
-        assert_eq!(popular_commands(extra.as_object().unwrap()), vec![Id(11), Id(12)]);
+        assert_eq!(
+            popular_commands(extra.as_object().unwrap()),
+            vec![Id(11), Id(12)]
+        );
         let a = parse_activity(&json!({"type": 0, "name": "Game", "state": "Squad", "party": {"id": "p", "size": [2, 4]}, "timestamps": {"start": 1, "end": 9}, "buttons": ["Join"], "session_id": "abc"})).unwrap();
         assert_eq!(a.party_size, Some((2, 4)));
         assert_eq!(a.end, Some(9));

@@ -1,7 +1,10 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::presence::ActivityKind;
 use phoenix_host::AppHost;
@@ -22,7 +25,9 @@ thread_local! {
 }
 
 pub fn channel_activities<H: AppHost>(app: &H, ch: Id) -> Vec<(u64, Vec<u64>)> {
-    let Some(guild) = app.channel(ch).and_then(|c| c.guild) else { return Vec::new() };
+    let Some(guild) = app.channel(ch).and_then(|c| c.guild) else {
+        return Vec::new();
+    };
     let me = app.me().id.0;
     let mut out: Vec<(u64, Vec<u64>)> = phoenix_model::guild_live::get(guild.0)
         .activities
@@ -35,7 +40,8 @@ pub fn channel_activities<H: AppHost>(app: &H, ch: Id) -> Vec<(u64, Vec<u64>)> {
 }
 
 pub fn info(app_id: u64) -> AppInfo {
-    INFO.with(|m| m.borrow().get(&app_id).cloned()).unwrap_or_default()
+    INFO.with(|m| m.borrow().get(&app_id).cloned())
+        .unwrap_or_default()
 }
 
 pub fn ensure<H: AppHost>(app: &H, app_id: u64, cx: &mut gpui::App) {
@@ -50,16 +56,34 @@ pub fn ensure<H: AppHost>(app: &H, app_id: u64, cx: &mut gpui::App) {
     if !fresh {
         return;
     }
-    let public = app.backend().directory_get(format!("/applications/{app_id}/public"));
-    let assets = app.backend().directory_get(format!("/oauth2/applications/{app_id}/assets"));
+    let public = app
+        .backend()
+        .directory_get(format!("/applications/{app_id}/public"));
+    let assets = app
+        .backend()
+        .directory_get(format!("/oauth2/applications/{app_id}/assets"));
     cx.spawn(async move |cx| {
         let public = public.await.ok();
-        let (name, icon) = public.as_ref().map(|v| parse_public(app_id, v)).unwrap_or_default();
+        let (name, icon) = public
+            .as_ref()
+            .map(|v| parse_public(app_id, v))
+            .unwrap_or_default();
         let art = public.as_ref().and_then(|v| parse_art(app_id, v));
         let steam = public.as_ref().and_then(parse_steam);
         let splash = assets.await.ok().and_then(|v| parse_splash(app_id, &v));
         cx.update(|cx| {
-            INFO.with(|m| m.borrow_mut().insert(app_id, AppInfo { name, icon, splash, art, steam }));
+            INFO.with(|m| {
+                m.borrow_mut().insert(
+                    app_id,
+                    AppInfo {
+                        name,
+                        icon,
+                        splash,
+                        art,
+                        steam,
+                    },
+                )
+            });
             cx.refresh_windows();
         });
     })
@@ -78,10 +102,23 @@ fn summary<H: AppHost>(app: &H, users: &[u64], size: f32) -> gpui::Div {
     let mut row = div().flex().items_center();
     for (i, u) in users.iter().take(shown).enumerate() {
         let masked = i < last || more.is_some();
-        row = row.child(div().flex_none().size(z(size)).when(masked, |d| d.mr(z(-overlap))).child(phoenix_ui_kit::avatar::avatar(app.user(Id(*u)), size * zoom)));
+        row = row.child(
+            div()
+                .flex_none()
+                .size(z(size))
+                .when(masked, |d| d.mr(z(-overlap)))
+                .child(phoenix_ui_kit::avatar::avatar(
+                    app.user(Id(*u)),
+                    size * zoom,
+                )),
+        );
     }
     if let Some(n) = more {
-        let (font, radius) = if size >= 56. { (24., 28.) } else { (12., size / 2.) };
+        let (font, radius) = if size >= 56. {
+            (24., 28.)
+        } else {
+            (12., size / 2.)
+        };
         row = row.child(
             div()
                 .flex_none()
@@ -103,18 +140,33 @@ fn summary<H: AppHost>(app: &H, users: &[u64], size: f32) -> gpui::Div {
     row
 }
 
-pub fn tile<H: ActivityHost>(app: &H, app_id: u64, w: f32, h: f32, cx: &mut Context<H>) -> AnyElement {
+pub fn tile<H: ActivityHost>(
+    app: &H,
+    app_id: u64,
+    w: f32,
+    h: f32,
+    cx: &mut Context<H>,
+) -> AnyElement {
     ensure(app, app_id, cx);
     let users = app
         .voice_channel()
-        .and_then(|ch| channel_activities(app, ch).into_iter().find(|(a, _)| *a == app_id).map(|(_, u)| u))
+        .and_then(|ch| {
+            channel_activities(app, ch)
+                .into_iter()
+                .find(|(a, _)| *a == app_id)
+                .map(|(_, u)| u)
+        })
         .unwrap_or_default();
     let names: Vec<SharedString> = users
         .iter()
         .filter(|u| app.user(Id(**u)).is_some())
         .map(|u| voice_user_name(app, Id(*u)))
         .collect();
-    let shown: Vec<u64> = users.iter().copied().filter(|u| app.user(Id(*u)).is_some()).collect();
+    let shown: Vec<u64> = users
+        .iter()
+        .copied()
+        .filter(|u| app.user(Id(*u)).is_some())
+        .collect();
     let info = info(app_id);
     let p = size_class(w);
     let avatar = match p {
@@ -144,9 +196,19 @@ pub fn tile<H: ActivityHost>(app: &H, app_id: u64, w: f32, h: f32, cx: &mut Cont
         .font_weight(FontWeight::MEDIUM)
         .map(|d| {
             if p == 2 {
-                d.min_w(z(100.)).min_h(z(38.)).px(z(15.)).py(z(7.)).text_size(z(16.)).line_height(z(20.))
+                d.min_w(z(100.))
+                    .min_h(z(38.))
+                    .px(z(15.))
+                    .py(z(7.))
+                    .text_size(z(16.))
+                    .line_height(z(20.))
             } else {
-                d.min_w(z(60.)).min_h(z(30.)).px(z(11.)).py(z(3.)).text_size(z(14.)).line_height(z(18.))
+                d.min_w(z(60.))
+                    .min_h(z(30.))
+                    .px(z(11.))
+                    .py(z(3.))
+                    .text_size(z(14.))
+                    .line_height(z(18.))
             }
         })
         .child(label)
@@ -194,7 +256,13 @@ pub fn tile<H: ActivityHost>(app: &H, app_id: u64, w: f32, h: f32, cx: &mut Cont
         .rounded(z(8.))
         .overflow_hidden()
         .bg(t(idx::BACKGROUND_BASE_LOWEST))
-        .children(info.splash.clone().map(|u| gpui::img(u).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover)))
+        .children(info.splash.clone().map(|u| {
+            gpui::img(u)
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(gpui::ObjectFit::Cover)
+        }))
         .child(splash)
         .into_any_element()
 }
@@ -242,9 +310,25 @@ pub fn badge<H: AppHost>(app: &H, user: Id, width: f32, cx: &mut gpui::App) -> O
                     .rounded(z(4.))
                     .overflow_hidden()
                     .child(gpui::img(icon).size_full())
-                    .child(div().absolute().inset_0().rounded(z(4.)).border_1().border_color(t(idx::BORDER_SUBTLE))),
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .rounded(z(4.))
+                            .border_1()
+                            .border_color(t(idx::BORDER_SUBTLE)),
+                    ),
             )
-            .when(with_name, |d| d.children(name.map(|n| div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(n))))
+            .when(with_name, |d| {
+                d.children(name.map(|n| {
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap()
+                        .child(n)
+                }))
+            })
             .into_any_element(),
     )
 }

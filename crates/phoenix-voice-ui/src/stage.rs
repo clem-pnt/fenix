@@ -1,5 +1,5 @@
-use phoenix_backend::perms::{ADMINISTRATOR, MANAGE_CHANNELS, MANAGE_ROLES, MUTE_MEMBERS};
 use phoenix_backend::backend::Backend;
+use phoenix_backend::perms::{ADMINISTRATOR, MANAGE_CHANNELS, MANAGE_ROLES, MUTE_MEMBERS};
 use phoenix_backend::voice_flags::flags;
 use phoenix_host::AppHost;
 use phoenix_model::{Channel, ChannelKind, Id, VoiceFlags};
@@ -25,7 +25,11 @@ pub fn everyone_can_request(everyone: u64) -> bool {
 }
 
 pub fn toggled_overwrite(allow: u64, deny: u64, perm: u64, on: bool) -> (u64, u64) {
-    if on { (allow | perm, deny & !perm) } else { (allow & !perm, deny | perm) }
+    if on {
+        (allow | perm, deny & !perm)
+    } else {
+        (allow & !perm, deny | perm)
+    }
 }
 
 pub fn notify_by_default(member_count: Option<u32>) -> bool {
@@ -47,7 +51,9 @@ pub fn stage_channel<H: AppHost>(app: &H, ch: Id) -> Option<&Channel> {
 }
 
 pub fn perms<H: AppHost>(app: &H, ch: &Channel) -> u64 {
-    app.backend().channel_permissions(ch.id).unwrap_or_else(|| ch.guild.map_or(0, |g| app.backend().guild_permissions(g)))
+    app.backend()
+        .channel_permissions(ch.id)
+        .unwrap_or_else(|| ch.guild.map_or(0, |g| app.backend().guild_permissions(g)))
 }
 
 pub fn can_mute<H: AppHost>(app: &H, ch: &Channel) -> bool {
@@ -63,7 +69,11 @@ pub fn can_request<H: AppHost>(app: &H, ch: &Channel) -> bool {
 }
 
 pub fn speakers(ch: &Channel) -> Vec<Id> {
-    ch.voice_users.iter().copied().filter(|u| rts(flags(*u)) == Rts::OnStage).collect()
+    ch.voice_users
+        .iter()
+        .copied()
+        .filter(|u| rts(flags(*u)) == Rts::OnStage)
+        .collect()
 }
 
 pub fn requests(ch: &Channel) -> Vec<Id> {
@@ -72,5 +82,8 @@ pub fn requests(ch: &Channel) -> Vec<Id> {
 }
 
 pub fn pending(ch: &Channel) -> usize {
-    ch.voice_users.iter().filter(|u| rts(flags(**u)) == Rts::Requested).count()
+    ch.voice_users
+        .iter()
+        .filter(|u| rts(flags(**u)) == Rts::Requested)
+        .count()
 }

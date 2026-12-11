@@ -32,13 +32,23 @@ pub fn parse(v: &Value) -> Vec<Collection> {
                     let a = i.get("application")?;
                     let id: u64 = a.get("id")?.as_str()?.parse().ok()?;
                     let s = |k: &str| a.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
-                    let asset = |h: &str, size: u32| SharedString::from(format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size={size}"));
+                    let asset = |h: &str, size: u32| {
+                        SharedString::from(format!(
+                            "https://cdn.discordapp.com/app-icons/{id}/{h}.png?size={size}"
+                        ))
+                    };
                     Some((
                         i.get("position").and_then(Value::as_i64).unwrap_or(0),
                         LauncherApp {
                             id,
                             name: s("name").unwrap_or_default().to_owned().into(),
-                            description: s("description").unwrap_or_default().lines().next().unwrap_or_default().to_owned().into(),
+                            description: s("description")
+                                .unwrap_or_default()
+                                .lines()
+                                .next()
+                                .unwrap_or_default()
+                                .to_owned()
+                                .into(),
                             icon: s("icon").map(|h| asset(h, 160)),
                             cover: s("cover_image").map(|h| asset(h, 512)),
                         },
@@ -49,7 +59,11 @@ pub fn parse(v: &Value) -> Vec<Collection> {
             let title = c.get("title").and_then(Value::as_str)?.to_owned();
             Some((
                 c.get("position").and_then(Value::as_i64).unwrap_or(0),
-                Collection { title: title.into(), cards: c.get("type").and_then(Value::as_u64) == Some(5), apps: items.into_iter().map(|(_, a)| a).collect() },
+                Collection {
+                    title: title.into(),
+                    cards: c.get("type").and_then(Value::as_u64) == Some(5),
+                    apps: items.into_iter().map(|(_, a)| a).collect(),
+                },
             ))
         })
         .filter(|(_, c)| !c.apps.is_empty())
@@ -59,7 +73,12 @@ pub fn parse(v: &Value) -> Vec<Collection> {
 }
 
 pub fn parse_shelf(v: &Value, title: SharedString) -> Option<Collection> {
-    let apps: std::collections::HashMap<&str, &Value> = v.get("applications")?.as_array()?.iter().filter_map(|a| Some((a.get("id")?.as_str()?, a))).collect();
+    let apps: std::collections::HashMap<&str, &Value> = v
+        .get("applications")?
+        .as_array()?
+        .iter()
+        .filter_map(|a| Some((a.get("id")?.as_str()?, a)))
+        .collect();
     let assets = v.get("assets");
     let mut items: Vec<(i64, LauncherApp)> = v
         .get("activities")?
@@ -73,24 +92,49 @@ pub fn parse_shelf(v: &Value, title: SharedString) -> Option<Collection> {
             let cover = assets
                 .and_then(|m| m.get(sid))
                 .and_then(Value::as_array)
-                .and_then(|l| l.iter().find(|x| x.get("name").and_then(Value::as_str) == Some("embedded_cover")))
+                .and_then(|l| {
+                    l.iter()
+                        .find(|x| x.get("name").and_then(Value::as_str) == Some("embedded_cover"))
+                })
                 .and_then(|x| x.get("id")?.as_str())
-                .map(|asset| SharedString::from(format!("https://cdn.discordapp.com/app-assets/{id}/{asset}.png?size=512")))
-                .or_else(|| s("cover_image").map(|h| format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=512").into()));
+                .map(|asset| {
+                    SharedString::from(format!(
+                        "https://cdn.discordapp.com/app-assets/{id}/{asset}.png?size=512"
+                    ))
+                })
+                .or_else(|| {
+                    s("cover_image").map(|h| {
+                        format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=512").into()
+                    })
+                });
             Some((
-                act.get("shelf_rank").and_then(Value::as_i64).unwrap_or(i64::MAX),
+                act.get("shelf_rank")
+                    .and_then(Value::as_i64)
+                    .unwrap_or(i64::MAX),
                 LauncherApp {
                     id,
                     name: s("name").unwrap_or_default().to_owned().into(),
-                    description: s("description").unwrap_or_default().lines().next().unwrap_or_default().to_owned().into(),
-                    icon: s("icon").map(|h| format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=160").into()),
+                    description: s("description")
+                        .unwrap_or_default()
+                        .lines()
+                        .next()
+                        .unwrap_or_default()
+                        .to_owned()
+                        .into(),
+                    icon: s("icon").map(|h| {
+                        format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=160").into()
+                    }),
                     cover,
                 },
             ))
         })
         .collect();
     items.sort_by_key(|(r, _)| *r);
-    (!items.is_empty()).then(|| Collection { title, cards: true, apps: items.into_iter().map(|(_, a)| a).collect() })
+    (!items.is_empty()).then(|| Collection {
+        title,
+        cards: true,
+        apps: items.into_iter().map(|(_, a)| a).collect(),
+    })
 }
 
 pub fn activity_url(app_id: u64) -> String {
@@ -100,7 +144,11 @@ pub fn activity_url(app_id: u64) -> String {
 pub fn search(cols: &[Collection], q: &str) -> Vec<LauncherApp> {
     let q = q.trim().to_lowercase();
     let mut seen = std::collections::HashSet::new();
-    cols.iter().flat_map(|c| &c.apps).filter(|a| a.name.to_lowercase().contains(&q) && seen.insert(a.id)).cloned().collect()
+    cols.iter()
+        .flat_map(|c| &c.apps)
+        .filter(|a| a.name.to_lowercase().contains(&q) && seen.insert(a.id))
+        .cloned()
+        .collect()
 }
 
 pub fn search_commands(cmds: &[SlashCommand], q: &str) -> Vec<SlashCommand> {
@@ -118,7 +166,9 @@ pub fn search_commands(cmds: &[SlashCommand], q: &str) -> Vec<SlashCommand> {
                 1
             } else if name.contains(&q) {
                 2
-            } else if c.app_name.to_lowercase().contains(&q) || c.description.to_lowercase().contains(&q) {
+            } else if c.app_name.to_lowercase().contains(&q)
+                || c.description.to_lowercase().contains(&q)
+            {
                 3
             } else {
                 return None;
@@ -143,7 +193,10 @@ pub fn recents(ids: &[u64], cols: &[Collection], cmds: &[SlashCommand]) -> Vec<L
             continue;
         }
         let id_str = id.to_string();
-        if let Some(cmd) = cmds.iter().find(|c| c.raw.get("application_id").and_then(Value::as_str) == Some(id_str.as_str())) {
+        if let Some(cmd) = cmds
+            .iter()
+            .find(|c| c.raw.get("application_id").and_then(Value::as_str) == Some(id_str.as_str()))
+        {
             out.push(LauncherApp {
                 id,
                 name: cmd.app_name.clone().into(),
@@ -178,7 +231,10 @@ mod tests {
         let names: Vec<&str> = cols[1].apps.iter().map(|a| a.name.as_ref()).collect();
         assert_eq!(names, ["Wheel", "Griddle", "Hex"]);
         assert_eq!(cols[0].apps[0].description.as_ref(), "Wordle desc");
-        assert_eq!(cols[0].apps[0].icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/2/ab.png?size=160"));
+        assert_eq!(
+            cols[0].apps[0].icon.as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/2/ab.png?size=160")
+        );
     }
 
     #[test]
@@ -196,19 +252,48 @@ mod tests {
         let names: Vec<&str> = col.apps.iter().map(|a| a.name.as_ref()).collect();
         assert_eq!(names, ["Watch Together", "Chess"]);
         assert_eq!(col.apps[0].description.as_ref(), "Watch videos");
-        assert_eq!(col.apps[0].cover.as_deref(), Some("https://cdn.discordapp.com/app-assets/1/88.png?size=512"));
-        assert_eq!(col.apps[0].icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/1/ic.png?size=160"));
+        assert_eq!(
+            col.apps[0].cover.as_deref(),
+            Some("https://cdn.discordapp.com/app-assets/1/88.png?size=512")
+        );
+        assert_eq!(
+            col.apps[0].icon.as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/1/ic.png?size=160")
+        );
         assert_eq!(col.apps[1].cover, None);
-        assert!(parse_shelf(&serde_json::json!({"activities": [], "applications": []}), "A".into()).is_none());
-        assert_eq!(activity_url(42), "https://discord.com/application-directory/42");
+        assert!(
+            parse_shelf(
+                &serde_json::json!({"activities": [], "applications": []}),
+                "A".into()
+            )
+            .is_none()
+        );
+        assert_eq!(
+            activity_url(42),
+            "https://discord.com/application-directory/42"
+        );
     }
 
     #[test]
     fn search_dedups_across_collections() {
-        let a = |id: u64, n: &str| LauncherApp { id, name: n.to_owned().into(), description: "".into(), icon: None, cover: None };
+        let a = |id: u64, n: &str| LauncherApp {
+            id,
+            name: n.to_owned().into(),
+            description: "".into(),
+            icon: None,
+            cover: None,
+        };
         let cols = vec![
-            Collection { title: "A".into(), cards: true, apps: vec![a(1, "Farm Merge Valley"), a(2, "Wordle")] },
-            Collection { title: "B".into(), cards: false, apps: vec![a(1, "Farm Merge Valley"), a(3, "Mergest Kingdom")] },
+            Collection {
+                title: "A".into(),
+                cards: true,
+                apps: vec![a(1, "Farm Merge Valley"), a(2, "Wordle")],
+            },
+            Collection {
+                title: "B".into(),
+                cards: false,
+                apps: vec![a(1, "Farm Merge Valley"), a(3, "Mergest Kingdom")],
+            },
         ];
         let hits: Vec<u64> = search(&cols, " MERGE ").iter().map(|a| a.id).collect();
         assert_eq!(hits, [1, 3]);
@@ -216,8 +301,18 @@ mod tests {
 
     #[test]
     fn recents_resolves_directory_and_commands() {
-        let a = |id: u64, n: &str| LauncherApp { id, name: n.to_owned().into(), description: "".into(), icon: None, cover: None };
-        let cols = vec![Collection { title: "A".into(), cards: true, apps: vec![a(10, "Wordle")] }];
+        let a = |id: u64, n: &str| LauncherApp {
+            id,
+            name: n.to_owned().into(),
+            description: "".into(),
+            icon: None,
+            cover: None,
+        };
+        let cols = vec![Collection {
+            title: "A".into(),
+            cards: true,
+            apps: vec![a(10, "Wordle")],
+        }];
         let cmds = vec![SlashCommand {
             name: "ping".into(),
             description: "Check latency".into(),
@@ -247,7 +342,10 @@ mod tests {
             cmd("play", "start music", "Music"),
             cmd("queue", "play list", "Music"),
         ];
-        let names: Vec<String> = search_commands(&cmds, "play").into_iter().map(|c| c.name).collect();
+        let names: Vec<String> = search_commands(&cmds, "play")
+            .into_iter()
+            .map(|c| c.name)
+            .collect();
         assert_eq!(names, ["play", "superplay", "queue"]);
     }
 }

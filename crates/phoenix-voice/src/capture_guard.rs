@@ -36,7 +36,11 @@ pub fn route(forbidden: bool, qa_exempt: bool, present: impl Fn(&str) -> bool) -
 }
 
 pub fn input_route() -> InputRoute {
-    route(FORBIDDEN.load(Ordering::SeqCst), QA_NODE_ONLY.load(Ordering::SeqCst), |k| std::env::var_os(k).is_some_and(|v| !v.is_empty()))
+    route(
+        FORBIDDEN.load(Ordering::SeqCst),
+        QA_NODE_ONLY.load(Ordering::SeqCst),
+        |k| std::env::var_os(k).is_some_and(|v| !v.is_empty()),
+    )
 }
 
 #[cfg(test)]
@@ -67,7 +71,10 @@ mod tests {
 
     #[test]
     fn without_the_exemption_the_node_is_denied() {
-        assert_eq!(route(true, false, env(&[QA_REAL_ENV, QA_NODE_ENV])), InputRoute::Denied);
+        assert_eq!(
+            route(true, false, env(&[QA_REAL_ENV, QA_NODE_ENV])),
+            InputRoute::Denied
+        );
     }
 
     #[test]

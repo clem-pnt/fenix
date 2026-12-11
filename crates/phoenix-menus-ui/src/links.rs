@@ -151,7 +151,10 @@ mod tests {
 
     #[test]
     fn slash_suggestions_read_text_and_images_field_8() {
-        let e = phoenix_backend::types::synced_map::ENTRIES.iter().find(|e| e.id == SLASH_SUGGEST).expect("entry");
+        let e = phoenix_backend::types::synced_map::ENTRIES
+            .iter()
+            .find(|e| e.id == SLASH_SUGGEST)
+            .expect("entry");
         assert_eq!(e.path, &[6, 8]);
         assert_eq!(e.default, 1);
     }

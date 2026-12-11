@@ -1,10 +1,10 @@
 pub mod channel_target;
 pub mod compose;
-pub mod side;
-pub mod voice;
 pub mod lists;
 pub mod selection;
+pub mod side;
 pub mod view;
+pub mod voice;
 
 use phoenix_model::{Channel, Guild, Id, User};
 

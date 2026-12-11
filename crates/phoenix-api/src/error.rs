@@ -28,19 +28,34 @@ pub struct ApiErrorBody {
 
 impl ApiErrorBody {
     pub fn field_error(&self, field: &str) -> Option<String> {
-        let errs = self.errors.as_ref()?.get(field)?.get("_errors")?.as_array()?;
-        errs.iter().find_map(|e| e.get("message")?.as_str()).filter(|m| !m.is_empty()).map(str::to_owned)
+        let errs = self
+            .errors
+            .as_ref()?
+            .get(field)?
+            .get("_errors")?
+            .as_array()?;
+        errs.iter()
+            .find_map(|e| e.get("message")?.as_str())
+            .filter(|m| !m.is_empty())
+            .map(str::to_owned)
     }
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("HTTP {status}: {} (code {})", body.message, body.code)]
-    Api { status: u16, body: Box<ApiErrorBody>, raw: String },
+    Api {
+        status: u16,
+        body: Box<ApiErrorBody>,
+        raw: String,
+    },
     #[error("rate limited for {retry_after:?} (global: {global})")]
     RateLimited { retry_after: Duration, global: bool },
     #[error("captcha required")]
-    CaptchaRequired { sitekey: Option<String>, body: Box<ApiErrorBody> },
+    CaptchaRequired {
+        sitekey: Option<String>,
+        body: Box<ApiErrorBody>,
+    },
     #[error("transport: {0}")]
     Http(#[from] crate::rest::net::Error),
     #[error("json: {0}")]

@@ -12,7 +12,10 @@ pub fn blurred_png(bytes: &[u8]) -> Option<Vec<u8>> {
         return None;
     }
     let scale = WORK_WIDTH as f32 / w.max(h) as f32;
-    let (sw, sh) = (((w as f32 * scale).round() as u32).max(1), ((h as f32 * scale).round() as u32).max(1));
+    let (sw, sh) = (
+        ((w as f32 * scale).round() as u32).max(1),
+        ((h as f32 * scale).round() as u32).max(1),
+    );
     let small = image::imageops::resize(&img, sw, sh, image::imageops::FilterType::Triangle);
     let sigma = BLUR_RADIUS * WORK_WIDTH as f32 / 200. / 2.;
     let blurred = image::imageops::fast_blur(&small, sigma);
@@ -33,7 +36,11 @@ mod tests {
     fn blurs_a_png() {
         let mut img = image::RgbaImage::new(32, 16);
         for (x, y, p) in img.enumerate_pixels_mut() {
-            *p = if (x + y) % 2 == 0 { image::Rgba([255, 255, 255, 255]) } else { image::Rgba([0, 0, 0, 255]) };
+            *p = if (x + y) % 2 == 0 {
+                image::Rgba([255, 255, 255, 255])
+            } else {
+                image::Rgba([0, 0, 0, 255])
+            };
         }
         let mut png = std::io::Cursor::new(Vec::new());
         img.write_to(&mut png, image::ImageFormat::Png).unwrap();

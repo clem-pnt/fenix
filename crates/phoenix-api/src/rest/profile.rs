@@ -76,18 +76,26 @@ pub struct UserProfile {
 
 impl UserProfile {
     pub fn bio(&self) -> &str {
-        pick(self.guild_member_profile.as_ref().map(|p| p.bio.as_str()), self.user_profile.as_ref().map(|p| p.bio.as_str()))
+        pick(
+            self.guild_member_profile.as_ref().map(|p| p.bio.as_str()),
+            self.user_profile.as_ref().map(|p| p.bio.as_str()),
+        )
     }
     pub fn pronouns(&self) -> &str {
         pick(
-            self.guild_member_profile.as_ref().map(|p| p.pronouns.as_str()),
+            self.guild_member_profile
+                .as_ref()
+                .map(|p| p.pronouns.as_str()),
             self.user_profile.as_ref().map(|p| p.pronouns.as_str()),
         )
     }
 }
 
 fn pick<'a>(guild: Option<&'a str>, global: Option<&'a str>) -> &'a str {
-    guild.filter(|s| !s.trim().is_empty()).or(global).unwrap_or_default()
+    guild
+        .filter(|s| !s.trim().is_empty())
+        .or(global)
+        .unwrap_or_default()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -103,7 +111,9 @@ pub struct CustomStatus {
 }
 
 pub(crate) fn profile_path(user: UserId, guild: Option<GuildId>) -> String {
-    let mut p = format!("/users/{user}/profile?type=popout&with_mutual_guilds=true&with_mutual_friends=true&with_mutual_friends_count=true");
+    let mut p = format!(
+        "/users/{user}/profile?type=popout&with_mutual_guilds=true&with_mutual_friends=true&with_mutual_friends_count=true"
+    );
     if let Some(g) = guild {
         p.push_str(&format!("&guild_id={g}"));
     }
@@ -131,18 +141,31 @@ struct Note {
 }
 
 impl RestClient {
-    pub async fn get_user_profile(&self, user: UserId, guild: Option<GuildId>) -> Result<UserProfile> {
-        self.call(Method::GET, &profile_path(user, guild), Body::None).await
+    pub async fn get_user_profile(
+        &self,
+        user: UserId,
+        guild: Option<GuildId>,
+    ) -> Result<UserProfile> {
+        self.call(Method::GET, &profile_path(user, guild), Body::None)
+            .await
     }
 
     pub async fn get_mutual_friends(&self, user: UserId) -> Result<Vec<User>> {
-        self.call(Method::GET, &format!("/users/{user}/relationships"), Body::None).await
+        self.call(
+            Method::GET,
+            &format!("/users/{user}/relationships"),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn get_user_note(&self, user: UserId) -> Result<String> {
         let cell = self.inner.notes.lock().entry(user.0).or_default().clone();
         cell.get_or_try_init(|| async {
-            match self.call::<Note>(Method::GET, &format!("/users/@me/notes/{user}"), Body::None).await {
+            match self
+                .call::<Note>(Method::GET, &format!("/users/@me/notes/{user}"), Body::None)
+                .await
+            {
                 Ok(n) => Ok(n.note),
                 Err(crate::Error::Api { status: 404, .. }) => Ok(String::new()),
                 Err(e) => Err(e),
@@ -154,11 +177,15 @@ impl RestClient {
 
     pub fn cache_user_note(&self, user: UserId, note: &str) {
         let cell = tokio::sync::OnceCell::new_with(Some(note.to_owned()));
-        self.inner.notes.lock().insert(user.0, std::sync::Arc::new(cell));
+        self.inner
+            .notes
+            .lock()
+            .insert(user.0, std::sync::Arc::new(cell));
     }
 
     pub async fn set_user_note(&self, user: UserId, note: &str) -> Result<()> {
-        self.guarded_write(&super::guard::GuardedWrite::set_note(user.0, note)).await?;
+        self.guarded_write(&super::guard::GuardedWrite::set_note(user.0, note))
+            .await?;
         self.cache_user_note(user, note);
         Ok(())
     }
@@ -168,7 +195,12 @@ impl RestClient {
         status: Option<&str>,
         custom: Option<Option<&CustomStatus>>,
     ) -> Result<()> {
-        self.call_empty(Method::PATCH, "/users/@me/settings", Body::Json(status_body(status, custom))).await
+        self.call_empty(
+            Method::PATCH,
+            "/users/@me/settings",
+            Body::Json(status_body(status, custom)),
+        )
+        .await
     }
 }
 
@@ -188,9 +220,18 @@ mod tests {
     #[test]
     fn status_bodies() {
         assert_eq!(status_body(Some("dnd"), None), json!({"status": "dnd"}));
-        assert_eq!(status_body(None, Some(None)), json!({"custom_status": null}));
-        let c = CustomStatus { text: Some("hi".into()), ..Default::default() };
-        assert_eq!(status_body(Some("idle"), Some(Some(&c))), json!({"status": "idle", "custom_status": {"text": "hi"}}));
+        assert_eq!(
+            status_body(None, Some(None)),
+            json!({"custom_status": null})
+        );
+        let c = CustomStatus {
+            text: Some("hi".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            status_body(Some("idle"), Some(Some(&c))),
+            json!({"status": "idle", "custom_status": {"text": "hi"}})
+        );
     }
 
     #[test]
@@ -205,7 +246,10 @@ mod tests {
         .unwrap();
         assert_eq!(p.bio(), "global bio");
         assert_eq!(p.pronouns(), "he/him");
-        assert_eq!(p.guild_member.as_ref().unwrap().roles, vec![Snowflake(5), Snowflake(6)]);
+        assert_eq!(
+            p.guild_member.as_ref().unwrap().roles,
+            vec![Snowflake(5), Snowflake(6)]
+        );
         assert_eq!(p.mutual_guilds[0].id, Snowflake(3));
         assert!(p.badges.is_empty());
     }

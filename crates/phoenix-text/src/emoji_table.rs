@@ -33,7 +33,9 @@ pub fn with_tone(e: &str, tone: u8) -> String {
     }
     let modifier = char::from_u32(0x1F3FA + tone as u32).unwrap_or('\u{1F3FB}');
     let mut chars = e.chars();
-    let Some(first) = chars.next() else { return String::new() };
+    let Some(first) = chars.next() else {
+        return String::new();
+    };
     let rest: String = chars.collect();
     let mut out = String::with_capacity(e.len() + 4);
     out.push(first);
@@ -43,7 +45,11 @@ pub fn with_tone(e: &str, tone: u8) -> String {
 }
 
 pub fn toned(ix: usize, tone: u8) -> String {
-    if supports_tone(ix) { with_tone(glyph(ix), tone) } else { glyph(ix).to_owned() }
+    if supports_tone(ix) {
+        with_tone(glyph(ix), tone)
+    } else {
+        glyph(ix).to_owned()
+    }
 }
 
 pub fn index_of(glyph: &str) -> Option<usize> {
@@ -73,7 +79,11 @@ pub fn search(q: &str, limit: usize) -> Vec<usize> {
         .iter()
         .enumerate()
         .filter_map(|(i, e)| {
-            let alias = e.2.split(' ').filter(|a| !a.is_empty()).filter_map(|a| name_score(a, &q)).min();
+            let alias =
+                e.2.split(' ')
+                    .filter(|a| !a.is_empty())
+                    .filter_map(|a| name_score(a, &q))
+                    .min();
             let main = name_score(e.1, &q);
             alias.into_iter().chain(main).min().map(|s| (s, i))
         })
@@ -85,7 +95,9 @@ pub fn search(q: &str, limit: usize) -> Vec<usize> {
 
 pub fn by_shortcode(name: &str) -> Option<usize> {
     let name = name.trim_matches(':');
-    EMOJI.iter().position(|e| e.1 == name || e.2.split(' ').any(|a| a == name))
+    EMOJI
+        .iter()
+        .position(|e| e.1 == name || e.2.split(' ').any(|a| a == name))
 }
 
 pub fn reaction_name(emoji: &str) -> String {
@@ -94,7 +106,9 @@ pub fn reaction_name(emoji: &str) -> String {
     match parts.as_slice() {
         [_, name, _id] if emoji.starts_with('<') => (*name).to_string(),
         [name, _id] if emoji.starts_with('<') => (*name).to_string(),
-        _ if emoji.starts_with(':') && emoji.ends_with(':') && emoji.len() > 2 => emoji[1..emoji.len() - 1].to_string(),
+        _ if emoji.starts_with(':') && emoji.ends_with(':') && emoji.len() > 2 => {
+            emoji[1..emoji.len() - 1].to_string()
+        }
         _ => emoji.to_string(),
     }
 }

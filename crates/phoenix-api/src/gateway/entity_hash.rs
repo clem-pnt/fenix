@@ -8,7 +8,12 @@ pub struct EntityHashes {
 
 impl EntityHashes {
     pub fn new(channels: &[u64], roles: &[u64], emojis: &[u64], stickers: &[u64]) -> Self {
-        Self { channels: ids_hash(channels), roles: ids_hash(roles), emojis: ids_hash(emojis), stickers: ids_hash(stickers) }
+        Self {
+            channels: ids_hash(channels),
+            roles: ids_hash(roles),
+            emojis: ids_hash(emojis),
+            stickers: ids_hash(stickers),
+        }
     }
 }
 
@@ -54,7 +59,10 @@ mod tests {
         assert_eq!(murmur3_32(b"", 1), 0x514e_28b7);
         assert_eq!(murmur3_32(b"test", 0), 0xba6b_d213);
         assert_eq!(murmur3_32(b"Hello, world!", 0), 0xc036_3e43);
-        assert_eq!(murmur3_32(b"The quick brown fox jumps over the lazy dog", 0), 0x2e4f_f723);
+        assert_eq!(
+            murmur3_32(b"The quick brown fox jumps over the lazy dog", 0),
+            0x2e4f_f723
+        );
     }
 
     #[test]
@@ -62,6 +70,9 @@ mod tests {
         assert_eq!(ids_hash(&[9, 10]), murmur3_32(b"10,9", 0).to_string());
         assert_eq!(ids_hash(&[]), "0");
         assert_eq!(ids_hash(&[9, 10]), "1396332213");
-        assert_eq!(ids_hash(&[1576039645127385188, 1403447573389381652]), "1178149578");
+        assert_eq!(
+            ids_hash(&[1576039645127385188, 1403447573389381652]),
+            "1178149578"
+        );
     }
 }

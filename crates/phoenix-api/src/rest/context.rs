@@ -21,8 +21,15 @@ pub fn location(location: Option<&str>) -> Vec<(&'static str, String)> {
 }
 
 pub fn route_location(route: &str) -> String {
-    const NAMED: [(&str, &str); 3] = [("/login", "Login"), ("/register", "Register"), ("/invite/", "Accept Invite Page")];
-    NAMED.iter().find(|(p, _)| route.starts_with(p)).map_or_else(|| route.to_owned(), |(_, n)| (*n).to_owned())
+    const NAMED: [(&str, &str); 3] = [
+        ("/login", "Login"),
+        ("/register", "Register"),
+        ("/invite/", "Accept Invite Page"),
+    ];
+    NAMED
+        .iter()
+        .find(|(p, _)| route.starts_with(p))
+        .map_or_else(|| route.to_owned(), |(_, n)| (*n).to_owned())
 }
 
 #[cfg(test)]
@@ -36,8 +43,14 @@ mod tests {
 
     #[test]
     fn matches_buffer_from_json_stringify() {
-        assert_eq!(encode(&[("location", json!("Add Friend"))]), "eyJsb2NhdGlvbiI6IkFkZCBGcmllbmQifQ==");
-        assert_eq!(encode(&[("location", json!("poll_creation"))]), "eyJsb2NhdGlvbiI6InBvbGxfY3JlYXRpb24ifQ==");
+        assert_eq!(
+            encode(&[("location", json!("Add Friend"))]),
+            "eyJsb2NhdGlvbiI6IkFkZCBGcmllbmQifQ=="
+        );
+        assert_eq!(
+            encode(&[("location", json!("poll_creation"))]),
+            "eyJsb2NhdGlvbiI6InBvbGxfY3JlYXRpb24ifQ=="
+        );
     }
 
     #[test]
@@ -50,7 +63,10 @@ mod tests {
             ("location_channel_type", json!(0)),
             ("invite_guild_scheduled_event_id", Value::Null),
         ]);
-        assert_eq!(decode(&v), r#"{"location":"Invite Button Embed","location_guild_id":"9","location_channel_id":"7","location_channel_type":0}"#);
+        assert_eq!(
+            decode(&v),
+            r#"{"location":"Invite Button Embed","location_guild_id":"9","location_channel_id":"7","location_channel_type":0}"#
+        );
     }
 
     #[test]

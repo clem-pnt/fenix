@@ -10,7 +10,11 @@ pub struct PulseDevice {
 }
 
 fn pactl_json(args: &[&str]) -> Option<Value> {
-    let out = Command::new("pactl").args(["-f", "json"]).args(args).output().ok()?;
+    let out = Command::new("pactl")
+        .args(["-f", "json"])
+        .args(args)
+        .output()
+        .ok()?;
     if !out.status.success() {
         return None;
     }
@@ -23,10 +27,18 @@ pub fn parse_devices(v: &Value) -> Vec<PulseDevice> {
             a.iter()
                 .filter_map(|d| {
                     let name = d.get("name")?.as_str()?.to_owned();
-                    if name.ends_with(".monitor") || d.get("monitor_of_sink").and_then(Value::as_str).is_some_and(|m| m != "n/a") {
+                    if name.ends_with(".monitor")
+                        || d.get("monitor_of_sink")
+                            .and_then(Value::as_str)
+                            .is_some_and(|m| m != "n/a")
+                    {
                         return None;
                     }
-                    let description = d.get("description").and_then(Value::as_str).unwrap_or(&name).to_owned();
+                    let description = d
+                        .get("description")
+                        .and_then(Value::as_str)
+                        .unwrap_or(&name)
+                        .to_owned();
                     Some(PulseDevice { name, description })
                 })
                 .collect()
@@ -64,7 +76,9 @@ fn text_descriptions(kind: &str) -> Vec<(String, String)> {
 pub fn devices(input: bool) -> Option<Vec<PulseDevice>> {
     let kind = if input { "sources" } else { "sinks" };
     let mut v = parse_devices(&pactl_json(&["list", kind])?);
-    if v.iter().any(|d| d.description == "(null)" || d.description == d.name) {
+    if v.iter()
+        .any(|d| d.description == "(null)" || d.description == d.name)
+    {
         let text = text_descriptions(kind);
         for d in &mut v {
             if (d.description == "(null)" || d.description == d.name)
@@ -75,7 +89,11 @@ pub fn devices(input: bool) -> Option<Vec<PulseDevice>> {
         }
     }
     let def = Command::new("pactl")
-        .arg(if input { "get-default-source" } else { "get-default-sink" })
+        .arg(if input {
+            "get-default-source"
+        } else {
+            "get-default-sink"
+        })
         .output()
         .ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned());
@@ -89,25 +107,44 @@ pub fn devices(input: bool) -> Option<Vec<PulseDevice>> {
 }
 
 pub fn node_for(input: bool, description: &str) -> Option<String> {
-    devices(input)?.into_iter().find(|d| d.description == description).map(|d| d.name)
+    devices(input)?
+        .into_iter()
+        .find(|d| d.description == description)
+        .map(|d| d.name)
 }
 
 pub fn route_own_streams(input: bool, node: String) {
     std::thread::spawn(move || {
         let pid = std::process::id().to_string();
-        let kind = if input { "source-outputs" } else { "sink-inputs" };
-        let cmd = if input { "move-source-output" } else { "move-sink-input" };
+        let kind = if input {
+            "source-outputs"
+        } else {
+            "sink-inputs"
+        };
+        let cmd = if input {
+            "move-source-output"
+        } else {
+            "move-sink-input"
+        };
         for _ in 0..10 {
             std::thread::sleep(Duration::from_millis(150));
-            let Some(list) = pactl_json(&["list", kind]) else { return };
+            let Some(list) = pactl_json(&["list", kind]) else {
+                return;
+            };
             let ids: Vec<String> = list
                 .as_array()
                 .map(|a| {
                     a.iter()
                         .filter(|s| {
-                            s.pointer("/properties/application.process.id").and_then(Value::as_str) == Some(pid.as_str())
+                            s.pointer("/properties/application.process.id")
+                                .and_then(Value::as_str)
+                                == Some(pid.as_str())
                         })
-                        .filter_map(|s| s.get("index").and_then(Value::as_u64).map(|i| i.to_string()))
+                        .filter_map(|s| {
+                            s.get("index")
+                                .and_then(Value::as_u64)
+                                .map(|i| i.to_string())
+                        })
                         .collect()
                 })
                 .unwrap_or_default();
@@ -131,7 +168,10 @@ mod tests {
         assert_eq!(
             parse_text_descriptions(t),
             vec![
-                ("alsa_output.usb".to_owned(), "Logitech G PRO X Gaming Headset St\u{e9}r\u{e9}o analogique".to_owned()),
+                (
+                    "alsa_output.usb".to_owned(),
+                    "Logitech G PRO X Gaming Headset St\u{e9}r\u{e9}o analogique".to_owned()
+                ),
                 ("alsa_output.pci".to_owned(), "Audio interne".to_owned()),
             ]
         );
@@ -146,6 +186,9 @@ mod tests {
         )
         .unwrap();
         let d = parse_devices(&v);
-        assert_eq!(d.iter().map(|d| d.description.as_str()).collect::<Vec<_>>(), ["Casque", "Micro"]);
+        assert_eq!(
+            d.iter().map(|d| d.description.as_str()).collect::<Vec<_>>(),
+            ["Casque", "Micro"]
+        );
     }
 }

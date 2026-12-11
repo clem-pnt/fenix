@@ -20,7 +20,12 @@ use crate::{
 const FORUM_AUTO_RETRIES: u32 = 3;
 pub const MAX_POST_FILES: usize = 10;
 
-fn parity<H: AppHost>(app: &mut H, req: ParityRequest, cx: &mut Context<H>, done: impl FnOnce(&mut H, Result<ParityReply, BackendError>, &mut Context<H>) + 'static) {
+fn parity<H: AppHost>(
+    app: &mut H,
+    req: ParityRequest,
+    cx: &mut Context<H>,
+    done: impl FnOnce(&mut H, Result<ParityReply, BackendError>, &mut Context<H>) + 'static,
+) {
     let fut = app.backend().parity(req);
     cx.spawn(async move |this, cx| {
         let res = fut.await;
@@ -33,7 +38,11 @@ fn parity<H: AppHost>(app: &mut H, req: ParityRequest, cx: &mut Context<H>, done
 }
 
 pub fn apply_defaults(v: &mut ForumView, d: &ForumSettings) {
-    v.sort = if d.sort_created { ForumSort::Created } else { ForumSort::Recent };
+    v.sort = if d.sort_created {
+        ForumSort::Created
+    } else {
+        ForumSort::Recent
+    };
     v.gallery = d.gallery;
     v.match_all = d.match_all;
 }
@@ -63,16 +72,31 @@ pub fn add_files(files: &mut Vec<PostFile>, picked: Vec<std::path::PathBuf>) {
 }
 
 fn compose_body<H: ForumViewHost>(app: &H, forum: Id) -> Option<Entity<TextareaState>> {
-    app.forums().get(&forum)?.compose.as_ref().map(|c| c.body.clone())
+    app.forums()
+        .get(&forum)?
+        .compose
+        .as_ref()
+        .map(|c| c.body.clone())
 }
 
-pub fn focus_compose_body<H: ForumViewHost>(app: &mut H, forum: Id, window: &mut Window, cx: &mut Context<H>) {
+pub fn focus_compose_body<H: ForumViewHost>(
+    app: &mut H,
+    forum: Id,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     if let Some(b) = compose_body(app, forum) {
         b.update(cx, |s, cx| s.focus(window, cx));
     }
 }
 
-pub fn insert_compose_body<H: ForumViewHost>(app: &mut H, forum: Id, text: String, window: &mut Window, cx: &mut Context<H>) {
+pub fn insert_compose_body<H: ForumViewHost>(
+    app: &mut H,
+    forum: Id,
+    text: String,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     if let Some(b) = compose_body(app, forum) {
         b.update(cx, |s, cx| s.insert(text, window, cx));
     }
@@ -90,7 +114,12 @@ pub fn is_op<H: ForumViewHost>(app: &H, channel: Id, author: Id) -> bool {
     };
     app.forums()
         .get(&forum)
-        .and_then(|v| v.posts.iter().chain(v.archived.iter()).find(|p| p.thread == channel))
+        .and_then(|v| {
+            v.posts
+                .iter()
+                .chain(v.archived.iter())
+                .find(|p| p.thread == channel)
+        })
         .is_some_and(|p| p.owner == Some(author))
 }
 
@@ -103,12 +132,17 @@ pub fn open_by_id<H: ForumViewHost>(app: &mut H, thread: Id, cx: &mut Context<H>
         app.forum_select_thread(thread, cx);
         return;
     }
-    parity(app, ParityRequest::FetchThread { id: thread }, cx, move |a, r, cx| {
-        if let Ok(ParityReply::Thread(ch)) = r {
-            a.cache_channel(thread, ch);
-            a.forum_select_channel(thread, cx);
-        }
-    });
+    parity(
+        app,
+        ParityRequest::FetchThread { id: thread },
+        cx,
+        move |a, r, cx| {
+            if let Ok(ParityReply::Thread(ch)) = r {
+                a.cache_channel(thread, ch);
+                a.forum_select_channel(thread, cx);
+            }
+        },
+    );
 }
 
 pub fn load_forum<H: ForumViewHost>(app: &mut H, forum: Id, fresh: bool, cx: &mut Context<H>) {
@@ -174,7 +208,10 @@ pub fn load_forum<H: ForumViewHost>(app: &mut H, forum: Id, fresh: bool, cx: &mu
                     cx.spawn(async move |this, cx| {
                         cx.background_executor().timer(delay).await;
                         let _ = this.update(cx, |a, cx| {
-                            let still = a.forums().get(&forum).is_some_and(|v| v.error.is_some() && !v.loading);
+                            let still = a
+                                .forums()
+                                .get(&forum)
+                                .is_some_and(|v| v.error.is_some() && !v.loading);
                             if still && a.selected_channel() == Some(forum) {
                                 a.load_forum(forum, true, cx);
                             }
@@ -228,7 +265,12 @@ pub fn toggle_forum_tag<H: ForumViewHost>(app: &mut H, forum: Id, tag: Id, cx: &
     cx.notify();
 }
 
-pub fn set_forum_sort<H: ForumViewHost>(app: &mut H, forum: Id, sort: ForumSort, cx: &mut Context<H>) {
+pub fn set_forum_sort<H: ForumViewHost>(
+    app: &mut H,
+    forum: Id,
+    sort: ForumSort,
+    cx: &mut Context<H>,
+) {
     let v = app.forums_mut().entry(forum).or_default();
     v.sort = sort;
     v.sort_menu = false;
@@ -236,7 +278,12 @@ pub fn set_forum_sort<H: ForumViewHost>(app: &mut H, forum: Id, sort: ForumSort,
     cx.notify();
 }
 
-pub fn set_forum_layout<H: ForumViewHost>(app: &mut H, forum: Id, gallery: bool, cx: &mut Context<H>) {
+pub fn set_forum_layout<H: ForumViewHost>(
+    app: &mut H,
+    forum: Id,
+    gallery: bool,
+    cx: &mut Context<H>,
+) {
     let v = app.forums_mut().entry(forum).or_default();
     v.gallery = gallery;
     v.sort_menu = false;
@@ -283,11 +330,20 @@ pub fn clear_forum_tags<H: ForumViewHost>(app: &mut H, forum: Id, cx: &mut Conte
 }
 
 pub fn pick_compose_files<H: ForumViewHost>(_app: &mut H, forum: Id, cx: &mut Context<H>) {
-    let rx = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: true, prompt: None });
+    let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: true,
+        prompt: None,
+    });
     cx.spawn(async move |this, cx| {
         if let Ok(Ok(Some(paths))) = rx.await {
             let _ = this.update(cx, |a, cx| {
-                if let Some(cmp) = a.forums_mut().get_mut(&forum).and_then(|v| v.compose.as_mut()) {
+                if let Some(cmp) = a
+                    .forums_mut()
+                    .get_mut(&forum)
+                    .and_then(|v| v.compose.as_mut())
+                {
                     add_files(&mut cmp.files, paths);
                 }
                 cx.notify();
@@ -297,8 +353,19 @@ pub fn pick_compose_files<H: ForumViewHost>(_app: &mut H, forum: Id, cx: &mut Co
     .detach();
 }
 
-pub fn toggle_compose_tag_menu<H: ForumViewHost>(app: &mut H, forum: Id, window: &mut Window, cx: &mut Context<H>) {
-    let Some(comp) = app.forums_mut().get_mut(&forum).and_then(|v| v.compose.as_mut()) else { return };
+pub fn toggle_compose_tag_menu<H: ForumViewHost>(
+    app: &mut H,
+    forum: Id,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
+    let Some(comp) = app
+        .forums_mut()
+        .get_mut(&forum)
+        .and_then(|v| v.compose.as_mut())
+    else {
+        return;
+    };
     if comp.tag_menu.take().is_none() {
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(t!("forum.find_tag")));
         input.update(cx, |s, cx| s.focus(window, cx));
@@ -312,18 +379,39 @@ pub fn toggle_compose_tag_menu<H: ForumViewHost>(app: &mut H, forum: Id, window:
     cx.notify();
 }
 
-pub fn toggle_post_spoiler<H: ForumViewHost>(app: &mut H, forum: Id, ix: usize, cx: &mut Context<H>) {
-    let Some(cmp) = app.forums_mut().get_mut(&forum).and_then(|v| v.compose.as_mut()) else { return };
-    let Some(f) = cmp.files.get_mut(ix) else { return };
+pub fn toggle_post_spoiler<H: ForumViewHost>(
+    app: &mut H,
+    forum: Id,
+    ix: usize,
+    cx: &mut Context<H>,
+) {
+    let Some(cmp) = app
+        .forums_mut()
+        .get_mut(&forum)
+        .and_then(|v| v.compose.as_mut())
+    else {
+        return;
+    };
+    let Some(f) = cmp.files.get_mut(ix) else {
+        return;
+    };
     f.spoiler = !f.spoiler;
     let path = f.path.clone();
     if f.spoiler && !cmp.blurred.contains_key(&path) && accepts(&path, &IMAGES) {
         let read = path.clone();
-        let task = cx.background_spawn(async move { std::fs::read(&read).ok().and_then(|b| phoenix_chat_ui::spoiler::blurred_image(&b)) });
+        let task = cx.background_spawn(async move {
+            std::fs::read(&read)
+                .ok()
+                .and_then(|b| phoenix_chat_ui::spoiler::blurred_image(&b))
+        });
         cx.spawn(async move |this, cx| {
             let Some(img) = task.await else { return };
             let _ = this.update(cx, |a, cx| {
-                if let Some(cmp) = a.forums_mut().get_mut(&forum).and_then(|v| v.compose.as_mut()) {
+                if let Some(cmp) = a
+                    .forums_mut()
+                    .get_mut(&forum)
+                    .and_then(|v| v.compose.as_mut())
+                {
                     cmp.blurred.insert(path, img);
                 }
                 cx.notify();
@@ -335,7 +423,13 @@ pub fn toggle_post_spoiler<H: ForumViewHost>(app: &mut H, forum: Id, ix: usize, 
 }
 
 pub fn submit_post<H: ForumViewHost>(app: &mut H, forum: Id, cx: &mut Context<H>) {
-    let Some(comp) = app.forums_mut().get_mut(&forum).and_then(|v| v.compose.as_mut()) else { return };
+    let Some(comp) = app
+        .forums_mut()
+        .get_mut(&forum)
+        .and_then(|v| v.compose.as_mut())
+    else {
+        return;
+    };
     let title = comp.title.read(cx).value().trim().to_owned();
     let content = comp.body.read(cx).value().trim().to_owned();
     let files = comp.files.clone();
@@ -345,32 +439,66 @@ pub fn submit_post<H: ForumViewHost>(app: &mut H, forum: Id, cx: &mut Context<H>
         return;
     }
     let tags = comp.tags.clone();
-    if !app.backend().forum_settings(forum).unwrap_or_default().can_post(&tags) {
-        if let Some(comp) = app.forums_mut().get_mut(&forum).and_then(|v| v.compose.as_mut()) {
+    if !app
+        .backend()
+        .forum_settings(forum)
+        .unwrap_or_default()
+        .can_post(&tags)
+    {
+        if let Some(comp) = app
+            .forums_mut()
+            .get_mut(&forum)
+            .and_then(|v| v.compose.as_mut())
+        {
             comp.error = Some(t!("forum.needs_tag"));
         }
         cx.notify();
         return;
     }
-    let Some(comp) = app.forums_mut().get_mut(&forum).and_then(|v| v.compose.as_mut()) else { return };
+    let Some(comp) = app
+        .forums_mut()
+        .get_mut(&forum)
+        .and_then(|v| v.compose.as_mut())
+    else {
+        return;
+    };
     comp.sending = true;
-    parity(app, ParityRequest::CreatePost { forum, title: title.clone(), content, tags, files }, cx, move |a, res, cx| match res {
-        Ok(ParityReply::Channel(t)) => {
-            phoenix_chat_ui::composer::note_sent(forum);
-            if let Some(v) = a.forums_mut().get_mut(&forum) {
-                v.compose = None;
+    parity(
+        app,
+        ParityRequest::CreatePost {
+            forum,
+            title: title.clone(),
+            content,
+            tags,
+            files,
+        },
+        cx,
+        move |a, res, cx| match res {
+            Ok(ParityReply::Channel(t)) => {
+                phoenix_chat_ui::composer::note_sent(forum);
+                if let Some(v) = a.forums_mut().get_mut(&forum) {
+                    v.compose = None;
+                }
+                a.load_forum(forum, true, cx);
+                *a.forum_open_thread_slot() = Some(ThreadRef {
+                    id: t,
+                    name: title.into(),
+                    message_count: 0,
+                });
             }
-            a.load_forum(forum, true, cx);
-            *a.forum_open_thread_slot() = Some(ThreadRef { id: t, name: title.into(), message_count: 0 });
-        }
-        Ok(_) => {}
-        Err(e) => {
-            if let Some(comp) = a.forums_mut().get_mut(&forum).and_then(|v| v.compose.as_mut()) {
-                comp.sending = false;
-                comp.error = Some(e.0.into());
+            Ok(_) => {}
+            Err(e) => {
+                if let Some(comp) = a
+                    .forums_mut()
+                    .get_mut(&forum)
+                    .and_then(|v| v.compose.as_mut())
+                {
+                    comp.sending = false;
+                    comp.error = Some(e.0.into());
+                }
             }
-        }
-    });
+        },
+    );
     cx.notify();
 }
 
@@ -410,8 +538,14 @@ pub fn prepare<H: ForumViewHost>(app: &mut H, window: &mut Window, cx: &mut Cont
     if *app.forum_compose_slot() == Some(forum) {
         *app.forum_compose_slot() = None;
         let title = cx.new(|cx| InputState::new(window, cx).placeholder(t!("forum.post_title")));
-        let body = cx.new(|cx| TextareaState::new(window, cx).auto_grow(4, 12).placeholder(t!("forum.type_message")));
-        let query = search_input(forum).map(|i| i.read(cx).value().to_string()).unwrap_or_default();
+        let body = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(4, 12)
+                .placeholder(t!("forum.type_message"))
+        });
+        let query = search_input(forum)
+            .map(|i| i.read(cx).value().to_string())
+            .unwrap_or_default();
         title.update(cx, |s, cx| {
             if !query.trim().is_empty() {
                 s.set_value(query.trim().to_string(), window, cx);
@@ -419,7 +553,18 @@ pub fn prepare<H: ForumViewHost>(app: &mut H, window: &mut Window, cx: &mut Cont
             s.focus(window, cx)
         });
         let v = app.forums_mut().entry(forum).or_default();
-        v.compose = Some(ForumCompose { title, body, tags: Vec::new(), files: Vec::new(), blurred: Default::default(), media_hover: false, sending: false, previewing: false, tag_menu: None, error: None });
+        v.compose = Some(ForumCompose {
+            title,
+            body,
+            tags: Vec::new(),
+            files: Vec::new(),
+            blurred: Default::default(),
+            media_hover: false,
+            sending: false,
+            previewing: false,
+            tag_menu: None,
+            error: None,
+        });
         if !v.guidelines_seen {
             v.guidelines_seen = true;
             v.guidelines_open = true;
@@ -455,13 +600,22 @@ mod tests {
     #[test]
     fn relative_times() {
         assert_eq!(ago(1000, 1000), phoenix_i18n::t!("time.now").to_string());
-        assert_eq!(ago(4000, 400), phoenix_i18n::t!("time.hours_ago_short", n = 1).to_string());
-        assert_eq!(ago(200_000, 0), phoenix_i18n::t!("time.days_ago_short", n = 2).to_string());
+        assert_eq!(
+            ago(4000, 400),
+            phoenix_i18n::t!("time.hours_ago_short", n = 1).to_string()
+        );
+        assert_eq!(
+            ago(200_000, 0),
+            phoenix_i18n::t!("time.days_ago_short", n = 2).to_string()
+        );
     }
 
     #[test]
     fn preview_strips_block_markdown() {
-        assert_eq!(preview_text("-# oui je vais\n> en cours"), "oui je vais en cours");
+        assert_eq!(
+            preview_text("-# oui je vais\n> en cours"),
+            "oui je vais en cours"
+        );
     }
 
     #[test]
@@ -491,7 +645,10 @@ mod tests {
         apply_defaults(&mut v, &d);
         assert_eq!(v.sort, ForumSort::Created);
         assert!(v.gallery && v.match_all);
-        let plain: phoenix_api::models::Channel = serde_json::from_str(r#"{"id":"2","type":15,"default_reaction_emoji":{"emoji_id":null,"emoji_name":null}}"#).unwrap();
+        let plain: phoenix_api::models::Channel = serde_json::from_str(
+            r#"{"id":"2","type":15,"default_reaction_emoji":{"emoji_id":null,"emoji_name":null}}"#,
+        )
+        .unwrap();
         let d = ForumSettings::from_channel(&plain);
         assert_eq!(d, ForumSettings::default());
     }
@@ -510,7 +667,10 @@ mod tests {
     #[test]
     fn media_mosaic_follows_the_client_layout() {
         assert_eq!(mosaic(1, 400., 300.), vec![(0., 0., 400., 300.)]);
-        assert_eq!(mosaic(2, 401., 300.), vec![(0., 0., 199., 300.), (203., 0., 199., 300.)]);
+        assert_eq!(
+            mosaic(2, 401., 300.),
+            vec![(0., 0., 199., 300.), (203., 0., 199., 300.)]
+        );
         assert_eq!(mosaic(3, 400., 301.)[2], (202., 153., 198., 149.));
         let four = mosaic(6, 400., 300.);
         assert_eq!(four.len(), 4);
@@ -519,10 +679,31 @@ mod tests {
 
     #[test]
     fn gif_badge_follows_the_file_type() {
-        let a = |name: &str, url: &str, kind| phoenix_model::Attachment { filename: name.to_string().into(), url: url.to_string().into(), kind, ..Default::default() };
-        assert!(is_gif(&a("cat.GIF", "https://cdn.discordapp.com/x", AttachmentKind::Image)));
-        assert!(is_gif(&a("", "https://cdn.discordapp.com/a/b.gif?size=1024", AttachmentKind::Image)));
-        assert!(!is_gif(&a("cat.png", "https://cdn.discordapp.com/a/b.png", AttachmentKind::Image)));
-        assert!(!is_gif(&a("clip.gif", "https://cdn.discordapp.com/a/clip.gif", AttachmentKind::Video)));
+        let a = |name: &str, url: &str, kind| phoenix_model::Attachment {
+            filename: name.to_string().into(),
+            url: url.to_string().into(),
+            kind,
+            ..Default::default()
+        };
+        assert!(is_gif(&a(
+            "cat.GIF",
+            "https://cdn.discordapp.com/x",
+            AttachmentKind::Image
+        )));
+        assert!(is_gif(&a(
+            "",
+            "https://cdn.discordapp.com/a/b.gif?size=1024",
+            AttachmentKind::Image
+        )));
+        assert!(!is_gif(&a(
+            "cat.png",
+            "https://cdn.discordapp.com/a/b.png",
+            AttachmentKind::Image
+        )));
+        assert!(!is_gif(&a(
+            "clip.gif",
+            "https://cdn.discordapp.com/a/clip.gif",
+            AttachmentKind::Video
+        )));
     }
 }

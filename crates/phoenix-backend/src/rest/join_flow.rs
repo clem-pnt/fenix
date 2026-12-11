@@ -1,7 +1,10 @@
 use serde_json::{Value, json};
 
-
-pub fn onboarding_response_body(option_ids: &[String], prompt_ids: &[String], now_secs: u64) -> Value {
+pub fn onboarding_response_body(
+    option_ids: &[String],
+    prompt_ids: &[String],
+    now_secs: u64,
+) -> Value {
     let mut responses_seen = serde_json::Map::new();
     for id in option_ids {
         responses_seen.insert(id.clone(), json!(now_secs));

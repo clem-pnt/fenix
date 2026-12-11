@@ -1,4 +1,7 @@
-use gpui::{AnyElement, App, ClickEvent, Div, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, ClickEvent, Div, IntoElement, ParentElement, SharedString, Styled, Window,
+    div, prelude::*,
+};
 use phoenix_model::Id;
 use phoenix_theme::{generated::idx, z};
 use phoenix_ui_kit::icon::Icon;
@@ -34,12 +37,15 @@ pub fn tool_button(id: &'static str, msg: u64, i: SharedString, _size: f32) -> g
         .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
         .group_hover("bar-btn", |s| s.text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
         .id("glyph")
-        .group_active("bar-btn", |s| s.text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)).size(z(20.)));
+        .group_active("bar-btn", |s| {
+            s.text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)).size(z(20.))
+        });
     let sized = match phoenix_ui_kit::hover::state(k) {
         Some((on, at)) if at.elapsed() < std::time::Duration::from_millis(ICON_EASE_MS) => glyph
             .with_animation(
                 gpui::ElementId::Name(format!("tb-icon-{id}-{on}-{at:?}").into()),
-                gpui::Animation::new(std::time::Duration::from_millis(ICON_EASE_MS)).with_easing(phoenix_ui_kit::hover::cubic_bezier(0.16, 1., 0.3, 1.)),
+                gpui::Animation::new(std::time::Duration::from_millis(ICON_EASE_MS))
+                    .with_easing(phoenix_ui_kit::hover::cubic_bezier(0.16, 1., 0.3, 1.)),
                 move |g, t| g.size(z(if on { 20. + 2. * t } else { 22. - 2. * t })),
             )
             .into_any_element(),
@@ -47,7 +53,9 @@ pub fn tool_button(id: &'static str, msg: u64, i: SharedString, _size: f32) -> g
         _ => glyph.size(z(20.)).into_any_element(),
     };
     phoenix_ui_kit::hover::track(bar_button(id), k)
-        .node("button", move || format!("msg-toolbar-{}", id.strip_prefix("tb-").unwrap_or(id)))
+        .node("button", move || {
+            format!("msg-toolbar-{}", id.strip_prefix("tb-").unwrap_or(id))
+        })
         .child(sized)
 }
 
@@ -175,7 +183,10 @@ pub struct ToolbarProps {
 
 type OnEvent = std::rc::Rc<dyn Fn(ToolbarEvent, &mut Window, &mut App)>;
 
-pub fn toolbar(p: ToolbarProps, on_event: impl Fn(ToolbarEvent, &mut Window, &mut App) + 'static) -> AnyElement {
+pub fn toolbar(
+    p: ToolbarProps,
+    on_event: impl Fn(ToolbarEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
     let id = p.msg;
     let on: OnEvent = std::rc::Rc::new(on_event);
     let fire = |ev: fn() -> ToolbarEvent| {
@@ -209,8 +220,16 @@ pub fn toolbar(p: ToolbarProps, on_event: impl Fn(ToolbarEvent, &mut Window, &mu
             return div().into_any_element();
         }
         return bar
-            .child(tool_button("tb-retry", id.0, ChatIcon::Retry.path(), 20.).tip(phoenix_i18n::t!("tb.retry")).on_click(fire(|| ToolbarEvent::Retry)))
-            .child(tool_button("tb-discard", id.0, ChatIcon::Trash.path(), 20.).tip(phoenix_i18n::t!("tb.delete")).on_click(fire(|| ToolbarEvent::Discard)))
+            .child(
+                tool_button("tb-retry", id.0, ChatIcon::Retry.path(), 20.)
+                    .tip(phoenix_i18n::t!("tb.retry"))
+                    .on_click(fire(|| ToolbarEvent::Retry)),
+            )
+            .child(
+                tool_button("tb-discard", id.0, ChatIcon::Trash.path(), 20.)
+                    .tip(phoenix_i18n::t!("tb.delete"))
+                    .on_click(fire(|| ToolbarEvent::Discard)),
+            )
             .into_any_element();
     }
     let bookmarked = p.bookmarked;
@@ -224,58 +243,175 @@ pub fn toolbar(p: ToolbarProps, on_event: impl Fn(ToolbarEvent, &mut Window, &mu
                         bar_button(("quick", i))
                             .node("button", move || format!("msg-toolbar-quick-{i}"))
                             .child(phoenix_media::emoji::emoji_element(&emoji, 20.))
-                            .on_click(move |_, w, cx| on(ToolbarEvent::React(emoji.clone(), eid), w, cx)),
+                            .on_click(move |_, w, cx| {
+                                on(ToolbarEvent::React(emoji.clone(), eid), w, cx)
+                            }),
                     );
                 }
-                div().w(z(1.)).h(z(24.)).my(z(2.)).mx(z(4.)).rounded_full().bg(tk(idx::BORDER_SUBTLE)).into_any_element()
+                div()
+                    .w(z(1.))
+                    .h(z(24.))
+                    .my(z(2.))
+                    .mx(z(4.))
+                    .rounded_full()
+                    .bg(tk(idx::BORDER_SUBTLE))
+                    .into_any_element()
             }
             B::CopyId => tool_button("tb-copy-id", id.0, ChatIcon::IdBadge.path(), 20.)
                 .tip(phoenix_i18n::t!("msg.copy_id"))
-                .on_click(move |_, _, cx| cx.write_to_clipboard(gpui::ClipboardItem::new_string(id.0.to_string())))
+                .on_click(move |_, _, cx| {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(id.0.to_string()))
+                })
                 .into_any_element(),
-            B::CopyLink => tool_button("tb-copy-link", id.0, ChatIcon::Link.path(), 20.).tip(phoenix_i18n::t!("tb.copy_link")).on_click(fire(|| ToolbarEvent::CopyLink)).into_any_element(),
-            B::Configure => tool_button("tb-configure", id.0, phoenix_theme::icons::path("help"), 20.).tip(phoenix_i18n::t!("tb.configure")).on_click(fire(|| ToolbarEvent::Configure)).into_any_element(),
-            B::MarkUnread => tool_button("tb-unread", id.0, ChatIcon::Unread.path(), 20.).tip(phoenix_i18n::t!("tb.mark_unread")).on_click(fire(|| ToolbarEvent::MarkUnread)).into_any_element(),
+            B::CopyLink => tool_button("tb-copy-link", id.0, ChatIcon::Link.path(), 20.)
+                .tip(phoenix_i18n::t!("tb.copy_link"))
+                .on_click(fire(|| ToolbarEvent::CopyLink))
+                .into_any_element(),
+            B::Configure => tool_button(
+                "tb-configure",
+                id.0,
+                phoenix_theme::icons::path("help"),
+                20.,
+            )
+            .tip(phoenix_i18n::t!("tb.configure"))
+            .on_click(fire(|| ToolbarEvent::Configure))
+            .into_any_element(),
+            B::MarkUnread => tool_button("tb-unread", id.0, ChatIcon::Unread.path(), 20.)
+                .tip(phoenix_i18n::t!("tb.mark_unread"))
+                .on_click(fire(|| ToolbarEvent::MarkUnread))
+                .into_any_element(),
             B::Bookmark => {
                 let on = on.clone();
-                tool_button("tb-bookmark", id.0, phoenix_theme::icons::path(if bookmarked { "inbox/bookmark" } else { "menu/bookmark" }), 20.)
-                    .tip(if bookmarked { phoenix_i18n::t!("tb.remove_bookmark") } else { phoenix_i18n::t!("msg.bookmark") })
-                    .on_click(move |_, w, cx| on(ToolbarEvent::Bookmark(bookmarked), w, cx))
-                    .into_any_element()
+                tool_button(
+                    "tb-bookmark",
+                    id.0,
+                    phoenix_theme::icons::path(if bookmarked {
+                        "inbox/bookmark"
+                    } else {
+                        "menu/bookmark"
+                    }),
+                    20.,
+                )
+                .tip(if bookmarked {
+                    phoenix_i18n::t!("tb.remove_bookmark")
+                } else {
+                    phoenix_i18n::t!("msg.bookmark")
+                })
+                .on_click(move |_, w, cx| on(ToolbarEvent::Bookmark(bookmarked), w, cx))
+                .into_any_element()
             }
             B::Pin => {
                 let on = on.clone();
                 tool_button("tb-pin", id.0, Icon::Pin.path(), 20.)
-                    .tip(if p.pinned { phoenix_i18n::t!("msg.unpin") } else { phoenix_i18n::t!("msg.pin") })
-                    .on_click(move |ev, w, cx| on(ToolbarEvent::Pin { skip_confirm: ev.modifiers().shift }, w, cx))
+                    .tip(if p.pinned {
+                        phoenix_i18n::t!("msg.unpin")
+                    } else {
+                        phoenix_i18n::t!("msg.pin")
+                    })
+                    .on_click(move |ev, w, cx| {
+                        on(
+                            ToolbarEvent::Pin {
+                                skip_confirm: ev.modifiers().shift,
+                            },
+                            w,
+                            cx,
+                        )
+                    })
                     .into_any_element()
             }
-            B::Thread => tool_button("tb-thread", id.0, phoenix_theme::icons::path("chat/thread"), 20.).tip(phoenix_i18n::t!("msg.create_thread")).on_click(fire(|| ToolbarEvent::Thread)).into_any_element(),
-            B::ReplySelf | B::Reply => tool_button(if b == B::Reply { "tb-reply" } else { "tb-reply-self" }, id.0, Icon::Reply.path(), 20.)
-                .tip(phoenix_i18n::t!("msg.reply"))
-                .on_click(fire(|| ToolbarEvent::Reply))
+            B::Thread => tool_button(
+                "tb-thread",
+                id.0,
+                phoenix_theme::icons::path("chat/thread"),
+                20.,
+            )
+            .tip(phoenix_i18n::t!("msg.create_thread"))
+            .on_click(fire(|| ToolbarEvent::Thread))
+            .into_any_element(),
+            B::ReplySelf | B::Reply => tool_button(
+                if b == B::Reply {
+                    "tb-reply"
+                } else {
+                    "tb-reply-self"
+                },
+                id.0,
+                Icon::Reply.path(),
+                20.,
+            )
+            .tip(phoenix_i18n::t!("msg.reply"))
+            .on_click(fire(|| ToolbarEvent::Reply))
+            .into_any_element(),
+            B::AddReaction => tool_button("tb-react", id.0, ChatIcon::AddReaction.path(), 20.)
+                .tip(phoenix_i18n::t!("msg.add_reaction"))
+                .on_click(fire(|| ToolbarEvent::AddReaction))
                 .into_any_element(),
-            B::AddReaction => tool_button("tb-react", id.0, ChatIcon::AddReaction.path(), 20.).tip(phoenix_i18n::t!("msg.add_reaction")).on_click(fire(|| ToolbarEvent::AddReaction)).into_any_element(),
-            B::Edit => tool_button("tb-edit", id.0, ChatIcon::Edit.path(), 18.).tip(phoenix_i18n::t!("tb.edit")).on_click(fire(|| ToolbarEvent::Edit)).into_any_element(),
-            B::Forward => tool_button("tb-forward", id.0, phoenix_theme::icons::path("chat/forwarded"), 20.).tip(phoenix_i18n::t!("msg.forward")).on_click(fire(|| ToolbarEvent::Forward)).into_any_element(),
-            B::ViewThread => tool_button("tb-view-thread", id.0, phoenix_theme::icons::path("chat/thread"), 20.).tip(phoenix_i18n::t!("tb.view_thread")).on_click(fire(|| ToolbarEvent::ViewThread)).into_any_element(),
-            B::Publish if p.crossposted => tool_button("tb-publish", id.0, phoenix_theme::icons::path("megaphone"), 20.)
-                .tip(phoenix_i18n::t!("tb.published"))
-                .opacity(0.5)
-                .cursor_not_allowed()
+            B::Edit => tool_button("tb-edit", id.0, ChatIcon::Edit.path(), 18.)
+                .tip(phoenix_i18n::t!("tb.edit"))
+                .on_click(fire(|| ToolbarEvent::Edit))
                 .into_any_element(),
-            B::Publish => tool_button("tb-publish", id.0, phoenix_theme::icons::path("megaphone"), 20.).tip(phoenix_i18n::t!("tb.publish")).on_click(fire(|| ToolbarEvent::Publish)).into_any_element(),
+            B::Forward => tool_button(
+                "tb-forward",
+                id.0,
+                phoenix_theme::icons::path("chat/forwarded"),
+                20.,
+            )
+            .tip(phoenix_i18n::t!("msg.forward"))
+            .on_click(fire(|| ToolbarEvent::Forward))
+            .into_any_element(),
+            B::ViewThread => tool_button(
+                "tb-view-thread",
+                id.0,
+                phoenix_theme::icons::path("chat/thread"),
+                20.,
+            )
+            .tip(phoenix_i18n::t!("tb.view_thread"))
+            .on_click(fire(|| ToolbarEvent::ViewThread))
+            .into_any_element(),
+            B::Publish if p.crossposted => tool_button(
+                "tb-publish",
+                id.0,
+                phoenix_theme::icons::path("megaphone"),
+                20.,
+            )
+            .tip(phoenix_i18n::t!("tb.published"))
+            .opacity(0.5)
+            .cursor_not_allowed()
+            .into_any_element(),
+            B::Publish => tool_button(
+                "tb-publish",
+                id.0,
+                phoenix_theme::icons::path("megaphone"),
+                20.,
+            )
+            .tip(phoenix_i18n::t!("tb.publish"))
+            .on_click(fire(|| ToolbarEvent::Publish))
+            .into_any_element(),
             B::Delete => {
                 let on = on.clone();
                 bar_button("tb-delete")
-                    .child(icon(ChatIcon::Trash, 20., tk(idx::CONTROL_CRITICAL_SECONDARY_TEXT_DEFAULT)))
+                    .child(icon(
+                        ChatIcon::Trash,
+                        20.,
+                        tk(idx::CONTROL_CRITICAL_SECONDARY_TEXT_DEFAULT),
+                    ))
                     .tip(phoenix_i18n::t!("tb.delete"))
-                    .on_click(move |ev, w, cx| on(ToolbarEvent::Delete { skip_confirm: ev.modifiers().shift }, w, cx))
+                    .on_click(move |ev, w, cx| {
+                        on(
+                            ToolbarEvent::Delete {
+                                skip_confirm: ev.modifiers().shift,
+                            },
+                            w,
+                            cx,
+                        )
+                    })
                     .into_any_element()
             }
             B::More => {
                 let on = on.clone();
-                tool_button("tb-more", id.0, ChatIcon::More.path(), 20.).tip(phoenix_i18n::t!("tb.more")).on_click(move |ev, w, cx| on(ToolbarEvent::More(ev.position()), w, cx)).into_any_element()
+                tool_button("tb-more", id.0, ChatIcon::More.path(), 20.)
+                    .tip(phoenix_i18n::t!("tb.more"))
+                    .on_click(move |ev, w, cx| on(ToolbarEvent::More(ev.position()), w, cx))
+                    .into_any_element()
             }
         };
         bar = bar.child(el);
@@ -290,23 +426,113 @@ mod tests {
     #[test]
     fn toolbar_follows_the_client_hover_bar() {
         use ToolbarButton::*;
-        let other = ToolbarCaps { can_pin: true, can_start_thread: true, can_reply: true, can_forward: true, ..Default::default() };
-        assert_eq!(toolbar_layout(other), [Quick, AddReaction, Reply, Forward, More]);
-        let own = ToolbarCaps { own: true, can_edit: true, can_delete: true, ..other };
-        assert_eq!(toolbar_layout(own), [Quick, AddReaction, Edit, Forward, More]);
-        let own_poll = ToolbarCaps { can_edit: false, ..own };
-        assert_eq!(toolbar_layout(own_poll), [Quick, AddReaction, Forward, More]);
-        let shift = ToolbarCaps { expanded: true, dev: true, ..own };
-        assert_eq!(toolbar_layout(shift), [CopyId, CopyLink, MarkUnread, Bookmark, Pin, Thread, ReplySelf, AddReaction, Edit, Forward, Delete]);
-        let threaded = ToolbarCaps { can_start_thread: false, can_view_thread: true, can_publish: true, ..other };
-        assert_eq!(toolbar_layout(threaded), [Quick, AddReaction, Reply, Forward, ViewThread, Publish, More]);
-        assert_eq!(toolbar_layout(ToolbarCaps { expanded: true, ..other }).last(), Some(&More));
-        let join = ToolbarCaps { expanded: true, can_configure_join: true, ..other };
-        assert_eq!(&toolbar_layout(join)[..3], [CopyLink, Configure, MarkUnread]);
-        assert!(!toolbar_layout(ToolbarCaps { can_configure_join: true, ..other }).contains(&Configure));
-        let welcome = ToolbarCaps { can_reply: true, ..Default::default() };
+        let other = ToolbarCaps {
+            can_pin: true,
+            can_start_thread: true,
+            can_reply: true,
+            can_forward: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            toolbar_layout(other),
+            [Quick, AddReaction, Reply, Forward, More]
+        );
+        let own = ToolbarCaps {
+            own: true,
+            can_edit: true,
+            can_delete: true,
+            ..other
+        };
+        assert_eq!(
+            toolbar_layout(own),
+            [Quick, AddReaction, Edit, Forward, More]
+        );
+        let own_poll = ToolbarCaps {
+            can_edit: false,
+            ..own
+        };
+        assert_eq!(
+            toolbar_layout(own_poll),
+            [Quick, AddReaction, Forward, More]
+        );
+        let shift = ToolbarCaps {
+            expanded: true,
+            dev: true,
+            ..own
+        };
+        assert_eq!(
+            toolbar_layout(shift),
+            [
+                CopyId,
+                CopyLink,
+                MarkUnread,
+                Bookmark,
+                Pin,
+                Thread,
+                ReplySelf,
+                AddReaction,
+                Edit,
+                Forward,
+                Delete
+            ]
+        );
+        let threaded = ToolbarCaps {
+            can_start_thread: false,
+            can_view_thread: true,
+            can_publish: true,
+            ..other
+        };
+        assert_eq!(
+            toolbar_layout(threaded),
+            [
+                Quick,
+                AddReaction,
+                Reply,
+                Forward,
+                ViewThread,
+                Publish,
+                More
+            ]
+        );
+        assert_eq!(
+            toolbar_layout(ToolbarCaps {
+                expanded: true,
+                ..other
+            })
+            .last(),
+            Some(&More)
+        );
+        let join = ToolbarCaps {
+            expanded: true,
+            can_configure_join: true,
+            ..other
+        };
+        assert_eq!(
+            &toolbar_layout(join)[..3],
+            [CopyLink, Configure, MarkUnread]
+        );
+        assert!(
+            !toolbar_layout(ToolbarCaps {
+                can_configure_join: true,
+                ..other
+            })
+            .contains(&Configure)
+        );
+        let welcome = ToolbarCaps {
+            can_reply: true,
+            ..Default::default()
+        };
         assert_eq!(toolbar_layout(welcome), [Quick, AddReaction, Reply, More]);
-        assert_eq!(toolbar_layout(ToolbarCaps { no_reactions: true, ..other }), [Reply, Forward, More]);
-        assert_eq!(toolbar_layout(ToolbarCaps::default()), [Quick, AddReaction, More]);
+        assert_eq!(
+            toolbar_layout(ToolbarCaps {
+                no_reactions: true,
+                ..other
+            }),
+            [Reply, Forward, More]
+        );
+        assert_eq!(
+            toolbar_layout(ToolbarCaps::default()),
+            [Quick, AddReaction, More]
+        );
     }
 }

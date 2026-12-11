@@ -8,7 +8,11 @@ pub fn prepare<H: Host>(window: &mut Window, cx: &mut Context<H>) {
     tag_colors::sync_hex(window, cx);
     let areas = with(|s| std::mem::take(&mut s.want_area));
     for (g, k, init, rows) in areas {
-        let e = cx.new(|cx| TextareaState::new(window, cx).auto_grow(rows.max(1), 12).default_value(init));
+        let e = cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(rows.max(1), 12)
+                .default_value(init)
+        });
         let sub = cx.observe(&e, |_, _, cx| cx.notify());
         with(|s| {
             s.areas.insert((g, k), e);
@@ -16,7 +20,9 @@ pub fn prepare<H: Host>(window: &mut Window, cx: &mut Context<H>) {
         });
     }
     for (g, k, init) in with(|s| std::mem::take(&mut s.reseed)) {
-        let Some(e) = with(|s| s.inputs.get(&(g, k.clone())).cloned()) else { continue };
+        let Some(e) = with(|s| s.inputs.get(&(g, k.clone())).cloned()) else {
+            continue;
+        };
         e.update(cx, |s, cx| s.set_value(init.clone(), window, cx));
         with(|s| s.seeded.insert((g, k), init));
     }
@@ -28,32 +34,42 @@ pub fn prepare<H: Host>(window: &mut Window, cx: &mut Context<H>) {
         with(|s| s.seeded.insert((g, k.clone()), init.clone()));
         let e = cx.new(|cx| {
             let st = InputState::new(window, cx).masked(k == "delete-mfa-code");
-            if k == "tag" { st.placeholder(tag::PLACEHOLDER) } else { st }
+            if k == "tag" {
+                st.placeholder(tag::PLACEHOLDER)
+            } else {
+                st
+            }
         });
         if !init.is_empty() {
             e.update(cx, |s, cx| s.set_value(init, window, cx));
         }
         let enter_key = (g, k.clone());
-        let sub = cx.subscribe_in(&e, window, move |_, st, ev: &gpui_component::input::InputEvent, w, cx| match ev {
-            gpui_component::input::InputEvent::Change if enter_key.1 == "tag" => {
-                let v = st.read(cx).value().to_string();
-                let clamped = tag::clamp_tag(&v);
-                if clamped != v {
-                    st.update(cx, |s, cx| s.set_value(clamped, w, cx));
+        let sub = cx.subscribe_in(
+            &e,
+            window,
+            move |_, st, ev: &gpui_component::input::InputEvent, w, cx| match ev {
+                gpui_component::input::InputEvent::Change if enter_key.1 == "tag" => {
+                    let v = st.read(cx).value().to_string();
+                    let clamped = tag::clamp_tag(&v);
+                    if clamped != v {
+                        st.update(cx, |s, cx| s.set_value(clamped, w, cx));
+                    }
+                    cx.notify();
                 }
-                cx.notify();
-            }
-            gpui_component::input::InputEvent::Change => cx.notify(),
-            gpui_component::input::InputEvent::PressEnter { .. } if enter_key.1.starts_with("am-rx:") => {
-                let v = st.read(cx).value().trim().to_owned();
-                if !v.is_empty() {
-                    automod::add_regex(&v);
-                    st.update(cx, |s, cx| s.set_value("", w, cx));
+                gpui_component::input::InputEvent::Change => cx.notify(),
+                gpui_component::input::InputEvent::PressEnter { .. }
+                    if enter_key.1.starts_with("am-rx:") =>
+                {
+                    let v = st.read(cx).value().trim().to_owned();
+                    if !v.is_empty() {
+                        automod::add_regex(&v);
+                        st.update(cx, |s, cx| s.set_value("", w, cx));
+                    }
+                    cx.notify();
                 }
-                cx.notify();
-            }
-            _ => {}
-        });
+                _ => {}
+            },
+        );
         with(|s| {
             s.inputs.insert((g, k), e);
             s.subs.push(sub);
@@ -69,7 +85,12 @@ pub fn open_sub<H: Host>(guild: Id, s: &str) {
             open_modal(guild, "verification");
         }
         "wizard" => set_flag(guild, "onboarding-wizard", true),
-        w if w.starts_with("community-wizard") => community::request_wizard(w.split(':').nth(1).and_then(|n| n.parse().ok()).unwrap_or(0)),
+        w if w.starts_with("community-wizard") => community::request_wizard(
+            w.split(':')
+                .nth(1)
+                .and_then(|n| n.parse().ok())
+                .unwrap_or(0),
+        ),
         w if w.starts_with("upload-sticker") || w.starts_with("upload-sound") => {
             let (kind, path) = w.split_once('=').unwrap_or((w, ""));
             if kind == "upload-sound" {
@@ -77,7 +98,9 @@ pub fn open_sub<H: Host>(guild: Id, s: &str) {
             } else {
                 expr_upload::open_sticker(guild, kind == "upload-sticker-partnered");
             }
-            let (path, play) = path.split_once("#play=").map_or((path, None), |(p, ms)| (p, ms.parse::<f64>().ok()));
+            let (path, play) = path
+                .split_once("#play=")
+                .map_or((path, None), |(p, ms)| (p, ms.parse::<f64>().ok()));
             if !path.is_empty() {
                 expr_upload::load_path(std::path::Path::new(path));
             }
@@ -88,7 +111,14 @@ pub fn open_sub<H: Host>(guild: Id, s: &str) {
         w if w.starts_with("wizard:") => {
             set_flag(guild, "onboarding-wizard", true);
             let mut parts = w.split(':').skip(1);
-            onboarding::set_step(guild, parts.next().and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).saturating_sub(1));
+            onboarding::set_step(
+                guild,
+                parts
+                    .next()
+                    .and_then(|n| n.parse::<usize>().ok())
+                    .unwrap_or(1)
+                    .saturating_sub(1),
+            );
             match parts.next() {
                 Some("tip") => {}
                 Some(spec) => {

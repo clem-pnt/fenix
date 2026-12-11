@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
-use std::sync::{Mutex, MutexGuard};
 use phoenix_api::{Cache, gateway::GatewayEvent, models as api};
 use serde_json::Value;
+use std::sync::{Mutex, MutexGuard};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct PinMark {
@@ -13,11 +13,14 @@ struct PinMark {
 static STATE: Mutex<Option<HashMap<u64, PinMark>>> = Mutex::new(None);
 
 fn state() -> MutexGuard<'static, Option<HashMap<u64, PinMark>>> {
-    STATE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    STATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn ts(v: Option<&str>) -> i64 {
-    v.and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()).map_or(0, |t| t.timestamp_millis())
+    v.and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+        .map_or(0, |t| t.timestamp_millis())
 }
 
 fn snowflake(v: Option<&Value>) -> Option<u64> {
@@ -28,18 +31,30 @@ fn snowflake(v: Option<&Value>) -> Option<u64> {
     }
 }
 
-fn build(channels: impl IntoIterator<Item = (u64, i64)>, read_state: Option<&Value>) -> HashMap<u64, PinMark> {
-    let mut map: HashMap<u64, PinMark> = channels.into_iter().map(|(c, last)| (c, PinMark { last, ack: 0 })).collect();
+fn build(
+    channels: impl IntoIterator<Item = (u64, i64)>,
+    read_state: Option<&Value>,
+) -> HashMap<u64, PinMark> {
+    let mut map: HashMap<u64, PinMark> = channels
+        .into_iter()
+        .map(|(c, last)| (c, PinMark { last, ack: 0 }))
+        .collect();
     let entries = match read_state {
         Some(Value::Array(a)) => Some(a),
         Some(v) => v.get("entries").and_then(Value::as_array),
         None => None,
     };
     for e in entries.into_iter().flatten() {
-        if e.get("read_state_type").and_then(Value::as_u64).unwrap_or(0) != 0 {
+        if e.get("read_state_type")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+            != 0
+        {
             continue;
         }
-        let Some(c) = snowflake(e.get("id")) else { continue };
+        let Some(c) = snowflake(e.get("id")) else {
+            continue;
+        };
         map.entry(c).or_default().ack = ts(e.get("last_pin_timestamp").and_then(Value::as_str));
     }
     map
@@ -50,7 +65,11 @@ fn channel_pin(c: &api::Channel) -> (u64, i64) {
 }
 
 pub fn init(cache: &Cache) {
-    let mut chans: Vec<(u64, i64)> = cache.private_channels().iter().map(|c| channel_pin(c)).collect();
+    let mut chans: Vec<(u64, i64)> = cache
+        .private_channels()
+        .iter()
+        .map(|c| channel_pin(c))
+        .collect();
     for g in cache.guilds() {
         chans.extend(cache.guild_channels(g.id).iter().map(|c| channel_pin(c)));
     }
@@ -81,7 +100,10 @@ pub fn on_gateway(ev: &GatewayEvent) {
         }
         GatewayEvent::Unknown { name, data } if name == "CHANNEL_PINS_UPDATE" => {
             if let Some(c) = snowflake(data.get("channel_id")) {
-                set_last(c, ts(data.get("last_pin_timestamp").and_then(Value::as_str)));
+                set_last(
+                    c,
+                    ts(data.get("last_pin_timestamp").and_then(Value::as_str)),
+                );
             }
         }
         GatewayEvent::Unknown { name, data } if name == "CHANNEL_PINS_ACK" => {
@@ -96,12 +118,17 @@ pub fn on_gateway(ev: &GatewayEvent) {
 }
 
 pub fn has_unread(channel: u64) -> bool {
-    state().as_ref().and_then(|m| m.get(&channel)).is_some_and(|p| p.last > p.ack)
+    state()
+        .as_ref()
+        .and_then(|m| m.get(&channel))
+        .is_some_and(|p| p.last > p.ack)
 }
 
 pub fn mark_seen(channel: u64) -> bool {
     let mut g = state();
-    let Some(p) = g.as_mut().and_then(|m| m.get_mut(&channel)) else { return false };
+    let Some(p) = g.as_mut().and_then(|m| m.get_mut(&channel)) else {
+        return false;
+    };
     if p.last <= p.ack {
         return false;
     }

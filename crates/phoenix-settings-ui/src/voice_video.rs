@@ -8,7 +8,11 @@ pub fn top_rows(q: &str) -> [bool; 3] {
     if q.is_empty() || hit("sp.vo.t1") || hit("settings.page.voice_video") {
         return [true; 3];
     }
-    [hit("voice.input_device") || hit("voice.output_device"), hit("voice.input_volume") || hit("voice.output_volume"), hit("voice.mic_test")]
+    [
+        hit("voice.input_device") || hit("voice.output_device"),
+        hit("voice.input_volume") || hit("voice.output_volume"),
+        hit("voice.mic_test"),
+    ]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -53,7 +57,9 @@ pub fn cameras() -> Vec<String> {
 
 #[cfg(target_os = "linux")]
 pub fn cameras() -> Vec<String> {
-    phoenix_voice::media::camera::v4l2_cameras(std::path::Path::new(phoenix_voice::media::camera::V4L2_SYSFS))
+    phoenix_voice::media::camera::v4l2_cameras(std::path::Path::new(
+        phoenix_voice::media::camera::V4L2_SYSFS,
+    ))
 }
 
 #[cfg(target_os = "macos")]
@@ -71,10 +77,34 @@ pub const PRESETS: &[(&str, Option<&str>, bool)] = &[
     ("sp.vo.bg2", None, true),
     ("sp.vo.bg3", None, true),
     ("sp.vo.bg4", None, true),
-    ("sp.vo.bg5", Some("https://cdn.discordapp.com/assets/content/e321ddf99270fad41d4c5b21de89a82984d8469c892a3f9a924f5996764d33b4.png"), false),
-    ("sp.vo.bg6", Some("https://cdn.discordapp.com/assets/content/435961b527cedf836cfdfb34cf7c4c7353b248f93be15c30a9a3b778b7d20c76.png"), false),
-    ("sp.vo.bg7", Some("https://cdn.discordapp.com/assets/content/cc4247f477caba753bfda3b66dd480a417c59ccd741b3809fedbfc3c8bdd49fd.png"), false),
-    ("sp.vo.bg8", Some("https://cdn.discordapp.com/assets/content/857242c637737acc689e8e06fdde1ce120fc595fd65833f4f86944eaea46527e.png"), false),
+    (
+        "sp.vo.bg5",
+        Some(
+            "https://cdn.discordapp.com/assets/content/e321ddf99270fad41d4c5b21de89a82984d8469c892a3f9a924f5996764d33b4.png",
+        ),
+        false,
+    ),
+    (
+        "sp.vo.bg6",
+        Some(
+            "https://cdn.discordapp.com/assets/content/435961b527cedf836cfdfb34cf7c4c7353b248f93be15c30a9a3b778b7d20c76.png",
+        ),
+        false,
+    ),
+    (
+        "sp.vo.bg7",
+        Some(
+            "https://cdn.discordapp.com/assets/content/cc4247f477caba753bfda3b66dd480a417c59ccd741b3809fedbfc3c8bdd49fd.png",
+        ),
+        false,
+    ),
+    (
+        "sp.vo.bg8",
+        Some(
+            "https://cdn.discordapp.com/assets/content/857242c637737acc689e8e06fdde1ce120fc595fd65833f4f86944eaea46527e.png",
+        ),
+        false,
+    ),
 ];
 pub const BLUR_IMG: &str = "https://cdn.discordapp.com/assets/content/9b1bb92a5685e3f1d67378826197687bb24f8cf1319a4ab2375fbc8a3fb7d0fe.png";
 
@@ -133,7 +163,13 @@ mod tests {
         NoiseMode::Off.apply(&mut p);
         assert!(!p.noise_suppression && !p.noise_cancellation);
         assert_eq!(NoiseMode::effective(&p), NoiseMode::Off);
-        assert_eq!(phoenix_i18n::t_in("fr", "voice.noise_krisp", &[]).as_ref(), "Krisp");
-        assert_eq!(phoenix_i18n::t_in("en-US", "voice.noise_none", &[]).as_ref(), "None");
+        assert_eq!(
+            phoenix_i18n::t_in("fr", "voice.noise_krisp", &[]).as_ref(),
+            "Krisp"
+        );
+        assert_eq!(
+            phoenix_i18n::t_in("en-US", "voice.noise_none", &[]).as_ref(),
+            "None"
+        );
     }
 }

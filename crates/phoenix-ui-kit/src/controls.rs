@@ -2,14 +2,13 @@ use phoenix_theme::z;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement, MouseButton, ParentElement, SharedString,
-    Styled, Window, div, prelude::*, relative,
+    AnyElement, App, Div, ElementId, FontWeight, InteractiveElement, MouseButton, ParentElement,
+    SharedString, Styled, Window, div, prelude::*, relative,
 };
 
 use phoenix_theme::{c, generated::idx, tok};
 
 use crate::tag::Tag as _;
-
 
 pub type OnSet = Rc<dyn Fn(usize, &mut Window, &mut App)>;
 
@@ -25,9 +24,19 @@ pub fn marker_slider(
     let span = (n - 1) as f32;
     let nums: Vec<f32> = labels
         .iter()
-        .filter_map(|l| l.chars().filter(|c| c.is_ascii_digit() || *c == '.').collect::<String>().parse().ok())
+        .filter_map(|l| {
+            l.chars()
+                .filter(|c| c.is_ascii_digit() || *c == '.')
+                .collect::<String>()
+                .parse()
+                .ok()
+        })
         .collect();
-    let pos_v: Vec<f32> = match (nums.len() == labels.len() && n == labels.len(), nums.first(), nums.last()) {
+    let pos_v: Vec<f32> = match (
+        nums.len() == labels.len() && n == labels.len(),
+        nums.first(),
+        nums.last(),
+    ) {
         (true, Some(&a), Some(&b)) if b > a => nums.iter().map(|v| (v - a) / (b - a)).collect(),
         _ => (0..n).map(|i| i as f32 / span).collect(),
     };
@@ -52,29 +61,55 @@ pub fn marker_slider(
                         .text_size(z(12.))
                         .line_height(z(16.))
                         .font_weight(FontWeight::MEDIUM)
-                        .text_color(c(tok(if is_def { idx::TEXT_DEFAULT } else { idx::TEXT_SUBTLE })))
+                        .text_color(c(tok(if is_def {
+                            idx::TEXT_DEFAULT
+                        } else {
+                            idx::TEXT_SUBTLE
+                        })))
                         .child(l.clone());
                     if i == 0 {
-                        div().w(z(0.)).flex().justify_start().child(label.ml(z(-1.)))
+                        div()
+                            .w(z(0.))
+                            .flex()
+                            .justify_start()
+                            .child(label.ml(z(-1.)))
                     } else if i + 1 == labels.len() {
                         div().w(z(0.)).flex().justify_end().child(label)
                     } else {
                         div().child(label)
                     }
                 })
-                .child(div().mt(z(8.)).w(z(2.)).h(z(24.)).rounded(z(12.)).bg(c(tok(idx::SLIDER_TRACK_BACKGROUND)))),
+                .child(
+                    div()
+                        .mt(z(8.))
+                        .w(z(2.))
+                        .h(z(24.))
+                        .rounded(z(12.))
+                        .bg(c(tok(idx::SLIDER_TRACK_BACKGROUND))),
+                ),
         );
     }
 
     let mut hits = div().absolute().top_0().left_0().size_full().flex();
     for i in 0..n {
-        let lo = if i == 0 { 0. } else { (pos(i - 1) + pos(i)) / 2. };
-        let hi = if i == n - 1 { 1. } else { (pos(i) + pos(i + 1)) / 2. };
+        let lo = if i == 0 {
+            0.
+        } else {
+            (pos(i - 1) + pos(i)) / 2.
+        };
+        let hi = if i == n - 1 {
+            1.
+        } else {
+            (pos(i) + pos(i + 1)) / 2.
+        };
         let w = hi - lo;
         let (s1, s2) = (on_set.clone(), on_set.clone());
         hits = hits.child(
             div()
-                .id(ElementId::NamedInteger(format!("{id}-hit").into(), i as u64))
+                .id(ElementId::NamedInteger(
+                    format!("{id}-hit").into(),
+                    i as u64,
+                ))
                 .h_full()
                 .w(relative(w))
                 .cursor_pointer()
@@ -103,31 +138,48 @@ pub fn marker_slider(
                 .h(z(4.))
                 .rounded(z(2.))
                 .bg(c(tok(idx::SLIDER_TRACK_BACKGROUND)))
-                .child(div().h_full().w(relative(frac)).rounded(z(2.)).bg(c(tok(idx::SLIDER_INDICATOR_BACKGROUND)))),
+                .child(
+                    div()
+                        .h_full()
+                        .w(relative(frac))
+                        .rounded(z(2.))
+                        .bg(c(tok(idx::SLIDER_INDICATOR_BACKGROUND))),
+                ),
         )
         .child(hits)
         .child(
-            div().absolute().top(z(26.)).left(relative(frac)).w(z(0.)).flex().justify_center().child(
-                div()
-                    .id(ElementId::Name(format!("{id}-grab").into()))
-                    .when(crate::a11y::on(), |d| {
-                        d.role(gpui::Role::Slider)
-                            .aria_value(labels.get(current).cloned().unwrap_or_default())
-                            .aria_numeric_value(current as f64)
-                            .aria_min_numeric_value(0.)
-                            .aria_max_numeric_value((n - 1) as f64)
-                            .aria_numeric_value_step(1.)
-                    })
-                    .flex_none()
-                    .size(z(16.))
-                    .rounded_full()
-                    .bg(gpui::white())
-                    .border_1()
-                    .border_color(c(tok(if phoenix_theme::high_contrast() { idx::BORDER_STRONG } else { idx::BORDER_NORMAL })))
-                    .shadow_sm()
-                    .cursor_pointer()
-                    .hover(|d| d.size(z(20.)).m(z(-2.))),
-            ),
+            div()
+                .absolute()
+                .top(z(26.))
+                .left(relative(frac))
+                .w(z(0.))
+                .flex()
+                .justify_center()
+                .child(
+                    div()
+                        .id(ElementId::Name(format!("{id}-grab").into()))
+                        .when(crate::a11y::on(), |d| {
+                            d.role(gpui::Role::Slider)
+                                .aria_value(labels.get(current).cloned().unwrap_or_default())
+                                .aria_numeric_value(current as f64)
+                                .aria_min_numeric_value(0.)
+                                .aria_max_numeric_value((n - 1) as f64)
+                                .aria_numeric_value_step(1.)
+                        })
+                        .flex_none()
+                        .size(z(16.))
+                        .rounded_full()
+                        .bg(gpui::white())
+                        .border_1()
+                        .border_color(c(tok(if phoenix_theme::high_contrast() {
+                            idx::BORDER_STRONG
+                        } else {
+                            idx::BORDER_NORMAL
+                        })))
+                        .shadow_sm()
+                        .cursor_pointer()
+                        .hover(|d| d.size(z(20.)).m(z(-2.))),
+                ),
         )
 }
 
@@ -192,7 +244,12 @@ pub fn switch_thumb_left(p: f32, reduced: bool) -> f32 {
     if reduced {
         switch_stop(&SWITCH_STOPS, &[1., 1., 24., 24.], p, lerp)
     } else {
-        switch_stop(&[0., 0.1, 0.4, 0.6, 0.9, 1.], &[1., 1., 1., 24., 24., 24.], p, lerp)
+        switch_stop(
+            &[0., 0.1, 0.4, 0.6, 0.9, 1.],
+            &[1., 1., 1., 24., 24., 24.],
+            p,
+            lerp,
+        )
     }
 }
 
@@ -237,7 +294,10 @@ fn switch_body(on: bool, p: f32, reduced: bool) -> gpui::Stateful<Div> {
     let [x, y, w, h, r] = switch_thumb_rect(on, p, reduced);
     let [px, py, pw, ph, pr] = switch_thumb_rect(on, if on { 0.9 } else { 0.1 }, reduced);
     let (hbg, hborder) = if selected {
-        (idx::SWITCH_BACKGROUND_SELECTED_HOVER, idx::SWITCH_BORDER_SELECTED_HOVER)
+        (
+            idx::SWITCH_BACKGROUND_SELECTED_HOVER,
+            idx::SWITCH_BORDER_SELECTED_HOVER,
+        )
     } else {
         (idx::SWITCH_BACKGROUND_HOVER, idx::SWITCH_BORDER_HOVER)
     };
@@ -252,12 +312,20 @@ fn switch_body(on: bool, p: f32, reduced: bool) -> gpui::Stateful<Div> {
         .border_color(border)
         .bg(bg)
         .when(at_rest, |d| {
-            d.group_hover(SWITCH_GROUP, move |d| d.bg(c(tok(hbg))).border_color(c(tok(hborder))))
-                .when(selected, |d| {
-                    d.group_active(SWITCH_GROUP, |d| d.bg(c(tok(idx::SWITCH_BACKGROUND_ACTIVE))))
-                        .group_active(SWITCH_ROW, |d| d.bg(c(tok(idx::SWITCH_BACKGROUND_ACTIVE))))
+            d.group_hover(SWITCH_GROUP, move |d| {
+                d.bg(c(tok(hbg))).border_color(c(tok(hborder)))
+            })
+            .when(selected, |d| {
+                d.group_active(SWITCH_GROUP, |d| {
+                    d.bg(c(tok(idx::SWITCH_BACKGROUND_ACTIVE)))
                 })
-                .when(!selected, |d| d.group_active(SWITCH_GROUP, |d| d.bg(c(tok(idx::SWITCH_BACKGROUND_DEFAULT)))))
+                .group_active(SWITCH_ROW, |d| d.bg(c(tok(idx::SWITCH_BACKGROUND_ACTIVE))))
+            })
+            .when(!selected, |d| {
+                d.group_active(SWITCH_GROUP, |d| {
+                    d.bg(c(tok(idx::SWITCH_BACKGROUND_DEFAULT)))
+                })
+            })
         })
         .child(
             div()
@@ -276,26 +344,72 @@ fn switch_body(on: bool, p: f32, reduced: bool) -> gpui::Stateful<Div> {
                         .rounded(z(r))
                         .bg(thumb)
                         .when(at_rest && !reduced, |d| {
-                            d.group_active(SWITCH_GROUP, move |d| d.left(z(px)).top(z(py)).w(z(pw)).h(z(ph)).rounded(z(pr)))
-                                .group_active(SWITCH_ROW, move |d| d.left(z(px)).top(z(py)).w(z(pw)).h(z(ph)).rounded(z(pr)))
+                            d.group_active(SWITCH_GROUP, move |d| {
+                                d.left(z(px)).top(z(py)).w(z(pw)).h(z(ph)).rounded(z(pr))
+                            })
+                            .group_active(SWITCH_ROW, move |d| {
+                                d.left(z(px)).top(z(py)).w(z(pw)).h(z(ph)).rounded(z(pr))
+                            })
                         }),
                 )
-                .when(phoenix_base::prefs::switch_icons(), |d| d.child(switch_icon(p))),
+                .when(phoenix_base::prefs::switch_icons(), |d| {
+                    d.child(switch_icon(p))
+                }),
         )
 }
 
 const SWITCH_ICON_PATHS: [[[[f32; 2]; 4]; 4]; 2] = [
     [
-        [[4.10585, 5.3837], [5.37864, 4.11091], [11.884, 10.61632], [10.6112, 11.88912]],
-        [[5.25333, 8.80104], [5.25333, 7.17346], [10.85336, 7.17346], [10.85336, 8.80104]],
-        [[5.25333, 8.80104], [5.25333, 7.17346], [10.85336, 7.17346], [10.85336, 8.80104]],
-        [[6.31649, 11.88304], [5.0437, 10.61032], [11.44792, 4.20604], [12.72072, 5.47883]],
+        [
+            [4.10585, 5.3837],
+            [5.37864, 4.11091],
+            [11.884, 10.61632],
+            [10.6112, 11.88912],
+        ],
+        [
+            [5.25333, 8.80104],
+            [5.25333, 7.17346],
+            [10.85336, 7.17346],
+            [10.85336, 8.80104],
+        ],
+        [
+            [5.25333, 8.80104],
+            [5.25333, 7.17346],
+            [10.85336, 7.17346],
+            [10.85336, 8.80104],
+        ],
+        [
+            [6.31649, 11.88304],
+            [5.0437, 10.61032],
+            [11.44792, 4.20604],
+            [12.72072, 5.47883],
+        ],
     ],
     [
-        [[10.61632, 4.11091], [11.88912, 5.3837], [5.3837, 11.88912], [4.11091, 10.61632]],
-        [[10.84656, 7.17346], [10.84656, 8.80104], [5.24954, 8.80104], [5.24954, 7.17346]],
-        [[10.84656, 7.17346], [10.84656, 8.80104], [5.24954, 8.80104], [5.24954, 7.17346]],
-        [[3.26914, 8.87224], [4.54194, 7.59943], [7.5588, 10.61632], [6.28601, 11.88912]],
+        [
+            [10.61632, 4.11091],
+            [11.88912, 5.3837],
+            [5.3837, 11.88912],
+            [4.11091, 10.61632],
+        ],
+        [
+            [10.84656, 7.17346],
+            [10.84656, 8.80104],
+            [5.24954, 8.80104],
+            [5.24954, 7.17346],
+        ],
+        [
+            [10.84656, 7.17346],
+            [10.84656, 8.80104],
+            [5.24954, 8.80104],
+            [5.24954, 7.17346],
+        ],
+        [
+            [3.26914, 8.87224],
+            [4.54194, 7.59943],
+            [7.5588, 10.61632],
+            [6.28601, 11.88912],
+        ],
     ],
 ];
 
@@ -308,17 +422,35 @@ pub fn switch_icon_points(p: f32) -> [[[f32; 2]; 4]; 2] {
         }
         o
     };
-    [switch_stop(&SWITCH_STOPS, &SWITCH_ICON_PATHS[0], p, lerp), switch_stop(&SWITCH_STOPS, &SWITCH_ICON_PATHS[1], p, lerp)]
+    [
+        switch_stop(&SWITCH_STOPS, &SWITCH_ICON_PATHS[0], p, lerp),
+        switch_stop(&SWITCH_STOPS, &SWITCH_ICON_PATHS[1], p, lerp),
+    ]
 }
 
 fn switch_icon(p: f32) -> gpui::Canvas<()> {
-    let color = switch_stop(&SWITCH_STOPS, &[c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)), c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)), c(tok(idx::SWITCH_THUMB_ICON_ACTIVE)), c(tok(idx::SWITCH_THUMB_ICON_ACTIVE))], p, crate::hover::mix);
+    let color = switch_stop(
+        &SWITCH_STOPS,
+        &[
+            c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)),
+            c(tok(idx::SWITCH_THUMB_ICON_DEFAULT)),
+            c(tok(idx::SWITCH_THUMB_ICON_ACTIVE)),
+            c(tok(idx::SWITCH_THUMB_ICON_ACTIVE)),
+        ],
+        p,
+        crate::hover::mix,
+    );
     let shapes = switch_icon_points(p);
     gpui::canvas(
         |_, _, _| (),
         move |b, _, window, _| {
             let k = f32::from(b.size.width) / 24.;
-            let at = |q: [f32; 2]| gpui::point(b.origin.x + gpui::px((q[0] + 4.) * k), b.origin.y + gpui::px((q[1] + 4.) * k));
+            let at = |q: [f32; 2]| {
+                gpui::point(
+                    b.origin.x + gpui::px((q[0] + 4.) * k),
+                    b.origin.y + gpui::px((q[1] + 4.) * k),
+                )
+            };
             for shape in shapes {
                 let mut pb = gpui::PathBuilder::fill();
                 pb.move_to(at(shape[0]));
@@ -367,19 +499,33 @@ pub fn switch(id: impl Into<ElementId>, on: bool) -> gpui::Stateful<Div> {
                 .top_0()
                 .left_0()
                 .size_full()
-                .with_animation(("phx-switch-anim", g as usize), gpui::Animation::new(std::time::Duration::from_millis(ms)), move |d, t| {
-                    d.child(switch_body(on, from + (to - from) * t, reduced))
-                })
+                .with_animation(
+                    ("phx-switch-anim", g as usize),
+                    gpui::Animation::new(std::time::Duration::from_millis(ms)),
+                    move |d, t| d.child(switch_body(on, from + (to - from) * t, reduced)),
+                )
                 .into_any_element()
         }
         _ => switch_body(on, if on { 1. } else { 0. }, reduced).into_any_element(),
     };
-    div().id(id).group(SWITCH_GROUP).relative().flex_none().w(z(48.)).h(z(24.)).cursor_pointer().child(body).node_opt(if on { "switch-on" } else { "switch" }, nid)
+    div()
+        .id(id)
+        .group(SWITCH_GROUP)
+        .relative()
+        .flex_none()
+        .w(z(48.))
+        .h(z(24.))
+        .cursor_pointer()
+        .child(body)
+        .node_opt(if on { "switch-on" } else { "switch" }, nid)
 }
 
 pub fn radio_indicator(selected: bool) -> Div {
     let (bg, border) = if selected {
-        (idx::RADIO_BACKGROUND_SELECTED_DEFAULT, idx::RADIO_BORDER_SELECTED_DEFAULT)
+        (
+            idx::RADIO_BACKGROUND_SELECTED_DEFAULT,
+            idx::RADIO_BORDER_SELECTED_DEFAULT,
+        )
     } else {
         (idx::RADIO_BACKGROUND_DEFAULT, idx::RADIO_BORDER_DEFAULT)
     };
@@ -393,17 +539,38 @@ pub fn radio_indicator(selected: bool) -> Div {
         .flex()
         .items_center()
         .justify_center()
-        .when(selected, |d| d.child(div().size(z(8.)).rounded_full().bg(c(tok(idx::RADIO_THUMB_BACKGROUND_ACTIVE)))))
+        .when(selected, |d| {
+            d.child(
+                div()
+                    .size(z(8.))
+                    .rounded_full()
+                    .bg(c(tok(idx::RADIO_THUMB_BACKGROUND_ACTIVE))),
+            )
+        })
 }
 
-pub fn checkbox_option(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool) -> gpui::Stateful<Div> {
+pub fn checkbox_option(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    selected: bool,
+) -> gpui::Stateful<Div> {
     let label: SharedString = label.into();
     let id: ElementId = id.into();
     let nid = crate::tag::id_for(|| format!("checkbox-{id}"));
-    crate::a11y::check(checkbox_option_el(id, label.clone().into_any_element(), selected), gpui::Role::CheckBox, label, selected).node_opt(if selected { "checkbox-on" } else { "checkbox" }, nid)
+    crate::a11y::check(
+        checkbox_option_el(id, label.clone().into_any_element(), selected),
+        gpui::Role::CheckBox,
+        label,
+        selected,
+    )
+    .node_opt(if selected { "checkbox-on" } else { "checkbox" }, nid)
 }
 
-pub fn checkbox_option_el(id: impl Into<ElementId>, label: gpui::AnyElement, selected: bool) -> gpui::Stateful<Div> {
+pub fn checkbox_option_el(
+    id: impl Into<ElementId>,
+    label: gpui::AnyElement,
+    selected: bool,
+) -> gpui::Stateful<Div> {
     let (bg, border, hbg, hborder) = if selected {
         (
             idx::CHECKBOX_BACKGROUND_SELECTED_DEFAULT,
@@ -412,7 +579,12 @@ pub fn checkbox_option_el(id: impl Into<ElementId>, label: gpui::AnyElement, sel
             idx::CHECKBOX_BORDER_SELECTED_HOVER,
         )
     } else {
-        (idx::CHECKBOX_BACKGROUND_DEFAULT, idx::CHECKBOX_BORDER_DEFAULT, idx::CHECKBOX_BACKGROUND_HOVER, idx::CHECKBOX_BORDER_HOVER)
+        (
+            idx::CHECKBOX_BACKGROUND_DEFAULT,
+            idx::CHECKBOX_BORDER_DEFAULT,
+            idx::CHECKBOX_BACKGROUND_HOVER,
+            idx::CHECKBOX_BORDER_HOVER,
+        )
     };
     div()
         .id(id.into())
@@ -430,12 +602,19 @@ pub fn checkbox_option_el(id: impl Into<ElementId>, label: gpui::AnyElement, sel
                 .border_1()
                 .border_color(c(tok(border)))
                 .bg(c(tok(bg)))
-                .group_hover("checkbox-option", |s| s.bg(c(tok(hbg))).border_color(c(tok(hborder))))
+                .group_hover("checkbox-option", |s| {
+                    s.bg(c(tok(hbg))).border_color(c(tok(hborder)))
+                })
                 .flex()
                 .items_center()
                 .justify_center()
                 .when(selected, |d| {
-                    d.child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(16.)).text_color(c(tok(idx::CHECKBOX_ICON_ACTIVE))))
+                    d.child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("check"))
+                            .size(z(16.))
+                            .text_color(c(tok(idx::CHECKBOX_ICON_ACTIVE))),
+                    )
                 }),
         )
         .child(
@@ -449,25 +628,34 @@ pub fn checkbox_option_el(id: impl Into<ElementId>, label: gpui::AnyElement, sel
         )
 }
 
-pub fn radio_option(id: impl Into<ElementId>, label: impl Into<SharedString>, selected: bool) -> gpui::Stateful<Div> {
+pub fn radio_option(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    selected: bool,
+) -> gpui::Stateful<Div> {
     let label: SharedString = label.into();
     let id: ElementId = id.into();
     let nid = crate::tag::id_for(|| format!("radio-{id}"));
-    crate::a11y::check(div().id(id), gpui::Role::RadioButton, label.clone(), selected)
-        .node_opt(if selected { "radio-on" } else { "radio" }, nid)
-        .flex()
-        .items_center()
-        .gap(z(12.))
-        .rounded(z(8.))
-        .cursor_pointer()
-        .child(radio_indicator(selected))
-        .child(
-            div()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .text_color(c(tok(idx::TEXT_DEFAULT)))
-                .child(label),
-        )
+    crate::a11y::check(
+        div().id(id),
+        gpui::Role::RadioButton,
+        label.clone(),
+        selected,
+    )
+    .node_opt(if selected { "radio-on" } else { "radio" }, nid)
+    .flex()
+    .items_center()
+    .gap(z(12.))
+    .rounded(z(8.))
+    .cursor_pointer()
+    .child(radio_indicator(selected))
+    .child(
+        div()
+            .text_size(z(16.))
+            .line_height(z(20.))
+            .text_color(c(tok(idx::TEXT_DEFAULT)))
+            .child(label),
+    )
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -487,11 +675,20 @@ const MANA_HOVER_MS: u64 = 150;
 
 const MANA_GROUP: &str = "mana-btn";
 
-pub fn button(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: BtnKind) -> gpui::Stateful<Div> {
+pub fn button(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    kind: BtnKind,
+) -> gpui::Stateful<Div> {
     button_with_bg(id, label, kind, None)
 }
 
-fn button_with_bg(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: BtnKind, bg_override: Option<gpui::Hsla>) -> gpui::Stateful<Div> {
+fn button_with_bg(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    kind: BtnKind,
+    bg_override: Option<gpui::Hsla>,
+) -> gpui::Stateful<Div> {
     use idx::*;
     let [bg, fg, border, hbg, hfg, hborder, abg, afg, aborder] = match kind {
         BtnKind::Secondary => [
@@ -604,8 +801,14 @@ fn button_with_bg(id: impl Into<ElementId>, label: impl Into<SharedString>, kind
         n
     });
     let k = crate::hover::key(("mana-btn", &id));
-    let fading = crate::hover::state(k).is_some_and(|(on, at)| on && at.elapsed() < std::time::Duration::from_millis(MANA_HOVER_MS));
-    let root = crate::hover::track(crate::a11y::named(div().id(id), gpui::Role::Button, || label.clone()), k).relative();
+    let fading = crate::hover::state(k).is_some_and(|(on, at)| {
+        on && at.elapsed() < std::time::Duration::from_millis(MANA_HOVER_MS)
+    });
+    let root = crate::hover::track(
+        crate::a11y::named(div().id(id), gpui::Role::Button, || label.clone()),
+        k,
+    )
+    .relative();
     let base_bg = bg_override.unwrap_or_else(|| c(tok(bg)));
     let hair = crate::viewport::hairline_css();
     let root = if fading {
@@ -626,11 +829,25 @@ fn button_with_bg(id: impl Into<ElementId>, label: impl Into<SharedString>, kind
                 k,
                 MANA_HOVER_MS,
                 crate::hover::EASE_OUT,
-                div().absolute().top(z(-hair)).left(z(-hair)).right(z(-hair)).bottom(z(-hair)).rounded(z(8.)).border(z(hair)),
+                div()
+                    .absolute()
+                    .top(z(-hair))
+                    .left(z(-hair))
+                    .right(z(-hair))
+                    .bottom(z(-hair))
+                    .rounded(z(8.))
+                    .border(z(hair)),
                 move |d, t| d.border_color(crate::hover::mix(c(tok(border)), c(tok(hborder)), t)),
             ))
     } else {
-        root.bg(base_bg).border_color(c(tok(border))).text_color(c(tok(fg))).hover(move |s| s.bg(c(tok(hbg))).text_color(c(tok(hfg))).border_color(c(tok(hborder))))
+        root.bg(base_bg)
+            .border_color(c(tok(border)))
+            .text_color(c(tok(fg)))
+            .hover(move |s| {
+                s.bg(c(tok(hbg)))
+                    .text_color(c(tok(hfg)))
+                    .border_color(c(tok(hborder)))
+            })
     };
     root.flex()
         .flex_none()
@@ -641,7 +858,11 @@ fn button_with_bg(id: impl Into<ElementId>, label: impl Into<SharedString>, kind
         .px(z(14.67))
         .rounded(z(8.))
         .border(z(hair))
-        .active(move |s| s.bg(c(tok(abg))).text_color(c(tok(afg))).border_color(c(tok(aborder))))
+        .active(move |s| {
+            s.bg(c(tok(abg)))
+                .text_color(c(tok(afg)))
+                .border_color(c(tok(aborder)))
+        })
         .cursor_pointer()
         .text_size(z(16.))
         .line_height(z(20.))
@@ -655,20 +876,34 @@ fn button_with_bg(id: impl Into<ElementId>, label: impl Into<SharedString>, kind
             }
             let text = div().relative().min_w_0().truncate().child(label);
             if fading {
-                d.child(crate::hover::eased_fade(k, MANA_HOVER_MS, crate::hover::EASE_OUT, text, move |d, t| {
-                    d.text_color(crate::hover::mix(c(tok(fg)), c(tok(hfg)), t))
-                }))
+                d.child(crate::hover::eased_fade(
+                    k,
+                    MANA_HOVER_MS,
+                    crate::hover::EASE_OUT,
+                    text,
+                    move |d, t| d.text_color(crate::hover::mix(c(tok(fg)), c(tok(hfg)), t)),
+                ))
             } else {
                 d.child(text)
             }
         })
 }
 
-pub fn button_icon(id: impl Into<ElementId>, icon: &'static str, label: impl Into<SharedString>, kind: BtnKind) -> gpui::Stateful<Div> {
+pub fn button_icon(
+    id: impl Into<ElementId>,
+    icon: &'static str,
+    label: impl Into<SharedString>,
+    kind: BtnKind,
+) -> gpui::Stateful<Div> {
     button_icon_sized(id, icon, 20., label, kind, None)
 }
 
-pub fn button_icon_sm(id: impl Into<ElementId>, icon: &'static str, label: impl Into<SharedString>, kind: BtnKind) -> gpui::Stateful<Div> {
+pub fn button_icon_sm(
+    id: impl Into<ElementId>,
+    icon: &'static str,
+    label: impl Into<SharedString>,
+    kind: BtnKind,
+) -> gpui::Stateful<Div> {
     button_icon_sized(id, icon, 16., label, kind, None)
         .h(z(30. + crate::viewport::hairline_css() * 2.))
         .min_w(z(0.))
@@ -677,7 +912,13 @@ pub fn button_icon_sm(id: impl Into<ElementId>, icon: &'static str, label: impl 
         .line_height(z(18.))
 }
 
-pub fn button_icon_sm_bg(id: impl Into<ElementId>, icon: &'static str, label: impl Into<SharedString>, kind: BtnKind, bg: gpui::Hsla) -> gpui::Stateful<Div> {
+pub fn button_icon_sm_bg(
+    id: impl Into<ElementId>,
+    icon: &'static str,
+    label: impl Into<SharedString>,
+    kind: BtnKind,
+    bg: gpui::Hsla,
+) -> gpui::Stateful<Div> {
     button_icon_sized(id, icon, 16., label, kind, Some(bg))
         .h(z(30. + crate::viewport::hairline_css() * 2.))
         .min_w(z(0.))
@@ -686,7 +927,14 @@ pub fn button_icon_sm_bg(id: impl Into<ElementId>, icon: &'static str, label: im
         .line_height(z(18.))
 }
 
-fn button_icon_sized(id: impl Into<ElementId>, icon: &'static str, icon_px: f32, label: impl Into<SharedString>, kind: BtnKind, bg_override: Option<gpui::Hsla>) -> gpui::Stateful<Div> {
+fn button_icon_sized(
+    id: impl Into<ElementId>,
+    icon: &'static str,
+    icon_px: f32,
+    label: impl Into<SharedString>,
+    kind: BtnKind,
+    bg_override: Option<gpui::Hsla>,
+) -> gpui::Stateful<Div> {
     let fg = match kind {
         BtnKind::Secondary => idx::CONTROL_SECONDARY_TEXT_DEFAULT,
         BtnKind::Primary => idx::CONTROL_PRIMARY_TEXT_DEFAULT,
@@ -704,14 +952,34 @@ fn button_icon_sized(id: impl Into<ElementId>, icon: &'static str, icon_px: f32,
         crate::tag::note_text(&n, &label);
     }
     let b = button_with_bg(id, SharedString::default(), kind, bg_override);
-    b.gap(z(4.)).child(gpui::svg().path(phoenix_theme::icons::path(icon)).flex_none().size(z(icon_px)).text_color(c(tok(fg)))).child(label)
+    b.gap(z(4.))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .flex_none()
+                .size(z(icon_px))
+                .text_color(c(tok(fg))),
+        )
+        .child(label)
 }
 
-pub fn button_sm(id: impl Into<ElementId>, label: impl Into<SharedString>, kind: BtnKind) -> gpui::Stateful<Div> {
-    button(id, label, kind).h(z(30. + crate::viewport::hairline_css() * 2.)).min_w(z(60.)).px(z(10.67)).text_size(z(14.)).line_height(z(18.))
+pub fn button_sm(
+    id: impl Into<ElementId>,
+    label: impl Into<SharedString>,
+    kind: BtnKind,
+) -> gpui::Stateful<Div> {
+    button(id, label, kind)
+        .h(z(30. + crate::viewport::hairline_css() * 2.))
+        .min_w(z(60.))
+        .px(z(10.67))
+        .text_size(z(14.))
+        .line_height(z(18.))
 }
 
-pub fn select_field(id: impl Into<ElementId>, value: impl Into<SharedString>) -> gpui::Stateful<Div> {
+pub fn select_field(
+    id: impl Into<ElementId>,
+    value: impl Into<SharedString>,
+) -> gpui::Stateful<Div> {
     let value: SharedString = value.into();
     let spoken = value.clone();
     let id: ElementId = id.into();
@@ -741,13 +1009,27 @@ pub fn select_field(id: impl Into<ElementId>, value: impl Into<SharedString>) ->
                 .child(value),
         )
         .child(
-            div().w(z(36.)).h_full().flex().items_center().justify_center().pr(z(4.)).child(
-                gpui::svg().path("icons/chevron.svg").size(z(20.)).text_color(c(tok(idx::TEXT_STRONG))),
-            ),
+            div()
+                .w(z(36.))
+                .h_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .pr(z(4.))
+                .child(
+                    gpui::svg()
+                        .path("icons/chevron.svg")
+                        .size(z(20.))
+                        .text_color(c(tok(idx::TEXT_STRONG))),
+                ),
         )
 }
 
-pub fn control_item(title: impl Into<SharedString>, desc: Option<SharedString>, trailing: Option<gpui::AnyElement>) -> Div {
+pub fn control_item(
+    title: impl Into<SharedString>,
+    desc: Option<SharedString>,
+    trailing: Option<gpui::AnyElement>,
+) -> Div {
     let title: SharedString = title.into();
     let nid = crate::tag::id_for(|| format!("setting-row-{}", crate::tag::slug(&title)));
     let tid = nid.as_ref().map(|n| format!("{n}-title"));
@@ -785,10 +1067,22 @@ pub fn control_item(title: impl Into<SharedString>, desc: Option<SharedString>, 
                         .child(title),
                 )
                 .children(desc.filter(|d| !d.is_empty()).map(|d| {
-                    div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).node_opt("description", did).child(d)
+                    div()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .text_color(c(tok(idx::TEXT_SUBTLE)))
+                        .node_opt("description", did)
+                        .child(d)
                 })),
         )
-        .children(trailing.map(|t| div().flex_none().flex().items_center().justify_center().child(t)))
+        .children(trailing.map(|t| {
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(t)
+        }))
 }
 
 pub fn section_heading(t: impl Into<SharedString>, desc: Option<AnyElement>) -> Div {
@@ -800,7 +1094,14 @@ pub fn section_heading(t: impl Into<SharedString>, desc: Option<AnyElement>) -> 
         .flex_col()
         .gap(z(4.))
         .pb(z(24.))
-        .child(div().text_size(z(24.)).line_height(z(32.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(t))
+        .child(
+            div()
+                .text_size(z(24.))
+                .line_height(z(32.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(t),
+        )
         .children(desc)
 }
 

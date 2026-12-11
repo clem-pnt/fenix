@@ -8,12 +8,26 @@ pub struct Country {
 
 impl Country {
     pub fn name(&self) -> &'static str {
-        if phoenix_i18n::locale().starts_with("fr") { self.fr } else { self.en }
+        if phoenix_i18n::locale().starts_with("fr") {
+            self.fr
+        } else {
+            self.en
+        }
     }
 }
 
-const fn ct(alpha2: &'static str, code: &'static str, en: &'static str, fr: &'static str) -> Country {
-    Country { alpha2, code, en, fr }
+const fn ct(
+    alpha2: &'static str,
+    code: &'static str,
+    en: &'static str,
+    fr: &'static str,
+) -> Country {
+    Country {
+        alpha2,
+        code,
+        en,
+        fr,
+    }
 }
 
 pub static COUNTRIES: &[Country] = &[
@@ -43,12 +57,22 @@ pub static COUNTRIES: &[Country] = &[
     ct("BM", "+1 441", "Bermuda", "Bermudes"),
     ct("BT", "+975", "Bhutan", "Bhoutan"),
     ct("BO", "+591", "Bolivia", "Bolivie"),
-    ct("BQ", "+599", "Bonaire, Sint Eustatius and Saba", "Bonaire, Saint-Eustache et Saba"),
+    ct(
+        "BQ",
+        "+599",
+        "Bonaire, Sint Eustatius and Saba",
+        "Bonaire, Saint-Eustache et Saba",
+    ),
     ct("BA", "+387", "Bosnia and Herzegovina", "Bosnie-Herzégovine"),
     ct("BW", "+267", "Botswana", "Botswana"),
     ct("BV", "+55", "Bouvet Island", "Île Bouvet"),
     ct("BR", "+55", "Brazil", "Brésil"),
-    ct("IO", "+246", "British Indian Ocean Territory", "Territoire britannique de l'océan Indien"),
+    ct(
+        "IO",
+        "+246",
+        "British Indian Ocean Territory",
+        "Territoire britannique de l'océan Indien",
+    ),
     ct("BN", "+673", "Brunei", "Brunéi Darussalam"),
     ct("BG", "+359", "Bulgaria", "Bulgarie"),
     ct("BF", "+226", "Burkina Faso", "Burkina Faso"),
@@ -58,14 +82,24 @@ pub static COUNTRIES: &[Country] = &[
     ct("CA", "+1", "Canada", "Canada"),
     ct("CV", "+238", "Cape Verde", "Cap-Vert"),
     ct("KY", "+1 345", "Cayman Islands", "Îles Caïmans"),
-    ct("CF", "+236", "Central African Republic", "République centrafricaine"),
+    ct(
+        "CF",
+        "+236",
+        "Central African Republic",
+        "République centrafricaine",
+    ),
     ct("TD", "+235", "Chad", "Tchad"),
     ct("CN", "+86", "China", "Chine"),
     ct("CX", "+61", "Christmas Island", "Île Christmas"),
     ct("CC", "+61", "Cocos-Keeling Islands", "Îles Cocos"),
     ct("KM", "+269", "Comoros", "Comores"),
     ct("CG", "+242", "Congo", "Congo"),
-    ct("CD", "+243", "Congo, Dem. Rep. of (Zaire)", "République démocratique du Congo"),
+    ct(
+        "CD",
+        "+243",
+        "Congo, Dem. Rep. of (Zaire)",
+        "République démocratique du Congo",
+    ),
     ct("CK", "+682", "Cook Islands", "Îles Cook"),
     ct("CR", "+506", "Costa Rica", "Costa Rica"),
     ct("CI", "+225", "Ivory Coast", "Côte d'Ivoire"),
@@ -78,9 +112,24 @@ pub static COUNTRIES: &[Country] = &[
     ct("DG", "+246", "Diego Garcia", "Diego Garcia"),
     ct("DJ", "+253", "Djibouti", "Djibouti"),
     ct("DM", "+1 767", "Dominica", "Dominique"),
-    ct("DO", "+1 809", "Dominican Republic", "République dominicaine"),
-    ct("DO", "+1 829", "Dominican Republic", "République dominicaine"),
-    ct("DO", "+1 849", "Dominican Republic", "République dominicaine"),
+    ct(
+        "DO",
+        "+1 809",
+        "Dominican Republic",
+        "République dominicaine",
+    ),
+    ct(
+        "DO",
+        "+1 829",
+        "Dominican Republic",
+        "République dominicaine",
+    ),
+    ct(
+        "DO",
+        "+1 849",
+        "Dominican Republic",
+        "République dominicaine",
+    ),
     ct("EC", "+593", "Ecuador", "Équateur"),
     ct("EG", "+20", "Egypt", "Égypte"),
     ct("SV", "+503", "El Salvador", "Salvador"),
@@ -95,7 +144,12 @@ pub static COUNTRIES: &[Country] = &[
     ct("FR", "+33", "France", "France"),
     ct("GF", "+594", "French Guiana", "Guyane française"),
     ct("PF", "+689", "French Polynesia", "Polynésie française"),
-    ct("TF", "+262", "French Southern Territories", "Terres australes et antarctiques françaises"),
+    ct(
+        "TF",
+        "+262",
+        "French Southern Territories",
+        "Terres australes et antarctiques françaises",
+    ),
     ct("GA", "+241", "Gabon", "Gabon"),
     ct("GM", "+220", "Gambia", "Gambie"),
     ct("GE", "+995", "Georgia", "Géorgie"),
@@ -113,8 +167,18 @@ pub static COUNTRIES: &[Country] = &[
     ct("GW", "+245", "Guinea-Bissau", "Guinée-Bissau"),
     ct("GY", "+592", "Guyana", "Guyane"),
     ct("HT", "+509", "Haiti", "Haïti"),
-    ct("HM", "+672", "Heard Island and McDonald Islands", "Îles Heard-et-MacDonald"),
-    ct("VA", "+39", "Holy See (Vatican City State)", "Saint-Siège (État de la Cité du Vatican)"),
+    ct(
+        "HM",
+        "+672",
+        "Heard Island and McDonald Islands",
+        "Îles Heard-et-MacDonald",
+    ),
+    ct(
+        "VA",
+        "+39",
+        "Holy See (Vatican City State)",
+        "Saint-Siège (État de la Cité du Vatican)",
+    ),
     ct("HN", "+504", "Honduras", "Honduras"),
     ct("HK", "+852", "Hong Kong SAR China", "Hong Kong"),
     ct("HU", "+36", "Hungary", "Hongrie"),
@@ -173,7 +237,12 @@ pub static COUNTRIES: &[Country] = &[
     ct("NR", "+674", "Nauru", "Nauru"),
     ct("NP", "+977", "Nepal", "Népal"),
     ct("NL", "+31", "Netherlands", "Pays-Bas"),
-    ct("AN", "+599", "Netherlands Antilles", "Antilles néerlandaises"),
+    ct(
+        "AN",
+        "+599",
+        "Netherlands Antilles",
+        "Antilles néerlandaises",
+    ),
     ct("NC", "+687", "New Caledonia", "Nouvelle-Calédonie"),
     ct("NZ", "+64", "New Zealand", "Nouvelle-Zélande"),
     ct("NI", "+505", "Nicaragua", "Nicaragua"),
@@ -181,14 +250,29 @@ pub static COUNTRIES: &[Country] = &[
     ct("NG", "+234", "Nigeria", "Nigeria"),
     ct("NU", "+683", "Niue", "Niué"),
     ct("NF", "+672", "Norfolk Island", "Île Norfolk"),
-    ct("MP", "+1 670", "Northern Mariana Islands", "Îles Mariannes du Nord"),
+    ct(
+        "MP",
+        "+1 670",
+        "Northern Mariana Islands",
+        "Îles Mariannes du Nord",
+    ),
     ct("NO", "+47", "Norway", "Norvège"),
     ct("OM", "+968", "Oman", "Oman"),
     ct("PK", "+92", "Pakistan", "Pakistan"),
     ct("PW", "+680", "Palau", "Palaos"),
-    ct("PS", "+970", "Palestinian Territory", "Territoires palestiniens"),
+    ct(
+        "PS",
+        "+970",
+        "Palestinian Territory",
+        "Territoires palestiniens",
+    ),
     ct("PA", "+507", "Panama", "Panama"),
-    ct("PG", "+675", "Papua New Guinea", "Papouasie-Nouvelle-Guinée"),
+    ct(
+        "PG",
+        "+675",
+        "Papua New Guinea",
+        "Papouasie-Nouvelle-Guinée",
+    ),
     ct("PY", "+595", "Paraguay", "Paraguay"),
     ct("PN", "+64", "Pitcairn", "Île Pitcairn"),
     ct("PL", "+48", "Poland", "Pologne"),
@@ -200,15 +284,35 @@ pub static COUNTRIES: &[Country] = &[
     ct("RU", "+7", "Russia", "Russie"),
     ct("RW", "+250", "Rwanda", "Rwanda"),
     ct("BL", "+590", "Saint Barthélemy", "Saint-Barthélemy"),
-    ct("SH", "+290", "Saint Helena, Ascension and Tristan da Cunha", "Sainte-Hélène, Ascension et Tristan da Cunha"),
+    ct(
+        "SH",
+        "+290",
+        "Saint Helena, Ascension and Tristan da Cunha",
+        "Sainte-Hélène, Ascension et Tristan da Cunha",
+    ),
     ct("KN", "+1 869", "Nevis", "Niévès"),
     ct("LC", "+1 758", "Saint Lucia", "Sainte-Lucie"),
     ct("MF", "+590", "Saint Martin", "Saint-Martin"),
-    ct("PM", "+508", "Saint Pierre and Miquelon", "Saint-Pierre-et-Miquelon"),
-    ct("VC", "+1 784", "Saint Vincent and the Grenadines", "Saint-Vincent-et-les-Grenadines"),
+    ct(
+        "PM",
+        "+508",
+        "Saint Pierre and Miquelon",
+        "Saint-Pierre-et-Miquelon",
+    ),
+    ct(
+        "VC",
+        "+1 784",
+        "Saint Vincent and the Grenadines",
+        "Saint-Vincent-et-les-Grenadines",
+    ),
     ct("WS", "+685", "Samoa", "Samoa"),
     ct("SM", "+378", "San Marino", "Saint-Marin"),
-    ct("ST", "+239", "Sao Tome and Principe", "Sao Tomé-et-Principe"),
+    ct(
+        "ST",
+        "+239",
+        "Sao Tome and Principe",
+        "Sao Tomé-et-Principe",
+    ),
     ct("SA", "+966", "Saudi Arabia", "Arabie saoudite"),
     ct("SN", "+221", "Senegal", "Sénégal"),
     ct("RS", "+381", "Serbia", "Serbie"),
@@ -221,13 +325,23 @@ pub static COUNTRIES: &[Country] = &[
     ct("SB", "+677", "Solomon Islands", "Îles Salomon"),
     ct("SO", "+252", "Somalia", "Somalie"),
     ct("ZA", "+27", "South Africa", "Afrique du Sud"),
-    ct("GS", "+500", "South Georgia and the South Sandwich Islands", "Géorgie du Sud et les Îles Sandwich du Sud"),
+    ct(
+        "GS",
+        "+500",
+        "South Georgia and the South Sandwich Islands",
+        "Géorgie du Sud et les Îles Sandwich du Sud",
+    ),
     ct("SS", "+211", "South Sudan", "Soudan du Sud"),
     ct("ES", "+34", "Spain", "Espagne"),
     ct("LK", "+94", "Sri Lanka", "Sri Lanka"),
     ct("SD", "+249", "Sudan", "Soudan"),
     ct("SR", "+597", "Suriname", "Suriname"),
-    ct("SJ", "+47", "Svalbard and Jan Mayen", "Svalbard et Jan Mayen"),
+    ct(
+        "SJ",
+        "+47",
+        "Svalbard and Jan Mayen",
+        "Svalbard et Jan Mayen",
+    ),
     ct("SZ", "+268", "eSwatini", "eSwatini"),
     ct("SE", "+46", "Sweden", "Suède"),
     ct("CH", "+41", "Switzerland", "Suisse"),
@@ -243,20 +357,40 @@ pub static COUNTRIES: &[Country] = &[
     ct("TN", "+216", "Tunisia", "Tunisie"),
     ct("TR", "+90", "Turkey", "Turquie"),
     ct("TM", "+993", "Turkmenistan", "Turkménistan"),
-    ct("TC", "+1 649", "Turks and Caicos Islands", "Îles Turks-et-Caïcos"),
+    ct(
+        "TC",
+        "+1 649",
+        "Turks and Caicos Islands",
+        "Îles Turks-et-Caïcos",
+    ),
     ct("TV", "+688", "Tuvalu", "Tuvalu"),
     ct("UG", "+256", "Uganda", "Ouganda"),
     ct("UA", "+380", "Ukraine", "Ukraine"),
     ct("AE", "+971", "United Arab Emirates", "Émirats arabes unis"),
     ct("GB", "+44", "United Kingdom", "Royaume-Uni"),
     ct("US", "+1", "United States", "États-Unis"),
-    ct("UM", "+1", "United States Minor Outlying Islands", "Îles mineures éloignées des États-Unis"),
+    ct(
+        "UM",
+        "+1",
+        "United States Minor Outlying Islands",
+        "Îles mineures éloignées des États-Unis",
+    ),
     ct("UY", "+598", "Uruguay", "Uruguay"),
     ct("UZ", "+998", "Uzbekistan", "Ouzbékistan"),
     ct("VU", "+678", "Vanuatu", "Vanuatu"),
     ct("VE", "+58", "Venezuela", "Venezuela"),
-    ct("VG", "+1 284", "British Virgin Islands", "Îles Vierges britanniques"),
-    ct("VI", "+1 340", "U.S. Virgin Islands", "Îles Vierges des États-Unis"),
+    ct(
+        "VG",
+        "+1 284",
+        "British Virgin Islands",
+        "Îles Vierges britanniques",
+    ),
+    ct(
+        "VI",
+        "+1 340",
+        "U.S. Virgin Islands",
+        "Îles Vierges des États-Unis",
+    ),
     ct("WF", "+681", "Wallis and Futuna", "Wallis-et-Futuna"),
     ct("EH", "+212", "Western Sahara", "Sahara occidental"),
     ct("YE", "+967", "Yemen", "Yémen"),
@@ -265,7 +399,10 @@ pub static COUNTRIES: &[Country] = &[
 ];
 
 pub fn default_index() -> usize {
-    COUNTRIES.iter().position(|c| c.alpha2 == "US" && c.code == "+1").unwrap_or(0)
+    COUNTRIES
+        .iter()
+        .position(|c| c.alpha2 == "US" && c.code == "+1")
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -277,6 +414,10 @@ mod tests {
         assert_eq!(COUNTRIES.len(), 245);
         assert_eq!(COUNTRIES[default_index()].en, "United States");
         assert_eq!(COUNTRIES.iter().filter(|c| c.alpha2 == "DO").count(), 3);
-        assert!(COUNTRIES.iter().all(|c| c.code.starts_with('+') && !c.fr.is_empty()));
+        assert!(
+            COUNTRIES
+                .iter()
+                .all(|c| c.code.starts_with('+') && !c.fr.is_empty())
+        );
     }
 }

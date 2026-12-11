@@ -1,6 +1,6 @@
+use super::synced_map;
 use gpui::SharedString;
 use phoenix_theme::AppTheme;
-use super::synced_map;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SyncedSettings {
@@ -80,7 +80,8 @@ impl SyncedSettings {
                     self.proto.insert(e.id, *v);
                 }
                 if *id == "favs" {
-                    self.favorites.guild_visible = Some(phoenix_api::rest::settings::BoolValue { value: *v != 0 });
+                    self.favorites.guild_visible =
+                        Some(phoenix_api::rest::settings::BoolValue { value: *v != 0 });
                 }
             }
             SettingsPatch::Density(d) => {

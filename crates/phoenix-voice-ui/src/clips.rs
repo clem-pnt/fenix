@@ -19,7 +19,12 @@ pub fn sources() -> Result<Vec<Source>, String> {
     #[cfg(windows)]
     {
         phoenix_voice::media::desktop::Capture::list(true)
-            .map(|sources| sources.into_iter().map(|(target, title, _)| Source { title, target }).collect())
+            .map(|sources| {
+                sources
+                    .into_iter()
+                    .map(|(target, title, _)| Source { title, target })
+                    .collect()
+            })
             .map_err(|error| error.to_string())
     }
     #[cfg(not(windows))]
@@ -27,7 +32,11 @@ pub fn sources() -> Result<Vec<Source>, String> {
 }
 
 type ExportResult = Result<PathBuf, String>;
-type Save = (PathBuf, Duration, futures::channel::oneshot::Sender<ExportResult>);
+type Save = (
+    PathBuf,
+    Duration,
+    futures::channel::oneshot::Sender<ExportResult>,
+);
 
 #[derive(Default)]
 pub struct Clips {
@@ -113,13 +122,13 @@ pub fn stop<H: ClipsHost>(app: &mut H, cx: &mut Context<H>) {
 }
 
 pub fn activity<H: ClipsHost>(app: &H, cx: &mut Context<H>) -> impl gpui::IntoElement {
+    use gpui::{ParentElement, Styled, div, prelude::*};
     use phoenix_theme::{c, generated::idx, tok, z};
     use phoenix_ui_kit::{
         controls::{self, BtnKind},
         icon::{Icon, icon},
         tooltip::Tipped as _,
     };
-    use gpui::{ParentElement, Styled, div, prelude::*};
 
     let label = app.clips().title.clone().unwrap_or_default();
     div()
@@ -129,7 +138,13 @@ pub fn activity<H: ClipsHost>(app: &H, cx: &mut Context<H>) -> impl gpui::IntoEl
         .p(z(8.))
         .border_b_1()
         .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .child(div().size(z(7.)).flex_none().rounded_full().bg(c(tok(idx::TEXT_FEEDBACK_CRITICAL))))
+        .child(
+            div()
+                .size(z(7.))
+                .flex_none()
+                .rounded_full()
+                .bg(c(tok(idx::TEXT_FEEDBACK_CRITICAL))),
+        )
         .child(
             div()
                 .flex_1()
@@ -142,9 +157,13 @@ pub fn activity<H: ClipsHost>(app: &H, cx: &mut Context<H>) -> impl gpui::IntoEl
         )
         .when(!app.clips().saving, |d| {
             d.child(
-                controls::button_sm("game-clip-save-sidebar", t!("game.clips"), BtnKind::Secondary)
-                    .on_click(cx.listener(|a: &mut H, _, _, cx| save(a, cx)))
-                    .tip(t!("game.clips.save")),
+                controls::button_sm(
+                    "game-clip-save-sidebar",
+                    t!("game.clips"),
+                    BtnKind::Secondary,
+                )
+                .on_click(cx.listener(|a: &mut H, _, _, cx| save(a, cx)))
+                .tip(t!("game.clips.save")),
             )
         })
         .child(
@@ -165,7 +184,10 @@ pub fn save<H: ClipsHost>(app: &mut H, cx: &mut Context<H>) {
     };
     let (response, result) = futures::channel::oneshot::channel();
     let length = SECONDS[app.local_prefs().pick(LENGTH, 0).min(SECONDS.len() - 1)];
-    if sender.try_send((folder(app), Duration::from_secs(length), response)).is_err() {
+    if sender
+        .try_send((folder(app), Duration::from_secs(length), response))
+        .is_err()
+    {
         return;
     }
     app.clips_mut().saving = true;
@@ -234,7 +256,12 @@ mod windows_capture {
     }
 
     impl FramePump {
-        fn start(target: Target, width: u32, height: u32, period: Duration) -> Result<Self, String> {
+        fn start(
+            target: Target,
+            width: u32,
+            height: u32,
+            period: Duration,
+        ) -> Result<Self, String> {
             let pump = Self {
                 stop: Arc::new(AtomicBool::new(false)),
                 latest: Arc::new(Mutex::new(None)),
@@ -244,7 +271,8 @@ mod windows_capture {
             std::thread::Builder::new()
                 .name("phoenix-clip-source".into())
                 .spawn(move || {
-                    if let Err(error) = capture_frames(target, width, height, period, &stop, &latest)
+                    if let Err(error) =
+                        capture_frames(target, width, height, period, &stop, &latest)
                         && let Ok(mut latest) = latest.lock()
                     {
                         *latest = Some(Err(error));
@@ -261,7 +289,14 @@ mod windows_capture {
         }
     }
 
-    fn capture_frames(target: Target, width: u32, height: u32, period: Duration, stop: &AtomicBool, latest: &Latest) -> Result<(), String> {
+    fn capture_frames(
+        target: Target,
+        width: u32,
+        height: u32,
+        period: Duration,
+        stop: &AtomicBool,
+        latest: &Latest,
+    ) -> Result<(), String> {
         let source = Capture::open(target).map_err(|e| e.to_string())?;
         let mut last_frame = Instant::now();
         while !stop.load(Ordering::Relaxed) {
@@ -288,7 +323,9 @@ mod windows_capture {
             .size()
             .filter(|(w, h)| *w > 0 && *h > 0)
             .ok_or("Window is unavailable.")?;
-        let scale = (1280.0 / f64::from(width)).min(720.0 / f64::from(height)).min(1.0);
+        let scale = (1280.0 / f64::from(width))
+            .min(720.0 / f64::from(height))
+            .min(1.0);
         let width = ((f64::from(width) * scale).round() as u32 & !1).max(2);
         let height = ((f64::from(height) * scale).round() as u32 & !1).max(2);
         let period = Duration::from_secs_f64(1.0 / f64::from(FPS));
@@ -304,8 +341,15 @@ mod windows_capture {
             match messages.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
                 Ok((directory, length, reply)) => {
                     let limit = Instant::now().checked_sub(length).unwrap_or(start);
-                    let first = queue.iter().rposition(|group| group.start <= limit).unwrap_or(0);
-                    let frames: Vec<_> = queue.iter().skip(first).flat_map(|group| group.frames.iter().cloned()).collect();
+                    let first = queue
+                        .iter()
+                        .rposition(|group| group.start <= limit)
+                        .unwrap_or(0);
+                    let frames: Vec<_> = queue
+                        .iter()
+                        .skip(first)
+                        .flat_map(|group| group.frames.iter().cloned())
+                        .collect();
                     std::thread::spawn(move || {
                         let _ = reply.send(export(directory, frames));
                     });
@@ -340,10 +384,10 @@ mod windows_capture {
                 total_bytes += encoded.data.len();
                 group.frames.push(encoded.data.into());
             }
-            while queue
-                .front()
-                .is_some_and(|group| now.duration_since(group.start) > Duration::from_secs(121) || total_bytes > MAX_BYTES)
-            {
+            while queue.front().is_some_and(|group| {
+                now.duration_since(group.start) > Duration::from_secs(121)
+                    || total_bytes > MAX_BYTES
+            }) {
                 total_bytes -= queue.pop_front().unwrap().bytes;
             }
         }
@@ -356,13 +400,27 @@ mod windows_capture {
         fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
         let stamp = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S-%3f");
         let path = directory.join(format!("Phoenix_{stamp}-{}.mp4", std::process::id()));
-        let reserved = fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(|e| e.to_string())?;
+        let reserved = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+            .map_err(|e| e.to_string())?;
         drop(reserved);
         let result = (|| -> Result<(), String> {
             let mut process = ffmpeg_command()
                 .args(["-hide_banner", "-loglevel", "error", "-r"])
                 .arg(FPS.to_string())
-                .args(["-f", "h264", "-i", "pipe:0", "-c:v", "copy", "-movflags", "+faststart", "-y"])
+                .args([
+                    "-f",
+                    "h264",
+                    "-i",
+                    "pipe:0",
+                    "-c:v",
+                    "copy",
+                    "-movflags",
+                    "+faststart",
+                    "-y",
+                ])
                 .arg(&path)
                 .stdin(Stdio::piped())
                 .stdout(Stdio::null())

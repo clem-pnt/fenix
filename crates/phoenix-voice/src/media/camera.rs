@@ -1,7 +1,7 @@
 use std::io::Read;
-use std::process::{Child, Stdio};
 #[cfg(unix)]
 use std::process::Command;
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -22,7 +22,10 @@ pub enum Input {
     #[cfg(windows)]
     Selected(super::desktop::Target),
     #[cfg(unix)]
-    PipeWire { fd: std::os::fd::OwnedFd, node: u32 },
+    PipeWire {
+        fd: std::os::fd::OwnedFd,
+        node: u32,
+    },
 }
 
 impl PartialEq for Input {
@@ -50,7 +53,12 @@ impl Input {
             #[cfg(target_os = "linux")]
             other => {
                 let sysfs = std::path::Path::new(V4L2_SYSFS);
-                Self::Device(other.and_then(|l| v4l2_node(sysfs, l)).or_else(|| v4l2_default(sysfs)).unwrap_or_else(|| "/dev/video0".into()))
+                Self::Device(
+                    other
+                        .and_then(|l| v4l2_node(sysfs, l))
+                        .or_else(|| v4l2_default(sysfs))
+                        .unwrap_or_else(|| "/dev/video0".into()),
+                )
             }
             #[cfg(target_os = "macos")]
             other => Self::Device(other.unwrap_or_default().to_owned()),
@@ -78,11 +86,23 @@ fn v4l2_capture_nodes(sysfs: &std::path::Path) -> Vec<(bool, u32, String)> {
         .flatten()
         .flatten()
         .filter_map(|e| {
-            let n: u32 = e.file_name().to_str()?.strip_prefix("video")?.parse().ok()?;
-            let index = std::fs::read_to_string(e.path().join("index")).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
-            let name = std::fs::read_to_string(e.path().join("name")).ok()?.trim().to_string();
+            let n: u32 = e
+                .file_name()
+                .to_str()?
+                .strip_prefix("video")?
+                .parse()
+                .ok()?;
+            let index = std::fs::read_to_string(e.path().join("index"))
+                .ok()
+                .and_then(|s| s.trim().parse::<u32>().ok())
+                .unwrap_or(0);
+            let name = std::fs::read_to_string(e.path().join("name"))
+                .ok()?
+                .trim()
+                .to_string();
             let virtual_node = !e.path().join("device").exists();
-            let idle_loopback = std::fs::read_to_string(e.path().join("state")).is_ok_and(|s| s.trim() != "capture");
+            let idle_loopback = std::fs::read_to_string(e.path().join("state"))
+                .is_ok_and(|s| s.trim() != "capture");
             (index == 0 && !idle_loopback).then_some((virtual_node, n, name))
         })
         .collect();
@@ -103,7 +123,9 @@ pub fn v4l2_cameras(sysfs: &std::path::Path) -> Vec<String> {
 
 #[cfg(target_os = "linux")]
 fn v4l2_default(sysfs: &std::path::Path) -> Option<String> {
-    v4l2_capture_nodes(sysfs).first().map(|(_, n, _)| format!("/dev/video{n}"))
+    v4l2_capture_nodes(sysfs)
+        .first()
+        .map(|(_, n, _)| format!("/dev/video{n}"))
 }
 
 #[cfg(target_os = "linux")]
@@ -112,8 +134,16 @@ fn v4l2_node(sysfs: &std::path::Path, label: &str) -> Option<String> {
         .ok()?
         .flatten()
         .filter_map(|e| {
-            let n: u32 = e.file_name().to_str()?.strip_prefix("video")?.parse().ok()?;
-            let index = std::fs::read_to_string(e.path().join("index")).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(0);
+            let n: u32 = e
+                .file_name()
+                .to_str()?
+                .strip_prefix("video")?
+                .parse()
+                .ok()?;
+            let index = std::fs::read_to_string(e.path().join("index"))
+                .ok()
+                .and_then(|s| s.trim().parse::<u32>().ok())
+                .unwrap_or(0);
             let name = std::fs::read_to_string(e.path().join("name")).ok()?;
             (index == 0 && name.trim() == label).then_some(n)
         })
@@ -124,7 +154,15 @@ fn v4l2_node(sysfs: &std::path::Path, label: &str) -> Option<String> {
 #[cfg(target_os = "linux")]
 fn mjpeg_size(dev: &str, width: u32, height: u32) -> Option<String> {
     let out = super::ffmpeg::ffmpeg_command()
-        .args(["-hide_banner", "-f", "v4l2", "-list_formats", "compressed", "-i", dev])
+        .args([
+            "-hide_banner",
+            "-f",
+            "v4l2",
+            "-list_formats",
+            "compressed",
+            "-i",
+            dev,
+        ])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .output()
@@ -133,7 +171,9 @@ fn mjpeg_size(dev: &str, width: u32, height: u32) -> Option<String> {
 }
 
 pub fn pick_mjpeg_size(listing: &str, width: u32, height: u32) -> Option<String> {
-    let line = listing.lines().find(|l| l.contains("Compressed:") && l.contains("mjpeg"))?;
+    let line = listing
+        .lines()
+        .find(|l| l.contains("Compressed:") && l.contains("mjpeg"))?;
     let sizes: Vec<(u32, u32)> = line
         .rsplit(':')
         .next()?
@@ -143,7 +183,10 @@ pub fn pick_mjpeg_size(listing: &str, width: u32, height: u32) -> Option<String>
             Some((w.parse().ok()?, h.parse().ok()?))
         })
         .collect();
-    let fits = sizes.iter().filter(|&&(w, h)| w >= width && h >= height).min_by_key(|&&(w, h)| w * h);
+    let fits = sizes
+        .iter()
+        .filter(|&&(w, h)| w >= width && h >= height)
+        .min_by_key(|&&(w, h)| w * h);
     let (w, h) = fits.or_else(|| sizes.iter().max_by_key(|&&(w, h)| w * h))?;
     Some(format!("{w}x{h}"))
 }
@@ -151,7 +194,15 @@ pub fn pick_mjpeg_size(listing: &str, width: u32, height: u32) -> Option<String>
 #[cfg(windows)]
 pub fn windows_cameras() -> Vec<String> {
     let Ok(output) = super::ffmpeg::ffmpeg_command()
-        .args(["-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"])
+        .args([
+            "-hide_banner",
+            "-list_devices",
+            "true",
+            "-f",
+            "dshow",
+            "-i",
+            "dummy",
+        ])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .output()
@@ -182,7 +233,9 @@ pub fn parse_dshow_devices(stderr: &str) -> Vec<String> {
             (None, Some(rest)) if video_section => rest,
             _ => continue,
         };
-        let Some((_, name)) = quoted.split_once('"') else { continue };
+        let Some((_, name)) = quoted.split_once('"') else {
+            continue;
+        };
         if !name.is_empty() && !out.iter().any(|n| n == name) {
             out.push(name.to_owned());
         }
@@ -193,7 +246,15 @@ pub fn parse_dshow_devices(stderr: &str) -> Vec<String> {
 #[cfg(target_os = "macos")]
 fn avfoundation_devices() -> Vec<(usize, String)> {
     let Ok(output) = super::ffmpeg::ffmpeg_command()
-        .args(["-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""])
+        .args([
+            "-hide_banner",
+            "-f",
+            "avfoundation",
+            "-list_devices",
+            "true",
+            "-i",
+            "",
+        ])
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .output()
@@ -205,7 +266,10 @@ fn avfoundation_devices() -> Vec<(usize, String)> {
 
 #[cfg(target_os = "macos")]
 pub fn macos_cameras() -> Vec<String> {
-    avfoundation_devices().into_iter().map(|(_, name)| name).collect()
+    avfoundation_devices()
+        .into_iter()
+        .map(|(_, name)| name)
+        .collect()
 }
 
 #[cfg(any(target_os = "macos", test))]
@@ -224,9 +288,15 @@ fn parse_avfoundation_devices(stderr: &str) -> Vec<(usize, String)> {
         if !video_section {
             continue;
         }
-        let Some((_, entry)) = line.rsplit_once("] [") else { continue };
-        let Some((index, name)) = entry.split_once("] ") else { continue };
-        let (Ok(index), true) = (index.parse(), !name.is_empty()) else { continue };
+        let Some((_, entry)) = line.rsplit_once("] [") else {
+            continue;
+        };
+        let Some((index, name)) = entry.split_once("] ") else {
+            continue;
+        };
+        let (Ok(index), true) = (index.parse(), !name.is_empty()) else {
+            continue;
+        };
         // AVFoundation lists the displays as video devices too; they belong to Go Live, not the camera picker.
         if name.starts_with("Capture screen") {
             continue;
@@ -270,10 +340,19 @@ impl DeviceReader {
         }
         let mut cmd = super::ffmpeg::ffmpeg_command();
         cmd.args(["-hide_banner", "-loglevel", "error"]);
-        let Input::Device(dev) = input else { return Err(Error::Encoder("invalid capture source".into())) };
+        let Input::Device(dev) = input else {
+            return Err(Error::Encoder("invalid capture source".into()));
+        };
         #[cfg(windows)]
         {
-            let name = if dev.is_empty() { windows_cameras().into_iter().next().ok_or_else(|| Error::Encoder("no video capture device".into()))? } else { dev.clone() };
+            let name = if dev.is_empty() {
+                windows_cameras()
+                    .into_iter()
+                    .next()
+                    .ok_or_else(|| Error::Encoder("no video capture device".into()))?
+            } else {
+                dev.clone()
+            };
             cmd.args(["-f", "dshow", "-i", &format!("video={name}")]);
         }
         #[cfg(target_os = "linux")]
@@ -288,20 +367,36 @@ impl DeviceReader {
         {
             let devices = avfoundation_devices();
             let (index, _) = if dev.is_empty() {
-                devices.first().ok_or_else(|| Error::Encoder("no video capture device".into()))?
+                devices
+                    .first()
+                    .ok_or_else(|| Error::Encoder("no video capture device".into()))?
             } else {
-                devices.iter().find(|(_, name)| name == dev).ok_or_else(|| Error::Encoder(format!("video capture device not found: {dev}")))?
+                devices
+                    .iter()
+                    .find(|(_, name)| name == dev)
+                    .ok_or_else(|| {
+                        Error::Encoder(format!("video capture device not found: {dev}"))
+                    })?
             };
             // No -video_size: AVFoundation refuses any size the camera does not list, and the
             // scale/crop filter below brings the native mode to the requested size anyway.
             let source = format!("{index}:none");
-            cmd.args(["-f", "avfoundation", "-framerate", &fps.to_string(), "-i", &source]);
+            cmd.args([
+                "-f",
+                "avfoundation",
+                "-framerate",
+                &fps.to_string(),
+                "-i",
+                &source,
+            ]);
         }
         #[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
         {
             cmd.args(["-f", "v4l2", "-framerate", &fps.to_string(), "-i", dev]);
         }
-        let fit = format!("scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}");
+        let fit = format!(
+            "scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
+        );
         #[cfg(windows)]
         let filter = format!("fps={fps},{fit}");
         #[cfg(not(windows))]
@@ -314,23 +409,60 @@ impl DeviceReader {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| Error::Encoder(format!("ffmpeg capture: {e}")))?;
-        let stdout = child.stdout.take().ok_or(Error::Encoder("ffmpeg capture stdout".into()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or(Error::Encoder("ffmpeg capture stdout".into()))?;
         Ok(Self { child, stdout })
     }
 
     #[cfg(unix)]
-    fn pipewire(fd: &std::os::fd::OwnedFd, node: u32, width: u32, height: u32, fps: u32) -> Result<Self> {
+    fn pipewire(
+        fd: &std::os::fd::OwnedFd,
+        node: u32,
+        width: u32,
+        height: u32,
+        fps: u32,
+    ) -> Result<Self> {
         let dup = fd.try_clone().map_err(Error::Io)?;
-        let caps = format!("video/x-raw,format=RGBA,width={width},height={height},framerate={fps}/1,pixel-aspect-ratio=1/1");
+        let caps = format!(
+            "video/x-raw,format=RGBA,width={width},height={height},framerate={fps}/1,pixel-aspect-ratio=1/1"
+        );
         let mut child = Command::new("gst-launch-1.0")
-            .args(["-q", "pipewiresrc", "fd=0", &format!("path={node}"), "do-timestamp=true", "keepalive-time=1000", "always-copy=true"])
-            .args(["!", "videoconvert", "!", "videoscale", "add-borders=true", "!", "videorate", "drop-only=true", "!", &caps, "!", "fdsink", "fd=1", "sync=false"])
+            .args([
+                "-q",
+                "pipewiresrc",
+                "fd=0",
+                &format!("path={node}"),
+                "do-timestamp=true",
+                "keepalive-time=1000",
+                "always-copy=true",
+            ])
+            .args([
+                "!",
+                "videoconvert",
+                "!",
+                "videoscale",
+                "add-borders=true",
+                "!",
+                "videorate",
+                "drop-only=true",
+                "!",
+                &caps,
+                "!",
+                "fdsink",
+                "fd=1",
+                "sync=false",
+            ])
             .stdin(Stdio::from(dup))
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| Error::Encoder(format!("gst-launch pipewiresrc: {e}")))?;
-        let stdout = child.stdout.take().ok_or(Error::Encoder("pipewiresrc stdout".into()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or(Error::Encoder("pipewiresrc stdout".into()))?;
         Ok(Self { child, stdout })
     }
 
@@ -370,7 +502,12 @@ impl Camera {
     ) -> Result<Self> {
         Self::start_with_factory(
             input,
-            CaptureParams { width, height, fps, bitrate },
+            CaptureParams {
+                width,
+                height,
+                fps,
+                bitrate,
+            },
             screen,
             |cfg| Ok(Box::new(FfmpegH264::spawn(cfg)?)),
             on_frame,
@@ -388,9 +525,16 @@ impl Camera {
         F: Fn(&VideoEncoderConfig) -> Result<Box<dyn VideoEncoder>> + Send + 'static,
     {
         if !crate::capture_guard::devices_allowed() {
-            return Err(crate::Error::Unsupported("capture devices are forbidden in this session".into()));
+            return Err(crate::Error::Unsupported(
+                "capture devices are forbidden in this session".into(),
+            ));
         }
-        let CaptureParams { width, height, fps, bitrate } = params;
+        let CaptureParams {
+            width,
+            height,
+            fps,
+            bitrate,
+        } = params;
         let stop = Arc::new(AtomicBool::new(false));
         let keyframe = Arc::new(AtomicBool::new(false));
         let reconfig: Arc<Mutex<Option<CaptureParams>>> = Arc::new(Mutex::new(None));
@@ -400,8 +544,17 @@ impl Camera {
         #[cfg(windows)]
         let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         let needs_reader = input.reads_device();
-        let initial_reader = if needs_reader { Some(DeviceReader::open(&input, width, height, fps)?) } else { None };
-        let (s2, r2, p2, k2) = (stop.clone(), reconfig.clone(), preview.clone(), keyframe.clone());
+        let initial_reader = if needs_reader {
+            Some(DeviceReader::open(&input, width, height, fps)?)
+        } else {
+            None
+        };
+        let (s2, r2, p2, k2) = (
+            stop.clone(),
+            reconfig.clone(),
+            preview.clone(),
+            keyframe.clone(),
+        );
         let thread = std::thread::Builder::new()
             .name("phoenix-camera".into())
             .spawn(move || {
@@ -530,13 +683,26 @@ impl Camera {
             })
             .map_err(Error::Io)?;
         #[cfg(windows)]
-        ready_rx.recv().map_err(|e| Error::Encoder(e.to_string()))??;
-        Ok(Self { stop, keyframe, reconfig, thread: Some(thread), preview })
+        ready_rx
+            .recv()
+            .map_err(|e| Error::Encoder(e.to_string()))??;
+        Ok(Self {
+            stop,
+            keyframe,
+            reconfig,
+            thread: Some(thread),
+            preview,
+        })
     }
 
     pub fn reconfigure(&self, width: u32, height: u32, fps: u32, bitrate: u32) {
         if let Ok(mut slot) = self.reconfig.lock() {
-            *slot = Some(CaptureParams { width, height, fps, bitrate });
+            *slot = Some(CaptureParams {
+                width,
+                height,
+                fps,
+                bitrate,
+            });
         }
     }
 
@@ -569,18 +735,27 @@ mod tests {
     #[test]
     fn input_names() {
         assert_eq!(Input::from_name(Some(TEST_PATTERN)), Input::TestPattern);
-        assert_eq!(Input::from_name(Some("/dev/video2")), Input::Device("/dev/video2".into()));
+        assert_eq!(
+            Input::from_name(Some("/dev/video2")),
+            Input::Device("/dev/video2".into())
+        );
         #[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
         assert_eq!(Input::from_name(None), Input::Device("/dev/video0".into()));
         #[cfg(target_os = "macos")]
         {
             assert_eq!(Input::from_name(None), Input::Device(String::new()));
-            assert_eq!(Input::from_name(Some("FaceTime HD Camera")), Input::Device("FaceTime HD Camera".into()));
+            assert_eq!(
+                Input::from_name(Some("FaceTime HD Camera")),
+                Input::Device("FaceTime HD Camera".into())
+            );
         }
         #[cfg(windows)]
         {
             assert_eq!(Input::from_name(None), Input::Device(String::new()));
-            assert_eq!(Input::from_name(Some("USB Camera")), Input::Device("USB Camera".into()));
+            assert_eq!(
+                Input::from_name(Some("USB Camera")),
+                Input::Device("USB Camera".into())
+            );
         }
     }
 
@@ -588,14 +763,25 @@ mod tests {
     #[test]
     fn v4l2_names_map_to_their_capture_node() {
         let root = std::env::temp_dir().join(format!("phoenix-v4l2-{}", std::process::id()));
-        for (node, name, index) in [("video0", "Integrated Camera", 0), ("video1", "Integrated Camera", 1), ("video2", "USB Camera", 0), ("video3", "USB Camera", 1)] {
+        for (node, name, index) in [
+            ("video0", "Integrated Camera", 0),
+            ("video1", "Integrated Camera", 1),
+            ("video2", "USB Camera", 0),
+            ("video3", "USB Camera", 1),
+        ] {
             let dir = root.join(node);
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join("name"), format!("{name}\n")).unwrap();
             std::fs::write(dir.join("index"), format!("{index}\n")).unwrap();
         }
-        assert_eq!(v4l2_node(&root, "USB Camera").as_deref(), Some("/dev/video2"));
-        assert_eq!(v4l2_node(&root, "Integrated Camera").as_deref(), Some("/dev/video0"));
+        assert_eq!(
+            v4l2_node(&root, "USB Camera").as_deref(),
+            Some("/dev/video2")
+        );
+        assert_eq!(
+            v4l2_node(&root, "Integrated Camera").as_deref(),
+            Some("/dev/video0")
+        );
         assert_eq!(v4l2_node(&root, "Missing"), None);
         std::fs::remove_dir_all(&root).unwrap();
     }
@@ -604,7 +790,11 @@ mod tests {
     #[test]
     fn real_cameras_come_before_loopback_nodes() {
         let root = std::env::temp_dir().join(format!("phoenix-v4l2-order-{}", std::process::id()));
-        for (node, name, index, physical) in [("video0", "OBS Virtual Camera", 0, false), ("video1", "USB Camera", 0, true), ("video2", "USB Camera", 1, true)] {
+        for (node, name, index, physical) in [
+            ("video0", "OBS Virtual Camera", 0, false),
+            ("video1", "USB Camera", 0, true),
+            ("video2", "USB Camera", 1, true),
+        ] {
             let dir = root.join(node);
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join("name"), format!("{name}\n")).unwrap();
@@ -613,7 +803,10 @@ mod tests {
                 std::fs::create_dir_all(dir.join("device")).unwrap();
             }
         }
-        assert_eq!(v4l2_cameras(&root), vec!["USB Camera", "OBS Virtual Camera"]);
+        assert_eq!(
+            v4l2_cameras(&root),
+            vec!["USB Camera", "OBS Virtual Camera"]
+        );
         assert_eq!(v4l2_default(&root).as_deref(), Some("/dev/video1"));
         std::fs::remove_dir_all(&root).unwrap();
     }
@@ -627,7 +820,13 @@ mod tests {
 [AVFoundation indev @ 0x7f8] AVFoundation audio devices:
 [AVFoundation indev @ 0x7f8] [0] MacBook Pro Microphone
 [in#0 @ 0x7f9] Error opening input: Input/output error";
-        assert_eq!(parse_avfoundation_devices(stderr), vec![(0, "FaceTime HD Camera".to_owned()), (1, "OBS Virtual Camera".to_owned())]);
+        assert_eq!(
+            parse_avfoundation_devices(stderr),
+            vec![
+                (0, "FaceTime HD Camera".to_owned()),
+                (1, "OBS Virtual Camera".to_owned())
+            ]
+        );
         assert_eq!(parse_avfoundation_devices(""), Vec::new());
     }
 
@@ -637,7 +836,10 @@ mod tests {
         assert_eq!(pick_mjpeg_size(l, 640, 360).as_deref(), Some("640x360"));
         assert_eq!(pick_mjpeg_size(l, 1280, 720).as_deref(), Some("1280x720"));
         assert_eq!(pick_mjpeg_size(l, 3840, 2160).as_deref(), Some("1920x1080"));
-        assert_eq!(pick_mjpeg_size("[in#0] Raw: yuyv422 : 640x480", 640, 480), None);
+        assert_eq!(
+            pick_mjpeg_size("[in#0] Raw: yuyv422 : 640x480", 640, 480),
+            None
+        );
     }
 
     #[test]
@@ -645,7 +847,10 @@ mod tests {
     fn idle_loopback_nodes_are_hidden_until_a_producer_starts() {
         let root = std::env::temp_dir().join(format!("phx-v4l2-loop-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for (node, name, state) in [("video0", "OBS Virtual Camera", Some("output")), ("video1", "USB Camera", None)] {
+        for (node, name, state) in [
+            ("video0", "OBS Virtual Camera", Some("output")),
+            ("video1", "USB Camera", None),
+        ] {
             let d = root.join(node);
             std::fs::create_dir_all(&d).unwrap();
             std::fs::write(d.join("name"), format!("{name}\n")).unwrap();
@@ -658,14 +863,20 @@ mod tests {
         }
         assert_eq!(v4l2_cameras(&root), vec!["USB Camera"]);
         std::fs::write(root.join("video0/state"), "capture\n").unwrap();
-        assert_eq!(v4l2_cameras(&root), vec!["USB Camera", "OBS Virtual Camera"]);
+        assert_eq!(
+            v4l2_cameras(&root),
+            vec!["USB Camera", "OBS Virtual Camera"]
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
     fn dshow_device_lists_keep_video_inputs_only() {
         let modern = "[dshow @ 000001] \"Integrated Camera\" (video)\n[dshow @ 000001]   Alternative name \"@device_pnp_\\\\?\\usb\"\n[dshow @ 000001] \"Microphone (Realtek)\" (audio)\n[dshow @ 000001] \"OBS Virtual Camera\" (video)\n";
-        assert_eq!(parse_dshow_devices(modern), vec!["Integrated Camera", "OBS Virtual Camera"]);
+        assert_eq!(
+            parse_dshow_devices(modern),
+            vec!["Integrated Camera", "OBS Virtual Camera"]
+        );
         let legacy = "[dshow @ 01] DirectShow video devices (some may be both video and audio devices)\n[dshow @ 01]  \"USB2.0 HD UVC WebCam\"\n[dshow @ 01]     Alternative name \"@device_pnp_x\"\n[dshow @ 01] DirectShow audio devices\n[dshow @ 01]  \"Microphone\"\n";
         assert_eq!(parse_dshow_devices(legacy), vec!["USB2.0 HD UVC WebCam"]);
     }
@@ -679,9 +890,21 @@ mod tests {
             fn codec(&self) -> Codec {
                 Codec::H264
             }
-            fn encode(&mut self, frame: &VideoFrame, force_keyframe: bool) -> Result<Option<EncodedVideo>> {
-                self.log.lock().unwrap().push((frame.width, frame.height, force_keyframe));
-                Ok(Some(EncodedVideo { codec: Codec::H264, keyframe: force_keyframe, data: vec![0, 0, 0, 1, 0x65], pts_us: frame.pts_us }))
+            fn encode(
+                &mut self,
+                frame: &VideoFrame,
+                force_keyframe: bool,
+            ) -> Result<Option<EncodedVideo>> {
+                self.log
+                    .lock()
+                    .unwrap()
+                    .push((frame.width, frame.height, force_keyframe));
+                Ok(Some(EncodedVideo {
+                    codec: Codec::H264,
+                    keyframe: force_keyframe,
+                    data: vec![0, 0, 0, 1, 0x65],
+                    pts_us: frame.pts_us,
+                }))
             }
             fn set_bitrate(&mut self, _bps: u32) -> Result<()> {
                 Ok(())
@@ -694,10 +917,17 @@ mod tests {
         let (c2, f2) = (configs.clone(), frames.clone());
         let cam = Camera::start_with_factory(
             Input::TestPattern,
-            CaptureParams { width: 640, height: 360, fps: 60, bitrate: 1_500_000 },
+            CaptureParams {
+                width: 640,
+                height: 360,
+                fps: 60,
+                bitrate: 1_500_000,
+            },
             true,
             move |cfg| {
-                c2.lock().unwrap().push((cfg.width, cfg.height, cfg.fps, cfg.bitrate_bps));
+                c2.lock()
+                    .unwrap()
+                    .push((cfg.width, cfg.height, cfg.fps, cfg.bitrate_bps));
                 Ok(Box::new(FakeEncoder { log: f2.clone() }))
             },
             |_| {},
@@ -712,7 +942,13 @@ mod tests {
 
         cam.reconfigure(1280, 720, 60, 4_500_000);
         let deadline = Instant::now() + Duration::from_secs(2);
-        while !frames.lock().unwrap().iter().any(|&(w, h, _)| (w, h) == (1280, 720)) && Instant::now() < deadline {
+        while !frames
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|&(w, h, _)| (w, h) == (1280, 720))
+            && Instant::now() < deadline
+        {
             std::thread::sleep(Duration::from_millis(5));
         }
 
@@ -721,7 +957,10 @@ mod tests {
         cam.stop();
 
         let cfgs = configs.lock().unwrap().clone();
-        assert_eq!(cfgs, vec![(640, 360, 60, 1_500_000), (1280, 720, 60, 4_500_000)]);
+        assert_eq!(
+            cfgs,
+            vec![(640, 360, 60, 1_500_000), (1280, 720, 60, 4_500_000)]
+        );
         let fl = frames.lock().unwrap();
         let first_new = fl.iter().find(|&&(w, h, _)| (w, h) == (1280, 720)).copied();
         assert_eq!(first_new, Some((1280, 720, true)));
@@ -734,9 +973,18 @@ mod tests {
             fn codec(&self) -> Codec {
                 Codec::H264
             }
-            fn encode(&mut self, frame: &VideoFrame, force_keyframe: bool) -> Result<Option<EncodedVideo>> {
+            fn encode(
+                &mut self,
+                frame: &VideoFrame,
+                force_keyframe: bool,
+            ) -> Result<Option<EncodedVideo>> {
                 self.0.lock().unwrap().push(force_keyframe);
-                Ok(Some(EncodedVideo { codec: Codec::H264, keyframe: force_keyframe, data: vec![0, 0, 0, 1, 0x65], pts_us: frame.pts_us }))
+                Ok(Some(EncodedVideo {
+                    codec: Codec::H264,
+                    keyframe: force_keyframe,
+                    data: vec![0, 0, 0, 1, 0x65],
+                    pts_us: frame.pts_us,
+                }))
             }
             fn set_bitrate(&mut self, _bps: u32) -> Result<()> {
                 Ok(())
@@ -746,7 +994,12 @@ mod tests {
         let l2 = log.clone();
         let cam = Camera::start_with_factory(
             Input::TestPattern,
-            CaptureParams { width: 64, height: 36, fps: 50, bitrate: 500_000 },
+            CaptureParams {
+                width: 64,
+                height: 36,
+                fps: 50,
+                bitrate: 500_000,
+            },
             true,
             move |_| Ok(Box::new(Keys(l2.clone()))),
             |_| {},
@@ -756,7 +1009,10 @@ mod tests {
         std::thread::sleep(Duration::from_millis(200));
         flag.store(true, Ordering::Relaxed);
         std::thread::sleep(Duration::from_millis(200));
-        assert!(flag.load(Ordering::Relaxed), "held back until the minimum interval passes");
+        assert!(
+            flag.load(Ordering::Relaxed),
+            "held back until the minimum interval passes"
+        );
         let deadline = Instant::now() + KEYFRAME_MIN_INTERVAL + Duration::from_secs(2);
         while flag.load(Ordering::Relaxed) && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(10));
@@ -776,9 +1032,18 @@ mod tests {
             fn codec(&self) -> Codec {
                 Codec::H264
             }
-            fn encode(&mut self, frame: &VideoFrame, force_keyframe: bool) -> Result<Option<EncodedVideo>> {
+            fn encode(
+                &mut self,
+                frame: &VideoFrame,
+                force_keyframe: bool,
+            ) -> Result<Option<EncodedVideo>> {
                 self.0.lock().unwrap().push(force_keyframe);
-                Ok(Some(EncodedVideo { codec: Codec::H264, keyframe: force_keyframe, data: vec![0, 0, 0, 1, 0x65], pts_us: frame.pts_us }))
+                Ok(Some(EncodedVideo {
+                    codec: Codec::H264,
+                    keyframe: force_keyframe,
+                    data: vec![0, 0, 0, 1, 0x65],
+                    pts_us: frame.pts_us,
+                }))
             }
             fn set_bitrate(&mut self, _bps: u32) -> Result<()> {
                 Ok(())
@@ -788,7 +1053,12 @@ mod tests {
         let l2 = log.clone();
         let cam = Camera::start_with_factory(
             Input::TestPattern,
-            CaptureParams { width: 64, height: 36, fps: 50, bitrate: 500_000 },
+            CaptureParams {
+                width: 64,
+                height: 36,
+                fps: 50,
+                bitrate: 500_000,
+            },
             true,
             move |_| Ok(Box::new(Keys(l2.clone()))),
             |_| {},

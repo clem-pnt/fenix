@@ -1,4 +1,7 @@
-use gpui::{Animation, AnimationExt as _, AnyElement, InteractiveElement, IntoElement, MouseButton, ParentElement, SharedString, Styled, div};
+use gpui::{
+    Animation, AnimationExt as _, AnyElement, InteractiveElement, IntoElement, MouseButton,
+    ParentElement, SharedString, Styled, div,
+};
 use phoenix_theme::{c, generated::idx, tok, z};
 
 pub fn toast(t: SharedString) -> AnyElement {
@@ -31,9 +34,11 @@ pub fn toast(t: SharedString) -> AnyElement {
             .flex()
             .justify_center()
             .child(card)
-            .with_animation(gpui::ElementId::Name(format!("toast-{t}").into()), Animation::new(std::time::Duration::from_millis(300)), |d, p| {
-                d.opacity(p).mt(z(-40. * (1. - p)))
-            }),
+            .with_animation(
+                gpui::ElementId::Name(format!("toast-{t}").into()),
+                Animation::new(std::time::Duration::from_millis(300)),
+                |d, p| d.opacity(p).mt(z(-40. * (1. - p))),
+            ),
     )
     .with_priority(30)
     .into_any_element()

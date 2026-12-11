@@ -45,7 +45,11 @@ fn rays(alpha: f32) -> gpui::Canvas<()> {
             };
             for w in RAYS.windows(2) {
                 let (hi, lo) = (w[0].0 - 90., w[1].0 - 90.);
-                let col = if w[1].1 { gpui::hsla(0., 0., 1., alpha) } else { gpui::hsla(0., 0., 221. / 255., alpha) };
+                let col = if w[1].1 {
+                    gpui::hsla(0., 0., 1., alpha)
+                } else {
+                    gpui::hsla(0., 0., 221. / 255., alpha)
+                };
                 for turn in [0., 180.] {
                     let mut pb = gpui::PathBuilder::fill();
                     pb.move_to(c);
@@ -66,8 +70,18 @@ fn rays(alpha: f32) -> gpui::Canvas<()> {
 }
 
 const SYMBOL: &str = "a53fe63d4b568d70.svg";
-const PRIMARY: [&str; 4] = ["3e4d5e236f62c4ba.png", "c385ef9dd294be87.png", "ec22204197211dc7.png", "47b5cca448b07ece.png"];
-const SECONDARY: [&str; 4] = ["f3cbcdad40b7140d.png", "65e38691f7c05321.png", "3f93966b676ef0fb.png", "2063fc2ef0c778bf.png"];
+const PRIMARY: [&str; 4] = [
+    "3e4d5e236f62c4ba.png",
+    "c385ef9dd294be87.png",
+    "ec22204197211dc7.png",
+    "47b5cca448b07ece.png",
+];
+const SECONDARY: [&str; 4] = [
+    "f3cbcdad40b7140d.png",
+    "65e38691f7c05321.png",
+    "3f93966b676ef0fb.png",
+    "2063fc2ef0c778bf.png",
+];
 const ARROWS: [(&str, &str, &str); 4] = [
     ("left", "574907598f87a615.svg", "ddr-left"),
     ("down", "0a9fe5975bf11d56.svg", "ddr-down"),
@@ -107,7 +121,11 @@ fn preload_now() {
 }
 
 pub fn demon_combo(keys: &[String]) -> bool {
-    keys.len() >= 5 && keys[keys.len() - 5..].iter().map(String::as_str).eq(["h", "h", "right", "n", "k"])
+    keys.len() >= 5
+        && keys[keys.len() - 5..]
+            .iter()
+            .map(String::as_str)
+            .eq(["h", "h", "right", "n", "k"])
 }
 
 pub fn demon_active() -> bool {
@@ -132,7 +150,10 @@ pub fn on_key<H: EasterHost>(ks: &gpui::Keystroke, cx: &mut Context<H>) -> bool 
         demon_combo(&s.keys)
     });
     if fire && !phoenix_base::prefs::reduced_motion() {
-        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64) | 1;
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1, |d| d.as_nanos() as u64)
+            | 1;
         with(|s| {
             s.demon = Some((Instant::now(), seed));
             s.keys.clear();
@@ -146,7 +167,8 @@ pub fn on_key<H: EasterHost>(ks: &gpui::Keystroke, cx: &mut Context<H>) -> bool 
     if let Some(i) = ARROWS.iter().position(|(k, _, _)| *k == ks.key) {
         let now = Instant::now();
         let play = with(|s| {
-            let ok = s.arrows[i].is_none_or(|t| now.duration_since(t) >= Duration::from_millis(100));
+            let ok =
+                s.arrows[i].is_none_or(|t| now.duration_since(t) >= Duration::from_millis(100));
             s.arrows[i] = Some(now);
             ok
         });
@@ -172,21 +194,23 @@ pub fn toggle_lofi() {
 }
 
 fn fade(h: Handle, from: f32, to: f32, stop: bool) {
-    let _ = std::thread::Builder::new().name("lofi-fade".into()).spawn(move || {
-        let step = 0.2 * (to - from);
-        let mut v = from;
-        loop {
-            std::thread::sleep(Duration::from_millis(100));
-            v = (v + step).clamp(0., 0.5);
-            h.set_volume(v);
-            if (step >= 0. && v >= to) || (step < 0. && v <= to) {
-                break;
+    let _ = std::thread::Builder::new()
+        .name("lofi-fade".into())
+        .spawn(move || {
+            let step = 0.2 * (to - from);
+            let mut v = from;
+            loop {
+                std::thread::sleep(Duration::from_millis(100));
+                v = (v + step).clamp(0., 0.5);
+                h.set_volume(v);
+                if (step >= 0. && v >= to) || (step < 0. && v <= to) {
+                    break;
+                }
             }
-        }
-        if stop {
-            h.stop();
-        }
-    });
+            if stop {
+                h.stop();
+            }
+        });
 }
 
 fn rng(seed: &mut u64) -> f32 {
@@ -246,19 +270,75 @@ fn part(p: &Part, t: f32, k: f32, base: (f32, f32)) -> Option<AnyElement> {
 
 fn primary() -> [Part; 4] {
     [
-        Part { file: PRIMARY[0], rect: (43., 69., 70., 69.), origin: None, anim: (2., 1.), scale: (0.2, 0.8), plateau: (0.08, 0.7) },
-        Part { file: PRIMARY[1], rect: (30., 56., 96., 95.), origin: None, anim: (3., 0.), scale: (0.2, 0.9), plateau: (0.08, 0.7) },
-        Part { file: PRIMARY[2], rect: (0., 59., 183., 104.), origin: Some((77., 43.)), anim: (2.5, 1.5), scale: (0., 1.), plateau: (0.2, 0.5) },
-        Part { file: PRIMARY[3], rect: (71., 0., 69., 180.), origin: Some((3., 110.)), anim: (2., 1.), scale: (0., 1.), plateau: (0.3, 0.5) },
+        Part {
+            file: PRIMARY[0],
+            rect: (43., 69., 70., 69.),
+            origin: None,
+            anim: (2., 1.),
+            scale: (0.2, 0.8),
+            plateau: (0.08, 0.7),
+        },
+        Part {
+            file: PRIMARY[1],
+            rect: (30., 56., 96., 95.),
+            origin: None,
+            anim: (3., 0.),
+            scale: (0.2, 0.9),
+            plateau: (0.08, 0.7),
+        },
+        Part {
+            file: PRIMARY[2],
+            rect: (0., 59., 183., 104.),
+            origin: Some((77., 43.)),
+            anim: (2.5, 1.5),
+            scale: (0., 1.),
+            plateau: (0.2, 0.5),
+        },
+        Part {
+            file: PRIMARY[3],
+            rect: (71., 0., 69., 180.),
+            origin: Some((3., 110.)),
+            anim: (2., 1.),
+            scale: (0., 1.),
+            plateau: (0.3, 0.5),
+        },
     ]
 }
 
 fn secondary() -> [Part; 4] {
     [
-        Part { file: SECONDARY[0], rect: (58., 130., 61., 58.), origin: Some((30.5, 27.5)), anim: (2., 1.), scale: (0.2, 0.8), plateau: (0.08, 0.7) },
-        Part { file: SECONDARY[1], rect: (46., 115., 85., 85.), origin: None, anim: (3., 0.), scale: (0.2, 0.9), plateau: (0.08, 0.7) },
-        Part { file: SECONDARY[2], rect: (19., 68., 162., 173.), origin: Some((70., 91.)), anim: (2.5, 1.5), scale: (0., 1.), plateau: (0.2, 0.5) },
-        Part { file: SECONDARY[3], rect: (5., 6., 156., 306.), origin: Some((87., 150.)), anim: (2., 1.), scale: (0., 1.), plateau: (0.3, 0.5) },
+        Part {
+            file: SECONDARY[0],
+            rect: (58., 130., 61., 58.),
+            origin: Some((30.5, 27.5)),
+            anim: (2., 1.),
+            scale: (0.2, 0.8),
+            plateau: (0.08, 0.7),
+        },
+        Part {
+            file: SECONDARY[1],
+            rect: (46., 115., 85., 85.),
+            origin: None,
+            anim: (3., 0.),
+            scale: (0.2, 0.9),
+            plateau: (0.08, 0.7),
+        },
+        Part {
+            file: SECONDARY[2],
+            rect: (19., 68., 162., 173.),
+            origin: Some((70., 91.)),
+            anim: (2.5, 1.5),
+            scale: (0., 1.),
+            plateau: (0.2, 0.5),
+        },
+        Part {
+            file: SECONDARY[3],
+            rect: (5., 6., 156., 306.),
+            origin: Some((87., 150.)),
+            anim: (2., 1.),
+            scale: (0., 1.),
+            plateau: (0.3, 0.5),
+        },
     ]
 }
 
@@ -267,7 +347,9 @@ const SYMBOL_MS: f32 = 1800. + 240. * 8. + 750.;
 const CLOSE_MS: f32 = SYMBOL_MS + 3000.;
 
 pub fn shake_offset(window: &mut gpui::Window) -> (f32, f32) {
-    let Some((start, seed)) = with(|s| s.demon) else { return (0., 0.) };
+    let Some((start, seed)) = with(|s| s.demon) else {
+        return (0., 0.);
+    };
     let ms = start.elapsed().as_secs_f32() * 1000.;
     if !(SHOW_MS..SHOW_MS + 2400.).contains(&ms) {
         return (0., 0.);
@@ -275,11 +357,18 @@ pub fn shake_offset(window: &mut gpui::Window) -> (f32, f32) {
     window.request_animation_frame();
     let frame = ((ms - SHOW_MS) / 16.7) as u64;
     let mut r = seed ^ frame.wrapping_mul(0x9e37_79b9_7f4a_7c15);
-    let dir = if (frame / 2).is_multiple_of(2) { -1. } else { 1. };
+    let dir = if (frame / 2).is_multiple_of(2) {
+        -1.
+    } else {
+        1.
+    };
     (dir * 5., (rng(&mut r) * 2. - 1.) * 5.)
 }
 
-pub fn render_demon<H: EasterHost>(window: &mut gpui::Window, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn render_demon<H: EasterHost>(
+    window: &mut gpui::Window,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     let (start, seed) = with(|s| s.demon)?;
     let ms = start.elapsed().as_secs_f32() * 1000.;
     if ms >= CLOSE_MS + 500. {
@@ -291,7 +380,11 @@ pub fn render_demon<H: EasterHost>(window: &mut gpui::Window, cx: &mut Context<H
     window.request_animation_frame();
     let vp = window.viewport_size();
     let (cw, ch) = (f32::from(vp.width), f32::from(vp.height));
-    let backdrop = if ms < CLOSE_MS { (ms / 1000.).min(1.) } else { 1. - ((ms - CLOSE_MS) / 500.).min(1.) };
+    let backdrop = if ms < CLOSE_MS {
+        (ms / 1000.).min(1.)
+    } else {
+        1. - ((ms - CLOSE_MS) / 500.).min(1.)
+    };
     let mut layer = div().absolute().top_0().left_0().size_full();
     if (SHOW_MS..SYMBOL_MS).contains(&ms) {
         for i in 0..8u64 {
@@ -310,7 +403,12 @@ pub fn render_demon<H: EasterHost>(window: &mut gpui::Window, cx: &mut Context<H
             }
             if t >= 0.12 {
                 for p in secondary() {
-                    layer = layer.children(part(&p, t - 0.12, k, (left + (dx - 88.) * k, top + (dy - 156.) * k)));
+                    layer = layer.children(part(
+                        &p,
+                        t - 0.12,
+                        k,
+                        (left + (dx - 88.) * k, top + (dy - 156.) * k),
+                    ));
                 }
             }
         }
@@ -319,13 +417,35 @@ pub fn render_demon<H: EasterHost>(window: &mut gpui::Window, cx: &mut Context<H
         && let Some(path) = asset_file(SYMBOL)
     {
         let q = (ms - SYMBOL_MS) / 3000.;
-        let (o, s) = if q < 0.05 { (q / 0.15, 0.8 + 0.25 * (q / 0.05)) } else if q < 0.15 { (q / 0.15, 1.05 - 0.05 * ((q - 0.05) / 0.1)) } else { (1., 1.) };
-        let bg = if q < 0.05 { q / 0.05 * 0.2 } else if q < 0.15 { 0.2 } else if q < 0.6 { 0.2 * (1. - (q - 0.15) / 0.45) } else { 0. };
+        let (o, s) = if q < 0.05 {
+            (q / 0.15, 0.8 + 0.25 * (q / 0.05))
+        } else if q < 0.15 {
+            (q / 0.15, 1.05 - 0.05 * ((q - 0.05) / 0.1))
+        } else {
+            (1., 1.)
+        };
+        let bg = if q < 0.05 {
+            q / 0.05 * 0.2
+        } else if q < 0.15 {
+            0.2
+        } else if q < 0.6 {
+            0.2 * (1. - (q - 0.15) / 0.45)
+        } else {
+            0.
+        };
         let w = (cw * 0.8).min(ch * 0.6 * 360. / 280.) * s;
         let h = w * 280. / 360.;
-        layer = layer
-            .child(rays(bg))
-            .child(div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().child(img(path).w(px(w)).h(px(h)).opacity(o)));
+        layer = layer.child(rays(bg)).child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(img(path).w(px(w)).h(px(h)).opacity(o)),
+        );
     }
     Some(
         gpui::deferred(
@@ -336,7 +456,12 @@ pub fn render_demon<H: EasterHost>(window: &mut gpui::Window, cx: &mut Context<H
                 .left_0()
                 .size_full()
                 .occlude()
-                .child(div().absolute().top_0().left_0().size_full().bg(gpui::hsla(0., 0., 0., 0.5 * backdrop)))
+                .child(div().absolute().top_0().left_0().size_full().bg(gpui::hsla(
+                    0.,
+                    0.,
+                    0.,
+                    0.5 * backdrop,
+                )))
                 .child(layer),
         )
         .with_priority(21)
@@ -365,7 +490,12 @@ pub fn arrows() -> AnyElement {
 
 pub fn arrows_animating() -> bool {
     let now = Instant::now();
-    with(|s| s.arrows.iter().flatten().any(|t| now.duration_since(*t) < Duration::from_millis(520)))
+    with(|s| {
+        s.arrows
+            .iter()
+            .flatten()
+            .any(|t| now.duration_since(*t) < Duration::from_millis(520))
+    })
 }
 
 #[cfg(test)]

@@ -1,5 +1,10 @@
-use gpui::{AnyElement, App, FontWeight, HighlightStyle, IntoElement, InteractiveText, ParentElement, Pixels, SharedString, Size, Styled, StyledText, div, prelude::*};
-use phoenix_api::rest::reporting::{ReportElement, ReportMenu, ReportNode, ReportStep, ReportTarget};
+use gpui::{
+    AnyElement, App, FontWeight, HighlightStyle, InteractiveText, IntoElement, ParentElement,
+    Pixels, SharedString, Size, Styled, StyledText, div, prelude::*,
+};
+use phoenix_api::rest::reporting::{
+    ReportElement, ReportMenu, ReportNode, ReportStep, ReportTarget,
+};
 use phoenix_backend::types::actions::ActionRequest;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::BtnKind;
@@ -7,7 +12,15 @@ use phoenix_ui_kit::tag::Tag as _;
 
 pub const SUCCESS_ART: &str = "https://cdn.discordapp.com/assets/content/9d1441338ce9090a7c1e9fab8fe34e58daa2ab7df4ac84fa280c308869d8f27b.svg";
 
-pub const MORE_ELEMENTS: [&str; 7] = ["ignore_users", "block_users", "mute_users", "delete_message", "leave_guild", "deauthorize_app", "share_with_parents"];
+pub const MORE_ELEMENTS: [&str; 7] = [
+    "ignore_users",
+    "block_users",
+    "mute_users",
+    "delete_message",
+    "leave_guild",
+    "deauthorize_app",
+    "share_with_parents",
+];
 
 thread_local! {
     pub static CONTENT_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
@@ -29,7 +42,19 @@ pub struct Report {
 
 impl Report {
     pub fn new(target: ReportTarget) -> Self {
-        Self { target, menu: None, current: 0, history: Vec::new(), picks: Vec::new(), error: None, load_error: None, sending: false, auto_sent: None, viewport: None, done: Vec::new() }
+        Self {
+            target,
+            menu: None,
+            current: 0,
+            history: Vec::new(),
+            picks: Vec::new(),
+            error: None,
+            load_error: None,
+            sending: false,
+            auto_sent: None,
+            viewport: None,
+            done: Vec::new(),
+        }
     }
 
     pub fn current(&self) -> Option<&ReportNode> {
@@ -44,8 +69,14 @@ impl Report {
     }
 
     pub fn preselected(&self) -> Vec<(String, String)> {
-        let Some(cb) = self.current().and_then(|n| n.element("checkbox")) else { return Vec::new() };
-        cb.checkbox_options().into_iter().filter(|o| o.preselected).map(|o| (o.key, o.label)).collect()
+        let Some(cb) = self.current().and_then(|n| n.element("checkbox")) else {
+            return Vec::new();
+        };
+        cb.checkbox_options()
+            .into_iter()
+            .filter(|o| o.preselected)
+            .map(|o| (o.key, o.label))
+            .collect()
     }
 
     pub fn go(&mut self, label: String, target: u64) -> Option<ActionRequest> {
@@ -53,7 +84,12 @@ impl Report {
         let target = menu.resolve(target);
         menu.node(target)?;
         let picks = std::mem::take(&mut self.picks);
-        self.history.push(ReportStep { node: self.current, label, target, picks });
+        self.history.push(ReportStep {
+            node: self.current,
+            label,
+            target,
+            picks,
+        });
         self.current = target;
         self.picks = self.preselected();
         self.error = None;
@@ -78,7 +114,12 @@ impl Report {
 
     pub fn steps(&self, target: u64) -> Vec<ReportStep> {
         let mut s = self.history.clone();
-        s.push(ReportStep { node: self.current, label: String::new(), target, picks: self.picks.clone() });
+        s.push(ReportStep {
+            node: self.current,
+            label: String::new(),
+            target,
+            picks: self.picks.clone(),
+        });
         s
     }
 
@@ -90,7 +131,11 @@ impl Report {
         let steps = self.steps(menu.success_node_id);
         self.sending = true;
         self.error = None;
-        Some(ActionRequest::SubmitReport { menu, target: self.target, steps })
+        Some(ActionRequest::SubmitReport {
+            menu,
+            target: self.target,
+            steps,
+        })
     }
 
     pub fn auto_submit(&mut self) -> Option<ActionRequest> {
@@ -101,7 +146,11 @@ impl Report {
         let id = node.id;
         self.auto_sent = Some(id);
         let menu = self.menu.clone()?;
-        Some(ActionRequest::SubmitReport { menu, target: self.target, steps: self.steps(id) })
+        Some(ActionRequest::SubmitReport {
+            menu,
+            target: self.target,
+            steps: self.steps(id),
+        })
     }
 
     pub fn submitted(&mut self, ok: Result<(), String>) {
@@ -112,11 +161,22 @@ impl Report {
                     && self.menu.as_ref().and_then(|m| m.node(success)).is_some()
                 {
                     let picks = std::mem::take(&mut self.picks);
-                    self.history.push(ReportStep { node: self.current, label: String::new(), target: success, picks });
+                    self.history.push(ReportStep {
+                        node: self.current,
+                        label: String::new(),
+                        target: success,
+                        picks,
+                    });
                     self.current = success;
                 }
             }
-            Err(e) => self.error = Some(if e.contains("50035") { phoenix_i18n::t!("report.error_form") } else { phoenix_i18n::t!("report.error") }),
+            Err(e) => {
+                self.error = Some(if e.contains("50035") {
+                    phoenix_i18n::t!("report.error_form")
+                } else {
+                    phoenix_i18n::t!("report.error")
+                })
+            }
         }
     }
 
@@ -124,7 +184,13 @@ impl Report {
         let mut out = Vec::new();
         for s in &self.history {
             if !s.picks.is_empty() {
-                out.push(s.picks.iter().map(|(_, l)| l.as_str()).collect::<Vec<_>>().join(", "));
+                out.push(
+                    s.picks
+                        .iter()
+                        .map(|(_, l)| l.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                );
             }
             if !s.label.is_empty() {
                 out.push(s.label.clone());
@@ -138,15 +204,37 @@ pub fn text_width(cx: &App, size: Pixels, s: &str) -> f32 {
     font.weight = FontWeight::MEDIUM;
     let ts = cx.text_system();
     let id = ts.resolve_font(&font);
-    s.chars().map(|ch| ts.advance(id, size, ch).map(|a| f32::from(a.width)).unwrap_or(0.)).sum()
+    s.chars()
+        .map(|ch| {
+            ts.advance(id, size, ch)
+                .map(|a| f32::from(a.width))
+                .unwrap_or(0.)
+        })
+        .sum()
 }
 
 pub fn section_title(t: SharedString) -> gpui::Div {
-    div().mb(z(8.)).text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(t)
+    div()
+        .mb(z(8.))
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(c(tok(idx::TEXT_DEFAULT)))
+        .child(t)
 }
-pub fn list_row(id: impl Into<gpui::ElementId>, first: bool, last: bool, min_h: f32, label: SharedString, icon: &'static str, icon_size: f32) -> gpui::Stateful<gpui::Div> {
+pub fn list_row(
+    id: impl Into<gpui::ElementId>,
+    first: bool,
+    last: bool,
+    min_h: f32,
+    label: SharedString,
+    icon: &'static str,
+    icon_size: f32,
+) -> gpui::Stateful<gpui::Div> {
     let id: gpui::ElementId = id.into();
-    let nid = phoenix_ui_kit::tag::id_for(|| format!("report-row-{}", phoenix_ui_kit::tag::slug(&id.to_string())));
+    let nid = phoenix_ui_kit::tag::id_for(|| {
+        format!("report-row-{}", phoenix_ui_kit::tag::slug(&id.to_string()))
+    });
     div()
         .id(id)
         .w_full()
@@ -156,7 +244,9 @@ pub fn list_row(id: impl Into<gpui::ElementId>, first: bool, last: bool, min_h: 
         .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
         .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
         .active(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG))))
-        .when(!last, |d| d.border_b_1().border_color(c(tok(idx::BORDER_MUTED))))
+        .when(!last, |d| {
+            d.border_b_1().border_color(c(tok(idx::BORDER_MUTED)))
+        })
         .when(first, |d| d.rounded_t(z(12.)))
         .when(last, |d| d.rounded_b(z(12.)))
         .node_opt("menuitem", nid)
@@ -182,19 +272,41 @@ pub fn list_row(id: impl Into<gpui::ElementId>, first: bool, last: bool, min_h: 
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(icon_size)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path(icon))
+                        .size(z(icon_size))
+                        .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
+                ),
         )
 }
 
-pub fn checkbox_row(id: usize, label: SharedString, description: Option<String>, on: bool) -> gpui::Stateful<gpui::Div> {
+pub fn checkbox_row(
+    id: usize,
+    label: SharedString,
+    description: Option<String>,
+    on: bool,
+) -> gpui::Stateful<gpui::Div> {
     let (bg, border, hbg, hborder) = if on {
-        (idx::CHECKBOX_BACKGROUND_SELECTED_DEFAULT, idx::CHECKBOX_BORDER_SELECTED_DEFAULT, idx::CHECKBOX_BACKGROUND_SELECTED_HOVER, idx::CHECKBOX_BORDER_SELECTED_HOVER)
+        (
+            idx::CHECKBOX_BACKGROUND_SELECTED_DEFAULT,
+            idx::CHECKBOX_BORDER_SELECTED_DEFAULT,
+            idx::CHECKBOX_BACKGROUND_SELECTED_HOVER,
+            idx::CHECKBOX_BORDER_SELECTED_HOVER,
+        )
     } else {
-        (idx::CHECKBOX_BACKGROUND_DEFAULT, idx::CHECKBOX_BORDER_DEFAULT, idx::CHECKBOX_BACKGROUND_HOVER, idx::CHECKBOX_BORDER_HOVER)
+        (
+            idx::CHECKBOX_BACKGROUND_DEFAULT,
+            idx::CHECKBOX_BORDER_DEFAULT,
+            idx::CHECKBOX_BACKGROUND_HOVER,
+            idx::CHECKBOX_BORDER_HOVER,
+        )
     };
     div()
         .id(("report-check", id))
-        .node(if on { "checkbox-on" } else { "checkbox" }, || format!("report-check-{id}"))
+        .node(if on { "checkbox-on" } else { "checkbox" }, || {
+            format!("report-check-{id}")
+        })
         .group("report-check")
         .w_full()
         .flex()
@@ -210,11 +322,20 @@ pub fn checkbox_row(id: usize, label: SharedString, description: Option<String>,
                 .border_1()
                 .border_color(c(tok(border)))
                 .bg(c(tok(bg)))
-                .group_hover("report-check", |s| s.bg(c(tok(hbg))).border_color(c(tok(hborder))))
+                .group_hover("report-check", |s| {
+                    s.bg(c(tok(hbg))).border_color(c(tok(hborder)))
+                })
                 .flex()
                 .items_center()
                 .justify_center()
-                .when(on, |d| d.child(gpui::svg().path(phoenix_theme::icons::path("check-small-bold")).size(z(18.)).text_color(c(tok(idx::CHECKBOX_ICON_ACTIVE))))),
+                .when(on, |d| {
+                    d.child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("check-small-bold"))
+                            .size(z(18.))
+                            .text_color(c(tok(idx::CHECKBOX_ICON_ACTIVE))),
+                    )
+                }),
         )
         .child(
             div()
@@ -222,16 +343,38 @@ pub fn checkbox_row(id: usize, label: SharedString, description: Option<String>,
                 .min_w_0()
                 .flex()
                 .flex_col()
-                .child(div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).child(label))
-                .children(description.map(|d| div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(d))),
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .child(label),
+                )
+                .children(description.map(|d| {
+                    div()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .text_color(c(tok(idx::TEXT_MUTED)))
+                        .child(d)
+                })),
         )
 }
 
 pub fn notice(text: SharedString, critical: bool) -> gpui::Div {
     let (border, bg, icon, glyph) = if critical {
-        (idx::INLINENOTICE_BORDER_CRITICAL, idx::BACKGROUND_FEEDBACK_MOD_CRITICAL, idx::ICON_FEEDBACK_CRITICAL, "warning")
+        (
+            idx::INLINENOTICE_BORDER_CRITICAL,
+            idx::BACKGROUND_FEEDBACK_MOD_CRITICAL,
+            idx::ICON_FEEDBACK_CRITICAL,
+            "warning",
+        )
     } else {
-        (idx::INLINENOTICE_BORDER_INFO, idx::BACKGROUND_FEEDBACK_MOD_INFO, idx::ICON_FEEDBACK_INFO, "info")
+        (
+            idx::INLINENOTICE_BORDER_INFO,
+            idx::BACKGROUND_FEEDBACK_MOD_INFO,
+            idx::ICON_FEEDBACK_INFO,
+            "info",
+        )
     };
     div()
         .w_full()
@@ -243,22 +386,52 @@ pub fn notice(text: SharedString, critical: bool) -> gpui::Div {
         .border_1()
         .border_color(c(tok(border)))
         .bg(c(tok(bg)))
-        .child(gpui::svg().path(phoenix_theme::icons::path(glyph)).flex_none().size(z(16.)).mt(z(1.)).text_color(c(tok(icon))))
-        .child(div().flex_1().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_STRONG))).child(text))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(glyph))
+                .flex_none()
+                .size(z(16.))
+                .mt(z(1.))
+                .text_color(c(tok(icon))),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(text),
+        )
 }
 
 pub fn legal() -> AnyElement {
-    let (a, l, b) = (phoenix_i18n::t!("report.legal_before"), phoenix_i18n::t!("report.legal_link"), phoenix_i18n::t!("report.legal_after"));
+    let (a, l, b) = (
+        phoenix_i18n::t!("report.legal_before"),
+        phoenix_i18n::t!("report.legal_link"),
+        phoenix_i18n::t!("report.legal_after"),
+    );
     let start = a.len();
     let end = start + l.len();
     let text: SharedString = format!("{a}{l}{b}").into();
-    let styled = StyledText::new(text).with_highlights([(start..end, HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() })]);
+    let styled = StyledText::new(text).with_highlights([(
+        start..end,
+        HighlightStyle {
+            color: Some(c(tok(idx::TEXT_LINK))),
+            ..Default::default()
+        },
+    )]);
     div()
         .w_full()
         .text_size(z(14.))
         .line_height(z(18.))
         .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .child(InteractiveText::new("report-legal", styled).on_click(std::iter::once(start..end).collect(), |_, _, cx| cx.open_url("https://discord.com/guidelines")))
+        .child(
+            InteractiveText::new("report-legal", styled)
+                .on_click(std::iter::once(start..end).collect(), |_, _, cx| {
+                    cx.open_url("https://discord.com/guidelines")
+                }),
+        )
         .into_any_element()
 }
 
@@ -267,7 +440,11 @@ pub fn links(node: &ReportNode, first: bool) -> Vec<AnyElement> {
     if !ls.iter().any(|e| e.link_localized()) {
         return Vec::new();
     }
-    let shown: Vec<_> = ls.iter().filter(|e| e.link_localized()).filter_map(|e| e.link()).collect();
+    let shown: Vec<_> = ls
+        .iter()
+        .filter(|e| e.link_localized())
+        .filter_map(|e| e.link())
+        .collect();
     let mut out = Vec::new();
     if !ls.iter().any(|e| e.link_header_hidden()) {
         out.push(section_title(phoenix_i18n::t!("report.learn_more")).into_any_element());
@@ -279,7 +456,19 @@ pub fn links(node: &ReportNode, first: bool) -> Vec<AnyElement> {
             Some(d) => format!("{}\n{d}", l.text).into(),
             None => l.text.clone().into(),
         };
-        out.push(list_row(("report-link", i), first && i == 0, i + 1 == n, 64., label, "link-external", 18.).on_click(move |_, _, cx| cx.open_url(&url)).into_any_element());
+        out.push(
+            list_row(
+                ("report-link", i),
+                first && i == 0,
+                i + 1 == n,
+                64.,
+                label,
+                "link-external",
+                18.,
+            )
+            .on_click(move |_, _, cx| cx.open_url(&url))
+            .into_any_element(),
+        );
     }
     out
 }
@@ -311,7 +500,13 @@ impl Upsell {
     pub fn subtypes(self) -> &'static [&'static str] {
         match self {
             Self::DmSpam => &["sub_spam"],
-            Self::SexualMedia => &["sub_csam", "sub_loli", "sub_ncp", "sub_sexually_degrading_content", "sub_unsolicited_porn"],
+            Self::SexualMedia => &[
+                "sub_csam",
+                "sub_loli",
+                "sub_ncp",
+                "sub_sexually_degrading_content",
+                "sub_unsolicited_porn",
+            ],
             Self::GraphicMedia => &["sub_gore", "sub_glorifying_violence"],
         }
     }
@@ -326,25 +521,51 @@ impl Upsell {
 
     pub fn texts(self) -> (SharedString, SharedString) {
         match self {
-            Self::DmSpam => (phoenix_i18n::t!("report.upsell_spam"), phoenix_i18n::t!("report.upsell_spam_desc")),
-            Self::SexualMedia => (phoenix_i18n::t!("report.upsell_sexual"), phoenix_i18n::t!("report.upsell_sexual_desc")),
-            Self::GraphicMedia => (phoenix_i18n::t!("report.upsell_graphic"), phoenix_i18n::t!("report.upsell_graphic_desc")),
+            Self::DmSpam => (
+                phoenix_i18n::t!("report.upsell_spam"),
+                phoenix_i18n::t!("report.upsell_spam_desc"),
+            ),
+            Self::SexualMedia => (
+                phoenix_i18n::t!("report.upsell_sexual"),
+                phoenix_i18n::t!("report.upsell_sexual_desc"),
+            ),
+            Self::GraphicMedia => (
+                phoenix_i18n::t!("report.upsell_graphic"),
+                phoenix_i18n::t!("report.upsell_graphic_desc"),
+            ),
         }
     }
 
-    pub fn patches(self, proto: &std::collections::HashMap<&'static str, u64>) -> Vec<(&'static str, usize)> {
+    pub fn patches(
+        self,
+        proto: &std::collections::HashMap<&'static str, u64>,
+    ) -> Vec<(&'static str, usize)> {
         use phoenix_backend::types::synced_map::get_pick;
         match self {
             Self::DmSpam => vec![("spam", SPAM_NON_FRIENDS)],
-            Self::SexualMedia => SEXUAL_FILTERS.iter().filter(|f| get_pick(proto, f) == SHOW).map(|f| (*f, BLUR)).collect(),
-            Self::GraphicMedia => GRAPHIC_FILTERS.iter().filter(|f| get_pick(proto, f) == SHOW).map(|f| (*f, BLUR)).collect(),
+            Self::SexualMedia => SEXUAL_FILTERS
+                .iter()
+                .filter(|f| get_pick(proto, f) == SHOW)
+                .map(|f| (*f, BLUR))
+                .collect(),
+            Self::GraphicMedia => GRAPHIC_FILTERS
+                .iter()
+                .filter(|f| get_pick(proto, f) == SHOW)
+                .map(|f| (*f, BLUR))
+                .collect(),
         }
     }
 }
 
-pub fn settings_upsells(subtype: Option<&str>, dm: bool, proto: &std::collections::HashMap<&'static str, u64>) -> Vec<Upsell> {
+pub fn settings_upsells(
+    subtype: Option<&str>,
+    dm: bool,
+    proto: &std::collections::HashMap<&'static str, u64>,
+) -> Vec<Upsell> {
     use phoenix_backend::types::synced_map::get_pick;
-    let Some(sub) = subtype else { return Vec::new() };
+    let Some(sub) = subtype else {
+        return Vec::new();
+    };
     [Upsell::DmSpam, Upsell::SexualMedia, Upsell::GraphicMedia]
         .into_iter()
         .filter(|u| u.subtypes().contains(&sub))
@@ -383,7 +604,10 @@ mod tests {
     }
 
     fn report() -> Report {
-        let mut r = Report::new(ReportTarget::Message { channel: Snowflake(1), message: Snowflake(2) });
+        let mut r = Report::new(ReportTarget::Message {
+            channel: Snowflake(1),
+            message: Snowflake(2),
+        });
         r.set_menu(menu());
         r
     }
@@ -401,11 +625,23 @@ mod tests {
         assert!(settings_upsells(None, true, &proto).is_empty());
         assert!(settings_upsells(Some("sub_spam"), true, &proto).is_empty());
         proto.insert("spam", 1);
-        assert_eq!(settings_upsells(Some("sub_spam"), true, &proto), vec![Upsell::DmSpam]);
+        assert_eq!(
+            settings_upsells(Some("sub_spam"), true, &proto),
+            vec![Upsell::DmSpam]
+        );
         assert!(settings_upsells(Some("sub_spam"), false, &proto).is_empty());
-        assert_eq!(settings_upsells(Some("sub_csam"), false, &proto), vec![Upsell::SexualMedia]);
-        assert_eq!(Upsell::SexualMedia.patches(&proto), vec![("cf-servers", 1), ("cf-friends", 1)]);
-        assert_eq!(settings_upsells(Some("sub_gore"), false, &proto), vec![Upsell::GraphicMedia]);
+        assert_eq!(
+            settings_upsells(Some("sub_csam"), false, &proto),
+            vec![Upsell::SexualMedia]
+        );
+        assert_eq!(
+            Upsell::SexualMedia.patches(&proto),
+            vec![("cf-servers", 1), ("cf-friends", 1)]
+        );
+        assert_eq!(
+            settings_upsells(Some("sub_gore"), false, &proto),
+            vec![Upsell::GraphicMedia]
+        );
         for f in GRAPHIC_FILTERS {
             proto.insert(f, 2);
         }
@@ -424,7 +660,10 @@ mod tests {
         assert_eq!(r.breadcrumbs(), vec!["Private".to_owned(), "IP".to_owned()]);
         let s = steps(r.submit());
         assert!(r.submit().is_none());
-        assert_eq!(s.iter().map(|s| s.node).collect::<Vec<_>>(), vec![7, 81, 17]);
+        assert_eq!(
+            s.iter().map(|s| s.node).collect::<Vec<_>>(),
+            vec![7, 81, 17]
+        );
         let v = phoenix_api::rest::reporting::report_body(r.menu.as_ref().unwrap(), r.target, &s);
         assert_eq!(v["breadcrumbs"], serde_json::json!([7, 81, 17]));
         assert_eq!(v["elements"], serde_json::json!({"pii_select": ["ip"]}));
@@ -474,4 +713,3 @@ mod tests {
         assert!(r.error.is_some() && !r.sending);
     }
 }
-

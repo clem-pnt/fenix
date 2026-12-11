@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use gpui::{AnyElement, FontWeight, ImageSource, ParentElement, SharedString, Styled, div, img, prelude::*};
+use gpui::{
+    AnyElement, FontWeight, ImageSource, ParentElement, SharedString, Styled, div, img, prelude::*,
+};
 use phoenix_backend::types::home::InvitePreview;
 use phoenix_model::{Id, ImageRef};
 use phoenix_theme::{generated::idx, z};
@@ -200,11 +202,15 @@ pub fn shimmer_band(key: usize, x: f32) -> impl IntoElement {
         (tk(idx::PRIMARY_600), tk(idx::PRIMARY_500))
     };
     let half = |a: gpui::Hsla, b: gpui::Hsla| {
-        div().w(z(380.)).h_full().flex_none().bg(gpui::linear_gradient(
-            90.,
-            gpui::linear_color_stop(a, 0.),
-            gpui::linear_color_stop(b, 1.),
-        ))
+        div()
+            .w(z(380.))
+            .h_full()
+            .flex_none()
+            .bg(gpui::linear_gradient(
+                90.,
+                gpui::linear_color_stop(a, 0.),
+                gpui::linear_color_stop(b, 1.),
+            ))
     };
     div()
         .absolute()
@@ -234,7 +240,13 @@ pub fn shimmer_piece(key: usize, x: f32, y: f32, w: f32, h: f32, r: f32) -> gpui
 }
 
 pub fn resolving() -> AnyElement {
-    let mask = div().relative().h(z(50.)).min_w(z(259.)).flex_basis(z(259.)).flex_grow(1000.).flex_shrink_0();
+    let mask = div()
+        .relative()
+        .h(z(50.))
+        .min_w(z(259.))
+        .flex_basis(z(259.))
+        .flex_grow(1000.)
+        .flex_shrink_0();
     wrapper()
         .child(title(phoenix_i18n::t!("invite.card.resolving")))
         .child(
@@ -445,7 +457,12 @@ pub fn verified_badge() -> AnyElement {
             div()
                 .relative()
                 .size(z(18.))
-                .child(gpui::svg().path(phoenix_theme::icons::path("guild/flower-star")).size_full().text_color(tk(idx::GREEN_360)))
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("guild/flower-star"))
+                        .size_full()
+                        .text_color(tk(idx::GREEN_360)),
+                )
                 .child(
                     div()
                         .absolute()
@@ -453,7 +470,12 @@ pub fn verified_badge() -> AnyElement {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(gpui::svg().path(phoenix_theme::icons::path("check-small")).size(z(13.)).text_color(gpui::white())),
+                        .child(
+                            gpui::svg()
+                                .path(phoenix_theme::icons::path("check-small"))
+                                .size(z(13.))
+                                .text_color(gpui::white()),
+                        ),
                 ),
         )
         .into_any_element()
@@ -478,7 +500,10 @@ mod tests {
         let ch = |v: u32, s: u32| (v >> s) & 0xff;
         assert!((ch(light, 16) as i32 - 74).abs() <= 2, "{light:06x}");
         let bottom = super::radial_banner_pixel(base, light, 0.5, 1.0);
-        assert!((i32::from(bottom[0]) - ch(light, 16) as i32).abs() <= 2, "{bottom:?}");
+        assert!(
+            (i32::from(bottom[0]) - ch(light, 16) as i32).abs() <= 2,
+            "{bottom:?}"
+        );
         assert_eq!(super::radial_banner_pixel(base, light, 0.5, 0.0), [0, 0, 0]);
     }
 

@@ -83,7 +83,10 @@ fn window_fps(samples: &[(std::time::Instant, u64)]) -> Option<f32> {
     (secs > 0.).then(|| last.1.saturating_sub(first.1) as f32 / secs)
 }
 
-pub fn view_low_fps(samples: &std::collections::VecDeque<(std::time::Instant, u64)>, max_fps: u32) -> bool {
+pub fn view_low_fps(
+    samples: &std::collections::VecDeque<(std::time::Instant, u64)>,
+    max_fps: u32,
+) -> bool {
     if samples.len() <= FPS_DATAPOINTS {
         return false;
     }
@@ -104,22 +107,33 @@ pub fn stream_meta(key: &str) -> Option<StreamMeta> {
 }
 
 fn record_stream_meta(sc: &phoenix_api::gateway::events::StreamCreate) {
-    let meta = StreamMeta { viewers: sc.viewer_ids.iter().map(|u| u.0).collect(), paused: sc.paused };
+    let meta = StreamMeta {
+        viewers: sc.viewer_ids.iter().map(|u| u.0).collect(),
+        paused: sc.paused,
+    };
     stream_meta_map().lock().insert(sc.stream_key.clone(), meta);
 }
 
 pub fn stream_quality(owner: u64, me: u64) -> Option<StreamQuality> {
     let st = manager().state.lock();
     if owner == me {
-        return st.own.as_ref().map(|o| StreamQuality { height: (o.resolution != 0).then_some(o.resolution), fps: o.fps });
+        return st.own.as_ref().map(|o| StreamQuality {
+            height: (o.resolution != 0).then_some(o.resolution),
+            fps: o.fps,
+        });
     }
     st.watches.values().find(|w| w.owner == owner)?.quality
 }
 
 pub fn stream_view_low_fps(owner: u64) -> bool {
     let st = manager().state.lock();
-    let Some(w) = st.watches.values().find(|w| w.owner == owner) else { return false };
-    let paused = stream_meta_map().lock().iter().any(|(k, m)| m.paused && super::stream::parse_key(k).is_some_and(|p| p.owner == owner));
+    let Some(w) = st.watches.values().find(|w| w.owner == owner) else {
+        return false;
+    };
+    let paused = stream_meta_map()
+        .lock()
+        .iter()
+        .any(|(k, m)| m.paused && super::stream::parse_key(k).is_some_and(|p| p.owner == owner));
     !paused && w.quality.is_some_and(|q| view_low_fps(&w.frames, q.fps))
 }
 
@@ -171,7 +185,10 @@ pub struct VoiceManager {
 pub fn manager() -> &'static VoiceManager {
     static M: OnceLock<VoiceManager> = OnceLock::new();
     static INIT: std::sync::Once = std::sync::Once::new();
-    let m = M.get_or_init(|| VoiceManager { state: Mutex::new(State::default()), control: Arc::new(AudioControl::default()) });
+    let m = M.get_or_init(|| VoiceManager {
+        state: Mutex::new(State::default()),
+        control: Arc::new(AudioControl::default()),
+    });
     INIT.call_once(|| {
         let controls = super::prefs::prefs().lock().controls();
         for c in controls {
@@ -193,7 +210,9 @@ pub enum PortalState {
 #[cfg(target_os = "linux")]
 pub fn configure_portal() -> bool {
     let st = manager().state.lock();
-    let Some(p) = st.ptt_portal.as_ref() else { return false };
+    let Some(p) = st.ptt_portal.as_ref() else {
+        return false;
+    };
     p.configure();
     true
 }
@@ -256,7 +275,12 @@ pub fn own_stream_frame() -> Option<phoenix_voice::media::VideoFrame> {
 }
 
 pub fn own_stream_active() -> bool {
-    manager().state.lock().own.as_ref().is_some_and(|o| o.capture.is_some())
+    manager()
+        .state
+        .lock()
+        .own
+        .as_ref()
+        .is_some_and(|o| o.capture.is_some())
 }
 
 pub fn own_stream_stats() -> Option<connection::ConnStats> {
@@ -275,7 +299,14 @@ pub fn watching(key: &str) -> bool {
     manager().state.lock().watches.contains_key(key)
 }
 
-fn push_video(map: &'static Mutex<Decoders>, user: u64, codec: phoenix_voice::codec::Codec, keyframe: bool, frame: &[u8], max: (u32, u32)) -> bool {
+fn push_video(
+    map: &'static Mutex<Decoders>,
+    user: u64,
+    codec: phoenix_voice::codec::Codec,
+    keyframe: bool,
+    frame: &[u8],
+    max: (u32, u32),
+) -> bool {
     use phoenix_voice::media::ffmpeg::FfmpegDecoder;
     let mut r = map.lock();
     use std::sync::atomic::{AtomicU8, Ordering};
@@ -332,7 +363,10 @@ fn push_video(map: &'static Mutex<Decoders>, user: u64, codec: phoenix_voice::co
 }
 
 pub fn set_call_view(mut view: phoenix_voice::sink_wants::CallView) {
-    view.video_disabled = super::prefs::prefs().lock().users.iter()
+    view.video_disabled = super::prefs::prefs()
+        .lock()
+        .users
+        .iter()
         .filter_map(|(&id, audio)| audio.video_disabled.then_some(id))
         .collect();
     let mut st = manager().state.lock();
@@ -347,8 +381,17 @@ pub fn set_call_view(mut view: phoenix_voice::sink_wants::CallView) {
 
 pub fn refresh_video_preferences() {
     let view = manager().state.lock().call_view.clone();
-    set_call_view(view.unwrap_or(phoenix_voice::sink_wants::CallView { incoming_video: true, ..Default::default() }));
-    let disabled = manager().state.lock().call_view.as_ref().map(|view| view.video_disabled.clone()).unwrap_or_default();
+    set_call_view(view.unwrap_or(phoenix_voice::sink_wants::CallView {
+        incoming_video: true,
+        ..Default::default()
+    }));
+    let disabled = manager()
+        .state
+        .lock()
+        .call_view
+        .as_ref()
+        .map(|view| view.video_disabled.clone())
+        .unwrap_or_default();
     for id in disabled {
         let decoder = remote().lock().remove(&id);
         drop(decoder);
@@ -356,19 +399,34 @@ pub fn refresh_video_preferences() {
 }
 
 pub fn set_pip_view() {
-    let view = manager().state.lock().call_view.clone().unwrap_or(phoenix_voice::sink_wants::CallView { incoming_video: true, ..Default::default() });
+    let view =
+        manager()
+            .state
+            .lock()
+            .call_view
+            .clone()
+            .unwrap_or(phoenix_voice::sink_wants::CallView {
+                incoming_video: true,
+                ..Default::default()
+            });
     set_call_view(phoenix_voice::sink_wants::CallView { pip: true, ..view });
 }
 
 pub fn set_stream_view(key: &str, width: u32, height: u32) {
     let mut st = manager().state.lock();
-    let Some(w) = st.watches.get_mut(key) else { return };
+    let Some(w) = st.watches.get_mut(key) else {
+        return;
+    };
     if w.view == Some((width, height)) {
         return;
     }
     w.view = Some((width, height));
     if let Some(c) = w.conn.as_ref() {
-        c.set_view(connection::VideoView::Stream { width, height, zoom: 1.0 });
+        c.set_view(connection::VideoView::Stream {
+            width,
+            height,
+            zoom: 1.0,
+        });
     }
 }
 
@@ -393,7 +451,11 @@ impl phoenix_voice::media::VideoEncoder for PreviewOnly {
         phoenix_voice::codec::Codec::H264
     }
 
-    fn encode(&mut self, _: &phoenix_voice::media::VideoFrame, _: bool) -> phoenix_voice::Result<Option<phoenix_voice::media::EncodedVideo>> {
+    fn encode(
+        &mut self,
+        _: &phoenix_voice::media::VideoFrame,
+        _: bool,
+    ) -> phoenix_voice::Result<Option<phoenix_voice::media::EncodedVideo>> {
         Ok(None)
     }
 
@@ -404,7 +466,11 @@ impl phoenix_voice::media::VideoEncoder for PreviewOnly {
 
 enum VideoTest {
     Idle,
-    Running { camera: phoenix_voice::media::camera::Camera, seen: std::time::Instant, started: std::time::Instant },
+    Running {
+        camera: phoenix_voice::media::camera::Camera,
+        seen: std::time::Instant,
+        started: std::time::Instant,
+    },
     Failed(super::MediaFailure),
 }
 
@@ -434,40 +500,68 @@ pub fn start_video_test() {
         return;
     }
     let (width, height, fps) = CAMERA_SIZE;
-    let params = phoenix_voice::media::camera::CaptureParams { width, height, fps, bitrate: 0 };
-    match phoenix_voice::media::camera::Camera::start_with_factory(input, params, false, |_| Ok(Box::new(PreviewOnly) as Box<dyn phoenix_voice::media::VideoEncoder>), |_| {}) {
+    let params = phoenix_voice::media::camera::CaptureParams {
+        width,
+        height,
+        fps,
+        bitrate: 0,
+    };
+    match phoenix_voice::media::camera::Camera::start_with_factory(
+        input,
+        params,
+        false,
+        |_| Ok(Box::new(PreviewOnly) as Box<dyn phoenix_voice::media::VideoEncoder>),
+        |_| {},
+    ) {
         Ok(camera) => {
             let now = std::time::Instant::now();
-            *t = VideoTest::Running { camera, seen: now, started: now };
+            *t = VideoTest::Running {
+                camera,
+                seen: now,
+                started: now,
+            };
             drop(t);
             watch_video_test();
         }
         Err(e) => {
-            *t = VideoTest::Failed(if e.to_string().contains("no video capture device") { super::MediaFailure::NoDevice } else { super::MediaFailure::Other(e.to_string()) });
+            *t = VideoTest::Failed(if e.to_string().contains("no video capture device") {
+                super::MediaFailure::NoDevice
+            } else {
+                super::MediaFailure::Other(e.to_string())
+            });
         }
     }
 }
 
 fn watch_video_test() {
-    let spawned = std::thread::Builder::new().name("phoenix-video-test".into()).spawn(|| {
-        loop {
-            std::thread::sleep(std::time::Duration::from_millis(250));
-            let mut t = video_test().lock();
-            let VideoTest::Running { camera, seen, started } = &*t else { return };
-            let has_frame = camera.preview.lock().is_ok_and(|p| p.is_some());
-            let next = if seen.elapsed() > VIDEO_TEST_IDLE {
-                VideoTest::Idle
-            } else if !has_frame && started.elapsed() > CAMERA_FIRST_FRAME {
-                VideoTest::Failed(super::MediaFailure::NoDevice)
-            } else {
-                continue;
-            };
-            if let VideoTest::Running { camera, .. } = std::mem::replace(&mut *t, next) {
-                std::thread::spawn(move || camera.stop());
+    let spawned = std::thread::Builder::new()
+        .name("phoenix-video-test".into())
+        .spawn(|| {
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                let mut t = video_test().lock();
+                let VideoTest::Running {
+                    camera,
+                    seen,
+                    started,
+                } = &*t
+                else {
+                    return;
+                };
+                let has_frame = camera.preview.lock().is_ok_and(|p| p.is_some());
+                let next = if seen.elapsed() > VIDEO_TEST_IDLE {
+                    VideoTest::Idle
+                } else if !has_frame && started.elapsed() > CAMERA_FIRST_FRAME {
+                    VideoTest::Failed(super::MediaFailure::NoDevice)
+                } else {
+                    continue;
+                };
+                if let VideoTest::Running { camera, .. } = std::mem::replace(&mut *t, next) {
+                    std::thread::spawn(move || camera.stop());
+                }
+                return;
             }
-            return;
-        }
-    });
+        });
     if let Err(e) = spawned {
         tracing::warn!(error = %e, "video test watch thread");
     }
@@ -509,7 +603,9 @@ pub fn take_video_test_failure() -> Option<super::MediaFailure> {
 
 pub fn video_test_frame() -> Option<phoenix_voice::media::VideoFrame> {
     let mut t = video_test().lock();
-    let VideoTest::Running { camera, seen, .. } = &mut *t else { return None };
+    let VideoTest::Running { camera, seen, .. } = &mut *t else {
+        return None;
+    };
     *seen = std::time::Instant::now();
     camera.preview.lock().ok()?.clone()
 }
@@ -545,7 +641,10 @@ fn start_camera(st: &mut State) {
     }
     let Some(r) = st.running.as_ref() else { return };
     let conn = r.conn.clone();
-    let device = st.camera_device.clone().or_else(|| super::prefs::prefs().lock().camera_device.clone());
+    let device = st
+        .camera_device
+        .clone()
+        .or_else(|| super::prefs::prefs().lock().camera_device.clone());
     let input = phoenix_voice::media::camera::Input::from_name(device.as_deref());
     if !phoenix_voice::media::ffmpeg::available() {
         camera_failed(st, super::MediaFailure::NoFfmpeg);
@@ -559,9 +658,16 @@ fn start_camera(st: &mut State) {
         return;
     }
     let (w, h, fps) = CAMERA_SIZE;
-    conn.video(phoenix_voice::connection::VideoOut::Start { width: w, height: h, fps, bitrate: phoenix_voice::connection::CAMERA_MAX_BITRATE });
+    conn.video(phoenix_voice::connection::VideoOut::Start {
+        width: w,
+        height: h,
+        fps,
+        bitrate: phoenix_voice::connection::CAMERA_MAX_BITRATE,
+    });
     let sink = conn.clone();
-    match phoenix_voice::media::camera::Camera::start(input, w, h, fps, move |e| sink.video(phoenix_voice::connection::VideoOut::Frame(e))) {
+    match phoenix_voice::media::camera::Camera::start(input, w, h, fps, move |e| {
+        sink.video(phoenix_voice::connection::VideoOut::Frame(e))
+    }) {
         Ok(c) => {
             conn.forward_keyframe_requests(c.keyframe_flag());
             watch_first_frame(c.preview.clone());
@@ -569,32 +675,48 @@ fn start_camera(st: &mut State) {
         }
         Err(e) => {
             conn.video(phoenix_voice::connection::VideoOut::Stop);
-            let failure = if e.to_string().contains("no video capture device") { super::MediaFailure::NoDevice } else { super::MediaFailure::Other(e.to_string()) };
+            let failure = if e.to_string().contains("no video capture device") {
+                super::MediaFailure::NoDevice
+            } else {
+                super::MediaFailure::Other(e.to_string())
+            };
             camera_failed(st, failure);
         }
     }
 }
 
 fn watch_first_frame(preview: phoenix_voice::media::camera::Preview) {
-    let spawned = std::thread::Builder::new().name("phoenix-camera-watch".into()).spawn(move || {
-        let deadline = std::time::Instant::now() + CAMERA_FIRST_FRAME;
-        while std::time::Instant::now() < deadline {
-            std::thread::sleep(std::time::Duration::from_millis(250));
-            if preview.lock().is_ok_and(|p| p.is_some()) {
+    let spawned = std::thread::Builder::new()
+        .name("phoenix-camera-watch".into())
+        .spawn(move || {
+            let deadline = std::time::Instant::now() + CAMERA_FIRST_FRAME;
+            while std::time::Instant::now() < deadline {
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                if preview.lock().is_ok_and(|p| p.is_some()) {
+                    return;
+                }
+            }
+            let mut st = manager().state.lock();
+            if !st
+                .camera
+                .as_ref()
+                .is_some_and(|c| Arc::ptr_eq(&c.preview, &preview))
+            {
                 return;
             }
-        }
-        let mut st = manager().state.lock();
-        if !st.camera.as_ref().is_some_and(|c| Arc::ptr_eq(&c.preview, &preview)) {
-            return;
-        }
-        st.camera_on = false;
-        stop_camera(&mut st);
-        if let (Some(gw), Some(t)) = (st.gw.as_ref(), st.target) {
-            let _ = gw.update_voice_state_video(t.guild.map(Snowflake), Some(Snowflake(t.channel)), st.muted, st.deafened, false);
-        }
-        camera_failed(&st, super::MediaFailure::NoDevice);
-    });
+            st.camera_on = false;
+            stop_camera(&mut st);
+            if let (Some(gw), Some(t)) = (st.gw.as_ref(), st.target) {
+                let _ = gw.update_voice_state_video(
+                    t.guild.map(Snowflake),
+                    Some(Snowflake(t.channel)),
+                    st.muted,
+                    st.deafened,
+                    false,
+                );
+            }
+            camera_failed(&st, super::MediaFailure::NoDevice);
+        });
     if let Err(e) = spawned {
         tracing::warn!(error = %e, "camera watch thread");
     }
@@ -619,9 +741,17 @@ fn stop(st: &mut State) {
     }
 }
 
-fn start_engine(control: &Arc<AudioControl>, st: &State, out_tx: mpsc::UnboundedSender<AudioOut>) -> Option<AudioEngine> {
+fn start_engine(
+    control: &Arc<AudioControl>,
+    st: &State,
+    out_tx: mpsc::UnboundedSender<AudioOut>,
+) -> Option<AudioEngine> {
     control.reset_input_detection();
-    control.set_input_watch(st.emit.clone().map(|emit| -> Arc<phoenix_voice::audio::InputWatchHook> { Arc::new(move |d| ui(&emit, VoiceUiEvent::InputDetected(d))) }));
+    control.set_input_watch(st.emit.clone().map(
+        |emit| -> Arc<phoenix_voice::audio::InputWatchHook> {
+            Arc::new(move |d| ui(&emit, VoiceUiEvent::InputDetected(d)))
+        },
+    ));
     match AudioEngine::start(control.clone(), st.input.clone(), st.output.clone(), out_tx) {
         Ok(e) => Some(e),
         Err(e) => {
@@ -639,7 +769,13 @@ impl VoiceManager {
         &self.control
     }
 
-    pub fn join(&self, emit: &Emit, gw: &GatewayHandle, cache: &Cache, channel: Option<u64>) -> Result<(), String> {
+    pub fn join(
+        &self,
+        emit: &Emit,
+        gw: &GatewayHandle,
+        cache: &Cache,
+        channel: Option<u64>,
+    ) -> Result<(), String> {
         let mut st = self.state.lock();
         st.retries = 0;
         st.emit = Some(emit.clone());
@@ -648,18 +784,30 @@ impl VoiceManager {
             ui(emit, VoiceUiEvent::Status(VoiceStatus::Connected));
             return Ok(());
         }
-        st.region = channel.and_then(|c| cache.channel(Snowflake(c))).and_then(|c| c.rtc_region.clone());
+        st.region = channel
+            .and_then(|c| cache.channel(Snowflake(c)))
+            .and_then(|c| c.rtc_region.clone());
         stop(&mut st);
         let Some(ch) = channel else {
             if let Some(t) = begin_join(&mut st, None) {
-                gw.update_voice_state(t.guild.map(Snowflake), None, st.muted, st.deafened).map_err(|e| e.to_string())?;
+                gw.update_voice_state(t.guild.map(Snowflake), None, st.muted, st.deafened)
+                    .map_err(|e| e.to_string())?;
             }
             ui(emit, VoiceUiEvent::Status(VoiceStatus::Idle));
             return Ok(());
         };
-        let guild = cache.channel(Snowflake(ch)).and_then(|c| c.guild_id).map(|g| g.0);
+        let guild = cache
+            .channel(Snowflake(ch))
+            .and_then(|c| c.guild_id)
+            .map(|g| g.0);
         begin_join(&mut st, Some(Target { guild, channel: ch }));
-        gw.update_voice_state(guild.map(Snowflake), Some(Snowflake(ch)), st.muted, st.deafened).map_err(|e| e.to_string())?;
+        gw.update_voice_state(
+            guild.map(Snowflake),
+            Some(Snowflake(ch)),
+            st.muted,
+            st.deafened,
+        )
+        .map_err(|e| e.to_string())?;
         ui(emit, VoiceUiEvent::Status(VoiceStatus::AwaitingEndpoint));
         Ok(())
     }
@@ -668,9 +816,16 @@ impl VoiceManager {
         if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() {
             match ev {
                 GatewayEvent::VoiceStateUpdate(v) if v.user_id.0 == me => {
-                    eprintln!("voice-trace: own voice state channel={:?} self_video={}", v.channel_id.map(|c| c.0), v.self_video)
+                    eprintln!(
+                        "voice-trace: own voice state channel={:?} self_video={}",
+                        v.channel_id.map(|c| c.0),
+                        v.self_video
+                    )
                 }
-                GatewayEvent::VoiceServerUpdate(s) => eprintln!("voice-trace: server update endpoint_set={}", s.endpoint.is_some()),
+                GatewayEvent::VoiceServerUpdate(s) => eprintln!(
+                    "voice-trace: server update endpoint_set={}",
+                    s.endpoint.is_some()
+                ),
                 _ => {}
             }
         }
@@ -686,7 +841,10 @@ impl VoiceManager {
             GatewayEvent::StreamDelete(sd) => {
                 stream_meta_map().lock().remove(&sd.stream_key);
                 if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() {
-                    eprintln!("voice-trace: STREAM_DELETE key={} reason={:?}", sd.stream_key, sd.reason);
+                    eprintln!(
+                        "voice-trace: STREAM_DELETE key={} reason={:?}",
+                        sd.stream_key, sd.reason
+                    );
                 }
                 if st.own.as_ref().and_then(|o| o.key.as_deref()) == Some(sd.stream_key.as_str()) {
                     stop_own_stream(&mut st, sd.reason.clone());
@@ -704,16 +862,29 @@ impl VoiceManager {
                 let (guild, channel) = (v.guild_id.map(|g| g.0), v.channel_id.map(|c| c.0));
                 let action = own_voice_state(target, st.joining, ours, guild, channel);
                 if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() {
-                    eprintln!("voice-trace: own voice state target={} guild={guild:?} ours={ours} action={action:?}", target.channel);
+                    eprintln!(
+                        "voice-trace: own voice state target={} guild={guild:?} ours={ours} action={action:?}",
+                        target.channel
+                    );
                 }
                 let step = on_voice_state(&mut st, action, &v.session_id);
                 self.apply_step(&mut st, emit, me, step);
             }
             GatewayEvent::VoiceServerUpdate(s) => {
                 let running = st.running.is_some();
-                let step = on_server_update(&mut st, s.guild_id.map(|g| g.0), s.channel_id.map(|c| c.0), s.endpoint.as_deref(), &s.token, running);
+                let step = on_server_update(
+                    &mut st,
+                    s.guild_id.map(|g| g.0),
+                    s.channel_id.map(|c| c.0),
+                    s.endpoint.as_deref(),
+                    &s.token,
+                    running,
+                );
                 if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() {
-                    eprintln!("voice-trace: server update target={} step={step:?}", target.channel);
+                    eprintln!(
+                        "voice-trace: server update target={} step={step:?}",
+                        target.channel
+                    );
                 }
                 self.apply_step(&mut st, emit, me, step);
             }
@@ -755,7 +926,9 @@ impl VoiceManager {
         if st.running.is_some() {
             return;
         }
-        let (Some(t), Some(session_id), Some((endpoint, token))) = (st.target, st.session_id.clone(), st.server.clone()) else {
+        let (Some(t), Some(session_id), Some((endpoint, token))) =
+            (st.target, st.session_id.clone(), st.server.clone())
+        else {
             return;
         };
         let (out_tx, out_rx) = mpsc::unbounded_channel();
@@ -770,10 +943,20 @@ impl VoiceManager {
             max_dave_protocol_version: phoenix_voice::dave::MAX_PROTOCOL_VERSION,
             stream: false,
         };
-        let endpoint = info.endpoint.split(':').next().unwrap_or_default().to_string();
+        let endpoint = info
+            .endpoint
+            .split(':')
+            .next()
+            .unwrap_or_default()
+            .to_string();
         let s2 = sink.clone();
         let (conn, mut events) = connection::connect(
-            VoiceConfig { info, channel_id: t.channel, user_id: me, persistent_key: crate::hooks::dave_key() },
+            VoiceConfig {
+                info,
+                channel_id: t.channel,
+                user_id: me,
+                persistent_key: crate::hooks::dave_key(),
+            },
             out_rx,
             Box::new(move |a| {
                 if let Some(s) = s2.lock().as_ref() {
@@ -785,7 +968,12 @@ impl VoiceManager {
             conn.set_view(connection::VideoView::Call(v));
         }
         conn.set_priority(st.priority);
-        st.running = Some(Running { conn, engine, out_tx, sink });
+        st.running = Some(Running {
+            conn,
+            engine,
+            out_tx,
+            sink,
+        });
         ui(emit, VoiceUiEvent::Status(VoiceStatus::Connecting));
         let generation = st.generation;
         let emit = emit.clone();
@@ -794,7 +982,12 @@ impl VoiceManager {
                 if manager().state.lock().generation != generation {
                     return;
                 }
-                if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() && !matches!(ev, VoiceEvent::Video { .. } | VoiceEvent::Stats(_) | VoiceEvent::Ping(_)) {
+                if std::env::var_os("PHOENIX_VOICE_TRACE").is_some()
+                    && !matches!(
+                        ev,
+                        VoiceEvent::Video { .. } | VoiceEvent::Stats(_) | VoiceEvent::Ping(_)
+                    )
+                {
                     eprintln!("voice-trace: {ev:?}");
                 }
                 let e = match ev {
@@ -806,27 +999,61 @@ impl VoiceManager {
                                 start_watch(&mut st, k);
                             }
                         }
-                        ui(&emit, VoiceUiEvent::Server { endpoint: endpoint.clone(), mode });
+                        ui(
+                            &emit,
+                            VoiceUiEvent::Server {
+                                endpoint: endpoint.clone(),
+                                mode,
+                            },
+                        );
                         VoiceUiEvent::Status(VoiceStatus::Connected)
                     }
                     VoiceEvent::PrivacyCode(c) => VoiceUiEvent::PrivacyCode(c),
                     VoiceEvent::Stats(s) => VoiceUiEvent::Stats(s),
                     VoiceEvent::Ping(p) => VoiceUiEvent::Ping(p),
-                    VoiceEvent::Speaking { user_id, speaking } => VoiceUiEvent::Speaking { user: Id(user_id), speaking },
-                    VoiceEvent::SpeakingFlags { user_id, flags } => VoiceUiEvent::SpeakingFlags { user: Id(user_id), flags },
-                    VoiceEvent::Clients { user_ids, connected } => VoiceUiEvent::Clients { users: user_ids.into_iter().map(Id).collect(), connected },
+                    VoiceEvent::Speaking { user_id, speaking } => VoiceUiEvent::Speaking {
+                        user: Id(user_id),
+                        speaking,
+                    },
+                    VoiceEvent::SpeakingFlags { user_id, flags } => VoiceUiEvent::SpeakingFlags {
+                        user: Id(user_id),
+                        flags,
+                    },
+                    VoiceEvent::Clients {
+                        user_ids,
+                        connected,
+                    } => VoiceUiEvent::Clients {
+                        users: user_ids.into_iter().map(Id).collect(),
+                        connected,
+                    },
                     VoiceEvent::Encryption { e2ee, .. } => VoiceUiEvent::Encryption(e2ee),
                     VoiceEvent::Reconnecting => {
                         ping_on_reconnect(None);
                         VoiceUiEvent::Status(VoiceStatus::Reconnecting)
                     }
-                    VoiceEvent::Video { user_id, codec, keyframe, rotation, frame } => {
-                        if super::prefs::prefs().lock().user(Id(user_id)).video_disabled {
+                    VoiceEvent::Video {
+                        user_id,
+                        codec,
+                        keyframe,
+                        rotation,
+                        frame,
+                    } => {
+                        if super::prefs::prefs()
+                            .lock()
+                            .user(Id(user_id))
+                            .video_disabled
+                        {
                             continue;
                         }
                         rotations().lock().insert(user_id, rotation);
-                        if push_video(remote(), user_id, codec, keyframe, &frame, phoenix_voice::media::ffmpeg::CAMERA_MAX)
-                            && let Some(r) = manager().state.lock().running.as_ref()
+                        if push_video(
+                            remote(),
+                            user_id,
+                            codec,
+                            keyframe,
+                            &frame,
+                            phoenix_voice::media::ffmpeg::CAMERA_MAX,
+                        ) && let Some(r) = manager().state.lock().running.as_ref()
                         {
                             r.conn.request_keyframe(user_id);
                         }
@@ -851,7 +1078,10 @@ impl VoiceManager {
                         };
                         if let Some((delay, next)) = again {
                             if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() {
-                                eprintln!("voice-trace: reconnecting in {}ms after: {reason}", delay.as_millis());
+                                eprintln!(
+                                    "voice-trace: reconnecting in {}ms after: {reason}",
+                                    delay.as_millis()
+                                );
                             }
                             ui(&emit, VoiceUiEvent::Status(VoiceStatus::Reconnecting));
                             let emit = emit.clone();
@@ -945,8 +1175,17 @@ impl VoiceManager {
                 }
                 resend = true;
             }
-            VoiceControl::StartStream { source, resolution, fps, sound } => start_own_stream(&mut st, source, resolution, fps, sound),
-            VoiceControl::UpdateStreamQuality { resolution, fps, sound } => update_own_stream(&mut st, resolution, fps, sound),
+            VoiceControl::StartStream {
+                source,
+                resolution,
+                fps,
+                sound,
+            } => start_own_stream(&mut st, source, resolution, fps, sound),
+            VoiceControl::UpdateStreamQuality {
+                resolution,
+                fps,
+                sound,
+            } => update_own_stream(&mut st, resolution, fps, sound),
             VoiceControl::StopStream => stop_own_stream(&mut st, None),
             VoiceControl::WatchStream(key) => start_watch(&mut st, key),
             VoiceControl::WatchAfterJoin(key) => st.pending_watch = Some(key),
@@ -966,10 +1205,14 @@ impl VoiceManager {
                 }
             }
         }
-        if resend
-            && let (Some(gw), Some(t)) = (gw, st.target)
-        {
-            let _ = gw.update_voice_state_video(t.guild.map(Snowflake), Some(Snowflake(t.channel)), st.muted, st.deafened, st.camera_on);
+        if resend && let (Some(gw), Some(t)) = (gw, st.target) {
+            let _ = gw.update_voice_state_video(
+                t.guild.map(Snowflake),
+                Some(Snowflake(t.channel)),
+                st.muted,
+                st.deafened,
+                st.camera_on,
+            );
         }
         if restart && st.running.is_some() {
             let Some(r) = st.running.as_ref() else { return };
@@ -993,40 +1236,77 @@ impl VoiceManager {
     fn bind_portal(&self, st: &mut State) {
         use phoenix_voice::hotkey::{Binding, PortalStatus, SHORTCUT_ID};
         st.ptt_portal = None;
-        let mut binds: Vec<Binding> = st.global_binds.iter().map(|(id, description, keystroke)| Binding { id: id.clone(), description: description.clone(), keystroke: keystroke.clone() }).collect();
+        let mut binds: Vec<Binding> = st
+            .global_binds
+            .iter()
+            .map(|(id, description, keystroke)| Binding {
+                id: id.clone(),
+                description: description.clone(),
+                keystroke: keystroke.clone(),
+            })
+            .collect();
         if let Some(k) = st.ptt_key.clone() {
-            binds.insert(0, Binding { id: SHORTCUT_ID.into(), description: "Push to Talk".into(), keystroke: k });
+            binds.insert(
+                0,
+                Binding {
+                    id: SHORTCUT_ID.into(),
+                    description: "Push to Talk".into(),
+                    keystroke: k,
+                },
+            );
         }
         let has_ptt = st.ptt_key.is_some();
-        *portal_state().lock() = if has_ptt { PortalState::Pending } else { PortalState::Off };
+        *portal_state().lock() = if has_ptt {
+            PortalState::Pending
+        } else {
+            PortalState::Off
+        };
         crate::hooks::set_portal(None);
         if binds.is_empty() {
             return;
         }
-        st.ptt_portal = Some(phoenix_voice::hotkey::start(self.control.clone(), binds, crate::hooks::global_event, move |s| {
-            let ptt = match &s {
-                PortalStatus::Bound(list) => PortalState::Bound(list.iter().find(|(id, _)| id == SHORTCUT_ID).map(|(_, d)| d.clone()).unwrap_or_default()),
-                PortalStatus::Unavailable(e) => PortalState::Unavailable(e.clone()),
-            };
-            if has_ptt {
-                *portal_state().lock() = ptt;
-            }
-            crate::hooks::set_portal(match s {
-                PortalStatus::Bound(list) => Some(list),
-                PortalStatus::Unavailable(_) => None,
-            });
-        }));
+        st.ptt_portal = Some(phoenix_voice::hotkey::start(
+            self.control.clone(),
+            binds,
+            crate::hooks::global_event,
+            move |s| {
+                let ptt = match &s {
+                    PortalStatus::Bound(list) => PortalState::Bound(
+                        list.iter()
+                            .find(|(id, _)| id == SHORTCUT_ID)
+                            .map(|(_, d)| d.clone())
+                            .unwrap_or_default(),
+                    ),
+                    PortalStatus::Unavailable(e) => PortalState::Unavailable(e.clone()),
+                };
+                if has_ptt {
+                    *portal_state().lock() = ptt;
+                }
+                crate::hooks::set_portal(match s {
+                    PortalStatus::Bound(list) => Some(list),
+                    PortalStatus::Unavailable(_) => None,
+                });
+            },
+        ));
     }
 
     #[cfg(windows)]
     fn bind_portal(&self, st: &mut State) {
-        let keys: Vec<(String, String)> = st.ptt_key.iter().map(|k| ("push-to-talk".to_owned(), k.clone())).collect();
+        let keys: Vec<(String, String)> = st
+            .ptt_key
+            .iter()
+            .map(|k| ("push-to-talk".to_owned(), k.clone()))
+            .collect();
         if keys.is_empty() && st.ptt_hotkey.is_none() {
             return;
         }
         if st.ptt_hotkey.is_none() {
             let control = self.control.clone();
-            st.ptt_hotkey = phoenix_voice::win_hotkey::Worker::start(move |_, down| control.set_ptt_pressed(down), |_| {}).ok();
+            st.ptt_hotkey = phoenix_voice::win_hotkey::Worker::start(
+                move |_, down| control.set_ptt_pressed(down),
+                |_| {},
+            )
+            .ok();
         }
         if let Some(w) = st.ptt_hotkey.as_ref() {
             w.replace(keys);
@@ -1043,14 +1323,26 @@ fn stream_ui(st: &State, e: super::StreamUiEvent) {
     }
 }
 
-fn start_own_stream(st: &mut State, source: super::StreamSource, resolution: u32, fps: u32, sound: bool) {
+fn start_own_stream(
+    st: &mut State,
+    source: super::StreamSource,
+    resolution: u32,
+    fps: u32,
+    sound: bool,
+) {
     stop_own_stream(st, None);
     let (Some(t), true) = (st.target, st.running.is_some()) else {
-        stream_ui(st, super::StreamUiEvent::Failed("not connected to voice".into()));
+        stream_ui(
+            st,
+            super::StreamUiEvent::Failed("not connected to voice".into()),
+        );
         return;
     };
     if t.guild.is_none() {
-        stream_ui(st, super::StreamUiEvent::Failed("Go Live needs a server voice channel".into()));
+        stream_ui(
+            st,
+            super::StreamUiEvent::Failed("Go Live needs a server voice channel".into()),
+        );
         return;
     }
     if !phoenix_voice::media::ffmpeg::available() {
@@ -1124,7 +1416,10 @@ fn start_own_stream(st: &mut State, source: super::StreamSource, resolution: u32
                     Ok(p) => {
                         #[cfg(unix)]
                         if let Some(o) = st.own.as_mut() {
-                            o.input = Some(phoenix_voice::media::camera::Input::PipeWire { fd: p.fd, node: p.node });
+                            o.input = Some(phoenix_voice::media::camera::Input::PipeWire {
+                                fd: p.fd,
+                                node: p.node,
+                            });
                             o.size = p.size;
                             o.portal = Some(p.session);
                         }
@@ -1142,13 +1437,18 @@ fn start_own_stream(st: &mut State, source: super::StreamSource, resolution: u32
         #[cfg(not(target_os = "linux"))]
         super::StreamSource::Portal(_) => {
             st.own = None;
-            stream_ui(st, super::StreamUiEvent::Failed("screen capture is only available on Linux".into()));
+            stream_ui(
+                st,
+                super::StreamUiEvent::Failed("screen capture is only available on Linux".into()),
+            );
         }
     }
 }
 
 fn send_stream_create(st: &State) {
-    let (Some(t), Some(gw)) = (st.target, st.gw.as_ref()) else { return };
+    let (Some(t), Some(gw)) = (st.target, st.gw.as_ref()) else {
+        return;
+    };
     let Some(g) = t.guild else { return };
     if let Err(e) = gw.stream_create(Snowflake(g), Snowflake(t.channel), st.region.as_deref()) {
         stream_ui(st, super::StreamUiEvent::Failed(e.to_string()));
@@ -1160,9 +1460,7 @@ fn update_own_stream(st: &mut State, resolution: u32, fps: u32, sound: bool) {
     let video_changed = o.resolution != resolution || o.fps != fps;
     o.resolution = resolution;
     o.fps = fps;
-    if video_changed
-        && let (Some(capture), Some(conn)) = (o.capture.as_ref(), o.conn.as_ref())
-    {
+    if video_changed && let (Some(capture), Some(conn)) = (o.capture.as_ref(), o.conn.as_ref()) {
         let (w, h) = super::stream::frame_size(resolution, o.size);
         let fps = fps.max(5);
         let bitrate = super::stream::bitrate(resolution, fps);
@@ -1220,7 +1518,13 @@ fn stop_own_stream(st: &mut State, reason: Option<String>) {
 fn on_stream_create(st: &mut State, me: u64, sc: &phoenix_api::gateway::events::StreamCreate) {
     let parsed = super::stream::parse_key(&sc.stream_key);
     if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() {
-        eprintln!("voice-trace: STREAM_CREATE key={} rtc_server_set={} viewers={} paused={}", sc.stream_key, sc.rtc_server_id.is_some(), sc.viewer_ids.len(), sc.paused);
+        eprintln!(
+            "voice-trace: STREAM_CREATE key={} rtc_server_set={} viewers={} paused={}",
+            sc.stream_key,
+            sc.rtc_server_id.is_some(),
+            sc.viewer_ids.len(),
+            sc.paused
+        );
     }
     if let Some(w) = st.watches.get_mut(&sc.stream_key) {
         w.rtc_server_id = sc.rtc_server_id.clone();
@@ -1236,31 +1540,65 @@ fn on_stream_create(st: &mut State, me: u64, sc: &phoenix_api::gateway::events::
     }
 }
 
-fn on_stream_server(st: &mut State, me: u64, su: &phoenix_api::gateway::events::StreamServerUpdate) {
+fn on_stream_server(
+    st: &mut State,
+    me: u64,
+    su: &phoenix_api::gateway::events::StreamServerUpdate,
+) {
     if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() {
-        eprintln!("voice-trace: STREAM_SERVER_UPDATE key={} endpoint_set={}", su.stream_key, su.endpoint.is_some());
+        eprintln!(
+            "voice-trace: STREAM_SERVER_UPDATE key={} endpoint_set={}",
+            su.stream_key,
+            su.endpoint.is_some()
+        );
     }
-    let Some(endpoint) = su.endpoint.clone() else { return };
-    let Some(session_id) = st.session_id.clone().or_else(|| Some(phoenix_backend::session::session_id()).filter(|s| !s.is_empty())) else { return };
-    let own = st.own.as_ref().is_some_and(|o| o.key.as_deref() == Some(su.stream_key.as_str()));
+    let Some(endpoint) = su.endpoint.clone() else {
+        return;
+    };
+    let Some(session_id) = st
+        .session_id
+        .clone()
+        .or_else(|| Some(phoenix_backend::session::session_id()).filter(|s| !s.is_empty()))
+    else {
+        return;
+    };
+    let own = st
+        .own
+        .as_ref()
+        .is_some_and(|o| o.key.as_deref() == Some(su.stream_key.as_str()));
     if own {
         let Some(o) = st.own.as_mut() else { return };
-        let Some(server_id) = o.rtc_server_id.clone() else { return };
+        let Some(server_id) = o.rtc_server_id.clone() else {
+            return;
+        };
         if let Some(c) = o.conn.take() {
             c.close();
         }
         let generation = o.generation;
         let info = stream_info(endpoint, server_id, me, session_id, su.token.clone());
         let (audio_tx, audio_rx) = mpsc::unbounded_channel();
-        let (conn, events) = connection::connect(VoiceConfig { info, channel_id: st.target.map_or(0, |t| t.channel), user_id: me, persistent_key: crate::hooks::dave_key() }, audio_rx, Box::new(|_: connection::AudioIn| {}));
+        let (conn, events) = connection::connect(
+            VoiceConfig {
+                info,
+                channel_id: st.target.map_or(0, |t| t.channel),
+                user_id: me,
+                persistent_key: crate::hooks::dave_key(),
+            },
+            audio_rx,
+            Box::new(|_: connection::AudioIn| {}),
+        );
         o.conn = Some(conn);
         o.soundshare = None;
         o.audio_tx = Some(audio_tx);
         tokio::spawn(own_stream_events(generation, su.stream_key.clone(), events));
         return;
     }
-    let Some(w) = st.watches.get_mut(&su.stream_key) else { return };
-    let Some(server_id) = w.rtc_server_id.clone() else { return };
+    let Some(w) = st.watches.get_mut(&su.stream_key) else {
+        return;
+    };
+    let Some(server_id) = w.rtc_server_id.clone() else {
+        return;
+    };
     if let Some(c) = w.conn.take() {
         c.close();
     }
@@ -1269,7 +1607,12 @@ fn on_stream_server(st: &mut State, me: u64, su: &phoenix_api::gateway::events::
     let sink = st.running.as_ref().map(|r| r.sink.clone());
     let info = stream_info(endpoint, server_id, me, session_id, su.token.clone());
     let (conn, events) = connection::connect(
-        VoiceConfig { info, channel_id: super::stream::parse_key(&su.stream_key).map_or(0, |k| k.channel), user_id: me, persistent_key: crate::hooks::dave_key() },
+        VoiceConfig {
+            info,
+            channel_id: super::stream::parse_key(&su.stream_key).map_or(0, |k| k.channel),
+            user_id: me,
+            persistent_key: crate::hooks::dave_key(),
+        },
         mpsc::unbounded_channel().1,
         Box::new(move |mut a: connection::AudioIn| {
             a.user_id = owner | STREAM_AUDIO_BIT;
@@ -1280,14 +1623,29 @@ fn on_stream_server(st: &mut State, me: u64, su: &phoenix_api::gateway::events::
     );
     if let Some(w) = st.watches.get_mut(&su.stream_key) {
         if let Some((width, height)) = w.view {
-            conn.set_view(connection::VideoView::Stream { width, height, zoom: 1.0 });
+            conn.set_view(connection::VideoView::Stream {
+                width,
+                height,
+                zoom: 1.0,
+            });
         }
         w.conn = Some(conn);
     }
-    tokio::spawn(watch_events(generation, su.stream_key.clone(), owner, events));
+    tokio::spawn(watch_events(
+        generation,
+        su.stream_key.clone(),
+        owner,
+        events,
+    ));
 }
 
-fn stream_info(endpoint: String, server_id: String, me: u64, session_id: String, token: String) -> VoiceConnectInfo {
+fn stream_info(
+    endpoint: String,
+    server_id: String,
+    me: u64,
+    session_id: String,
+    token: String,
+) -> VoiceConnectInfo {
     VoiceConnectInfo {
         endpoint,
         server_id,
@@ -1300,20 +1658,28 @@ fn stream_info(endpoint: String, server_id: String, me: u64, session_id: String,
 }
 
 fn ping_on_reconnect(stream_key: Option<&str>) {
-    let Some(gw) = manager().state.lock().gw.clone() else { return };
+    let Some(gw) = manager().state.lock().gw.clone() else {
+        return;
+    };
     drop(match stream_key {
         Some(k) => gw.stream_ping(k),
         None => gw.voice_server_ping(),
     });
 }
 
-async fn own_stream_events(generation: u64, key: String, mut events: mpsc::UnboundedReceiver<VoiceEvent>) {
+async fn own_stream_events(
+    generation: u64,
+    key: String,
+    mut events: mpsc::UnboundedReceiver<VoiceEvent>,
+) {
     while let Some(ev) = events.recv().await {
         let mut st = manager().state.lock();
         if st.own.as_ref().map(|o| o.generation) != Some(generation) {
             return;
         }
-        if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() && !matches!(ev, VoiceEvent::Video { .. } | VoiceEvent::Ping(_)) {
+        if std::env::var_os("PHOENIX_VOICE_TRACE").is_some()
+            && !matches!(ev, VoiceEvent::Video { .. } | VoiceEvent::Ping(_))
+        {
             eprintln!("voice-trace: stream(own) {ev:?}");
         }
         match ev {
@@ -1353,11 +1719,18 @@ fn start_capture(st: &mut State) {
     if o.capture.is_some() {
         return;
     }
-    let (Some(conn), Some(input)) = (o.conn.clone(), o.input.take()) else { return };
+    let (Some(conn), Some(input)) = (o.conn.clone(), o.input.take()) else {
+        return;
+    };
     let (w, h) = super::stream::frame_size(o.resolution, o.size);
     let fps = o.fps.max(5);
     let bitrate = super::stream::bitrate(o.resolution, fps);
-    conn.video(phoenix_voice::connection::VideoOut::Start { width: w, height: h, fps, bitrate });
+    conn.video(phoenix_voice::connection::VideoOut::Start {
+        width: w,
+        height: h,
+        fps,
+        bitrate,
+    });
     let sink = conn.clone();
     if let (Some(src), Some(tx)) = (o.sound.clone(), o.audio_tx.clone()) {
         match phoenix_voice::media::soundshare::Soundshare::start(src, tx) {
@@ -1365,7 +1738,15 @@ fn start_capture(st: &mut State) {
             Err(e) => tracing::warn!("stream audio unavailable: {e}"),
         }
     }
-    match phoenix_voice::media::camera::Camera::start_with(input, w, h, fps, bitrate, false, move |e| sink.video(phoenix_voice::connection::VideoOut::Frame(e))) {
+    match phoenix_voice::media::camera::Camera::start_with(
+        input,
+        w,
+        h,
+        fps,
+        bitrate,
+        false,
+        move |e| sink.video(phoenix_voice::connection::VideoOut::Frame(e)),
+    ) {
         Ok(c) => {
             conn.forward_keyframe_requests(c.keyframe_flag());
             o.capture = Some(c);
@@ -1391,7 +1772,10 @@ fn preview_loop(generation: u64, key: String) {
                     if !alive(&st) {
                         return;
                     }
-                    st.own.as_ref().and_then(|o| o.capture.as_ref()).and_then(|c| c.preview.lock().ok()?.clone())
+                    st.own
+                        .as_ref()
+                        .and_then(|o| o.capture.as_ref())
+                        .and_then(|c| c.preview.lock().ok()?.clone())
                 };
                 if let Some(f) = f.filter(|f| !super::stream::is_black(&f.data)) {
                     frame = Some(f);
@@ -1406,10 +1790,18 @@ fn preview_loop(generation: u64, key: String) {
             }
             match thumb {
                 Some(t) => {
-                    stream_ui(&st, super::StreamUiEvent::Preview { key: key.clone(), thumbnail: t });
+                    stream_ui(
+                        &st,
+                        super::StreamUiEvent::Preview {
+                            key: key.clone(),
+                            thumbnail: t,
+                        },
+                    );
                     next = Instant::now() + Duration::from_millis(super::stream::PREVIEW_EVERY_MS);
                 }
-                None => next = Instant::now() + Duration::from_millis(super::stream::PREVIEW_RETRY_MS),
+                None => {
+                    next = Instant::now() + Duration::from_millis(super::stream::PREVIEW_RETRY_MS)
+                }
             }
         }
         std::thread::sleep(Duration::from_secs(1));
@@ -1433,7 +1825,9 @@ pub fn preview_uploaded(key: &str, ok: bool) {
 }
 
 fn start_watch(st: &mut State, key: String) {
-    let Some(k) = super::stream::parse_key(&key) else { return };
+    let Some(k) = super::stream::parse_key(&key) else {
+        return;
+    };
     if st.watches.contains_key(&key) {
         return;
     }
@@ -1450,7 +1844,19 @@ fn start_watch(st: &mut State, key: String) {
         eprintln!("voice-trace: op 20 STREAM_WATCH {key}");
     }
     st.stream_generation += 1;
-    st.watches.insert(key.clone(), Watch { generation: st.stream_generation, owner: k.owner, rtc_server_id: None, conn: None, stats: Default::default(), view: None, quality: None, frames: Default::default() });
+    st.watches.insert(
+        key.clone(),
+        Watch {
+            generation: st.stream_generation,
+            owner: k.owner,
+            rtc_server_id: None,
+            conn: None,
+            stats: Default::default(),
+            view: None,
+            quality: None,
+            frames: Default::default(),
+        },
+    );
     if let Err(e) = gw.stream_watch(&key) {
         st.watches.remove(&key);
         stream_ui(st, super::StreamUiEvent::Failed(e.to_string()));
@@ -1464,7 +1870,9 @@ fn stop_watch(st: &mut State, key: &str) {
 }
 
 fn end_watch(st: &mut State, key: &str, tell_server: bool) {
-    let Some(w) = st.watches.remove(key) else { return };
+    let Some(w) = st.watches.remove(key) else {
+        return;
+    };
     if tell_server && let Some(gw) = st.gw.as_ref() {
         let _ = gw.stream_delete(key);
     }
@@ -1475,21 +1883,60 @@ fn end_watch(st: &mut State, key: &str, tell_server: bool) {
     if let Some(s) = st.running.as_ref().and_then(|r| r.sink.lock().clone()) {
         s.remove_user(w.owner | STREAM_AUDIO_BIT);
     }
-    stream_ui(st, super::StreamUiEvent::Watching { key: key.to_string(), on: false });
+    stream_ui(
+        st,
+        super::StreamUiEvent::Watching {
+            key: key.to_string(),
+            on: false,
+        },
+    );
 }
 
-async fn watch_events(generation: u64, key: String, owner: u64, mut events: mpsc::UnboundedReceiver<VoiceEvent>) {
+async fn watch_events(
+    generation: u64,
+    key: String,
+    owner: u64,
+    mut events: mpsc::UnboundedReceiver<VoiceEvent>,
+) {
     while let Some(ev) = events.recv().await {
-        if manager().state.lock().watches.get(&key).map(|w| w.generation) != Some(generation) {
+        if manager()
+            .state
+            .lock()
+            .watches
+            .get(&key)
+            .map(|w| w.generation)
+            != Some(generation)
+        {
             return;
         }
-        if std::env::var_os("PHOENIX_VOICE_TRACE").is_some() && !matches!(ev, VoiceEvent::Video { .. } | VoiceEvent::Ping(_) | VoiceEvent::Stats(_)) {
+        if std::env::var_os("PHOENIX_VOICE_TRACE").is_some()
+            && !matches!(
+                ev,
+                VoiceEvent::Video { .. } | VoiceEvent::Ping(_) | VoiceEvent::Stats(_)
+            )
+        {
             eprintln!("voice-trace: stream(watch) {ev:?}");
         }
         match ev {
-            VoiceEvent::Video { codec, keyframe, frame, .. } => {
-                if push_video(streams(), owner, codec, keyframe, &frame, phoenix_voice::media::ffmpeg::STREAM_MAX)
-                    && let Some(c) = manager().state.lock().watches.get(&key).and_then(|w| w.conn.clone())
+            VoiceEvent::Video {
+                codec,
+                keyframe,
+                frame,
+                ..
+            } => {
+                if push_video(
+                    streams(),
+                    owner,
+                    codec,
+                    keyframe,
+                    &frame,
+                    phoenix_voice::media::ffmpeg::STREAM_MAX,
+                ) && let Some(c) = manager()
+                    .state
+                    .lock()
+                    .watches
+                    .get(&key)
+                    .and_then(|w| w.conn.clone())
                 {
                     c.request_keyframe(owner);
                 }
@@ -1497,7 +1944,8 @@ async fn watch_events(generation: u64, key: String, owner: u64, mut events: mpsc
             VoiceEvent::Stats(s) => {
                 if let Some(w) = manager().state.lock().watches.get_mut(&key) {
                     w.stats = s;
-                    w.frames.push_back((std::time::Instant::now(), s.video_frames_received));
+                    w.frames
+                        .push_back((std::time::Instant::now(), s.video_frames_received));
                     while w.frames.len() > FPS_LONG + 1 {
                         w.frames.pop_front();
                     }
@@ -1505,7 +1953,10 @@ async fn watch_events(generation: u64, key: String, owner: u64, mut events: mpsc
             }
             VoiceEvent::VideoQuality { user_id, quality } if user_id == owner => {
                 if let Some(w) = manager().state.lock().watches.get_mut(&key) {
-                    w.quality = Some(StreamQuality { height: quality.height, fps: quality.fps });
+                    w.quality = Some(StreamQuality {
+                        height: quality.height,
+                        fps: quality.fps,
+                    });
                 }
             }
             VoiceEvent::VideoState { active: false, .. } => {
@@ -1584,8 +2035,17 @@ fn on_voice_state(st: &mut State, action: OwnVoice, session: &str) -> Step {
     }
 }
 
-fn on_server_update(st: &mut State, guild: Option<u64>, channel: Option<u64>, endpoint: Option<&str>, token: &str, running: bool) -> Step {
-    let Some(target) = st.target else { return Step::Nothing };
+fn on_server_update(
+    st: &mut State,
+    guild: Option<u64>,
+    channel: Option<u64>,
+    endpoint: Option<&str>,
+    token: &str,
+    running: bool,
+) -> Step {
+    let Some(target) = st.target else {
+        return Step::Nothing;
+    };
     let ours = match target.guild {
         Some(g) => guild == Some(g),
         None => channel == Some(target.channel) || guild.is_none(),
@@ -1619,24 +2079,42 @@ fn on_dropped(st: &mut State, retry: bool) -> Option<(std::time::Duration, u64)>
     delay.map(|d| (d, st.generation))
 }
 
-fn own_voice_state(target: Target, joining: bool, ours: bool, guild: Option<u64>, channel: Option<u64>) -> OwnVoice {
+fn own_voice_state(
+    target: Target,
+    joining: bool,
+    ours: bool,
+    guild: Option<u64>,
+    channel: Option<u64>,
+) -> OwnVoice {
     if !ours {
         let same = match target.guild {
             Some(g) => guild == Some(g),
             None => guild.is_none(),
         };
-        return if same && channel.is_some() && !joining { OwnVoice::Left } else { OwnVoice::Ignore };
+        return if same && channel.is_some() && !joining {
+            OwnVoice::Left
+        } else {
+            OwnVoice::Ignore
+        };
     }
     match channel {
-        Some(c) if c == target.channel => OwnVoice::Joined(Target { guild: guild.or(target.guild), channel: c }),
-        Some(c) if guild == target.guild && !joining => OwnVoice::Moved(Target { guild, channel: c }),
+        Some(c) if c == target.channel => OwnVoice::Joined(Target {
+            guild: guild.or(target.guild),
+            channel: c,
+        }),
+        Some(c) if guild == target.guild && !joining => {
+            OwnVoice::Moved(Target { guild, channel: c })
+        }
         None if guild == target.guild && !joining => OwnVoice::Left,
         _ => OwnVoice::Ignore,
     }
 }
 
 pub fn devices() -> (Vec<String>, Vec<String>) {
-    (phoenix_voice::audio::device::input_devices(), phoenix_voice::audio::device::output_devices())
+    (
+        phoenix_voice::audio::device::input_devices(),
+        phoenix_voice::audio::device::output_devices(),
+    )
 }
 
 struct Hooks;
@@ -1646,7 +2124,13 @@ impl phoenix_backend::hooks::VoiceHooks for Hooks {
         manager().on_gateway(emit, me, ev);
     }
 
-    fn join(&self, emit: &Emit, gw: &GatewayHandle, cache: &Cache, channel: Option<u64>) -> Result<(), String> {
+    fn join(
+        &self,
+        emit: &Emit,
+        gw: &GatewayHandle,
+        cache: &Cache,
+        channel: Option<u64>,
+    ) -> Result<(), String> {
         manager().join(emit, gw, cache, channel)
     }
 
@@ -1677,30 +2161,60 @@ pub mod testing {
         ffmpeg::available() && ffmpeg::decoder_support().codecs.contains(&codec)
     }
 
-    pub fn inject(stream: bool, user: u64, codec: Codec, frames: &[Vec<u8>], max: (u32, u32)) -> usize {
+    pub fn inject(
+        stream: bool,
+        user: u64,
+        codec: Codec,
+        frames: &[Vec<u8>],
+        max: (u32, u32),
+    ) -> usize {
         let map = map(stream);
         let mut rx = VideoReceiver::default();
-        rx.set_layers(user, vec![Layer { ssrc: 77, rtx_ssrc: 0, quality: 100 }]);
+        rx.set_layers(
+            user,
+            vec![Layer {
+                ssrc: 77,
+                rtx_ssrc: 0,
+                quality: 100,
+            }],
+        );
         let now = Instant::now();
-        rx.push(&RtpHeader::new(codec.payload_type(), 0, 0, 77, true), &[0x10, 0, 0, 0, 0x65], now);
+        rx.push(
+            &RtpHeader::new(codec.payload_type(), 0, 0, 77, true),
+            &[0x10, 0, 0, 0, 0x65],
+            now,
+        );
         let packets = video_rx::rtp_packets(codec, frames, 77, 1, 1100).expect("packetize");
         let mut pushed = 0;
         for (h, p) in &packets {
             for f in rx.push(h, p, now) {
                 let key = video_rx::is_keyframe(codec, &f.data);
                 assert!(rx.accept(&f, key), "{} frame refused", codec.name());
-                assert!(!push_video(map, user, codec, key, &f.data, max), "{} decoder asked for a keyframe", codec.name());
+                assert!(
+                    !push_video(map, user, codec, key, &f.data, max),
+                    "{} decoder asked for a keyframe",
+                    codec.name()
+                );
                 pushed += 1;
             }
         }
         let t = Instant::now();
-        while map.lock().get(&user).map_or(0, |d| d.decoded()) < pushed as u64 && t.elapsed() < Duration::from_secs(20) {
+        while map.lock().get(&user).map_or(0, |d| d.decoded()) < pushed as u64
+            && t.elapsed() < Duration::from_secs(20)
+        {
             std::thread::sleep(Duration::from_millis(20));
         }
         pushed
     }
 
-    pub fn push(stream: bool, user: u64, codec: Codec, keyframe: bool, frame: &[u8], max: (u32, u32)) -> bool {
+    pub fn push(
+        stream: bool,
+        user: u64,
+        codec: Codec,
+        keyframe: bool,
+        frame: &[u8],
+        max: (u32, u32),
+    ) -> bool {
         push_video(map(stream), user, codec, keyframe, frame, max)
     }
 
@@ -1737,30 +2251,54 @@ mod tests {
         use super::{low_fps_threshold, view_low_fps};
         assert_eq!([5, 15, 30, 60].map(low_fps_threshold), [3., 8., 15., 30.]);
         let t0 = std::time::Instant::now();
-        let series = |fps: u64, n: u64| -> std::collections::VecDeque<_> { (0..n).map(|i| (t0 + std::time::Duration::from_secs(i), i * fps)).collect() };
+        let series = |fps: u64, n: u64| -> std::collections::VecDeque<_> {
+            (0..n)
+                .map(|i| (t0 + std::time::Duration::from_secs(i), i * fps))
+                .collect()
+        };
         assert!(!view_low_fps(&series(5, 15), 30));
         assert!(view_low_fps(&series(10, 16), 30));
         assert!(!view_low_fps(&series(20, 16), 30));
         assert!(view_low_fps(&series(20, 31), 60));
         let mut s = series(30, 16);
         for i in 16..31u64 {
-            s.push_back((t0 + std::time::Duration::from_secs(i), 15 * 30 + (i - 15) * 2));
+            s.push_back((
+                t0 + std::time::Duration::from_secs(i),
+                15 * 30 + (i - 15) * 2,
+            ));
         }
         assert!(view_low_fps(&s, 30));
     }
     #[test]
     fn synthetic_cameras_are_decoded() {
-        for (i, codec) in [Codec::H264, Codec::Vp8, Codec::Av1].into_iter().enumerate() {
+        for (i, codec) in [Codec::H264, Codec::Vp8, Codec::Av1]
+            .into_iter()
+            .enumerate()
+        {
             if !ready(codec) {
                 continue;
             }
-            let Some(frames) = ffmpeg::synthetic_frames(codec, "color=c=0x00ff00:s=320x180:r=15", 4) else { continue };
+            let Some(frames) =
+                ffmpeg::synthetic_frames(codec, "color=c=0x00ff00:s=320x180:r=15", 4)
+            else {
+                continue;
+            };
             let user = 9_100 + i as u64;
-            assert_eq!(inject(false, user, codec, &frames, ffmpeg::CAMERA_MAX), frames.len(), "{}", codec.name());
-            let f = remote_frame(user).unwrap_or_else(|| panic!("{} produced no frame", codec.name()));
+            assert_eq!(
+                inject(false, user, codec, &frames, ffmpeg::CAMERA_MAX),
+                frames.len(),
+                "{}",
+                codec.name()
+            );
+            let f =
+                remote_frame(user).unwrap_or_else(|| panic!("{} produced no frame", codec.name()));
             assert_eq!((f.width, f.height), (320, 180), "{}", codec.name());
             let px = &f.data[(90 * 320 + 160) * 4..][..4];
-            assert!(px[1] > 200 && px[0] < 60 && px[2] < 60, "{} centre pixel {px:?} is not green", codec.name());
+            assert!(
+                px[1] > 200 && px[0] < 60 && px[2] < 60,
+                "{} centre pixel {px:?} is not green",
+                codec.name()
+            );
             forget(false, user);
             assert!(remote_frame(user).is_none());
         }
@@ -1771,7 +2309,10 @@ mod tests {
         if !ready(Codec::Vp8) {
             return;
         }
-        let Some(frames) = ffmpeg::synthetic_frames(Codec::Vp8, "testsrc2=s=360x640:r=15", 3) else { return };
+        let Some(frames) = ffmpeg::synthetic_frames(Codec::Vp8, "testsrc2=s=360x640:r=15", 3)
+        else {
+            return;
+        };
         let user = 9_200;
         inject(false, user, Codec::Vp8, &frames, ffmpeg::CAMERA_MAX);
         let f = remote_frame(user).expect("frame");
@@ -1793,9 +2334,15 @@ mod tests {
         if !ready(Codec::H264) {
             return;
         }
-        let Some(frames) = ffmpeg::synthetic_frames(Codec::H264, "testsrc2=s=2560x1440:r=15", 3) else { return };
+        let Some(frames) = ffmpeg::synthetic_frames(Codec::H264, "testsrc2=s=2560x1440:r=15", 3)
+        else {
+            return;
+        };
         let owner = 9_300;
-        assert_eq!(inject(true, owner, Codec::H264, &frames, ffmpeg::STREAM_MAX), frames.len());
+        assert_eq!(
+            inject(true, owner, Codec::H264, &frames, ffmpeg::STREAM_MAX),
+            frames.len()
+        );
         let f = stream_frame(owner).expect("stream frame");
         assert_eq!((f.width, f.height), ffmpeg::STREAM_MAX);
         forget(true, owner);
@@ -1807,18 +2354,41 @@ mod tests {
         if !ready(Codec::Vp8) {
             return;
         }
-        let Some(frames) = ffmpeg::synthetic_frames(Codec::Vp8, "testsrc2=s=160x90:r=15", 3) else { return };
+        let Some(frames) = ffmpeg::synthetic_frames(Codec::Vp8, "testsrc2=s=160x90:r=15", 3) else {
+            return;
+        };
         let user = 9_400;
         assert!(video_rx::is_keyframe(Codec::Vp8, &frames[0]));
         assert!(!video_rx::is_keyframe(Codec::Vp8, &frames[1]));
-        assert!(push(false, user, Codec::Vp8, false, &frames[1], ffmpeg::CAMERA_MAX));
+        assert!(push(
+            false,
+            user,
+            Codec::Vp8,
+            false,
+            &frames[1],
+            ffmpeg::CAMERA_MAX
+        ));
         assert!(!has_decoder(false, user));
-        assert!(!push(false, user, Codec::Vp8, true, &frames[0], ffmpeg::CAMERA_MAX));
+        assert!(!push(
+            false,
+            user,
+            Codec::Vp8,
+            true,
+            &frames[0],
+            ffmpeg::CAMERA_MAX
+        ));
         assert!(has_decoder(false, user));
         if ready(Codec::H264)
             && let Some(h264) = ffmpeg::synthetic_frames(Codec::H264, "testsrc2=s=160x90:r=15", 1)
         {
-            assert!(!push(false, user, Codec::H264, true, &h264[0], ffmpeg::CAMERA_MAX));
+            assert!(!push(
+                false,
+                user,
+                Codec::H264,
+                true,
+                &h264[0],
+                ffmpeg::CAMERA_MAX
+            ));
             assert_eq!(decoder_codec(false, user), Some(Codec::H264));
         }
         forget(false, user);
@@ -1829,70 +2399,169 @@ mod tests {
 mod voice_state_tests {
     use super::*;
 
-    const A: Target = Target { guild: Some(10), channel: 100 };
-    const B: Target = Target { guild: Some(20), channel: 200 };
+    const A: Target = Target {
+        guild: Some(10),
+        channel: 100,
+    };
+    const B: Target = Target {
+        guild: Some(20),
+        channel: 200,
+    };
 
     #[test]
     fn leaving_the_old_guild_keeps_the_new_target() {
-        assert_eq!(own_voice_state(B, false, true, Some(10), None), OwnVoice::Ignore);
-        assert_eq!(own_voice_state(B, false, true, Some(20), Some(200)), OwnVoice::Joined(B));
-        assert_eq!(own_voice_state(A, false, true, Some(20), None), OwnVoice::Ignore);
-        assert_eq!(own_voice_state(A, false, true, Some(10), Some(100)), OwnVoice::Joined(A));
+        assert_eq!(
+            own_voice_state(B, false, true, Some(10), None),
+            OwnVoice::Ignore
+        );
+        assert_eq!(
+            own_voice_state(B, false, true, Some(20), Some(200)),
+            OwnVoice::Joined(B)
+        );
+        assert_eq!(
+            own_voice_state(A, false, true, Some(20), None),
+            OwnVoice::Ignore
+        );
+        assert_eq!(
+            own_voice_state(A, false, true, Some(10), Some(100)),
+            OwnVoice::Joined(A)
+        );
     }
 
     #[test]
     fn a_late_state_of_another_guild_is_ignored() {
-        assert_eq!(own_voice_state(B, false, true, Some(10), Some(100)), OwnVoice::Ignore);
+        assert_eq!(
+            own_voice_state(B, false, true, Some(10), Some(100)),
+            OwnVoice::Ignore
+        );
     }
 
     #[test]
     fn leaving_and_moving_in_the_same_guild() {
-        assert_eq!(own_voice_state(A, false, true, Some(10), None), OwnVoice::Left);
-        assert_eq!(own_voice_state(A, false, true, Some(10), Some(101)), OwnVoice::Moved(Target { guild: Some(10), channel: 101 }));
+        assert_eq!(
+            own_voice_state(A, false, true, Some(10), None),
+            OwnVoice::Left
+        );
+        assert_eq!(
+            own_voice_state(A, false, true, Some(10), Some(101)),
+            OwnVoice::Moved(Target {
+                guild: Some(10),
+                channel: 101
+            })
+        );
     }
 
     #[test]
     fn the_old_state_of_a_quick_rejoin_is_ignored() {
-        let a2 = Target { guild: Some(10), channel: 101 };
-        assert_eq!(own_voice_state(a2, true, true, Some(10), None), OwnVoice::Ignore);
-        assert_eq!(own_voice_state(a2, true, true, Some(10), Some(100)), OwnVoice::Ignore);
-        assert_eq!(own_voice_state(a2, true, true, Some(10), Some(101)), OwnVoice::Joined(a2));
+        let a2 = Target {
+            guild: Some(10),
+            channel: 101,
+        };
+        assert_eq!(
+            own_voice_state(a2, true, true, Some(10), None),
+            OwnVoice::Ignore
+        );
+        assert_eq!(
+            own_voice_state(a2, true, true, Some(10), Some(100)),
+            OwnVoice::Ignore
+        );
+        assert_eq!(
+            own_voice_state(a2, true, true, Some(10), Some(101)),
+            OwnVoice::Joined(a2)
+        );
     }
 
     #[test]
     fn private_calls_have_no_guild() {
-        let dm = Target { guild: None, channel: 300 };
-        assert_eq!(own_voice_state(dm, false, true, None, Some(300)), OwnVoice::Joined(dm));
+        let dm = Target {
+            guild: None,
+            channel: 300,
+        };
+        assert_eq!(
+            own_voice_state(dm, false, true, None, Some(300)),
+            OwnVoice::Joined(dm)
+        );
         assert_eq!(own_voice_state(dm, false, true, None, None), OwnVoice::Left);
-        assert_eq!(own_voice_state(dm, false, true, Some(10), None), OwnVoice::Ignore);
-        assert_eq!(own_voice_state(Target { guild: None, channel: 100 }, false, true, Some(10), Some(100)), OwnVoice::Joined(A));
+        assert_eq!(
+            own_voice_state(dm, false, true, Some(10), None),
+            OwnVoice::Ignore
+        );
+        assert_eq!(
+            own_voice_state(
+                Target {
+                    guild: None,
+                    channel: 100
+                },
+                false,
+                true,
+                Some(10),
+                Some(100)
+            ),
+            OwnVoice::Joined(A)
+        );
     }
 
     #[test]
     fn another_session_taking_the_call_stops_without_rejoining() {
-        assert_eq!(own_voice_state(A, false, false, Some(10), Some(100)), OwnVoice::Left);
-        assert_eq!(own_voice_state(A, false, false, Some(10), Some(101)), OwnVoice::Left);
-        assert_eq!(own_voice_state(A, false, false, Some(20), Some(200)), OwnVoice::Ignore);
-        assert_eq!(own_voice_state(A, true, false, Some(10), Some(100)), OwnVoice::Ignore);
-        let mut st = State { target: Some(A), session_id: Some("ours".into()), ..Default::default() };
-        assert_eq!(on_voice_state(&mut st, OwnVoice::Left, "theirs"), Step::Idle);
+        assert_eq!(
+            own_voice_state(A, false, false, Some(10), Some(100)),
+            OwnVoice::Left
+        );
+        assert_eq!(
+            own_voice_state(A, false, false, Some(10), Some(101)),
+            OwnVoice::Left
+        );
+        assert_eq!(
+            own_voice_state(A, false, false, Some(20), Some(200)),
+            OwnVoice::Ignore
+        );
+        assert_eq!(
+            own_voice_state(A, true, false, Some(10), Some(100)),
+            OwnVoice::Ignore
+        );
+        let mut st = State {
+            target: Some(A),
+            session_id: Some("ours".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            on_voice_state(&mut st, OwnVoice::Left, "theirs"),
+            Step::Idle
+        );
         assert!(st.target.is_none());
-        let dm = Target { guild: None, channel: 300 };
-        assert_eq!(own_voice_state(dm, false, false, None, Some(300)), OwnVoice::Left);
-        assert_eq!(own_voice_state(dm, false, false, None, Some(301)), OwnVoice::Left);
-        assert_eq!(own_voice_state(dm, false, false, Some(10), Some(100)), OwnVoice::Ignore);
+        let dm = Target {
+            guild: None,
+            channel: 300,
+        };
+        assert_eq!(
+            own_voice_state(dm, false, false, None, Some(300)),
+            OwnVoice::Left
+        );
+        assert_eq!(
+            own_voice_state(dm, false, false, None, Some(301)),
+            OwnVoice::Left
+        );
+        assert_eq!(
+            own_voice_state(dm, false, false, Some(10), Some(100)),
+            OwnVoice::Ignore
+        );
     }
 
     #[test]
     fn a_dropped_connection_is_retried_three_times() {
-        let d: Vec<_> = (0..4).map(|n| retry_delay(true, n).map(|d| d.as_millis())).collect();
+        let d: Vec<_> = (0..4)
+            .map(|n| retry_delay(true, n).map(|d| d.as_millis()))
+            .collect();
         assert_eq!(d, [Some(1000), Some(2000), Some(4000), None]);
         assert_eq!(retry_delay(false, 0), None);
     }
 
     #[test]
     fn switching_guilds_reaches_a_startable_state() {
-        let mut st = State { target: Some(B), ..Default::default() };
+        let mut st = State {
+            target: Some(B),
+            ..Default::default()
+        };
         for (g, c) in [(Some(10), None), (Some(20), Some(200))] {
             match own_voice_state(st.target.unwrap(), true, true, g, c) {
                 OwnVoice::Joined(t) | OwnVoice::Moved(t) => {
@@ -1907,7 +2576,10 @@ mod voice_state_tests {
         assert_eq!(st.target, Some(B));
         assert!(st.session_id.is_some() && st.server.is_some() && st.running.is_none());
     }
-    const A2: Target = Target { guild: Some(10), channel: 101 };
+    const A2: Target = Target {
+        guild: Some(10),
+        channel: 101,
+    };
 
     #[derive(Default)]
     struct Sim {
@@ -1940,7 +2612,14 @@ mod voice_state_tests {
         }
 
         fn server(&mut self, guild: Option<u64>, token: &str) {
-            let step = on_server_update(&mut self.st, guild, None, Some("ep"), token, self.live.is_some());
+            let step = on_server_update(
+                &mut self.st,
+                guild,
+                None,
+                Some("ep"),
+                token,
+                self.live.is_some(),
+            );
             self.step(step);
         }
 
@@ -1977,7 +2656,11 @@ mod voice_state_tests {
             if self.live.is_some() {
                 return;
             }
-            if let (Some(t), Some(s), Some((_, tok))) = (self.st.target, self.st.session_id.clone(), self.st.server.clone()) {
+            if let (Some(t), Some(s), Some((_, tok))) = (
+                self.st.target,
+                self.st.session_id.clone(),
+                self.st.server.clone(),
+            ) {
                 self.live = Some((t.channel, s, tok));
             }
         }

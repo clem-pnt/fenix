@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, prelude::*, px,
+};
 use gpui_component::input::{Input, InputState};
 use phoenix_i18n::t;
 use phoenix_theme::{c, generated::idx, tok};
@@ -22,11 +25,31 @@ fn tk(i: usize) -> gpui::Hsla {
     c(tok(i))
 }
 
-type Line = (AnyElement, SharedString, Option<SharedString>, Option<SharedString>, Option<SharedString>);
+type Line = (
+    AnyElement,
+    SharedString,
+    Option<SharedString>,
+    Option<SharedString>,
+    Option<SharedString>,
+);
 
-pub fn render<H: SwitcherHost>(app: &H, input: &Entity<InputState>, results: &[Row], selected: usize, cx: &mut Context<H>) -> impl IntoElement {
+pub fn render<H: SwitcherHost>(
+    app: &H,
+    input: &Entity<InputState>,
+    results: &[Row],
+    selected: usize,
+    cx: &mut Context<H>,
+) -> impl IntoElement {
     let fg = tk(idx::INTERACTIVE_TEXT_DEFAULT);
-    let mut rows = div().id("switcher-results").mt(px(16.)).h(px(236.)).pr(px(16.)).overflow_y_scroll().track_scroll(&scrollbar::handle("switcher-results")).flex().flex_col();
+    let mut rows = div()
+        .id("switcher-results")
+        .mt(px(16.))
+        .h(px(236.))
+        .pr(px(16.))
+        .overflow_y_scroll()
+        .track_scroll(&scrollbar::handle("switcher-results"))
+        .flex()
+        .flex_col();
     if results.is_empty() {
         rows = rows.child(
             div()
@@ -40,7 +63,11 @@ pub fn render<H: SwitcherHost>(app: &H, input: &Entity<InputState>, results: &[R
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(tk(idx::TEXT_MUTED))
                 .child(t!("switcher.cant_find"))
-                .child(div().text_color(tk(idx::TEXT_LINK)).child(t!("switcher.learn_more_qs"))),
+                .child(
+                    div()
+                        .text_color(tk(idx::TEXT_LINK))
+                        .child(t!("switcher.learn_more_qs")),
+                ),
         );
     }
     for (i, row) in results.iter().enumerate() {
@@ -63,31 +90,69 @@ pub fn render<H: SwitcherHost>(app: &H, input: &Entity<InputState>, results: &[R
             Row::Hit(t) => *t,
         };
         let unread = match t {
-            Target::Channel(id) | Target::Dm(id) => app.channels().get(&id).is_some_and(|c| c.unread),
+            Target::Channel(id) | Target::Dm(id) => {
+                app.channels().get(&id).is_some_and(|c| c.unread)
+            }
             Target::Guild(id) => app.guilds().iter().any(|g| g.id == id && g.unread),
             Target::User(_) => false,
         };
         let (lead, name, user, note, misc): Line = match t {
             Target::Channel(id) => {
-                let Some(ch) = app.channels().get(&id) else { continue };
-                let guild = ch.guild.and_then(|g| app.guilds().iter().find(|x| x.id == g)).map(|g| g.name.clone());
-                let note = ch.parent.and_then(|p| app.channels().get(&p)).map(|p| p.name.clone());
-                let lead = div().w(px(20.)).h(px(16.)).flex().justify_center().child(icon(channel_icon(ch.kind), 16., fg)).into_any_element();
+                let Some(ch) = app.channels().get(&id) else {
+                    continue;
+                };
+                let guild = ch
+                    .guild
+                    .and_then(|g| app.guilds().iter().find(|x| x.id == g))
+                    .map(|g| g.name.clone());
+                let note = ch
+                    .parent
+                    .and_then(|p| app.channels().get(&p))
+                    .map(|p| p.name.clone());
+                let lead = div()
+                    .w(px(20.))
+                    .h(px(16.))
+                    .flex()
+                    .justify_center()
+                    .child(icon(channel_icon(ch.kind), 16., fg))
+                    .into_any_element();
                 (lead, ch.name.clone(), None, note, guild)
             }
             Target::Dm(id) => {
-                let Some(ch) = app.channels().get(&id) else { continue };
-                let user = app.users().values().find(|u| u.display_name == ch.name || u.name == ch.name);
-                (avatar(user, 20.), ch.name.clone(), user.map(|u| u.name.clone()), None, None)
+                let Some(ch) = app.channels().get(&id) else {
+                    continue;
+                };
+                let user = app
+                    .users()
+                    .values()
+                    .find(|u| u.display_name == ch.name || u.name == ch.name);
+                (
+                    avatar(user, 20.),
+                    ch.name.clone(),
+                    user.map(|u| u.name.clone()),
+                    None,
+                    None,
+                )
             }
             Target::User(id) => {
                 let u = app.users().get(&id);
-                (avatar(u, 20.), u.map(|u| u.display_name.clone()).unwrap_or_default(), u.map(|u| u.name.clone()), None, None)
+                (
+                    avatar(u, 20.),
+                    u.map(|u| u.display_name.clone()).unwrap_or_default(),
+                    u.map(|u| u.name.clone()),
+                    None,
+                    None,
+                )
             }
             Target::Guild(id) => {
-                let Some(g) = app.guilds().iter().find(|g| g.id == id) else { continue };
+                let Some(g) = app.guilds().iter().find(|g| g.id == id) else {
+                    continue;
+                };
                 let lead = match &g.icon {
-                    phoenix_model::ImageRef::Url(u) => gpui::img(u.clone()).size(px(20.)).rounded(px(3.)).into_any_element(),
+                    phoenix_model::ImageRef::Url(u) => gpui::img(u.clone())
+                        .size(px(20.))
+                        .rounded(px(3.))
+                        .into_any_element(),
                     _ => div()
                         .size(px(20.))
                         .rounded(px(3.))
@@ -132,8 +197,22 @@ pub fn render<H: SwitcherHost>(app: &H, input: &Entity<InputState>, results: &[R
                         .items_center()
                         .overflow_hidden()
                         .whitespace_nowrap()
-                        .child(div().mr(px(4.)).flex_shrink(1.).min_w_0().overflow_hidden().text_ellipsis().child(name))
-                        .children(user.map(|u| div().flex_none().font_weight(FontWeight::NORMAL).opacity(0.6).child(u)))
+                        .child(
+                            div()
+                                .mr(px(4.))
+                                .flex_shrink(1.)
+                                .min_w_0()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .child(name),
+                        )
+                        .children(user.map(|u| {
+                            div()
+                                .flex_none()
+                                .font_weight(FontWeight::NORMAL)
+                                .opacity(0.6)
+                                .child(u)
+                        }))
                         .children(note.map(|n| {
                             div()
                                 .flex_shrink(1.)
@@ -191,8 +270,17 @@ pub fn render<H: SwitcherHost>(app: &H, input: &Entity<InputState>, results: &[R
         )
         .child(div().mr(px(3.)).child(t!("switcher.protip")))
         .children(["@", "#", "!", "*", "$"].map(sym))
-        .child(div().ml(px(3.)).mr(px(3.)).child(t!("switcher.protip_after")))
-        .child(div().text_color(tk(idx::TEXT_LINK)).child(t!("switcher.learn_more")));
+        .child(
+            div()
+                .ml(px(3.))
+                .mr(px(3.))
+                .child(t!("switcher.protip_after")),
+        )
+        .child(
+            div()
+                .text_color(tk(idx::TEXT_LINK))
+                .child(t!("switcher.learn_more")),
+        );
     div()
         .id("switcher-backdrop")
         .absolute()
@@ -231,9 +319,22 @@ pub fn render<H: SwitcherHost>(app: &H, input: &Entity<InputState>, results: &[R
                         .items_center()
                         .text_size(px(22.))
                         .text_color(tk(idx::TEXT_DEFAULT))
-                        .child(Input::new(input).appearance(false).bordered(false).px(px(0.)).text_size(px(22.))),
+                        .child(
+                            Input::new(input)
+                                .appearance(false)
+                                .bordered(false)
+                                .px(px(0.))
+                                .text_size(px(22.)),
+                        ),
                 )
-                .child(div().h(px(262.)).flex_none().child(scrollbar::host(scrollbar::Bar::Auto).mr(px(-17.)).child(rows).children(scrollbar::bar_for("switcher-results", scrollbar::Bar::Auto))))
+                .child(
+                    div().h(px(262.)).flex_none().child(
+                        scrollbar::host(scrollbar::Bar::Auto)
+                            .mr(px(-17.))
+                            .child(rows)
+                            .children(scrollbar::bar_for("switcher-results", scrollbar::Bar::Auto)),
+                    ),
+                )
                 .child(protip.pb(px(1.))),
         )
 }

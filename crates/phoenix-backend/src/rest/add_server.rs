@@ -1,5 +1,3 @@
-
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TemplateSpec {
     pub id: &'static str,
@@ -16,12 +14,42 @@ pub const CREATE: TemplateSpec = TemplateSpec {
 };
 
 pub const TEMPLATES: &[TemplateSpec] = &[
-    TemplateSpec { id: "GAMING", code: "hvtBQMfw6uSJ", label_key: "add_server.tpl_gaming", icon: "https://discord.com/assets/261f952bf028fa34.svg" },
-    TemplateSpec { id: "FRIENDS", code: "hgM48av5Q69A", label_key: "add_server.tpl_friends", icon: "https://discord.com/assets/d804200b134c9327.svg" },
-    TemplateSpec { id: "STUDY", code: "FbwUwRp4j8Es", label_key: "add_server.tpl_study", icon: "https://discord.com/assets/4900b53e7b34c3a5.svg" },
-    TemplateSpec { id: "SCHOOL_CLUB", code: "Ctg7PUHcQmZu", label_key: "add_server.tpl_school", icon: "https://discord.com/assets/2f1587b0c86b42e2.svg" },
-    TemplateSpec { id: "LOCAL_COMMUNITY", code: "64UDvRNCC52Y", label_key: "add_server.tpl_local", icon: "https://discord.com/assets/31f3db39524533b6.svg" },
-    TemplateSpec { id: "CREATORS", code: "6exdzMgjZgah", label_key: "add_server.tpl_creators", icon: "https://discord.com/assets/d8fed3f03866afe2.svg" },
+    TemplateSpec {
+        id: "GAMING",
+        code: "hvtBQMfw6uSJ",
+        label_key: "add_server.tpl_gaming",
+        icon: "https://discord.com/assets/261f952bf028fa34.svg",
+    },
+    TemplateSpec {
+        id: "FRIENDS",
+        code: "hgM48av5Q69A",
+        label_key: "add_server.tpl_friends",
+        icon: "https://discord.com/assets/d804200b134c9327.svg",
+    },
+    TemplateSpec {
+        id: "STUDY",
+        code: "FbwUwRp4j8Es",
+        label_key: "add_server.tpl_study",
+        icon: "https://discord.com/assets/4900b53e7b34c3a5.svg",
+    },
+    TemplateSpec {
+        id: "SCHOOL_CLUB",
+        code: "Ctg7PUHcQmZu",
+        label_key: "add_server.tpl_school",
+        icon: "https://discord.com/assets/2f1587b0c86b42e2.svg",
+    },
+    TemplateSpec {
+        id: "LOCAL_COMMUNITY",
+        code: "64UDvRNCC52Y",
+        label_key: "add_server.tpl_local",
+        icon: "https://discord.com/assets/31f3db39524533b6.svg",
+    },
+    TemplateSpec {
+        id: "CREATORS",
+        code: "6exdzMgjZgah",
+        label_key: "add_server.tpl_creators",
+        icon: "https://discord.com/assets/d8fed3f03866afe2.svg",
+    },
 ];
 
 const TEMPLATE_EVERYONE_PERMS: &str = "1720707884502593";
@@ -37,17 +65,48 @@ pub fn tpl_ch(id: &str, parent_id: Option<&str>, name: &str, kind: u8) -> serde_
     })
 }
 
-pub fn template_spec_payload(code: &str, is_fr: bool) -> (Vec<serde_json::Value>, Option<&'static str>, Option<serde_json::Value>) {
-    let text_cat = if is_fr { "Salons textuels" } else { "Text Channels" };
-    let voice_cat = if is_fr { "Salons vocaux" } else { "Voice Channels" };
+pub fn template_spec_payload(
+    code: &str,
+    is_fr: bool,
+) -> (
+    Vec<serde_json::Value>,
+    Option<&'static str>,
+    Option<serde_json::Value>,
+) {
+    let text_cat = if is_fr {
+        "Salons textuels"
+    } else {
+        "Text Channels"
+    };
+    let voice_cat = if is_fr {
+        "Salons vocaux"
+    } else {
+        "Voice Channels"
+    };
     let info_cat = if is_fr { "Informations" } else { "Information" };
     let general = if is_fr { "général" } else { "general" };
-    let welcome = if is_fr { "bienvenue-et-règles" } else { "welcome-and-rules" };
+    let welcome = if is_fr {
+        "bienvenue-et-règles"
+    } else {
+        "welcome-and-rules"
+    };
     let announcements = if is_fr { "annonces" } else { "announcements" };
     let off_topic = if is_fr { "hors-sujet" } else { "off-topic" };
-    let meeting_plans = if is_fr { "réunions-planifiées" } else { "meeting-plans" };
-    let stream_room = if is_fr { "Salle de stream" } else { "Stream Room" };
-    let meeting_room = if is_fr { "Salle de réunion" } else { "Meeting Room" };
+    let meeting_plans = if is_fr {
+        "réunions-planifiées"
+    } else {
+        "meeting-plans"
+    };
+    let stream_room = if is_fr {
+        "Salle de stream"
+    } else {
+        "Stream Room"
+    };
+    let meeting_room = if is_fr {
+        "Salle de réunion"
+    } else {
+        "Meeting Room"
+    };
     let resources = if is_fr { "ressources" } else { "resources" };
 
     match code {
@@ -55,7 +114,16 @@ pub fn template_spec_payload(code: &str, is_fr: bool) -> (Vec<serde_json::Value>
             vec![
                 tpl_ch("00", None, text_cat, 4),
                 tpl_ch("01", Some("00"), general, 0),
-                tpl_ch("02", Some("00"), if is_fr { "clips-vidéos-et-temps-forts" } else { "clips-and-highlights" }, 0),
+                tpl_ch(
+                    "02",
+                    Some("00"),
+                    if is_fr {
+                        "clips-vidéos-et-temps-forts"
+                    } else {
+                        "clips-and-highlights"
+                    },
+                    0,
+                ),
                 tpl_ch("10", None, voice_cat, 4),
                 tpl_ch("11", Some("10"), "Lobby", 2),
                 tpl_ch("12", Some("10"), "Gaming", 2),
@@ -80,16 +148,61 @@ pub fn template_spec_payload(code: &str, is_fr: bool) -> (Vec<serde_json::Value>
             vec![
                 tpl_ch("00", None, info_cat, 4),
                 tpl_ch("01", Some("00"), welcome, 0),
-                tpl_ch("02", Some("00"), if is_fr { "notes-et-ressources" } else { "notes-resources" }, 0),
+                tpl_ch(
+                    "02",
+                    Some("00"),
+                    if is_fr {
+                        "notes-et-ressources"
+                    } else {
+                        "notes-resources"
+                    },
+                    0,
+                ),
                 tpl_ch("10", None, text_cat, 4),
                 tpl_ch("11", Some("10"), general, 0),
-                tpl_ch("12", Some("10"), if is_fr { "aide-aux-devoirs" } else { "homework-help" }, 0),
-                tpl_ch("13", Some("10"), if is_fr { "planification-de-sessions" } else { "session-planning" }, 0),
+                tpl_ch(
+                    "12",
+                    Some("10"),
+                    if is_fr {
+                        "aide-aux-devoirs"
+                    } else {
+                        "homework-help"
+                    },
+                    0,
+                ),
+                tpl_ch(
+                    "13",
+                    Some("10"),
+                    if is_fr {
+                        "planification-de-sessions"
+                    } else {
+                        "session-planning"
+                    },
+                    0,
+                ),
                 tpl_ch("14", Some("10"), off_topic, 0),
                 tpl_ch("20", None, voice_cat, 4),
                 tpl_ch("21", Some("20"), "Lounge", 2),
-                tpl_ch("22", Some("20"), if is_fr { "Salle d'étude 1" } else { "Study Room 1" }, 2),
-                tpl_ch("23", Some("20"), if is_fr { "Salle d'étude 2" } else { "Study Room 2" }, 2),
+                tpl_ch(
+                    "22",
+                    Some("20"),
+                    if is_fr {
+                        "Salle d'étude 1"
+                    } else {
+                        "Study Room 1"
+                    },
+                    2,
+                ),
+                tpl_ch(
+                    "23",
+                    Some("20"),
+                    if is_fr {
+                        "Salle d'étude 2"
+                    } else {
+                        "Study Room 2"
+                    },
+                    2,
+                ),
             ],
             Some("11"),
             None,
@@ -106,8 +219,26 @@ pub fn template_spec_payload(code: &str, is_fr: bool) -> (Vec<serde_json::Value>
                 tpl_ch("13", Some("10"), off_topic, 0),
                 tpl_ch("20", None, voice_cat, 4),
                 tpl_ch("21", Some("20"), "Lounge", 2),
-                tpl_ch("22", Some("20"), if is_fr { "Salle de réunion\u{a0}1" } else { "Meeting Room 1" }, 2),
-                tpl_ch("22", Some("20"), if is_fr { "Salle de réunion\u{a0}2" } else { "Meeting Room 2" }, 2),
+                tpl_ch(
+                    "22",
+                    Some("20"),
+                    if is_fr {
+                        "Salle de réunion\u{a0}1"
+                    } else {
+                        "Meeting Room 1"
+                    },
+                    2,
+                ),
+                tpl_ch(
+                    "22",
+                    Some("20"),
+                    if is_fr {
+                        "Salle de réunion\u{a0}2"
+                    } else {
+                        "Meeting Room 2"
+                    },
+                    2,
+                ),
             ],
             Some("11"),
             Some(serde_json::json!([
@@ -150,11 +281,34 @@ pub fn template_spec_payload(code: &str, is_fr: bool) -> (Vec<serde_json::Value>
                 tpl_ch("02", Some("00"), announcements, 0),
                 tpl_ch("10", None, text_cat, 4),
                 tpl_ch("11", Some("10"), general, 0),
-                tpl_ch("12", Some("10"), if is_fr { "événements" } else { "events" }, 0),
-                tpl_ch("13", Some("10"), if is_fr { "idées-et-commentaires" } else { "ideas-and-feedback" }, 0),
+                tpl_ch(
+                    "12",
+                    Some("10"),
+                    if is_fr { "événements" } else { "events" },
+                    0,
+                ),
+                tpl_ch(
+                    "13",
+                    Some("10"),
+                    if is_fr {
+                        "idées-et-commentaires"
+                    } else {
+                        "ideas-and-feedback"
+                    },
+                    0,
+                ),
                 tpl_ch("20", None, voice_cat, 4),
                 tpl_ch("21", Some("20"), "Lounge", 2),
-                tpl_ch("22", Some("20"), if is_fr { "Repaire de la communauté" } else { "Community Hangout" }, 2),
+                tpl_ch(
+                    "22",
+                    Some("20"),
+                    if is_fr {
+                        "Repaire de la communauté"
+                    } else {
+                        "Community Hangout"
+                    },
+                    2,
+                ),
                 tpl_ch("23", Some("20"), stream_room, 2),
             ],
             Some("11"),
@@ -192,7 +346,10 @@ pub fn create_guild_body_for_locale(
     obj.insert("name".into(), serde_json::json!(name.trim()));
     obj.insert("icon".into(), serde_json::json!(icon));
     obj.insert("channels".into(), serde_json::Value::Array(channels));
-    obj.insert("system_channel_id".into(), serde_json::json!(system_channel_id));
+    obj.insert(
+        "system_channel_id".into(),
+        serde_json::json!(system_channel_id),
+    );
     if let Some(r) = roles {
         obj.insert("roles".into(), r);
     }
@@ -214,7 +371,13 @@ pub fn create_guild_body(
     template: Option<&str>,
     community: Option<bool>,
 ) -> serde_json::Value {
-    create_guild_body_for_locale(name, icon, template, community, phoenix_i18n::locale() == "fr")
+    create_guild_body_for_locale(
+        name,
+        icon,
+        template,
+        community,
+        phoenix_i18n::locale() == "fr",
+    )
 }
 
 #[cfg(test)]
@@ -223,12 +386,21 @@ mod tests {
 
     #[test]
     fn plain_create_guild_body_only_has_the_name() {
-        assert_eq!(plain_create_guild_body(" Friends ", None), serde_json::json!({ "name": "Friends" }));
+        assert_eq!(
+            plain_create_guild_body(" Friends ", None),
+            serde_json::json!({ "name": "Friends" })
+        );
     }
 
     #[test]
     fn create_guild_payload_matches_client_templates_in_fr_and_en() {
-        let gaming_fr = create_guild_body_for_locale("  Phoenix Lab ", None, Some("hvtBQMfw6uSJ"), Some(true), true);
+        let gaming_fr = create_guild_body_for_locale(
+            "  Phoenix Lab ",
+            None,
+            Some("hvtBQMfw6uSJ"),
+            Some(true),
+            true,
+        );
         assert_eq!(
             gaming_fr,
             serde_json::json!({
@@ -247,7 +419,8 @@ mod tests {
             })
         );
 
-        let gaming_en = create_guild_body_for_locale("Phoenix Lab", None, Some("hvtBQMfw6uSJ"), None, false);
+        let gaming_en =
+            create_guild_body_for_locale("Phoenix Lab", None, Some("hvtBQMfw6uSJ"), None, false);
         assert_eq!(
             gaming_en,
             serde_json::json!({
@@ -266,7 +439,8 @@ mod tests {
             })
         );
 
-        let school_fr = create_guild_body_for_locale("Club", None, Some("Ctg7PUHcQmZu"), Some(true), true);
+        let school_fr =
+            create_guild_body_for_locale("Club", None, Some("Ctg7PUHcQmZu"), Some(true), true);
         assert_eq!(
             school_fr,
             serde_json::json!({
@@ -302,7 +476,8 @@ mod tests {
             })
         );
 
-        let school_en = create_guild_body_for_locale("Club", None, Some("Ctg7PUHcQmZu"), None, false);
+        let school_en =
+            create_guild_body_for_locale("Club", None, Some("Ctg7PUHcQmZu"), None, false);
         assert_eq!(school_en["channels"][0]["name"], "Information");
         assert_eq!(school_en["channels"][1]["name"], "welcome-and-rules");
         assert_eq!(school_en["channels"][10]["name"], "Meeting Room 1");

@@ -5,11 +5,30 @@ use phoenix_ui_kit::{
     tooltip::Tipped as _,
 };
 
-pub fn bar_button(id: &'static str, i: Icon, active: bool, tip: SharedString) -> gpui::Stateful<gpui::Div> {
-    bar_button_tinted(id, i, tok(if active { idx::INTERACTIVE_ICON_ACTIVE } else { idx::ICON_MUTED }), tip)
+pub fn bar_button(
+    id: &'static str,
+    i: Icon,
+    active: bool,
+    tip: SharedString,
+) -> gpui::Stateful<gpui::Div> {
+    bar_button_tinted(
+        id,
+        i,
+        tok(if active {
+            idx::INTERACTIVE_ICON_ACTIVE
+        } else {
+            idx::ICON_MUTED
+        }),
+        tip,
+    )
 }
 
-pub fn bar_button_tinted(id: &'static str, i: Icon, color: u32, tip: SharedString) -> gpui::Stateful<gpui::Div> {
+pub fn bar_button_tinted(
+    id: &'static str,
+    i: Icon,
+    color: u32,
+    tip: SharedString,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .debug_selector(move || id.to_owned())
@@ -28,11 +47,20 @@ pub fn bar_button_tinted(id: &'static str, i: Icon, color: u32, tip: SharedStrin
         .tip(tip)
 }
 
-pub fn nav_arrow(id: &'static str, name: &'static str, back: bool, enabled: bool) -> gpui::Stateful<gpui::Div> {
+pub fn nav_arrow(
+    id: &'static str,
+    name: &'static str,
+    back: bool,
+    enabled: bool,
+) -> gpui::Stateful<gpui::Div> {
     let d = div()
         .id(id)
         .role(gpui::Role::Button)
-        .aria_label(if back { phoenix_i18n::t!("a11y.back") } else { phoenix_i18n::t!("a11y.forward") })
+        .aria_label(if back {
+            phoenix_i18n::t!("a11y.back")
+        } else {
+            phoenix_i18n::t!("a11y.forward")
+        })
         .w(z(26.))
         .h(z(24.))
         .flex_none()
@@ -49,23 +77,33 @@ pub fn nav_arrow(id: &'static str, name: &'static str, back: bool, enabled: bool
                 .text_color(c(tok(idx::INTERACTIVE_ICON_DEFAULT))),
         );
     if enabled {
-        d.cursor_pointer().hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
+        d.cursor_pointer()
+            .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
     } else {
         d.opacity(0.5)
     }
 }
 
-pub static FORCE_CLIENT_DECORATIONS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub static FORCE_CLIENT_DECORATIONS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 pub fn client_decorated(window: &gpui::Window) -> bool {
-    cfg!(windows) || FORCE_CLIENT_DECORATIONS.load(std::sync::atomic::Ordering::Relaxed)
-        || matches!(window.window_decorations(), gpui::Decorations::Client { .. })
+    cfg!(windows)
+        || FORCE_CLIENT_DECORATIONS.load(std::sync::atomic::Ordering::Relaxed)
+        || matches!(
+            window.window_decorations(),
+            gpui::Decorations::Client { .. }
+        )
 }
 
 static DREW_WIN_BUTTONS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub fn inbox_right_inset() -> f32 {
-    let tail = if DREW_WIN_BUTTONS.load(std::sync::atomic::Ordering::Relaxed) { 117. + 12. } else { 12. };
+    let tail = if DREW_WIN_BUTTONS.load(std::sync::atomic::Ordering::Relaxed) {
+        117. + 12.
+    } else {
+        12.
+    };
     tail + 24. + 12.
 }
 
@@ -111,11 +149,17 @@ pub fn record_viewport(window: &gpui::Window) -> f32 {
     phoenix_ui_kit::viewport::set_viewport_w_css(vw);
     phoenix_ui_kit::viewport::set_scale_factor(window.scale_factor());
     phoenix_media::set_device_scale(window.scale_factor() * window.page_zoom());
-    DREW_WIN_BUTTONS.store(client_decorated(window), std::sync::atomic::Ordering::Relaxed);
+    DREW_WIN_BUTTONS.store(
+        client_decorated(window),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     vw
 }
 
-pub fn win_buttons<V: 'static>(cx: &mut Context<V>, on_close: fn(&mut V, &mut gpui::Window, &mut Context<V>)) -> impl IntoElement {
+pub fn win_buttons<V: 'static>(
+    cx: &mut Context<V>,
+    on_close: fn(&mut V, &mut gpui::Window, &mut Context<V>),
+) -> impl IntoElement {
     let btn = |id: &'static str, area: gpui::WindowControlArea| {
         let close = area == gpui::WindowControlArea::Close;
         let label = match area {
@@ -154,38 +198,52 @@ pub fn win_buttons<V: 'static>(cx: &mut Context<V>, on_close: fn(&mut V, &mut gp
         .items_center()
         .justify_end()
         .gap(z(4.))
-        .child(div().mx(z(4.)).w(z(1.)).h(z(m::TITLE_BAR_H - 12.)).bg(c(tok(idx::BORDER_SUBTLE))))
+        .child(
+            div()
+                .mx(z(4.))
+                .w(z(1.))
+                .h(z(m::TITLE_BAR_H - 12.))
+                .bg(c(tok(idx::BORDER_SUBTLE))),
+        )
         .child(
             btn("win-min", gpui::WindowControlArea::Min)
-                .child(glyph_box().child(
-                    div()
-                        .id("win-min-g")
-                        .absolute()
-                        .left(z(1.))
-                        .top(z(6.))
-                        .w(z(10.))
-                        .h(z(1.))
-                        .bg(fg)
-                        .group_hover("win-min", |s| s.bg(fg_hover))
-                        .group_active("win-min", |s| s.bg(fg_active)),
-                ))
-                .when(!cfg!(windows), |d| d.on_click(cx.listener(|_, _, w, _| w.minimize_window()))),
+                .child(
+                    glyph_box().child(
+                        div()
+                            .id("win-min-g")
+                            .absolute()
+                            .left(z(1.))
+                            .top(z(6.))
+                            .w(z(10.))
+                            .h(z(1.))
+                            .bg(fg)
+                            .group_hover("win-min", |s| s.bg(fg_hover))
+                            .group_active("win-min", |s| s.bg(fg_active)),
+                    ),
+                )
+                .when(!cfg!(windows), |d| {
+                    d.on_click(cx.listener(|_, _, w, _| w.minimize_window()))
+                }),
         )
         .child(
             btn("win-max", gpui::WindowControlArea::Max)
-                .child(glyph_box().child(
-                    div()
-                        .id("win-max-g")
-                        .absolute()
-                        .left(z(1.))
-                        .top(z(1.))
-                        .size(z(10.))
-                        .border_1()
-                        .border_color(fg)
-                        .group_hover("win-max", |s| s.border_color(fg_hover))
-                        .group_active("win-max", |s| s.border_color(fg_active)),
-                ))
-                .when(!cfg!(windows), |d| d.on_click(cx.listener(|_, _, w, _| w.zoom_window()))),
+                .child(
+                    glyph_box().child(
+                        div()
+                            .id("win-max-g")
+                            .absolute()
+                            .left(z(1.))
+                            .top(z(1.))
+                            .size(z(10.))
+                            .border_1()
+                            .border_color(fg)
+                            .group_hover("win-max", |s| s.border_color(fg_hover))
+                            .group_active("win-max", |s| s.border_color(fg_active)),
+                    ),
+                )
+                .when(!cfg!(windows), |d| {
+                    d.on_click(cx.listener(|_, _, w, _| w.zoom_window()))
+                }),
         )
         .child(
             btn("win-close", gpui::WindowControlArea::Close)
@@ -195,15 +253,21 @@ pub fn win_buttons<V: 'static>(cx: &mut Context<V>, on_close: fn(&mut V, &mut gp
                         .size(z(12.))
                         .flex_none()
                         .text_color(fg)
-                        .group_hover("win-close", |s| s.text_color(c(tok(idx::CONTROL_CRITICAL_PRIMARY_ICON_DEFAULT)))),
+                        .group_hover("win-close", |s| {
+                            s.text_color(c(tok(idx::CONTROL_CRITICAL_PRIMARY_ICON_DEFAULT)))
+                        }),
                 )
-                .when(!cfg!(windows), |d| d.on_click(cx.listener(move |a, _, w, cx| on_close(a, w, cx)))),
+                .when(!cfg!(windows), |d| {
+                    d.on_click(cx.listener(move |a, _, w, cx| on_close(a, w, cx)))
+                }),
         )
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{active_now_shown, active_now_w, dm_profile_fits, friends_invite_shown, title_max_w};
+    use super::{
+        active_now_shown, active_now_w, dm_profile_fits, friends_invite_shown, title_max_w,
+    };
 
     #[test]
     fn dm_profile_panel_needs_1132_css_px() {

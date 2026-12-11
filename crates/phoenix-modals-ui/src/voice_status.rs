@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use gpui::{AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, img, prelude::*};
+use gpui::{
+    AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, img, prelude::*,
+};
 use gpui_component::input::{InlineTokenContext, Textarea, TextareaState};
 
 use phoenix_host::AppHost;
@@ -60,16 +63,28 @@ fn gradient_pixel(fx: f32, fy: f32, start: [f32; 3], end: [f32; 3]) -> [u8; 4] {
 }
 
 fn rgb(hex: u32) -> [f32; 3] {
-    [((hex >> 24) & 0xff) as f32, ((hex >> 16) & 0xff) as f32, ((hex >> 8) & 0xff) as f32]
+    [
+        ((hex >> 24) & 0xff) as f32,
+        ((hex >> 16) & 0xff) as f32,
+        ((hex >> 8) & 0xff) as f32,
+    ]
 }
 
 fn gradient() -> Arc<gpui::RenderImage> {
     thread_local! {
         static IMG: std::cell::RefCell<Option<(u64, Arc<gpui::RenderImage>)>> = const { std::cell::RefCell::new(None) };
     }
-    let (s, e) = (resolve(tok(idx::EXPRESSIVE_GRADIENT_PURPLE_START)), resolve(tok(idx::EXPRESSIVE_GRADIENT_PURPLE_END)));
+    let (s, e) = (
+        resolve(tok(idx::EXPRESSIVE_GRADIENT_PURPLE_START)),
+        resolve(tok(idx::EXPRESSIVE_GRADIENT_PURPLE_END)),
+    );
     let key = ((s as u64) << 32) | e as u64;
-    if let Some(i) = IMG.with(|h| h.borrow().as_ref().filter(|(k, _)| *k == key).map(|(_, i)| i.clone())) {
+    if let Some(i) = IMG.with(|h| {
+        h.borrow()
+            .as_ref()
+            .filter(|(k, _)| *k == key)
+            .map(|(_, i)| i.clone())
+    }) {
         return i;
     }
     let (w, h) = (192u32, 96u32);
@@ -101,13 +116,19 @@ fn emoji_button<H: VoiceStatusHost>(cx: &mut Context<H>) -> AnyElement {
                 .path(Icon::Emoji.path())
                 .size(z(24.))
                 .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
-                .group_hover("vstatus-emoji", |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))),
+                .group_hover("vstatus-emoji", |s| {
+                    s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))
+                }),
         )
         .into_any_element()
 }
 
 pub fn render<H: VoiceStatusHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
-    let text = s.input.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_default();
+    let text = s
+        .input
+        .as_ref()
+        .map(|i| i.read(cx).value().to_string())
+        .unwrap_or_default();
     let len = utf16_len(&text);
     let long = too_long(len);
     let left = remaining(len);
@@ -118,7 +139,11 @@ pub fn render<H: VoiceStatusHost>(s: &State, cx: &mut Context<H>) -> AnyElement 
         .min_h(z(44.))
         .rounded(z(8.))
         .border_1()
-        .border_color(c(tok(if s.error.is_some() { idx::INPUT_BORDER_ERROR_DEFAULT } else { idx::INPUT_BORDER_DEFAULT })))
+        .border_color(c(tok(if s.error.is_some() {
+            idx::INPUT_BORDER_ERROR_DEFAULT
+        } else {
+            idx::INPUT_BORDER_DEFAULT
+        })))
         .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
         .flex()
         .items_center()
@@ -127,7 +152,14 @@ pub fn render<H: VoiceStatusHost>(s: &State, cx: &mut Context<H>) -> AnyElement 
         .gap(z(4.))
         .text_size(z(16.))
         .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .children(s.input.as_ref().map(|i| div().flex_1().min_w_0().py(z(10.)).child(Textarea::new(i).token(H::render_token).appearance(false).bordered(false))))
+        .children(s.input.as_ref().map(|i| {
+            div().flex_1().min_w_0().py(z(10.)).child(
+                Textarea::new(i)
+                    .token(H::render_token)
+                    .appearance(false)
+                    .bordered(false),
+            )
+        }))
         .child(emoji_button(cx))
         .children(left.map(|n| {
             div()
@@ -136,19 +168,42 @@ pub fn render<H: VoiceStatusHost>(s: &State, cx: &mut Context<H>) -> AnyElement 
                 .bottom(z(-20.))
                 .text_size(z(12.))
                 .line_height(z(16.))
-                .text_color(c(tok(if n < 0 { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_MUTED })))
+                .text_color(c(tok(if n < 0 {
+                    idx::TEXT_FEEDBACK_CRITICAL
+                } else {
+                    idx::TEXT_MUTED
+                })))
                 .child(SharedString::from(n.to_string()))
         }));
     let body = div()
         .flex()
         .flex_col()
         .gap(z(8.))
-        .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(t!("vstatus.label")))
+        .child(
+            div()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(t!("vstatus.label")),
+        )
         .child(field)
-        .children(s.error.clone().map(|e| div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child(e)));
-    let cancel = button("vstatus-cancel", t!("common.cancel"), BtnKind::Secondary).flex_1().on_click(move |_, w, cx| close(w, cx));
+        .children(s.error.clone().map(|e| {
+            div()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
+                .child(e)
+        }));
+    let cancel = button("vstatus-cancel", t!("common.cancel"), BtnKind::Secondary)
+        .flex_1()
+        .on_click(move |_, w, cx| close(w, cx));
     let set_btn = button("vstatus-set", t!("vstatus.set"), BtnKind::Primary).flex_1();
-    let set_btn = if long || s.saving { set_btn.opacity(0.5).cursor_default() } else { set_btn.on_click(cx.listener(|a, _, _, cx| a.submit_voice_status(cx))) };
+    let set_btn = if long || s.saving {
+        set_btn.opacity(0.5).cursor_default()
+    } else {
+        set_btn.on_click(cx.listener(|a, _, _, cx| a.submit_voice_status(cx)))
+    };
     let header = div()
         .relative()
         .pt(z(16.))
@@ -157,10 +212,44 @@ pub fn render<H: VoiceStatusHost>(s: &State, cx: &mut Context<H>) -> AnyElement 
         .flex()
         .flex_col()
         .gap(z(8.))
-        .child(img(gradient()).absolute().top(z(-9.5)).left(z(-1.5)).right(z(-1.5)).bottom_0().rounded_t(z(8.)))
-        .child(div().w_full().pt(z(20.)).pb(z(16.)).flex().justify_center().child(img(SharedString::from(ART)).max_w(z(288.)).max_h(z(120.)).object_fit(gpui::ObjectFit::Contain)))
-        .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(t!("vstatus.title")))
-        .child(div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(t!("vstatus.subtitle")));
+        .child(
+            img(gradient())
+                .absolute()
+                .top(z(-9.5))
+                .left(z(-1.5))
+                .right(z(-1.5))
+                .bottom_0()
+                .rounded_t(z(8.)),
+        )
+        .child(
+            div()
+                .w_full()
+                .pt(z(20.))
+                .pb(z(16.))
+                .flex()
+                .justify_center()
+                .child(
+                    img(SharedString::from(ART))
+                        .max_w(z(288.))
+                        .max_h(z(120.))
+                        .object_fit(gpui::ObjectFit::Contain),
+                ),
+        )
+        .child(
+            div()
+                .text_size(z(20.))
+                .line_height(z(24.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(t!("vstatus.title")),
+        )
+        .child(
+            div()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .child(t!("vstatus.subtitle")),
+        );
     let el = div()
         .relative()
         .w(z(WIDTH))
@@ -174,8 +263,22 @@ pub fn render<H: VoiceStatusHost>(s: &State, cx: &mut Context<H>) -> AnyElement 
         .flex()
         .flex_col()
         .child(header)
-        .child(div().px(z(32.)).pt(z(16.)).pb(z(if left.is_some() { 28. } else { 16. })).child(body))
-        .child(div().px(z(32.)).pt(z(16.)).flex().gap(z(8.)).child(cancel).child(set_btn))
+        .child(
+            div()
+                .px(z(32.))
+                .pt(z(16.))
+                .pb(z(if left.is_some() { 28. } else { 16. }))
+                .child(body),
+        )
+        .child(
+            div()
+                .px(z(32.))
+                .pt(z(16.))
+                .flex()
+                .gap(z(8.))
+                .child(cancel)
+                .child(set_btn),
+        )
         .child(
             div()
                 .id("vstatus-close")
@@ -193,7 +296,12 @@ pub fn render<H: VoiceStatusHost>(s: &State, cx: &mut Context<H>) -> AnyElement 
                     let close = close2.clone();
                     move |_, w, cx| close(w, cx)
                 })
-                .child(gpui::svg().path(icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(icons::path("close"))
+                        .size(z(20.))
+                        .text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                ),
         );
     frame("vstatus-backdrop", close2, el)
 }
@@ -214,7 +322,13 @@ mod tests {
 
     #[test]
     fn gradient_is_clear_at_the_bottom_centre() {
-        assert_eq!(gradient_pixel(0.5, 1., [0., 0., 0.], [255., 255., 255.])[3], 0);
-        assert_eq!(gradient_pixel(0., 0., [10., 20., 30.], [0., 0., 0.]), [30, 20, 10, 255]);
+        assert_eq!(
+            gradient_pixel(0.5, 1., [0., 0., 0.], [255., 255., 255.])[3],
+            0
+        );
+        assert_eq!(
+            gradient_pixel(0., 0., [10., 20., 30.], [0., 0., 0.]),
+            [30, 20, 10, 255]
+        );
     }
 }

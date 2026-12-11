@@ -1,6 +1,9 @@
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use gpui_component::input::Textarea;
 use serde_json::Value;
 
@@ -11,9 +14,15 @@ use phoenix_ui_kit::controls::{BtnKind, button, checkbox_option};
 
 use crate::{
     card::input_box,
-    channel_settings::{AUTO_ARCHIVE, REGIONS, REQUIRE_TAG, SLOWMODE, State, TAG_MAX, TagDraft, slowmode_label, tag_json, with_state},
+    channel_settings::{
+        AUTO_ARCHIVE, REGIONS, REQUIRE_TAG, SLOWMODE, State, TAG_MAX, TagDraft, slowmode_label,
+        tag_json, with_state,
+    },
     host::{Field, ModalsHost},
-    settings_form::{OnPick, description, dropdown, field, format_toolbar, helper, info_notice, radio_group, switch_field, text, value_slider, wrap_selection},
+    settings_form::{
+        OnPick, description, dropdown, field, format_toolbar, helper, info_notice, radio_group,
+        switch_field, text, value_slider, wrap_selection,
+    },
 };
 
 fn refresh<H: ModalsHost>(e: &gpui::Entity<H>, cx: &mut App) {
@@ -21,7 +30,15 @@ fn refresh<H: ModalsHost>(e: &gpui::Entity<H>, cx: &mut App) {
 }
 
 fn toggle(which: u8) -> Rc<dyn Fn(&mut App)> {
-    Rc::new(move |_| with_state(|s| s.open_select = if s.open_select == Some(which) { None } else { Some(which) }))
+    Rc::new(move |_| {
+        with_state(|s| {
+            s.open_select = if s.open_select == Some(which) {
+                None
+            } else {
+                Some(which)
+            }
+        })
+    })
 }
 
 fn picker<H: ModalsHost>(e: &gpui::Entity<H>, f: impl Fn(&mut State, usize) + 'static) -> OnPick {
@@ -39,14 +56,19 @@ pub fn max_bitrate<H: ModalsHost>(app: &H, s: &State) -> u32 {
     if s.kind == ChannelKind::Stage {
         return 64_000;
     }
-    let g = s.guild.and_then(|g| app.guilds().iter().find(|x| x.id == g));
+    let g = s
+        .guild
+        .and_then(|g| app.guilds().iter().find(|x| x.id == g));
     let tier = match g.map_or(0, |g| g.boost_tier) {
         1 => 128_000,
         2 => 256_000,
         3 => 384_000,
         _ => 96_000,
     };
-    let feats = s.guild.map(|g| app.backend().guild_features(g)).unwrap_or_default();
+    let feats = s
+        .guild
+        .map(|g| app.backend().guild_features(g))
+        .unwrap_or_default();
     let feat = feats
         .iter()
         .filter_map(|f| match f.as_str() {
@@ -60,9 +82,25 @@ pub fn max_bitrate<H: ModalsHost>(app: &H, s: &State) -> u32 {
     tier.max(feat)
 }
 
-fn slow_select<H: ModalsHost>(id: &'static str, which: u8, value: u32, open: bool, e: &gpui::Entity<H>, set: fn(&mut State, u32), cx: &mut Context<H>) -> AnyElement {
+fn slow_select<H: ModalsHost>(
+    id: &'static str,
+    which: u8,
+    value: u32,
+    open: bool,
+    e: &gpui::Entity<H>,
+    set: fn(&mut State, u32),
+    cx: &mut Context<H>,
+) -> AnyElement {
     let sel = SLOWMODE.iter().position(|x| *x == value).unwrap_or(0);
-    dropdown(id, SLOWMODE.iter().map(|x| slowmode_label(*x)).collect(), sel, open, toggle(which), picker(e, move |s, k| set(s, SLOWMODE[k.min(SLOWMODE.len() - 1)])), cx)
+    dropdown(
+        id,
+        SLOWMODE.iter().map(|x| slowmode_label(*x)).collect(),
+        sel,
+        open,
+        toggle(which),
+        picker(e, move |s, k| set(s, SLOWMODE[k.min(SLOWMODE.len() - 1)])),
+        cx,
+    )
 }
 
 fn topic_block<H: ModalsHost>(s: &State, forum: bool, cx: &mut Context<H>) -> Option<AnyElement> {
@@ -82,7 +120,15 @@ fn topic_block<H: ModalsHost>(s: &State, forum: bool, cx: &mut Context<H>) -> Op
         div()
             .flex()
             .flex_col()
-            .child(format_toolbar("cs-topic-tools", forum, wrap, Some(emoji_button("cs-topic-emoji", Field::ChannelTopic, 26., 32., 8., cx).into_any_element())))
+            .child(format_toolbar(
+                "cs-topic-tools",
+                forum,
+                wrap,
+                Some(
+                    emoji_button("cs-topic-emoji", Field::ChannelTopic, 26., 32., 8., cx)
+                        .into_any_element(),
+                ),
+            ))
             .child(
                 div()
                     .relative()
@@ -97,7 +143,21 @@ fn topic_block<H: ModalsHost>(s: &State, forum: bool, cx: &mut Context<H>) -> Op
                     .text_size(z(16.))
                     .line_height(z(22.))
                     .child(Textarea::new(&area).appearance(false).bordered(false))
-                    .child(div().absolute().right(z(13.)).bottom(z(10.)).child(text(left.to_string(), 14., 18., if left < 0 { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_DEFAULT }).font_weight(FontWeight::SEMIBOLD))),
+                    .child(
+                        div().absolute().right(z(13.)).bottom(z(10.)).child(
+                            text(
+                                left.to_string(),
+                                14.,
+                                18.,
+                                if left < 0 {
+                                    idx::TEXT_FEEDBACK_CRITICAL
+                                } else {
+                                    idx::TEXT_DEFAULT
+                                },
+                            )
+                            .font_weight(FontWeight::SEMIBOLD),
+                        ),
+                    ),
             )
             .into_any_element(),
     )
@@ -106,7 +166,11 @@ fn topic_block<H: ModalsHost>(s: &State, forum: bool, cx: &mut Context<H>) -> Op
 pub const ILLUSTRATION: &str = "https://discord.com/assets/b00bbf36ff21d401.svg";
 
 fn illustration() -> gpui::Div {
-    div().mt(z(60.)).flex().justify_center().child(gpui::img(SharedString::from(ILLUSTRATION)).w(z(280.)).h(z(165.)))
+    div().mt(z(60.)).flex().justify_center().child(
+        gpui::img(SharedString::from(ILLUSTRATION))
+            .w(z(280.))
+            .h(z(165.)),
+    )
 }
 
 fn divider() -> gpui::Div {
@@ -119,21 +183,61 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
     let kind = s.kind;
     let mut d = div().flex().flex_col().gap(z(24.));
     if let Some(i) = &s.name {
-        let key = if kind == ChannelKind::Category { "admin.category_name" } else { "admin.channel_name" };
-        d = d.child(field(phoenix_i18n::t!(key), None, input_box(i).pl(z(10.)).pr(z(4.)).gap(z(4.)).child(div().flex_none().w(z(32.)).h(z(30.)).flex().items_center().child(emoji_button("cs-name-emoji", Field::ChannelName, 30., 18., 12., cx))), None));
+        let key = if kind == ChannelKind::Category {
+            "admin.category_name"
+        } else {
+            "admin.channel_name"
+        };
+        d = d.child(field(
+            phoenix_i18n::t!(key),
+            None,
+            input_box(i).pl(z(10.)).pr(z(4.)).gap(z(4.)).child(
+                div()
+                    .flex_none()
+                    .w(z(32.))
+                    .h(z(30.))
+                    .flex()
+                    .items_center()
+                    .child(emoji_button(
+                        "cs-name-emoji",
+                        Field::ChannelName,
+                        30.,
+                        18.,
+                        12.,
+                        cx,
+                    )),
+            ),
+            None,
+        ));
     }
     if kind == ChannelKind::Category {
         return d.child(illustration()).into_any_element();
     }
     let forum = kind == ChannelKind::Forum;
-    if matches!(kind, ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum)
-        && let Some(t) = topic_block(s, forum, cx)
+    if matches!(
+        kind,
+        ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum
+    ) && let Some(t) = topic_block(s, forum, cx)
     {
-        d = d.child(field(phoenix_i18n::t!(if forum { "cs.post_guidelines" } else { "admin.channel_topic" }), None, t, None));
+        d = d.child(field(
+            phoenix_i18n::t!(if forum {
+                "cs.post_guidelines"
+            } else {
+                "admin.channel_topic"
+            }),
+            None,
+            t,
+            None,
+        ));
     }
     if forum {
         let tags = {
-            let mut row = div().flex().flex_wrap().items_center().gap(z(8.)).mb(z(16.));
+            let mut row = div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(z(8.))
+                .mb(z(16.));
             for (n, t) in s.tags.iter().enumerate() {
                 let tag = t.clone();
                 row = row.child(tag_pill(n, t).on_click(cx.listener(move |_, _, _, cx| {
@@ -157,15 +261,29 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                         with_state(|s| s.tag_edit = Some(TagDraft::new()));
                         cx.notify();
                     }))
-                    .child(gpui::svg().path(phoenix_theme::icons::path("plus")).size(z(20.)).text_color(c(tok(idx::WHITE)))),
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("plus"))
+                            .size(z(20.))
+                            .text_color(c(tok(idx::WHITE))),
+                    ),
             );
             let req = v.flags & REQUIRE_TAG != 0;
-            div().flex().flex_col().child(row).child(checkbox_option("cs-req-tags", phoenix_i18n::t!("cs.require_tags"), req).on_click(cx.listener(|_, _, _, cx| {
-                with_state(|s| s.v.flags ^= REQUIRE_TAG);
-                cx.notify();
-            })))
+            div().flex().flex_col().child(row).child(
+                checkbox_option("cs-req-tags", phoenix_i18n::t!("cs.require_tags"), req).on_click(
+                    cx.listener(|_, _, _, cx| {
+                        with_state(|s| s.v.flags ^= REQUIRE_TAG);
+                        cx.notify();
+                    }),
+                ),
+            )
         };
-        d = d.child(field(phoenix_i18n::t!("cs.tags"), Some(phoenix_i18n::t!("cs.tags_desc")), tags, None));
+        d = d.child(field(
+            phoenix_i18n::t!("cs.tags"),
+            Some(phoenix_i18n::t!("cs.tags_desc")),
+            tags,
+            None,
+        ));
         let reaction = div()
             .flex()
             .justify_between()
@@ -176,9 +294,16 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                     .flex()
                     .items_center()
                     .gap(z(8.))
-                    .child(button("cs-react", phoenix_i18n::t!("cs.select_emoji"), BtnKind::Primary).on_click(cx.listener(|a, _, w, cx| {
-                        a.open_emoji_field(Field::ForumReaction, w, cx)
-                    })))
+                    .child(
+                        button(
+                            "cs-react",
+                            phoenix_i18n::t!("cs.select_emoji"),
+                            BtnKind::Primary,
+                        )
+                        .on_click(cx.listener(|a, _, w, cx| {
+                            a.open_emoji_field(Field::ForumReaction, w, cx)
+                        })),
+                    )
                     .when(s.default_reaction.is_some(), |d| {
                         d.child(
                             div()
@@ -189,27 +314,72 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                                     with_state(|s| s.default_reaction = None);
                                     cx.notify();
                                 }))
-                                .child(text(phoenix_i18n::t!("cs.remove"), 16., 20., idx::TEXT_FEEDBACK_CRITICAL).font_weight(FontWeight::MEDIUM)),
+                                .child(
+                                    text(
+                                        phoenix_i18n::t!("cs.remove"),
+                                        16.,
+                                        20.,
+                                        idx::TEXT_FEEDBACK_CRITICAL,
+                                    )
+                                    .font_weight(FontWeight::MEDIUM),
+                                ),
                         )
                     }),
             )
             .child(reaction_preview(s.default_reaction.as_ref()));
-        d = d.child(field(phoenix_i18n::t!("cs.default_reaction"), Some(phoenix_i18n::t!("cs.default_reaction_desc")), reaction, None));
+        d = d.child(field(
+            phoenix_i18n::t!("cs.default_reaction"),
+            Some(phoenix_i18n::t!("cs.default_reaction_desc")),
+            reaction,
+            None,
+        ));
         d = d.child(
             div()
                 .flex()
                 .flex_col()
                 .gap(z(16.))
-                .child(text(phoenix_i18n::t!("admin.slowmode"), 20., 24., idx::TEXT_STRONG).font_weight(FontWeight::MEDIUM))
-                .child(field(phoenix_i18n::t!("cs.posts"), None, slow_select("cs-slow", 1, v.slow, s.open_select == Some(1), &e, |s, x| s.v.slow = x, cx), Some(phoenix_i18n::t!("cs.slow_posts_help"))))
+                .child(
+                    text(
+                        phoenix_i18n::t!("admin.slowmode"),
+                        20.,
+                        24.,
+                        idx::TEXT_STRONG,
+                    )
+                    .font_weight(FontWeight::MEDIUM),
+                )
+                .child(field(
+                    phoenix_i18n::t!("cs.posts"),
+                    None,
+                    slow_select(
+                        "cs-slow",
+                        1,
+                        v.slow,
+                        s.open_select == Some(1),
+                        &e,
+                        |s, x| s.v.slow = x,
+                        cx,
+                    ),
+                    Some(phoenix_i18n::t!("cs.slow_posts_help")),
+                ))
                 .child(field(
                     phoenix_i18n::t!("cs.messages"),
                     None,
-                    slow_select("cs-tslow", 2, v.thread_slow, s.open_select == Some(2), &e, |s, x| s.v.thread_slow = x, cx),
+                    slow_select(
+                        "cs-tslow",
+                        2,
+                        v.thread_slow,
+                        s.open_select == Some(2),
+                        &e,
+                        |s, x| s.v.thread_slow = x,
+                        cx,
+                    ),
                     Some(phoenix_i18n::t!("cs.slow_messages_help")),
                 )),
         );
-        let layouts = vec![phoenix_i18n::t!("cs.layout_list"), phoenix_i18n::t!("cs.layout_gallery")];
+        let layouts = vec![
+            phoenix_i18n::t!("cs.layout_list"),
+            phoenix_i18n::t!("cs.layout_gallery"),
+        ];
         let lsel = if v.layout == 2 { 1 } else { 0 };
         d = d.child(
             div()
@@ -218,59 +388,166 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                 .child(div().w(z(312.)).mr(z(16.)).child(field(
                     phoenix_i18n::t!("cs.default_layout"),
                     Some(phoenix_i18n::t!("cs.default_layout_desc")),
-                    dropdown("cs-layout", layouts, lsel, s.open_select == Some(3), toggle(3), picker(&e, |s, k| s.v.layout = if k == 1 { 2 } else { 1 }), cx),
+                    dropdown(
+                        "cs-layout",
+                        layouts,
+                        lsel,
+                        s.open_select == Some(3),
+                        toggle(3),
+                        picker(&e, |s, k| s.v.layout = if k == 1 { 2 } else { 1 }),
+                        cx,
+                    ),
                     None,
                 )))
                 .child(layout_preview(lsel == 1)),
         );
-        let sorts = vec![phoenix_i18n::t!("cs.sort_activity"), phoenix_i18n::t!("cs.sort_creation")];
+        let sorts = vec![
+            phoenix_i18n::t!("cs.sort_activity"),
+            phoenix_i18n::t!("cs.sort_creation"),
+        ];
         d = d.child(field(
             phoenix_i18n::t!("cs.sort_order"),
             Some(phoenix_i18n::t!("cs.sort_order_desc")),
-            dropdown("cs-sort", sorts, v.sort.unwrap_or(0) as usize, s.open_select == Some(4), toggle(4), picker(&e, |s, k| s.v.sort = Some(k as u8)), cx),
+            dropdown(
+                "cs-sort",
+                sorts,
+                v.sort.unwrap_or(0) as usize,
+                s.open_select == Some(4),
+                toggle(4),
+                picker(&e, |s, k| s.v.sort = Some(k as u8)),
+                cx,
+            ),
             None,
         ));
-        let matching = vec![phoenix_i18n::t!("cs.match_some"), phoenix_i18n::t!("cs.match_all")];
+        let matching = vec![
+            phoenix_i18n::t!("cs.match_some"),
+            phoenix_i18n::t!("cs.match_all"),
+        ];
         let msel = usize::from(v.tag_setting.as_deref() == Some("match_all"));
         d = d.child(field(
             phoenix_i18n::t!("cs.tag_matching"),
             Some(phoenix_i18n::t!("cs.tag_matching_desc")),
-            dropdown("cs-match", matching, msel, s.open_select == Some(5), toggle(5), picker(&e, |s, k| s.v.tag_setting = Some(if k == 1 { "match_all" } else { "match_some" }.into())), cx),
+            dropdown(
+                "cs-match",
+                matching,
+                msel,
+                s.open_select == Some(5),
+                toggle(5),
+                picker(&e, |s, k| {
+                    s.v.tag_setting = Some(if k == 1 { "match_all" } else { "match_some" }.into())
+                }),
+                cx,
+            ),
             None,
         ));
     } else if kind != ChannelKind::Announcement {
-        let help = if matches!(kind, ChannelKind::Text | ChannelKind::Voice | ChannelKind::Stage) { "cs.slow_text_help" } else { "cs.slow_plain_help" };
-        d = d.child(field(phoenix_i18n::t!("admin.slowmode"), None, slow_select("cs-slow", 1, v.slow, s.open_select == Some(1), &e, |s, x| s.v.slow = x, cx), Some(phoenix_i18n::t!(help))));
+        let help = if matches!(
+            kind,
+            ChannelKind::Text | ChannelKind::Voice | ChannelKind::Stage
+        ) {
+            "cs.slow_text_help"
+        } else {
+            "cs.slow_plain_help"
+        };
+        d = d.child(field(
+            phoenix_i18n::t!("admin.slowmode"),
+            None,
+            slow_select(
+                "cs-slow",
+                1,
+                v.slow,
+                s.open_select == Some(1),
+                &e,
+                |s, x| s.v.slow = x,
+                cx,
+            ),
+            Some(phoenix_i18n::t!(help)),
+        ));
     }
     let vis = vec![
-        (phoenix_i18n::t!("cs.vis_default"), Some(phoenix_i18n::t!("cs.vis_default_desc"))),
-        (phoenix_i18n::t!("cs.vis_spoiler"), Some(phoenix_i18n::t!("cs.vis_spoiler_desc"))),
-        (phoenix_i18n::t!("admin.nsfw"), Some(phoenix_i18n::t!("cs.vis_age_desc"))),
+        (
+            phoenix_i18n::t!("cs.vis_default"),
+            Some(phoenix_i18n::t!("cs.vis_default_desc")),
+        ),
+        (
+            phoenix_i18n::t!("cs.vis_spoiler"),
+            Some(phoenix_i18n::t!("cs.vis_spoiler_desc")),
+        ),
+        (
+            phoenix_i18n::t!("admin.nsfw"),
+            Some(phoenix_i18n::t!("cs.vis_age_desc")),
+        ),
     ];
-    d = d.child(div().py(z(8.)).child(field(phoenix_i18n::t!("cs.visibility"), None, radio_group("cs-vis", vis, v.visibility(), picker(&e, |s, k| s.v.set_visibility(k))), None)));
-    let community = s.guild.and_then(|g| app.guilds().iter().find(|x| x.id == g)).is_some_and(|g| g.community);
+    d = d.child(div().py(z(8.)).child(field(
+        phoenix_i18n::t!("cs.visibility"),
+        None,
+        radio_group(
+            "cs-vis",
+            vis,
+            v.visibility(),
+            picker(&e, |s, k| s.v.set_visibility(k)),
+        ),
+        None,
+    )));
+    let community = s
+        .guild
+        .and_then(|g| app.guilds().iter().find(|x| x.id == g))
+        .is_some_and(|g| g.community);
     if community && matches!(kind, ChannelKind::Text | ChannelKind::Announcement) {
         let on = v.kind == 5;
         let desc = description(phoenix_i18n::t!("cs.announcement_desc")).into_any_element();
-        let mut block = div().flex().flex_col().gap(z(4.)).child(switch_field("cs-news", phoenix_i18n::t!("cs.announcement"), Some(desc), on, Rc::new(|_| with_state(|s| s.v.kind = if s.v.kind == 5 { 0 } else { 5 })), cx));
+        let mut block = div().flex().flex_col().gap(z(4.)).child(switch_field(
+            "cs-news",
+            phoenix_i18n::t!("cs.announcement"),
+            Some(desc),
+            on,
+            Rc::new(|_| with_state(|s| s.v.kind = if s.v.kind == 5 { 0 } else { 5 })),
+            cx,
+        ));
         if !on {
             block = block.child(info_notice(phoenix_i18n::t!("cs.announcement_notice")));
         }
         d = d.child(block);
     }
-    if matches!(kind, ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum) {
-        let sel = AUTO_ARCHIVE.iter().position(|x| x.0 == v.archive).unwrap_or(2);
-        let help = if forum { "cs.hide_posts_help" } else { "cs.hide_threads_help" };
-        d = d.child(div().mt(z(16.)).child(field(
-            phoenix_i18n::t!("thread.hide_after"),
-            None,
-            dropdown("cs-archive", AUTO_ARCHIVE.iter().map(|(_, k)| phoenix_i18n::t!(k)).collect(), sel, s.open_select == Some(6), toggle(6), picker(&e, |s, k| s.v.archive = AUTO_ARCHIVE[k.min(3)].0), cx),
-            Some(phoenix_i18n::t!(help)),
-        )));
+    if matches!(
+        kind,
+        ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum
+    ) {
+        let sel = AUTO_ARCHIVE
+            .iter()
+            .position(|x| x.0 == v.archive)
+            .unwrap_or(2);
+        let help = if forum {
+            "cs.hide_posts_help"
+        } else {
+            "cs.hide_threads_help"
+        };
+        d = d.child(
+            div().mt(z(16.)).child(field(
+                phoenix_i18n::t!("thread.hide_after"),
+                None,
+                dropdown(
+                    "cs-archive",
+                    AUTO_ARCHIVE
+                        .iter()
+                        .map(|(_, k)| phoenix_i18n::t!(k))
+                        .collect(),
+                    sel,
+                    s.open_select == Some(6),
+                    toggle(6),
+                    picker(&e, |s, k| s.v.archive = AUTO_ARCHIVE[k.min(3)].0),
+                    cx,
+                ),
+                Some(phoenix_i18n::t!(help)),
+            )),
+        );
     }
     if matches!(kind, ChannelKind::Voice | ChannelKind::Stage) {
         let max = max_bitrate(app, s) / 1000;
-        let mut marks = vec![(8, SharedString::from("8kbps")), (64, SharedString::from("64kbps"))];
+        let mut marks = vec![
+            (8, SharedString::from("8kbps")),
+            (64, SharedString::from("64kbps")),
+        ];
         if max > 64 {
             marks.push((max, SharedString::from(format!("{max}kbps"))));
         }
@@ -291,14 +568,30 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
             ),
             Some(phoenix_i18n::t!("cs.bitrate_help", bitrate = 64)),
         ));
-        let quality = vec![(phoenix_i18n::t!("cs.auto"), None), (SharedString::from("720p"), None)];
+        let quality = vec![
+            (phoenix_i18n::t!("cs.auto"), None),
+            (SharedString::from("720p"), None),
+        ];
         d = d.child(field(
             phoenix_i18n::t!("cs.video_quality"),
             None,
-            div().flex().flex_col().child(radio_group("cs-video", quality, if v.video == 2 { 1 } else { 0 }, picker(&e, |s, k| s.v.video = if k == 1 { 2 } else { 1 }))).child(helper(phoenix_i18n::t!("cs.video_quality_help")).mt(z(4.))),
+            div()
+                .flex()
+                .flex_col()
+                .child(radio_group(
+                    "cs-video",
+                    quality,
+                    if v.video == 2 { 1 } else { 0 },
+                    picker(&e, |s, k| s.v.video = if k == 1 { 2 } else { 1 }),
+                ))
+                .child(helper(phoenix_i18n::t!("cs.video_quality_help")).mt(z(4.))),
             None,
         ));
-        let lim_max = if kind == ChannelKind::Stage { 10_000 } else { 99 };
+        let lim_max = if kind == ChannelKind::Stage {
+            10_000
+        } else {
+            99
+        };
         let e2 = e.clone();
         d = d.child(field(
             phoenix_i18n::t!("cs.user_limit"),
@@ -314,16 +607,34 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                     refresh(&e2, cx);
                 }),
             ),
-            Some(phoenix_i18n::t!(if kind == ChannelKind::Stage { "cs.user_limit_stage_help" } else { "cs.user_limit_help" })),
+            Some(phoenix_i18n::t!(if kind == ChannelKind::Stage {
+                "cs.user_limit_stage_help"
+            } else {
+                "cs.user_limit_help"
+            })),
         ));
         if kind == ChannelKind::Voice {
             let mut opts = vec![phoenix_i18n::t!("cs.auto")];
             opts.extend(REGIONS.iter().map(|(_, n)| SharedString::from(*n)));
-            let sel = v.region.as_deref().and_then(|r| REGIONS.iter().position(|x| x.0 == r)).map_or(0, |i| i + 1);
+            let sel = v
+                .region
+                .as_deref()
+                .and_then(|r| REGIONS.iter().position(|x| x.0 == r))
+                .map_or(0, |i| i + 1);
             d = d.child(field(
                 phoenix_i18n::t!("cs.region"),
                 Some(phoenix_i18n::t!("cs.region_desc")),
-                dropdown("cs-region", opts, sel, s.open_select == Some(7), toggle(7), picker(&e, |s, k| s.v.region = k.checked_sub(1).map(|i| REGIONS[i].0.to_owned())), cx),
+                dropdown(
+                    "cs-region",
+                    opts,
+                    sel,
+                    s.open_select == Some(7),
+                    toggle(7),
+                    picker(&e, |s, k| {
+                        s.v.region = k.checked_sub(1).map(|i| REGIONS[i].0.to_owned())
+                    }),
+                    cx,
+                ),
                 None,
             ));
         }
@@ -334,8 +645,14 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
     d.into_any_element()
 }
 
-
-pub fn emoji_button<H: ModalsHost>(id: &'static str, f: Field, w: f32, h: f32, pr: f32, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
+pub fn emoji_button<H: ModalsHost>(
+    id: &'static str,
+    f: Field,
+    w: f32,
+    h: f32,
+    pr: f32,
+    cx: &mut Context<H>,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex_none()
@@ -359,15 +676,29 @@ pub fn emoji_button<H: ModalsHost>(id: &'static str, f: Field, w: f32, h: f32, p
 
 fn emoji_glyph(e: &Value, size: f32) -> Option<AnyElement> {
     if let Some(id) = e.get("emoji_id").and_then(Value::as_str) {
-        return Some(gpui::img(SharedString::from(format!("https://cdn.discordapp.com/emojis/{id}.webp?size=48"))).size(z(size)).flex_none().into_any_element());
+        return Some(
+            gpui::img(SharedString::from(format!(
+                "https://cdn.discordapp.com/emojis/{id}.webp?size=48"
+            )))
+            .size(z(size))
+            .flex_none()
+            .into_any_element(),
+        );
     }
-    let n = e.get("emoji_name").and_then(Value::as_str).filter(|n| !n.is_empty())?;
+    let n = e
+        .get("emoji_name")
+        .and_then(Value::as_str)
+        .filter(|n| !n.is_empty())?;
     let url = phoenix_media::emoji::twemoji_url(n)?;
     Some(gpui::img(url).size(z(size)).flex_none().into_any_element())
 }
 
 fn tag_pill(n: usize, t: &Value) -> gpui::Stateful<gpui::Div> {
-    let name = t.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
+    let name = t
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
     div()
         .id(("cs-tag", n))
         .h(z(32.))
@@ -384,11 +715,19 @@ fn tag_pill(n: usize, t: &Value) -> gpui::Stateful<gpui::Div> {
         .gap(z(4.))
         .overflow_hidden()
         .children(emoji_glyph(t, 16.))
-        .child(text(name, 14., 18., idx::CONTROL_SECONDARY_TEXT_DEFAULT).font_weight(FontWeight::SEMIBOLD).truncate())
+        .child(
+            text(name, 14., 18., idx::CONTROL_SECONDARY_TEXT_DEFAULT)
+                .font_weight(FontWeight::SEMIBOLD)
+                .truncate(),
+        )
 }
 
 fn placeholder_line(w: f32) -> gpui::Div {
-    div().w(z(w)).h(z(8.)).rounded(z(4.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
+    div()
+        .w(z(w))
+        .h(z(8.))
+        .rounded(z(4.))
+        .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
 }
 
 fn reaction_preview(r: Option<&Value>) -> gpui::Div {
@@ -415,7 +754,13 @@ fn reaction_preview(r: Option<&Value>) -> gpui::Div {
                         .child(placeholder_line(127.).mb(z(8.)))
                         .child(placeholder_line(153.).mb(z(16.))),
                 )
-                .child(div().ml(z(16.)).size(z(64.)).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))),
+                .child(
+                    div()
+                        .ml(z(16.))
+                        .size(z(64.))
+                        .rounded(z(8.))
+                        .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))),
+                ),
         )
         .child(
             div()
@@ -430,11 +775,22 @@ fn reaction_preview(r: Option<&Value>) -> gpui::Div {
                         .rounded(z(8.))
                         .flex()
                         .items_center()
-                        .when_some(r.and_then(|e| emoji_glyph(e, 16.)), |d, g| d.child(div().mr(z(4.)).child(g)))
-                        .child(text("17", 14., 18., idx::TEXT_SUBTLE).font_weight(FontWeight::SEMIBOLD)),
+                        .when_some(r.and_then(|e| emoji_glyph(e, 16.)), |d, g| {
+                            d.child(div().mr(z(4.)).child(g))
+                        })
+                        .child(
+                            text("17", 14., 18., idx::TEXT_SUBTLE)
+                                .font_weight(FontWeight::SEMIBOLD),
+                        ),
                 )
                 .child(placeholder_line(24.))
-                .child(div().mx(z(8.)).size(z(4.)).rounded_full().bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
+                .child(
+                    div()
+                        .mx(z(8.))
+                        .size(z(4.))
+                        .rounded_full()
+                        .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))),
+                )
                 .child(placeholder_line(24.)),
         )
 }
@@ -460,14 +816,25 @@ thread_local! {
 
 fn layout_preview(gallery: bool) -> gpui::Div {
     let rgba = gpui::Rgba::from(c(tok(idx::TEXT_SUBTLE)));
-    let hex = (((rgba.r * 255.).round() as u32) << 16) | (((rgba.g * 255.).round() as u32) << 8) | ((rgba.b * 255.).round() as u32);
+    let hex = (((rgba.r * 255.).round() as u32) << 16)
+        | (((rgba.g * 255.).round() as u32) << 8)
+        | ((rgba.b * 255.).round() as u32);
     let image = LAYOUT_IMG.with(|m| {
         m.borrow_mut()
             .entry((gallery, hex))
-            .or_insert_with(|| std::sync::Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Svg, layout_svg(gallery, &format!("#{hex:06X}")).into_bytes())))
+            .or_insert_with(|| {
+                std::sync::Arc::new(gpui::Image::from_bytes(
+                    gpui::ImageFormat::Svg,
+                    layout_svg(gallery, &format!("#{hex:06X}")).into_bytes(),
+                ))
+            })
             .clone()
     });
-    div().flex_none().w(z(272.)).h(z(143.)).child(gpui::img(image).w(z(272.)).h(z(143.)))
+    div()
+        .flex_none()
+        .w(z(272.))
+        .h(z(143.))
+        .child(gpui::img(image).w(z(272.)).h(z(143.)))
 }
 
 pub fn tag_modal<H: ModalsHost>(s: &State, t: &TagDraft, cx: &mut Context<H>) -> AnyElement {
@@ -477,7 +844,11 @@ pub fn tag_modal<H: ModalsHost>(s: &State, t: &TagDraft, cx: &mut Context<H>) ->
         e.update(cx, |_, cx| cx.notify());
     });
     let editing = t.index.is_some();
-    let name = t.name.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_else(|| t.name0.clone());
+    let name = t
+        .name
+        .as_ref()
+        .map(|i| i.read(cx).value().to_string())
+        .unwrap_or_else(|| t.name0.clone());
     let valid = !name.trim().is_empty();
     let field_box = div()
         .h(z(40.))
@@ -492,17 +863,32 @@ pub fn tag_modal<H: ModalsHost>(s: &State, t: &TagDraft, cx: &mut Context<H>) ->
         .gap(z(4.))
         .text_size(z(16.))
         .child(
-            div().flex_none().size(z(30.)).flex().items_center().justify_center().child(match t.emoji.as_ref().and_then(|e| emoji_glyph(e, 18.)) {
-                Some(g) => div()
-                    .id("cs-tag-emoji")
-                    .cursor_pointer()
-                    .on_click(cx.listener(|a, _, w, cx| a.open_emoji_field(Field::TagEmoji, w, cx)))
-                    .child(g)
-                    .into_any_element(),
-                None => emoji_button("cs-tag-emoji", Field::TagEmoji, 18., 18., 0., cx).into_any_element(),
-            }),
+            div()
+                .flex_none()
+                .size(z(30.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(match t.emoji.as_ref().and_then(|e| emoji_glyph(e, 18.)) {
+                    Some(g) => div()
+                        .id("cs-tag-emoji")
+                        .cursor_pointer()
+                        .on_click(
+                            cx.listener(|a, _, w, cx| a.open_emoji_field(Field::TagEmoji, w, cx)),
+                        )
+                        .child(g)
+                        .into_any_element(),
+                    None => emoji_button("cs-tag-emoji", Field::TagEmoji, 18., 18., 0., cx)
+                        .into_any_element(),
+                }),
         )
-        .children(t.name.as_ref().map(|i| div().flex_1().min_w_0().child(gpui_component::input::Input::new(i).appearance(false).bordered(false))))
+        .children(t.name.as_ref().map(|i| {
+            div().flex_1().min_w_0().child(
+                gpui_component::input::Input::new(i)
+                    .appearance(false)
+                    .bordered(false),
+            )
+        }))
         .when(editing, |d| {
             d.child(
                 div()
@@ -528,7 +914,12 @@ pub fn tag_modal<H: ModalsHost>(s: &State, t: &TagDraft, cx: &mut Context<H>) ->
                         }
                         cx.notify();
                     }))
-                    .child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(16.)).text_color(c(tok(idx::TEXT_STRONG)))),
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("close-small"))
+                            .size(z(16.))
+                            .text_color(c(tok(idx::TEXT_STRONG))),
+                    ),
             )
         });
     let body = div()
@@ -536,25 +927,50 @@ pub fn tag_modal<H: ModalsHost>(s: &State, t: &TagDraft, cx: &mut Context<H>) ->
         .pt(z(8.))
         .flex()
         .flex_col()
-        .child(text(phoenix_i18n::t!("cs.tag_modal_desc", max = TAG_MAX), 16., 20., idx::TEXT_SUBTLE).mb(z(16.)))
+        .child(
+            text(
+                phoenix_i18n::t!("cs.tag_modal_desc", max = TAG_MAX),
+                16.,
+                20.,
+                idx::TEXT_SUBTLE,
+            )
+            .mb(z(16.)),
+        )
         .child(field_box)
         .child(div().h(z(16.)))
-        .child(checkbox_option("cs-tag-mod", phoenix_i18n::t!("cs.tag_moderated"), t.moderated).on_click(cx.listener(|_, _, _, cx| {
-            with_state(|s| {
-                if let Some(t) = s.tag_edit.as_mut() {
-                    t.moderated = !t.moderated;
-                }
-            });
-            cx.notify();
-        })))
+        .child(
+            checkbox_option(
+                "cs-tag-mod",
+                phoenix_i18n::t!("cs.tag_moderated"),
+                t.moderated,
+            )
+            .on_click(cx.listener(|_, _, _, cx| {
+                with_state(|s| {
+                    if let Some(t) = s.tag_edit.as_mut() {
+                        t.moderated = !t.moderated;
+                    }
+                });
+                cx.notify();
+            })),
+        )
         .into_any_element();
     let c2 = close.clone();
     let c3 = close.clone();
-    let save = button("cs-tag-save", phoenix_i18n::t!("cs.tag_save"), BtnKind::Primary).when(!valid, |b| b.opacity(0.5)).on_click(cx.listener(move |_, _, w, cx| {
+    let save = button(
+        "cs-tag-save",
+        phoenix_i18n::t!("cs.tag_save"),
+        BtnKind::Primary,
+    )
+    .when(!valid, |b| b.opacity(0.5))
+    .on_click(cx.listener(move |_, _, w, cx| {
         let mut done = false;
         with_state(|s| {
             let Some(t) = s.tag_edit.as_ref() else { return };
-            let name = t.name.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_else(|| t.name0.clone());
+            let name = t
+                .name
+                .as_ref()
+                .map(|i| i.read(cx).value().to_string())
+                .unwrap_or_else(|| t.name0.clone());
             if name.trim().is_empty() {
                 return;
             }
@@ -570,7 +986,12 @@ pub fn tag_modal<H: ModalsHost>(s: &State, t: &TagDraft, cx: &mut Context<H>) ->
             c3(w, cx);
         }
     }));
-    let cancel = button("cs-tag-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).on_click(move |_, w, cx| c2(w, cx));
+    let cancel = button(
+        "cs-tag-cancel",
+        phoenix_i18n::t!("common.cancel"),
+        BtnKind::Secondary,
+    )
+    .on_click(move |_, w, cx| c2(w, cx));
     let footer = if editing {
         let index = t.index;
         let c4 = close.clone();
@@ -578,21 +999,47 @@ pub fn tag_modal<H: ModalsHost>(s: &State, t: &TagDraft, cx: &mut Context<H>) ->
             .w_full()
             .flex()
             .justify_between()
-            .child(crate::settings_form::critical_secondary("cs-tag-delete", phoenix_i18n::t!("cs.tag_delete")).h(z(40.)).px(z(16.)).text_size(z(16.)).line_height(z(20.)).on_click(move |_, w, cx| {
-                with_state(|s| {
-                    if let Some(i) = index.filter(|i| *i < s.tags.len()) {
-                        s.tags.remove(i);
-                    }
-                });
-                c4(w, cx);
-            }))
+            .child(
+                crate::settings_form::critical_secondary(
+                    "cs-tag-delete",
+                    phoenix_i18n::t!("cs.tag_delete"),
+                )
+                .h(z(40.))
+                .px(z(16.))
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .on_click(move |_, w, cx| {
+                    with_state(|s| {
+                        if let Some(i) = index.filter(|i| *i < s.tags.len()) {
+                            s.tags.remove(i);
+                        }
+                    });
+                    c4(w, cx);
+                }),
+            )
             .child(div().flex().gap(z(8.)).child(cancel).child(save))
     } else {
-        div().w_full().flex().gap(z(8.)).child(cancel.flex_1()).child(save.flex_1())
+        div()
+            .w_full()
+            .flex()
+            .gap(z(8.))
+            .child(cancel.flex_1())
+            .child(save.flex_1())
     };
-    let title = phoenix_i18n::t!(if editing { "cs.tag_edit_title" } else { "cs.tag_create_title" });
+    let title = phoenix_i18n::t!(if editing {
+        "cs.tag_edit_title"
+    } else {
+        "cs.tag_create_title"
+    });
     let _ = s;
-    crate::channel_perms::sub_frame("cs-tag", 480., title, body, footer.into_any_element(), close)
+    crate::channel_perms::sub_frame(
+        "cs-tag",
+        480.,
+        title,
+        body,
+        footer.into_any_element(),
+        close,
+    )
 }
 
 #[cfg(test)]

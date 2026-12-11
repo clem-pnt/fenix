@@ -1,6 +1,9 @@
 use std::cell::{Cell, RefCell};
 
-use gpui::{AnyElement, Bounds, Context, Entity, IntoElement, ParentElement, Pixels, Size, Styled, Subscription, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Bounds, Context, Entity, IntoElement, ParentElement, Pixels, Size, Styled,
+    Subscription, Window, div, prelude::*, px,
+};
 use gpui_component::input::{Input, InputEvent, InputState};
 
 use phoenix_model::{Id, Role};
@@ -47,9 +50,25 @@ pub fn assignable<H: RolesHost>(app: &H, guild: Id, user: Id) -> Vec<Role> {
     let have = app.member_role_ids(guild, user);
     let mut roles: Vec<Role> = app
         .guild_roles(guild)
-        .map(|rs| rs.iter().filter(|r| r.id != guild && !have.contains(&r.id) && !r.connection && grantable(app, guild, r)).cloned().collect())
+        .map(|rs| {
+            rs.iter()
+                .filter(|r| {
+                    r.id != guild
+                        && !have.contains(&r.id)
+                        && !r.connection
+                        && grantable(app, guild, r)
+                })
+                .cloned()
+                .collect()
+        })
         .unwrap_or_default();
-    roles.sort_by(|a, b| if crate::parts::sorts_before(guild, a, b) { std::cmp::Ordering::Less } else { std::cmp::Ordering::Greater });
+    roles.sort_by(|a, b| {
+        if crate::parts::sorts_before(guild, a, b) {
+            std::cmp::Ordering::Less
+        } else {
+            std::cmp::Ordering::Greater
+        }
+    });
     roles
 }
 
@@ -58,12 +77,25 @@ fn grantable<H: RolesHost>(app: &H, guild: Id, role: &Role) -> bool {
         return false;
     }
     let me = app.me().id;
-    if app.guilds().iter().any(|g| g.id == guild && g.owner == Some(me)) {
+    if app
+        .guilds()
+        .iter()
+        .any(|g| g.id == guild && g.owner == Some(me))
+    {
         return true;
     }
     let mine = app.member_role_ids(guild, me);
     let guild_roles = app.guild_roles(guild).unwrap_or_default();
-    let top = guild_roles.iter().filter(|r| mine.contains(&r.id)).reduce(|b, r| if crate::parts::sorts_before(guild, r, b) { r } else { b });
+    let top = guild_roles
+        .iter()
+        .filter(|r| mine.contains(&r.id))
+        .reduce(|b, r| {
+            if crate::parts::sorts_before(guild, r, b) {
+                r
+            } else {
+                b
+            }
+        });
     top.is_some_and(|t| crate::parts::sorts_before(guild, t, role))
 }
 
@@ -72,7 +104,10 @@ pub fn matches(roles: Vec<Role>, query: &str) -> Vec<Role> {
     if q.is_empty() {
         return roles;
     }
-    roles.into_iter().filter(|r| fuzzy(&q, &r.name.to_lowercase())).collect()
+    roles
+        .into_iter()
+        .filter(|r| fuzzy(&q, &r.name.to_lowercase()))
+        .collect()
 }
 
 pub fn open<H: RolesHost>(guild: Id, user: Id, window: &mut Window, cx: &mut Context<H>) {
@@ -81,19 +116,31 @@ pub fn open<H: RolesHost>(guild: Id, user: Id, window: &mut Window, cx: &mut Con
         cx.notify();
         return;
     }
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("profile.role_search")));
+    let input = cx
+        .new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("profile.role_search")));
     let observe = cx.observe(&input, |_, _, cx| cx.notify());
-    let enter = cx.subscribe_in(&input, window, move |a: &mut H, input, ev: &InputEvent, _, cx| {
-        if matches!(ev, InputEvent::PressEnter { .. }) {
-            let q = input.read(cx).value().to_string();
-            if let Some(r) = matches(assignable(a, guild, user), &q).into_iter().next() {
-                close();
-                a.add_profile_role(guild, user, &r, cx);
+    let enter = cx.subscribe_in(
+        &input,
+        window,
+        move |a: &mut H, input, ev: &InputEvent, _, cx| {
+            if matches!(ev, InputEvent::PressEnter { .. }) {
+                let q = input.read(cx).value().to_string();
+                if let Some(r) = matches(assignable(a, guild, user), &q).into_iter().next() {
+                    close();
+                    a.add_profile_role(guild, user, &r, cx);
+                }
             }
-        }
-    });
+        },
+    );
     input.update(cx, |i, cx| i.focus(window, cx));
-    PICKER.with_borrow_mut(|p| *p = Some(Picker { guild, user, input, _subs: [observe, enter] }));
+    PICKER.with_borrow_mut(|p| {
+        *p = Some(Picker {
+            guild,
+            user,
+            input,
+            _subs: [observe, enter],
+        })
+    });
     cx.notify();
 }
 
@@ -109,43 +156,62 @@ pub fn place(button: Bounds<Pixels>, viewport: Size<Pixels>, h: f32) -> (f32, f3
     let cx = f32::from(button.center().x);
     let x = (cx - w / 2.).min(vw - w - gap).max(gap);
     let below = f32::from(button.bottom()) + gap;
-    let y = if below + h <= vh - gap { below } else { (f32::from(button.top()) - gap - h).max(gap) };
+    let y = if below + h <= vh - gap {
+        below
+    } else {
+        (f32::from(button.top()) - gap - h).max(gap)
+    };
     (x, y)
 }
 
 pub fn render<H: RolesHost>(app: &H, user: Id, cx: &mut Context<H>) -> Option<AnyElement> {
-    let (guild, input) = PICKER.with_borrow(|p| p.as_ref().filter(|p| p.user == user).map(|p| (p.guild, p.input.clone())))?;
+    let (guild, input) = PICKER.with_borrow(|p| {
+        p.as_ref()
+            .filter(|p| p.user == user)
+            .map(|p| (p.guild, p.input.clone()))
+    })?;
     let (button, viewport) = ANCHOR.with(Cell::get)?;
     let query = input.read(cx).value().to_string();
     let hits = matches(assignable(app, guild, user), &query);
     let (x, y) = place(button, viewport, height(hits.len()));
-    let rows: Vec<AnyElement> = hits.into_iter().map(|r| {
-        let role = r.clone();
-        div()
-            .id(("role-picker-row", r.id.0))
-            .h(z(ROW_H))
-            .flex_none()
-            .flex()
-            .items_center()
-            .pl(z(8.))
-            .pr(z(4.))
-            .rounded(z(4.))
-            .text_size(z(16.))
-            .line_height(z(20.))
-            .text_color(c(tok(idx::TEXT_DEFAULT)))
-            .cursor_pointer()
-            .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
-            .active(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-            .on_click(cx.listener(move |a, _, _, cx| {
-                cx.stop_propagation();
-                close();
-                a.add_profile_role(guild, user, &role, cx);
-            }))
-            .child(div().w(z(28.)).h(z(32.)).flex_none().flex().items_center().child(role_dot(&r)))
-            .child(div().flex_1().min_w_0().truncate().child(r.name.clone()))
-            .child(div().w(z(24.)).flex_none())
-            .into_any_element()
-    }).collect();
+    let rows: Vec<AnyElement> = hits
+        .into_iter()
+        .map(|r| {
+            let role = r.clone();
+            div()
+                .id(("role-picker-row", r.id.0))
+                .h(z(ROW_H))
+                .flex_none()
+                .flex()
+                .items_center()
+                .pl(z(8.))
+                .pr(z(4.))
+                .rounded(z(4.))
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .cursor_pointer()
+                .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
+                .active(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
+                .on_click(cx.listener(move |a, _, _, cx| {
+                    cx.stop_propagation();
+                    close();
+                    a.add_profile_role(guild, user, &role, cx);
+                }))
+                .child(
+                    div()
+                        .w(z(28.))
+                        .h(z(32.))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .child(role_dot(&r)),
+                )
+                .child(div().flex_1().min_w_0().truncate().child(r.name.clone()))
+                .child(div().w(z(24.)).flex_none())
+                .into_any_element()
+        })
+        .collect();
     let pop = div()
         .id("role-picker")
         .occlude()
@@ -180,10 +246,33 @@ pub fn render<H: RolesHost>(app: &H, user: Id, cx: &mut Context<H>) -> Option<An
                 .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
                 .border_1()
                 .border_color(c(tok(idx::INPUT_BORDER_ACTIVE)))
-                .child(Input::new(&input).appearance(false).bordered(false).px_0().text_size(z(16.))),
+                .child(
+                    Input::new(&input)
+                        .appearance(false)
+                        .bordered(false)
+                        .px_0()
+                        .text_size(z(16.)),
+                ),
         )
-        .child(div().id("role-picker-list").flex().flex_col().p(z(4.)).max_h(z(ROW_H * VISIBLE_ROWS as f32 + 8.)).overflow_y_scroll().children(rows));
-    Some(phoenix_media::lru::deferred(gpui::anchored().position(gpui::point(px(x), px(y))).child(pop)).with_priority(3).into_any_element())
+        .child(
+            div()
+                .id("role-picker-list")
+                .flex()
+                .flex_col()
+                .p(z(4.))
+                .max_h(z(ROW_H * VISIBLE_ROWS as f32 + 8.))
+                .overflow_y_scroll()
+                .children(rows),
+        );
+    Some(
+        phoenix_media::lru::deferred(
+            gpui::anchored()
+                .position(gpui::point(px(x), px(y)))
+                .child(pop),
+        )
+        .with_priority(3)
+        .into_any_element(),
+    )
 }
 
 #[cfg(test)]

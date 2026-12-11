@@ -1,5 +1,5 @@
-use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::Aes256Gcm;
+use aes_gcm::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::XChaCha20Poly1305;
 
 use crate::{Error, Result};
@@ -67,7 +67,11 @@ impl TransportCipher {
                 XChaCha20Poly1305::new_from_slice(secret_key).map_err(|_| Error::Crypto("key"))?,
             )),
         };
-        Ok(Self { mode, cipher, counter: 0 })
+        Ok(Self {
+            mode,
+            cipher,
+            counter: 0,
+        })
     }
 
     pub fn mode(&self) -> EncryptionMode {
@@ -173,14 +177,22 @@ mod tests {
     use super::*;
 
     fn hex(s: &str) -> Vec<u8> {
-        (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap_or(0)).collect()
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap_or(0))
+            .collect()
     }
 
     #[test]
     fn aes256gcm_known_vector() {
         let c = Aes256Gcm::new_from_slice(&[0u8; 32]).unwrap_or_else(|_| panic!("key"));
-        let out = c.encrypt((&[0u8; 12]).into(), &[0u8; 16][..]).unwrap_or_default();
-        assert_eq!(out, hex("cea7403d4d606b6e074ec5d3baf39d18d0d1c8a799996bf0265b98b5d48ab919"));
+        let out = c
+            .encrypt((&[0u8; 12]).into(), &[0u8; 16][..])
+            .unwrap_or_default();
+        assert_eq!(
+            out,
+            hex("cea7403d4d606b6e074ec5d3baf39d18d0d1c8a799996bf0265b98b5d48ab919")
+        );
     }
 
     #[test]
@@ -189,7 +201,10 @@ mod tests {
         pkt.extend_from_slice(&[0xbe, 0xde, 0x00, 0x01]);
         pkt.extend_from_slice(&[0x10, 0xaa, 0, 0]);
         pkt.extend_from_slice(b"opus payload");
-        for mode in [EncryptionMode::Aes256GcmRtpSize, EncryptionMode::XChaCha20Poly1305RtpSize] {
+        for mode in [
+            EncryptionMode::Aes256GcmRtpSize,
+            EncryptionMode::XChaCha20Poly1305RtpSize,
+        ] {
             let key = [7u8; 32];
             let mut tx = TransportCipher::new(mode, &key).unwrap_or_else(|e| panic!("{e}"));
             tx.set_counter(0x01020304);
@@ -207,7 +222,8 @@ mod tests {
 
     #[test]
     fn rtcp_roundtrip() {
-        let mut tx = TransportCipher::new(EncryptionMode::Aes256GcmRtpSize, &[1; 32]).unwrap_or_else(|e| panic!("{e}"));
+        let mut tx = TransportCipher::new(EncryptionMode::Aes256GcmRtpSize, &[1; 32])
+            .unwrap_or_else(|e| panic!("{e}"));
         let pkt = [0x80, 200, 0, 6, 0, 0, 0, 1, 9, 9, 9, 9];
         let e = tx.encrypt_rtcp(&pkt).unwrap_or_default();
         assert_eq!(tx.decrypt_rtcp(&e).unwrap_or_default(), pkt);
@@ -215,8 +231,14 @@ mod tests {
 
     #[test]
     fn choose_mode() {
-        let m = vec!["aead_xchacha20_poly1305_rtpsize".to_string(), "aead_aes256_gcm_rtpsize".into()];
-        assert_eq!(EncryptionMode::choose(&m), Some(EncryptionMode::Aes256GcmRtpSize));
+        let m = vec![
+            "aead_xchacha20_poly1305_rtpsize".to_string(),
+            "aead_aes256_gcm_rtpsize".into(),
+        ];
+        assert_eq!(
+            EncryptionMode::choose(&m),
+            Some(EncryptionMode::Aes256GcmRtpSize)
+        );
         assert_eq!(EncryptionMode::choose(&["xsalsa20_poly1305".into()]), None);
     }
 }

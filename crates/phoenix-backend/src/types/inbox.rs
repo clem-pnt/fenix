@@ -105,7 +105,9 @@ pub fn build(cands: impl IntoIterator<Item = Candidate>, now_ms: u64) -> Vec<Ent
                 continue;
             }
         }
-        let Some(ack) = c.ack.or(c.joined) else { continue };
+        let Some(ack) = c.ack.or(c.joined) else {
+            continue;
+        };
         let Some(last) = c.last_message else { continue };
         if ack >= last {
             continue;
@@ -133,7 +135,11 @@ pub fn shown_messages(e: &Entry, mut fetched: Vec<Message>) -> (Vec<Message>, bo
     (fetched, more)
 }
 
-pub fn muted_in_inbox(channel: Id, lookup: impl Fn(Id) -> Option<(Option<Id>, Option<Id>, bool)>, guild_muted: impl Fn(Id) -> bool) -> bool {
+pub fn muted_in_inbox(
+    channel: Id,
+    lookup: impl Fn(Id) -> Option<(Option<Id>, Option<Id>, bool)>,
+    guild_muted: impl Fn(Id) -> bool,
+) -> bool {
     let mut cur = lookup(channel);
     if let Some((Some(g), _, _)) = cur
         && guild_muted(g)
@@ -141,7 +147,9 @@ pub fn muted_in_inbox(channel: Id, lookup: impl Fn(Id) -> Option<(Option<Id>, Op
         return true;
     }
     for _ in 0..3 {
-        let Some((_, parent, muted)) = cur else { return false };
+        let Some((_, parent, muted)) = cur else {
+            return false;
+        };
         if muted {
             return true;
         }
@@ -150,7 +158,12 @@ pub fn muted_in_inbox(channel: Id, lookup: impl Fn(Id) -> Option<(Option<Id>, Op
     false
 }
 
-pub fn merged<T>(mut current: Vec<T>, key: impl Fn(&T) -> Id, fresh: Vec<Entry>, make: impl Fn(Entry) -> T) -> Vec<T> {
+pub fn merged<T>(
+    mut current: Vec<T>,
+    key: impl Fn(&T) -> Id,
+    fresh: Vec<Entry>,
+    make: impl Fn(Entry) -> T,
+) -> Vec<T> {
     let mut out = Vec::with_capacity(current.len().max(fresh.len()));
     for e in fresh {
         match current.iter().position(|c| key(c) == e.channel) {
@@ -188,13 +201,37 @@ mod tests {
 
     #[test]
     fn unmuting_brings_back_entries_in_order_and_keeps_loaded_ones() {
-        let e = |c: u64| Entry { channel: Id(c), guild: None, kind: Kind::Messages, oldest_read: Id(0), newest: Id(c), mentions: 0, sort: 5 };
+        let e = |c: u64| Entry {
+            channel: Id(c),
+            guild: None,
+            kind: Kind::Messages,
+            oldest_read: Id(0),
+            newest: Id(c),
+            mentions: 0,
+            sort: 5,
+        };
         let current = vec![(e(1), true), (e(3), true)];
-        let out = merged(current, |c| c.0.channel, vec![e(1), e(2), e(3)], |x| (x, false));
-        let got: Vec<(u64, bool)> = out.iter().map(|(x, loaded)| (x.channel.0, *loaded)).collect();
+        let out = merged(
+            current,
+            |c| c.0.channel,
+            vec![e(1), e(2), e(3)],
+            |x| (x, false),
+        );
+        let got: Vec<(u64, bool)> = out
+            .iter()
+            .map(|(x, loaded)| (x.channel.0, *loaded))
+            .collect();
         assert_eq!(got, vec![(1, true), (2, false), (3, true)]);
-        let kept = merged(vec![(e(4), true)], |c| c.0.channel, vec![e(2)], |x| (x, false));
-        assert_eq!(kept.iter().map(|c| c.0.channel.0).collect::<Vec<_>>(), vec![2, 4]);
+        let kept = merged(
+            vec![(e(4), true)],
+            |c| c.0.channel,
+            vec![e(2)],
+            |x| (x, false),
+        );
+        assert_eq!(
+            kept.iter().map(|c| c.0.channel.0).collect::<Vec<_>>(),
+            vec![2, 4]
+        );
     }
 
     const NOW: u64 = 1_795_000_000_000;
@@ -226,15 +263,29 @@ mod tests {
 
     #[test]
     fn muted_and_read_channels_are_skipped() {
-        let muted = Candidate { muted: true, ..cand(2) };
-        let read = Candidate { ack: cand(3).last_message, ..cand(3) };
-        let no_perm = Candidate { can_read_history: false, ..cand(4) };
+        let muted = Candidate {
+            muted: true,
+            ..cand(2)
+        };
+        let read = Candidate {
+            ack: cand(3).last_message,
+            ..cand(3)
+        };
+        let no_perm = Candidate {
+            can_read_history: false,
+            ..cand(4)
+        };
         assert_eq!(ids(&build([cand(1), muted, read, no_perm], NOW)), vec![1]);
     }
 
     #[test]
     fn dms_need_a_mention_and_come_first() {
-        let dm = |id, mentions| Candidate { private: true, guild: None, mentions, ..cand(id) };
+        let dm = |id, mentions| Candidate {
+            private: true,
+            guild: None,
+            mentions,
+            ..cand(id)
+        };
         let out = build([cand(10), dm(20, 0), dm(21, 2)], NOW);
         assert_eq!(ids(&out), vec![21, 10]);
         assert_eq!(out[0].sort, 1);
@@ -242,31 +293,78 @@ mod tests {
 
     #[test]
     fn priority_order_is_stable() {
-        let all = Candidate { notify: Notify::All, ..cand(2) };
-        let nothing = Candidate { notify: Notify::Nothing, ..cand(3) };
-        let mention = Candidate { mentions: 1, ..cand(4) };
-        let fav = Candidate { favorite: true, ..cand(5) };
+        let all = Candidate {
+            notify: Notify::All,
+            ..cand(2)
+        };
+        let nothing = Candidate {
+            notify: Notify::Nothing,
+            ..cand(3)
+        };
+        let mention = Candidate {
+            mentions: 1,
+            ..cand(4)
+        };
+        let fav = Candidate {
+            favorite: true,
+            ..cand(5)
+        };
         let old = |id, days: u64| {
             let last = snowflake_from_ms(NOW - days * DAY_MS);
-            Candidate { last_message: Some(last), ack: Some(last - (1 << 22)), ..cand(id) }
+            Candidate {
+                last_message: Some(last),
+                ack: Some(last - (1 << 22)),
+                ..cand(id)
+            }
         };
-        let out = build([cand(1), all, nothing, mention, fav, old(6, 3), old(7, 11), cand(8)], NOW);
+        let out = build(
+            [
+                cand(1),
+                all,
+                nothing,
+                mention,
+                fav,
+                old(6, 3),
+                old(7, 11),
+                cand(8),
+            ],
+            NOW,
+        );
         assert_eq!(ids(&out), vec![5, 4, 2, 1, 8, 6, 3, 7]);
     }
 
     #[test]
     fn only_mentions_setting_needs_a_mention() {
-        let quiet = Candidate { unreads_all: false, ..cand(2) };
-        let pinged = Candidate { unreads_all: false, mentions: 3, ..cand(3) };
+        let quiet = Candidate {
+            unreads_all: false,
+            ..cand(2)
+        };
+        let pinged = Candidate {
+            unreads_all: false,
+            mentions: 3,
+            ..cand(3)
+        };
         assert_eq!(ids(&build([quiet, pinged], NOW)), vec![3]);
     }
 
     #[test]
     fn never_read_falls_back_to_the_join_date() {
         let last = cand(2).last_message.unwrap();
-        let joined_before = Candidate { ack: None, joined: Some(last - 10), ..cand(2) };
-        let joined_after = Candidate { ack: None, joined: Some(last + 10), ..cand(3) };
-        let no_join = Candidate { ack: None, joined: None, ..cand(4) };
+        let joined_before = Candidate {
+            ack: None,
+            joined: Some(last - 10),
+            ..cand(2)
+        };
+        let joined_after = Candidate {
+            ack: None,
+            joined: Some(last + 10),
+            ..cand(3)
+        };
+        let no_join = Candidate {
+            ack: None,
+            joined: None,
+            ..cand(4)
+        };
         let out = build([joined_before, joined_after, no_join], NOW);
         assert_eq!(ids(&out), vec![2]);
         assert_eq!(out[0].oldest_read, Id(last - 10));
@@ -274,10 +372,27 @@ mod tests {
 
     #[test]
     fn shown_messages_keep_the_unread_window() {
-        let e = Entry { channel: Id(1), guild: None, kind: Kind::Messages, oldest_read: Id(100), newest: Id(140), mentions: 0, sort: 5 };
-        let msg = |id| Message { id: Id(id), ..Default::default() };
-        let (shown, more) = shown_messages(&e, vec![msg(90), msg(100), msg(120), msg(110), msg(140), msg(150)]);
-        assert_eq!(shown.iter().map(|m| m.id.0).collect::<Vec<_>>(), vec![110, 120, 140]);
+        let e = Entry {
+            channel: Id(1),
+            guild: None,
+            kind: Kind::Messages,
+            oldest_read: Id(100),
+            newest: Id(140),
+            mentions: 0,
+            sort: 5,
+        };
+        let msg = |id| Message {
+            id: Id(id),
+            ..Default::default()
+        };
+        let (shown, more) = shown_messages(
+            &e,
+            vec![msg(90), msg(100), msg(120), msg(110), msg(140), msg(150)],
+        );
+        assert_eq!(
+            shown.iter().map(|m| m.id.0).collect::<Vec<_>>(),
+            vec![110, 120, 140]
+        );
         assert!(!more);
         let many: Vec<Message> = (101..=140).map(msg).collect();
         let (shown, more) = shown_messages(&e, many);

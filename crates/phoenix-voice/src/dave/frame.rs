@@ -1,25 +1,39 @@
-use aes_gcm::aead::{AeadInPlace, KeyInit};
 use aes_gcm::Aes128Gcm;
+use aes_gcm::aead::{AeadInPlace, KeyInit};
 
 use super::ratchet::KeyRatchet;
 use crate::codec::Codec;
-use crate::{leb128, Error, Result};
+use crate::{Error, Result, leb128};
 
 type Aes128Gcm8 = Aes128Gcm;
 
 fn seal(c: &Aes128Gcm8, nonce: &[u8; 12], aad: &[u8], buf: &mut [u8]) -> Result<[u8; TAG_LEN]> {
-    let full = c.encrypt_in_place_detached(nonce.into(), aad, buf).map_err(|_| Error::Crypto("dave encrypt"))?;
+    let full = c
+        .encrypt_in_place_detached(nonce.into(), aad, buf)
+        .map_err(|_| Error::Crypto("dave encrypt"))?;
     let mut t = [0u8; TAG_LEN];
     t.copy_from_slice(&full[..TAG_LEN]);
     Ok(t)
 }
 
-fn open(c: &Aes128Gcm8, nonce: &[u8; 12], aad: &[u8], buf: &mut [u8], tag: &[u8; TAG_LEN]) -> Result<()> {
+fn open(
+    c: &Aes128Gcm8,
+    nonce: &[u8; 12],
+    aad: &[u8],
+    buf: &mut [u8],
+    tag: &[u8; TAG_LEN],
+) -> Result<()> {
     let original = buf.to_vec();
-    c.encrypt_in_place_detached(nonce.into(), aad, buf).map_err(|_| Error::Crypto("dave decrypt"))?;
+    c.encrypt_in_place_detached(nonce.into(), aad, buf)
+        .map_err(|_| Error::Crypto("dave decrypt"))?;
     let mut check = buf.to_vec();
-    let full = c.encrypt_in_place_detached(nonce.into(), aad, &mut check).map_err(|_| Error::Crypto("dave decrypt"))?;
-    let diff = full[..TAG_LEN].iter().zip(tag).fold(0u8, |a, (x, y)| a | (x ^ y));
+    let full = c
+        .encrypt_in_place_detached(nonce.into(), aad, &mut check)
+        .map_err(|_| Error::Crypto("dave decrypt"))?;
+    let diff = full[..TAG_LEN]
+        .iter()
+        .zip(tag)
+        .fold(0u8, |a, (x, y)| a | (x ^ y));
     if diff != 0 || check != original {
         buf.copy_from_slice(&original);
         return Err(Error::Crypto("dave authentication failed"));
@@ -46,8 +60,15 @@ pub fn unencrypted_ranges(codec: Codec, frame: &[u8]) -> Result<Vec<Range>> {
     let mut r = match codec {
         Codec::Opus | Codec::Vp9 => Vec::new(),
         Codec::Vp8 => {
-            let n = if crate::rtp::vp8::is_keyframe(frame) { 10 } else { 1 };
-            vec![Range { offset: 0, len: n.min(frame.len()) }]
+            let n = if crate::rtp::vp8::is_keyframe(frame) {
+                10
+            } else {
+                1
+            };
+            vec![Range {
+                offset: 0,
+                len: n.min(frame.len()),
+            }]
         }
         Codec::H264 | Codec::H265 => annex_b_ranges(codec, frame),
         Codec::Av1 => av1_ranges(frame)?,
@@ -87,14 +108,23 @@ fn annex_b_ranges(codec: Codec, f: &[u8]) -> Vec<Range> {
     for (k, &(sc, nal)) in starts.iter().enumerate() {
         let end = starts.get(k + 1).map(|s| s.0).unwrap_or(f.len());
         let prefix = match codec {
-            Codec::H265 => f.get(nal).is_some_and(|b| (b >> 1) & 0x3f < 32).then_some(2),
-            _ => f.get(nal).is_some_and(|b| matches!(b & 0x1f, 1 | 5)).then(|| {
-                let payload = f.get(nal + 1..end).unwrap_or_default();
-                1 + bytes_covering_h264_pps(payload).min(payload.len())
-            }),
+            Codec::H265 => f
+                .get(nal)
+                .is_some_and(|b| (b >> 1) & 0x3f < 32)
+                .then_some(2),
+            _ => f
+                .get(nal)
+                .is_some_and(|b| matches!(b & 0x1f, 1 | 5))
+                .then(|| {
+                    let payload = f.get(nal + 1..end).unwrap_or_default();
+                    1 + bytes_covering_h264_pps(payload).min(payload.len())
+                }),
         };
         let clear_end = prefix.map_or(end, |p| (nal + p).min(end));
-        out.push(Range { offset: sc, len: clear_end - sc });
+        out.push(Range {
+            offset: sc,
+            len: clear_end - sc,
+        });
     }
     out
 }
@@ -106,7 +136,12 @@ pub fn bytes_covering_h264_pps(payload: &[u8]) -> usize {
     while bit < payload.len() * 8 && parsed < 3 {
         let (byte_index, bit_index) = (bit / 8, bit % 8);
         let byte = payload[byte_index];
-        if bit_index == 0 && byte_index >= 2 && byte == 3 && payload[byte_index - 1] == 0 && payload[byte_index - 2] == 0 {
+        if bit_index == 0
+            && byte_index >= 2
+            && byte == 3
+            && payload[byte_index - 1] == 0
+            && payload[byte_index - 2] == 0
+        {
             bit += 8;
             continue;
         }
@@ -139,8 +174,14 @@ fn av1_ranges(f: &[u8]) -> Result<Vec<Range>> {
         } else {
             f.len().saturating_sub(o)
         };
-        out.push(Range { offset: start, len: o - start });
-        o = o.checked_add(len).filter(|e| *e <= f.len()).ok_or(Error::Malformed("av1 obu size"))?;
+        out.push(Range {
+            offset: start,
+            len: o - start,
+        });
+        o = o
+            .checked_add(len)
+            .filter(|e| *e <= f.len())
+            .ok_or(Error::Malformed("av1 obu size"))?;
     }
     Ok(out)
 }
@@ -162,10 +203,17 @@ fn interleave(clear: &[u8], enc: &[u8], ranges: &[Range], total: usize) -> Resul
     let mut out = Vec::with_capacity(total);
     let (mut c, mut e) = (0usize, 0usize);
     for r in ranges {
-        let gap = r.offset.checked_sub(out.len()).ok_or(Error::Malformed("dave ranges overlap"))?;
+        let gap = r
+            .offset
+            .checked_sub(out.len())
+            .ok_or(Error::Malformed("dave ranges overlap"))?;
         out.extend_from_slice(enc.get(e..e + gap).ok_or(Error::Malformed("dave ranges"))?);
         e += gap;
-        out.extend_from_slice(clear.get(c..c + r.len).ok_or(Error::Malformed("dave ranges"))?);
+        out.extend_from_slice(
+            clear
+                .get(c..c + r.len)
+                .ok_or(Error::Malformed("dave ranges"))?,
+        );
         c += r.len;
     }
     out.extend_from_slice(enc.get(e..).ok_or(Error::Malformed("dave ranges"))?);
@@ -183,7 +231,9 @@ fn emulates_start_code(data: &[u8], clear: &[Range]) -> bool {
         w[0] == 0
             && w[1] == 0
             && w[2] <= 3
-            && !clear.iter().any(|r| i >= r.offset && i + 3 <= r.offset + r.len)
+            && !clear
+                .iter()
+                .any(|r| i >= r.offset && i + 3 <= r.offset + r.len)
     })
 }
 
@@ -195,7 +245,11 @@ pub struct FrameEncryptor {
 
 impl FrameEncryptor {
     pub fn new(ratchet: Box<dyn KeyRatchet>) -> Self {
-        Self { ratchet, nonce: 0, key: None }
+        Self {
+            ratchet,
+            nonce: 0,
+            key: None,
+        }
     }
 
     pub fn set_ratchet(&mut self, ratchet: Box<dyn KeyRatchet>) {
@@ -213,7 +267,10 @@ impl FrameEncryptor {
                 self.ratchet.erase_before(generation);
             }
         }
-        self.key.as_ref().map(|(_, c)| c).ok_or(Error::Crypto("dave key"))
+        self.key
+            .as_ref()
+            .map(|(_, c)| c)
+            .ok_or(Error::Crypto("dave key"))
     }
 
     pub fn encrypt(&mut self, codec: Codec, frame: &[u8]) -> Result<Vec<u8>> {
@@ -224,7 +281,8 @@ impl FrameEncryptor {
         let (clear, plain) = split(frame, &ranges);
         let check_sc = matches!(codec, Codec::H264 | Codec::H265);
         for _ in 0..MAX_START_CODE_RETRIES {
-            let truncated = u32::try_from(self.nonce).map_err(|_| Error::Crypto("dave nonce exhausted"))?;
+            let truncated =
+                u32::try_from(self.nonce).map_err(|_| Error::Crypto("dave nonce exhausted"))?;
             self.nonce += 1;
             let generation = truncated >> GENERATION_SHIFT;
             let cipher = self.cipher(generation)?;
@@ -238,7 +296,8 @@ impl FrameEncryptor {
                 leb128::write(r.len as u64, &mut footer);
             }
             let supp = footer.len() + 1 + MAGIC.len();
-            let supp_u8 = u8::try_from(supp).map_err(|_| Error::Unsupported("too many clear ranges".into()))?;
+            let supp_u8 = u8::try_from(supp)
+                .map_err(|_| Error::Unsupported("too many clear ranges".into()))?;
             footer.push(supp_u8);
             footer.extend_from_slice(&MAGIC);
             let mut out = interleave(&clear, &body, &ranges, frame.len() + supp)?;
@@ -287,14 +346,22 @@ pub fn parse_footer(frame: &[u8]) -> Result<FrameFooter> {
         o += n1;
         let (len, n2) = leb128::read(s.get(o..).ok_or(Error::Malformed("dave range"))?)?;
         o += n2;
-        let r = Range { offset: off as usize, len: len as usize };
+        let r = Range {
+            offset: off as usize,
+            len: len as usize,
+        };
         if r.offset < last_end || r.offset.saturating_add(r.len) > body_len {
             return Err(Error::Malformed("dave range bounds"));
         }
         last_end = r.offset + r.len;
         ranges.push(r);
     }
-    Ok(FrameFooter { tag, truncated_nonce, ranges, body_len })
+    Ok(FrameFooter {
+        tag,
+        truncated_nonce,
+        ranges,
+        body_len,
+    })
 }
 
 #[derive(Default)]
@@ -306,7 +373,9 @@ struct ReplayWindow {
 impl ReplayWindow {
     fn check(&self, nonce: u32) -> Result<()> {
         match self.highest {
-            Some(h) if nonce <= h && !self.missing.contains(&nonce) => Err(Error::Crypto("dave replayed frame")),
+            Some(h) if nonce <= h && !self.missing.contains(&nonce) => {
+                Err(Error::Crypto("dave replayed frame"))
+            }
             _ => Ok(()),
         }
     }
@@ -317,7 +386,9 @@ impl ReplayWindow {
                 self.missing.remove(&nonce);
             }
             h => {
-                let first = h.map_or(nonce, |h| h + 1).max(nonce.saturating_sub(MAX_MISSING_NONCES));
+                let first = h
+                    .map_or(nonce, |h| h + 1)
+                    .max(nonce.saturating_sub(MAX_MISSING_NONCES));
                 self.missing.extend(first..nonce);
                 self.highest = Some(nonce);
             }
@@ -337,7 +408,13 @@ pub struct FrameDecryptor {
 
 impl FrameDecryptor {
     pub fn new(ratchet: Box<dyn KeyRatchet>) -> Self {
-        Self { ratchet, keys: Default::default(), newest_generation: None, replay: ReplayWindow::default(), allow_passthrough: false }
+        Self {
+            ratchet,
+            keys: Default::default(),
+            newest_generation: None,
+            replay: ReplayWindow::default(),
+            allow_passthrough: false,
+        }
     }
 
     pub fn set_ratchet(&mut self, ratchet: Box<dyn KeyRatchet>) {
@@ -375,7 +452,8 @@ impl FrameDecryptor {
             None => {
                 let mut ratchet = self.ratchet.boxed_clone();
                 let k = ratchet.key_for_generation(generation)?;
-                let cipher = Aes128Gcm8::new_from_slice(&k).map_err(|_| Error::Crypto("dave key"))?;
+                let cipher =
+                    Aes128Gcm8::new_from_slice(&k).map_err(|_| Error::Crypto("dave key"))?;
                 open(&cipher, &nonce, &clear, &mut enc, &f.tag)?;
                 Some((ratchet, cipher))
             }
@@ -389,7 +467,10 @@ impl FrameDecryptor {
                 }
             }
         }
-        self.newest_generation = Some(self.newest_generation.map_or(generation, |g| g.max(generation)));
+        self.newest_generation = Some(
+            self.newest_generation
+                .map_or(generation, |g| g.max(generation)),
+        );
         self.replay.record(f.truncated_nonce);
         interleave(&clear, &enc, &f.ranges, f.body_len)
     }
@@ -429,7 +510,9 @@ mod tests {
     #[test]
     fn tamper_detected() {
         let (mut e, mut d) = pair();
-        let mut enc = e.encrypt(Codec::Vp8, &[0x10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]).unwrap();
+        let mut enc = e
+            .encrypt(Codec::Vp8, &[0x10, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+            .unwrap();
         enc[0] ^= 0x01;
         assert!(d.decrypt(&enc).is_err());
     }
@@ -440,13 +523,18 @@ mod tests {
         let frame: Vec<u8> = (0..200u8).map(|b| b & 0xfe).collect();
         let enc = e.encrypt(Codec::Vp8, &frame).unwrap();
         assert_eq!(&enc[..10], &frame[..10]);
-        assert_eq!(parse_footer(&enc).unwrap().ranges, vec![Range { offset: 0, len: 10 }]);
+        assert_eq!(
+            parse_footer(&enc).unwrap().ranges,
+            vec![Range { offset: 0, len: 10 }]
+        );
         assert_eq!(d.decrypt(&enc).unwrap(), frame);
     }
 
     #[test]
     fn h264_nal_headers_clear_no_start_code_emulation() {
-        let mut frame = vec![0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x1f, 0, 0, 0, 1, 0x68, 0xce, 0, 0, 1, 0x65];
+        let mut frame = vec![
+            0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x1f, 0, 0, 0, 1, 0x68, 0xce, 0, 0, 1, 0x65,
+        ];
         frame.extend((0..3000u32).map(|i| (i % 200) as u8 + 2));
         frame.extend_from_slice(&[0, 0, 1, 0x41]);
         frame.extend((0..500u32).map(|i| (i % 100) as u8 + 2));
@@ -457,8 +545,17 @@ mod tests {
             let f = parse_footer(&enc).unwrap();
             assert_eq!(f.ranges[0], Range { offset: 0, len: 22 });
             assert_eq!(&enc[..22], &frame[..22]);
-            let p_slice = frame.windows(4).rposition(|w| w == [0, 0, 1, 0x41]).unwrap();
-            assert_eq!(f.ranges[1], Range { offset: p_slice, len: 8 });
+            let p_slice = frame
+                .windows(4)
+                .rposition(|w| w == [0, 0, 1, 0x41])
+                .unwrap();
+            assert_eq!(
+                f.ranges[1],
+                Range {
+                    offset: p_slice,
+                    len: 8
+                }
+            );
             let body = &enc[..f.body_len];
             let starts = body.windows(3).filter(|w| w == &[0, 0, 1]).count();
             assert_eq!(starts, 4, "no emulated start codes");
@@ -470,9 +567,15 @@ mod tests {
     fn h264_slice_header_clear_through_pps_id() {
         assert_eq!(bytes_covering_h264_pps(&[0x88, 0x84, 0x21, 0x40]), 2);
         assert_eq!(bytes_covering_h264_pps(&[0x9a, 0x20, 0x11]), 1);
-        assert_eq!(bytes_covering_h264_pps(&[0x00, 0x00, 0x03, 0x80, 0x00, 0x60]), 6);
+        assert_eq!(
+            bytes_covering_h264_pps(&[0x00, 0x00, 0x03, 0x80, 0x00, 0x60]),
+            6
+        );
         assert_eq!(bytes_covering_h264_pps(&[0; 8]), 0);
-        let mut frame = vec![0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x1f, 0, 0, 0, 1, 0x68, 0xce, 0x3c, 0x80, 0, 0, 0, 1, 0x65, 0x88, 0x84];
+        let mut frame = vec![
+            0, 0, 0, 1, 0x67, 0x42, 0xe0, 0x1f, 0, 0, 0, 1, 0x68, 0xce, 0x3c, 0x80, 0, 0, 0, 1,
+            0x65, 0x88, 0x84,
+        ];
         frame.extend((0..400u32).map(|i| (i % 250) as u8 + 4));
         let ranges = unencrypted_ranges(Codec::H264, &frame).unwrap();
         assert_eq!(ranges, vec![Range { offset: 0, len: 23 }]);
@@ -481,7 +584,12 @@ mod tests {
         for _ in 0..50 {
             let enc = e.encrypt(Codec::H264, &frame).unwrap();
             assert_eq!(&enc[..23], &frame[..23]);
-            assert!(!enc[23..].windows(3).any(|w| w[0] == 0 && w[1] == 0 && w[2] <= 3), "no start code in ciphertext or footer");
+            assert!(
+                !enc[23..]
+                    .windows(3)
+                    .any(|w| w[0] == 0 && w[1] == 0 && w[2] <= 3),
+                "no start code in ciphertext or footer"
+            );
             assert_eq!(d.decrypt(&enc).unwrap(), frame);
         }
     }
@@ -491,7 +599,10 @@ mod tests {
         let mut frame = vec![0x0a, 0x03, 1, 2, 3];
         frame.extend_from_slice(&[0x32, 0x05, 9, 9, 9, 9, 9]);
         let ranges = unencrypted_ranges(Codec::Av1, &frame).unwrap();
-        assert_eq!(ranges, vec![Range { offset: 0, len: 2 }, Range { offset: 5, len: 2 }]);
+        assert_eq!(
+            ranges,
+            vec![Range { offset: 0, len: 2 }, Range { offset: 5, len: 2 }]
+        );
         let (mut e, mut d) = pair();
         let enc = e.encrypt(Codec::Av1, &frame).unwrap();
         assert_eq!(d.decrypt(&enc).unwrap(), frame);

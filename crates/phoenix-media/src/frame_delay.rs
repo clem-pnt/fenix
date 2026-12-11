@@ -23,7 +23,11 @@ fn skip_sub_blocks(b: &[u8], mut i: usize) -> Option<usize> {
 }
 
 fn color_table_len(flags: u8) -> usize {
-    if flags & 0x80 != 0 { 3 << ((flags & 7) + 1) } else { 0 }
+    if flags & 0x80 != 0 {
+        3 << ((flags & 7) + 1)
+    } else {
+        0
+    }
 }
 
 fn gif_delays(b: &mut [u8]) -> Option<usize> {
@@ -80,10 +84,16 @@ mod tests {
         let mut out = Vec::new();
         {
             let mut enc = image::codecs::gif::GifEncoder::new(&mut out);
-            enc.set_repeat(image::codecs::gif::Repeat::Infinite).unwrap();
+            enc.set_repeat(image::codecs::gif::Repeat::Infinite)
+                .unwrap();
             let frames = delays_ms.iter().enumerate().map(|(n, d)| {
                 let px = image::Rgba([(n % 2) as u8 * 255, 0, 0, 255]);
-                image::Frame::from_parts(image::RgbaImage::from_pixel(2, 2, px), 0, 0, image::Delay::from_numer_denom_ms(*d, 1))
+                image::Frame::from_parts(
+                    image::RgbaImage::from_pixel(2, 2, px),
+                    0,
+                    0,
+                    image::Delay::from_numer_denom_ms(*d, 1),
+                )
             });
             enc.encode_frames(frames).unwrap();
         }
@@ -92,7 +102,10 @@ mod tests {
 
     fn decoded_delays(bytes: &[u8]) -> Vec<u32> {
         let dec = image::codecs::gif::GifDecoder::new(std::io::Cursor::new(bytes)).unwrap();
-        dec.into_frames().map(|f| f.unwrap().delay().numer_denom_ms()).map(|(n, d)| n / d).collect()
+        dec.into_frames()
+            .map(|f| f.unwrap().delay().numer_denom_ms())
+            .map(|(n, d)| n / d)
+            .collect()
     }
 
     #[test]

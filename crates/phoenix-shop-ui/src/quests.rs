@@ -1,16 +1,21 @@
 use std::cell::{Cell, RefCell};
 
 use chrono::{DateTime, Utc};
-use gpui::{AnyElement, Context, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, Window, div, img, prelude::*, rgba};
+use gpui::{
+    AnyElement, Context, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, img, prelude::*, rgba,
+};
 use serde_json::Value;
 
 use phoenix_backend::backend::Backend as _;
 use phoenix_theme::{c, generated::idx, tok, z};
 
 use crate::host::QuestHost;
+pub use phoenix_backend::rest::quests::HERO_ART;
+pub use phoenix_backend::rest::quests::{
+    QUEST_HOME_BANNER_DESKTOP, QUEST_HOME_ENTRYPOINT_ONBOARDING, dismissed, home_hero_path,
+};
 use phoenix_ui_kit::tag::Tag as _;
-pub use phoenix_backend::rest::quests::{QUEST_HOME_BANNER_DESKTOP, QUEST_HOME_ENTRYPOINT_ONBOARDING, home_hero_path, dismissed};
-pub use phoenix_backend::rest::quests::{HERO_ART};
 
 pub const CDN: &str = "https://cdn.discordapp.com/";
 pub const TILE_MIN_W: f32 = 336.;
@@ -64,7 +69,12 @@ pub enum Sort {
     RecentlyEnrolled,
 }
 
-pub const SORTS: [Sort; 4] = [Sort::Suggested, Sort::MostRecent, Sort::ExpiringSoon, Sort::RecentlyEnrolled];
+pub const SORTS: [Sort; 4] = [
+    Sort::Suggested,
+    Sort::MostRecent,
+    Sort::ExpiringSoon,
+    Sort::RecentlyEnrolled,
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Filter {
@@ -80,7 +90,15 @@ pub const TASK_FILTERS: [Filter; 2] = [Filter::Play, Filter::Video];
 pub const PINNED_QUEST: u64 = 1410358070831480904;
 pub const STALE_ENROLLMENT_MS: i64 = 20 * 60 * 1000;
 pub const VIDEO_TASKS: [&str; 2] = ["WATCH_VIDEO", "WATCH_VIDEO_ON_MOBILE"];
-pub const PLAY_TASKS: [&str; 7] = ["PLAY_ON_DESKTOP", "STREAM_ON_DESKTOP", "PLAY_ON_PLAYSTATION", "PLAY_ON_XBOX", "ACHIEVEMENT_IN_GAME", "ACHIEVEMENT_IN_ACTIVITY", "PLAY_ACTIVITY"];
+pub const PLAY_TASKS: [&str; 7] = [
+    "PLAY_ON_DESKTOP",
+    "STREAM_ON_DESKTOP",
+    "PLAY_ON_PLAYSTATION",
+    "PLAY_ON_XBOX",
+    "ACHIEVEMENT_IN_GAME",
+    "ACHIEVEMENT_IN_ACTIVITY",
+    "PLAY_ACTIVITY",
+];
 
 pub fn matches(q: &Quest, f: Filter) -> bool {
     match f {
@@ -93,9 +111,22 @@ pub fn matches(q: &Quest, f: Filter) -> bool {
 }
 
 pub fn apply_filters(list: Vec<Quest>, filters: &[Filter]) -> Vec<Quest> {
-    let rewards: Vec<Filter> = filters.iter().copied().filter(|f| REWARD_FILTERS.contains(f)).collect();
-    let tasks: Vec<Filter> = filters.iter().copied().filter(|f| TASK_FILTERS.contains(f)).collect();
-    list.into_iter().filter(|q| (rewards.is_empty() || rewards.iter().any(|f| matches(q, *f))) && (tasks.is_empty() || tasks.iter().any(|f| matches(q, *f)))).collect()
+    let rewards: Vec<Filter> = filters
+        .iter()
+        .copied()
+        .filter(|f| REWARD_FILTERS.contains(f))
+        .collect();
+    let tasks: Vec<Filter> = filters
+        .iter()
+        .copied()
+        .filter(|f| TASK_FILTERS.contains(f))
+        .collect();
+    list.into_iter()
+        .filter(|q| {
+            (rewards.is_empty() || rewards.iter().any(|f| matches(q, *f)))
+                && (tasks.is_empty() || tasks.iter().any(|f| matches(q, *f)))
+        })
+        .collect()
 }
 
 fn expired(q: &Quest, now: DateTime<Utc>) -> bool {
@@ -103,10 +134,15 @@ fn expired(q: &Quest, now: DateTime<Utc>) -> bool {
 }
 
 fn stale(q: &Quest, now: DateTime<Utc>) -> bool {
-    q.enrolled_at.is_some_and(|e| !q.completed && (now - e).num_milliseconds() > STALE_ENROLLMENT_MS)
+    q.enrolled_at
+        .is_some_and(|e| !q.completed && (now - e).num_milliseconds() > STALE_ENROLLMENT_MS)
 }
 
-fn by_date(a: Option<DateTime<Utc>>, b: Option<DateTime<Utc>>, ascending: bool) -> std::cmp::Ordering {
+fn by_date(
+    a: Option<DateTime<Utc>>,
+    b: Option<DateTime<Utc>>,
+    ascending: bool,
+) -> std::cmp::Ordering {
     let o = a.cmp(&b);
     if ascending { o } else { o.reverse() }
 }
@@ -144,7 +180,11 @@ pub fn sort_quests(mut list: Vec<Quest>, sort: Sort, now: DateTime<Utc>) -> Vec<
     list.sort_by(|a, b| {
         let (ea, eb) = (expired(a, now), expired(b, now));
         if ea != eb {
-            return if ea { std::cmp::Ordering::Greater } else { std::cmp::Ordering::Less };
+            return if ea {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Less
+            };
         }
         match sort {
             Sort::Suggested => suggested(a, b, now),
@@ -198,13 +238,22 @@ pub fn parse_claimed(v: &Value) -> Vec<Claimed> {
         .flatten()
         .filter_map(|q| {
             let cfg = &q["config"];
-            let r = cfg["rewards"].get(0).or_else(|| cfg["rewards_config"]["rewards"].get(0)).cloned().unwrap_or(Value::Null);
+            let r = cfg["rewards"]
+                .get(0)
+                .or_else(|| cfg["rewards_config"]["rewards"].get(0))
+                .cloned()
+                .unwrap_or(Value::Null);
             Some(Claimed {
                 id: q["id"].as_str()?.parse().ok()?,
-                name: cfg["messages"]["quest_name"].as_str().unwrap_or_default().to_owned().into(),
+                name: cfg["messages"]["quest_name"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned()
+                    .into(),
                 art: asset(&r["asset"]).filter(|a| !a.ends_with(".mp4") && !a.ends_with(".webm")),
                 orbs: r["type"].as_u64() == Some(4),
-                logotype: asset(&cfg["assets"]["logotype_dark"]).or_else(|| asset(&cfg["assets"]["logotype"])),
+                logotype: asset(&cfg["assets"]["logotype_dark"])
+                    .or_else(|| asset(&cfg["assets"]["logotype"])),
                 claimed_at: date(&q["user_status"]["claimed_at"]),
             })
         })
@@ -248,7 +297,12 @@ impl SeenStore {
         if let Some(m) = v["seenContentIds"].as_object() {
             for (k, ids) in m {
                 let Ok(t) = k.parse::<u64>() else { continue };
-                let ids: Vec<String> = ids.as_array().into_iter().flatten().filter_map(|i| i.as_str().map(str::to_owned)).collect();
+                let ids: Vec<String> = ids
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|i| i.as_str().map(str::to_owned))
+                    .collect();
                 out.insert(t, ids);
             }
         }
@@ -256,7 +310,11 @@ impl SeenStore {
     }
 
     pub fn to_json(&self) -> Value {
-        let m: serde_json::Map<String, Value> = self.0.iter().map(|(k, v)| (k.to_string(), Value::from(v.clone()))).collect();
+        let m: serde_json::Map<String, Value> = self
+            .0
+            .iter()
+            .map(|(k, v)| (k.to_string(), Value::from(v.clone())))
+            .collect();
         serde_json::json!({ "seenContentIds": m })
     }
 
@@ -274,7 +332,9 @@ impl SeenStore {
     }
 
     pub fn keep_only(&mut self, kind: u64, id: Option<&str>) -> bool {
-        let Some(set) = self.0.get_mut(&kind) else { return false };
+        let Some(set) = self.0.get_mut(&kind) else {
+            return false;
+        };
         let before = set.len();
         set.retain(|x| Some(x.as_str()) == id);
         set.len() != before
@@ -341,9 +401,14 @@ pub fn parse_home_hero(v: &Value) -> Option<HomeHero> {
     };
     let image = asset(&e["image"]);
     let tooltip = filled(&e["tooltip_title"]) && filled(&e["tooltip_subtitle"]);
-    let has_content = !e.is_null() && (image.is_some() || gradient(&e["linear_gradient"]) || gradient(&e["radial_gradient"]) || tooltip);
+    let has_content = !e.is_null()
+        && (image.is_some()
+            || gradient(&e["linear_gradient"])
+            || gradient(&e["radial_gradient"])
+            || tooltip);
     let text = |v: &Value| v.as_str().map(|s| SharedString::from(s.to_owned()));
-    let tooltip = text(&e["tooltip_title"]).map(|t| (t, text(&e["tooltip_subtitle"]).unwrap_or_default()));
+    let tooltip =
+        text(&e["tooltip_title"]).map(|t| (t, text(&e["tooltip_subtitle"]).unwrap_or_default()));
     let sponsored = text(&content["label_title"]).map(|title| Sponsored {
         title,
         subtitle: text(&content["label_subtitle"]).unwrap_or_default(),
@@ -351,7 +416,13 @@ pub fn parse_home_hero(v: &Value) -> Option<HomeHero> {
         sponsor: asset(&content["sponsor_image"]),
         cta: text(&content["cta"]["url"]).zip(text(&content["cta"]["button_label"])),
     });
-    Some(HomeHero { id, image, has_content, tooltip, sponsored })
+    Some(HomeHero {
+        id,
+        image,
+        has_content,
+        tooltip,
+        sponsored,
+    })
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -361,16 +432,27 @@ pub struct EntryPoint {
     pub hero: Option<HomeHero>,
 }
 
-pub fn entry_point(has_quests: bool, onboarding_dismissed: bool, hero: Option<HomeHero>, seen: bool) -> EntryPoint {
+pub fn entry_point(
+    has_quests: bool,
+    onboarding_dismissed: bool,
+    hero: Option<HomeHero>,
+    seen: bool,
+) -> EntryPoint {
     let hero = hero.filter(|h| h.has_content);
     let shows_hero = hero.is_some();
-    EntryPoint { onboarding: !shows_hero && has_quests && !onboarding_dismissed, hero_badge: shows_hero && !seen, hero }
+    EntryPoint {
+        onboarding: !shows_hero && has_quests && !onboarding_dismissed,
+        hero_badge: shows_hero && !seen,
+        hero,
+    }
 }
 
 pub fn sidebar_entry(onboarding_dismissed: bool) -> EntryPoint {
     let has_quests = QUESTS.with(|q| q.borrow().as_ref().is_some_and(|l| !l.is_empty()));
     let hero = HERO.with(|h| h.borrow().clone());
-    let seen = hero.as_ref().is_some_and(|h| with_seen(|s| (s.has_seen(CREATIVE_QUEST_HOME_HERO, &h.id), false)));
+    let seen = hero
+        .as_ref()
+        .is_some_and(|h| with_seen(|s| (s.has_seen(CREATIVE_QUEST_HOME_HERO, &h.id), false)));
     entry_point(has_quests, onboarding_dismissed, hero, seen)
 }
 
@@ -405,29 +487,49 @@ fn asset(v: &Value) -> Option<SharedString> {
     if p.is_empty() || p == "PLACEHOLDER" {
         return None;
     }
-    Some(if p.starts_with("http") { p.to_owned().into() } else { format!("{CDN}{p}").into() })
+    Some(if p.starts_with("http") {
+        p.to_owned().into()
+    } else {
+        format!("{CDN}{p}").into()
+    })
 }
 
 fn date(v: &Value) -> Option<DateTime<Utc>> {
-    v.as_str().and_then(|s| DateTime::parse_from_rfc3339(s).ok()).map(|d| d.with_timezone(&Utc))
+    v.as_str()
+        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
+        .map(|d| d.with_timezone(&Utc))
 }
 
 fn task_of(tasks: &serde_json::Map<String, Value>) -> Task {
     for k in ["WATCH_VIDEO", "WATCH_VIDEO_ON_MOBILE"] {
         if let Some(t) = tasks.get(k) {
-            return Task::Video { seconds: t["target"].as_u64().unwrap_or(0) };
+            return Task::Video {
+                seconds: t["target"].as_u64().unwrap_or(0),
+            };
         }
     }
-    for k in ["PLAY_ON_DESKTOP", "PLAY_ACTIVITY", "STREAM_ON_DESKTOP", "PLAY_ON_XBOX", "PLAY_ON_PLAYSTATION"] {
+    for k in [
+        "PLAY_ON_DESKTOP",
+        "PLAY_ACTIVITY",
+        "STREAM_ON_DESKTOP",
+        "PLAY_ON_XBOX",
+        "PLAY_ON_PLAYSTATION",
+    ] {
         if let Some(t) = tasks.get(k) {
-            return Task::Play { minutes: t["target"].as_u64().unwrap_or(0) / 60 };
+            return Task::Play {
+                minutes: t["target"].as_u64().unwrap_or(0) / 60,
+            };
         }
     }
     Task::Other
 }
 
 pub fn parse(v: &Value, now: DateTime<Utc>) -> Vec<Quest> {
-    let list = v.get("quests").and_then(Value::as_array).cloned().unwrap_or_default();
+    let list = v
+        .get("quests")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let mut out = Vec::new();
     for q in &list {
         let cfg = &q["config"];
@@ -438,7 +540,10 @@ pub fn parse(v: &Value, now: DateTime<Utc>) -> Vec<Quest> {
         let msgs = &cfg["messages"];
         let reward = &cfg["rewards_config"]["rewards"][0];
         let us = &q["user_status"];
-        let tasks = cfg["task_config_v2"]["tasks"].as_object().cloned().unwrap_or_default();
+        let tasks = cfg["task_config_v2"]["tasks"]
+            .as_object()
+            .cloned()
+            .unwrap_or_default();
         let progress = tasks
             .iter()
             .filter_map(|(k, t)| {
@@ -447,34 +552,72 @@ pub fn parse(v: &Value, now: DateTime<Utc>) -> Vec<Quest> {
                 Some((value / target).clamp(0., 1.) as f32)
             })
             .fold(0f32, f32::max);
-        let features: Vec<u64> = cfg["features"].as_array().map(|a| a.iter().filter_map(Value::as_u64).collect()).unwrap_or_default();
+        let features: Vec<u64> = cfg["features"]
+            .as_array()
+            .map(|a| a.iter().filter_map(Value::as_u64).collect())
+            .unwrap_or_default();
         out.push(Quest {
-            id: q["id"].as_str().and_then(|s| s.parse().ok()).unwrap_or_default(),
-            name: msgs["quest_name"].as_str().unwrap_or_default().to_owned().into(),
-            game: msgs["game_title"].as_str().unwrap_or_default().to_owned().into(),
-            publisher: msgs["game_publisher"].as_str().unwrap_or_default().to_owned().into(),
+            id: q["id"]
+                .as_str()
+                .and_then(|s| s.parse().ok())
+                .unwrap_or_default(),
+            name: msgs["quest_name"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+                .into(),
+            game: msgs["game_title"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+                .into(),
+            publisher: msgs["game_publisher"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+                .into(),
             hero: asset(&cfg["assets"]["hero"]),
-            logotype: asset(&cfg["assets"]["logotype_dark"]).or_else(|| asset(&cfg["assets"]["logotype"])),
+            logotype: asset(&cfg["assets"]["logotype_dark"])
+                .or_else(|| asset(&cfg["assets"]["logotype"])),
             expires,
-            reward: reward["messages"]["name"].as_str().unwrap_or_default().to_owned().into(),
+            reward: reward["messages"]["name"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+                .into(),
             orbs: reward["orb_quantity"].as_u64(),
             premium_orbs: reward["premium_orb_quantity"].as_u64(),
             task: task_of(&tasks),
             app_quest: features.contains(&APP_FEATURE),
-            cta: cfg["cta_config"]["button_label"].as_str().filter(|s| !s.is_empty()).map(|s| s.to_owned().into()),
-            cta_link: cfg["cta_config"]["link"].as_str().filter(|s| !s.is_empty()).map(|s| s.to_owned().into()),
+            cta: cfg["cta_config"]["button_label"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_owned().into()),
+            cta_link: cfg["cta_config"]["link"]
+                .as_str()
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_owned().into()),
             enrolled: !us["enrolled_at"].is_null(),
             completed: !us["completed_at"].is_null(),
             claimed: !us["claimed_at"].is_null(),
             progress,
             starts: date(&cfg["starts_at"]),
             enrolled_at: date(&us["enrolled_at"]),
-            reward_types: cfg["rewards_config"]["rewards"].as_array().map(|r| r.iter().filter_map(|x| x["type"].as_u64()).collect()).unwrap_or_default(),
+            reward_types: cfg["rewards_config"]["rewards"]
+                .as_array()
+                .map(|r| r.iter().filter_map(|x| x["type"].as_u64()).collect())
+                .unwrap_or_default(),
             tasks: tasks.keys().cloned().collect(),
-            video_thumb: asset(&tasks.get("WATCH_VIDEO").map_or(Value::Null, |t| t["assets"]["video"]["thumbnail"].clone())).or_else(|| asset(&cfg["assets"]["hero"])),
-            video_portrait: tasks
-                .get("WATCH_VIDEO")
-                .is_some_and(|t| t["assets"]["video"]["height"].as_u64().unwrap_or(0) > t["assets"]["video"]["width"].as_u64().unwrap_or(u64::MAX)),
+            video_thumb: asset(
+                &tasks
+                    .get("WATCH_VIDEO")
+                    .map_or(Value::Null, |t| t["assets"]["video"]["thumbnail"].clone()),
+            )
+            .or_else(|| asset(&cfg["assets"]["hero"])),
+            video_portrait: tasks.get("WATCH_VIDEO").is_some_and(|t| {
+                t["assets"]["video"]["height"].as_u64().unwrap_or(0)
+                    > t["assets"]["video"]["width"].as_u64().unwrap_or(u64::MAX)
+            }),
             dismissed_content: us["dismissed_quest_content"].as_u64().unwrap_or(0),
             rewards_expire: date(&cfg["rewards_config"]["rewards_expire_at"]),
         });
@@ -484,7 +627,11 @@ pub fn parse(v: &Value, now: DateTime<Utc>) -> Vec<Quest> {
 }
 
 pub fn reward_amount(q: &Quest, premium: bool) -> Option<u64> {
-    if premium { q.premium_orbs.or(q.orbs) } else { q.orbs }
+    if premium {
+        q.premium_orbs.or(q.orbs)
+    } else {
+        q.orbs
+    }
 }
 
 pub fn multiplier(q: &Quest) -> Option<String> {
@@ -494,18 +641,39 @@ pub fn multiplier(q: &Quest) -> Option<String> {
     }
     let m = boosted as f64 / base as f64;
     let s = format!("{:.1}", m);
-    Some(format!("x{}", if phoenix_i18n::locale().starts_with("fr") { s.replace('.', ",") } else { s }))
+    Some(format!(
+        "x{}",
+        if phoenix_i18n::locale().starts_with("fr") {
+            s.replace('.', ",")
+        } else {
+            s
+        }
+    ))
 }
 
 pub fn duration_short(seconds: u64) -> String {
-    if seconds < 60 { phoenix_i18n::t!("quests.seconds_short", n = seconds).to_string() } else { phoenix_i18n::t!("quests.minutes_short", n = seconds.div_ceil(60)).to_string() }
+    if seconds < 60 {
+        phoenix_i18n::t!("quests.seconds_short", n = seconds).to_string()
+    } else {
+        phoenix_i18n::t!("quests.minutes_short", n = seconds.div_ceil(60)).to_string()
+    }
 }
 
 pub fn description(q: &Quest, reward: &str) -> SharedString {
     match q.task {
         Task::Video { .. } => phoenix_i18n::t!("quests.desc_video", reward = reward),
-        Task::Play { minutes } if q.app_quest => phoenix_i18n::t!("quests.desc_use", game = q.game.clone(), n = minutes, reward = reward),
-        Task::Play { minutes } => phoenix_i18n::t!("quests.desc_play", game = q.game.clone(), n = minutes, reward = reward),
+        Task::Play { minutes } if q.app_quest => phoenix_i18n::t!(
+            "quests.desc_use",
+            game = q.game.clone(),
+            n = minutes,
+            reward = reward
+        ),
+        Task::Play { minutes } => phoenix_i18n::t!(
+            "quests.desc_play",
+            game = q.game.clone(),
+            n = minutes,
+            reward = reward
+        ),
         Task::Other => SharedString::default(),
     }
 }
@@ -543,8 +711,19 @@ fn tk(i: usize) -> Hsla {
     c(tok(i))
 }
 
-fn text(size: f32, line: f32, weight: FontWeight, color: Hsla, t: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(color).child(t.into())
+fn text(
+    size: f32,
+    line: f32,
+    weight: FontWeight,
+    color: Hsla,
+    t: impl Into<SharedString>,
+) -> gpui::Div {
+    div()
+        .text_size(z(size))
+        .line_height(z(line))
+        .font_weight(weight)
+        .text_color(color)
+        .child(t.into())
 }
 
 fn date_dm(e: DateTime<Utc>) -> String {
@@ -552,21 +731,32 @@ fn date_dm(e: DateTime<Utc>) -> String {
 }
 
 fn orb_icon(size: f32) -> gpui::Svg {
-    gpui::svg().path(phoenix_theme::icons::path("orbs")).size(z(size)).flex_none().text_color(tk(idx::TEXT_STRONG))
+    gpui::svg()
+        .path(phoenix_theme::icons::path("orbs"))
+        .size(z(size))
+        .flex_none()
+        .text_color(tk(idx::TEXT_STRONG))
 }
 
 pub const QUEST_HOME_DESKTOP: u8 = 11;
 pub const PRIVACY_ARTICLE: &str = "22225542459415";
 
 pub fn privacy_url() -> String {
-    format!("https://support.discord.com/hc/{}/articles/{PRIVACY_ARTICLE}", phoenix_i18n::locale().to_lowercase())
+    format!(
+        "https://support.discord.com/hc/{}/articles/{PRIVACY_ARTICLE}",
+        phoenix_i18n::locale().to_lowercase()
+    )
 }
 
 pub fn disclosure(q: &Quest) -> SharedString {
     if matches!(q.task, Task::Video { .. }) {
         phoenix_i18n::t!("quests.disclosure_video", publisher = q.publisher.clone())
     } else {
-        phoenix_i18n::t!("quests.disclosure_game", publisher = q.publisher.clone(), game = q.game.clone())
+        phoenix_i18n::t!(
+            "quests.disclosure_game",
+            publisher = q.publisher.clone(),
+            game = q.game.clone()
+        )
     }
 }
 
@@ -582,7 +772,10 @@ pub enum Cta {
 
 pub fn primary_cta(q: &Quest, label: &SharedString) -> Cta {
     match (q.task, q.enrolled) {
-        (Task::Video { .. }, enrolled) => Cta::Video { quest: q.id, enroll: !enrolled },
+        (Task::Video { .. }, enrolled) => Cta::Video {
+            quest: q.id,
+            enroll: !enrolled,
+        },
         (_, true) => Cta::Preview(label.clone()),
         (_, false) => Cta::Enroll(q.id),
     }
@@ -598,7 +791,13 @@ pub fn premium_multiplier() -> Option<f64> {
 }
 
 pub fn first_video_quest() -> Option<Quest> {
-    QUESTS.with(|q| q.borrow().as_ref().and_then(|l| l.iter().find(|x| matches!(x.task, Task::Video { .. })).cloned()))
+    QUESTS.with(|q| {
+        q.borrow().as_ref().and_then(|l| {
+            l.iter()
+                .find(|x| matches!(x.task, Task::Video { .. }))
+                .cloned()
+        })
+    })
 }
 
 pub fn first_quest() -> Option<Quest> {
@@ -610,12 +809,19 @@ pub fn all_quests() -> Option<Vec<Quest>> {
 }
 
 pub fn quest(id: u64) -> Option<Quest> {
-    QUESTS.with(|q| q.borrow().as_ref().and_then(|l| l.iter().find(|x| x.id == id).cloned()))
+    QUESTS.with(|q| {
+        q.borrow()
+            .as_ref()
+            .and_then(|l| l.iter().find(|x| x.id == id).cloned())
+    })
 }
 
 pub fn secondary_cta(q: &Quest) -> Option<(SharedString, Cta)> {
     let label = q.cta.clone()?;
-    let cta = q.cta_link.clone().map_or_else(|| Cta::Preview(label.clone()), Cta::Open);
+    let cta = q
+        .cta_link
+        .clone()
+        .map_or_else(|| Cta::Preview(label.clone()), Cta::Open);
     Some((label, cta))
 }
 
@@ -628,9 +834,22 @@ fn open_orbs_shop<H: QuestHost>(a: &mut H, cx: &mut Context<H>) {
     a.open_shop_home(cx);
 }
 
-fn button<H: QuestHost>(id: impl Into<gpui::ElementId>, label: SharedString, primary: bool, cta: Cta, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
-    let kind = if primary { phoenix_ui_kit::controls::BtnKind::Primary } else { phoenix_ui_kit::controls::BtnKind::Secondary };
-    phoenix_ui_kit::controls::button(id, label, kind).flex_1().min_w_0().on_click(cx.listener(move |a, _, _, cx| run(a, &cta, cx)))
+fn button<H: QuestHost>(
+    id: impl Into<gpui::ElementId>,
+    label: SharedString,
+    primary: bool,
+    cta: Cta,
+    cx: &mut Context<H>,
+) -> gpui::Stateful<gpui::Div> {
+    let kind = if primary {
+        phoenix_ui_kit::controls::BtnKind::Primary
+    } else {
+        phoenix_ui_kit::controls::BtnKind::Secondary
+    };
+    phoenix_ui_kit::controls::button(id, label, kind)
+        .flex_1()
+        .min_w_0()
+        .on_click(cx.listener(move |a, _, _, cx| run(a, &cta, cx)))
 }
 
 fn util_button(icon: &'static str) -> gpui::Div {
@@ -641,18 +860,52 @@ fn util_button(icon: &'static str) -> gpui::Div {
         .flex()
         .items_center()
         .justify_center()
-        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(16.))
+                .text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)),
+        )
 }
 
 fn tile<H: QuestHost>(q: &Quest, premium: bool, cx: &mut Context<H>) -> AnyElement {
     let surface = tk(idx::BACKGROUND_SURFACE_HIGH);
     let banner_h = 95.;
-    let mut top = div().relative().w_full().h(z(146.)).flex_none().rounded_t(z(8.)).overflow_hidden().bg(surface);
+    let mut top = div()
+        .relative()
+        .w_full()
+        .h(z(146.))
+        .flex_none()
+        .rounded_t(z(8.))
+        .overflow_hidden()
+        .bg(surface);
     if let Some(h) = q.hero.clone() {
-        top = top.child(div().absolute().top_0().left_0().right_0().h(z(banner_h)).overflow_hidden().bg(tk(idx::BACKGROUND_BASE_LOW)).child(img(h).size_full().object_fit(gpui::ObjectFit::Cover)));
+        top = top.child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(z(banner_h))
+                .overflow_hidden()
+                .bg(tk(idx::BACKGROUND_BASE_LOW))
+                .child(img(h).size_full().object_fit(gpui::ObjectFit::Cover)),
+        );
     }
     top = top
-        .child(div().absolute().top_0().left_0().right_0().h(z(banner_h)).bg(gpui::linear_gradient(0., gpui::linear_color_stop(surface, 0.), gpui::linear_color_stop(surface.opacity(0.), 1.))))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .h(z(banner_h))
+                .bg(gpui::linear_gradient(
+                    0.,
+                    gpui::linear_color_stop(surface, 0.),
+                    gpui::linear_color_stop(surface.opacity(0.), 1.),
+                )),
+        )
         .child(
             div()
                 .absolute()
@@ -666,18 +919,42 @@ fn tile<H: QuestHost>(q: &Quest, premium: bool, cx: &mut Context<H>) -> AnyEleme
                         .justify_end()
                         .gap(z(16.))
                         .when(matches!(q.task, Task::Video { .. }), |d| {
-                            let cta = Cta::Video { quest: q.id, enroll: !q.enrolled };
-                            d.child(util_button("play").id(("quest-play", q.id)).cursor_pointer().on_click(cx.listener(move |a, _, _, cx| run(a, &cta, cx))))
+                            let cta = Cta::Video {
+                                quest: q.id,
+                                enroll: !q.enrolled,
+                            };
+                            d.child(
+                                util_button("play")
+                                    .id(("quest-play", q.id))
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(move |a, _, _, cx| run(a, &cta, cx))),
+                            )
                         })
                         .child({
                             let target = q.clone();
-                            util_button("more-horizontal").id(("quest-more", q.id)).cursor_pointer().on_click(move |ev, w, _| {
-                                H::open_quest_menu(target.clone(), ev.position(), w);
-                            })
+                            util_button("more-horizontal")
+                                .id(("quest-more", q.id))
+                                .cursor_pointer()
+                                .on_click(move |ev, w, _| {
+                                    H::open_quest_menu(target.clone(), ev.position(), w);
+                                })
                         }),
                 )
                 .child(div().flex_1())
-                .children(q.logotype.clone().map(|l| div().mb(z(4.)).h(z(34.)).w(z(121.)).flex().items_end().child(img(l).max_h(z(34.)).max_w(z(121.)).object_fit(gpui::ObjectFit::Contain))))
+                .children(q.logotype.clone().map(|l| {
+                    div()
+                        .mb(z(4.))
+                        .h(z(34.))
+                        .w(z(121.))
+                        .flex()
+                        .items_end()
+                        .child(
+                            img(l)
+                                .max_h(z(34.))
+                                .max_w(z(121.))
+                                .object_fit(gpui::ObjectFit::Contain),
+                        )
+                }))
                 .child(
                     div()
                         .flex()
@@ -693,11 +970,25 @@ fn tile<H: QuestHost>(q: &Quest, premium: bool, cx: &mut Context<H>) -> AnyEleme
                                 .flex()
                                 .items_center()
                                 .gap(z(3.))
-                                .child(div().text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("quests.promoted_by")))
+                                .child(
+                                    div()
+                                        .text_color(tk(idx::TEXT_MUTED))
+                                        .child(phoenix_i18n::t!("quests.promoted_by")),
+                                )
                                 .child(H::verified_check_badge())
-                                .child(div().min_w_0().text_color(gpui::white()).child(q.publisher.clone())),
+                                .child(
+                                    div()
+                                        .min_w_0()
+                                        .text_color(gpui::white())
+                                        .child(q.publisher.clone()),
+                                ),
                         )
-                        .children(q.expires.map(|e| div().flex_none().text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("quests.ends_on", date = date_dm(e))))),
+                        .children(q.expires.map(|e| {
+                            div()
+                                .flex_none()
+                                .text_color(tk(idx::TEXT_MUTED))
+                                .child(phoenix_i18n::t!("quests.ends_on", date = date_dm(e)))
+                        })),
                 ),
         );
     let amount = reward_amount(q, premium);
@@ -705,20 +996,30 @@ fn tile<H: QuestHost>(q: &Quest, premium: bool, cx: &mut Context<H>) -> AnyEleme
         Some(n) => phoenix_i18n::t!("quests.orbs", n = n),
         None => q.reward.clone(),
     };
-    let art = if amount.unwrap_or(0) >= 700 { REWARD_ART_LARGE } else { REWARD_ART_SMALL };
-    let mut header = div().flex().items_center().flex_wrap().gap(z(8.)).mb(z(2.)).child(
-        div()
-            .flex()
-            .items_center()
-            .gap(z(3.))
-            .text_size(z(16.))
-            .line_height(z(20.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(tk(idx::TEXT_STRONG))
-            .child(phoenix_i18n::t!("quests.claim"))
-            .when(amount.is_some(), |d| d.child(orb_icon(14.)))
-            .child(reward_label.clone()),
-    );
+    let art = if amount.unwrap_or(0) >= 700 {
+        REWARD_ART_LARGE
+    } else {
+        REWARD_ART_SMALL
+    };
+    let mut header = div()
+        .flex()
+        .items_center()
+        .flex_wrap()
+        .gap(z(8.))
+        .mb(z(2.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(z(3.))
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tk(idx::TEXT_STRONG))
+                .child(phoenix_i18n::t!("quests.claim"))
+                .when(amount.is_some(), |d| d.child(orb_icon(14.)))
+                .child(reward_label.clone()),
+        );
     if premium && let Some(m) = multiplier(q) {
         header = header.child(
             div()
@@ -726,11 +1027,20 @@ fn tile<H: QuestHost>(q: &Quest, premium: bool, cx: &mut Context<H>) -> AnyEleme
                 .pl(z(4.))
                 .pr(z(8.))
                 .rounded_full()
-                .bg(gpui::linear_gradient(90., gpui::linear_color_stop(rgba(0x8c138180), 0.), gpui::linear_color_stop(rgba(0x612caf80), 1.)))
+                .bg(gpui::linear_gradient(
+                    90.,
+                    gpui::linear_color_stop(rgba(0x8c138180), 0.),
+                    gpui::linear_color_stop(rgba(0x612caf80), 1.),
+                ))
                 .flex()
                 .items_center()
                 .gap(z(4.))
-                .child(gpui::svg().path(phoenix_theme::icons::path("nitro")).size(z(16.)).text_color(gpui::white()))
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("nitro"))
+                        .size(z(16.))
+                        .text_color(gpui::white()),
+                )
                 .child(text(12., 16., FontWeight::SEMIBOLD, gpui::white(), m)),
         );
     }
@@ -746,7 +1056,14 @@ fn tile<H: QuestHost>(q: &Quest, premium: bool, cx: &mut Context<H>) -> AnyEleme
                 .w_full()
                 .h(z(104.))
                 .flex()
-                .child(div().pt(z(12.)).pl(z(12.)).pb(z(12.)).child(img(art).size(z(80.)).rounded(z(9.4)).object_fit(gpui::ObjectFit::Cover)))
+                .child(
+                    div().pt(z(12.)).pl(z(12.)).pb(z(12.)).child(
+                        img(art)
+                            .size(z(80.))
+                            .rounded(z(9.4))
+                            .object_fit(gpui::ObjectFit::Cover),
+                    ),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -756,13 +1073,31 @@ fn tile<H: QuestHost>(q: &Quest, premium: bool, cx: &mut Context<H>) -> AnyEleme
                         .flex_col()
                         .justify_center()
                         .overflow_hidden()
-                        .child(text(12., 16., FontWeight::BOLD, tk(idx::TEXT_BRAND), phoenix_i18n::t!("quests.quest_name", name = q.name.clone()).to_uppercase()).mb(z(4.)))
+                        .child(
+                            text(
+                                12.,
+                                16.,
+                                FontWeight::BOLD,
+                                tk(idx::TEXT_BRAND),
+                                phoenix_i18n::t!("quests.quest_name", name = q.name.clone())
+                                    .to_uppercase(),
+                            )
+                            .mb(z(4.)),
+                        )
                         .child(header)
-                        .child(text(12., 16., FontWeight::MEDIUM, tk(idx::TEXT_MUTED), description(q, &reward_label))),
+                        .child(text(
+                            12.,
+                            16.,
+                            FontWeight::MEDIUM,
+                            tk(idx::TEXT_MUTED),
+                            description(q, &reward_label),
+                        )),
                 ),
         );
     let primary: SharedString = match q.task {
-        Task::Video { seconds } if !q.enrolled => phoenix_i18n::t!("quests.watch", d = duration_short(seconds)),
+        Task::Video { seconds } if !q.enrolled => {
+            phoenix_i18n::t!("quests.watch", d = duration_short(seconds))
+        }
         _ if !q.enrolled => phoenix_i18n::t!("quests.accept"),
         _ => phoenix_i18n::t!("quests.view"),
     };
@@ -810,7 +1145,11 @@ fn header_bar<H: QuestHost>(cx: &mut Context<H>) -> AnyElement {
         div()
             .id(id)
             .border_b_2()
-            .border_color(if on { tk(idx::ICON_STRONG) } else { gpui::transparent_black() })
+            .border_color(if on {
+                tk(idx::ICON_STRONG)
+            } else {
+                gpui::transparent_black()
+            })
             .when(!on, |d| d.hover(|s| s.border_color(tk(idx::BRAND_500))))
             .on_click(move |_, w, _| {
                 CLAIMED_TAB.with(|c| c.set(claimed));
@@ -822,7 +1161,13 @@ fn header_bar<H: QuestHost>(cx: &mut Context<H>) -> AnyElement {
             .items_center()
             .cursor_pointer()
             .mr(z(8.))
-            .child(text(16., 20., FontWeight::MEDIUM, tk(idx::TEXT_DEFAULT), label))
+            .child(text(
+                16.,
+                20.,
+                FontWeight::MEDIUM,
+                tk(idx::TEXT_DEFAULT),
+                label,
+            ))
             .node("tab", move || id.into())
     };
     div()
@@ -835,8 +1180,33 @@ fn header_bar<H: QuestHost>(cx: &mut Context<H>) -> AnyElement {
         .bg(tk(idx::BACKGROUND_BASE_LOWER))
         .flex()
         .items_center()
-        .child(gpui::svg().path(phoenix_theme::icons::path("quests")).size(z(24.)).flex_none().text_color(tk(idx::ICON_STRONG)))
-        .child(div().ml(z(44.)).flex_1().h_full().flex().gap(z(24.)).child(tab("quests-tab-all", phoenix_i18n::t!("quests.all"), !claimed_tab, false)).child(tab("quests-tab-claimed", phoenix_i18n::t!("quests.claimed_tab"), claimed_tab, true)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("quests"))
+                .size(z(24.))
+                .flex_none()
+                .text_color(tk(idx::ICON_STRONG)),
+        )
+        .child(
+            div()
+                .ml(z(44.))
+                .flex_1()
+                .h_full()
+                .flex()
+                .gap(z(24.))
+                .child(tab(
+                    "quests-tab-all",
+                    phoenix_i18n::t!("quests.all"),
+                    !claimed_tab,
+                    false,
+                ))
+                .child(tab(
+                    "quests-tab-claimed",
+                    phoenix_i18n::t!("quests.claimed_tab"),
+                    claimed_tab,
+                    true,
+                )),
+        )
         .child(
             div()
                 .id("quests-balance")
@@ -853,7 +1223,13 @@ fn header_bar<H: QuestHost>(cx: &mut Context<H>) -> AnyElement {
                         .items_center()
                         .gap(z(2.))
                         .child(orb_icon(20.))
-                        .child(text(16., 20., FontWeight::SEMIBOLD, tk(idx::TEXT_STRONG), balance.map(|b| b.to_string()).unwrap_or_default()))
+                        .child(text(
+                            16.,
+                            20.,
+                            FontWeight::SEMIBOLD,
+                            tk(idx::TEXT_STRONG),
+                            balance.map(|b| b.to_string()).unwrap_or_default(),
+                        ))
                         .node("button", || "quests-balance".into()),
                 ),
         )
@@ -879,16 +1255,27 @@ fn sponsored_hero<H: QuestHost>(h: Sponsored, blurred: bool, cx: &mut Context<H>
                     .text_color(tk(idx::CONTROL_OVERLAY_PRIMARY_TEXT_DEFAULT))
                     .hover(|s| s.bg(tk(idx::CONTROL_OVERLAY_PRIMARY_BACKGROUND_HOVER)))
             })
-            .when(!light, |d| d.text_color(tk(idx::TEXT_STRONG)).hover(|s| s.underline()))
+            .when(!light, |d| {
+                d.text_color(tk(idx::TEXT_STRONG)).hover(|s| s.underline())
+            })
     };
     let mut row = div().flex().items_center().gap(z(8.));
     if let Some((url, label)) = h.cta.clone() {
-        row = row.child(btn("quests-hero-cta", true).child(label).on_click(move |_, _, cx| cx.open_url(&url)));
+        row = row.child(
+            btn("quests-hero-cta", true)
+                .child(label)
+                .on_click(move |_, _, cx| cx.open_url(&url)),
+        );
     }
-    row = row.child(btn("quests-hero-list", false).child(phoenix_i18n::t!("quests.see_quests")).on_click(cx.listener(|_, _, _, cx| {
-        phoenix_ui_kit::scrollbar::handle("quests-scroll").set_offset(gpui::point(gpui::px(0.), -z(HERO_H + 64.)));
-        cx.notify();
-    })));
+    row = row.child(
+        btn("quests-hero-list", false)
+            .child(phoenix_i18n::t!("quests.see_quests"))
+            .on_click(cx.listener(|_, _, _, cx| {
+                phoenix_ui_kit::scrollbar::handle("quests-scroll")
+                    .set_offset(gpui::point(gpui::px(0.), -z(HERO_H + 64.)));
+                cx.notify();
+            })),
+    );
     div()
         .relative()
         .w_full()
@@ -900,20 +1287,60 @@ fn sponsored_hero<H: QuestHost>(h: Sponsored, blurred: bool, cx: &mut Context<H>
         .bg(gpui::black())
         .children(h.image.clone().map(hero_asset))
         .when(blurred, |d| {
-            d.children(h.image.clone().map(|u| hero_asset(u).css_filter(f32::from(z(HERO_BLUR_B)), HERO_BLUR_BRIGHTNESS, HERO_BLUR_SATURATE).mask_x([(0.3, 1.), (0.7, 0.)])))
-                .children(h.image.clone().map(|u| hero_asset(u).css_filter(f32::from(z(HERO_BLUR_A)), HERO_BLUR_BRIGHTNESS, HERO_BLUR_SATURATE).mask_x([(0., 1.), (0.3, 0.)])))
+            d.children(h.image.clone().map(|u| {
+                hero_asset(u)
+                    .css_filter(
+                        f32::from(z(HERO_BLUR_B)),
+                        HERO_BLUR_BRIGHTNESS,
+                        HERO_BLUR_SATURATE,
+                    )
+                    .mask_x([(0.3, 1.), (0.7, 0.)])
+            }))
+            .children(h.image.clone().map(|u| {
+                hero_asset(u)
+                    .css_filter(
+                        f32::from(z(HERO_BLUR_A)),
+                        HERO_BLUR_BRIGHTNESS,
+                        HERO_BLUR_SATURATE,
+                    )
+                    .mask_x([(0., 1.), (0.3, 0.)])
+            }))
         })
-        .child(div().absolute().top_0().bottom_0().left_0().w(z(192.)).bg(gpui::linear_gradient(
-            90.,
-            gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER), 0.),
-            gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER).opacity(0.83), 1.),
-        )))
-        .child(div().absolute().top_0().bottom_0().left(z(192.)).w(z(408.)).bg(gpui::linear_gradient(
-            90.,
-            gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER).opacity(0.83), 0.),
-            gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER).opacity(0.), 1.),
-        )))
-        .children(h.sponsor.clone().map(|u| img(u).absolute().top(z(32.)).left(z(32.)).h(z(56.)).max_w(z(132.)).object_fit(gpui::ObjectFit::Contain)))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left_0()
+                .w(z(192.))
+                .bg(gpui::linear_gradient(
+                    90.,
+                    gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER), 0.),
+                    gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER).opacity(0.83), 1.),
+                )),
+        )
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left(z(192.))
+                .w(z(408.))
+                .bg(gpui::linear_gradient(
+                    90.,
+                    gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER).opacity(0.83), 0.),
+                    gpui::linear_color_stop(tk(idx::BACKGROUND_BASE_LOWER).opacity(0.), 1.),
+                )),
+        )
+        .children(h.sponsor.clone().map(|u| {
+            img(u)
+                .absolute()
+                .top(z(32.))
+                .left(z(32.))
+                .h(z(56.))
+                .max_w(z(132.))
+                .object_fit(gpui::ObjectFit::Contain)
+        }))
         .child(
             div()
                 .absolute()
@@ -943,8 +1370,30 @@ fn sponsored_hero<H: QuestHost>(h: Sponsored, blurred: bool, cx: &mut Context<H>
                         .flex()
                         .flex_col()
                         .gap(z(8.))
-                        .child(text(44., 44., FontWeight::BOLD, tk(idx::TEXT_STRONG), h.title.to_uppercase()).font_family(phoenix_text::fonts::display_family(phoenix_text::fonts::NITRO)))
-                        .when(!h.subtitle.is_empty(), |d| d.child(text(16., 20., FontWeight::NORMAL, tk(idx::TEXT_STRONG), h.subtitle.clone()).opacity(0.8))),
+                        .child(
+                            text(
+                                44.,
+                                44.,
+                                FontWeight::BOLD,
+                                tk(idx::TEXT_STRONG),
+                                h.title.to_uppercase(),
+                            )
+                            .font_family(
+                                phoenix_text::fonts::display_family(phoenix_text::fonts::NITRO),
+                            ),
+                        )
+                        .when(!h.subtitle.is_empty(), |d| {
+                            d.child(
+                                text(
+                                    16.,
+                                    20.,
+                                    FontWeight::NORMAL,
+                                    tk(idx::TEXT_STRONG),
+                                    h.subtitle.clone(),
+                                )
+                                .opacity(0.8),
+                            )
+                        }),
                 )
                 .child(row),
         )
@@ -959,7 +1408,14 @@ const HERO_BLUR_BRIGHTNESS: f32 = 0.5;
 const HERO_BLUR_SATURATE: f32 = 1.2;
 
 fn hero_asset(url: SharedString) -> gpui::Img {
-    img(url).absolute().top_0().bottom_0().right_0().w_full().min_w(z(HERO_ASSET_MIN_W)).object_fit(gpui::ObjectFit::Cover)
+    img(url)
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .right_0()
+        .w_full()
+        .min_w(z(HERO_ASSET_MIN_W))
+        .object_fit(gpui::ObjectFit::Cover)
 }
 const HERO_ASSET_MIN_W: f32 = 1234.;
 
@@ -1015,7 +1471,13 @@ fn hero<H: QuestHost>(width: f32, cx: &mut Context<H>) -> AnyElement {
             .line_height(z(20.))
             .font_weight(FontWeight::MEDIUM)
             .child(label)
-            .on_click(cx.listener(move |a, _, _, cx| if light { open_orbs_shop(a, cx) } else { cx.open_url(PAID_TERMS_ORBS) }))
+            .on_click(cx.listener(move |a, _, _, cx| {
+                if light {
+                    open_orbs_shop(a, cx)
+                } else {
+                    cx.open_url(PAID_TERMS_ORBS)
+                }
+            }))
     };
     div()
         .relative()
@@ -1026,8 +1488,24 @@ fn hero<H: QuestHost>(width: f32, cx: &mut Context<H>) -> AnyElement {
         .border_1()
         .border_color(tk(idx::BORDER_SUBTLE))
         .bg(gpui::black())
-        .child(img(HERO_ART).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover))
-        .child(div().absolute().inset_0().opacity(0.25).bg(gpui::linear_gradient(0., gpui::linear_color_stop(tk(idx::BRAND_500), 0.), gpui::linear_color_stop(tk(idx::BRAND_500).opacity(0.), 0.33))))
+        .child(
+            img(HERO_ART)
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(gpui::ObjectFit::Cover),
+        )
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .opacity(0.25)
+                .bg(gpui::linear_gradient(
+                    0.,
+                    gpui::linear_color_stop(tk(idx::BRAND_500), 0.),
+                    gpui::linear_color_stop(tk(idx::BRAND_500).opacity(0.), 0.33),
+                )),
+        )
         .child(
             div()
                 .absolute()
@@ -1042,9 +1520,32 @@ fn hero<H: QuestHost>(width: f32, cx: &mut Context<H>) -> AnyElement {
                         .flex()
                         .flex_col()
                         .gap(z(16.))
-                        .child(text(44., 44., FontWeight::BOLD, tk(idx::TEXT_STRONG), phoenix_i18n::t!("quests.hero_title").to_uppercase()))
-                        .child(text(16., 20., FontWeight::NORMAL, tk(idx::TEXT_STRONG), phoenix_i18n::t!("quests.hero_subtitle")).opacity(0.8))
-                        .child(div().flex().flex_col().items_start().gap(z(7.)).child(overlay_btn("quests-hero-shop", shop, true)).child(overlay_btn("quests-hero-terms", terms, false))),
+                        .child(text(
+                            44.,
+                            44.,
+                            FontWeight::BOLD,
+                            tk(idx::TEXT_STRONG),
+                            phoenix_i18n::t!("quests.hero_title").to_uppercase(),
+                        ))
+                        .child(
+                            text(
+                                16.,
+                                20.,
+                                FontWeight::NORMAL,
+                                tk(idx::TEXT_STRONG),
+                                phoenix_i18n::t!("quests.hero_subtitle"),
+                            )
+                            .opacity(0.8),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .items_start()
+                                .gap(z(7.))
+                                .child(overlay_btn("quests-hero-shop", shop, true))
+                                .child(overlay_btn("quests-hero-terms", terms, false)),
+                        ),
                 ),
         )
         .into_any_element()
@@ -1055,16 +1556,32 @@ pub fn render<H: QuestHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
     ensure_hero(app, cx);
     let quests = QUESTS.with(|q| q.borrow().clone());
     let premium = app.backend().has_premium();
-    let page_w = f32::from(window.viewport_size().width) / phoenix_theme::zoom() - H::sidebar_width() - 72.;
+    let page_w =
+        f32::from(window.viewport_size().width) / phoenix_theme::zoom() - H::sidebar_width() - 72.;
     let inner = page_w.min(1350.) - 40. - 8.;
     let cols = columns(inner);
     if CLAIMED_TAB.with(|c| c.get()) {
         ensure_claimed(app, cx);
         let list = CLAIMED.with(|c| c.borrow().clone());
         let cols = claimed_columns(page_w.min(1350.) - 40. - 8.);
-        let mut content = div().w_full().max_w(z(1350.)).mx_auto().px(z(20.)).py(z(24.)).flex().flex_col();
+        let mut content = div()
+            .w_full()
+            .max_w(z(1350.))
+            .mx_auto()
+            .px(z(20.))
+            .py(z(24.))
+            .flex()
+            .flex_col();
         match list {
-            None => content = content.child(text(16., 20., FontWeight::MEDIUM, tk(idx::TEXT_MUTED), phoenix_i18n::t!("common.loading"))),
+            None => {
+                content = content.child(text(
+                    16.,
+                    20.,
+                    FontWeight::MEDIUM,
+                    tk(idx::TEXT_MUTED),
+                    phoenix_i18n::t!("common.loading"),
+                ))
+            }
             Some(list) => {
                 let mut grid = div().grid().grid_cols(cols as u16).gap(z(CLAIMED_GAP));
                 for q in &list {
@@ -1079,64 +1596,150 @@ pub fn render<H: QuestHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
             .flex_col()
             .bg(tk(idx::BACKGROUND_BASE_LOWER))
             .child(header_bar(cx))
-            .child(div().id("quests-claimed-scroll").flex_1().min_h_0().overflow_y_scroll().pr(z(8.)).child(content))
+            .child(
+                div()
+                    .id("quests-claimed-scroll")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .pr(z(8.))
+                    .child(content),
+            )
             .into_any_element();
     }
     let sort = SORT.with(|s| s.get());
     let filters = FILTERS.with(|f| f.borrow().clone());
-    let small_btn = |id: &'static str, label: SharedString, icon: &'static str, which: Popout, active: bool| {
-        div()
-            .id(id)
-            .h(z(32.))
-            .px(z(12.))
-            .rounded(z(8.))
-            .bg(rgba(0x97979f1f))
-            .border_1()
-            .border_color(if active { tk(idx::BORDER_STRONG) } else { tk(idx::CONTROL_SECONDARY_BORDER_DEFAULT) })
-            .hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-            .flex()
-            .items_center()
-            .gap(z(4.))
-            .cursor_pointer()
-            .text_size(z(14.))
-            .line_height(z(18.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT))
-            .on_mouse_down(gpui::MouseButton::Left, move |e: &gpui::MouseDownEvent, w, _| {
-                let open = POPOUT.with(|p| p.get()).is_some_and(|(k, _)| k == which);
-                POPOUT.with(|p| p.set(if open { None } else { Some((which, e.position)) }));
-                w.refresh();
-            })
-            .relative()
-            .child(gpui::canvas(move |b, _, _| BUTTONS.with(|c| {
-                let mut v = c.get();
-                v[which as usize] = Some(b);
-                c.set(v);
-            }), |_, _, _, _| {}).absolute().inset_0())
-            .child(label)
-            .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).text_color(tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-    };
+    let small_btn =
+        |id: &'static str, label: SharedString, icon: &'static str, which: Popout, active: bool| {
+            div()
+                .id(id)
+                .h(z(32.))
+                .px(z(12.))
+                .rounded(z(8.))
+                .bg(rgba(0x97979f1f))
+                .border_1()
+                .border_color(if active {
+                    tk(idx::BORDER_STRONG)
+                } else {
+                    tk(idx::CONTROL_SECONDARY_BORDER_DEFAULT)
+                })
+                .hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
+                .flex()
+                .items_center()
+                .gap(z(4.))
+                .cursor_pointer()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT))
+                .on_mouse_down(
+                    gpui::MouseButton::Left,
+                    move |e: &gpui::MouseDownEvent, w, _| {
+                        let open = POPOUT.with(|p| p.get()).is_some_and(|(k, _)| k == which);
+                        POPOUT.with(|p| {
+                            p.set(if open {
+                                None
+                            } else {
+                                Some((which, e.position))
+                            })
+                        });
+                        w.refresh();
+                    },
+                )
+                .relative()
+                .child(
+                    gpui::canvas(
+                        move |b, _, _| {
+                            BUTTONS.with(|c| {
+                                let mut v = c.get();
+                                v[which as usize] = Some(b);
+                                c.set(v);
+                            })
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .inset_0(),
+                )
+                .child(label)
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path(icon))
+                        .size(z(16.))
+                        .text_color(tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT)),
+                )
+        };
     let heading = div()
         .h(z(32.))
         .flex()
         .items_center()
         .justify_between()
         .gap(z(16.))
-        .child(text(20., 24., FontWeight::MEDIUM, tk(idx::TEXT_STRONG), phoenix_i18n::t!("quests.available_title")))
+        .child(text(
+            20.,
+            24.,
+            FontWeight::MEDIUM,
+            tk(idx::TEXT_STRONG),
+            phoenix_i18n::t!("quests.available_title"),
+        ))
         .child(
             div()
                 .flex()
                 .gap(z(8.))
-                .child(small_btn("quests-sort", sort_label(sort), "chevron", Popout::Sort, false))
-                .child(small_btn("quests-filter", phoenix_i18n::t!("quests.filter"), "inbox/filter", Popout::Filter, false)),
+                .child(small_btn(
+                    "quests-sort",
+                    sort_label(sort),
+                    "chevron",
+                    Popout::Sort,
+                    false,
+                ))
+                .child(small_btn(
+                    "quests-filter",
+                    phoenix_i18n::t!("quests.filter"),
+                    "inbox/filter",
+                    Popout::Filter,
+                    false,
+                )),
         );
-    let mut content = div().w_full().max_w(z(1350.)).mx_auto().px(z(20.)).py(z(24.)).flex().flex_col().child(div().w_full().child(hero(inner, cx)).node("region", || "quests-hero".into())).child(div().h(z(64.))).child(heading);
+    let mut content = div()
+        .w_full()
+        .max_w(z(1350.))
+        .mx_auto()
+        .px(z(20.))
+        .py(z(24.))
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .w_full()
+                .child(hero(inner, cx))
+                .node("region", || "quests-hero".into()),
+        )
+        .child(div().h(z(64.)))
+        .child(heading);
     match quests {
-        None => content = content.child(text(16., 20., FontWeight::MEDIUM, tk(idx::TEXT_MUTED), phoenix_i18n::t!("common.loading")).mt(z(24.))),
+        None => {
+            content = content.child(
+                text(
+                    16.,
+                    20.,
+                    FontWeight::MEDIUM,
+                    tk(idx::TEXT_MUTED),
+                    phoenix_i18n::t!("common.loading"),
+                )
+                .mt(z(24.)),
+            )
+        }
         Some(list) => {
             let list = sort_quests(apply_filters(list, &filters), sort, Utc::now());
             if list.is_empty() {
-                content = content.child(div().py(z(80.)).flex().justify_center().child(text(24., 32., FontWeight::SEMIBOLD, tk(idx::TEXT_STRONG), phoenix_i18n::t!("quests.none_title"))));
+                content = content.child(div().py(z(80.)).flex().justify_center().child(text(
+                    24.,
+                    32.,
+                    FontWeight::SEMIBOLD,
+                    tk(idx::TEXT_STRONG),
+                    phoenix_i18n::t!("quests.none_title"),
+                )));
             } else {
                 let mut grid = div().mt(z(GAP)).grid().grid_cols(cols as u16).gap(z(GAP));
                 for q in &list {
@@ -1152,7 +1755,16 @@ pub fn render<H: QuestHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .flex_col()
         .bg(tk(idx::BACKGROUND_BASE_LOWER))
         .child(header_bar(cx))
-        .child(div().id("quests-scroll").flex_1().min_h_0().overflow_y_scroll().track_scroll(&phoenix_ui_kit::scrollbar::handle("quests-scroll")).pr(z(8.)).child(content))
+        .child(
+            div()
+                .id("quests-scroll")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .track_scroll(&phoenix_ui_kit::scrollbar::handle("quests-scroll"))
+                .pr(z(8.))
+                .child(content),
+        )
         .children(popout(sort, &filters))
         .into_any_element()
 }
@@ -1190,7 +1802,10 @@ fn ensure_claimed<H: QuestHost>(app: &H, cx: &mut Context<H>) {
 }
 
 fn claimed_tile(q: &Claimed) -> AnyElement {
-    let art = q.art.clone().or_else(|| q.orbs.then(|| SharedString::from(REWARD_ART_SMALL)));
+    let art = q
+        .art
+        .clone()
+        .or_else(|| q.orbs.then(|| SharedString::from(REWARD_ART_SMALL)));
     div()
         .id(("quest-claimed", q.id))
         .relative()
@@ -1198,8 +1813,18 @@ fn claimed_tile(q: &Claimed) -> AnyElement {
         .aspect_ratio(1.)
         .rounded(z(16.))
         .overflow_hidden()
-        .bg(gpui::linear_gradient(0., gpui::linear_color_stop(gpui::rgb(0x15193c), 0.), gpui::linear_color_stop(gpui::black(), 0.33)))
-        .children(art.map(|a| img(a).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover)))
+        .bg(gpui::linear_gradient(
+            0.,
+            gpui::linear_color_stop(gpui::rgb(0x15193c), 0.),
+            gpui::linear_color_stop(gpui::black(), 0.33),
+        ))
+        .children(art.map(|a| {
+            img(a)
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(gpui::ObjectFit::Cover)
+        }))
         .child(
             div()
                 .absolute()
@@ -1207,15 +1832,34 @@ fn claimed_tile(q: &Claimed) -> AnyElement {
                 .right_0()
                 .bottom_0()
                 .h_1_2()
-                .bg(gpui::linear_gradient(0., gpui::linear_color_stop(gpui::rgb(0x242429), 0.), gpui::linear_color_stop(gpui::Hsla::from(gpui::rgb(0x242429)).opacity(0.), 1.))),
+                .bg(gpui::linear_gradient(
+                    0.,
+                    gpui::linear_color_stop(gpui::rgb(0x242429), 0.),
+                    gpui::linear_color_stop(gpui::Hsla::from(gpui::rgb(0x242429)).opacity(0.), 1.),
+                )),
         )
-        .children(q.logotype.clone().map(|l| div().absolute().left_0().right_0().bottom(z(20.)).flex().justify_center().child(img(l).w(z(140.)).max_h(z(36.)).object_fit(gpui::ObjectFit::Contain))))
+        .children(q.logotype.clone().map(|l| {
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom(z(20.))
+                .flex()
+                .justify_center()
+                .child(
+                    img(l)
+                        .w(z(140.))
+                        .max_h(z(36.))
+                        .object_fit(gpui::ObjectFit::Contain),
+                )
+        }))
         .into_any_element()
 }
 
 fn popout(sort: Sort, filters: &[Filter]) -> Option<AnyElement> {
     let (which, pos) = POPOUT.with(|p| p.get())?;
-    let heading = |t: SharedString| text(14., 18., FontWeight::SEMIBOLD, tk(idx::TEXT_SUBTLE), t).mb(z(16.));
+    let heading =
+        |t: SharedString| text(14., 18., FontWeight::SEMIBOLD, tk(idx::TEXT_SUBTLE), t).mb(z(16.));
     let mut card = div()
         .id("quests-popout")
         .occlude()
@@ -1236,47 +1880,100 @@ fn popout(sort: Sort, filters: &[Filter]) -> Option<AnyElement> {
         Popout::Sort => {
             let mut group = div().flex().flex_col().gap(z(16.)).py(z(8.));
             for (n, s) in SORTS.iter().copied().enumerate() {
-                group = group.child(phoenix_ui_kit::controls::radio_option(("quests-sort-opt", n), sort_label(s), s == sort).on_click(move |_, w, _| {
-                    SORT.with(|c| c.set(s));
-                    POPOUT.with(|p| p.set(None));
-                    w.refresh();
-                }));
+                group = group.child(
+                    phoenix_ui_kit::controls::radio_option(
+                        ("quests-sort-opt", n),
+                        sort_label(s),
+                        s == sort,
+                    )
+                    .on_click(move |_, w, _| {
+                        SORT.with(|c| c.set(s));
+                        POPOUT.with(|p| p.set(None));
+                        w.refresh();
+                    }),
+                );
             }
-            card = card.child(heading(phoenix_i18n::t!("quests.sort_by"))).child(group);
+            card = card
+                .child(heading(phoenix_i18n::t!("quests.sort_by")))
+                .child(group);
         }
         Popout::Filter => {
             let section = |title: SharedString, list: &[Filter], base: usize| {
                 let mut g = div().flex().flex_col().gap(z(16.)).py(z(8.));
                 for (n, f) in list.iter().copied().enumerate() {
                     let on = filters.contains(&f);
-                    g = g.child(phoenix_ui_kit::controls::checkbox_option(("quests-filter-opt", base + n), filter_label(f), on).on_click(move |_, w, _| {
-                        FILTERS.with(|c| {
-                            let mut c = c.borrow_mut();
-                            if let Some(i) = c.iter().position(|x| *x == f) {
-                                c.remove(i);
-                            } else {
-                                c.push(f);
-                            }
-                        });
-                        w.refresh();
-                    }));
+                    g = g.child(
+                        phoenix_ui_kit::controls::checkbox_option(
+                            ("quests-filter-opt", base + n),
+                            filter_label(f),
+                            on,
+                        )
+                        .on_click(move |_, w, _| {
+                            FILTERS.with(|c| {
+                                let mut c = c.borrow_mut();
+                                if let Some(i) = c.iter().position(|x| *x == f) {
+                                    c.remove(i);
+                                } else {
+                                    c.push(f);
+                                }
+                            });
+                            w.refresh();
+                        }),
+                    );
                 }
                 div().flex().flex_col().child(heading(title)).child(g)
             };
-            let divider = || div().mx(z(-8.)).my(z(8.)).h(z(1.)).bg(tk(idx::BORDER_SUBTLE));
+            let divider = || {
+                div()
+                    .mx(z(-8.))
+                    .my(z(8.))
+                    .h(z(1.))
+                    .bg(tk(idx::BORDER_SUBTLE))
+            };
             card = card
-                .child(section(phoenix_i18n::t!("quests.filter_reward"), &REWARD_FILTERS, 0))
+                .child(section(
+                    phoenix_i18n::t!("quests.filter_reward"),
+                    &REWARD_FILTERS,
+                    0,
+                ))
                 .child(divider())
-                .child(section(phoenix_i18n::t!("quests.filter_type"), &TASK_FILTERS, 10))
+                .child(section(
+                    phoenix_i18n::t!("quests.filter_type"),
+                    &TASK_FILTERS,
+                    10,
+                ))
                 .child(divider())
-                .child(phoenix_ui_kit::controls::button("quests-filter-clear", phoenix_i18n::t!("quests.filter_clear"), phoenix_ui_kit::controls::BtnKind::Secondary).mx(z(-8.)).h(z(32.)).on_click(|_, w, _| {
-                    FILTERS.with(|c| c.borrow_mut().clear());
-                    w.refresh();
-                }));
+                .child(
+                    phoenix_ui_kit::controls::button(
+                        "quests-filter-clear",
+                        phoenix_i18n::t!("quests.filter_clear"),
+                        phoenix_ui_kit::controls::BtnKind::Secondary,
+                    )
+                    .mx(z(-8.))
+                    .h(z(32.))
+                    .on_click(|_, w, _| {
+                        FILTERS.with(|c| c.borrow_mut().clear());
+                        w.refresh();
+                    }),
+                );
         }
     }
-    let at = BUTTONS.with(|c| c.get()[which as usize]).map_or(gpui::point(pos.x, pos.y - z(16.)), |b| gpui::point(b.right(), b.top() - z(8.)));
-    Some(phoenix_media::lru::deferred(gpui::anchored().position(at).anchor(gpui::Anchor::BottomRight).snap_to_window_with_margin(z(8.)).child(card)).with_priority(20).into_any_element())
+    let at = BUTTONS
+        .with(|c| c.get()[which as usize])
+        .map_or(gpui::point(pos.x, pos.y - z(16.)), |b| {
+            gpui::point(b.right(), b.top() - z(8.))
+        });
+    Some(
+        phoenix_media::lru::deferred(
+            gpui::anchored()
+                .position(at)
+                .anchor(gpui::Anchor::BottomRight)
+                .snap_to_window_with_margin(z(8.))
+                .child(card),
+        )
+        .with_priority(20)
+        .into_any_element(),
+    )
 }
 
 #[cfg(test)]
@@ -1315,17 +2012,38 @@ mod tests {
     fn parses_quests_like_the_client_tiles() {
         let q = parse(&sample(), Utc::now());
         assert_eq!(q.iter().map(|x| x.id).collect::<Vec<_>>(), [2, 3]);
-        assert_eq!(q[0].hero.as_deref(), Some("https://cdn.discordapp.com/quests/2/h.jpg"));
-        assert_eq!(q[0].logotype.as_deref(), Some("https://cdn.discordapp.com/quests/2/l.png"));
+        assert_eq!(
+            q[0].hero.as_deref(),
+            Some("https://cdn.discordapp.com/quests/2/h.jpg")
+        );
+        assert_eq!(
+            q[0].logotype.as_deref(),
+            Some("https://cdn.discordapp.com/quests/2/l.png")
+        );
         assert_eq!((q[0].orbs, q[0].premium_orbs), (Some(700), Some(840)));
         assert_eq!(q[0].task, Task::Play { minutes: 15 });
         assert!(q[0].app_quest && q[0].enrolled && !q[0].completed);
         assert_eq!(q[0].cta.as_deref(), Some("Télécharger"));
         assert_eq!(q[0].cta_link.as_deref(), Some("https://example.com/get"));
-        assert_eq!(secondary_cta(&q[0]), Some(("Télécharger".into(), Cta::Open("https://example.com/get".into()))));
+        assert_eq!(
+            secondary_cta(&q[0]),
+            Some((
+                "Télécharger".into(),
+                Cta::Open("https://example.com/get".into())
+            ))
+        );
         assert_eq!(primary_cta(&q[0], &"x".into()), Cta::Preview("x".into()));
-        assert_eq!(primary_cta(&q[1], &"x".into()), Cta::Video { quest: 3, enroll: true });
-        assert_eq!(q[1].video_thumb.as_deref(), Some("https://cdn.discordapp.com/quests/3/t.jpg"));
+        assert_eq!(
+            primary_cta(&q[1], &"x".into()),
+            Cta::Video {
+                quest: 3,
+                enroll: true
+            }
+        );
+        assert_eq!(
+            q[1].video_thumb.as_deref(),
+            Some("https://cdn.discordapp.com/quests/3/t.jpg")
+        );
         assert!(q[1].video_portrait);
         assert!(disclosure(&q[1]).len() > 10);
         assert!(secondary_cta(&q[1]).is_none());
@@ -1392,9 +2110,18 @@ mod tests {
             q(PINNED_QUEST, |x| x.expires = d(99)),
         ];
         let ids = |l: Vec<Quest>| l.iter().map(|x| x.id).collect::<Vec<_>>();
-        assert_eq!(ids(sort_quests(list.clone(), Sort::Suggested, now)), [PINNED_QUEST, 3, 2, 1, 4]);
-        assert_eq!(ids(sort_quests(list.clone(), Sort::ExpiringSoon, now)), [4, 2, 1, 3, PINNED_QUEST]);
-        assert_eq!(ids(sort_quests(list, Sort::RecentlyEnrolled, now))[..2], [3, 4]);
+        assert_eq!(
+            ids(sort_quests(list.clone(), Sort::Suggested, now)),
+            [PINNED_QUEST, 3, 2, 1, 4]
+        );
+        assert_eq!(
+            ids(sort_quests(list.clone(), Sort::ExpiringSoon, now)),
+            [4, 2, 1, 3, PINNED_QUEST]
+        );
+        assert_eq!(
+            ids(sort_quests(list, Sort::RecentlyEnrolled, now))[..2],
+            [3, 4]
+        );
     }
 
     #[test]
@@ -1414,9 +2141,18 @@ mod tests {
             }),
         ];
         let ids = |l: Vec<Quest>| l.iter().map(|x| x.id).collect::<Vec<_>>();
-        assert_eq!(ids(apply_filters(list.clone(), &[Filter::Orbs, Filter::InGame])), [1, 3]);
+        assert_eq!(
+            ids(apply_filters(list.clone(), &[Filter::Orbs, Filter::InGame])),
+            [1, 3]
+        );
         assert_eq!(ids(apply_filters(list.clone(), &[Filter::Play])), [2, 3]);
-        assert_eq!(ids(apply_filters(list.clone(), &[Filter::Collectible, Filter::Video])), Vec::<u64>::new());
+        assert_eq!(
+            ids(apply_filters(
+                list.clone(),
+                &[Filter::Collectible, Filter::Video]
+            )),
+            Vec::<u64>::new()
+        );
         assert_eq!(ids(apply_filters(list, &[])), [1, 2, 3]);
     }
 
@@ -1429,8 +2165,14 @@ mod tests {
         let c = parse_claimed(&v);
         assert_eq!(c.iter().map(|x| x.id).collect::<Vec<_>>(), [2, 1]);
         assert!(c[1].orbs && c[1].art.is_none());
-        assert_eq!(c[1].logotype.as_deref(), Some("https://cdn.discordapp.com/quests/1/l.png"));
-        assert_eq!(c[0].art.as_deref(), Some("https://cdn.discordapp.com/quests/2/a.png"));
+        assert_eq!(
+            c[1].logotype.as_deref(),
+            Some("https://cdn.discordapp.com/quests/1/l.png")
+        );
+        assert_eq!(
+            c[0].art.as_deref(),
+            Some("https://cdn.discordapp.com/quests/2/a.png")
+        );
         assert_eq!(claimed_columns(1071.), 4);
     }
 
@@ -1438,24 +2180,51 @@ mod tests {
     fn home_hero_entrypoint_follows_the_client() {
         let v = serde_json::json!({"decisions": [{"creative": {"creative_type": 2, "creative_content": {"id": "77", "quest_home_entrypoint": {"image": "quests/h/e.png"}}}}]});
         let h = parse_home_hero(&v).unwrap();
-        assert_eq!(h, HomeHero { id: "77".into(), image: Some("https://cdn.discordapp.com/quests/h/e.png".into()), has_content: true, tooltip: None, sponsored: None });
+        assert_eq!(
+            h,
+            HomeHero {
+                id: "77".into(),
+                image: Some("https://cdn.discordapp.com/quests/h/e.png".into()),
+                has_content: true,
+                tooltip: None,
+                sponsored: None
+            }
+        );
         let tooltip_only = serde_json::json!({"decisions": [{"creative": {"creative_type": 2, "creative_content": {"id": 5, "quest_home_entrypoint": {"tooltip_title": "a"}}}}]});
         assert!(!parse_home_hero(&tooltip_only).unwrap().has_content);
         let gradient = serde_json::json!({"decisions": [{"creative": {"creative_type": 2, "creative_content": {"id": 5, "quest_home_entrypoint": {"linear_gradient": {"start": "#000", "end": "#fff"}}}}}]});
         assert!(parse_home_hero(&gradient).unwrap().has_content);
-        assert_eq!(parse_home_hero(&serde_json::json!({"decisions": [{"creative": {"creative_type": 1}}]})), None);
+        assert_eq!(
+            parse_home_hero(
+                &serde_json::json!({"decisions": [{"creative": {"creative_type": 1}}]})
+            ),
+            None
+        );
         let dune = serde_json::json!({"decisions": [{"creative": {"creative_type": 2, "creative_content": {"id": "9", "label_title": "Dune: Part Three", "label_subtitle": "Only in Theaters", "hero_image": "quests/9/h.jpg", "sponsor_image": "quests/9/s.png", "cta": {"url": "https://x.test/t", "button_label": "Obtenir des tickets"}}}}]});
         let s = parse_home_hero(&dune).unwrap().sponsored.unwrap();
-        assert_eq!((s.title.as_ref(), s.subtitle.as_ref()), ("Dune: Part Three", "Only in Theaters"));
-        assert_eq!(s.image.as_deref(), Some("https://cdn.discordapp.com/quests/9/h.jpg"));
-        assert_eq!(s.cta, Some(("https://x.test/t".into(), "Obtenir des tickets".into())));
+        assert_eq!(
+            (s.title.as_ref(), s.subtitle.as_ref()),
+            ("Dune: Part Three", "Only in Theaters")
+        );
+        assert_eq!(
+            s.image.as_deref(),
+            Some("https://cdn.discordapp.com/quests/9/h.jpg")
+        );
+        assert_eq!(
+            s.cta,
+            Some(("https://x.test/t".into(), "Obtenir des tickets".into()))
+        );
         assert_eq!(parse_home_hero(&Value::Null), None);
-        assert_eq!(home_hero_path(), "/quests/get-decisions?placement=3&num_decisions_requested=1");
+        assert_eq!(
+            home_hero_path(),
+            "/quests/get-decisions?placement=3&num_decisions_requested=1"
+        );
     }
 
     #[test]
     fn seen_store_round_trips_like_the_client() {
-        let mut s = SeenStore::parse(&serde_json::json!({"seenContentIds": {"2": ["a"], "1": ["q"]}}));
+        let mut s =
+            SeenStore::parse(&serde_json::json!({"seenContentIds": {"2": ["a"], "1": ["q"]}}));
         assert!(s.has_seen(2, "a") && !s.has_seen(2, "b"));
         assert!(s.mark_seen(2, "b") && !s.mark_seen(2, "b"));
         assert!(s.keep_only(2, Some("b")));
@@ -1466,15 +2235,27 @@ mod tests {
 
     #[test]
     fn quests_row_badges() {
-        let hero = HomeHero { id: "1".into(), image: None, has_content: true, tooltip: None, sponsored: None };
+        let hero = HomeHero {
+            id: "1".into(),
+            image: None,
+            has_content: true,
+            tooltip: None,
+            sponsored: None,
+        };
         assert!(entry_point(true, false, None, false).onboarding);
         assert!(!entry_point(true, true, None, false).onboarding);
         assert!(!entry_point(false, false, None, false).onboarding);
         let e = entry_point(true, false, Some(hero.clone()), false);
         assert!(!e.onboarding && e.hero_badge && e.hero.is_some());
         assert!(!entry_point(true, false, Some(hero), true).hero_badge);
-        let empty = HomeHero { has_content: false, ..Default::default() };
-        assert_eq!(entry_point(false, true, Some(empty), false), EntryPoint::default());
+        let empty = HomeHero {
+            has_content: false,
+            ..Default::default()
+        };
+        assert_eq!(
+            entry_point(false, true, Some(empty), false),
+            EntryPoint::default()
+        );
         let mut bits = vec![0u8; 80];
         assert!(!dismissed(&bits, QUEST_HOME_ENTRYPOINT_ONBOARDING));
         bits[79] = 1;

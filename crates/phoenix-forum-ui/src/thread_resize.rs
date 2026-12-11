@@ -2,8 +2,8 @@ use std::cell::Cell;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use gpui::{
-    Bounds, Context, DispatchPhase, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Styled,
-    canvas, div,
+    Bounds, Context, DispatchPhase, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Styled, canvas, div,
 };
 
 use phoenix_theme::{z, zoom};
@@ -51,7 +51,11 @@ pub fn saved() -> f32 {
     if v != 0 {
         return f32::from_bits(v);
     }
-    let w = path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| s.trim().parse::<f32>().ok()).unwrap_or(MIN_W).max(MIN_W);
+    let w = path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|s| s.trim().parse::<f32>().ok())
+        .unwrap_or(MIN_W)
+        .max(MIN_W);
     SAVED.store(w.to_bits(), Ordering::Relaxed);
     w
 }
@@ -69,7 +73,9 @@ pub fn handle<T: 'static>(width: Pixels, max: Pixels, cx: &mut Context<T>) -> im
     MAX.with(|m| m.set(f32::from(max) / zoom()));
     let weak = cx.entity().downgrade();
     let probe = canvas(
-        move |b: Bounds<Pixels>, _, _| RIGHT.with(|r| r.set(f32::from(b.origin.x + b.size.width + width))),
+        move |b: Bounds<Pixels>, _, _| {
+            RIGHT.with(|r| r.set(f32::from(b.origin.x + b.size.width + width)))
+        },
         move |_, _, window, _| {
             if !DRAG.with(Cell::get) {
                 return;
@@ -79,7 +85,10 @@ pub fn handle<T: 'static>(width: Pixels, max: Pixels, cx: &mut Context<T>) -> im
                 if phase != DispatchPhase::Bubble || !DRAG.with(Cell::get) {
                     return;
                 }
-                set((RIGHT.with(Cell::get) - f32::from(ev.position.x)) / zoom(), false);
+                set(
+                    (RIGHT.with(Cell::get) - f32::from(ev.position.x)) / zoom(),
+                    false,
+                );
                 let _ = w1.update(cx, |_, cx| cx.notify());
             });
             let w2 = weak.clone();
@@ -97,20 +106,26 @@ pub fn handle<T: 'static>(width: Pixels, max: Pixels, cx: &mut Context<T>) -> im
     .top_0()
     .left_0()
     .size_full();
-    div().w(z(HANDLE_W)).flex_none().h_full().relative().child(probe).child(
-        div()
-            .id("thread-sidebar-resize")
-            .absolute()
-            .top_0()
-            .bottom_0()
-            .left_0()
-            .w(z(HANDLE_W))
-            .cursor_ew_resize()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                DRAG.with(|d| d.set(true));
-                cx.stop_propagation();
-            }),
-    )
+    div()
+        .w(z(HANDLE_W))
+        .flex_none()
+        .h_full()
+        .relative()
+        .child(probe)
+        .child(
+            div()
+                .id("thread-sidebar-resize")
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .left_0()
+                .w(z(HANDLE_W))
+                .cursor_ew_resize()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                    DRAG.with(|d| d.set(true));
+                    cx.stop_propagation();
+                }),
+        )
 }
 
 #[cfg(test)]
@@ -135,7 +150,10 @@ mod layout_tests {
         assert_eq!(at(765.), (gpui::px(450.), true));
         assert_eq!(at(788.), (gpui::px(450.), false));
         assert_eq!(at(968.), (gpui::px(450.), false));
-        assert_eq!(sidebar_layout(true, gpui::px(300.), 450.), (gpui::px(480.), false));
+        assert_eq!(
+            sidebar_layout(true, gpui::px(300.), 450.),
+            (gpui::px(480.), false)
+        );
         let saved = |w: f32, s: f32| sidebar_layout(false, gpui::px(w), s);
         assert_eq!(saved(1200., 600.), (gpui::px(600.), false));
         assert_eq!(saved(1000., 900.), (gpui::px(685.), false));

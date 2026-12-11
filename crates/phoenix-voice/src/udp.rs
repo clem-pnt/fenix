@@ -63,7 +63,8 @@ pub fn parse_discovery_response(b: &[u8]) -> Result<(String, u16)> {
     }
     let addr = &b[8..72];
     let end = addr.iter().position(|&c| c == 0).unwrap_or(addr.len());
-    let ip = std::str::from_utf8(&addr[..end]).map_err(|_| Error::Malformed("ip discovery utf8"))?;
+    let ip =
+        std::str::from_utf8(&addr[..end]).map_err(|_| Error::Malformed("ip discovery utf8"))?;
     Ok((ip.to_string(), u16::from_be_bytes([b[72], b[73]])))
 }
 
@@ -74,13 +75,20 @@ pub struct MediaSocket {
 
 impl MediaSocket {
     pub async fn connect(server: SocketAddr) -> Result<Self> {
-        let bind: SocketAddr = if server.is_ipv4() { ([0, 0, 0, 0], 0).into() } else { ([0u16; 8], 0).into() };
+        let bind: SocketAddr = if server.is_ipv4() {
+            ([0, 0, 0, 0], 0).into()
+        } else {
+            ([0u16; 8], 0).into()
+        };
         let socket = UdpSocket::bind(bind).await?;
         if qos() {
             mark_priority(&socket, server.is_ipv4());
         }
         socket.connect(server).await?;
-        Ok(Self { socket, cipher: None })
+        Ok(Self {
+            socket,
+            cipher: None,
+        })
     }
 
     pub async fn discover(&self, ssrc: u32) -> Result<(String, u16)> {
@@ -88,7 +96,9 @@ impl MediaSocket {
         let mut buf = [0u8; 128];
         for _ in 0..3 {
             self.socket.send(&req).await?;
-            if let Ok(r) = tokio::time::timeout(Duration::from_secs(1), self.socket.recv(&mut buf)).await {
+            if let Ok(r) =
+                tokio::time::timeout(Duration::from_secs(1), self.socket.recv(&mut buf)).await
+            {
                 let n = r?;
                 if let Ok(v) = parse_discovery_response(&buf[..n]) {
                     return Ok(v);
@@ -103,14 +113,20 @@ impl MediaSocket {
     }
 
     pub async fn send_rtp(&mut self, packet: &[u8]) -> Result<()> {
-        let c = self.cipher.as_mut().ok_or(Error::Protocol("no session description yet".into()))?;
+        let c = self
+            .cipher
+            .as_mut()
+            .ok_or(Error::Protocol("no session description yet".into()))?;
         let enc = c.encrypt_rtp(packet)?;
         self.socket.send(&enc).await?;
         Ok(())
     }
 
     pub async fn send_rtcp(&mut self, packet: &[u8]) -> Result<()> {
-        let c = self.cipher.as_mut().ok_or(Error::Protocol("no session description yet".into()))?;
+        let c = self
+            .cipher
+            .as_mut()
+            .ok_or(Error::Protocol("no session description yet".into()))?;
         let enc = c.encrypt_rtcp(packet)?;
         self.socket.send(&enc).await?;
         Ok(())
@@ -149,7 +165,10 @@ mod tests {
     #[test]
     fn discovery_roundtrip() {
         let r = discovery_response(42, "203.0.113.7", 50004).unwrap();
-        assert_eq!(parse_discovery_response(&r).unwrap(), ("203.0.113.7".into(), 50004));
+        assert_eq!(
+            parse_discovery_response(&r).unwrap(),
+            ("203.0.113.7".into(), 50004)
+        );
         let q = discovery_request(42);
         assert_eq!(&q[..8], &[0, 1, 0, 70, 0, 0, 0, 42]);
     }
@@ -175,7 +194,9 @@ mod tests {
     #[tokio::test]
     async fn qos_marks_the_media_socket_expedited() {
         set_qos(true);
-        let s = MediaSocket::connect("127.0.0.1:9".parse().unwrap()).await.unwrap();
+        let s = MediaSocket::connect("127.0.0.1:9".parse().unwrap())
+            .await
+            .unwrap();
         assert_eq!(s.socket.tos_v4().unwrap(), DSCP_EF_TOS);
         set_qos(false);
     }

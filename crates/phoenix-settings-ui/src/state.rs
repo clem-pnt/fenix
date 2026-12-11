@@ -37,10 +37,29 @@ pub enum Page {
 
 impl Page {
     pub const ALL: [Page; 23] = [
-        Self::MyAccount, Self::Profiles, Self::DataPrivacy, Self::PrivacySafety, Self::Devices, Self::Connections,
-        Self::Notifications, Self::Keybinds, Self::Language, Self::Appearance, Self::Accessibility, Self::VoiceVideo,
-        Self::Advanced, Self::System, Self::ActivityPrivacy, Self::RegisteredGames, Self::Clips, Self::GameOverlay,
-        Self::Nitro, Self::ServerBoost, Self::Subscriptions, Self::GiftInventory, Self::Billing,
+        Self::MyAccount,
+        Self::Profiles,
+        Self::DataPrivacy,
+        Self::PrivacySafety,
+        Self::Devices,
+        Self::Connections,
+        Self::Notifications,
+        Self::Keybinds,
+        Self::Language,
+        Self::Appearance,
+        Self::Accessibility,
+        Self::VoiceVideo,
+        Self::Advanced,
+        Self::System,
+        Self::ActivityPrivacy,
+        Self::RegisteredGames,
+        Self::Clips,
+        Self::GameOverlay,
+        Self::Nitro,
+        Self::ServerBoost,
+        Self::Subscriptions,
+        Self::GiftInventory,
+        Self::Billing,
     ];
 
     pub fn from_label(name: &str) -> Option<Page> {
@@ -52,7 +71,11 @@ impl Page {
         Self::ALL
             .into_iter()
             .find(|p| norm(&p.label()) == want)
-            .or_else(|| Self::ALL.into_iter().find(|p| format!("{p:?}").to_lowercase() == want))
+            .or_else(|| {
+                Self::ALL
+                    .into_iter()
+                    .find(|p| format!("{p:?}").to_lowercase() == want)
+            })
     }
 
     pub fn label(self) -> SharedString {
@@ -85,14 +108,50 @@ impl Page {
 }
 
 #[cfg(windows)]
-const APPS_NAV: &[Page] = &[Page::RegisteredGames, Page::ActivityPrivacy, Page::Clips, Page::GameOverlay, Page::Connections];
+const APPS_NAV: &[Page] = &[
+    Page::RegisteredGames,
+    Page::ActivityPrivacy,
+    Page::Clips,
+    Page::GameOverlay,
+    Page::Connections,
+];
 #[cfg(not(windows))]
-const APPS_NAV: &[Page] = &[Page::RegisteredGames, Page::ActivityPrivacy, Page::Connections];
+const APPS_NAV: &[Page] = &[
+    Page::RegisteredGames,
+    Page::ActivityPrivacy,
+    Page::Connections,
+];
 
 pub const NAV: &[(&str, &[Page])] = &[
-    ("settings.nav.user", &[Page::MyAccount, Page::DataPrivacy, Page::PrivacySafety, Page::Notifications]),
-    ("settings.nav.billing", &[Page::Nitro, Page::ServerBoost, Page::Subscriptions, Page::GiftInventory, Page::Billing]),
-    ("settings.nav.app", &[Page::VoiceVideo, Page::Appearance, Page::Accessibility, Page::System, Page::Language]),
+    (
+        "settings.nav.user",
+        &[
+            Page::MyAccount,
+            Page::DataPrivacy,
+            Page::PrivacySafety,
+            Page::Notifications,
+        ],
+    ),
+    (
+        "settings.nav.billing",
+        &[
+            Page::Nitro,
+            Page::ServerBoost,
+            Page::Subscriptions,
+            Page::GiftInventory,
+            Page::Billing,
+        ],
+    ),
+    (
+        "settings.nav.app",
+        &[
+            Page::VoiceVideo,
+            Page::Appearance,
+            Page::Accessibility,
+            Page::System,
+            Page::Language,
+        ],
+    ),
     ("settings.nav.apps", APPS_NAV),
     ("", &[Page::Advanced]),
 ];

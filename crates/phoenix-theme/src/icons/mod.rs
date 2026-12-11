@@ -113,37 +113,56 @@ fn extract_all(entries: &[(String, PathBuf)]) -> HashMap<&'static str, String> {
 
     let found: Mutex<HashMap<&'static str, Found>> = Mutex::new(HashMap::new());
     let next = AtomicUsize::new(0);
-    let workers = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4);
+    let workers = std::thread::available_parallelism()
+        .map_or(2, |n| n.get())
+        .clamp(1, 4);
     std::thread::scope(|sc| {
         for _ in 0..workers {
-            sc.spawn(|| loop {
-                let i = next.fetch_add(1, Ordering::Relaxed);
-                let Some((_, p)) = entries.get(i) else { break };
-                let todo: Vec<_> = {
-                    let f = found.lock().unwrap_or_else(|e| e.into_inner());
-                    NAMES.iter().filter(|(n, _)| f.get(n).is_none_or(|(r, _)| *r > (0, i))).collect()
-                };
-                if todo.is_empty() {
-                    break;
-                }
-                let Some(js) = cache::read_body(p) else { continue };
-                let exports = js.contains("Icon:function(");
-                if !exports && !js.contains("(\"svg\",{") {
-                    continue;
-                }
-                for (name, candidates) in todo {
-                    let usable = |c: &&str| exports || c.starts_with("path:");
-                    if let Some((rank, svg)) = candidates.iter().enumerate().filter(|(_, c)| usable(c)).find_map(|(ci, c)| extract::icon_svg(&js, c).map(|s| ((ci, i), s))) {
-                        let mut f = found.lock().unwrap_or_else(|e| e.into_inner());
-                        if f.get(name).is_none_or(|(r, _)| *r > rank) {
-                            f.insert(*name, (rank, svg));
+            sc.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, Ordering::Relaxed);
+                    let Some((_, p)) = entries.get(i) else { break };
+                    let todo: Vec<_> = {
+                        let f = found.lock().unwrap_or_else(|e| e.into_inner());
+                        NAMES
+                            .iter()
+                            .filter(|(n, _)| f.get(n).is_none_or(|(r, _)| *r > (0, i)))
+                            .collect()
+                    };
+                    if todo.is_empty() {
+                        break;
+                    }
+                    let Some(js) = cache::read_body(p) else {
+                        continue;
+                    };
+                    let exports = js.contains("Icon:function(");
+                    if !exports && !js.contains("(\"svg\",{") {
+                        continue;
+                    }
+                    for (name, candidates) in todo {
+                        let usable = |c: &&str| exports || c.starts_with("path:");
+                        if let Some((rank, svg)) = candidates
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, c)| usable(c))
+                            .find_map(|(ci, c)| extract::icon_svg(&js, c).map(|s| ((ci, i), s)))
+                        {
+                            let mut f = found.lock().unwrap_or_else(|e| e.into_inner());
+                            if f.get(name).is_none_or(|(r, _)| *r > rank) {
+                                f.insert(*name, (rank, svg));
+                            }
                         }
                     }
                 }
             });
         }
     });
-    found.into_inner().unwrap_or_else(|e| e.into_inner()).into_iter().map(|(k, (_, v))| (k, v)).collect()
+    found
+        .into_inner()
+        .unwrap_or_else(|e| e.into_inner())
+        .into_iter()
+        .map(|(k, (_, v))| (k, v))
+        .collect()
 }
 
 #[cfg(test)]
@@ -158,7 +177,15 @@ mod tests {
         super::load_dir(&dir);
         let mut got = super::extracted_names();
         got.sort();
-        let missing: Vec<_> = super::NAMES.iter().map(|(n, _)| *n).filter(|n| !got.iter().any(|g| g == n)).collect();
-        eprintln!("{} icons in {:?}; missing: {missing:?}", got.len(), t.elapsed());
+        let missing: Vec<_> = super::NAMES
+            .iter()
+            .map(|(n, _)| *n)
+            .filter(|n| !got.iter().any(|g| g == n))
+            .collect();
+        eprintln!(
+            "{} icons in {:?}; missing: {missing:?}",
+            got.len(),
+            t.elapsed()
+        );
     }
 }

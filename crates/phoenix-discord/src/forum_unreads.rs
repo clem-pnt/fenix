@@ -50,8 +50,14 @@ pub fn on_gateway(ev: &GatewayEvent) {
 }
 
 pub fn wanted(unread: impl IntoIterator<Item = (u64, Option<u64>)>) -> Vec<(u64, Option<u64>)> {
-    let Ok(mut s) = STORE.lock() else { return Vec::new() };
-    let out: Vec<_> = unread.into_iter().filter(|(t, _)| !s.counts.contains_key(t) && !s.requested.contains(t)).take(MAX_REQUEST).collect();
+    let Ok(mut s) = STORE.lock() else {
+        return Vec::new();
+    };
+    let out: Vec<_> = unread
+        .into_iter()
+        .filter(|(t, _)| !s.counts.contains_key(t) && !s.requested.contains(t))
+        .take(MAX_REQUEST)
+        .collect();
     s.requested.extend(out.iter().map(|(t, _)| *t));
     out
 }
@@ -60,7 +66,13 @@ pub fn label(thread: u64, message_count: u32, unread: bool) -> Option<String> {
     if !unread {
         return None;
     }
-    let n = STORE.lock().ok()?.counts.get(&thread).copied().filter(|n| *n > 0);
+    let n = STORE
+        .lock()
+        .ok()?
+        .counts
+        .get(&thread)
+        .copied()
+        .filter(|n| *n > 0);
     Some(match n.map(|n| n.min(message_count)) {
         None => "1+".into(),
         Some(n) if n >= 25 => "25+".into(),
@@ -87,9 +99,15 @@ mod tests {
         let w = wanted([(901, Some(1)), (904, Some(2)), (905, None)]);
         assert_eq!(w, vec![(904, Some(2)), (905, None)]);
         assert!(wanted([(904, Some(2))]).is_empty());
-        on_gateway(&parse_dispatch("MESSAGE_ACK", r#"{"channel_id":"901","message_id":"7"}"#));
+        on_gateway(&parse_dispatch(
+            "MESSAGE_ACK",
+            r#"{"channel_id":"901","message_id":"7"}"#,
+        ));
         assert_eq!(label(901, 10, true).as_deref(), Some("1+"));
-        let denied = parse_dispatch("FORUM_UNREADS", r#"{"channel_id":"5","permission_denied":true,"threads":[{"thread_id":"906","count":3}]}"#);
+        let denied = parse_dispatch(
+            "FORUM_UNREADS",
+            r#"{"channel_id":"5","permission_denied":true,"threads":[{"thread_id":"906","count":3}]}"#,
+        );
         on_gateway(&denied);
         assert_eq!(label(906, 10, true).as_deref(), Some("1+"));
     }

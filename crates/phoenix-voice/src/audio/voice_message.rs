@@ -68,7 +68,10 @@ pub fn downsample(e: &[f32], t: usize) -> Vec<f32> {
 
 pub fn waveform(samples: &[u8]) -> Vec<u8> {
     let f: Vec<f32> = samples.iter().map(|&s| f32::from(s)).collect();
-    downsample(&f, WAVEFORM_LEN).into_iter().map(|v| v.round().min(255.) as u8).collect()
+    downsample(&f, WAVEFORM_LEN)
+        .into_iter()
+        .map(|v| v.round().min(255.) as u8)
+        .collect()
 }
 
 pub fn tone(rate: u32, secs: f32, hz: f32, amplitude: f32) -> Vec<f32> {
@@ -99,7 +102,12 @@ pub fn pcm_from_wav(bytes: &[u8]) -> Option<(u32, Vec<f32>)> {
             if tag == 0xFFFE && body.len() >= 26 {
                 tag = u16le(&body[24..26]);
             }
-            fmt = Some((tag, usize::from(u16le(&body[2..4])), u32le(&body[4..8]), u16le(&body[14..16])));
+            fmt = Some((
+                tag,
+                usize::from(u16le(&body[2..4])),
+                u32le(&body[4..8]),
+                u16le(&body[14..16]),
+            ));
         } else if id == b"data" {
             let (tag, ch, rate, bits) = fmt?;
             if ch == 0 || rate == 0 {
@@ -138,7 +146,11 @@ struct Encoder {
 }
 
 impl Encoder {
-    fn new(control: Arc<AudioControl>, input_rate: u32, samples: Arc<Mutex<Vec<u8>>>) -> Result<Self> {
+    fn new(
+        control: Arc<AudioControl>,
+        input_rate: u32,
+        samples: Arc<Mutex<Vec<u8>>>,
+    ) -> Result<Self> {
         Ok(Self {
             control,
             proc: Processor::default(),
@@ -183,9 +195,18 @@ impl Encoder {
             self.frame(frame, real)?;
         }
         let serial = rand::random::<u32>();
-        let ogg = ogg::write_opus(&self.packets, FRAME_SAMPLES as u64, self.real_samples, serial);
+        let ogg = ogg::write_opus(
+            &self.packets,
+            FRAME_SAMPLES as u64,
+            self.real_samples,
+            serial,
+        );
         let samples = lock(&self.samples).clone();
-        Ok(Recording { ogg, duration_secs: self.real_samples as f64 / f64::from(RATE), samples })
+        Ok(Recording {
+            ogg,
+            duration_secs: self.real_samples as f64 / f64::from(RATE),
+            samples,
+        })
     }
 }
 
@@ -216,7 +237,9 @@ impl Recorder {
                         let _ = io_stop_rx.recv();
                     })
                     .map_err(Error::Io)?;
-                let rate = ready_rx.recv_timeout(Duration::from_secs(5)).map_err(|_| Error::Timeout("microphone"))?;
+                let rate = ready_rx
+                    .recv_timeout(Duration::from_secs(5))
+                    .map_err(|_| Error::Timeout("microphone"))?;
                 let Some(rate) = rate else {
                     drop(io_stop_tx);
                     let _ = io.join();
@@ -267,7 +290,14 @@ impl Recorder {
                 enc.finish()
             })
             .map_err(Error::Io)?;
-        Ok(Self { stop, samples, io_stop: Some(io_stop_tx), io: Some(io), worker: Some(worker), started: Instant::now() })
+        Ok(Self {
+            stop,
+            samples,
+            io_stop: Some(io_stop_tx),
+            io: Some(io),
+            worker: Some(worker),
+            started: Instant::now(),
+        })
     }
 
     pub fn elapsed(&self) -> Duration {
@@ -296,8 +326,12 @@ impl Recorder {
     }
 
     pub fn stop(mut self) -> Result<Recording> {
-        let worker = self.halt().ok_or_else(|| Error::Protocol("recorder already stopped".into()))?;
-        worker.join().map_err(|_| Error::Protocol("voice message encoder panicked".into()))?
+        let worker = self
+            .halt()
+            .ok_or_else(|| Error::Protocol("recorder already stopped".into()))?;
+        worker
+            .join()
+            .map_err(|_| Error::Protocol("voice message encoder panicked".into()))?
     }
 
     pub fn cancel(mut self) {
@@ -317,7 +351,11 @@ impl Drop for Recorder {
 
 pub fn encode_ogg(pcm: &Pcm) -> Result<Vec<u8>> {
     let ch = usize::from(pcm.channels.max(1));
-    let mono = if ch == 1 { pcm.samples.clone() } else { convert_channels(&pcm.samples, ch, 1) };
+    let mono = if ch == 1 {
+        pcm.samples.clone()
+    } else {
+        convert_channels(&pcm.samples, ch, 1)
+    };
     let mut rs = Resampler::new(pcm.rate.max(1), RATE, 1);
     let mut pending = Vec::with_capacity(mono.len());
     rs.process(&mono, &mut pending);
@@ -329,7 +367,12 @@ pub fn encode_ogg(pcm: &Pcm) -> Result<Vec<u8>> {
         f.resize(FRAME_SAMPLES, 0.);
         packets.push(opus.encode(&to_i16(&f))?);
     }
-    Ok(ogg::write_opus(&packets, FRAME_SAMPLES as u64, real, rand::random::<u32>()))
+    Ok(ogg::write_opus(
+        &packets,
+        FRAME_SAMPLES as u64,
+        real,
+        rand::random::<u32>(),
+    ))
 }
 
 pub fn encode_sound_ogg(pcm: &Pcm) -> Result<Vec<u8>> {
@@ -348,7 +391,12 @@ pub fn encode_sound_ogg(pcm: &Pcm) -> Result<Vec<u8>> {
         f.resize(frame, 0.);
         packets.push(opus.encode(&to_i16(&f))?);
     }
-    Ok(ogg::write_webcodecs(&packets, FRAME_SAMPLES as u64, ch as u8, RATE))
+    Ok(ogg::write_webcodecs(
+        &packets,
+        FRAME_SAMPLES as u64,
+        ch as u8,
+        RATE,
+    ))
 }
 
 pub fn decode_ogg(data: &[u8]) -> Result<Pcm> {
@@ -369,8 +417,16 @@ pub fn decode_ogg(data: &[u8]) -> Result<Pcm> {
     if total > 0 && total < samples.len() {
         samples.truncate(total);
     }
-    let samples = if stereo { convert_channels(&samples, 2, 1) } else { samples };
-    Ok(Pcm { rate: RATE, channels: 1, samples })
+    let samples = if stereo {
+        convert_channels(&samples, 2, 1)
+    } else {
+        samples
+    };
+    Ok(Pcm {
+        rate: RATE,
+        channels: 1,
+        samples,
+    })
 }
 
 pub fn time_stretch(x: &[f32], rate: f32, sample_rate: u32) -> Vec<f32> {
@@ -387,7 +443,9 @@ pub fn time_stretch(x: &[f32], rate: f32, sample_rate: u32) -> Vec<f32> {
         r.process(x, &mut out);
         return out;
     }
-    let win: Vec<f32> = (0..n).map(|i| 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / n as f32).cos()).collect();
+    let win: Vec<f32> = (0..n)
+        .map(|i| 0.5 - 0.5 * (std::f32::consts::TAU * i as f32 / n as f32).cos())
+        .collect();
     let frames = (x.len() - n - tol) / ha + 1;
     let mut y = vec![0f32; frames * hs + n];
     let mut prev = 0usize;
@@ -399,7 +457,8 @@ pub fn time_stretch(x: &[f32], rate: f32, sample_rate: u32) -> Vec<f32> {
             let nat = (prev + hs).min(x.len() - hs);
             let lo = target.saturating_sub(tol);
             let hi = (target + tol).min(x.len() - n);
-            let score = |p: usize| -> f32 { (0..hs).step_by(4).map(|i| x[nat + i] * x[p + i]).sum() };
+            let score =
+                |p: usize| -> f32 { (0..hs).step_by(4).map(|i| x[nat + i] * x[p + i]).sum() };
             let mut best = target.min(hi);
             let mut best_c = f32::MIN;
             let mut p = lo;
@@ -420,7 +479,11 @@ pub fn time_stretch(x: &[f32], rate: f32, sample_rate: u32) -> Vec<f32> {
             }
             best
         };
-        for ((o, &v), &w) in y[k * hs..k * hs + n].iter_mut().zip(&x[pos..pos + n]).zip(&win) {
+        for ((o, &v), &w) in y[k * hs..k * hs + n]
+            .iter_mut()
+            .zip(&x[pos..pos + n])
+            .zip(&win)
+        {
             *o += v * w;
         }
         prev = pos;
@@ -455,13 +518,22 @@ mod tests {
 
     #[test]
     fn wav_files_decode_to_mono_pcm() {
-        let st: Vec<u8> = [16_384i16, -16_384, 32_767, 32_767].iter().flat_map(|s| s.to_le_bytes()).collect();
+        let st: Vec<u8> = [16_384i16, -16_384, 32_767, 32_767]
+            .iter()
+            .flat_map(|s| s.to_le_bytes())
+            .collect();
         let (rate, pcm) = pcm_from_wav(&wav(44_100, 2, 16, 1, &st)).unwrap();
         assert_eq!(rate, 44_100);
         assert_eq!(pcm.len(), 2);
         assert!(pcm[0].abs() < 1e-6 && (pcm[1] - 1.).abs() < 1e-3);
-        let fl: Vec<u8> = [0.5f32, -0.25].iter().flat_map(|s| s.to_le_bytes()).collect();
-        assert_eq!(pcm_from_wav(&wav(48_000, 1, 32, 3, &fl)).unwrap().1, vec![0.5, -0.25]);
+        let fl: Vec<u8> = [0.5f32, -0.25]
+            .iter()
+            .flat_map(|s| s.to_le_bytes())
+            .collect();
+        assert_eq!(
+            pcm_from_wav(&wav(48_000, 1, 32, 3, &fl)).unwrap().1,
+            vec![0.5, -0.25]
+        );
         assert!(pcm_from_wav(b"RIFF0000WAVE").is_none());
         assert!(pcm_from_wav(&wav(8_000, 1, 12, 1, &[0, 0])).is_none());
     }
@@ -469,11 +541,21 @@ mod tests {
     #[test]
     fn sound_upload_keeps_stereo_in_the_webcodecs_layout() {
         let frames = 24_000usize;
-        let samples: Vec<f32> = (0..frames).flat_map(|i| {
-            let t = i as f32 / 48_000.;
-            [(t * 440. * std::f32::consts::TAU).sin() * 0.3, (t * 660. * std::f32::consts::TAU).sin() * 0.3]
-        }).collect();
-        let ogg_bytes = encode_sound_ogg(&Pcm { rate: 48_000, channels: 2, samples }).unwrap();
+        let samples: Vec<f32> = (0..frames)
+            .flat_map(|i| {
+                let t = i as f32 / 48_000.;
+                [
+                    (t * 440. * std::f32::consts::TAU).sin() * 0.3,
+                    (t * 660. * std::f32::consts::TAU).sin() * 0.3,
+                ]
+            })
+            .collect();
+        let ogg_bytes = encode_sound_ogg(&Pcm {
+            rate: 48_000,
+            channels: 2,
+            samples,
+        })
+        .unwrap();
         let s = ogg::read_opus(&ogg_bytes).unwrap();
         assert_eq!(s.channels, 2);
         assert_eq!(s.pre_skip, 0);
@@ -483,9 +565,21 @@ mod tests {
         assert_eq!(ogg_bytes[5], 2);
         let tags = ogg_bytes.windows(8).position(|w| w == b"OpusTags").unwrap();
         assert_eq!(&ogg_bytes[tags + 8..tags + 16], &[0; 8]);
-        let mono = encode_sound_ogg(&Pcm { rate: 44_100, channels: 1, samples: vec![0.; 4410] }).unwrap();
+        let mono = encode_sound_ogg(&Pcm {
+            rate: 44_100,
+            channels: 1,
+            samples: vec![0.; 4410],
+        })
+        .unwrap();
         assert_eq!(ogg::read_opus(&mono).unwrap().channels, 1);
-        assert!(encode_sound_ogg(&Pcm { rate: 48_000, channels: 6, samples: vec![0.; 60] }).is_err());
+        assert!(
+            encode_sound_ogg(&Pcm {
+                rate: 48_000,
+                channels: 6,
+                samples: vec![0.; 60]
+            })
+            .is_err()
+        );
     }
 
     #[test]
@@ -517,7 +611,11 @@ mod tests {
             enc.push(c).unwrap();
         }
         let rec = enc.finish().unwrap();
-        assert!((rec.duration_secs - 1.25).abs() < 0.03, "{}", rec.duration_secs);
+        assert!(
+            (rec.duration_secs - 1.25).abs() < 0.03,
+            "{}",
+            rec.duration_secs
+        );
         assert!(rec.samples.len() >= 62);
         assert!(rec.samples.iter().any(|&s| s > 150));
         let pcm = decode_ogg(&rec.ogg).unwrap();
@@ -531,7 +629,12 @@ mod tests {
     fn encode_pcm_to_ogg() {
         let t = tone(44_100, 0.5, 440., 0.5);
         let stereo: Vec<f32> = t.iter().flat_map(|&x| [x, x]).collect();
-        let ogg = encode_ogg(&Pcm { rate: 44_100, channels: 2, samples: stereo }).unwrap();
+        let ogg = encode_ogg(&Pcm {
+            rate: 44_100,
+            channels: 2,
+            samples: stereo,
+        })
+        .unwrap();
         assert_eq!(&ogg[..4], b"OggS");
         let pcm = decode_ogg(&ogg).unwrap();
         let secs = pcm.samples.len() as f64 / 48_000.;
@@ -544,7 +647,11 @@ mod tests {
         for r in PLAYBACK_RATES {
             let y = time_stretch(&x, r, 48_000);
             let expect = x.len() as f32 / r;
-            assert!((y.len() as f32 - expect).abs() / expect < 0.03, "{r}: {}", y.len());
+            assert!(
+                (y.len() as f32 - expect).abs() / expect < 0.03,
+                "{r}: {}",
+                y.len()
+            );
         }
         assert_eq!(time_stretch(&x, 1.0, 48_000), x);
     }

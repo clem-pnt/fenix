@@ -52,7 +52,10 @@ pub fn load_cached_only(locale: &str) -> Option<MessageTable> {
 }
 
 pub fn ensure_loaded(locale: &str) {
-    if locale == "en-US" || super::languages::is_local_only(locale) || phoenix_base::paths::is_sandboxed() {
+    if locale == "en-US"
+        || super::languages::is_local_only(locale)
+        || phoenix_base::paths::is_sandboxed()
+    {
         return;
     }
     if load_cached_only(locale).is_some() {
@@ -113,7 +116,10 @@ pub fn load_blocking(locale: &str) -> Option<MessageTable> {
 }
 
 fn keep_mapped(map: &mut HashMap<String, Value>) {
-    let used: HashSet<&str> = super::messages::mappings().values().map(|m| m.hash).collect();
+    let used: HashSet<&str> = super::messages::mappings()
+        .values()
+        .map(|m| m.hash)
+        .collect();
     map.retain(|hash, _| used.contains(hash.as_str()));
     map.shrink_to_fit();
 }
@@ -151,14 +157,14 @@ pub fn parse_loader_chunks(bundle: &str, locale: &str) -> Vec<String> {
     static ENTRY_RE: OnceLock<Regex> = OnceLock::new();
     static CHUNK_RE: OnceLock<Regex> = OnceLock::new();
     let loader_re = LOADER_RE.get_or_init(|| {
-        Regex::new(r#"createLoader:\w+\}=n\(\d+\),\w+=\w+\(\{(.*?)\},"en-US"\)"#).expect("valid regex")
+        Regex::new(r#"createLoader:\w+\}=n\(\d+\),\w+=\w+\(\{(.*?)\},"en-US"\)"#)
+            .expect("valid regex")
     });
     let entry_re = ENTRY_RE.get_or_init(|| {
         Regex::new(r#"(?:"([\w-]+)"|(\w+)):\(\)=>n\.e\((\d+)\)"#).expect("valid regex")
     });
-    let chunk_re = CHUNK_RE.get_or_init(|| {
-        Regex::new(r#"(\d+):"([0-9a-f]{16})""#).expect("valid regex")
-    });
+    let chunk_re =
+        CHUNK_RE.get_or_init(|| Regex::new(r#"(\d+):"([0-9a-f]{16})""#).expect("valid regex"));
 
     let mut cmap: HashMap<&str, &str> = HashMap::new();
     for cap in chunk_re.captures_iter(bundle) {
@@ -170,7 +176,10 @@ pub fn parse_loader_chunks(bundle: &str, locale: &str) -> Vec<String> {
     for cap in loader_re.captures_iter(bundle) {
         let Some(block) = cap.get(1) else { continue };
         for ecap in entry_re.captures_iter(block.as_str()) {
-            let loc = ecap.get(1).or_else(|| ecap.get(2)).map_or("", |m| m.as_str());
+            let loc = ecap
+                .get(1)
+                .or_else(|| ecap.get(2))
+                .map_or("", |m| m.as_str());
             if loc == locale
                 && let Some(cid) = ecap.get(3).map(|m| m.as_str())
                 && let Some(hash) = cmap.get(cid)
@@ -187,7 +196,11 @@ pub fn parse_loader_chunks(bundle: &str, locale: &str) -> Vec<String> {
 
 fn download_js(file: &str) -> Option<String> {
     let url = format!("https://discord.com/assets/{file}");
-    let body = phoenix_base::net::block_on(phoenix_base::net::fetch(&url, Some(std::time::Duration::from_secs(20)), Some("Mozilla/5.0")))?;
+    let body = phoenix_base::net::block_on(phoenix_base::net::fetch(
+        &url,
+        Some(std::time::Duration::from_secs(20)),
+        Some("Mozilla/5.0"),
+    ))?;
     Some(String::from_utf8_lossy(&body).into_owned())
 }
 
@@ -297,17 +310,27 @@ mod tests {
 
     #[test]
     fn extracts_json_parse_blocks() {
-        let js = r#"e.exports=JSON.parse('{"60kAzo":["Online"],"foo":["Caf\xe9 \u2014 \'ok\'"]}')}"#;
+        let js =
+            r#"e.exports=JSON.parse('{"60kAzo":["Online"],"foo":["Caf\xe9 \u2014 \'ok\'"]}')}"#;
         let mut m = HashMap::new();
         extract_messages(js, &mut m);
         assert_eq!(m.get("60kAzo").and_then(|v| v[0].as_str()), Some("Online"));
-        assert_eq!(m.get("foo").and_then(|v| v[0].as_str()), Some("Café — 'ok'"));
+        assert_eq!(
+            m.get("foo").and_then(|v| v[0].as_str()),
+            Some("Café — 'ok'")
+        );
     }
 
     #[test]
     fn parses_loader_chunks() {
         let bundle = r#"123:"0123456789abcdef",456:"fedcba9876543210";const {createLoader:a}=n(1),b=a({"de":()=>n.e(123),"pt-BR":()=>n.e(456)},"en-US")"#;
-        assert_eq!(parse_loader_chunks(bundle, "de"), vec!["0123456789abcdef.js"]);
-        assert_eq!(parse_loader_chunks(bundle, "pt-BR"), vec!["fedcba9876543210.js"]);
+        assert_eq!(
+            parse_loader_chunks(bundle, "de"),
+            vec!["0123456789abcdef.js"]
+        );
+        assert_eq!(
+            parse_loader_chunks(bundle, "pt-BR"),
+            vec!["fedcba9876543210.js"]
+        );
     }
 }

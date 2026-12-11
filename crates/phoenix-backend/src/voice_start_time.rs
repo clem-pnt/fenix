@@ -27,7 +27,11 @@ fn id(v: &Value) -> Option<u64> {
 }
 
 fn set_status(s: &mut Store, channel: u64, v: &Value) {
-    match v.get("status").and_then(Value::as_str).filter(|t| !t.is_empty()) {
+    match v
+        .get("status")
+        .and_then(Value::as_str)
+        .filter(|t| !t.is_empty())
+    {
         Some(t) => s.status.insert(channel, t.to_owned()),
         None => s.status.remove(&channel),
     };
@@ -38,10 +42,17 @@ fn ts(v: &Value) -> Option<i64> {
 }
 
 pub fn apply(name: &str, data: &Value) -> bool {
-    let Ok(mut s) = STORE.lock() else { return false };
+    let Ok(mut s) = STORE.lock() else {
+        return false;
+    };
     match name {
         "CHANNEL_INFO" => {
-            for c in data.get("channels").and_then(Value::as_array).into_iter().flatten() {
+            for c in data
+                .get("channels")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+            {
                 if let Some(i) = id(c) {
                     set_status(&mut s, i, c);
                     match ts(c) {
@@ -122,14 +133,24 @@ pub fn format(elapsed_s: i64) -> String {
     mark_shown();
     let e = elapsed_s.max(0);
     let (h, m, s) = (e / 3600, e / 60 % 60, e % 60);
-    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
 }
 
 pub fn now_s() -> i64 {
-    if let Some(t) = std::env::var("PHX_FIXED_NOW").ok().and_then(|v| v.parse().ok()) {
+    if let Some(t) = std::env::var("PHX_FIXED_NOW")
+        .ok()
+        .and_then(|v| v.parse().ok())
+    {
         return t;
     }
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -144,9 +165,15 @@ mod tests {
 
     #[test]
     fn parses_channel_info() {
-        apply("CHANNEL_INFO", &serde_json::json!({"guild_id":"1","channels":[{"id":"77","voice_start_time":1700000000}]}));
+        apply(
+            "CHANNEL_INFO",
+            &serde_json::json!({"guild_id":"1","channels":[{"id":"77","voice_start_time":1700000000}]}),
+        );
         assert_eq!(get(77), Some(1_700_000_000));
-        apply("VOICE_CHANNEL_START_TIME_UPDATE", &serde_json::json!({"id":"77","guild_id":"1","voice_start_time":null}));
+        apply(
+            "VOICE_CHANNEL_START_TIME_UPDATE",
+            &serde_json::json!({"id":"77","guild_id":"1","voice_start_time":null}),
+        );
         assert_eq!(get(77), None);
         assert!(request(5).is_some());
         assert!(request(5).is_none());
@@ -154,12 +181,21 @@ mod tests {
 
     #[test]
     fn keeps_voice_channel_statuses() {
-        apply("CHANNEL_INFO", &serde_json::json!({"guild_id":"1","channels":[{"id":"78","status":"on code <:ferris:42> 🦀"},{"id":"79","status":""}]}));
+        apply(
+            "CHANNEL_INFO",
+            &serde_json::json!({"guild_id":"1","channels":[{"id":"78","status":"on code <:ferris:42> 🦀"},{"id":"79","status":""}]}),
+        );
         assert_eq!(status(78).as_deref(), Some("on code <:ferris:42> 🦀"));
         assert_eq!(status(79), None);
-        apply("VOICE_CHANNEL_STATUS_UPDATE", &serde_json::json!({"id":"78","guild_id":"1","status":null}));
+        apply(
+            "VOICE_CHANNEL_STATUS_UPDATE",
+            &serde_json::json!({"id":"78","guild_id":"1","status":null}),
+        );
         assert_eq!(status(78), None);
-        apply("VOICE_CHANNEL_STATUS_UPDATE", &serde_json::json!({"id":"79","guild_id":"1","status":"pause"}));
+        apply(
+            "VOICE_CHANNEL_STATUS_UPDATE",
+            &serde_json::json!({"id":"79","guild_id":"1","status":"pause"}),
+        );
         assert_eq!(status(79).as_deref(), Some("pause"));
     }
 }

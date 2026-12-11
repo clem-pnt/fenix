@@ -109,7 +109,11 @@ pub fn block() -> bool {
 
 #[cfg(test)]
 fn emphasized_at(now: Instant) -> bool {
-    with(|g| g.present && g.emphasis.is_some_and(|t| now.duration_since(t) < g.kind.emphasis()))
+    with(|g| {
+        g.present
+            && g.emphasis
+                .is_some_and(|t| now.duration_since(t) < g.kind.emphasis())
+    })
 }
 
 fn reduced() -> bool {
@@ -120,7 +124,11 @@ pub fn shake_offset(frame: u32, intensity: f32) -> (f32, f32) {
     if frame.is_multiple_of(2) {
         return (0., 0.);
     }
-    let dir = if (frame / 2).is_multiple_of(2) { 1. } else { -1. };
+    let dir = if (frame / 2).is_multiple_of(2) {
+        1.
+    } else {
+        -1.
+    };
     let h = frame.wrapping_mul(2_654_435_761).rotate_left(13) as f32 / u32::MAX as f32;
     (dir * intensity, (h * 2. - 1.) * intensity)
 }
@@ -160,16 +168,40 @@ pub fn palette(t: f32, critical_text: bool, kind: Kind) -> Palette {
     match kind {
         Kind::Settings => Palette {
             bg: lerp(base, c(tok(idx::NOTICE_BACKGROUND_CRITICAL)), t),
-            border: lerp(c(tok(idx::BORDER_SUBTLE)), c(tok(idx::BORDER_FEEDBACK_CRITICAL)), t),
-            text: lerp(c(tok(if critical_text { idx::TEXT_FEEDBACK_CRITICAL } else { idx::WHITE })), c(tok(idx::NOTICE_TEXT_CRITICAL)), t),
+            border: lerp(
+                c(tok(idx::BORDER_SUBTLE)),
+                c(tok(idx::BORDER_FEEDBACK_CRITICAL)),
+                t,
+            ),
+            text: lerp(
+                c(tok(if critical_text {
+                    idx::TEXT_FEEDBACK_CRITICAL
+                } else {
+                    idx::WHITE
+                })),
+                c(tok(idx::NOTICE_TEXT_CRITICAL)),
+                t,
+            ),
         },
         Kind::Profile => {
             let overlay = c(tok(idx::BACKGROUND_FEEDBACK_MOD_CRITICAL));
             let over = lerp(base, Hsla { a: 1., ..overlay }, overlay.a);
             Palette {
                 bg: lerp(base, over, t),
-                border: lerp(c(tok(idx::BORDER_SUBTLE)), c(tok(idx::BORDER_FEEDBACK_CRITICAL)), t),
-                text: lerp(c(tok(if critical_text { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_STRONG })), c(tok(idx::TEXT_FEEDBACK_CRITICAL)), t),
+                border: lerp(
+                    c(tok(idx::BORDER_SUBTLE)),
+                    c(tok(idx::BORDER_FEEDBACK_CRITICAL)),
+                    t,
+                ),
+                text: lerp(
+                    c(tok(if critical_text {
+                        idx::TEXT_FEEDBACK_CRITICAL
+                    } else {
+                        idx::TEXT_STRONG
+                    })),
+                    c(tok(idx::TEXT_FEEDBACK_CRITICAL)),
+                    t,
+                ),
             }
         }
     }
@@ -187,23 +219,43 @@ pub fn animate(paint: Paint, critical_text: bool) -> AnyElement {
     match (emphasis, slide) {
         (Some(start), _) => div()
             .relative()
-            .with_animation(("unsaved-emphasis", serial), gpui::Animation::new(hold + COLOR_FADE), move |d, _| {
-                let el = start.elapsed();
-                let (x, y) = if reduced || el >= SHAKE { (0., 0.) } else { shake_offset((el.as_millis() / 16) as u32, SHAKE_INTENSITY) };
-                d.left(z(x)).top(z(y)).child(paint(palette(emphasis_mix(el, hold), critical_text, kind)))
-            })
+            .with_animation(
+                ("unsaved-emphasis", serial),
+                gpui::Animation::new(hold + COLOR_FADE),
+                move |d, _| {
+                    let el = start.elapsed();
+                    let (x, y) = if reduced || el >= SHAKE {
+                        (0., 0.)
+                    } else {
+                        shake_offset((el.as_millis() / 16) as u32, SHAKE_INTENSITY)
+                    };
+                    d.left(z(x)).top(z(y)).child(paint(palette(
+                        emphasis_mix(el, hold),
+                        critical_text,
+                        kind,
+                    )))
+                },
+            )
             .into_any_element(),
         (None, Some(_)) => div()
             .relative()
-            .with_animation(("unsaved-enter", serial), gpui::Animation::new(SLIDE).with_easing(spring), move |d, t| {
-                d.top(z(SLIDE_PX * (1. - t))).opacity(t).child(paint(palette(0., critical_text, kind)))
-            })
+            .with_animation(
+                ("unsaved-enter", serial),
+                gpui::Animation::new(SLIDE).with_easing(spring),
+                move |d, t| {
+                    d.top(z(SLIDE_PX * (1. - t)))
+                        .opacity(t)
+                        .child(paint(palette(0., critical_text, kind)))
+                },
+            )
             .into_any_element(),
         (None, None) => paint(palette(0., critical_text, kind)),
     }
 }
 
-pub fn ghost(paint_ghost: impl Fn(SharedString, Palette) -> AnyElement + 'static) -> Option<AnyElement> {
+pub fn ghost(
+    paint_ghost: impl Fn(SharedString, Palette) -> AnyElement + 'static,
+) -> Option<AnyElement> {
     let (serial, hidden, message, kind) = with(|g| (g.serial, g.hidden, g.message.clone(), g.kind));
     hidden.filter(|t| t.elapsed() < SLIDE)?;
     if reduced() {
@@ -213,9 +265,15 @@ pub fn ghost(paint_ghost: impl Fn(SharedString, Palette) -> AnyElement + 'static
     Some(
         div()
             .relative()
-            .with_animation(("unsaved-leave", serial), gpui::Animation::new(SLIDE).with_easing(spring), move |d, t| {
-                d.top(z(SLIDE_PX * t)).opacity(1. - t).child(paint_ghost(message.clone(), palette(0., false, kind)))
-            })
+            .with_animation(
+                ("unsaved-leave", serial),
+                gpui::Animation::new(SLIDE).with_easing(spring),
+                move |d, t| {
+                    d.top(z(SLIDE_PX * t))
+                        .opacity(1. - t)
+                        .child(paint_ghost(message.clone(), palette(0., false, kind)))
+                },
+            )
             .into_any_element(),
     )
 }
@@ -249,8 +307,14 @@ mod tests {
 
     #[test]
     fn profile_bar_stays_red_longer_and_springs_in() {
-        assert_eq!(emphasis_mix(Duration::from_millis(2400), PROFILE_EMPHASIS), 1.);
-        assert_eq!(emphasis_mix(Duration::from_millis(2800), PROFILE_EMPHASIS), 0.);
+        assert_eq!(
+            emphasis_mix(Duration::from_millis(2400), PROFILE_EMPHASIS),
+            1.
+        );
+        assert_eq!(
+            emphasis_mix(Duration::from_millis(2800), PROFILE_EMPHASIS),
+            0.
+        );
         assert_eq!(spring(0.), 0.);
         assert!((spring(1.) - 1.).abs() < 1e-6);
         assert!(spring(0.4) > 0.8);

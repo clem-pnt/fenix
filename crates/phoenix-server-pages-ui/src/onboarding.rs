@@ -444,7 +444,11 @@ fn load<H: Host>(app: &H, guild: Id, ob: &Value, cx: &mut Context<H>) -> Option<
         load_home(guild, h);
     }
     let draft = draft_for(guild, ob, &list);
-    let home = if draft.home_loaded { Some(draft.home.clone()) } else { home };
+    let home = if draft.home_loaded {
+        Some(draft.home.clone())
+    } else {
+        home
+    };
     Some(Ctx {
         guild,
         advanced: ob.get("mode").and_then(Value::as_u64) == Some(1),
@@ -454,7 +458,10 @@ fn load<H: Host>(app: &H, guild: Id, ob: &Value, cx: &mut Context<H>) -> Option<
         home: home.unwrap_or(Value::Null),
         banner: crate::features(&g).iter().any(|f| f == "BANNER"),
         enabled: ob.get("enabled").and_then(Value::as_bool).unwrap_or(false),
-        verification: g.get("verification_level").and_then(Value::as_u64).unwrap_or(0),
+        verification: g
+            .get("verification_level")
+            .and_then(Value::as_u64)
+            .unwrap_or(0),
         rules_channel: g
             .get("rules_channel_id")
             .and_then(Value::as_str)
@@ -528,7 +535,11 @@ pub fn wizard<H: Host>(app: &H, guild: Id, ob: &Value, cx: &mut Context<H>) -> A
     };
     let cur = step(guild);
     if c.draft.home_loaded || cur != 3 {
-        let private = c.list.iter().find(|x| x.kind != 4 && x.private).map(|x| x.id.clone());
+        let private = c
+            .list
+            .iter()
+            .find(|x| x.kind != 4 && x.private)
+            .map(|x| x.id.clone());
         crate::guide_editors::apply_pending(guild, &c.home, &c.draft.prompts, private.as_deref());
     }
     let tip = tip_open(guild, cur);
@@ -1532,7 +1543,12 @@ fn dashed_add(id: &'static str, label: SharedString) -> gpui::Stateful<gpui::Div
         .child(text(16., 20., FontWeight::NORMAL, idx::TEXT_LINK, label))
 }
 
-type TaskRow = (AnyElement, SharedString, Option<(usize, SharedString)>, Option<SharedString>);
+type TaskRow = (
+    AnyElement,
+    SharedString,
+    Option<(usize, SharedString)>,
+    Option<SharedString>,
+);
 
 pub fn task_channel_ok(ch: &Chan) -> bool {
     matches!(ch.kind, 0 | 5 | 15 | 16) && ch.public
@@ -1543,16 +1559,29 @@ pub fn resource_channel_ok(ch: &Chan) -> bool {
 }
 
 pub fn guide_icon_src(entry: &Value, path: &str) -> Option<gpui::ImageSource> {
-    let icon = entry.get("icon").and_then(Value::as_str).filter(|i| !i.is_empty())?;
+    let icon = entry
+        .get("icon")
+        .and_then(Value::as_str)
+        .filter(|i| !i.is_empty())?;
     if icon.starts_with("data:") {
         return phoenix_modals_ui::file_pick::decode(icon).map(gpui::ImageSource::from);
     }
     let cid = str_of(entry, "channel_id");
-    Some(SharedString::from(format!("https://cdn.discordapp.com/{path}/{cid}/{icon}.png?size=128")).into())
+    Some(
+        SharedString::from(format!(
+            "https://cdn.discordapp.com/{path}/{cid}/{icon}.png?size=128"
+        ))
+        .into(),
+    )
 }
 
 fn has_emoji(e: &Value) -> bool {
-    e.get("id").and_then(Value::as_str).is_some_and(|s| !s.is_empty()) || e.get("name").and_then(Value::as_str).is_some_and(|s| !s.is_empty())
+    e.get("id")
+        .and_then(Value::as_str)
+        .is_some_and(|s| !s.is_empty())
+        || e.get("name")
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.is_empty())
 }
 
 fn emoji_wrap(child: AnyElement) -> gpui::Div {
@@ -1571,10 +1600,23 @@ fn emoji_wrap(child: AnyElement) -> gpui::Div {
 
 fn task_thumb(a: &Value, ch: &Chan) -> AnyElement {
     if let Some(src) = guide_icon_src(a, "new-member-actions") {
-        return div().flex_none().mt(z(2.)).child(gpui::img(src).size(z(48.)).rounded(z(8.))).into_any_element();
+        return div()
+            .flex_none()
+            .mt(z(2.))
+            .child(gpui::img(src).size(z(48.)).rounded(z(8.)))
+            .into_any_element();
     }
     let e = a.get("emoji").unwrap_or(&Value::Null);
-    let inner = if has_emoji(e) { emoji(e) } else { icon(channel_icon(ch.kind, true), 24., idx::INTERACTIVE_TEXT_DEFAULT).into_any_element() };
+    let inner = if has_emoji(e) {
+        emoji(e)
+    } else {
+        icon(
+            channel_icon(ch.kind, true),
+            24.,
+            idx::INTERACTIVE_TEXT_DEFAULT,
+        )
+        .into_any_element()
+    };
     emoji_wrap(inner).into_any_element()
 }
 
@@ -1615,7 +1657,13 @@ impl gpui::Render for GuideDragView {
             .items_center()
             .gap(z(8.))
             .child(icon("server/drag", 14., idx::INTERACTIVE_TEXT_DEFAULT))
-            .child(text(14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG, self.title.clone()))
+            .child(text(
+                14.,
+                18.,
+                FontWeight::SEMIBOLD,
+                idx::TEXT_STRONG,
+                self.title.clone(),
+            ))
     }
 }
 
@@ -1759,18 +1807,32 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
     let mut items: Vec<TaskRow> = Vec::new();
     for (i, a) in list.iter().enumerate() {
         let cid = str_of(a, "channel_id").to_owned();
-        let Some(ch) = c.list.iter().find(|x| x.id == cid) else { continue };
+        let Some(ch) = c.list.iter().find(|x| x.id == cid) else {
+            continue;
+        };
         let error = (!task_channel_ok(ch)).then(|| phoenix_i18n::t!("gs2.obw.task_no_perms"));
         items.push((
             task_thumb(a, ch),
             str_of(a, "title").to_owned().into(),
-            Some((i, phoenix_i18n::t!("gs2.obw.task_in", name = ch.name.clone()))),
+            Some((
+                i,
+                phoenix_i18n::t!("gs2.obw.task_in", name = ch.name.clone()),
+            )),
             error,
         ));
     }
     if c.rules_channel.is_some() {
         items.push((
-            emoji_wrap(gpui::svg().path(phoenix_theme::icons::path("forum/book-check")).w(z(22.)).h(z(20.)).flex_none().text_color(t(idx::INTERACTIVE_TEXT_DEFAULT)).into_any_element()).into_any_element(),
+            emoji_wrap(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("forum/book-check"))
+                    .w(z(22.))
+                    .h(z(20.))
+                    .flex_none()
+                    .text_color(t(idx::INTERACTIVE_TEXT_DEFAULT))
+                    .into_any_element(),
+            )
+            .into_any_element(),
             phoenix_i18n::t!("gs2.obw.read_rules"),
             None,
             None,
@@ -1781,15 +1843,23 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
         let drag_idx = edit.as_ref().map(|(i, _)| *i);
         let row_title = title.clone();
         let row = div()
-            .id(SharedString::from(format!("obw-task-row-{}", drag_idx.unwrap_or(999))))
-            .group(SharedString::from(format!("obw-task-row-{}", drag_idx.unwrap_or(999))))
+            .id(SharedString::from(format!(
+                "obw-task-row-{}",
+                drag_idx.unwrap_or(999)
+            )))
+            .group(SharedString::from(format!(
+                "obw-task-row-{}",
+                drag_idx.unwrap_or(999)
+            )))
             .relative()
             .w_full()
             .px(z(16.))
             .py(z(12.))
             .rounded(z(12.))
             .bg(t(idx::BACKGROUND_BASE_LOWER))
-            .when(error.is_some(), |d| d.border_2().border_color(t(idx::RED_400)).mb(z(4.)))
+            .when(error.is_some(), |d| {
+                d.border_2().border_color(t(idx::RED_400)).mb(z(4.))
+            })
             .flex()
             .items_center()
             .gap(z(16.))
@@ -1811,9 +1881,18 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
                         .group_hover(grp, |s| s.visible())
                         .child(icon("server/drag", 14., idx::INTERACTIVE_TEXT_DEFAULT)),
                 )
-                .on_drag(GuideDrag { kind: GuideDragKind::Task, index: idx_i, title: dt }, |drag, _, _, cx| {
-                    cx.new(|_| GuideDragView { title: drag.title.clone() })
-                })
+                .on_drag(
+                    GuideDrag {
+                        kind: GuideDragKind::Task,
+                        index: idx_i,
+                        title: dt,
+                    },
+                    |drag, _, _, cx| {
+                        cx.new(|_| GuideDragView {
+                            title: drag.title.clone(),
+                        })
+                    },
+                )
                 .drag_over::<GuideDrag>(move |style, drag, _, _| {
                     if drag.kind == GuideDragKind::Task && drag.index != idx_i {
                         if idx_i < drag.index {
@@ -1841,33 +1920,52 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
                     .flex_col()
                     .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, title).truncate())
                     .when_some(edit.clone(), |d, (_, where_)| {
-                        d.child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_DEFAULT, where_).truncate())
+                        d.child(
+                            text(12., 16., FontWeight::MEDIUM, idx::TEXT_DEFAULT, where_)
+                                .truncate(),
+                        )
                     }),
             )
             .when_some(edit, |d, (i, _)| {
                 d.child(
-                    button_sm(("obw-task-edit", i), SharedString::default(), BtnKind::Primary)
-                        .min_w(z(32.))
-                        .w(z(32.))
-                        .px(z(0.))
-                        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs2.obw.edit")))
-                        .child(icon("pen", 16., idx::WHITE))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            crate::guide_editors::open_task(guild, &home_t, Some(i));
-                            cx.notify();
-                        })),
+                    button_sm(
+                        ("obw-task-edit", i),
+                        SharedString::default(),
+                        BtnKind::Primary,
+                    )
+                    .min_w(z(32.))
+                    .w(z(32.))
+                    .px(z(0.))
+                    .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                        "gs2.obw.edit"
+                    )))
+                    .child(icon("pen", 16., idx::WHITE))
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        crate::guide_editors::open_task(guild, &home_t, Some(i));
+                        cx.notify();
+                    })),
                 )
             });
         actions = actions.child(div().mt(z(12.)).child(row).when_some(error, |d, msg| {
-            d.child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_FEEDBACK_CRITICAL, msg))
+            d.child(text(
+                12.,
+                16.,
+                FontWeight::MEDIUM,
+                idx::TEXT_FEEDBACK_CRITICAL,
+                msg,
+            ))
         }));
     }
     if list.len() < crate::guide_editors::MAX_TASKS {
         let home_t = h.clone();
-        actions = actions.child(dashed_add("obw-add-task", phoenix_i18n::t!("gs2.obw.add_task")).on_click(cx.listener(move |_, _, _, cx| {
-            crate::guide_editors::open_task(guild, &home_t, None);
-            cx.notify();
-        })));
+        actions = actions.child(
+            dashed_add("obw-add-task", phoenix_i18n::t!("gs2.obw.add_task")).on_click(cx.listener(
+                move |_, _, _, cx| {
+                    crate::guide_editors::open_task(guild, &home_t, None);
+                    cx.notify();
+                },
+            )),
+        );
     }
     left = left.child(actions);
     left = left
@@ -1919,7 +2017,9 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
     for (i, r) in resources.iter().enumerate() {
         let home_r = h.clone();
         let cid = str_of(r, "channel_id").to_owned();
-        let Some(ch) = c.list.iter().find(|x| x.id == cid) else { continue };
+        let Some(ch) = c.list.iter().find(|x| x.id == cid) else {
+            continue;
+        };
         let writable = !resource_channel_ok(ch);
         let desc = str_of(r, "description").to_owned();
         let thumb = guide_icon_src(r, "resource-channels");
@@ -1964,9 +2064,18 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
                                 .group_hover(grp, |s| s.visible())
                                 .child(icon("server/drag", 14., idx::INTERACTIVE_TEXT_DEFAULT)),
                         )
-                        .on_drag(GuideDrag { kind: GuideDragKind::Resource, index: i, title: dt }, |drag, _, _, cx| {
-                            cx.new(|_| GuideDragView { title: drag.title.clone() })
-                        })
+                        .on_drag(
+                            GuideDrag {
+                                kind: GuideDragKind::Resource,
+                                index: i,
+                                title: dt,
+                            },
+                            |drag, _, _, cx| {
+                                cx.new(|_| GuideDragView {
+                                    title: drag.title.clone(),
+                                })
+                            },
+                        )
                         .drag_over::<GuideDrag>(move |style, drag, _, _| {
                             if drag.kind == GuideDragKind::Resource && drag.index != i {
                                 if i < drag.index {
@@ -1985,7 +2094,12 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
                             }
                         }))
                         .when_some(thumb, |d, src| {
-                            d.child(div().flex_none().mt(z(2.)).child(gpui::img(src).size(z(32.)).rounded(z(8.))))
+                            d.child(
+                                div()
+                                    .flex_none()
+                                    .mt(z(2.))
+                                    .child(gpui::img(src).size(z(32.)).rounded(z(8.))),
+                            )
                         })
                         .child(
                             div()
@@ -1994,9 +2108,15 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
                                 .flex()
                                 .flex_col()
                                 .gap(z(4.))
-                                .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, title).truncate())
+                                .child(
+                                    text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, title)
+                                        .truncate(),
+                                )
                                 .when(!desc.is_empty(), |d| {
-                                    d.child(text(12., 16., FontWeight::MEDIUM, idx::TEXT_MUTED, desc).truncate())
+                                    d.child(
+                                        text(12., 16., FontWeight::MEDIUM, idx::TEXT_MUTED, desc)
+                                            .truncate(),
+                                    )
                                 }),
                         )
                         .child(
@@ -2008,12 +2128,16 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
                             .min_w(z(32.))
                             .w(z(32.))
                             .px(z(0.))
-                            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs2.obw.edit")))
+                            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                                "gs2.obw.edit"
+                            )))
                             .child(icon("pen", 16., idx::WHITE))
-                            .on_click(cx.listener(move |_, _, _, cx| {
-                                crate::guide_editors::open_resource(guild, &home_r, Some(i));
-                                cx.notify();
-                            })),
+                            .on_click(cx.listener(
+                                move |_, _, _, cx| {
+                                    crate::guide_editors::open_resource(guild, &home_r, Some(i));
+                                    cx.notify();
+                                },
+                            )),
                         ),
                 )
                 .when(writable, |d| {
@@ -2029,13 +2153,19 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
     }
     if resources.len() < crate::guide_editors::MAX_RESOURCES {
         let home_r = h.clone();
-        res = res.child(dashed_add("obw-add-res", phoenix_i18n::t!("gs2.obw.add_resource")).on_click(cx.listener(move |_, _, _, cx| {
-            crate::guide_editors::open_resource(guild, &home_r, None);
-            cx.notify();
-        })));
+        res = res.child(
+            dashed_add("obw-add-res", phoenix_i18n::t!("gs2.obw.add_resource")).on_click(
+                cx.listener(move |_, _, _, cx| {
+                    crate::guide_editors::open_resource(guild, &home_r, None);
+                    cx.notify();
+                }),
+            ),
+        );
     }
     left = left.child(res);
-    left = left.child(section_sep()).child(banner_section(guild, c.banner, cx));
+    left = left
+        .child(section_sep())
+        .child(banner_section(guild, c.banner, cx));
     let tab = crate::flag(guild, "obw-preview-member").unwrap_or(false);
     let right = div()
         .w(z(264.))
@@ -2119,7 +2249,13 @@ fn banner_section<H: Host>(guild: Id, enabled: bool, cx: &mut Context<H>) -> gpu
             .items_center()
             .gap(z(4.))
             .child(icon("boost", 12., idx::GUILD_BOOSTING_PINK))
-            .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_SUBTLE, phoenix_i18n::t!("gs2.obw.unlocked")))
+            .child(text(
+                14.,
+                18.,
+                FontWeight::MEDIUM,
+                idx::TEXT_SUBTLE,
+                phoenix_i18n::t!("gs2.obw.unlocked"),
+            ))
     } else {
         div()
             .id("obw-banner-level")
@@ -2132,9 +2268,17 @@ fn banner_section<H: Host>(guild: Id, enabled: bool, cx: &mut Context<H>) -> gpu
             .items_center()
             .gap(z(4.))
             .cursor_pointer()
-            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("gs2.obw.learn_more")))
+            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                "gs2.obw.learn_more"
+            )))
             .child(icon("boost", 12., idx::INTERACTIVE_TEXT_DEFAULT))
-            .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_SUBTLE, phoenix_i18n::t!("gs2.obw.level2")))
+            .child(text(
+                14.,
+                18.,
+                FontWeight::MEDIUM,
+                idx::TEXT_SUBTLE,
+                phoenix_i18n::t!("gs2.obw.level2"),
+            ))
             .on_click(cx.listener(move |_, _, _, cx| {
                 crate::guide_editors::open_boost_upsell(guild);
                 cx.notify();
@@ -2193,7 +2337,9 @@ fn banner_section<H: Host>(guild: Id, enabled: bool, cx: &mut Context<H>) -> gpu
                         .h(z(180.))
                         .rounded(z(12.))
                         .bg(banner_fill(enabled))
-                        .when(!enabled, |d| d.cursor(gpui::CursorStyle::OperationNotAllowed))
+                        .when(!enabled, |d| {
+                            d.cursor(gpui::CursorStyle::OperationNotAllowed)
+                        })
                         .child(
                             div()
                                 .absolute()
@@ -2205,7 +2351,15 @@ fn banner_section<H: Host>(guild: Id, enabled: bool, cx: &mut Context<H>) -> gpu
                                 .flex()
                                 .items_center()
                                 .justify_center()
-                                .child(icon("image-plus", 18., if phoenix_theme::is_light() { idx::PRIMARY_500 } else { idx::PRIMARY_400 })),
+                                .child(icon(
+                                    "image-plus",
+                                    18.,
+                                    if phoenix_theme::is_light() {
+                                        idx::PRIMARY_500
+                                    } else {
+                                        idx::PRIMARY_400
+                                    },
+                                )),
                         ),
                 ),
         )
@@ -2390,8 +2544,22 @@ fn review_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
     };
     let lead = phoenix_i18n::t!("gs2.obw.r_of", n = a, of = total);
     let full: SharedString = format!("{lead}{}", phoenix_i18n::t!("gs2.obw.r_assignable")).into();
-    let hl = t(if pct > 85. { idx::TEXT_STRONG } else { idx::STATUS_WARNING });
-    let desc2 = div().text_size(z(12.)).line_height(z(16.)).text_color(t(idx::TEXT_DEFAULT)).child(gpui::StyledText::new(full).with_highlights([(0..lead.len(), gpui::HighlightStyle { color: Some(hl), ..Default::default() })]));
+    let hl = t(if pct > 85. {
+        idx::TEXT_STRONG
+    } else {
+        idx::STATUS_WARNING
+    });
+    let desc2 = div()
+        .text_size(z(12.))
+        .line_height(z(16.))
+        .text_color(t(idx::TEXT_DEFAULT))
+        .child(gpui::StyledText::new(full).with_highlights([(
+            0..lead.len(),
+            gpui::HighlightStyle {
+                color: Some(hl),
+                ..Default::default()
+            },
+        )]));
     let (st3, k3) = home_status(&c.home, &c.list);
     let started3 = home_configured(&c.home);
     let desc3 = text(
@@ -2413,42 +2581,43 @@ fn review_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
             .border_color(t(idx::BORDER_SUBTLE))
     };
     let header = (!c.enabled).then(|| {
-            div()
-                .px(z(16.))
-                .py(z(12.))
-                .rounded_tl(z(8.))
-                .rounded_tr(z(8.))
-                .bg(t(idx::BACKGROUND_BASE_LOWEST))
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .gap(z(2.))
-                        .child(text(
-                            16.,
-                            20.,
-                            FontWeight::SEMIBOLD,
-                            idx::TEXT_STRONG,
-                            phoenix_i18n::t!("gs2.obw.ready"),
-                        ))
-                        .child(text(
-                            12.,
-                            16.,
-                            FontWeight::NORMAL,
-                            idx::TEXT_DEFAULT,
-                            phoenix_i18n::t!("gs2.obw.ready_desc"),
-                        )),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap(z(8.))
-                        .child(button_sm(
+        div()
+            .px(z(16.))
+            .py(z(12.))
+            .rounded_tl(z(8.))
+            .rounded_tr(z(8.))
+            .bg(t(idx::BACKGROUND_BASE_LOWEST))
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap(z(2.))
+                    .child(text(
+                        16.,
+                        20.,
+                        FontWeight::SEMIBOLD,
+                        idx::TEXT_STRONG,
+                        phoenix_i18n::t!("gs2.obw.ready"),
+                    ))
+                    .child(text(
+                        12.,
+                        16.,
+                        FontWeight::NORMAL,
+                        idx::TEXT_DEFAULT,
+                        phoenix_i18n::t!("gs2.obw.ready_desc"),
+                    )),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap(z(8.))
+                    .child(
+                        button_sm(
                             "obw-preview",
                             phoenix_i18n::t!("gs2.obw.preview"),
                             BtnKind::Secondary,
@@ -2459,20 +2628,25 @@ fn review_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
                                 a.close_modal(cx);
                                 a.open_onboarding_preview(guild, data.clone(), cx);
                             })
-                        }))
-                        .child(
-                            button_sm("obw-enable", phoenix_i18n::t!("gs2.obw.enable"), BtnKind::Primary)
-                                .on_click({
-                                    let home = c.home.clone();
-                                    let ok = home_valid(&c.home, &c.list);
-                                    cx.listener(move |a, _, _, cx| {
-                                        for w in toggle_writes(guild.0, false, &home, ok) {
-                                            a.blocked_write(w, cx);
-                                        }
-                                    })
-                                }),
-                        ),
-                )
+                        }),
+                    )
+                    .child(
+                        button_sm(
+                            "obw-enable",
+                            phoenix_i18n::t!("gs2.obw.enable"),
+                            BtnKind::Primary,
+                        )
+                        .on_click({
+                            let home = c.home.clone();
+                            let ok = home_valid(&c.home, &c.list);
+                            cx.listener(move |a, _, _, cx| {
+                                for w in toggle_writes(guild.0, false, &home, ok) {
+                                    a.blocked_write(w, cx);
+                                }
+                            })
+                        }),
+                    ),
+            )
     });
     let rows = div()
         .w_full()
@@ -2533,7 +2707,13 @@ fn review_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
             .items_center()
             .gap(z(8.))
             .child(icon("warning", 12., idx::TEXT_MUTED))
-            .child(div().flex_1().min_w_0().child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED, phoenix_i18n::t!("gs2.obw.roles_warning"))))
+            .child(div().flex_1().min_w_0().child(text(
+                14.,
+                18.,
+                FontWeight::MEDIUM,
+                idx::TEXT_MUTED,
+                phoenix_i18n::t!("gs2.obw.roles_warning"),
+            )))
     });
     div().w_full().child(rows).children(warn).into_any_element()
 }
@@ -2541,7 +2721,10 @@ fn review_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
 pub const EXAMPLES_URL: &str = "https://support.discord.com/hc/en-us/articles/10394859532823";
 
 pub fn toggle_writes(guild: u64, enabled: bool, home: &Value, home_ok: bool) -> Vec<GuardedWrite> {
-    let mut w = vec![GuardedWrite::put_onboarding(guild, json!({ "enabled": !enabled }))];
+    let mut w = vec![GuardedWrite::put_onboarding(
+        guild,
+        json!({ "enabled": !enabled }),
+    )];
     if !enabled && home_ok {
         let mut body = home.clone();
         body["enabled"] = json!(true);
@@ -2556,26 +2739,56 @@ fn enabled_review<H: Host>(c: &Ctx, rows: gpui::Div, cx: &mut Context<H>) -> Any
     let data = preview_data(c);
     let home = c.home.clone();
     let bullet = |k: &'static str| {
-        text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT, format!("\u{2022} {}", phoenix_i18n::t!(k)))
+        text(
+            14.,
+            18.,
+            FontWeight::MEDIUM,
+            idx::TEXT_DEFAULT,
+            format!("\u{2022} {}", phoenix_i18n::t!(k)),
+        )
     };
     div()
         .w_full()
         .flex()
         .flex_col()
-        .child(div().mb(z(8.)).child(text(20., 24., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.obw.on_title"))))
-        .child(div().mb(z(8.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.obw.on_lead"))))
+        .child(div().mb(z(8.)).child(text(
+            20.,
+            24.,
+            FontWeight::SEMIBOLD,
+            idx::TEXT_STRONG,
+            phoenix_i18n::t!("gs2.obw.on_title"),
+        )))
+        .child(div().mb(z(8.)).child(text(
+            16.,
+            20.,
+            FontWeight::NORMAL,
+            idx::TEXT_DEFAULT,
+            phoenix_i18n::t!("gs2.obw.on_lead"),
+        )))
         .child(
             div()
                 .flex()
                 .items_center()
-                .child(link(phoenix_i18n::t!("gs2.obw.examples")).id("obw-on-ex").on_click(|_, _, cx| cx.open_url(EXAMPLES_URL)))
+                .child(
+                    link(phoenix_i18n::t!("gs2.obw.examples"))
+                        .id("obw-on-ex")
+                        .on_click(|_, _, cx| cx.open_url(EXAMPLES_URL)),
+                )
                 .child(div().mx(z(8.)).child(dot()))
-                .child(link(phoenix_i18n::t!("gs2.obw.preview")).id("obw-on-pv").on_click(cx.listener(move |a, _, _, cx| {
-                    a.close_modal(cx);
-                    a.open_onboarding_preview(guild, data.clone(), cx);
-                })))
+                .child(
+                    link(phoenix_i18n::t!("gs2.obw.preview"))
+                        .id("obw-on-pv")
+                        .on_click(cx.listener(move |a, _, _, cx| {
+                            a.close_modal(cx);
+                            a.open_onboarding_preview(guild, data.clone(), cx);
+                        })),
+                )
                 .child(div().mx(z(8.)).child(dot()))
-                .child(link(phoenix_i18n::t!(if advanced { "gs2.obw.to_regular" } else { "gs2.obw.to_advanced" }))),
+                .child(link(phoenix_i18n::t!(if advanced {
+                    "gs2.obw.to_regular"
+                } else {
+                    "gs2.obw.to_advanced"
+                }))),
         )
         .child(
             div()
@@ -2585,7 +2798,13 @@ fn enabled_review<H: Host>(c: &Ctx, rows: gpui::Div, cx: &mut Context<H>) -> Any
                 .bg(t(idx::BACKGROUND_BASE_LOWER))
                 .flex()
                 .flex_col()
-                .child(div().mb(z(8.)).child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.obw.recent"))))
+                .child(div().mb(z(8.)).child(text(
+                    16.,
+                    20.,
+                    FontWeight::SEMIBOLD,
+                    idx::TEXT_STRONG,
+                    phoenix_i18n::t!("gs2.obw.recent"),
+                )))
                 .child(bullet("gs2.obw.recent1"))
                 .child(bullet("gs2.obw.recent2")),
         )
@@ -2613,14 +2832,30 @@ fn enabled_review<H: Host>(c: &Ctx, rows: gpui::Div, cx: &mut Context<H>) -> Any
                                 .flex()
                                 .flex_col()
                                 .gap(z(4.))
-                                .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!("gs2.obw.on_switch")))
-                                .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_MUTED, phoenix_i18n::t!("gs2.obw.on_switch_desc"))),
+                                .child(text(
+                                    16.,
+                                    20.,
+                                    FontWeight::MEDIUM,
+                                    idx::TEXT_STRONG,
+                                    phoenix_i18n::t!("gs2.obw.on_switch"),
+                                ))
+                                .child(text(
+                                    14.,
+                                    18.,
+                                    FontWeight::NORMAL,
+                                    idx::TEXT_MUTED,
+                                    phoenix_i18n::t!("gs2.obw.on_switch_desc"),
+                                )),
                         )
-                        .child(phoenix_ui_kit::controls::switch("obw-on-switch", true).on_click(cx.listener(move |a, _, _, cx| {
-                            for w in toggle_writes(guild.0, true, &home, false) {
-                                a.blocked_write(w, cx);
-                            }
-                        }))),
+                        .child(
+                            phoenix_ui_kit::controls::switch("obw-on-switch", true).on_click(
+                                cx.listener(move |a, _, _, cx| {
+                                    for w in toggle_writes(guild.0, true, &home, false) {
+                                        a.blocked_write(w, cx);
+                                    }
+                                }),
+                            ),
+                        ),
                 )
                 .child(rows),
         )
@@ -2843,14 +3078,19 @@ pub fn notice<H: Host>(app: &H, guild: Id, cx: &mut Context<H>) -> Option<AnyEle
                     idx::TEXT_DEFAULT,
                     phoenix_i18n::t!(bk),
                 ))
-                .child(div().mt(z(16.)).flex().child(
-                    button("obw-tip-ok", phoenix_i18n::t!("gs2.obw.got_it"), BtnKind::Primary).on_click(
-                        cx.listener(move |_, _, _, cx| {
+                .child(
+                    div().mt(z(16.)).flex().child(
+                        button(
+                            "obw-tip-ok",
+                            phoenix_i18n::t!("gs2.obw.got_it"),
+                            BtnKind::Primary,
+                        )
+                        .on_click(cx.listener(move |_, _, _, cx| {
                             crate::set_flag(guild, &format!("ob-tip-{cur}"), true);
                             cx.notify();
-                        }),
+                        })),
                     ),
-                )),
+                ),
         );
     }
     Some(bar.into_any_element())
@@ -2935,7 +3175,10 @@ mod tests {
         let (a, m) = coverage(&l, &[], std::slice::from_ref(&p));
         assert_eq!((a.len(), m.len()), (2, 1));
         assert_eq!(questions_status(&l, &[], &[]).0, Status::None);
-        assert_eq!(questions_status(&l, &[], std::slice::from_ref(&p)).0, Status::Warning);
+        assert_eq!(
+            questions_status(&l, &[], std::slice::from_ref(&p)).0,
+            Status::Warning
+        );
         assert_eq!(questions_status(&l, &["10".into()], &[p]).0, Status::Good);
     }
 
@@ -3046,7 +3289,10 @@ mod tests {
         assert_eq!(on[0].path, "/guilds/5/onboarding");
         assert_eq!(on[0].body, Some(json!({ "enabled": true })));
         assert_eq!(on[1].path, "/guilds/5/new-member-welcome");
-        assert_eq!(on[1].body.as_ref().and_then(|b| b.get("enabled")), Some(&json!(true)));
+        assert_eq!(
+            on[1].body.as_ref().and_then(|b| b.get("enabled")),
+            Some(&json!(true))
+        );
         assert_eq!(toggle_writes(5, false, &home, false).len(), 1);
         let off = toggle_writes(5, true, &home, true);
         assert_eq!(off.len(), 1);
@@ -3064,7 +3310,16 @@ mod tests {
     }
 
     fn chan(kind: u64, public: bool, chattable: bool) -> Chan {
-        Chan { id: "5".into(), name: "c".into(), kind, parent: None, position: 0, public, private: !public, chattable }
+        Chan {
+            id: "5".into(),
+            name: "c".into(),
+            kind,
+            parent: None,
+            position: 0,
+            public,
+            private: !public,
+            chattable,
+        }
     }
 
     #[test]
@@ -3082,9 +3337,15 @@ mod tests {
     #[test]
     fn guide_icons_come_from_the_cdn_or_the_draft() {
         let hash = json!({ "channel_id": "7", "icon": "abc" });
-        assert!(matches!(guide_icon_src(&hash, "resource-channels"), Some(gpui::ImageSource::Resource(_))));
+        assert!(matches!(
+            guide_icon_src(&hash, "resource-channels"),
+            Some(gpui::ImageSource::Resource(_))
+        ));
         let draft = json!({ "channel_id": "7", "icon": "data:image/png;base64,YWJj" });
-        assert!(matches!(guide_icon_src(&draft, "new-member-actions"), Some(gpui::ImageSource::Image(_))));
+        assert!(matches!(
+            guide_icon_src(&draft, "new-member-actions"),
+            Some(gpui::ImageSource::Image(_))
+        ));
         assert!(guide_icon_src(&json!({ "channel_id": "7", "icon": null }), "x").is_none());
     }
 }

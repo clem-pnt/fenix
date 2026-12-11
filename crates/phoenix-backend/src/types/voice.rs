@@ -1,7 +1,7 @@
 use std::collections::{HashSet, VecDeque};
 
-use phoenix_voice::connection::ConnStats;
 use phoenix_model::Id;
+use phoenix_voice::connection::ConnStats;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum VoiceStatus {
@@ -37,7 +37,11 @@ impl VoiceStatus {
     }
 
     pub fn from_disconnect(reason: &str) -> Self {
-        if reason.contains("ip discovery") { VoiceStatus::NoRoute } else { VoiceStatus::Failed }
+        if reason.contains("ip discovery") {
+            VoiceStatus::NoRoute
+        } else {
+            VoiceStatus::Failed
+        }
     }
 }
 
@@ -81,7 +85,10 @@ pub enum StreamSource {
     #[cfg(windows)]
     Camera(String),
     #[cfg(windows)]
-    Selected { target: phoenix_voice::media::desktop::Target, size: Option<(u32, u32)> },
+    Selected {
+        target: phoenix_voice::media::desktop::Target,
+        size: Option<(u32, u32)>,
+    },
 }
 
 impl StreamSource {
@@ -118,8 +125,17 @@ pub enum VoiceControl {
     SetPttDelay(u32),
     SetCamera(bool),
     SetCameraDevice(Option<String>),
-    StartStream { source: StreamSource, resolution: u32, fps: u32, sound: bool },
-    UpdateStreamQuality { resolution: u32, fps: u32, sound: bool },
+    StartStream {
+        source: StreamSource,
+        resolution: u32,
+        fps: u32,
+        sound: bool,
+    },
+    UpdateStreamQuality {
+        resolution: u32,
+        fps: u32,
+        sound: bool,
+    },
     StopStream,
     WatchStream(String),
     WatchAfterJoin(String),
@@ -154,7 +170,10 @@ impl VoiceUi {
         match ev {
             VoiceUiEvent::Status(s) => {
                 self.status = s;
-                if matches!(s, VoiceStatus::Idle | VoiceStatus::Failed | VoiceStatus::NoRoute) {
+                if matches!(
+                    s,
+                    VoiceStatus::Idle | VoiceStatus::Failed | VoiceStatus::NoRoute
+                ) {
                     self.speaking.clear();
                     self.ping_ms = None;
                     self.e2ee = false;
@@ -203,7 +222,10 @@ impl VoiceUi {
                 self.input_detected = Some(d);
                 self.input_detected_once |= d;
             }
-            VoiceUiEvent::SpeakingFlags { .. } | VoiceUiEvent::Clients { .. } | VoiceUiEvent::CameraFailed(_) | VoiceUiEvent::ScreenFailed(_) => {}
+            VoiceUiEvent::SpeakingFlags { .. }
+            | VoiceUiEvent::Clients { .. }
+            | VoiceUiEvent::CameraFailed(_)
+            | VoiceUiEvent::ScreenFailed(_) => {}
             VoiceUiEvent::Stream(e) => match e {
                 StreamUiEvent::Live(k) => {
                     self.own_stream = k;
@@ -235,7 +257,11 @@ impl VoiceUi {
     pub fn inbound_loss_pct(&self) -> f32 {
         let s = self.stats;
         let total = s.packets_received + s.packets_lost;
-        if total == 0 { 0. } else { s.packets_lost as f32 * 100. / total as f32 }
+        if total == 0 {
+            0.
+        } else {
+            s.packets_lost as f32 * 100. / total as f32
+        }
     }
 
     pub fn is_speaking(&self, user: Id) -> bool {
@@ -266,14 +292,38 @@ mod tests {
 
     #[test]
     fn status_labels_follow_the_client() {
-        assert_eq!(VoiceStatus::Connected.label(false), ("voice.connected", StatusKind::Connected));
-        assert_eq!(VoiceStatus::Connected.label(true), ("voice.video_connected", StatusKind::Connected));
-        assert_eq!(VoiceStatus::AwaitingEndpoint.label(false).0, "voice.waiting_server");
-        assert_eq!(VoiceStatus::Connecting.label(false), ("voice.rtc_connecting", StatusKind::Connecting));
-        assert_eq!(VoiceStatus::Idle.label(false), ("voice.disconnected", StatusKind::Error));
-        assert_eq!(VoiceStatus::from_disconnect("timed out: ip discovery"), VoiceStatus::NoRoute);
-        assert_eq!(VoiceStatus::from_disconnect("gateway closed (code Some(4006)): session"), VoiceStatus::Failed);
-        assert_eq!(VoiceStatus::Failed.label(false), ("voice.rtc_disconnected", StatusKind::Error));
+        assert_eq!(
+            VoiceStatus::Connected.label(false),
+            ("voice.connected", StatusKind::Connected)
+        );
+        assert_eq!(
+            VoiceStatus::Connected.label(true),
+            ("voice.video_connected", StatusKind::Connected)
+        );
+        assert_eq!(
+            VoiceStatus::AwaitingEndpoint.label(false).0,
+            "voice.waiting_server"
+        );
+        assert_eq!(
+            VoiceStatus::Connecting.label(false),
+            ("voice.rtc_connecting", StatusKind::Connecting)
+        );
+        assert_eq!(
+            VoiceStatus::Idle.label(false),
+            ("voice.disconnected", StatusKind::Error)
+        );
+        assert_eq!(
+            VoiceStatus::from_disconnect("timed out: ip discovery"),
+            VoiceStatus::NoRoute
+        );
+        assert_eq!(
+            VoiceStatus::from_disconnect("gateway closed (code Some(4006)): session"),
+            VoiceStatus::Failed
+        );
+        assert_eq!(
+            VoiceStatus::Failed.label(false),
+            ("voice.rtc_disconnected", StatusKind::Error)
+        );
     }
 
     #[test]
@@ -281,12 +331,21 @@ mod tests {
         let mut v = VoiceUi::default();
         v.apply(VoiceUiEvent::Status(VoiceStatus::Connected));
         v.apply(VoiceUiEvent::Ping(42));
-        v.apply(VoiceUiEvent::Speaking { user: Id(5), speaking: true });
+        v.apply(VoiceUiEvent::Speaking {
+            user: Id(5),
+            speaking: true,
+        });
         assert!(v.is_speaking(Id(5)));
         assert_eq!(v.quality(), Quality::Good);
-        v.apply(VoiceUiEvent::Speaking { user: Id(5), speaking: false });
+        v.apply(VoiceUiEvent::Speaking {
+            user: Id(5),
+            speaking: false,
+        });
         assert!(!v.is_speaking(Id(5)));
-        v.apply(VoiceUiEvent::Speaking { user: Id(6), speaking: true });
+        v.apply(VoiceUiEvent::Speaking {
+            user: Id(6),
+            speaking: true,
+        });
         v.apply(VoiceUiEvent::Status(VoiceStatus::Idle));
         assert!(v.speaking.is_empty() && v.ping_ms.is_none());
         for p in 0..50 {
@@ -294,7 +353,11 @@ mod tests {
         }
         assert_eq!(v.ping_history.len(), PING_HISTORY);
         assert_eq!(v.average_ping(), Some((10..50).sum::<u32>() / 40));
-        v.apply(VoiceUiEvent::Stats(ConnStats { packets_received: 90, packets_lost: 10, ..Default::default() }));
+        v.apply(VoiceUiEvent::Stats(ConnStats {
+            packets_received: 90,
+            packets_lost: 10,
+            ..Default::default()
+        }));
         assert!((v.inbound_loss_pct() - 10.).abs() < 0.01);
     }
 }

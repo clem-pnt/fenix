@@ -238,7 +238,7 @@ impl RegisterForm {
     }
 
     pub fn apply_meta(&mut self, meta: LocationMetadata) {
-        self.consent = !meta.consent_required;
+        self.consent = !meta.consent_required || phoenix_api::instance::is_fenix();
         self.promo = meta.promo_email.is_some_and(|p| p.pre_checked);
         self.meta = Some(meta);
     }
@@ -715,6 +715,10 @@ fn linked(id: &'static str, parts: [SharedString; 5]) -> AnyElement {
 }
 
 fn consent_block<H: LoginHost>(f: &RegisterForm, cx: &mut Context<H>) -> AnyElement {
+    if phoenix_api::instance::is_fenix() {
+        // Self-hosted instances have no Discord terms to accept.
+        return div().into_any_element();
+    }
     let required = f.meta.is_some_and(|m| m.consent_required);
     if required {
         let text = linked(

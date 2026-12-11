@@ -12,7 +12,10 @@ pub fn sound_url(id: Id) -> String {
 }
 
 pub fn playback_volume(sound_volume: f32, setting: f32, output_volume: u32) -> f32 {
-    (sound_volume * (perceptual(setting) / 100.) * crate::prefs::amplitude(output_volume as f32).min(1.)).clamp(0., 1.)
+    (sound_volume
+        * (perceptual(setting) / 100.)
+        * crate::prefs::amplitude(output_volume as f32).min(1.))
+    .clamp(0., 1.)
 }
 
 #[derive(Default)]

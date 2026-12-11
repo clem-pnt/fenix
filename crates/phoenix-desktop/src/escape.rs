@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use phoenix_backend::backend::BoxFuture;
 use gpui::{Context, Window};
+use phoenix_backend::backend::BoxFuture;
 use phoenix_model::Id;
 
 use crate::shortcut_nav::ShortcutNavHost;
@@ -77,7 +77,15 @@ const POPOUTS: &[Step] = &[
     Step::HeaderPopouts,
     Step::Launcher,
 ];
-const CHAT: &[Step] = &[Step::Switcher, Step::ModView, Step::ThreadForm, Step::Search, Step::Edit, Step::Editing, Step::Reply];
+const CHAT: &[Step] = &[
+    Step::Switcher,
+    Step::ModView,
+    Step::ThreadForm,
+    Step::Search,
+    Step::Edit,
+    Step::Editing,
+    Step::Reply,
+];
 
 pub trait EscapeHost: ShortcutNavHost {
     fn escape(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) -> bool;
@@ -94,12 +102,20 @@ pub trait EscapeHost: ShortcutNavHost {
     fn return_to_present(&mut self, cx: &mut Context<Self>);
 }
 
-fn run<H: EscapeHost>(app: &mut H, steps: &[Step], window: &mut Window, cx: &mut Context<H>) -> bool {
+fn run<H: EscapeHost>(
+    app: &mut H,
+    steps: &[Step],
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> bool {
     steps.iter().any(|s| app.escape(*s, window, cx))
 }
 
 pub fn escape_stack<H: EscapeHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
-    if app.escape(Step::Captcha, window, cx) || run(app, MEDIA, window, cx) || app.escape(Step::ShortcutHelp, window, cx) {
+    if app.escape(Step::Captcha, window, cx)
+        || run(app, MEDIA, window, cx)
+        || app.escape(Step::ShortcutHelp, window, cx)
+    {
         return;
     }
     if app.settings_open() {
@@ -122,11 +138,14 @@ pub fn escape_stack<H: EscapeHost>(app: &mut H, window: &mut Window, cx: &mut Co
 }
 
 fn channel_unread<H: EscapeHost>(app: &H, id: Id) -> bool {
-    app.nav_channel(id).is_some_and(|c| c.unread || c.mentions > 0)
+    app.nav_channel(id)
+        .is_some_and(|c| c.unread || c.mentions > 0)
 }
 
 fn escape_ack<H: EscapeHost>(app: &mut H, cx: &mut Context<H>) -> bool {
-    let Some(ch) = app.sel().channel else { return false };
+    let Some(ch) = app.sel().channel else {
+        return false;
+    };
     let detached = app.is_detached();
     app.clear_new_messages();
     if !channel_unread(app, ch) {
@@ -146,7 +165,10 @@ fn ack_side<H: EscapeHost>(app: &mut H, thread: Id, cx: &mut Context<H>) -> bool
 }
 
 pub fn guild_has_unread<H: ShortcutNavHost>(app: &H, g: Id) -> bool {
-    app.nav_guild_channels(g).iter().filter_map(|id| app.nav_channel(*id)).any(|c| (c.unread && !c.muted) || c.mentions > 0)
+    app.nav_guild_channels(g)
+        .iter()
+        .filter_map(|id| app.nav_channel(*id))
+        .any(|c| (c.unread && !c.muted) || c.mentions > 0)
 }
 
 pub fn mark_server_read<H: EscapeHost>(app: &mut H, cx: &mut Context<H>) {
@@ -165,7 +187,12 @@ pub trait QuitHost: phoenix_backend::state::Slices + Sized + 'static {
     fn shutdown_backend(&self);
 }
 
-pub fn restart_for_update<H: QuitHost>(app: &mut H, exe: std::path::PathBuf, window: &mut Window, cx: &mut Context<H>) {
+pub fn restart_for_update<H: QuitHost>(
+    app: &mut H,
+    exe: std::path::PathBuf,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     let guild = app.sel().guild.map(|g| g.0);
     let channel = app.sel().channel.map(|c| c.0);
     let url = crate::local_update::route_url(guild, channel);
@@ -202,10 +229,14 @@ pub fn quit<H: QuitHost>(app: &mut H, cx: &mut Context<H>) {
         app.shutdown_backend();
     }
     cx.spawn(async move |_, cx| {
-        let timer = cx.background_executor().timer(std::time::Duration::from_millis(1500));
+        let timer = cx
+            .background_executor()
+            .timer(std::time::Duration::from_millis(1500));
         futures::future::select(rx, Box::pin(timer)).await;
         if restarting {
-            cx.background_executor().timer(std::time::Duration::from_millis(150)).await;
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(150))
+                .await;
             crate::local_update::exec_pending();
         }
         cx.update(|cx| cx.quit());

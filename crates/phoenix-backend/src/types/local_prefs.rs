@@ -63,7 +63,8 @@ impl LocalPrefs {
         self.flag("streamer", false) && self.flag("st-info", true)
     }
     pub fn notifications_on(&self) -> bool {
-        self.desktop_notifications && !(self.flag("streamer", false) && self.flag("st-notifs", true))
+        self.desktop_notifications
+            && !(self.flag("streamer", false) && self.flag("st-notifs", true))
     }
     pub fn flag(&self, id: &str, default: bool) -> bool {
         self.ui.get(id).map(|v| *v != 0).unwrap_or(default)
@@ -76,20 +77,34 @@ impl LocalPrefs {
         let f = |k: &str| v.get(k).and_then(Value::as_f64);
         let b = |k: &str, def: bool| v.get(k).and_then(Value::as_bool).unwrap_or(def);
         Self {
-            clips_directory: v.get("clips_directory").and_then(Value::as_str).map(PathBuf::from).filter(|p| p.is_absolute()),
-            font_size: f("font_size").map(|x| (x as f32).clamp(12., 24.)).unwrap_or(d.font_size),
-            zoom: f("zoom").map(|x| (x as u32).clamp(50, 200)).unwrap_or(d.zoom),
+            clips_directory: v
+                .get("clips_directory")
+                .and_then(Value::as_str)
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute()),
+            font_size: f("font_size")
+                .map(|x| (x as f32).clamp(12., 24.))
+                .unwrap_or(d.font_size),
+            zoom: f("zoom")
+                .map(|x| (x as u32).clamp(50, 200))
+                .unwrap_or(d.zoom),
             desktop_notifications: b("desktop_notifications", d.desktop_notifications),
             notification_sounds: b("notification_sounds", d.notification_sounds),
             reduced_motion: b("reduced_motion", d.reduced_motion),
             animate_emoji: b("animate_emoji", d.animate_emoji),
-            saturation: f("saturation").map(|x| (x as u32).min(100)).unwrap_or(d.saturation),
+            saturation: f("saturation")
+                .map(|x| (x as u32).min(100))
+                .unwrap_or(d.saturation),
             minimize_to_tray: b("minimize_to_tray", d.minimize_to_tray),
             beta_channel: b("beta_channel", d.beta_channel),
             ui: v
                 .get("ui")
                 .and_then(Value::as_object)
-                .map(|o| o.iter().filter_map(|(k, v)| Some((k.clone(), v.as_u64()?))).collect())
+                .map(|o| {
+                    o.iter()
+                        .filter_map(|(k, v)| Some((k.clone(), v.as_u64()?)))
+                        .collect()
+                })
                 .unwrap_or_default(),
             registered_games: strings(v, "registered_games"),
             trusted_domains: strings(v, "trusted_domains"),
@@ -97,9 +112,24 @@ impl LocalPrefs {
             collapsed_in_inbox: v
                 .get("collapsed_in_inbox")
                 .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(|x| x.as_u64().or_else(|| x.as_str().and_then(|s| s.parse().ok()))).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| {
+                            x.as_u64()
+                                .or_else(|| x.as_str().and_then(|s| s.parse().ok()))
+                        })
+                        .collect()
+                })
                 .unwrap_or_default(),
-            keybinds: v.get("keybinds").and_then(Value::as_array).map(|a| a.iter().filter_map(crate::types::keybind::Keybind::from_json).collect()).unwrap_or_default(),
+            keybinds: v
+                .get("keybinds")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(crate::types::keybind::Keybind::from_json)
+                        .collect()
+                })
+                .unwrap_or_default(),
         }
     }
     pub fn to_json(&self) -> Value {
@@ -136,12 +166,22 @@ impl LocalPrefs {
     }
     pub fn save_blocking(&self) {
         let Some(p) = config_path() else { return };
-        write_prefs(&p, &serde_json::to_vec_pretty(&self.to_json()).unwrap_or_default());
+        write_prefs(
+            &p,
+            &serde_json::to_vec_pretty(&self.to_json()).unwrap_or_default(),
+        );
     }
 }
 
 fn strings(v: &Value, key: &str) -> std::collections::BTreeSet<String> {
-    v.get(key).and_then(Value::as_array).map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect()).unwrap_or_default()
+    v.get(key)
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| s.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn write_prefs(p: &std::path::Path, data: &[u8]) {
@@ -161,7 +201,10 @@ mod mcp_tests {
     #[test]
     fn ai_automation_stays_off_for_new_and_existing_profiles() {
         assert!(!LocalPrefs::from_json(&serde_json::json!({})).mcp_automation());
-        assert!(!LocalPrefs::from_json(&serde_json::json!({ "ui": { "protected-writes": 1 } })).mcp_automation());
+        assert!(
+            !LocalPrefs::from_json(&serde_json::json!({ "ui": { "protected-writes": 1 } }))
+                .mcp_automation()
+        );
         let mut p = LocalPrefs::from_json(&serde_json::json!({}));
         p.ui.insert(MCP_AUTOMATION.to_owned(), 1);
         assert!(p.mcp_automation());

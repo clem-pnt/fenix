@@ -20,9 +20,17 @@ impl Stamp {
             Ok(m) => Self {
                 path: path.to_owned(),
                 len: m.len(),
-                mtime: m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as u64),
+                mtime: m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_nanos() as u64),
             },
-            Err(_) => Self { path: path.to_owned(), len: u64::MAX, mtime: 0 },
+            Err(_) => Self {
+                path: path.to_owned(),
+                len: u64::MAX,
+                mtime: 0,
+            },
         }
     }
 
@@ -32,7 +40,11 @@ impl Stamp {
 
     fn from_json(v: &Value) -> Option<Self> {
         let a = v.as_array()?;
-        Some(Self { path: a.first()?.as_str()?.to_owned(), len: a.get(1)?.as_u64()?, mtime: a.get(2)?.as_u64()? })
+        Some(Self {
+            path: a.first()?.as_str()?.to_owned(),
+            len: a.get(1)?.as_u64()?,
+            mtime: a.get(2)?.as_u64()?,
+        })
     }
 }
 
@@ -78,7 +90,12 @@ impl Key {
             format: v.get("format")?.as_u64()?,
             version: v.get("version")?.as_str()?.to_owned(),
             fontconfig: v.get("fontconfig")?.as_u64()?,
-            sources: v.get("sources")?.as_array()?.iter().map(Stamp::from_json).collect::<Option<_>>()?,
+            sources: v
+                .get("sources")?
+                .as_array()?
+                .iter()
+                .map(Stamp::from_json)
+                .collect::<Option<_>>()?,
         })
     }
 }
@@ -101,7 +118,10 @@ impl Origin {
         if let Some(p) = v.get("source").and_then(Value::as_str) {
             return Some(Self::Source(p.to_owned()));
         }
-        Some(Self::Built { file: v.get("built")?.as_str()?.to_owned(), len: v.get("len")?.as_u64()? })
+        Some(Self::Built {
+            file: v.get("built")?.as_str()?.to_owned(),
+            len: v.get("len")?.as_u64()?,
+        })
     }
 }
 
@@ -129,9 +149,19 @@ impl Manifest {
         Some(Self {
             key: Key::from_json(v.get("key")?)?,
             build: v.get("build")?.as_str()?.to_owned(),
-            chain: v.get("chain")?.as_array()?.iter().map(|s| s.as_str().map(str::to_owned)).collect::<Option<_>>()?,
+            chain: v
+                .get("chain")?
+                .as_array()?
+                .iter()
+                .map(|s| s.as_str().map(str::to_owned))
+                .collect::<Option<_>>()?,
             web_noto: v.get("web_noto")?.as_bool()?,
-            blobs: v.get("blobs")?.as_array()?.iter().map(Origin::from_json).collect::<Option<_>>()?,
+            blobs: v
+                .get("blobs")?
+                .as_array()?
+                .iter()
+                .map(Origin::from_json)
+                .collect::<Option<_>>()?,
         })
     }
 }
@@ -166,11 +196,23 @@ pub fn load(dir: &Path, fontconfig: u64) -> Option<Loaded> {
         };
         blobs.push(b);
     }
-    Some(Loaded { chain: m.chain, web_noto: m.web_noto, blobs })
+    Some(Loaded {
+        chain: m.chain,
+        web_noto: m.web_noto,
+        blobs,
+    })
 }
 
-pub fn save(dir: &Path, key: Key, chain: &[String], web_noto: bool, blobs: &[(Option<String>, &[u8])]) -> std::io::Result<()> {
-    let nanos = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+pub fn save(
+    dir: &Path,
+    key: Key,
+    chain: &[String],
+    web_noto: bool,
+    blobs: &[(Option<String>, &[u8])],
+) -> std::io::Result<()> {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
     let build = format!("{BUILD_PREFIX}{nanos}-{}", std::process::id());
     let bdir = dir.join(&build);
     std::fs::create_dir_all(&bdir)?;
@@ -181,13 +223,25 @@ pub fn save(dir: &Path, key: Key, chain: &[String], web_noto: bool, blobs: &[(Op
             None => {
                 let file = format!("{i:02}.ttf");
                 std::fs::write(bdir.join(&file), bytes)?;
-                origins.push(Origin::Built { file, len: bytes.len() as u64 });
+                origins.push(Origin::Built {
+                    file,
+                    len: bytes.len() as u64,
+                });
             }
         }
     }
-    let m = Manifest { key, build: build.clone(), chain: chain.to_vec(), web_noto, blobs: origins };
+    let m = Manifest {
+        key,
+        build: build.clone(),
+        chain: chain.to_vec(),
+        web_noto,
+        blobs: origins,
+    };
     let tmp = dir.join(format!("{CURRENT}.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, serde_json::to_vec(&m.to_json()).map_err(std::io::Error::other)?)?;
+    std::fs::write(
+        &tmp,
+        serde_json::to_vec(&m.to_json()).map_err(std::io::Error::other)?,
+    )?;
     std::fs::rename(&tmp, dir.join(CURRENT))?;
     for e in std::fs::read_dir(dir)?.flatten() {
         let name = e.file_name();
@@ -218,14 +272,21 @@ mod tests {
         let src = src.to_string_lossy().into_owned();
         let key = Key::current(7, [src.clone(), src.clone()]);
         assert_eq!(key.sources.len(), 1);
-        let chain = vec!["Phx Noto Sans".to_string(), "Phx Noto Color Emoji".to_string()];
+        let chain = vec![
+            "Phx Noto Sans".to_string(),
+            "Phx Noto Color Emoji".to_string(),
+        ];
         let built: &[u8] = b"built-bytes";
-        let items: Vec<(Option<String>, &[u8])> = vec![(None, built), (Some(src.clone()), b"ignored".as_slice())];
+        let items: Vec<(Option<String>, &[u8])> =
+            vec![(None, built), (Some(src.clone()), b"ignored".as_slice())];
         save(&d, key, &chain, true, &items).unwrap();
         let l = load(&d, 7).expect("cache hit");
         assert_eq!(l.chain, chain);
         assert!(l.web_noto);
-        assert_eq!(l.blobs.iter().map(|b| &b[..]).collect::<Vec<_>>(), vec![built, b"source-bytes".as_slice()]);
+        assert_eq!(
+            l.blobs.iter().map(|b| &b[..]).collect::<Vec<_>>(),
+            vec![built, b"source-bytes".as_slice()]
+        );
         assert!(load(&d, 8).is_none());
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -236,14 +297,35 @@ mod tests {
         let src = d.join("face.ttf");
         std::fs::write(&src, b"one").unwrap();
         let src = src.to_string_lossy().into_owned();
-        save(&d, Key::current(1, [src.clone()]), &[], false, &[(None, b"x".as_slice())]).unwrap();
+        save(
+            &d,
+            Key::current(1, [src.clone()]),
+            &[],
+            false,
+            &[(None, b"x".as_slice())],
+        )
+        .unwrap();
         assert!(load(&d, 1).is_some());
         std::fs::write(&src, b"three").unwrap();
         assert!(load(&d, 1).is_none());
-        save(&d, Key::current(1, [src.clone()]), &[], false, &[(None, b"y".as_slice())]).unwrap();
-        let builds = std::fs::read_dir(&d).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(BUILD_PREFIX)).count();
+        save(
+            &d,
+            Key::current(1, [src.clone()]),
+            &[],
+            false,
+            &[(None, b"y".as_slice())],
+        )
+        .unwrap();
+        let builds = std::fs::read_dir(&d)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with(BUILD_PREFIX))
+            .count();
         assert_eq!(builds, 1);
-        let m = Manifest::from_json(&serde_json::from_slice(&std::fs::read(d.join(CURRENT)).unwrap()).unwrap()).unwrap();
+        let m = Manifest::from_json(
+            &serde_json::from_slice(&std::fs::read(d.join(CURRENT)).unwrap()).unwrap(),
+        )
+        .unwrap();
         std::fs::write(d.join(&m.build).join("00.ttf"), b"truncated!").unwrap();
         assert!(load(&d, 1).is_none());
         let _ = std::fs::remove_dir_all(&d);
@@ -264,11 +346,26 @@ mod tests {
     #[test]
     fn manifest_round_trips_through_json() {
         let m = Manifest {
-            key: Key { format: FORMAT, version: "1".into(), fontconfig: 3, sources: vec![Stamp { path: "/a".into(), len: 2, mtime: 9 }] },
+            key: Key {
+                format: FORMAT,
+                version: "1".into(),
+                fontconfig: 3,
+                sources: vec![Stamp {
+                    path: "/a".into(),
+                    len: 2,
+                    mtime: 9,
+                }],
+            },
             build: "b-1".into(),
             chain: vec!["A".into()],
             web_noto: false,
-            blobs: vec![Origin::Built { file: "00.ttf".into(), len: 4 }, Origin::Source("/a".into())],
+            blobs: vec![
+                Origin::Built {
+                    file: "00.ttf".into(),
+                    len: 4,
+                },
+                Origin::Source("/a".into()),
+            ],
         };
         assert_eq!(Manifest::from_json(&m.to_json()), Some(m));
     }

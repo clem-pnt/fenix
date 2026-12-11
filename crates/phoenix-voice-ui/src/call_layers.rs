@@ -6,7 +6,8 @@ use phoenix_theme::z;
 use crate::call::{set_strip_open, strip_open};
 use crate::call_controls::participants_pill;
 
-pub type TileRender<'a, H, T> = &'a dyn Fn(&H, &T, f32, f32, f32, f32, &mut Context<H>) -> AnyElement;
+pub type TileRender<'a, H, T> =
+    &'a dyn Fn(&H, &T, f32, f32, f32, f32, &mut Context<H>) -> AnyElement;
 
 #[derive(Clone, Copy)]
 pub struct LayerBox {
@@ -23,7 +24,13 @@ pub fn in_strip() -> bool {
     IN_STRIP.with(|c| c.get())
 }
 
-pub fn grid_layer<H: 'static, T>(app: &H, tiles: &[T], bx: LayerBox, render: TileRender<H, T>, cx: &mut Context<H>) -> AnyElement {
+pub fn grid_layer<H: 'static, T>(
+    app: &H,
+    tiles: &[T],
+    bx: LayerBox,
+    render: TileRender<H, T>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let LayerBox { w: gw, h: gh, fade } = bx;
     let n = tiles.len();
     let g = crate::layout::grid(n, gw, gh);
@@ -43,26 +50,43 @@ pub fn grid_layer<H: 'static, T>(app: &H, tiles: &[T], bx: LayerBox, render: Til
         .flex()
         .flex_col()
         .children(tiles.chunks(g.columns.max(1)).enumerate().map(|(r, row)| {
-            div().flex_none().flex().justify_center().children(row.iter().enumerate().map(|(c, tile)| {
-                let i = r * g.columns + c;
-                div()
-                    .flex_none()
-                    .flex()
-                    .items_center()
-                    .when(g.pad_column, |d| d.px(z(2.)))
-                    .when(!g.last_column(i, n), |d| d.mr(z(8.)))
-                    .when(!g.last_row(i), |d| d.mb(z(8.)))
-                    .child(render(app, tile, tw, th, tw, fade, cx))
-            }))
+            div()
+                .flex_none()
+                .flex()
+                .justify_center()
+                .children(row.iter().enumerate().map(|(c, tile)| {
+                    let i = r * g.columns + c;
+                    div()
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .when(g.pad_column, |d| d.px(z(2.)))
+                        .when(!g.last_column(i, n), |d| d.mr(z(8.)))
+                        .when(!g.last_row(i), |d| d.mb(z(8.)))
+                        .child(render(app, tile, tw, th, tw, fade, cx))
+                }))
         }))
         .into_any_element()
 }
 
-pub fn focused_layer<H: 'static, T>(app: &H, tiles: &[T], fi: usize, aspect: f32, bx: LayerBox, render: TileRender<H, T>, cx: &mut Context<H>) -> AnyElement {
+pub fn focused_layer<H: 'static, T>(
+    app: &H,
+    tiles: &[T],
+    fi: usize,
+    aspect: f32,
+    bx: LayerBox,
+    render: TileRender<H, T>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     use crate::layout as cl;
     let LayerBox { w: gw, h: gh, fade } = bx;
     let open = strip_open();
-    let rest: Vec<&T> = tiles.iter().enumerate().filter(|(i, _)| *i != fi).map(|(_, t)| t).collect();
+    let rest: Vec<&T> = tiles
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != fi)
+        .map(|(_, t)| t)
+        .collect();
     let ft = &tiles[fi];
     let f = cl::focus(gw, gh, aspect, open, rest.len());
     let strip_shown = f.strip.is_some();
@@ -72,7 +96,13 @@ pub fn focused_layer<H: 'static, T>(app: &H, tiles: &[T], fi: usize, aspect: f32
         .left_0()
         .w(z(gw))
         .h(z(gh))
-        .child(div().absolute().left(z(f.x)).top(z(f.y)).child(render(app, ft, f.w, f.h, gw, fade, cx)))
+        .child(
+            div()
+                .absolute()
+                .left(z(f.x))
+                .top(z(f.y))
+                .child(render(app, ft, f.w, f.h, gw, fade, cx)),
+        )
         .children(f.strip.map(|s| {
             IN_STRIP.with(|c| c.set(true));
             let strip = div()
@@ -87,7 +117,15 @@ pub fn focused_layer<H: 'static, T>(app: &H, tiles: &[T], fi: usize, aspect: f32
                     div()
                         .flex_none()
                         .when(i > 0, |d| d.ml(z(cl::STRIP_GAP)))
-                        .child(render(app, tile, s.tile_w, cl::STRIP_TILE_H, s.rule_w, fade, cx))
+                        .child(render(
+                            app,
+                            tile,
+                            s.tile_w,
+                            cl::STRIP_TILE_H,
+                            s.rule_w,
+                            fade,
+                            cx,
+                        ))
                 }));
             IN_STRIP.with(|c| c.set(false));
             strip
@@ -96,9 +134,24 @@ pub fn focused_layer<H: 'static, T>(app: &H, tiles: &[T], fi: usize, aspect: f32
         .into_any_element()
 }
 
-fn strip_button<H: 'static>(open: bool, top: f32, fade: f32, cx: &mut Context<H>) -> impl IntoElement + use<H> {
-    div().absolute().left_0().right_0().top(z(top)).flex().justify_center().opacity(fade).child(participants_pill(open).on_click(cx.listener(|_: &mut H, _, _, cx| {
-        set_strip_open(!strip_open());
-        cx.notify();
-    })))
+fn strip_button<H: 'static>(
+    open: bool,
+    top: f32,
+    fade: f32,
+    cx: &mut Context<H>,
+) -> impl IntoElement + use<H> {
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .top(z(top))
+        .flex()
+        .justify_center()
+        .opacity(fade)
+        .child(
+            participants_pill(open).on_click(cx.listener(|_: &mut H, _, _, cx| {
+                set_strip_open(!strip_open());
+                cx.notify();
+            })),
+        )
 }

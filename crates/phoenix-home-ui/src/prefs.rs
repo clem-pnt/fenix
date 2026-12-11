@@ -22,7 +22,13 @@ impl NavPrefs {
             match (key, nums.as_slice()) {
                 ("last", [g, c]) => p.last_channel.push(((*g != 0).then_some(*g), *c)),
                 ("scroll", [channel, message, offset]) if u32::try_from(*offset).is_ok() => {
-                    p.scroll_positions.push((Id(*channel), ScrollPosition { message: Id(*message), offset: *offset as u32 }));
+                    p.scroll_positions.push((
+                        Id(*channel),
+                        ScrollPosition {
+                            message: Id(*message),
+                            offset: *offset as u32,
+                        },
+                    ));
                 }
                 ("collapsed", ids) => p.collapsed.extend(ids),
                 ("folders", ids) => p.folders.extend(ids),
@@ -41,7 +47,10 @@ impl NavPrefs {
             out.push_str(&format!("last {} {c}\n", g.unwrap_or(0)));
         }
         for (channel, position) in &self.scroll_positions {
-            out.push_str(&format!("scroll {} {} {}\n", channel.0, position.message.0, position.offset));
+            out.push_str(&format!(
+                "scroll {} {} {}\n",
+                channel.0, position.message.0, position.offset
+            ));
         }
         out.push_str(&format!("collapsed {}\n", join(&self.collapsed)));
         out.push_str(&format!("folders {}\n", join(&self.folders)));
@@ -54,15 +63,21 @@ impl NavPrefs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::requests::invite::invite_code;
     use crate::state::NavState;
     use phoenix_backend::types::home::NavEvent;
     use phoenix_model::{Channel, ChannelKind};
-    use crate::requests::invite::invite_code;
 
     #[test]
     fn invite_codes() {
-        assert_eq!(invite_code("https://discord.gg/rust").as_deref(), Some("rust"));
-        assert_eq!(invite_code("discord.com/invite/abc-DEF?event=1").as_deref(), Some("abc-DEF"));
+        assert_eq!(
+            invite_code("https://discord.gg/rust").as_deref(),
+            Some("rust")
+        );
+        assert_eq!(
+            invite_code("discord.com/invite/abc-DEF?event=1").as_deref(),
+            Some("abc-DEF")
+        );
         assert_eq!(invite_code("  xyz123 ").as_deref(), Some("xyz123"));
         assert_eq!(invite_code("hello world"), None);
         assert_eq!(invite_code(""), None);
@@ -72,7 +87,13 @@ mod tests {
     fn prefs_roundtrip() {
         let p = NavPrefs {
             last_channel: vec![(None, 5), (Some(7), 9)],
-            scroll_positions: vec![(Id(9), ScrollPosition { message: Id(42), offset: 13 })],
+            scroll_positions: vec![(
+                Id(9),
+                ScrollPosition {
+                    message: Id(42),
+                    offset: 13,
+                },
+            )],
             collapsed: vec![1, 2],
             folders: vec![3],
             hide_muted: vec![],
@@ -108,7 +129,10 @@ mod tests {
         s.apply(NavEvent::ThreadUpsert(t.clone()));
         assert!(s.other_threads[&Id(2)].is_empty());
         s.apply(NavEvent::ThreadActive(t));
-        assert!(s.other_threads[&Id(2)].is_empty(), "a joined thread never goes back to the popout list");
+        assert!(
+            s.other_threads[&Id(2)].is_empty(),
+            "a joined thread never goes back to the popout list"
+        );
         s.apply(NavEvent::ThreadDelete(Id(10)));
         assert!(s.find_thread(Id(10)).is_none());
     }

@@ -9,7 +9,8 @@ use tokio::net::{TcpListener, TcpStream};
 use crate::error::{ApiErrorBody, Error, Result};
 use crate::rest::CaptchaSolution;
 
-pub const HCAPTCHA_SCRIPT: &str = "https://js.hcaptcha.com/1/api.js?render=explicit&onload=phxLoad&recaptchacompat=off";
+pub const HCAPTCHA_SCRIPT: &str =
+    "https://js.hcaptcha.com/1/api.js?render=explicit&onload=phxLoad&recaptchacompat=off";
 const SOLVE_TIMEOUT: Duration = Duration::from_secs(600);
 const MAX_BODY: usize = 64 * 1024;
 pub const MAX_SOLVES: u32 = 3;
@@ -36,7 +37,10 @@ impl Challenge {
     pub fn from_body(body: &ApiErrorBody) -> Option<Self> {
         let sitekey = body.captcha_sitekey.clone().filter(|s| !s.is_empty())?;
         Some(Self {
-            service: body.captcha_service.clone().unwrap_or_else(|| "hcaptcha".into()),
+            service: body
+                .captcha_service
+                .clone()
+                .unwrap_or_else(|| "hcaptcha".into()),
             sitekey,
             rqdata: body.captcha_rqdata.clone().filter(|s| !s.is_empty()),
             invisible: body.should_serve_invisible,
@@ -69,21 +73,37 @@ where
 }
 
 fn esc_html(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
 }
 
 fn js_str(s: &str) -> String {
-    serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into()).replace("</", "<\\/")
+    serde_json::to_string(s)
+        .unwrap_or_else(|_| "\"\"".into())
+        .replace("</", "<\\/")
 }
 
 pub fn page(ch: &Challenge, text: &PageText, nonce: &str, embed: bool) -> String {
-    let lang = if text.lang.is_empty() { "en" } else { text.lang.as_str() };
-    let rqdata = ch.rqdata.as_deref().map(js_str).unwrap_or_else(|| "null".into());
+    let lang = if text.lang.is_empty() {
+        "en"
+    } else {
+        text.lang.as_str()
+    };
+    let rqdata = ch
+        .rqdata
+        .as_deref()
+        .map(js_str)
+        .unwrap_or_else(|| "null".into());
     let css = text.css.replace(['<', '>', '{', '}'], "");
     let (body_bg, chrome) = if embed {
         (
             "transparent",
-            format!(r#"<button id="x" type="button" aria-label="{}"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M17.3 18.7a1 1 0 0 0 1.4-1.4L13.42 12l5.3-5.3a1 1 0 0 0-1.42-1.4L12 10.58l-5.3-5.3a1 1 0 0 0-1.4 1.42L10.58 12l-5.3 5.3a1 1 0 1 0 1.42 1.4L12 13.42l5.3 5.3Z"/></svg></button>"#, esc_html(&text.close)),
+            format!(
+                r#"<button id="x" type="button" aria-label="{}"><svg width="24" height="24" viewBox="0 0 24 24"><path fill="currentColor" d="M17.3 18.7a1 1 0 0 0 1.4-1.4L13.42 12l5.3-5.3a1 1 0 0 0-1.42-1.4L12 10.58l-5.3-5.3a1 1 0 0 0-1.4 1.42L10.58 12l-5.3 5.3a1 1 0 1 0 1.42 1.4L12 13.42l5.3 5.3Z"/></svg></button>"#,
+                esc_html(&text.close)
+            ),
         )
     } else {
         ("var(--page)", String::new())
@@ -120,7 +140,14 @@ if(EMBED){{document.getElementById("m").addEventListener("mousedown",e=>{{if(e.t
         title = esc_html(&text.title),
         subtitle = esc_html(&text.subtitle),
         art = esc_html(&text.art),
-        cancel_btn = if embed { String::new() } else { format!(r#"<button id="c" type="button">{}</button>"#, esc_html(&text.cancel)) },
+        cancel_btn = if embed {
+            String::new()
+        } else {
+            format!(
+                r#"<button id="c" type="button">{}</button>"#,
+                esc_html(&text.cancel)
+            )
+        },
         scrim = if embed { "var(--scrim)" } else { "transparent" },
         theme = js_str(if text.light { "light" } else { "dark" }),
         done = js_str(&text.done),
@@ -139,7 +166,12 @@ enum Outcome {
     Continue,
 }
 
-async fn handle(stream: TcpStream, html: &str, embed_html: &str, nonce: &str) -> std::io::Result<Outcome> {
+async fn handle(
+    stream: TcpStream,
+    html: &str,
+    embed_html: &str,
+    nonce: &str,
+) -> std::io::Result<Outcome> {
     let mut reader = BufReader::new(stream);
     let mut request = String::new();
     reader.read_line(&mut request).await?;
@@ -164,18 +196,48 @@ async fn handle(stream: TcpStream, html: &str, embed_html: &str, nonce: &str) ->
     let cancel = format!("{base}/cancel");
     let embed = format!("{base}/embed");
     let (status, ctype, body, outcome) = match (method.as_str(), path.as_str()) {
-        ("GET", p) if p == base || p == base_slash => ("200 OK", "text/html; charset=utf-8", html.to_owned(), Outcome::Continue),
-        ("GET", p) if p == embed => ("200 OK", "text/html; charset=utf-8", embed_html.to_owned(), Outcome::Continue),
+        ("GET", p) if p == base || p == base_slash => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            html.to_owned(),
+            Outcome::Continue,
+        ),
+        ("GET", p) if p == embed => (
+            "200 OK",
+            "text/html; charset=utf-8",
+            embed_html.to_owned(),
+            Outcome::Continue,
+        ),
         ("POST", p) if p == solved && len <= MAX_BODY => {
             let token = String::from_utf8_lossy(&payload).trim().to_owned();
             if token.is_empty() {
-                ("400 Bad Request", "text/plain", String::new(), Outcome::Continue)
+                (
+                    "400 Bad Request",
+                    "text/plain",
+                    String::new(),
+                    Outcome::Continue,
+                )
             } else {
-                ("204 No Content", "text/plain", String::new(), Outcome::Solved(token))
+                (
+                    "204 No Content",
+                    "text/plain",
+                    String::new(),
+                    Outcome::Solved(token),
+                )
             }
         }
-        ("POST", p) if p == cancel => ("204 No Content", "text/plain", String::new(), Outcome::Cancelled),
-        _ => ("404 Not Found", "text/plain", String::new(), Outcome::Continue),
+        ("POST", p) if p == cancel => (
+            "204 No Content",
+            "text/plain",
+            String::new(),
+            Outcome::Cancelled,
+        ),
+        _ => (
+            "404 Not Found",
+            "text/plain",
+            String::new(),
+            Outcome::Continue,
+        ),
     };
     let head = format!(
         "HTTP/1.1 {status}\r\ncontent-type: {ctype}\r\ncontent-length: {}\r\ncache-control: no-store\r\nreferrer-policy: no-referrer\r\nconnection: close\r\n\r\n",
@@ -198,13 +260,23 @@ pub struct LocalPage {
 impl LocalPage {
     pub async fn bind(ch: &Challenge, text: &PageText) -> Result<Self> {
         if ch.service != "hcaptcha" {
-            return Err(Error::Protocol(format!("unsupported captcha service {}", ch.service)));
+            return Err(Error::Protocol(format!(
+                "unsupported captcha service {}",
+                ch.service
+            )));
         }
-        let listener = TcpListener::bind("127.0.0.1:0").await.map_err(|e| Error::Protocol(format!("captcha listener: {e}")))?;
+        let listener = TcpListener::bind("127.0.0.1:0")
+            .await
+            .map_err(|e| Error::Protocol(format!("captcha listener: {e}")))?;
         let nonce = uuid::Uuid::new_v4().simple().to_string();
         let html = page(ch, text, &nonce, false);
         let embed_html = page(ch, text, &nonce, true);
-        Ok(Self { listener, nonce, html, embed_html })
+        Ok(Self {
+            listener,
+            nonce,
+            html,
+            embed_html,
+        })
     }
 
     pub fn url(&self) -> String {
@@ -219,19 +291,33 @@ impl LocalPage {
     pub async fn wait(self) -> Option<String> {
         let serve = async {
             loop {
-                let Ok((stream, _)) = self.listener.accept().await else { return None };
-                match tokio::time::timeout(Duration::from_secs(10), handle(stream, &self.html, &self.embed_html, &self.nonce)).await {
+                let Ok((stream, _)) = self.listener.accept().await else {
+                    return None;
+                };
+                match tokio::time::timeout(
+                    Duration::from_secs(10),
+                    handle(stream, &self.html, &self.embed_html, &self.nonce),
+                )
+                .await
+                {
                     Ok(Ok(Outcome::Solved(t))) => return Some(t),
                     Ok(Ok(Outcome::Cancelled)) => return None,
                     _ => {}
                 }
             }
         };
-        tokio::time::timeout(SOLVE_TIMEOUT, serve).await.ok().flatten()
+        tokio::time::timeout(SOLVE_TIMEOUT, serve)
+            .await
+            .ok()
+            .flatten()
     }
 }
 
-pub async fn solve(body: &ApiErrorBody, text: &PageText, open: impl FnOnce(&str)) -> Option<CaptchaSolution> {
+pub async fn solve(
+    body: &ApiErrorBody,
+    text: &PageText,
+    open: impl FnOnce(&str),
+) -> Option<CaptchaSolution> {
     let ch = Challenge::from_body(body)?;
     let page = LocalPage::bind(&ch, text).await.ok()?;
     open(&page.url());
@@ -262,13 +348,35 @@ mod tests {
     #[test]
     fn page_escapes_server_strings() {
         let ch = Challenge::from_body(&body()).unwrap();
-        let html = page(&ch, &PageText { lang: "fr".into(), title: "<b>".into(), css: "--surface:red}</style>".into(), ..Default::default() }, "n", false);
+        let html = page(
+            &ch,
+            &PageText {
+                lang: "fr".into(),
+                title: "<b>".into(),
+                css: "--surface:red}</style>".into(),
+                ..Default::default()
+            },
+            "n",
+            false,
+        );
         assert!(html.contains("&lt;b&gt;"));
         assert!(!html.contains("rq\"</script>"));
         assert!(html.contains("hcaptcha.setData"));
         assert!(!html.contains("red}</style>"));
-        let embed = page(&ch, &PageText { light: true, ..Default::default() }, "n", true);
-        assert!(embed.contains(r#"theme:"light""#) && embed.contains(r#"id="x""#) && !embed.contains(r#"id="c""#));
+        let embed = page(
+            &ch,
+            &PageText {
+                light: true,
+                ..Default::default()
+            },
+            "n",
+            true,
+        );
+        assert!(
+            embed.contains(r#"theme:"light""#)
+                && embed.contains(r#"id="x""#)
+                && !embed.contains(r#"id="c""#)
+        );
     }
 
     #[tokio::test]
@@ -295,14 +403,29 @@ mod tests {
         let got = send(format!("GET {path} HTTP/1.1\r\nhost: x\r\n\r\n")).await;
         assert!(got.starts_with("HTTP/1.1 200") && got.contains("b2b02ab5"));
         let got = send(format!("GET {path}/embed HTTP/1.1\r\nhost: x\r\n\r\n")).await;
-        assert!(got.starts_with("HTTP/1.1 200") && got.contains("const N=") && got.contains("EMBED=true"));
-        assert!(send("POST /wrong/solved HTTP/1.1\r\ncontent-length: 3\r\n\r\nbad".into()).await.starts_with("HTTP/1.1 404"));
-        send(format!("POST {path}/solved HTTP/1.1\r\ncontent-length: 7\r\n\r\nP1_abcd")).await;
+        assert!(
+            got.starts_with("HTTP/1.1 200")
+                && got.contains("const N=")
+                && got.contains("EMBED=true")
+        );
+        assert!(
+            send("POST /wrong/solved HTTP/1.1\r\ncontent-length: 3\r\n\r\nbad".into())
+                .await
+                .starts_with("HTTP/1.1 404")
+        );
+        send(format!(
+            "POST {path}/solved HTTP/1.1\r\ncontent-length: 7\r\n\r\nP1_abcd"
+        ))
+        .await;
         let key = waiter.await.unwrap().unwrap();
         let sol = CaptchaSolution::from_challenge(key, &b);
         assert_eq!(
             sol.headers(),
-            vec![("x-captcha-key", "P1_abcd".to_owned()), ("x-captcha-rqtoken", "tok".to_owned()), ("x-captcha-session-id", "sess".to_owned())]
+            vec![
+                ("x-captcha-key", "P1_abcd".to_owned()),
+                ("x-captcha-rqtoken", "tok".to_owned()),
+                ("x-captcha-session-id", "sess".to_owned())
+            ]
         );
     }
 }

@@ -23,7 +23,11 @@ pub fn auto_options<'a>(
     channels: impl Iterator<Item = (Id, &'a str)>,
 ) -> Vec<api::SelectOption> {
     use api::SelectKind as K;
-    let opt = |label: String, value: u64| api::SelectOption { label, value: value.to_string(), ..Default::default() };
+    let opt = |label: String, value: u64| api::SelectOption {
+        label,
+        value: value.to_string(),
+        ..Default::default()
+    };
     let mut out = Vec::new();
     if matches!(kind, K::User | K::Mentionable) {
         out.extend(users.map(|(id, name)| opt(name.to_string(), id.0)));
@@ -38,14 +42,29 @@ pub fn auto_options<'a>(
     out
 }
 
-pub fn toggle_select(open: &mut Option<SelectKey>, values: &HashMap<SelectKey, Vec<String>>, key: SelectKey, max: u32) -> Option<Vec<String>> {
+pub fn toggle_select(
+    open: &mut Option<SelectKey>,
+    values: &HashMap<SelectKey, Vec<String>>,
+    key: SelectKey,
+    max: u32,
+) -> Option<Vec<String>> {
     let was_open = open.as_ref() == Some(&key);
-    let send = if was_open && max > 1 { values.get(&key).cloned() } else { None };
+    let send = if was_open && max > 1 {
+        values.get(&key).cloned()
+    } else {
+        None
+    };
     *open = if was_open { None } else { Some(key) };
     send
 }
 
-pub fn pick_option(open: &mut Option<SelectKey>, values: &mut HashMap<SelectKey, Vec<String>>, key: SelectKey, value: String, max: u32) -> Option<Vec<String>> {
+pub fn pick_option(
+    open: &mut Option<SelectKey>,
+    values: &mut HashMap<SelectKey, Vec<String>>,
+    key: SelectKey,
+    value: String,
+    max: u32,
+) -> Option<Vec<String>> {
     if max <= 1 {
         values.insert(key, vec![value.clone()]);
         *open = None;
@@ -88,12 +107,27 @@ mod tests {
         let mut open = None;
         let mut values = HashMap::new();
         assert_eq!(toggle_select(&mut open, &values, key.clone(), 3), None);
-        assert_eq!(pick_option(&mut open, &mut values, key.clone(), "x".into(), 3), None);
-        assert_eq!(pick_option(&mut open, &mut values, key.clone(), "y".into(), 3), None);
-        assert_eq!(pick_option(&mut open, &mut values, key.clone(), "x".into(), 3), None);
-        assert_eq!(toggle_select(&mut open, &values, key.clone(), 3), Some(vec!["y".to_string()]));
+        assert_eq!(
+            pick_option(&mut open, &mut values, key.clone(), "x".into(), 3),
+            None
+        );
+        assert_eq!(
+            pick_option(&mut open, &mut values, key.clone(), "y".into(), 3),
+            None
+        );
+        assert_eq!(
+            pick_option(&mut open, &mut values, key.clone(), "x".into(), 3),
+            None
+        );
+        assert_eq!(
+            toggle_select(&mut open, &values, key.clone(), 3),
+            Some(vec!["y".to_string()])
+        );
         assert!(open.is_none());
-        assert_eq!(pick_option(&mut open, &mut values, key.clone(), "z".into(), 1), Some(vec!["z".to_string()]));
+        assert_eq!(
+            pick_option(&mut open, &mut values, key.clone(), "z".into(), 1),
+            Some(vec!["z".to_string()])
+        );
     }
 
     #[test]
@@ -110,10 +144,32 @@ mod tests {
     #[test]
     fn auto_options_cap_at_25_and_prefix_roles_and_channels() {
         let users: Vec<(Id, &str)> = (0..30).map(|i| (Id(i), "u")).collect();
-        assert_eq!(auto_options(api::SelectKind::User, users.into_iter(), std::iter::empty(), std::iter::empty()).len(), 25);
-        let o = auto_options(api::SelectKind::Mentionable, std::iter::empty(), [(Id(2), "mod")].into_iter(), [(Id(3), "c")].into_iter());
-        assert_eq!(o.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(), vec!["@mod"]);
-        let o = auto_options(api::SelectKind::Channel, std::iter::empty(), std::iter::empty(), [(Id(3), "c")].into_iter());
+        assert_eq!(
+            auto_options(
+                api::SelectKind::User,
+                users.into_iter(),
+                std::iter::empty(),
+                std::iter::empty()
+            )
+            .len(),
+            25
+        );
+        let o = auto_options(
+            api::SelectKind::Mentionable,
+            std::iter::empty(),
+            [(Id(2), "mod")].into_iter(),
+            [(Id(3), "c")].into_iter(),
+        );
+        assert_eq!(
+            o.iter().map(|o| o.label.as_str()).collect::<Vec<_>>(),
+            vec!["@mod"]
+        );
+        let o = auto_options(
+            api::SelectKind::Channel,
+            std::iter::empty(),
+            std::iter::empty(),
+            [(Id(3), "c")].into_iter(),
+        );
         assert_eq!((o[0].label.as_str(), o[0].value.as_str()), ("#c", "3"));
     }
 }

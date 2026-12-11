@@ -18,7 +18,11 @@ pub fn deauth_request(token_id: u64) -> (&'static str, String) {
 }
 
 pub fn parse(v: &Value) -> Vec<AuthorizedApp> {
-    let id = |v: Option<&Value>| v.and_then(Value::as_str).and_then(|s| s.parse().ok()).unwrap_or(0u64);
+    let id = |v: Option<&Value>| {
+        v.and_then(Value::as_str)
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(0u64)
+    };
     let s = |v: Option<&Value>| v.and_then(Value::as_str).unwrap_or_default().to_owned();
     v.as_array()
         .into_iter()
@@ -32,9 +36,20 @@ pub fn parse(v: &Value) -> Vec<AuthorizedApp> {
                 name: s(g("name")),
                 icon: g("icon").and_then(Value::as_str).map(str::to_owned),
                 description: s(g("description")),
-                terms: g("terms_of_service_url").and_then(Value::as_str).is_some_and(|u| !u.is_empty()),
-                privacy: g("privacy_policy_url").and_then(Value::as_str).is_some_and(|u| !u.is_empty()),
-                scopes: t.get("scopes").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect(),
+                terms: g("terms_of_service_url")
+                    .and_then(Value::as_str)
+                    .is_some_and(|u| !u.is_empty()),
+                privacy: g("privacy_policy_url")
+                    .and_then(Value::as_str)
+                    .is_some_and(|u| !u.is_empty()),
+                scopes: t
+                    .get("scopes")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect(),
                 flags: g("flags").and_then(Value::as_u64).unwrap_or(0),
             }
         })
@@ -45,6 +60,9 @@ pub fn parse(v: &Value) -> Vec<AuthorizedApp> {
 mod tests {
     #[test]
     fn deauthorize_deletes_the_token() {
-        assert_eq!(super::deauth_request(42), ("DELETE", "/oauth2/tokens/42".to_owned()));
+        assert_eq!(
+            super::deauth_request(42),
+            ("DELETE", "/oauth2/tokens/42".to_owned())
+        );
     }
 }

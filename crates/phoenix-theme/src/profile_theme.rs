@@ -40,7 +40,11 @@ const fn a(f: f32) -> u32 {
 }
 
 fn app_scheme() -> Scheme {
-    if app_is_light() { Scheme::Light } else { Scheme::Dark }
+    if app_is_light() {
+        Scheme::Light
+    } else {
+        Scheme::Dark
+    }
 }
 
 fn app_is_light() -> bool {
@@ -50,7 +54,12 @@ fn app_is_light() -> bool {
 pub fn lookup(i: usize) -> Option<u32> {
     let t = ACTIVE.with(Cell::get)?;
     let s = scheme(t);
-    if matches!(i, idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT | idx::CONTROL_PRIMARY_BACKGROUND_HOVER | idx::CONTROL_PRIMARY_BACKGROUND_ACTIVE) {
+    if matches!(
+        i,
+        idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT
+            | idx::CONTROL_PRIMARY_BACKGROUND_HOVER
+            | idx::CONTROL_PRIMARY_BACKGROUND_ACTIVE
+    ) {
         let k = match i {
             idx::CONTROL_PRIMARY_BACKGROUND_HOVER => 0.9,
             idx::CONTROL_PRIMARY_BACKGROUND_ACTIVE => 0.8,
@@ -104,8 +113,11 @@ pub fn lookup(i: usize) -> Option<u32> {
         (Scheme::Dark, true) => Some(crate::generated::THEMES[0][i]),
         _ => None,
     };
-    let Some(kind) = mix_kind(i, s) else { return cross };
-    let under = cross.unwrap_or_else(|| crate::generated::THEMES[if s == Scheme::Light { 1 } else { 0 }][i]);
+    let Some(kind) = mix_kind(i, s) else {
+        return cross;
+    };
+    let under = cross
+        .unwrap_or_else(|| crate::generated::THEMES[if s == Scheme::Light { 1 } else { 0 }][i]);
     let (base, text) = crate::client_theme::custom_colors(t.0, t.1, s == Scheme::Dark);
     let color = if kind & 1 != 0 { text } else { base };
     let amount = if kind & 2 != 0 { TEXT_MIX } else { BASE_MIX };
@@ -127,9 +139,15 @@ fn mix_kind(i: usize, s: Scheme) -> Option<u8> {
             }
             v
         };
-        [table(crate::client_mix::DARK), table(crate::client_mix::LIGHT)]
+        [
+            table(crate::client_mix::DARK),
+            table(crate::client_mix::LIGHT),
+        ]
     });
-    k[usize::from(s == Scheme::Light)].get(i).copied().filter(|&v| v != u8::MAX)
+    k[usize::from(s == Scheme::Light)]
+        .get(i)
+        .copied()
+        .filter(|&v| v != u8::MAX)
 }
 
 pub fn active_scheme() -> Option<Scheme> {
@@ -179,10 +197,18 @@ mod lab {
 
     fn lin(c: f64) -> f64 {
         let c = c / 255.;
-        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
     }
     fn delin(c: f64) -> f64 {
-        255. * if c <= 0.003_04 { 12.92 * c } else { 1.055 * c.powf(1. / 2.4) - 0.055 }
+        255. * if c <= 0.003_04 {
+            12.92 * c
+        } else {
+            1.055 * c.powf(1. / 2.4) - 0.055
+        }
     }
     fn f(t: f64) -> f64 {
         if t > T3 { t.cbrt() } else { t / T2 + T0 }
@@ -229,7 +255,13 @@ fn join(c: [f64; 3]) -> u32 {
 
 fn hsl(rgb: u32) -> (f32, f32, f32) {
     let ch = |sh: u32| ((rgb >> sh) & 0xFF) as f32 / 255.;
-    let h: gpui::Hsla = gpui::Rgba { r: ch(16), g: ch(8), b: ch(0), a: 1. }.into();
+    let h: gpui::Hsla = gpui::Rgba {
+        r: ch(16),
+        g: ch(8),
+        b: ch(0),
+        a: 1.,
+    }
+    .into();
     (h.h, h.s, h.l)
 }
 
@@ -238,7 +270,11 @@ pub fn modal_background(theme: (u32, u32)) -> gpui::Hsla {
     let mid = join(lab::to_rgb([0, 1, 2].map(|i| (a[i] + b[i]) / 2.)));
     let (h, s, l) = hsl(mid);
     let l = (l * 100.).round() / 100.;
-    let l = if scheme(theme) == Scheme::Light { l.clamp(0.8, 1.) } else { l.clamp(0., 0.1) };
+    let l = if scheme(theme) == Scheme::Light {
+        l.clamp(0.8, 1.)
+    } else {
+        l.clamp(0., 0.1)
+    };
     gpui::hsla(h, s, l, 1.)
 }
 
@@ -265,13 +301,23 @@ pub fn modal_inner(theme: (u32, u32), p: f32) -> gpui::Hsla {
     let (wa, wb) = (0.6 * p, 1. - p);
     let al = wa + wb;
     let mix = |x: f32| (o * wa + x * wb) / al;
-    gpui::Rgba { r: mix(m.r), g: mix(m.g), b: mix(m.b), a: al }.into()
+    gpui::Rgba {
+        r: mix(m.r),
+        g: mix(m.g),
+        b: mix(m.b),
+        a: al,
+    }
+    .into()
 }
 
 fn oklab(rgb: u32) -> [f64; 3] {
     let lin = |c: f64| {
         let c = c / 255.;
-        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
     };
     let [r, g, b] = split(rgb).map(lin);
     let l = (0.412_221_470_8 * r + 0.536_332_536_3 * g + 0.051_445_992_9 * b).cbrt();
@@ -290,7 +336,11 @@ fn from_oklab([l, a, b]: [f64; 3]) -> u32 {
     let s_ = (l - 0.089_484_177_5 * a - 1.291_485_548 * b).powi(3);
     let enc = |c: f64| {
         let c = c.clamp(0., 1.);
-        255. * if c <= 0.003_130_8 { 12.92 * c } else { 1.055 * c.powf(1. / 2.4) - 0.055 }
+        255. * if c <= 0.003_130_8 {
+            12.92 * c
+        } else {
+            1.055 * c.powf(1. / 2.4) - 0.055
+        }
     };
     join([
         enc(4.076_741_662_1 * l_ - 3.307_711_591_3 * m_ + 0.230_969_929_2 * s_),
@@ -311,7 +361,10 @@ fn hsla_rgb(c: gpui::Hsla) -> u32 {
 
 pub fn video_tile_stops(theme: (u32, u32)) -> (u32, u32) {
     let modal = hsla_rgb(modal_background(theme));
-    (mix_oklab(theme.0, modal, 0.2), mix_oklab(theme.1, modal, 0.6))
+    (
+        mix_oklab(theme.0, modal, 0.2),
+        mix_oklab(theme.1, modal, 0.6),
+    )
 }
 
 #[cfg(test)]
@@ -327,7 +380,10 @@ mod tests {
         if crate::active() != crate::AppTheme::Light {
             assert_eq!(got, Some(crate::client_theme::mix(plain, base, BASE_MIX)));
         }
-        assert_eq!(scoped(Some(t), || lookup(idx::TEXT_DEFAULT)), Some(WHITE | a(0.960_784_3)));
+        assert_eq!(
+            scoped(Some(t), || lookup(idx::TEXT_DEFAULT)),
+            Some(WHITE | a(0.960_784_3))
+        );
     }
 
     #[test]
@@ -345,7 +401,8 @@ mod tests {
     fn app_scheme_scope_overrides_the_primary_luminance() {
         let light = (0x51_BD_D5, 0x51_BD_D5);
         assert_eq!(scheme(light), Scheme::Light);
-        let (s, bg) = scoped_app_scheme(Some(light), || (active_scheme(), composite(light, light.0)));
+        let (s, bg) =
+            scoped_app_scheme(Some(light), || (active_scheme(), composite(light, light.0)));
         assert_eq!(s, Some(app_scheme()));
         if app_scheme() == Scheme::Dark {
             assert_eq!(bg, 0x20_4C_55);
@@ -380,15 +437,33 @@ mod tests {
         let theme = (0x0B_3D_4F, 0x22_C7_D8);
         let m: gpui::Rgba = modal_background(theme).into();
         let modal = join([m.r, m.g, m.b].map(|v| f64::from(v) * 255.));
-        assert_eq!(video_tile_stops(theme), (mix_oklab(theme.0, modal, 0.2), mix_oklab(theme.1, modal, 0.6)));
+        assert_eq!(
+            video_tile_stops(theme),
+            (
+                mix_oklab(theme.0, modal, 0.2),
+                mix_oklab(theme.1, modal, 0.6)
+            )
+        );
         assert_eq!(video_tile_stops((0, 0)), (0, 0));
     }
 
     #[test]
     fn button_color_matches_live_samples() {
-        let near = |a: u32, b: u32| [16, 8, 0].iter().all(|sh| (((a >> sh) & 0xFF) as i32 - ((b >> sh) & 0xFF) as i32).abs() <= 3);
-        assert!(near(button_color(0x38_F5_38), 0x00_60_00), "{:06x}", button_color(0x38_F5_38));
-        assert!(near(button_color(0xFF_09_00), 0x8A_00_00), "{:06x}", button_color(0xFF_09_00));
+        let near = |a: u32, b: u32| {
+            [16, 8, 0]
+                .iter()
+                .all(|sh| (((a >> sh) & 0xFF) as i32 - ((b >> sh) & 0xFF) as i32).abs() <= 3)
+        };
+        assert!(
+            near(button_color(0x38_F5_38), 0x00_60_00),
+            "{:06x}",
+            button_color(0x38_F5_38)
+        );
+        assert!(
+            near(button_color(0xFF_09_00), 0x8A_00_00),
+            "{:06x}",
+            button_color(0xFF_09_00)
+        );
         assert!(near(button_color(0), 0x55_55_55), "{:06x}", button_color(0));
     }
 }
@@ -398,7 +473,9 @@ mod resolve_tests {
     #[test]
     fn primary_button_resolves_inside_scope() {
         use crate::{generated::idx, resolve, tok};
-        let v = super::scoped(Some((0xFF_D7_00, 0xFF_99_99)), || resolve(tok(idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT)));
+        let v = super::scoped(Some((0xFF_D7_00, 0xFF_99_99)), || {
+            resolve(tok(idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT))
+        });
         assert_eq!(v & 0xFF, 0xFF);
         assert_ne!(v, resolve(tok(idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT)));
     }

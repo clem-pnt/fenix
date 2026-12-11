@@ -1,9 +1,10 @@
 use std::{sync::mpsc, thread, time::Duration};
 
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_BACK, VK_CAPITAL, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1, VK_HOME, VK_INSERT, VK_LEFT, VK_LWIN, VK_MENU,
-    VK_NEXT, VK_OEM_1, VK_OEM_2, VK_OEM_3, VK_OEM_4, VK_OEM_5, VK_OEM_6, VK_OEM_7, VK_OEM_COMMA, VK_OEM_MINUS, VK_OEM_PERIOD, VK_OEM_PLUS, VK_PRIOR,
-    VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
+    GetAsyncKeyState, VK_BACK, VK_CAPITAL, VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE,
+    VK_F1, VK_HOME, VK_INSERT, VK_LEFT, VK_LWIN, VK_MENU, VK_NEXT, VK_OEM_1, VK_OEM_2, VK_OEM_3,
+    VK_OEM_4, VK_OEM_5, VK_OEM_6, VK_OEM_7, VK_OEM_COMMA, VK_OEM_MINUS, VK_OEM_PERIOD, VK_OEM_PLUS,
+    VK_PRIOR, VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
 
 type Keys = Vec<(String, String)>;
@@ -26,37 +27,49 @@ struct Bound {
 }
 
 impl Worker {
-    pub fn start(event: impl Fn(&str, bool) + Send + 'static, registered: impl Fn(Keys) + Send + 'static) -> std::io::Result<Self> {
+    pub fn start(
+        event: impl Fn(&str, bool) + Send + 'static,
+        registered: impl Fn(Keys) + Send + 'static,
+    ) -> std::io::Result<Self> {
         let (sender, receiver) = mpsc::channel::<Keys>();
-        thread::Builder::new().name("phoenix-global-keybinds".into()).spawn(move || {
-            let mut active: Vec<Bound> = Vec::new();
-            loop {
-                match receiver.recv_timeout(if active.is_empty() { IDLE } else { POLL }) {
-                    Ok(keys) => {
-                        release(&mut active, &event);
-                        let mut bound = Vec::new();
-                        for (id, stroke) in keys {
-                            let Some((modifiers, key)) = parse(&stroke) else { continue };
-                            active.push(Bound { id: id.clone(), modifiers, key, down: false });
-                            bound.push((id, stroke));
+        thread::Builder::new()
+            .name("phoenix-global-keybinds".into())
+            .spawn(move || {
+                let mut active: Vec<Bound> = Vec::new();
+                loop {
+                    match receiver.recv_timeout(if active.is_empty() { IDLE } else { POLL }) {
+                        Ok(keys) => {
+                            release(&mut active, &event);
+                            let mut bound = Vec::new();
+                            for (id, stroke) in keys {
+                                let Some((modifiers, key)) = parse(&stroke) else {
+                                    continue;
+                                };
+                                active.push(Bound {
+                                    id: id.clone(),
+                                    modifiers,
+                                    key,
+                                    down: false,
+                                });
+                                bound.push((id, stroke));
+                            }
+                            registered(bound);
                         }
-                        registered(bound);
+                        Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                        Err(mpsc::RecvTimeoutError::Timeout) => {}
                     }
-                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
-                    Err(mpsc::RecvTimeoutError::Timeout) => {}
-                }
-                let held = modifiers_down();
-                for b in &mut active {
-                    let now = pressed(b.modifiers, held, is_down(b.key));
-                    if now != b.down {
-                        b.down = now;
-                        event(&b.id, now);
+                    let held = modifiers_down();
+                    for b in &mut active {
+                        let now = pressed(b.modifiers, held, is_down(b.key));
+                        if now != b.down {
+                            b.down = now;
+                            event(&b.id, now);
+                        }
                     }
                 }
-            }
-            release(&mut active, &event);
-            registered(Vec::new());
-        })?;
+                release(&mut active, &event);
+                registered(Vec::new());
+            })?;
         Ok(Self(sender))
     }
 
@@ -80,7 +93,13 @@ fn is_down(vk: u16) -> bool {
 
 fn modifiers_down() -> u8 {
     let mut m = 0;
-    for (vk, bit) in [(VK_CONTROL, MOD_CTRL), (VK_MENU, MOD_ALT), (VK_SHIFT, MOD_SHIFT), (VK_LWIN, MOD_WIN), (VK_RWIN, MOD_WIN)] {
+    for (vk, bit) in [
+        (VK_CONTROL, MOD_CTRL),
+        (VK_MENU, MOD_ALT),
+        (VK_SHIFT, MOD_SHIFT),
+        (VK_LWIN, MOD_WIN),
+        (VK_RWIN, MOD_WIN),
+    ] {
         if is_down(vk) {
             m |= bit;
         }
@@ -132,7 +151,9 @@ pub fn parse(stroke: &str) -> Option<(u8, u16)> {
         "\\" => VK_OEM_5,
         "]" => VK_OEM_6,
         "'" => VK_OEM_7,
-        key if key.len() == 1 && key.as_bytes()[0].is_ascii_alphanumeric() => u16::from(key.as_bytes()[0].to_ascii_uppercase()),
+        key if key.len() == 1 && key.as_bytes()[0].is_ascii_alphanumeric() => {
+            u16::from(key.as_bytes()[0].to_ascii_uppercase())
+        }
         function if function.len() > 1 && function.starts_with('f') => {
             let number: u16 = function[1..].parse().ok()?;
             if !(1..=24).contains(&number) {
@@ -154,7 +175,10 @@ mod tests {
         assert_eq!(parse("f8"), Some((0, VK_F1 + 7)));
         assert_eq!(parse("`"), Some((0, VK_OEM_3)));
         assert_eq!(parse("m"), Some((0, u16::from(b'M'))));
-        assert_eq!(parse("ctrl-shift-m"), Some((MOD_CTRL | MOD_SHIFT, u16::from(b'M'))));
+        assert_eq!(
+            parse("ctrl-shift-m"),
+            Some((MOD_CTRL | MOD_SHIFT, u16::from(b'M')))
+        );
         assert_eq!(parse("alt-f9"), Some((MOD_ALT, VK_F1 + 8)));
         assert_eq!(parse("super-space"), Some((MOD_WIN, VK_SPACE)));
         assert_eq!(parse("f"), Some((0, u16::from(b'F'))));

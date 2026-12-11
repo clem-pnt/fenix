@@ -20,7 +20,14 @@ pub struct RtpHeader {
 
 impl RtpHeader {
     pub fn new(payload_type: u8, sequence: u16, timestamp: u32, ssrc: u32, marker: bool) -> Self {
-        Self { marker, payload_type, sequence, timestamp, ssrc, extension: None }
+        Self {
+            marker,
+            payload_type,
+            sequence,
+            timestamp,
+            ssrc,
+            extension: None,
+        }
     }
 
     pub fn write(&self, out: &mut Vec<u8>) {
@@ -63,7 +70,9 @@ pub fn parse_packet(p: &[u8]) -> Result<(RtpHeader, &[u8])> {
         let h = p.get(off..off + 4).ok_or(Error::Malformed("ext hdr"))?;
         let profile = u16::from_be_bytes([h[0], h[1]]);
         let words = u16::from_be_bytes([h[2], h[3]]) as usize;
-        let body = p.get(off + 4..off + 4 + words * 4).ok_or(Error::Malformed("ext body"))?;
+        let body = p
+            .get(off + 4..off + 4 + words * 4)
+            .ok_or(Error::Malformed("ext body"))?;
         extension = Some((profile, body.to_vec()));
         off += 4 + words * 4;
     }
@@ -147,7 +156,15 @@ pub struct RtpSender {
 
 impl RtpSender {
     pub fn new(ssrc: u32, payload_type: u8) -> Self {
-        Self { ssrc, payload_type, sequence: rand::random(), packets_sent: 0, octets_sent: 0, last_timestamp: 0, last_sent: None }
+        Self {
+            ssrc,
+            payload_type,
+            sequence: rand::random(),
+            packets_sent: 0,
+            octets_sent: 0,
+            last_timestamp: 0,
+            last_sent: None,
+        }
     }
 
     pub fn wrap(&mut self, payloads: Vec<Vec<u8>>, timestamp: u32) -> Vec<Vec<u8>> {
@@ -158,7 +175,13 @@ impl RtpSender {
             .into_iter()
             .enumerate()
             .map(|(i, p)| {
-                let h = RtpHeader::new(self.payload_type, self.sequence, timestamp, self.ssrc, i + 1 == n);
+                let h = RtpHeader::new(
+                    self.payload_type,
+                    self.sequence,
+                    timestamp,
+                    self.ssrc,
+                    i + 1 == n,
+                );
                 self.sequence = self.sequence.wrapping_add(1);
                 self.packets_sent = self.packets_sent.wrapping_add(1);
                 self.octets_sent = self.octets_sent.wrapping_add(p.len() as u32);
@@ -174,7 +197,10 @@ mod tests {
 
     #[test]
     fn reads_video_orientation_among_video_extensions() {
-        assert_eq!(video_rotation(0xbede, &[0x22, 1, 2, 3, 0xd0, 0x01, 0, 0]), Some(90));
+        assert_eq!(
+            video_rotation(0xbede, &[0x22, 1, 2, 3, 0xd0, 0x01, 0, 0]),
+            Some(90)
+        );
         assert_eq!(video_rotation(0xbede, &[0x51, 7, 8, 0x30, 0x03]), Some(270));
         assert_eq!(video_rotation(0xbede, &[0x30, 0x0a, 0, 0]), Some(180));
         assert_eq!(video_rotation(0xbede, &[0x22, 1, 2, 3]), None);

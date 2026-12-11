@@ -1,7 +1,7 @@
 use gpui::{AnyElement, App, FontWeight, IntoElement, SharedString, div, img, prelude::*};
 use phoenix_model::{Embed, Id};
 use phoenix_text::richtext::RichText;
-use phoenix_theme::{Palette, c, fz, z, generated::idx};
+use phoenix_theme::{Palette, c, fz, generated::idx, z};
 use phoenix_ui_kit::tooltip::Tipped as _;
 
 use crate::tk;
@@ -10,7 +10,8 @@ pub const THREAD_SIDEBAR_RESERVED_W: f32 = 315.;
 
 pub static NOTICE_CLOSED: std::sync::Mutex<Vec<u64>> = std::sync::Mutex::new(Vec::new());
 
-pub static NOTICES_HIDDEN: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("PHX_MOCK_NOTICE_CLOSED").is_some());
+pub static NOTICES_HIDDEN: std::sync::LazyLock<bool> =
+    std::sync::LazyLock::new(|| std::env::var_os("PHX_MOCK_NOTICE_CLOSED").is_some());
 
 pub static LABEL_CX: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
@@ -49,7 +50,10 @@ pub fn discovery_arrow() -> impl IntoElement {
                 }
                 pb.build().ok()
             };
-            for col in [tk(idx::BACKGROUND_BASE_LOWER), tk(idx::BACKGROUND_FEEDBACK_MOD_INFO)] {
+            for col in [
+                tk(idx::BACKGROUND_BASE_LOWER),
+                tk(idx::BACKGROUND_FEEDBACK_MOD_INFO),
+            ] {
                 if let Some(path) = shape(gpui::PathBuilder::fill(), true) {
                     window.paint_path(path, col);
                 }
@@ -68,7 +72,11 @@ pub fn discovery_arrow() -> impl IntoElement {
 pub const HDR_ICON: f32 = 20.;
 
 pub fn msg_left() -> f32 {
-    if phoenix_theme::font_scaled_down() { 72. * phoenix_theme::font_scale() } else { phoenix_theme::m::AVATAR + 2. * phoenix_theme::space::md() }
+    if phoenix_theme::font_scaled_down() {
+        72. * phoenix_theme::font_scale()
+    } else {
+        phoenix_theme::m::AVATAR + 2. * phoenix_theme::space::md()
+    }
 }
 
 pub fn thread_spine(top: f32) -> gpui::Div {
@@ -91,7 +99,11 @@ pub fn msg_avatar_size() -> f32 {
 }
 
 pub fn msg_avatar() -> f32 {
-    if phoenix_theme::font_scaled_down() { 40. * phoenix_theme::font_scale() } else { phoenix_theme::m::AVATAR }
+    if phoenix_theme::font_scaled_down() {
+        40. * phoenix_theme::font_scale()
+    } else {
+        phoenix_theme::m::AVATAR
+    }
 }
 
 thread_local! {
@@ -114,7 +126,11 @@ pub fn width_probe(cell: &'static std::thread::LocalKey<std::cell::Cell<f32>>) -
 
 pub fn header_search_w(pad_start: f32) -> f32 {
     let w = HEADER_W.with(std::cell::Cell::get);
-    if w <= 0. { 244. } else { (w - pad_start - 8. - 320.).clamp(64., 244.) }
+    if w <= 0. {
+        244.
+    } else {
+        (w - pad_start - 8. - 320.).clamp(64., 244.)
+    }
 }
 
 pub fn day_divider(label: SharedString) -> gpui::Div {
@@ -122,7 +138,11 @@ pub fn day_divider(label: SharedString) -> gpui::Div {
 }
 
 pub fn dated_divider(label: SharedString, unread: bool) -> gpui::Div {
-    let line = if unread { idx::BACKGROUND_FEEDBACK_NOTIFICATION } else { idx::BORDER_SUBTLE };
+    let line = if unread {
+        idx::BACKGROUND_FEEDBACK_NOTIFICATION
+    } else {
+        idx::BORDER_SUBTLE
+    };
     div()
         .ml(z(16.))
         .mr(z(14.))
@@ -145,7 +165,11 @@ pub fn dated_divider(label: SharedString, unread: bool) -> gpui::Div {
                 .text_size(z(12.))
                 .line_height(z(13.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(tk(if unread { idx::BACKGROUND_FEEDBACK_NOTIFICATION } else { idx::TEXT_MUTED }))
+                .text_color(tk(if unread {
+                    idx::BACKGROUND_FEEDBACK_NOTIFICATION
+                } else {
+                    idx::TEXT_MUTED
+                }))
                 .child(label),
         )
 }
@@ -166,12 +190,19 @@ pub fn server_tag_chip(tag: &(SharedString, Option<SharedString>), in_reply: boo
         .line_height(z(16.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(tk(idx::TEXT_DEFAULT))
-        .when_some(tag.1.clone(), |d, u| d.child(img(u).size(z(if in_reply { 12. } else { 14. })).flex_none()))
+        .when_some(tag.1.clone(), |d, u| {
+            d.child(img(u).size(z(if in_reply { 12. } else { 14. })).flex_none())
+        })
         .child(tag.0.clone())
 }
 
 pub fn role_icon((url, name): (SharedString, SharedString)) -> gpui::Div {
-    div().flex_none().size(z(20.)).ml(z(4.)).child(img(url).size_full().object_fit(gpui::ObjectFit::Contain)).tip(name)
+    div()
+        .flex_none()
+        .size(z(20.))
+        .ml(z(4.))
+        .child(img(url).size_full().object_fit(gpui::ObjectFit::Contain))
+        .tip(name)
 }
 
 pub fn new_member_badge(id: Id) -> gpui::Stateful<gpui::Div> {
@@ -182,7 +213,12 @@ pub fn new_member_badge(id: Id) -> gpui::Stateful<gpui::Div> {
         .ml(z(4.))
         .mt(z(1.))
         .cursor_pointer()
-        .child(gpui::svg().path(phoenix_theme::icons::path("new-user")).size_full().text_color(tk(idx::TEXT_FEEDBACK_POSITIVE)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("new-user"))
+                .size_full()
+                .text_color(tk(idx::TEXT_FEEDBACK_POSITIVE)),
+        )
         .tip(phoenix_i18n::t!("chat.new_member"))
 }
 
@@ -192,7 +228,12 @@ pub fn silent_badge(id: Id) -> gpui::Stateful<gpui::Div> {
         .flex_none()
         .size(z(16.))
         .ml(z(4.))
-        .child(gpui::svg().path(phoenix_theme::icons::path("bell-z")).size_full().text_color(tk(idx::TEXT_MUTED)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("bell-z"))
+                .size_full()
+                .text_color(tk(idx::TEXT_MUTED)),
+        )
         .tip(phoenix_i18n::t!("chat.silent_message"))
 }
 
@@ -203,7 +244,13 @@ pub fn row_wrapper() -> gpui::Div {
 pub fn text_width(cx: &App, font: &gpui::Font, size: gpui::Pixels, s: &str) -> f32 {
     let ts = cx.text_system();
     let id = ts.resolve_font(font);
-    s.chars().map(|ch| ts.advance(id, size, ch).map(|a| f32::from(a.width)).unwrap_or(0.)).sum()
+    s.chars()
+        .map(|ch| {
+            ts.advance(id, size, ch)
+                .map(|a| f32::from(a.width))
+                .unwrap_or(0.)
+        })
+        .sum()
 }
 
 thread_local! {
@@ -232,10 +279,19 @@ pub fn compact_header_measured(id: Id, left: f32) -> Option<f32> {
     Some((f32::from(z(left)) + w + f32::from(z(4.)) - f32::from(fz(80.))).max(0.))
 }
 
-pub fn compact_header_overflow(time: &str, name: &str, compact_avatars: bool, bot: bool, tag: Option<&str>, left: f32, cx: &App) -> f32 {
+pub fn compact_header_overflow(
+    time: &str,
+    name: &str,
+    compact_avatars: bool,
+    bot: bool,
+    tag: Option<&str>,
+    left: f32,
+    cx: &App,
+) -> f32 {
     let mut name_font = phoenix_text::richtext::ui_font();
     name_font.weight = FontWeight::MEDIUM;
-    let mut w = text_width(cx, &phoenix_text::richtext::ui_font(), fz(11.), time) + f32::from(fz(4.));
+    let mut w =
+        text_width(cx, &phoenix_text::richtext::ui_font(), fz(11.), time) + f32::from(fz(4.));
     if compact_avatars {
         w += f32::from(fz(16. + 1.6 + 4.));
     }
@@ -273,12 +329,23 @@ pub fn indent_rich_cached(msg: Id, block: usize, t: &RichText, width: f32, cx: &
     if width <= 0. {
         return t.clone();
     }
-    let key = (msg.0, block, width.to_bits(), phoenix_theme::style_generation());
-    let hit = INDENTS.with_borrow(|c| c.get(&key).filter(|i| i.source == t.text).map(|i| apply_indent(t, i.text.clone(), i.lead.clone(), i.shift)));
+    let key = (
+        msg.0,
+        block,
+        width.to_bits(),
+        phoenix_theme::style_generation(),
+    );
+    let hit = INDENTS.with_borrow(|c| {
+        c.get(&key)
+            .filter(|i| i.source == t.text)
+            .map(|i| apply_indent(t, i.text.clone(), i.lead.clone(), i.shift))
+    });
     if let Some(out) = hit {
         return out;
     }
-    let Some(built) = build_indent(t, width, cx) else { return t.clone() };
+    let Some(built) = build_indent(t, width, cx) else {
+        return t.clone();
+    };
     let out = apply_indent(t, built.text.clone(), built.lead.clone(), built.shift);
     INDENTS.with_borrow_mut(|c| {
         if c.len() >= INDENTS_CAP {
@@ -303,7 +370,14 @@ fn build_indent(t: &RichText, width: f32, cx: &App) -> Option<Indent> {
     let prefix: String = std::iter::repeat_n(SP, regular + italic).collect();
     let shift = prefix.len();
     let cut = regular * SP.len_utf8();
-    let run = |len: usize, font: gpui::Font| gpui::TextRun { len, font, color: gpui::transparent_black(), background_color: None, underline: None, strikethrough: None };
+    let run = |len: usize, font: gpui::Font| gpui::TextRun {
+        len,
+        font,
+        color: gpui::transparent_black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
     let mut lead = Vec::with_capacity(2);
     if regular > 0 {
         lead.push(run(cut, font));
@@ -311,10 +385,20 @@ fn build_indent(t: &RichText, width: f32, cx: &App) -> Option<Indent> {
     if italic > 0 {
         lead.push(run(shift - cut, wide));
     }
-    Some(Indent { source: t.text.clone(), text: format!("{prefix}{}", t.text).into(), lead, shift })
+    Some(Indent {
+        source: t.text.clone(),
+        text: format!("{prefix}{}", t.text).into(),
+        lead,
+        shift,
+    })
 }
 
-fn apply_indent(t: &RichText, text: SharedString, mut lead: Vec<gpui::TextRun>, shift: usize) -> RichText {
+fn apply_indent(
+    t: &RichText,
+    text: SharedString,
+    mut lead: Vec<gpui::TextRun>,
+    shift: usize,
+) -> RichText {
     lead.extend(t.runs.iter().cloned());
     let move_by = |r: &std::ops::Range<usize>| r.start + shift..r.end + shift;
     RichText {
@@ -322,7 +406,11 @@ fn apply_indent(t: &RichText, text: SharedString, mut lead: Vec<gpui::TextRun>, 
         runs: lead,
         click_ranges: t.click_ranges.iter().map(move_by).collect(),
         click_targets: t.click_targets.clone(),
-        emoji: t.emoji.iter().map(|(r, e)| (move_by(r), e.clone())).collect(),
+        emoji: t
+            .emoji
+            .iter()
+            .map(|(r, e)| (move_by(r), e.clone()))
+            .collect(),
     }
 }
 
@@ -330,7 +418,11 @@ pub fn indent_split(width: f32, a: f32, b: f32) -> (usize, usize) {
     let n = (width / a).floor().max(0.);
     let rem = width - n * a;
     let d = b - a;
-    let k = if d > 0.01 { (rem / d).round().min(n) } else { 0. };
+    let k = if d > 0.01 {
+        (rem / d).round().min(n)
+    } else {
+        0.
+    };
     let err = (rem - k * d).abs();
     if err > (a - rem).abs() {
         return ((n as usize) + 1, 0);
@@ -364,7 +456,13 @@ pub fn edited_gap() -> usize {
     s.len() - s.trim_start().len()
 }
 
-pub fn media_image(url: &str, original: SharedString, filename: SharedString, size_o: (u32, u32), size: (f32, f32)) -> gpui::Stateful<gpui::Img> {
+pub fn media_image(
+    url: &str,
+    original: SharedString,
+    filename: SharedString,
+    size_o: (u32, u32),
+    size: (f32, f32),
+) -> gpui::Stateful<gpui::Img> {
     media_image_with(url, original, filename, size_o, size, false)
 }
 
@@ -376,17 +474,34 @@ pub fn media_image_with(
     (w, h): (f32, f32),
     still: bool,
 ) -> gpui::Stateful<gpui::Img> {
-    let animated = phoenix_media::is_animated(url) || phoenix_media::is_animated(&filename) || phoenix_media::is_animated(&original);
+    let animated = phoenix_media::is_animated(url)
+        || phoenix_media::is_animated(&filename)
+        || phoenix_media::is_animated(&original);
     let (width, height) = (phoenix_media::device_px(w), phoenix_media::device_px(h));
     let (src, fallbacks) = if animated {
-        let mut sources = phoenix_media::gif_image_sources(url, &original, width, height, !still).into_iter();
-        (sources.next().expect("GIF preview source"), sources.collect())
+        let mut sources =
+            phoenix_media::gif_image_sources(url, &original, width, height, !still).into_iter();
+        (
+            sources.next().expect("GIF preview source"),
+            sources.collect(),
+        )
     } else {
         (phoenix_media::resized(url, width, height), Vec::new())
     };
     let viewer = phoenix_media::ViewerImage {
-        url: { let (vw, vh) = phoenix_media::viewer_size(ow, oh); if animated { phoenix_media::gif_preview(url, vw, vh, true) } else { phoenix_media::resized(url, vw, vh) } },
-        original: if original.is_empty() { url.to_owned().into() } else { original },
+        url: {
+            let (vw, vh) = phoenix_media::viewer_size(ow, oh);
+            if animated {
+                phoenix_media::gif_preview(url, vw, vh, true)
+            } else {
+                phoenix_media::resized(url, vw, vh)
+            }
+        },
+        original: if original.is_empty() {
+            url.to_owned().into()
+        } else {
+            original
+        },
         filename,
         width: ow,
         height: oh,
@@ -402,9 +517,19 @@ pub fn media_image_with(
         .max_w_full()
         .aspect_ratio(w / h.max(1.))
         .rounded(z(8.))
-        .object_fit(if ow == 0 || oh == 0 { gpui::ObjectFit::Contain } else { gpui::ObjectFit::Cover })
+        .object_fit(if ow == 0 || oh == 0 {
+            gpui::ObjectFit::Contain
+        } else {
+            gpui::ObjectFit::Cover
+        })
         .cursor_pointer()
-        .with_loading(|| div().size_full().rounded(z(8.)).bg(tk(idx::BACKGROUND_MOD_NORMAL)).into_any_element())
+        .with_loading(|| {
+            div()
+                .size_full()
+                .rounded(z(8.))
+                .bg(tk(idx::BACKGROUND_MOD_NORMAL))
+                .into_any_element()
+        })
         .with_fallback(move || gif_image_fallback(&fallbacks, animated))
         .on_click(move |_, _, cx| phoenix_media::open_viewer(viewer.clone(), cx))
 }
@@ -415,7 +540,14 @@ pub fn gif_image_fallback(sources: &[SharedString], animated: bool) -> AnyElemen
             .size_full()
             .rounded(z(8.))
             .bg(tk(idx::BACKGROUND_MOD_NORMAL))
-            .when(animated, |d| d.flex().items_center().justify_center().text_size(z(13.)).text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("picker.gifs_unavailable")))
+            .when(animated, |d| {
+                d.flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(z(13.))
+                    .text_color(tk(idx::TEXT_MUTED))
+                    .child(phoenix_i18n::t!("picker.gifs_unavailable"))
+            })
             .into_any_element();
     };
     let mut image = img(src.clone());
@@ -423,7 +555,8 @@ pub fn gif_image_fallback(sources: &[SharedString], animated: bool) -> AnyElemen
         image = image.image_cache(&cache);
     }
     let remaining = remaining.to_vec();
-    image.id(phoenix_media::anim_id(src))
+    image
+        .id(phoenix_media::anim_id(src))
         .size_full()
         .rounded(z(8.))
         .with_fallback(move || gif_image_fallback(&remaining, animated))
@@ -440,8 +573,14 @@ pub fn spoiler_pill(group: SharedString) -> gpui::Div {
         .line_height(z(15.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(tk(idx::SPOILER_WARNING_TEXT_COLOR))
-        .group_hover(group, |s| s.bg(tk(idx::SPOILER_WARNING_BACKGROUND_COLOR_HOVER)).text_color(tk(idx::SPOILER_WARNING_TEXT_COLOR_HOVER)))
-        .child(letter_spaced(&phoenix_i18n::t!("chat.spoiler").to_uppercase(), 0.5))
+        .group_hover(group, |s| {
+            s.bg(tk(idx::SPOILER_WARNING_BACKGROUND_COLOR_HOVER))
+                .text_color(tk(idx::SPOILER_WARNING_TEXT_COLOR_HOVER))
+        })
+        .child(letter_spaced(
+            &phoenix_i18n::t!("chat.spoiler").to_uppercase(),
+            0.5,
+        ))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -474,23 +613,51 @@ pub fn obscure_label(group: SharedString, kind: Obscure, single: bool) -> AnyEle
         .flex_col()
         .items_center()
         .gap(z(8.))
-        .child(gpui::svg().path(phoenix_theme::icons::path("media-nsfw")).size(z(24.)).flex_none().text_color(gpui::white()))
-        .when(single, |d| d.child(div().text_size(z(14.)).line_height(z(18.)).text_color(tk(idx::TEXT_OVERLAY_LIGHT)).child(phoenix_i18n::t!("chat.sensitive_content"))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("media-nsfw"))
+                .size(z(24.))
+                .flex_none()
+                .text_color(gpui::white()),
+        )
+        .when(single, |d| {
+            d.child(
+                div()
+                    .text_size(z(14.))
+                    .line_height(z(18.))
+                    .text_color(tk(idx::TEXT_OVERLAY_LIGHT))
+                    .child(phoenix_i18n::t!("chat.sensitive_content")),
+            )
+        })
         .into_any_element()
 }
 
 pub fn letter_spaced(text: &str, spacing: f32) -> gpui::Div {
-    div().flex_none().letter_spacing(z(spacing)).child(SharedString::from(text.to_owned()))
+    div()
+        .flex_none()
+        .letter_spacing(z(spacing))
+        .child(SharedString::from(text.to_owned()))
 }
 
 pub const SPOILER_BLUR: f32 = 44.;
 
 pub fn spoiler_blur(url: &str, video: bool, (w, h): (f32, f32)) -> SharedString {
     let (tw, th) = (((w / 24.) as u32).max(2), ((h / 24.) as u32).max(2));
-    if video { phoenix_media::video_poster(url, tw, th) } else { phoenix_media::resized(url, tw, th) }
+    if video {
+        phoenix_media::video_poster(url, tw, th)
+    } else {
+        phoenix_media::resized(url, tw, th)
+    }
 }
 
-pub fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (f32, f32), kind: Obscure, cx: &App) -> Option<AnyElement> {
+pub fn spoiler_cover(
+    key: SharedString,
+    url: &str,
+    video: bool,
+    (w, h): (f32, f32),
+    kind: Obscure,
+    cx: &App,
+) -> Option<AnyElement> {
     if phoenix_media::is_revealed(&key, cx) {
         return None;
     }
@@ -506,15 +673,33 @@ pub fn spoiler_cover(key: SharedString, url: &str, video: bool, (w, h): (f32, f3
             .cursor_pointer()
             .bg(tk(idx::SPOILER_BACKGROUND_COLOR_HIDDEN))
             .group("spoiler-cover")
-            .child(img(tiny).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover).filter_blur(z(SPOILER_BLUR)))
-            .child(div().absolute().inset_0().flex().items_center().justify_center().child(obscure_label("spoiler-cover".into(), kind, true)))
+            .child(
+                img(tiny)
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .object_fit(gpui::ObjectFit::Cover)
+                    .filter_blur(z(SPOILER_BLUR)),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(obscure_label("spoiler-cover".into(), kind, true)),
+            )
             .on_click(move |_, _, cx| phoenix_media::reveal(key.clone(), cx))
             .into_any_element(),
     )
 }
 
 pub fn still_sticker(u: SharedString, fmt: phoenix_media::StickerFormat) -> SharedString {
-    let animated = matches!(fmt, phoenix_media::StickerFormat::Apng | phoenix_media::StickerFormat::Gif);
+    let animated = matches!(
+        fmt,
+        phoenix_media::StickerFormat::Apng | phoenix_media::StickerFormat::Gif
+    );
     if !animated || phoenix_media::sticker_plays(&u) || !u.contains("media.discordapp.net") {
         return u;
     }
@@ -540,7 +725,11 @@ pub fn sticker_name(name: SharedString) -> AnyElement {
 pub const EMBED_EMOJI: f32 = 18.;
 
 pub fn embed_emoji_px(heading: bool, size: f32) -> f32 {
-    if heading { (size + 2.) * 1.375 } else { EMBED_EMOJI }
+    if heading {
+        (size + 2.) * 1.375
+    } else {
+        EMBED_EMOJI
+    }
 }
 
 pub fn embed_key(src: &str, salt: u64) -> Id {
@@ -552,24 +741,43 @@ pub fn embed_key(src: &str, salt: u64) -> Id {
 }
 
 pub fn is_direct_video(url: &str) -> bool {
-    let path = url.split(['?', '#']).next().unwrap_or(url).to_ascii_lowercase();
-    url.starts_with("https://") && [".mp4", ".webm", ".mov", ".m4v"].iter().any(|x| path.ends_with(x))
+    let path = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(url)
+        .to_ascii_lowercase();
+    url.starts_with("https://")
+        && [".mp4", ".webm", ".mov", ".m4v"]
+            .iter()
+            .any(|x| path.ends_with(x))
 }
 
 pub fn direct_video(e: &Embed) -> Option<phoenix_model::EmbedMedia> {
-    e.video.clone().filter(|v| e.kind.as_deref() == Some("video") && is_direct_video(&v.url) && crate::video_player::supported())
+    e.video.clone().filter(|v| {
+        e.kind.as_deref() == Some("video")
+            && is_direct_video(&v.url)
+            && crate::video_player::supported()
+    })
 }
 
-pub fn attachment_favorite(a: &phoenix_model::Attachment) -> Option<phoenix_api::rest::frecency::NewFavoriteGif> {
+pub fn attachment_favorite(
+    a: &phoenix_model::Attachment,
+) -> Option<phoenix_api::rest::frecency::NewFavoriteGif> {
     if a.kind != phoenix_model::AttachmentKind::Image || a.width == 0 || a.height == 0 {
         return None;
     }
-    let animated = animated_attachment(&a.url) || animated_attachment(&a.original) || animated_attachment(&a.filename);
+    let animated = animated_attachment(&a.url)
+        || animated_attachment(&a.original)
+        || animated_attachment(&a.filename);
     if !animated {
         return None;
     }
     Some(phoenix_api::rest::frecency::NewFavoriteGif {
-        url: if a.original.is_empty() { a.url.to_string() } else { a.original.to_string() },
+        url: if a.original.is_empty() {
+            a.url.to_string()
+        } else {
+            a.original.to_string()
+        },
         src: a.url.to_string(),
         gif_src: None,
         width: a.width,
@@ -592,7 +800,8 @@ pub fn embed_favorite(e: &Embed) -> Option<phoenix_api::rest::frecency::NewFavor
     } else {
         (e.video.as_ref()?, true)
     };
-    let animated = gifv || animated_attachment(&m.url) || e.url.as_deref().is_some_and(animated_attachment);
+    let animated =
+        gifv || animated_attachment(&m.url) || e.url.as_deref().is_some_and(animated_attachment);
     let (width, height) = [(m.width, m.height)]
         .into_iter()
         .chain(e.thumbnail.as_ref().map(|t| (t.width, t.height)))
@@ -601,14 +810,27 @@ pub fn embed_favorite(e: &Embed) -> Option<phoenix_api::rest::frecency::NewFavor
     if !animated {
         return None;
     }
-    let gif_src = e.thumbnail.as_ref().filter(|_| e.provider.as_deref() == Some("Klipy")).map(|t| t.url.to_string());
+    let gif_src = e
+        .thumbnail
+        .as_ref()
+        .filter(|_| e.provider.as_deref() == Some("Klipy"))
+        .map(|t| t.url.to_string());
     Some(phoenix_api::rest::frecency::NewFavoriteGif {
-        url: e.url.as_ref().filter(|u| !u.is_empty()).unwrap_or(&m.url).to_string(),
+        url: e
+            .url
+            .as_ref()
+            .filter(|u| !u.is_empty())
+            .unwrap_or(&m.url)
+            .to_string(),
         src: m.url.to_string(),
         gif_src,
         width,
         height,
-        format: if is_video { phoenix_api::rest::frecency::GIF_FORMAT_VIDEO } else { phoenix_api::rest::frecency::GIF_FORMAT_IMAGE },
+        format: if is_video {
+            phoenix_api::rest::frecency::GIF_FORMAT_VIDEO
+        } else {
+            phoenix_api::rest::frecency::GIF_FORMAT_IMAGE
+        },
     })
 }
 
@@ -622,7 +844,15 @@ pub fn flash_overlay(id: Id) -> AnyElement {
         .absolute()
         .inset_0()
         .bg(tk(idx::MESSAGE_HIGHLIGHT_BACKGROUND_DEFAULT))
-        .child(div().absolute().left_0().top_0().bottom_0().w(z(2.)).bg(tk(idx::TEXT_BRAND)))
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .bottom_0()
+                .w(z(2.))
+                .bg(tk(idx::TEXT_BRAND)),
+        )
         .with_animation(
             ("msg-flash", id.0),
             gpui::Animation::new(std::time::Duration::from_millis(TOTAL as u64)),
@@ -663,13 +893,27 @@ pub fn unread_end_cap() -> gpui::Div {
         .flex()
         .items_center()
         .justify_center()
-        .child(gpui::svg().path(phoenix_theme::icons::path("chat/unread-cap")).absolute().left(z(-8.)).top_0().w(z(8.)).h(z(13.)).text_color(red))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("chat/unread-cap"))
+                .absolute()
+                .left(z(-8.))
+                .top_0()
+                .w(z(8.))
+                .h(z(13.))
+                .text_color(red),
+        )
         .child(phoenix_i18n::t!("chat.new").to_uppercase())
 }
 
 pub fn animated_attachment(url: &str) -> bool {
-    let p = url.split(['?', '#']).next().unwrap_or(url).to_ascii_lowercase();
-    p.ends_with(".gif") || (url.contains("animated=true") && (p.ends_with(".webp") || p.ends_with(".avif")))
+    let p = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or(url)
+        .to_ascii_lowercase();
+    p.ends_with(".gif")
+        || (url.contains("animated=true") && (p.ends_with(".webp") || p.ends_with(".avif")))
 }
 
 #[cfg(test)]
@@ -691,7 +935,11 @@ mod tests {
         for w in [0.5, 2., 10., 40., 57.3, 121.9] {
             let (r, i) = indent_split(w, a, b);
             let got = r as f32 * a + i as f32 * b;
-            let bound = if w >= 40. { (b - a) / 2. + 1e-3 } else { a / 2. + 1e-3 };
+            let bound = if w >= 40. {
+                (b - a) / 2. + 1e-3
+            } else {
+                a / 2. + 1e-3
+            };
             assert!((got - w).abs() <= bound, "{w}: {r}+{i} gives {got}");
         }
         assert_eq!(indent_split(0., a, b), (0, 0));
@@ -709,8 +957,14 @@ mod tests {
             ..Default::default()
         };
         let fav = attachment_favorite(&gif).unwrap();
-        assert_eq!(fav.url, "https://cdn.discordapp.com/attachments/1/2/cat.gif?ex=1");
-        assert_eq!(fav.src, "https://media.discordapp.net/attachments/1/2/cat.gif?ex=1");
+        assert_eq!(
+            fav.url,
+            "https://cdn.discordapp.com/attachments/1/2/cat.gif?ex=1"
+        );
+        assert_eq!(
+            fav.src,
+            "https://media.discordapp.net/attachments/1/2/cat.gif?ex=1"
+        );
         assert_eq!(fav.format, GIF_FORMAT_IMAGE);
 
         let webp = Attachment {
@@ -733,7 +987,10 @@ mod tests {
         };
         assert!(attachment_favorite(&static_png).is_none());
 
-        let video = Attachment { kind: AttachmentKind::Video, ..gif };
+        let video = Attachment {
+            kind: AttachmentKind::Video,
+            ..gif
+        };
         assert!(attachment_favorite(&video).is_none());
     }
 
@@ -743,7 +1000,8 @@ mod tests {
             kind: Some("image".into()),
             url: Some("https://i.imgur.com/cat.gif".into()),
             thumbnail: Some(EmbedMedia {
-                url: "https://images-ext-1.discordapp.net/external/x/https/i.imgur.com/cat.gif".into(),
+                url: "https://images-ext-1.discordapp.net/external/x/https/i.imgur.com/cat.gif"
+                    .into(),
                 width: 400,
                 height: 300,
             }),
@@ -757,8 +1015,16 @@ mod tests {
         let gifv_zero_video = Embed {
             kind: Some("gifv".into()),
             url: Some("https://tenor.com/view/cat-1".into()),
-            video: Some(EmbedMedia { url: "https://media.tenor.com/abcdeAAAPo/cat.mp4".into(), width: 0, height: 0 }),
-            thumbnail: Some(EmbedMedia { url: "https://media.tenor.com/abcdeAAAAe/cat.png".into(), width: 498, height: 280 }),
+            video: Some(EmbedMedia {
+                url: "https://media.tenor.com/abcdeAAAPo/cat.mp4".into(),
+                width: 0,
+                height: 0,
+            }),
+            thumbnail: Some(EmbedMedia {
+                url: "https://media.tenor.com/abcdeAAAAe/cat.png".into(),
+                width: 498,
+                height: 280,
+            }),
             ..Default::default()
         };
         let fav = embed_favorite(&gifv_zero_video).unwrap();
@@ -768,7 +1034,12 @@ mod tests {
         let static_image = Embed {
             kind: Some("image".into()),
             url: Some("https://example.com/pic.png".into()),
-            thumbnail: Some(EmbedMedia { url: "https://images-ext-1.discordapp.net/external/x/https/example.com/pic.png".into(), width: 400, height: 300 }),
+            thumbnail: Some(EmbedMedia {
+                url: "https://images-ext-1.discordapp.net/external/x/https/example.com/pic.png"
+                    .into(),
+                width: 400,
+                height: 300,
+            }),
             ..Default::default()
         };
         assert!(embed_favorite(&static_image).is_none());

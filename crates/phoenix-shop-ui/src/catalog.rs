@@ -1,6 +1,9 @@
 use std::cell::{Cell, RefCell};
 
-use gpui::{AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder};
+use gpui::{
+    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, Window, div, prelude::FluentBuilder,
+};
 use phoenix_backend::backend::Backend as _;
 use phoenix_theme::{generated::idx, z};
 use serde_json::Value;
@@ -15,8 +18,13 @@ pub const INVENTORY_MAX_W: f32 = 1124.;
 pub const GRID_MIN: f32 = 246.;
 pub const GRID_GAP: f32 = 24.;
 
-pub const ITEM_TYPES: [(u32, &str); 5] =
-    [(0, "shop.cat_decorations"), (2, "shop.cat_nameplates"), (1, "shop.cat_effects"), (3, "shop.cat_frames"), (1000, "shop.cat_bundles")];
+pub const ITEM_TYPES: [(u32, &str); 5] = [
+    (0, "shop.cat_decorations"),
+    (2, "shop.cat_nameplates"),
+    (1, "shop.cat_effects"),
+    (3, "shop.cat_frames"),
+    (1000, "shop.cat_bundles"),
+];
 
 pub const COLORS: [[(&str, u32, &str); 5]; 2] = [
     [
@@ -36,16 +44,56 @@ pub const COLORS: [[(&str, u32, &str); 5]; 2] = [
 ];
 
 pub const THEMES: [(&str, &str, &str); 10] = [
-    ("COLLECTIBLES_THEME_ANIME", "shop/theme-anime", "shop.theme_anime"),
-    ("COLLECTIBLES_THEME_GAMING", "shop/theme-gaming", "shop.theme_gaming"),
-    ("COLLECTIBLES_THEME_CUTE_COZY", "shop/theme-cozy", "shop.theme_cozy"),
-    ("COLLECTIBLES_THEME_SCI_FI", "shop/theme-scifi", "shop.theme_scifi"),
-    ("COLLECTIBLES_THEME_FOOD_DRINKS", "shop/theme-food", "shop.theme_food"),
-    ("COLLECTIBLES_THEME_FANTASY", "shop/theme-fantasy", "shop.theme_fantasy"),
-    ("COLLECTIBLES_THEME_ANIMALS_PETS", "shop/theme-animals", "shop.theme_animals"),
-    ("COLLECTIBLES_THEME_NATURE", "shop/theme-nature", "shop.theme_nature"),
-    ("COLLECTIBLES_THEME_MOVIES_TV_SHOWS", "shop/theme-movies", "shop.theme_movies"),
-    ("COLLECTIBLES_THEME_DARK_MOODY", "shop/theme-dark", "shop.theme_dark"),
+    (
+        "COLLECTIBLES_THEME_ANIME",
+        "shop/theme-anime",
+        "shop.theme_anime",
+    ),
+    (
+        "COLLECTIBLES_THEME_GAMING",
+        "shop/theme-gaming",
+        "shop.theme_gaming",
+    ),
+    (
+        "COLLECTIBLES_THEME_CUTE_COZY",
+        "shop/theme-cozy",
+        "shop.theme_cozy",
+    ),
+    (
+        "COLLECTIBLES_THEME_SCI_FI",
+        "shop/theme-scifi",
+        "shop.theme_scifi",
+    ),
+    (
+        "COLLECTIBLES_THEME_FOOD_DRINKS",
+        "shop/theme-food",
+        "shop.theme_food",
+    ),
+    (
+        "COLLECTIBLES_THEME_FANTASY",
+        "shop/theme-fantasy",
+        "shop.theme_fantasy",
+    ),
+    (
+        "COLLECTIBLES_THEME_ANIMALS_PETS",
+        "shop/theme-animals",
+        "shop.theme_animals",
+    ),
+    (
+        "COLLECTIBLES_THEME_NATURE",
+        "shop/theme-nature",
+        "shop.theme_nature",
+    ),
+    (
+        "COLLECTIBLES_THEME_MOVIES_TV_SHOWS",
+        "shop/theme-movies",
+        "shop.theme_movies",
+    ),
+    (
+        "COLLECTIBLES_THEME_DARK_MOODY",
+        "shop/theme-dark",
+        "shop.theme_dark",
+    ),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -58,7 +106,13 @@ pub enum Sort {
 }
 
 impl Sort {
-    pub const ALL: [Sort; 5] = [Sort::Relevance, Sort::Recent, Sort::PriceAsc, Sort::PriceDesc, Sort::Popular];
+    pub const ALL: [Sort; 5] = [
+        Sort::Relevance,
+        Sort::Recent,
+        Sort::PriceAsc,
+        Sort::PriceDesc,
+        Sort::Popular,
+    ];
 
     pub fn params(self) -> (&'static str, &'static str) {
         match self {
@@ -102,7 +156,11 @@ pub fn toggle<T: PartialEq>(v: &mut Vec<T>, x: T) {
 
 impl Filters {
     pub fn has_filters(&self) -> bool {
-        !self.types.is_empty() || !self.colors.is_empty() || !self.themes.is_empty() || self.orbs || self.third_party
+        !self.types.is_empty()
+            || !self.colors.is_empty()
+            || !self.themes.is_empty()
+            || self.orbs
+            || self.third_party
     }
 
     pub fn relevance_allowed(&self) -> bool {
@@ -110,7 +168,11 @@ impl Filters {
     }
 
     pub fn effective_sort(&self) -> Sort {
-        self.sort.unwrap_or(if self.types.is_empty() { Sort::Recent } else { Sort::Popular })
+        self.sort.unwrap_or(if self.types.is_empty() {
+            Sort::Recent
+        } else {
+            Sort::Popular
+        })
     }
 
     pub fn query(&self, limit: usize) -> String {
@@ -146,9 +208,16 @@ pub fn parse_results(v: &Value) -> Results {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(|s| s.as_str().and_then(|s| s.parse().ok()).or_else(|| s.as_u64()))
+        .filter_map(|s| {
+            s.as_str()
+                .and_then(|s| s.parse().ok())
+                .or_else(|| s.as_u64())
+        })
         .collect();
-    let total = v.pointer("/pagination/total").and_then(Value::as_u64).unwrap_or(0);
+    let total = v
+        .pointer("/pagination/total")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
     Results { skus, total }
 }
 
@@ -166,7 +235,11 @@ pub fn overlay(window_w: f32) -> bool {
 }
 
 pub fn reserved_width(window_w: f32) -> f32 {
-    if BAR_OPEN.with(Cell::get) && docked(window_w) { BAR_W + 1. } else { 0. }
+    if BAR_OPEN.with(Cell::get) && docked(window_w) {
+        BAR_W + 1.
+    } else {
+        0.
+    }
 }
 
 pub fn grid_columns(width: f32) -> usize {
@@ -174,7 +247,9 @@ pub fn grid_columns(width: f32) -> usize {
 }
 
 pub fn shown_cards(cards: &[ShopCard], skus: &[u64]) -> Vec<ShopCard> {
-    skus.iter().filter_map(|s| cards.iter().find(|k| k.sku == *s).cloned()).collect()
+    skus.iter()
+        .filter_map(|s| cards.iter().find(|k| k.sku == *s).cloned())
+        .collect()
 }
 
 thread_local! {
@@ -209,7 +284,13 @@ fn ensure_results<H: ShopHost>(app: &H, query: &str, cx: &mut Context<H>) {
 }
 
 fn heading(text: SharedString) -> gpui::Div {
-    div().mb(z(2.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(text)
+    div()
+        .mb(z(2.))
+        .text_size(z(16.))
+        .line_height(z(20.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(tk(idx::TEXT_STRONG))
+        .child(text)
 }
 
 fn section() -> gpui::Div {
@@ -220,20 +301,45 @@ fn filter_bar<H: ShopHost>(f: &Filters, cx: &mut Context<H>) -> gpui::Div {
     let mut types = div().flex().flex_col().gap(z(16.));
     for (t, key) in ITEM_TYPES {
         let on = f.types.contains(&t);
-        types = types.child(phoenix_ui_kit::controls::checkbox_option(("shop-ftype", t as usize), phoenix_i18n::t!(key), on).on_click(cx.listener(move |_, _, _, cx| edit(cx, |f| toggle(&mut f.types, t)))));
+        types = types.child(
+            phoenix_ui_kit::controls::checkbox_option(
+                ("shop-ftype", t as usize),
+                phoenix_i18n::t!(key),
+                on,
+            )
+            .on_click(cx.listener(move |_, _, _, cx| edit(cx, |f| toggle(&mut f.types, t)))),
+        );
     }
     let only = div()
         .flex()
         .flex_col()
         .gap(z(16.))
-        .child(phoenix_ui_kit::controls::checkbox_option("shop-forbs", phoenix_i18n::t!("shop.f_orbs"), f.orbs).on_click(cx.listener(|_, _, _, cx| edit(cx, |f| f.orbs = !f.orbs))))
-        .child(phoenix_ui_kit::controls::checkbox_option("shop-fcollab", phoenix_i18n::t!("shop.f_collabs"), f.third_party).on_click(cx.listener(|_, _, _, cx| edit(cx, |f| f.third_party = !f.third_party))));
+        .child(
+            phoenix_ui_kit::controls::checkbox_option(
+                "shop-forbs",
+                phoenix_i18n::t!("shop.f_orbs"),
+                f.orbs,
+            )
+            .on_click(cx.listener(|_, _, _, cx| edit(cx, |f| f.orbs = !f.orbs))),
+        )
+        .child(
+            phoenix_ui_kit::controls::checkbox_option(
+                "shop-fcollab",
+                phoenix_i18n::t!("shop.f_collabs"),
+                f.third_party,
+            )
+            .on_click(cx.listener(|_, _, _, cx| edit(cx, |f| f.third_party = !f.third_party))),
+        );
     let mut colors = section().child(heading(phoenix_i18n::t!("shop.f_colors")));
     for (r, row) in COLORS.iter().enumerate() {
         let mut line = div().flex().gap(z(8.));
         for (i, (code, rgb, key)) in row.iter().copied().enumerate() {
             let on = f.colors.contains(&code);
-            let check = if rgb == 0xFFFFFF { idx::PRIMARY_530 } else { idx::WHITE };
+            let check = if rgb == 0xFFFFFF {
+                idx::PRIMARY_530
+            } else {
+                idx::WHITE
+            };
             line = line.child(
                 div()
                     .id(("shop-fcolor", r * 5 + i))
@@ -245,11 +351,47 @@ fn filter_bar<H: ShopHost>(f: &Filters, cx: &mut Context<H>) -> gpui::Div {
                     .bg(gpui::rgb(rgb))
                     .border_1()
                     .border_color(tk(idx::BORDER_NORMAL))
-                    .when(on, |d| d.child(div().absolute().inset(z(-4.)).rounded_full().border_2().border_color(tk(idx::BRAND_500))))
-                    .child(div().absolute().inset_0().rounded_full().bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::transparent_black(), 0.), gpui::linear_color_stop(gpui::black().opacity(0.3), 1.))))
-                    .when(on, |d| d.child(div().absolute().inset_0().flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(16.)).text_color(tk(check)))))
+                    .when(on, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .inset(z(-4.))
+                                .rounded_full()
+                                .border_2()
+                                .border_color(tk(idx::BRAND_500)),
+                        )
+                    })
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .rounded_full()
+                            .bg(gpui::linear_gradient(
+                                180.,
+                                gpui::linear_color_stop(gpui::transparent_black(), 0.),
+                                gpui::linear_color_stop(gpui::black().opacity(0.3), 1.),
+                            )),
+                    )
+                    .when(on, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    gpui::svg()
+                                        .path(phoenix_theme::icons::path("check"))
+                                        .size(z(16.))
+                                        .text_color(tk(check)),
+                                ),
+                        )
+                    })
                     .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(key)))
-                    .on_click(cx.listener(move |_, _, _, cx| edit(cx, |f| toggle(&mut f.colors, code)))),
+                    .on_click(
+                        cx.listener(move |_, _, _, cx| edit(cx, |f| toggle(&mut f.colors, code))),
+                    ),
             );
         }
         colors = colors.child(line);
@@ -257,7 +399,11 @@ fn filter_bar<H: ShopHost>(f: &Filters, cx: &mut Context<H>) -> gpui::Div {
     let mut themes = div().flex().flex_wrap().gap(z(8.));
     for (i, (code, icon, key)) in THEMES.iter().copied().enumerate() {
         let on = f.themes.contains(&code);
-        let fg = if on { tk(idx::WHITE) } else { tk(idx::INTERACTIVE_TEXT_DEFAULT) };
+        let fg = if on {
+            tk(idx::WHITE)
+        } else {
+            tk(idx::INTERACTIVE_TEXT_DEFAULT)
+        };
         themes = themes.child(
             div()
                 .id(("shop-ftheme", i))
@@ -271,9 +417,28 @@ fn filter_bar<H: ShopHost>(f: &Filters, cx: &mut Context<H>) -> gpui::Div {
                 .whitespace_nowrap()
                 .cursor_pointer()
                 .when(on, |d| d.bg(tk(idx::BRAND_500)))
-                .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).flex_none().text_color(fg))
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(if on { tk(idx::WHITE) } else { tk(idx::TEXT_DEFAULT) }).child(phoenix_i18n::t!(key)))
-                .on_click(cx.listener(move |_, _, _, cx| edit(cx, |f| toggle(&mut f.themes, code)))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path(icon))
+                        .size(z(16.))
+                        .flex_none()
+                        .text_color(fg),
+                )
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(if on {
+                            tk(idx::WHITE)
+                        } else {
+                            tk(idx::TEXT_DEFAULT)
+                        })
+                        .child(phoenix_i18n::t!(key)),
+                )
+                .on_click(
+                    cx.listener(move |_, _, _, cx| edit(cx, |f| toggle(&mut f.themes, code))),
+                ),
         );
     }
     div()
@@ -281,15 +446,31 @@ fn filter_bar<H: ShopHost>(f: &Filters, cx: &mut Context<H>) -> gpui::Div {
         .flex_col()
         .gap(z(24.))
         .bg(tk(idx::BACKGROUND_BASE_LOWER))
-        .child(section().child(heading(phoenix_i18n::t!("shop.f_item_type"))).child(types))
-        .child(section().child(heading(phoenix_i18n::t!("shop.f_show_only"))).child(only))
+        .child(
+            section()
+                .child(heading(phoenix_i18n::t!("shop.f_item_type")))
+                .child(types),
+        )
+        .child(
+            section()
+                .child(heading(phoenix_i18n::t!("shop.f_show_only")))
+                .child(only),
+        )
         .child(colors)
-        .child(section().child(heading(phoenix_i18n::t!("shop.f_theme"))).child(themes))
+        .child(
+            section()
+                .child(heading(phoenix_i18n::t!("shop.f_theme")))
+                .child(themes),
+        )
         .when(f.has_filters(), |d| {
             d.child(
-                phoenix_ui_kit::controls::button("shop-freset", phoenix_i18n::t!("shop.f_clear"), phoenix_ui_kit::controls::BtnKind::Secondary)
-                    .w_full()
-                    .on_click(cx.listener(|_, _, _, cx| edit(cx, |f| *f = Filters::default()))),
+                phoenix_ui_kit::controls::button(
+                    "shop-freset",
+                    phoenix_i18n::t!("shop.f_clear"),
+                    phoenix_ui_kit::controls::BtnKind::Secondary,
+                )
+                .w_full()
+                .on_click(cx.listener(|_, _, _, cx| edit(cx, |f| *f = Filters::default()))),
             )
         })
 }
@@ -298,7 +479,9 @@ fn title(f: &Filters, res: Option<&Results>) -> SharedString {
     if !f.has_filters() {
         return SharedString::default();
     }
-    let Some(r) = res else { return phoenix_i18n::t!("common.loading") };
+    let Some(r) = res else {
+        return phoenix_i18n::t!("common.loading");
+    };
     let n = r.total;
     if !f.third_party && f.types.len() == 1 {
         match f.types[0] {
@@ -319,7 +502,10 @@ fn title(f: &Filters, res: Option<&Results>) -> SharedString {
 fn sort_select<H: ShopHost>(f: &Filters, cx: &mut Context<H>) -> AnyElement {
     let cur = f.effective_sort();
     let open = SORT_OPEN.with(Cell::get);
-    let options: Vec<Sort> = Sort::ALL.into_iter().filter(|s| *s != Sort::Relevance || f.relevance_allowed()).collect();
+    let options: Vec<Sort> = Sort::ALL
+        .into_iter()
+        .filter(|s| *s != Sort::Relevance || f.relevance_allowed())
+        .collect();
     let field = div()
         .id("shop-fsort")
         .w(z(200.))
@@ -338,7 +524,13 @@ fn sort_select<H: ShopHost>(f: &Filters, cx: &mut Context<H>) -> AnyElement {
         .line_height(z(20.))
         .text_color(tk(idx::TEXT_STRONG))
         .child(div().min_w_0().truncate().child(cur.label()))
-        .child(gpui::svg().path(phoenix_theme::icons::path("chevron")).size(z(18.)).flex_none().text_color(tk(idx::ICON_DEFAULT)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("chevron"))
+                .size(z(18.))
+                .flex_none()
+                .text_color(tk(idx::ICON_DEFAULT)),
+        )
         .on_click(cx.listener(|_, _, _, cx| {
             SORT_OPEN.with(|s| s.set(!s.get()));
             cx.notify();
@@ -373,17 +565,31 @@ fn sort_select<H: ShopHost>(f: &Filters, cx: &mut Context<H>) -> AnyElement {
                 .items_center()
                 .cursor_pointer()
                 .text_size(z(16.))
-                .text_color(tk(if s == cur { idx::TEXT_STRONG } else { idx::TEXT_DEFAULT }))
+                .text_color(tk(if s == cur {
+                    idx::TEXT_STRONG
+                } else {
+                    idx::TEXT_DEFAULT
+                }))
                 .when(s == cur, |d| d.bg(tk(idx::BACKGROUND_MOD_NORMAL)))
                 .hover(|d| d.bg(tk(idx::BACKGROUND_MOD_SUBTLE)))
                 .child(s.label())
                 .on_click(cx.listener(move |_, _, _, cx| edit(cx, |f| f.sort = Some(s)))),
         );
     }
-    div().relative().child(field).when(open, |d| d.child(gpui::deferred(list).with_priority(30))).into_any_element()
+    div()
+        .relative()
+        .child(field)
+        .when(open, |d| d.child(gpui::deferred(list).with_priority(30)))
+        .into_any_element()
 }
 
-pub fn render<H: ShopHost>(app: &mut H, width: f32, window: &mut Window, default_body: AnyElement, cx: &mut Context<H>) -> AnyElement {
+pub fn render<H: ShopHost>(
+    app: &mut H,
+    width: f32,
+    window: &mut Window,
+    default_body: AnyElement,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let window_w = f32::from(window.viewport_size().width);
     let window_h = f32::from(window.viewport_size().height);
     let f = FILTERS.with(|f| f.borrow().clone());
@@ -395,18 +601,37 @@ pub fn render<H: ShopHost>(app: &mut H, width: f32, window: &mut Window, default
     let query = f.query(5 * cols);
     let res = if f.has_filters() {
         ensure_results(app, &query, cx);
-        RESULTS.with(|r| r.borrow().as_ref().filter(|(q, _)| *q == query).map(|(_, r)| r.clone()))
+        RESULTS.with(|r| {
+            r.borrow()
+                .as_ref()
+                .filter(|(q, _)| *q == query)
+                .map(|(_, r)| r.clone())
+        })
     } else {
         None
     };
-    let toggle_btn = phoenix_ui_kit::controls::button("shop-fbar", SharedString::default(), phoenix_ui_kit::controls::BtnKind::Secondary)
-        .gap(z(4.))
-        .child(if bar_open { phoenix_i18n::t!("shop.f_hide") } else { phoenix_i18n::t!("shop.f_show") })
-        .child(gpui::svg().path(phoenix_theme::icons::path("inbox/filter")).size(z(20.)).flex_none().text_color(tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-        .on_click(cx.listener(|_, _, _, cx| {
-            BAR_OPEN.with(|b| b.set(!b.get()));
-            cx.notify();
-        }));
+    let toggle_btn = phoenix_ui_kit::controls::button(
+        "shop-fbar",
+        SharedString::default(),
+        phoenix_ui_kit::controls::BtnKind::Secondary,
+    )
+    .gap(z(4.))
+    .child(if bar_open {
+        phoenix_i18n::t!("shop.f_hide")
+    } else {
+        phoenix_i18n::t!("shop.f_show")
+    })
+    .child(
+        gpui::svg()
+            .path(phoenix_theme::icons::path("inbox/filter"))
+            .size(z(20.))
+            .flex_none()
+            .text_color(tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT)),
+    )
+    .on_click(cx.listener(|_, _, _, cx| {
+        BAR_OPEN.with(|b| b.set(!b.get()));
+        cx.notify();
+    }));
     let controls = div()
         .relative()
         .flex()
@@ -415,7 +640,16 @@ pub fn render<H: ShopHost>(app: &mut H, width: f32, window: &mut Window, default
         .min_h(z(40.))
         .pt(z(20.))
         .pb(z(24.))
-        .child(div().flex().items_center().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(title(&f, res.as_ref())))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .text_size(z(20.))
+                .line_height(z(24.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tk(idx::TEXT_STRONG))
+                .child(title(&f, res.as_ref())),
+        )
         .child(
             div()
                 .flex()
@@ -426,37 +660,46 @@ pub fn render<H: ShopHost>(app: &mut H, width: f32, window: &mut Window, default
                         .flex()
                         .items_center()
                         .gap(z(12.))
-                        .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_DEFAULT)).child(phoenix_i18n::t!("shop.sort_by")))
+                        .child(
+                            div()
+                                .text_size(z(16.))
+                                .line_height(z(20.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(tk(idx::TEXT_DEFAULT))
+                                .child(phoenix_i18n::t!("shop.sort_by")),
+                        )
                         .child(sort_select(&f, cx)),
                 )
                 .child(toggle_btn),
         )
         .when(float, |d| {
-            d.child(gpui::deferred(
-                div()
-                    .id("shop-filter-overlay")
-                    .occlude()
-                    .absolute()
-                    .top(gpui::relative(1.))
-                    .right_0()
-                    .w(z(BAR_W))
-                    .max_h(z((window_h - 160.).max(120.)))
-                    .overflow_y_scroll()
-                    .rounded(z(8.))
-                    .bg(tk(idx::BACKGROUND_BASE_LOWER))
-                    .border_1()
-                    .border_color(tk(idx::BORDER_SUBTLE))
-                    .shadow_lg()
-                    .pt(z(16.))
-                    .pb(z(16.))
-                    .pl(z(16.))
-                    .on_mouse_down_out(cx.listener(|_, _, _, cx| {
-                        BAR_OPEN.with(|b| b.set(false));
-                        cx.notify();
-                    }))
-                    .child(filter_bar(&f, cx)),
+            d.child(
+                gpui::deferred(
+                    div()
+                        .id("shop-filter-overlay")
+                        .occlude()
+                        .absolute()
+                        .top(gpui::relative(1.))
+                        .right_0()
+                        .w(z(BAR_W))
+                        .max_h(z((window_h - 160.).max(120.)))
+                        .overflow_y_scroll()
+                        .rounded(z(8.))
+                        .bg(tk(idx::BACKGROUND_BASE_LOWER))
+                        .border_1()
+                        .border_color(tk(idx::BORDER_SUBTLE))
+                        .shadow_lg()
+                        .pt(z(16.))
+                        .pb(z(16.))
+                        .pl(z(16.))
+                        .on_mouse_down_out(cx.listener(|_, _, _, cx| {
+                            BAR_OPEN.with(|b| b.set(false));
+                            cx.notify();
+                        }))
+                        .child(filter_bar(&f, cx)),
+                )
+                .with_priority(20),
             )
-            .with_priority(20))
         });
     let body: AnyElement = if !f.has_filters() {
         default_body
@@ -473,16 +716,38 @@ pub fn render<H: ShopHost>(app: &mut H, width: f32, window: &mut Window, default
         }
         grid.into_any_element()
     } else {
-        div().text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("common.loading")).into_any_element()
+        div()
+            .text_color(tk(idx::TEXT_MUTED))
+            .child(phoenix_i18n::t!("common.loading"))
+            .into_any_element()
     };
-    let inventory = div().flex_1().min_w_0().flex().justify_center().child(div().w_full().max_w(z(INVENTORY_MAX_W)).px(z(20.)).mb(z(60.)).flex().flex_col().child(controls).child(body));
+    let inventory = div().flex_1().min_w_0().flex().justify_center().child(
+        div()
+            .w_full()
+            .max_w(z(INVENTORY_MAX_W))
+            .px(z(20.))
+            .mb(z(60.))
+            .flex()
+            .flex_col()
+            .child(controls)
+            .child(body),
+    );
     div()
         .w_full()
         .flex()
         .items_start()
         .child(inventory)
         .when(dock, |d| {
-            d.child(div().flex_none().w(z(BAR_W + 1.)).border_l_1().border_color(tk(idx::BORDER_SUBTLE)).pl(z(12.)).pt(z(15.)).child(filter_bar(&f, cx)))
+            d.child(
+                div()
+                    .flex_none()
+                    .w(z(BAR_W + 1.))
+                    .border_l_1()
+                    .border_color(tk(idx::BORDER_SUBTLE))
+                    .pl(z(12.))
+                    .pt(z(15.))
+                    .child(filter_bar(&f, cx)),
+            )
         })
         .into_any_element()
 }
@@ -519,6 +784,12 @@ mod tests {
     #[test]
     fn results_read_sku_ids_and_total() {
         let v = serde_json::json!({"skus": ["11", "12"], "pagination": {"total": 40, "has_more": true}});
-        assert_eq!(parse_results(&v), Results { skus: vec![11, 12], total: 40 });
+        assert_eq!(
+            parse_results(&v),
+            Results {
+                skus: vec![11, 12],
+                total: 40
+            }
+        );
     }
 }

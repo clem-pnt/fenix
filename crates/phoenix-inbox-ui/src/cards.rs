@@ -19,9 +19,17 @@ thread_local! {
 
 pub fn channel_label<H: AppHost>(app: &H, ch: Id) -> (SharedString, Option<SharedString>) {
     let c = app.find_channel(ch);
-    let name = c.map(|c| c.name.to_string()).unwrap_or_else(|| phoenix_i18n::t!("common.unknown_channel").to_string());
-    let guild = c.and_then(|c| c.guild).and_then(|g| app.guild(g)).map(|g| g.name.clone());
-    let category = c.and_then(|c| c.parent).and_then(|p| app.channel(p)).filter(|p| p.kind == ChannelKind::Category);
+    let name = c
+        .map(|c| c.name.to_string())
+        .unwrap_or_else(|| phoenix_i18n::t!("common.unknown_channel").to_string());
+    let guild = c
+        .and_then(|c| c.guild)
+        .and_then(|g| app.guild(g))
+        .map(|g| g.name.clone());
+    let category = c
+        .and_then(|c| c.parent)
+        .and_then(|p| app.channel(p))
+        .filter(|p| p.kind == ChannelKind::Category);
     let guild = match (guild, category) {
         (Some(g), Some(cat)) => Some(format!("{g} \u{203a} {}", cat.name).into()),
         (g, _) => g,
@@ -30,23 +38,54 @@ pub fn channel_label<H: AppHost>(app: &H, ch: Id) -> (SharedString, Option<Share
 }
 
 pub fn head_height<H: AppHost>(app: &H, ch: Id, collapsed: bool) -> gpui::Pixels {
-    let text = if channel_label(app, ch).1.is_some() { z(36.) } else { z(20.) };
-    z(24.) + text.max(z(32.)) + if collapsed { gpui::px(0.) } else { gpui::px(1.) }
+    let text = if channel_label(app, ch).1.is_some() {
+        z(36.)
+    } else {
+        z(20.)
+    };
+    z(24.)
+        + text.max(z(32.))
+        + if collapsed {
+            gpui::px(0.)
+        } else {
+            gpui::px(1.)
+        }
 }
 
 pub fn stick(ix: usize, head_h: gpui::Pixels) -> Stick {
     let (edge, radius) = (gpui::px(1.), z(12.));
     INBOX_SCROLL.with(|h| match h.bounds_for_item(ix) {
-        Some(card) => stick_at(card.top() - h.bounds().top() + h.offset().y, card.size.height, head_h, edge, radius),
-        None => Stick { top: (radius - edge).max(gpui::px(0.)), ..Stick::default() },
+        Some(card) => stick_at(
+            card.top() - h.bounds().top() + h.offset().y,
+            card.size.height,
+            head_h,
+            edge,
+            radius,
+        ),
+        None => Stick {
+            top: (radius - edge).max(gpui::px(0.)),
+            ..Stick::default()
+        },
     })
 }
 
-pub fn channel_head<H: AppHost>(app: &H, ch: Id, buttons: Vec<gpui::Stateful<gpui::Div>>, s: Stick) -> gpui::Div {
+pub fn channel_head<H: AppHost>(
+    app: &H,
+    ch: Id,
+    buttons: Vec<gpui::Stateful<gpui::Div>>,
+    s: Stick,
+) -> gpui::Div {
     channel_head_with(app, ch, buttons, false, 0, s)
 }
 
-pub fn channel_head_with<H: AppHost>(app: &H, ch: Id, buttons: Vec<gpui::Stateful<gpui::Div>>, collapsed: bool, mentions: u32, s: Stick) -> gpui::Div {
+pub fn channel_head_with<H: AppHost>(
+    app: &H,
+    ch: Id,
+    buttons: Vec<gpui::Stateful<gpui::Div>>,
+    collapsed: bool,
+    mentions: u32,
+    s: Stick,
+) -> gpui::Div {
     let (name, guild_name) = channel_label(app, ch);
     let channel = app.find_channel(ch);
     let guild = channel.and_then(|c| c.guild).and_then(|g| app.guild(g));
@@ -65,10 +104,29 @@ pub fn channel_head_with<H: AppHost>(app: &H, ch: Id, buttons: Vec<gpui::Statefu
         .border_color(tk(idx::BORDER_SUBTLE))
         .node("header", move || format!("inbox-channel-head-{}", ch.0))
         .child(match guild {
-            Some(g) => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(phoenix_ui_kit::guild_icon::guild_icon(Some(&g.icon), &g.name, 32. * phoenix_theme::zoom())),
-            None => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(avatar(channel.and_then(|c| c.voice_users.first()).and_then(|u| app.user(*u)), 32.)),
+            Some(g) => div().size(z(32.)).rounded(z(8.)).overflow_hidden().child(
+                phoenix_ui_kit::guild_icon::guild_icon(
+                    Some(&g.icon),
+                    &g.name,
+                    32. * phoenix_theme::zoom(),
+                ),
+            ),
+            None => div()
+                .size(z(32.))
+                .rounded(z(8.))
+                .overflow_hidden()
+                .child(avatar(
+                    channel
+                        .and_then(|c| c.voice_users.first())
+                        .and_then(|u| app.user(*u)),
+                    32.,
+                )),
         })
-        .child(named("chevron-right", 12., tk(idx::INTERACTIVE_ICON_DEFAULT)))
+        .child(named(
+            "chevron-right",
+            12.,
+            tk(idx::INTERACTIVE_ICON_DEFAULT),
+        ))
         .child(
             div()
                 .flex_1()
@@ -86,22 +144,67 @@ pub fn channel_head_with<H: AppHost>(app: &H, ch: Id, buttons: Vec<gpui::Statefu
                         .text_color(tk(idx::TEXT_DEFAULT))
                         .group("inbox-head-name")
                         .child(named(glyph, 12., tk(idx::INTERACTIVE_ICON_DEFAULT)))
-                        .child(div().min_w_0().whitespace_nowrap().overflow_hidden().text_ellipsis().group_hover("inbox-head-name", |s| s.underline()).child(name))
-                        .when(mentions > 0, |d| d.child(div().flex_none().ml(z(4.)).child(app.unread_badge(mentions)))),
+                        .child(
+                            div()
+                                .min_w_0()
+                                .whitespace_nowrap()
+                                .overflow_hidden()
+                                .text_ellipsis()
+                                .group_hover("inbox-head-name", |s| s.underline())
+                                .child(name),
+                        )
+                        .when(mentions > 0, |d| {
+                            d.child(
+                                div()
+                                    .flex_none()
+                                    .ml(z(4.))
+                                    .child(app.unread_badge(mentions)),
+                            )
+                        }),
                 )
                 .when_some(guild_name, |d, g| {
-                    d.child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_DEFAULT)).hover(|s| s.underline()).whitespace_nowrap().overflow_hidden().text_ellipsis().child(g))
+                    d.child(
+                        div()
+                            .text_size(z(12.))
+                            .line_height(z(16.))
+                            .text_color(tk(idx::TEXT_DEFAULT))
+                            .hover(|s| s.underline())
+                            .whitespace_nowrap()
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .child(g),
+                    )
                 }),
         )
-        .child(div().flex().flex_none().items_center().gap(z(8.)).children(buttons))
+        .child(
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(z(8.))
+                .children(buttons),
+        )
 }
 
-pub fn cozy_message<H: AppHost>(app: &H, m: &Message, pad_y: f32, cx: &mut Context<H>) -> gpui::Div {
+pub fn cozy_message<H: AppHost>(
+    app: &H,
+    m: &Message,
+    pad_y: f32,
+    cx: &mut Context<H>,
+) -> gpui::Div {
     cozy_message_with(app, m, pad_y, cx, None)
 }
 
-pub fn cozy_message_with<H: AppHost>(app: &H, m: &Message, pad_y: f32, cx: &mut Context<H>, editor: Option<AnyElement>) -> gpui::Div {
-    if editor.is_none() && let Some(sys) = app.system_message(m, cx) {
+pub fn cozy_message_with<H: AppHost>(
+    app: &H,
+    m: &Message,
+    pad_y: f32,
+    cx: &mut Context<H>,
+    editor: Option<AnyElement>,
+) -> gpui::Div {
+    if editor.is_none()
+        && let Some(sys) = app.system_message(m, cx)
+    {
         return div().child(sys);
     }
     let guild = app.channel_guild(m.channel);
@@ -120,7 +223,8 @@ pub fn cozy_message_with<H: AppHost>(app: &H, m: &Message, pad_y: f32, cx: &mut 
     let reply = reply_line(app, m, guild);
     let open_author = app.open_user_click(m.author, m.channel, cx);
     let deco = app.avatar_deco(u, 40. * phoenix_theme::zoom());
-    let dot = role_dot.map(|(col, gradient)| app.role_dot(("inbox-role-dot", m.id.0).into(), col, gradient));
+    let dot = role_dot
+        .map(|(col, gradient)| app.role_dot(("inbox-role-dot", m.id.0).into(), col, gradient));
     let tag = app.member_server_tag(m.author, u);
     let role_icon = app.role_icon(guild, m.author);
     let time = app.format_timestamp_full(m.timestamp);
@@ -161,12 +265,25 @@ pub fn cozy_message_with<H: AppHost>(app: &H, m: &Message, pad_y: f32, cx: &mut 
                     .hover(|s| s.underline())
                     .on_click(open_author)
                     .children(dot.map(|d| div().flex_none().mr(z(4.)).child(d)))
-                    .child(app.role_name_label(name, u, 16., guild.is_some(), role_gradient)),
+                    .child(app.role_name_label(
+                        name,
+                        u,
+                        16.,
+                        guild.is_some(),
+                        role_gradient,
+                    )),
                 )
                 .children(tag)
                 .children(role_icon)
                 .children(bot)
-                .child(div().ml(z(4.)).text_size(z(12.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::CHAT_TEXT_MUTED)).child(time)),
+                .child(
+                    div()
+                        .ml(z(4.))
+                        .text_size(z(12.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(tk(idx::CHAT_TEXT_MUTED))
+                        .child(time),
+                ),
         )
         .map(|d| match editor {
             Some(ed) => d.child(ed).children(message_extras(app, m, cx)),
@@ -177,23 +294,33 @@ pub fn cozy_message_with<H: AppHost>(app: &H, m: &Message, pad_y: f32, cx: &mut 
 pub fn reply_line<H: AppHost>(app: &H, m: &Message, guild: Option<Id>) -> Option<AnyElement> {
     m.reply_to?;
     let (ru, nick, text) = match &m.reply_preview {
-        Some((a, nick, text)) => {
-            (app.member_user(guild, *a), nick.clone().or_else(|| app.guild_nick(guild, *a)), app.reply_preview_text(text))
-        }
+        Some((a, nick, text)) => (
+            app.member_user(guild, *a),
+            nick.clone().or_else(|| app.guild_nick(guild, *a)),
+            app.reply_preview_text(text),
+        ),
         None => (None, None, phoenix_i18n::t!("chat.reply_deleted")),
     };
     let ru = ru.as_deref();
     let name = format!(
         "{}{}",
         if m.reply_mentions_author { "@" } else { "" },
-        nick.map(|n| n.to_string()).or_else(|| ru.map(|u| u.display_name.to_string())).unwrap_or_else(|| phoenix_i18n::t!("common.unknown").to_string())
+        nick.map(|n| n.to_string())
+            .or_else(|| ru.map(|u| u.display_name.to_string()))
+            .unwrap_or_else(|| phoenix_i18n::t!("common.unknown").to_string())
     );
     let (color, gradient) = ru.map_or((None, None), |u| app.author_role_style_in(guild, u.id));
     let color = color.map(c).unwrap_or_else(|| tk(idx::TEXT_STRONG));
-    let (key, trailing) = if m.reply_preview.is_some() { app.reply_placeholder(m, text.is_empty()) } else { (None, None) };
+    let (key, trailing) = if m.reply_preview.is_some() {
+        app.reply_placeholder(m, text.is_empty())
+    } else {
+        (None, None)
+    };
     let empty = m.reply_preview.is_none() || key.is_some();
     let text = key.map_or(text, |k| phoenix_i18n::t!(k));
-    let bot = ru.is_some_and(|u| u.bot).then(|| app.bot_tag_chip(ru, true));
+    let bot = ru
+        .is_some_and(|u| u.bot)
+        .then(|| app.bot_tag_chip(ru, true));
     let label = app.emoji_text_label(text, 14.);
     Some(
         div()
@@ -220,10 +347,26 @@ pub fn reply_line<H: AppHost>(app: &H, m: &Message, guild: Option<Id>) -> Option
             .child(avatar(ru, 16.))
             .children(bot)
             .child(
-                phoenix_text::fonts::styled_name(div().flex_none().font_weight(FontWeight::MEDIUM).text_color(color).opacity(0.64), ru, false)
-                    .child(app.role_name_label(name.into(), ru, 14., guild.is_some(), gradient)),
+                phoenix_text::fonts::styled_name(
+                    div()
+                        .flex_none()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(color)
+                        .opacity(0.64),
+                    ru,
+                    false,
+                )
+                .child(app.role_name_label(
+                    name.into(),
+                    ru,
+                    14.,
+                    guild.is_some(),
+                    gradient,
+                )),
             )
-            .when_some(ru.and_then(|u| u.tag.clone()), |d, tg| d.child(app.reply_server_tag(&tg)))
+            .when_some(ru.and_then(|u| u.tag.clone()), |d, tg| {
+                d.child(app.reply_server_tag(&tg))
+            })
             .child(
                 div()
                     .flex_initial()
@@ -262,15 +405,22 @@ pub fn message_entry<H: AppHost>(
         app,
         ch,
         vec![
-            sm_icon_button(("inbox-jump", id.0), "inbox/jump").on_click(cx.listener(move |a, _, _, cx| a.jump_from_inbox(ch, id, cx))),
-            sm_icon_button(("inbox-x", id.0), close_glyph).on_click(cx.listener(move |a, _, _, cx| close(a, cx))),
+            sm_icon_button(("inbox-jump", id.0), "inbox/jump")
+                .on_click(cx.listener(move |a, _, _, cx| a.jump_from_inbox(ch, id, cx))),
+            sm_icon_button(("inbox-x", id.0), close_glyph)
+                .on_click(cx.listener(move |a, _, _, cx| close(a, cx))),
         ],
         s,
     );
     inbox_box()
         .node("listitem", move || format!("inbox-item-{}", id.0))
         .flex_col_reverse()
-        .child(div().pt(z(12.)).pb(z(12.)).child(cozy_message(app, m, 2., cx)))
+        .child(
+            div()
+                .pt(z(12.))
+                .pb(z(12.))
+                .child(cozy_message(app, m, 2., cx)),
+        )
         .child(sticky_head(div().id(("inbox-head", id.0)).child(head), s))
         .into_any_element()
 }

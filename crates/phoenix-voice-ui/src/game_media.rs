@@ -1,4 +1,6 @@
-use gpui::{AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
+};
 use phoenix_backend::types::keybind::Action;
 use phoenix_backend::types::local_prefs::LocalPrefs;
 use phoenix_desktop::keybinds;
@@ -40,7 +42,10 @@ impl<H: GameMediaHost> GameMedia<H> {
             overlay::RIGHT,
             "game.overlay.right",
             "game.overlay.right_d",
-            Bind::Local(|p| p.flag(overlay::RIGHT, false), |p, v| set(p, overlay::RIGHT, v)),
+            Bind::Local(
+                |p| p.flag(overlay::RIGHT, false),
+                |p, v| set(p, overlay::RIGHT, v),
+            ),
         ),
         B::Divider,
         B::Title("game.overlay.voice"),
@@ -48,13 +53,19 @@ impl<H: GameMediaHost> GameMedia<H> {
             overlay::VOICE,
             "game.overlay.show_voice",
             "game.overlay.show_voice_d",
-            Bind::Local(|p| p.flag(overlay::VOICE, true), |p, v| set(p, overlay::VOICE, v)),
+            Bind::Local(
+                |p| p.flag(overlay::VOICE, true),
+                |p, v| set(p, overlay::VOICE, v),
+            ),
         ),
         B::Switch(
             overlay::SPEAKERS,
             "game.overlay.speakers",
             "game.overlay.speakers_d",
-            Bind::Local(|p| p.flag(overlay::SPEAKERS, false), |p, v| set(p, overlay::SPEAKERS, v)),
+            Bind::Local(
+                |p| p.flag(overlay::SPEAKERS, false),
+                |p, v| set(p, overlay::SPEAKERS, v),
+            ),
         ),
         B::Divider,
         B::Title("game.overlay.notifications"),
@@ -62,7 +73,10 @@ impl<H: GameMediaHost> GameMedia<H> {
             overlay::NOTIFICATIONS,
             "game.overlay.clip_notifications",
             "game.overlay.clip_notifications_d",
-            Bind::Local(|p| p.flag(overlay::NOTIFICATIONS, true), |p, v| set(p, overlay::NOTIFICATIONS, v)),
+            Bind::Local(
+                |p| p.flag(overlay::NOTIFICATIONS, true),
+                |p, v| set(p, overlay::NOTIFICATIONS, v),
+            ),
         ),
     ];
 }
@@ -93,7 +107,11 @@ fn capture<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         .child(
             controls::button_sm(
                 "game-clips-enable",
-                t!(if enabled { "game.clips.disable" } else { "game.clips.enable" }),
+                t!(if enabled {
+                    "game.clips.disable"
+                } else {
+                    "game.clips.enable"
+                }),
                 BtnKind::Secondary,
             )
             .on_click(cx.listener(move |a, _, _, cx| {
@@ -104,37 +122,58 @@ fn capture<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         return column.into_any_element();
     }
     if let Some(title) = &app.clips().title {
-        column = column.child(text(format!("{} {title}", t!("game.clips.active")))).child(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(z(8.))
-                .when(!app.clips().saving, |d| {
-                    d.child(
-                        controls::button_sm("game-clips-save", t!("game.clips.save"), BtnKind::Primary)
+        column = column
+            .child(text(format!("{} {title}", t!("game.clips.active"))))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap(z(8.))
+                    .when(!app.clips().saving, |d| {
+                        d.child(
+                            controls::button_sm(
+                                "game-clips-save",
+                                t!("game.clips.save"),
+                                BtnKind::Primary,
+                            )
                             .on_click(cx.listener(|a, _, _, cx| clips::save(a, cx))),
-                    )
-                })
-                .child(
-                    controls::button_sm("game-clips-stop", t!("game.clips.stop"), BtnKind::Secondary).on_click(cx.listener(|a, _, _, cx| {
-                        clips::stop(a, cx);
-                    })),
-                ),
-        );
+                        )
+                    })
+                    .child(
+                        controls::button_sm(
+                            "game-clips-stop",
+                            t!("game.clips.stop"),
+                            BtnKind::Secondary,
+                        )
+                        .on_click(cx.listener(|a, _, _, cx| {
+                            clips::stop(a, cx);
+                        })),
+                    ),
+            );
     } else if let Some(settings) = app.settings() {
         if settings.clips_scanning {
             column = column.child(text(t!("common.loading")));
         } else {
             column = column.child(
-                controls::button_sm("game-clips-load-sources", t!("game.clips.source"), BtnKind::Primary)
-                    .on_click(cx.listener(|a, _, _, cx| scan_sources(a, cx))),
+                controls::button_sm(
+                    "game-clips-load-sources",
+                    t!("game.clips.source"),
+                    BtnKind::Primary,
+                )
+                .on_click(cx.listener(|a, _, _, cx| scan_sources(a, cx))),
             );
             if let Some(sources) = &settings.clips_sources {
                 match sources {
-                    Ok(sources) if sources.is_empty() => column = column.child(text(t!("game.clips.no_windows"))),
+                    Ok(sources) if sources.is_empty() => {
+                        column = column.child(text(t!("game.clips.no_windows")))
+                    }
                     Ok(sources) => {
                         let mut options = vec![t!("game.clips.source_placeholder")];
-                        options.extend(sources.iter().map(|source| SharedString::from(source.title.clone())));
+                        options.extend(
+                            sources
+                                .iter()
+                                .map(|source| SharedString::from(source.title.clone())),
+                        );
                         let sources = sources.clone();
                         column = column.child(dropdown(
                             app,
@@ -146,7 +185,9 @@ fn capture<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
                                 if let Some(s) = a.settings_mut() {
                                     s.open_select = None;
                                 }
-                                if let Some(source) = index.checked_sub(1).and_then(|index| sources.get(index)) {
+                                if let Some(source) =
+                                    index.checked_sub(1).and_then(|index| sources.get(index))
+                                {
                                     clips::start(a, source.clone(), cx);
                                 }
                                 cx.notify();
@@ -166,7 +207,9 @@ fn capture<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
 }
 
 fn scan_sources<H: GameMediaHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(settings) = app.settings_mut() else { return };
+    let Some(settings) = app.settings_mut() else {
+        return;
+    };
     settings.clips_scanning = true;
     settings.open_select = None;
     let task = cx.background_executor().spawn(async { clips::sources() });
@@ -184,13 +227,23 @@ fn scan_sources<H: GameMediaHost>(app: &mut H, cx: &mut Context<H>) {
     cx.notify();
 }
 
-fn toggle_feature<H: GameMediaHost>(app: &mut H, feature: &str, enabled: bool, action: Action, shortcut: &str, cx: &mut Context<H>) {
+fn toggle_feature<H: GameMediaHost>(
+    app: &mut H,
+    feature: &str,
+    enabled: bool,
+    action: Action,
+    shortcut: &str,
+    cx: &mut Context<H>,
+) {
     update_local(
         app,
         |prefs| {
             set(prefs, feature, enabled);
             if enabled && !prefs.keybinds.iter().any(|bind| bind.action == action) {
-                let used = prefs.keybinds.iter().any(|bind| bind.enabled && bind.shortcut == shortcut);
+                let used = prefs
+                    .keybinds
+                    .iter()
+                    .any(|bind| bind.enabled && bind.shortcut == shortcut);
                 keybinds::add(&mut prefs.keybinds);
                 let bind = prefs.keybinds.last_mut().expect("binding was appended");
                 bind.action = action;
@@ -203,7 +256,12 @@ fn toggle_feature<H: GameMediaHost>(app: &mut H, feature: &str, enabled: bool, a
     );
 }
 
-fn shortcut<H: GameMediaHost>(app: &H, action: Action, id: &'static str, cx: &mut Context<H>) -> Div {
+fn shortcut<H: GameMediaHost>(
+    app: &H,
+    action: Action,
+    id: &'static str,
+    cx: &mut Context<H>,
+) -> Div {
     let label = app
         .local_prefs()
         .keybinds
@@ -217,11 +275,17 @@ fn shortcut<H: GameMediaHost>(app: &H, action: Action, id: &'static str, cx: &mu
         .items_center()
         .gap(z(8.))
         .child(text(label))
-        .child(controls::button_sm(id, t!("game.shortcut_edit"), BtnKind::Secondary).on_click(select_page(Page::System, cx)))
+        .child(
+            controls::button_sm(id, t!("game.shortcut_edit"), BtnKind::Secondary)
+                .on_click(select_page(Page::System, cx)),
+        )
 }
 
 fn clip_settings<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
-    let duration = app.local_prefs().pick(clips::LENGTH, 0).min(clips::SECONDS.len() - 1);
+    let duration = app
+        .local_prefs()
+        .pick(clips::LENGTH, 0)
+        .min(clips::SECONDS.len() - 1);
     let durations = ["game.clips.30", "game.clips.60", "game.clips.120"]
         .into_iter()
         .map(|key| t!(key))
@@ -259,15 +323,24 @@ fn clip_settings<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
 fn storage<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     let folder = clips::folder(app);
     let path_label = folder.to_string_lossy().into_owned();
-    let open_folder =
-        controls::button_sm("game-clips-folder", t!("game.clips.open_folder"), BtnKind::Secondary).on_click(cx.listener(move |a, _, _, cx| {
-            if std::fs::create_dir_all(&folder).is_ok() {
-                cx.open_with_system(&folder);
-            } else {
-                a.toast(t!("game.clips.failed"), cx);
-            }
-        }));
-    let select = controls::button_sm("game-clips-location", t!("game.clips.location"), BtnKind::Secondary).on_click(cx.listener(|_, _, _, cx| {
+    let open_folder = controls::button_sm(
+        "game-clips-folder",
+        t!("game.clips.open_folder"),
+        BtnKind::Secondary,
+    )
+    .on_click(cx.listener(move |a, _, _, cx| {
+        if std::fs::create_dir_all(&folder).is_ok() {
+            cx.open_with_system(&folder);
+        } else {
+            a.toast(t!("game.clips.failed"), cx);
+        }
+    }));
+    let select = controls::button_sm(
+        "game-clips-location",
+        t!("game.clips.location"),
+        BtnKind::Secondary,
+    )
+    .on_click(cx.listener(|_, _, _, cx| {
         let choice = cx.prompt_for_paths(gpui::PathPromptOptions {
             files: false,
             directories: true,
@@ -278,15 +351,27 @@ fn storage<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
             if let Ok(Ok(Some(paths))) = choice.await
                 && let Some(path) = paths.into_iter().next().filter(|path| path.is_absolute())
             {
-                let _ = app.update(cx, |a, cx| update_local(a, |p| p.clips_directory = Some(path), cx));
+                let _ = app.update(cx, |a, cx| {
+                    update_local(a, |p| p.clips_directory = Some(path), cx)
+                });
             }
         })
         .detach();
     }));
-    let mut actions = div().flex().flex_wrap().gap(z(8.)).child(select).child(open_folder);
+    let mut actions = div()
+        .flex()
+        .flex_wrap()
+        .gap(z(8.))
+        .child(select)
+        .child(open_folder);
     if let Some(path) = app.clips().last_saved.clone() {
         actions = actions.child(
-            controls::button_sm("game-clips-last", t!("game.clips.open_last"), BtnKind::Secondary).on_click(move |_, _, cx| cx.open_with_system(&path)),
+            controls::button_sm(
+                "game-clips-last",
+                t!("game.clips.open_last"),
+                BtnKind::Secondary,
+            )
+            .on_click(move |_, _, cx| cx.open_with_system(&path)),
         );
     }
     div()
@@ -318,24 +403,44 @@ fn overlay_settings<H: GameMediaHost>(app: &H, cx: &mut Context<H>) -> AnyElemen
                 .child(
                     controls::button_sm(
                         "game-overlay-enable",
-                        t!(if enabled { "game.overlay.disable" } else { "game.overlay.enable" }),
+                        t!(if enabled {
+                            "game.overlay.disable"
+                        } else {
+                            "game.overlay.enable"
+                        }),
                         BtnKind::Secondary,
                     )
                     .on_click(cx.listener(move |a, _, _, cx| {
-                        toggle_feature(a, overlay::ENABLED, !enabled, Action::ToggleOverlay, "ctrl-shift-o", cx);
+                        toggle_feature(
+                            a,
+                            overlay::ENABLED,
+                            !enabled,
+                            Action::ToggleOverlay,
+                            "ctrl-shift-o",
+                            cx,
+                        );
                     })),
                 )
                 .when(enabled, |d| {
                     d.child(
                         controls::button_sm(
                             "game-overlay-open",
-                            t!(if overlay::is_open() { "game.overlay.hide" } else { "game.overlay.open" }),
+                            t!(if overlay::is_open() {
+                                "game.overlay.hide"
+                            } else {
+                                "game.overlay.open"
+                            }),
                             BtnKind::Primary,
                         )
                         .on_click(cx.listener(|a, _, _, cx| overlay::toggle(a, cx))),
                     )
                 }),
         )
-        .child(shortcut(app, Action::ToggleOverlay, "overlay-custom-binding", cx))
+        .child(shortcut(
+            app,
+            Action::ToggleOverlay,
+            "overlay-custom-binding",
+            cx,
+        ))
         .into_any_element()
 }

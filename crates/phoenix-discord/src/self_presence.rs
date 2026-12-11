@@ -41,15 +41,26 @@ const PRESENCE_LIMIT: usize = 5;
 const PRESENCE_WINDOW: Duration = Duration::from_secs(20);
 
 fn sub(b: &[u8], n: u64) -> Option<&[u8]> {
-    fields(b).into_iter().rev().find(|f| f.0 == n && f.1 == 2).map(|f| f.2)
+    fields(b)
+        .into_iter()
+        .rev()
+        .find(|f| f.0 == n && f.1 == 2)
+        .map(|f| f.2)
 }
 
 fn text(b: &[u8], n: u64) -> String {
-    sub(b, n).and_then(|v| std::str::from_utf8(v).ok()).unwrap_or_default().to_owned()
+    sub(b, n)
+        .and_then(|v| std::str::from_utf8(v).ok())
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn fixed(b: &[u8], n: u64) -> u64 {
-    fields(b).into_iter().rev().find(|f| f.0 == n && f.1 == 1).map_or(0, |f| f.3)
+    fields(b)
+        .into_iter()
+        .rev()
+        .find(|f| f.0 == n && f.1 == 1)
+        .map_or(0, |f| f.3)
 }
 
 fn custom(b: &[u8]) -> Custom {
@@ -75,12 +86,23 @@ impl Local {
 
     pub fn from_base64(b64: Option<&str>) -> Self {
         use base64::Engine;
-        b64.and_then(|b| base64::engine::general_purpose::STANDARD.decode(b.trim()).ok()).map(|b| Self::from_proto(&b)).unwrap_or_default()
+        b64.and_then(|b| {
+            base64::engine::general_purpose::STANDARD
+                .decode(b.trim())
+                .ok()
+        })
+        .map(|b| Self::from_proto(&b))
+        .unwrap_or_default()
     }
 
     pub fn apply(&mut self, raw: &[u8], partial: bool) {
         if let Some(v) = sub(raw, 5).and_then(|vv| sub(vv, 6)) {
-            self.afk_timeout = fields(v).into_iter().rev().find(|f| f.0 == 1 && f.1 == 0).map(|f| f.3 as u32).or(Some(0));
+            self.afk_timeout = fields(v)
+                .into_iter()
+                .rev()
+                .find(|f| f.0 == 1 && f.1 == 0)
+                .map(|f| f.3 as u32)
+                .or(Some(0));
         } else if !partial {
             self.afk_timeout = None;
         }
@@ -122,12 +144,20 @@ impl Local {
         }
         .to_owned();
         let activities = match &self.custom {
-            Some(c) if status != "invisible" && (c.proto.expires_at_ms == 0 || c.proto.expires_at_ms > now_ms) => {
+            Some(c)
+                if status != "invisible"
+                    && (c.proto.expires_at_ms == 0 || c.proto.expires_at_ms > now_ms) =>
+            {
                 vec![activity(c, &animated)]
             }
             _ => Vec::new(),
         };
-        UpdatePresence { since: self.idle_since, activities, status, afk: self.afk }
+        UpdatePresence {
+            since: self.idle_since,
+            activities,
+            status,
+            afk: self.afk,
+        }
     }
 }
 
@@ -154,11 +184,18 @@ fn activity(c: &Custom, animated: &dyn Fn(u64) -> bool) -> Value {
 }
 
 fn emoji_animated(cache: &Cache, emoji: u64) -> bool {
-    cache.guilds().iter().flat_map(|g| g.emojis.iter()).find(|e| e.id.map(|i| i.0) == Some(emoji)).is_some_and(|e| e.animated)
+    cache
+        .guilds()
+        .iter()
+        .flat_map(|g| g.emojis.iter())
+        .find(|e| e.id.map(|i| i.0) == Some(emoji))
+        .is_some_and(|e| e.animated)
 }
 
 pub(super) fn now_ms() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
 }
 
 struct Sent {
@@ -167,7 +204,11 @@ struct Sent {
     retry: bool,
 }
 
-static SENT: Mutex<Sent> = Mutex::new(Sent { last: None, slots: VecDeque::new(), retry: false });
+static SENT: Mutex<Sent> = Mutex::new(Sent {
+    last: None,
+    slots: VecDeque::new(),
+    retry: false,
+});
 
 enum Gate {
     Send,
@@ -192,7 +233,11 @@ impl Sent {
             return Gate::Skip;
         }
         self.retry = true;
-        Gate::Wait(self.slots.front().map_or(PRESENCE_WINDOW, |t| t.saturating_duration_since(now)))
+        Gate::Wait(
+            self.slots
+                .front()
+                .map_or(PRESENCE_WINDOW, |t| t.saturating_duration_since(now)),
+        )
     }
 }
 
@@ -207,7 +252,11 @@ pub(super) fn resend(s: &Arc<super::Session>) {
 fn send_with(s: &Arc<super::Session>, force: bool) {
     let p = {
         let mut l = s.presence.lock();
-        (l.idle_since, l.afk) = effective_idle(IDLE_SINCE.load(Ordering::Relaxed), AFK.load(Ordering::Relaxed), LOCKED_SINCE.load(Ordering::Relaxed));
+        (l.idle_since, l.afk) = effective_idle(
+            IDLE_SINCE.load(Ordering::Relaxed),
+            AFK.load(Ordering::Relaxed),
+            LOCKED_SINCE.load(Ordering::Relaxed),
+        );
         l.payload(now_ms(), |e| emoji_animated(&s.cache, e))
     };
     let gate = SENT.lock().gate(&p, force, Instant::now());
@@ -236,7 +285,14 @@ pub fn afk_ms(afk_timeout: Option<u32>) -> Option<u32> {
 
 pub fn effective_idle(idle_since: u64, afk: bool, locked_since: u64) -> (u64, bool) {
     let locked = locked_since != 0;
-    (if idle_since == 0 && locked { locked_since } else { idle_since }, afk || locked)
+    (
+        if idle_since == 0 && locked {
+            locked_since
+        } else {
+            idle_since
+        },
+        afk || locked,
+    )
 }
 
 pub fn on_idle(which: usize, idle: bool, now: u64) -> bool {
@@ -246,7 +302,11 @@ pub fn on_idle(which: usize, idle: bool, now: u64) -> bool {
             (LOCKED_SINCE.swap(since, Ordering::Relaxed) != 0) != idle
         }
         0 => {
-            let since = if idle { now.saturating_sub(u64::from(IDLE_MS)) } else { 0 };
+            let since = if idle {
+                now.saturating_sub(u64::from(IDLE_MS))
+            } else {
+                0
+            };
             IDLE_SINCE.swap(since, Ordering::Relaxed) != since
         }
         _ => AFK.swap(idle, Ordering::Relaxed) != idle,
@@ -278,7 +338,9 @@ pub(super) fn watch_idle(inner: &Arc<super::Inner>, afk_timeout: Option<u32>) {
 }
 
 pub(super) fn on_settings_update(s: &Arc<super::Session>, data: &Value) {
-    let Some((raw, partial)) = settings_update(data) else { return };
+    let Some((raw, partial)) = settings_update(data) else {
+        return;
+    };
     let changed = {
         let mut l = s.presence.lock();
         let before = l.clone();
@@ -296,8 +358,15 @@ fn settings_update(data: &Value) -> Option<(Vec<u8>, bool)> {
     if s.get("type").and_then(Value::as_u64) != Some(1) {
         return None;
     }
-    let raw = base64::engine::general_purpose::STANDARD.decode(s.get("proto")?.as_str()?.trim()).ok()?;
-    Some((raw, data.get("partial").and_then(Value::as_bool).unwrap_or(false)))
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(s.get("proto")?.as_str()?.trim())
+        .ok()?;
+    Some((
+        raw,
+        data.get("partial")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    ))
 }
 
 #[cfg(test)]
@@ -330,19 +399,31 @@ mod tests {
     fn ready_status_is_sent_as_is() {
         let l = Local::from_proto(&settings(Some("dnd"), None));
         let p = l.payload(0, |_| false);
-        assert_eq!(serde_json::to_value(&p).unwrap(), json!({"since": 0, "activities": [], "status": "dnd", "afk": false}));
+        assert_eq!(
+            serde_json::to_value(&p).unwrap(),
+            json!({"since": 0, "activities": [], "status": "dnd", "afk": false})
+        );
     }
 
     #[test]
     fn missing_or_unknown_status_means_online() {
         assert_eq!(Local::from_proto(&[]).status(), "online");
-        assert_eq!(Local::from_proto(&settings(Some("unknown"), None)).status(), "online");
+        assert_eq!(
+            Local::from_proto(&settings(Some("unknown"), None)).status(),
+            "online"
+        );
         assert_eq!(Local::from_base64(None).status(), "online");
     }
 
     #[test]
     fn custom_status_activity_matches_the_client() {
-        let c = CustomStatusProto { text: "Lunch".into(), emoji_id: 42, emoji_name: "dance".into(), expires_at_ms: 2_000, created_at_ms: 1_000 };
+        let c = CustomStatusProto {
+            text: "Lunch".into(),
+            emoji_id: 42,
+            emoji_name: "dance".into(),
+            expires_at_ms: 2_000,
+            created_at_ms: 1_000,
+        };
         let l = Local::from_proto(&settings(Some("idle"), Some(&c)));
         let p = l.payload(1_500, |id| id == 42);
         assert_eq!(
@@ -357,11 +438,16 @@ mod tests {
 
     #[test]
     fn unicode_emoji_only_and_invisible() {
-        let c = CustomStatusProto { emoji_name: "\u{1f354}".into(), ..Default::default() };
+        let c = CustomStatusProto {
+            emoji_name: "\u{1f354}".into(),
+            ..Default::default()
+        };
         let mut l = Local::from_proto(&settings(Some("online"), Some(&c)));
         assert_eq!(
             l.payload(0, |_| false).activities,
-            vec![json!({"name": "Custom Status", "type": 4, "emoji": {"id": null, "name": "\u{1f354}", "animated": false}, "metadata": {}})]
+            vec![
+                json!({"name": "Custom Status", "type": 4, "emoji": {"id": null, "name": "\u{1f354}", "animated": false}, "metadata": {}})
+            ]
         );
         l.set_status("invisible");
         assert!(l.payload(0, |_| false).activities.is_empty());
@@ -369,10 +455,16 @@ mod tests {
 
     #[test]
     fn partial_updates_merge_and_full_updates_replace() {
-        let c = CustomStatusProto { text: "hi".into(), ..Default::default() };
+        let c = CustomStatusProto {
+            text: "hi".into(),
+            ..Default::default()
+        };
         let mut l = Local::from_proto(&settings(Some("dnd"), Some(&c)));
         l.apply(&settings(Some("idle"), None), true);
-        assert_eq!((l.status(), l.custom.as_ref().map(|c| c.proto.text.as_str())), ("idle", Some("hi")));
+        assert_eq!(
+            (l.status(), l.custom.as_ref().map(|c| c.proto.text.as_str())),
+            ("idle", Some("hi"))
+        );
         l.apply(&[], true);
         assert_eq!(l.status(), "idle");
         l.apply(&settings(Some("online"), None), false);
@@ -384,26 +476,52 @@ mod tests {
         let mut l = Local::from_proto(&settings(Some("online"), None));
         l.idle_since = 1_000;
         l.afk = true;
-        assert_eq!(serde_json::to_value(l.payload(0, |_| false)).unwrap(), json!({"since": 1_000, "activities": [], "status": "idle", "afk": true}));
+        assert_eq!(
+            serde_json::to_value(l.payload(0, |_| false)).unwrap(),
+            json!({"since": 1_000, "activities": [], "status": "idle", "afk": true})
+        );
         l.set_status("dnd");
-        assert_eq!((l.payload(0, |_| false).status.as_str(), l.payload(0, |_| false).since), ("dnd", 1_000));
+        assert_eq!(
+            (
+                l.payload(0, |_| false).status.as_str(),
+                l.payload(0, |_| false).since
+            ),
+            ("dnd", 1_000)
+        );
     }
 
     #[test]
     fn op3_is_deduplicated_and_limited_to_five_per_twenty_seconds() {
-        let mut g = Sent { last: None, slots: VecDeque::new(), retry: false };
+        let mut g = Sent {
+            last: None,
+            slots: VecDeque::new(),
+            retry: false,
+        };
         let t0 = Instant::now();
-        let p = |status: &str| UpdatePresence { since: 0, activities: vec![], status: status.into(), afk: false };
+        let p = |status: &str| UpdatePresence {
+            since: 0,
+            activities: vec![],
+            status: status.into(),
+            afk: false,
+        };
         assert!(matches!(g.gate(&p("online"), false, t0), Gate::Send));
         assert!(matches!(g.gate(&p("online"), false, t0), Gate::Skip));
         assert!(matches!(g.gate(&p("online"), true, t0), Gate::Send));
         for s in ["idle", "dnd", "online"] {
             assert!(matches!(g.gate(&p(s), false, t0), Gate::Send));
         }
-        assert!(matches!(g.gate(&p("idle"), false, t0 + Duration::from_secs(5)), Gate::Wait(d) if d == Duration::from_secs(15)));
-        assert!(matches!(g.gate(&p("dnd"), false, t0 + Duration::from_secs(6)), Gate::Skip));
+        assert!(
+            matches!(g.gate(&p("idle"), false, t0 + Duration::from_secs(5)), Gate::Wait(d) if d == Duration::from_secs(15))
+        );
+        assert!(matches!(
+            g.gate(&p("dnd"), false, t0 + Duration::from_secs(6)),
+            Gate::Skip
+        ));
         g.retry = false;
-        assert!(matches!(g.gate(&p("idle"), false, t0 + Duration::from_secs(20)), Gate::Send));
+        assert!(matches!(
+            g.gate(&p("idle"), false, t0 + Duration::from_secs(20)),
+            Gate::Send
+        ));
     }
 
     #[test]

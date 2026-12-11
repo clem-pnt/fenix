@@ -1,7 +1,11 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, AppContext, Bounds, DispatchPhase, Entity, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Styled, Subscription, Window, canvas, div, prelude::*};
+use gpui::{
+    AnyElement, App, AppContext, Bounds, DispatchPhase, Entity, IntoElement, MouseButton,
+    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Styled, Subscription, Window, canvas, div,
+    prelude::*,
+};
 use gpui_component::input::{Input, InputEvent, InputState};
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::color::{Hsv, hsv_to_rgb, parse_hex_input, rgb_to_hsv};
@@ -57,12 +61,22 @@ pub fn close() {
     }
 }
 
-pub fn toggle(key: &'static str, color: u32, eager: bool, on_pick: impl Fn(u32, &mut App) + 'static, window: &mut Window, cx: &mut App) {
+pub fn toggle(
+    key: &'static str,
+    color: u32,
+    eager: bool,
+    on_pick: impl Fn(u32, &mut App) + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
     if is_open(key) {
         close();
         return;
     }
-    let just_closed = CLOSED.with_borrow_mut(|c| c.take().is_some_and(|(k, t)| k == key && t.elapsed() < std::time::Duration::from_millis(250)));
+    let just_closed = CLOSED.with_borrow_mut(|c| {
+        c.take()
+            .is_some_and(|(k, t)| k == key && t.elapsed() < std::time::Duration::from_millis(250))
+    });
     if just_closed {
         return;
     }
@@ -73,7 +87,9 @@ pub fn toggle(key: &'static str, color: u32, eager: bool, on_pick: impl Fn(u32, 
             return;
         }
         let typed = e.read(cx).value().to_string();
-        let Some(rgb) = parse_hex_input(&typed) else { return };
+        let Some(rgb) = parse_hex_input(&typed) else {
+            return;
+        };
         let pick = POP.with_borrow_mut(|p| {
             let p = p.as_mut().filter(|p| p.key == key)?;
             if from_rgb(hsv_to_rgb(p.hsv)) == from_rgb(rgb) {
@@ -86,14 +102,32 @@ pub fn toggle(key: &'static str, color: u32, eager: bool, on_pick: impl Fn(u32, 
             f(from_rgb(rgb), cx);
         }
     });
-    POP.with_borrow_mut(|p| *p = Some(Pop { key, hsv: rgb_to_hsv(to_rgb(color)), drag: None, bounds: [None; 2], hex, on_pick, eager, _sub: sub }));
+    POP.with_borrow_mut(|p| {
+        *p = Some(Pop {
+            key,
+            hsv: rgb_to_hsv(to_rgb(color)),
+            drag: None,
+            bounds: [None; 2],
+            hex,
+            on_pick,
+            eager,
+            _sub: sub,
+        })
+    });
 }
 
 fn pick(frac: (f32, f32), part: Part, cur: Hsv) -> Hsv {
     let (fx, fy) = (frac.0.clamp(0., 1.), frac.1.clamp(0., 1.));
     match part {
-        Part::Saturation => Hsv { s: fx, v: 1. - fy, ..cur },
-        Part::Hue => Hsv { h: fx * 360., ..cur },
+        Part::Saturation => Hsv {
+            s: fx,
+            v: 1. - fy,
+            ..cur
+        },
+        Part::Hue => Hsv {
+            h: fx * 360.,
+            ..cur
+        },
     }
 }
 
@@ -103,7 +137,10 @@ fn apply(part: Part, pos: gpui::Point<Pixels>) -> Option<(u32, OnPick, bool)> {
         let b = p.bounds[part as usize]?;
         let w = f32::from(b.size.width).max(1.);
         let h = f32::from(b.size.height).max(1.);
-        let frac = ((f32::from(pos.x) - f32::from(b.origin.x)) / w, (f32::from(pos.y) - f32::from(b.origin.y)) / h);
+        let frac = (
+            (f32::from(pos.x) - f32::from(b.origin.x)) / w,
+            (f32::from(pos.y) - f32::from(b.origin.y)) / h,
+        );
         p.hsv = pick(frac, part, p.hsv);
         Some((from_rgb(hsv_to_rgb(p.hsv)), p.on_pick.clone(), p.eager))
     })
@@ -113,7 +150,11 @@ fn finish(window: &mut Window, cx: &mut App) {
     let done = POP.with_borrow_mut(|p| {
         let p = p.as_mut()?;
         p.drag.take()?;
-        Some((from_rgb(hsv_to_rgb(p.hsv)), p.on_pick.clone(), p.hex.clone()))
+        Some((
+            from_rgb(hsv_to_rgb(p.hsv)),
+            p.on_pick.clone(),
+            p.hex.clone(),
+        ))
     });
     if let Some((v, f, hex)) = done {
         hex.update(cx, |st, cx| st.set_value(hex_text(v), window, cx));
@@ -145,12 +186,21 @@ fn dropper() -> AnyElement {
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .child(gpui::svg().path(phoenix_theme::icons::path("server/dropper")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_ICON_DEFAULT))))
-        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("color.pick_screen")))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("server/dropper"))
+                .size(z(16.))
+                .text_color(c(tok(idx::INTERACTIVE_ICON_DEFAULT))),
+        )
+        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+            "color.pick_screen"
+        )))
         .on_click(|_, window, cx| {
             cx.stop_propagation();
             let handle = window.window_handle();
-            let job = cx.background_executor().spawn(async move { phoenix_ui_kit::color::pick_screen_color() });
+            let job = cx
+                .background_executor()
+                .spawn(async move { phoenix_ui_kit::color::pick_screen_color() });
             cx.spawn(async move |cx| {
                 if let Some(rgb) = job.await {
                     let _ = cx.update_window(handle, |_, window, cx| set_picked(rgb, window, cx));
@@ -179,18 +229,23 @@ fn probe(part: Part) -> impl IntoElement {
 }
 
 fn area(id: &'static str, part: Part) -> gpui::Stateful<gpui::Div> {
-    div().id(id).relative().cursor_crosshair().child(probe(part)).on_mouse_down(MouseButton::Left, move |ev, window, cx| {
-        POP.with_borrow_mut(|p| {
-            if let Some(p) = p.as_mut() {
-                p.drag = Some(part);
+    div()
+        .id(id)
+        .relative()
+        .cursor_crosshair()
+        .child(probe(part))
+        .on_mouse_down(MouseButton::Left, move |ev, window, cx| {
+            POP.with_borrow_mut(|p| {
+                if let Some(p) = p.as_mut() {
+                    p.drag = Some(part);
+                }
+            });
+            if let Some((v, f, true)) = apply(part, ev.position) {
+                f(v, cx);
             }
-        });
-        if let Some((v, f, true)) = apply(part, ev.position) {
-            f(v, cx);
-        }
-        window.refresh();
-        cx.stop_propagation();
-    })
+            window.refresh();
+            cx.stop_propagation();
+        })
 }
 
 fn hsla(c: [u8; 3]) -> gpui::Hsla {
@@ -198,9 +253,21 @@ fn hsla(c: [u8; 3]) -> gpui::Hsla {
 }
 
 fn saturation(c: Hsv) -> AnyElement {
-    let base = hsla(hsv_to_rgb(Hsv { h: c.h, s: 1., v: 1. }));
-    let white = gpui::linear_gradient(90., gpui::linear_color_stop(gpui::white(), 0.), gpui::linear_color_stop(gpui::white().opacity(0.), 1.));
-    let black = gpui::linear_gradient(180., gpui::linear_color_stop(gpui::black().opacity(0.), 0.), gpui::linear_color_stop(gpui::black(), 1.));
+    let base = hsla(hsv_to_rgb(Hsv {
+        h: c.h,
+        s: 1.,
+        v: 1.,
+    }));
+    let white = gpui::linear_gradient(
+        90.,
+        gpui::linear_color_stop(gpui::white(), 0.),
+        gpui::linear_color_stop(gpui::white().opacity(0.), 1.),
+    );
+    let black = gpui::linear_gradient(
+        180.,
+        gpui::linear_color_stop(gpui::black().opacity(0.), 0.),
+        gpui::linear_color_stop(gpui::black(), 1.),
+    );
     area("color-pop-sat", Part::Saturation)
         .w_full()
         .h(z(SATURATION_H))
@@ -220,18 +287,41 @@ fn saturation(c: Hsv) -> AnyElement {
                 .rounded_full()
                 .border(z(1.5))
                 .border_color(gpui::white())
-                .shadow(vec![gpui::BoxShadow { color: gpui::black().opacity(0.3), offset: gpui::point(z(0.), z(0.)), blur_radius: z(1.), spread_radius: z(1.5), inset: false }]),
+                .shadow(vec![gpui::BoxShadow {
+                    color: gpui::black().opacity(0.3),
+                    offset: gpui::point(z(0.), z(0.)),
+                    blur_radius: z(1.),
+                    spread_radius: z(1.5),
+                    inset: false,
+                }]),
         )
         .into_any_element()
 }
 
 fn hue(c: Hsv) -> AnyElement {
     let stops = [0., 60., 120., 180., 240., 300., 360.];
-    let mut bar = div().absolute().inset_0().flex().rounded(z(3.)).overflow_hidden();
+    let mut bar = div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .rounded(z(3.))
+        .overflow_hidden();
     for w in stops.windows(2) {
-        let a = hsla(hsv_to_rgb(Hsv { h: w[0], s: 1., v: 1. }));
-        let b = hsla(hsv_to_rgb(Hsv { h: w[1] % 360., s: 1., v: 1. }));
-        bar = bar.child(div().flex_1().h_full().bg(gpui::linear_gradient(90., gpui::linear_color_stop(a, 0.), gpui::linear_color_stop(b, 1.))));
+        let a = hsla(hsv_to_rgb(Hsv {
+            h: w[0],
+            s: 1.,
+            v: 1.,
+        }));
+        let b = hsla(hsv_to_rgb(Hsv {
+            h: w[1] % 360.,
+            s: 1.,
+            v: 1.,
+        }));
+        bar = bar.child(div().flex_1().h_full().bg(gpui::linear_gradient(
+            90.,
+            gpui::linear_color_stop(a, 0.),
+            gpui::linear_color_stop(b, 1.),
+        )));
     }
     area("color-pop-hue", Part::Hue)
         .w_full()
@@ -249,7 +339,13 @@ fn hue(c: Hsv) -> AnyElement {
                 .rounded(z(3.))
                 .bg(gpui::white())
                 .cursor_ew_resize()
-                .shadow(vec![gpui::BoxShadow { color: gpui::black().opacity(0.6), offset: gpui::point(z(0.), z(0.)), blur_radius: z(2.), spread_radius: z(0.), inset: false }]),
+                .shadow(vec![gpui::BoxShadow {
+                    color: gpui::black().opacity(0.6),
+                    offset: gpui::point(z(0.), z(0.)),
+                    blur_radius: z(2.),
+                    spread_radius: z(0.),
+                    inset: false,
+                }]),
         )
         .into_any_element()
 }
@@ -262,7 +358,9 @@ fn tracker() -> impl IntoElement {
                 return;
             }
             window.on_mouse_event(|ev: &MouseMoveEvent, phase, window, cx| {
-                let Some(part) = POP.with_borrow(|p| p.as_ref().and_then(|p| p.drag)) else { return };
+                let Some(part) = POP.with_borrow(|p| p.as_ref().and_then(|p| p.drag)) else {
+                    return;
+                };
                 if phase != DispatchPhase::Bubble {
                     return;
                 }
@@ -285,7 +383,11 @@ fn tracker() -> impl IntoElement {
 }
 
 pub fn render(key: &'static str, trigger: (f32, f32)) -> Option<AnyElement> {
-    let (hsv, hex) = POP.with_borrow(|p| p.as_ref().filter(|p| p.key == key).map(|p| (p.hsv, p.hex.clone())))?;
+    let (hsv, hex) = POP.with_borrow(|p| {
+        p.as_ref()
+            .filter(|p| p.key == key)
+            .map(|p| (p.hsv, p.hex.clone()))
+    })?;
     let field = div()
         .flex_1()
         .h(z(32.))
@@ -299,7 +401,16 @@ pub fn render(key: &'static str, trigger: (f32, f32)) -> Option<AnyElement> {
         .gap(z(4.))
         .text_size(z(14.))
         .child(div().text_color(c(tok(idx::TEXT_MUTED))).child("#"))
-        .child(div().flex_1().min_w_0().child(Input::new(&hex).appearance(false).bordered(false).px(z(0.)).text_size(z(14.)).line_height(z(18.))))
+        .child(
+            div().flex_1().min_w_0().child(
+                Input::new(&hex)
+                    .appearance(false)
+                    .bordered(false)
+                    .px(z(0.))
+                    .text_size(z(14.))
+                    .line_height(z(18.)),
+            ),
+        )
         .child(dropper());
     let pop = div()
         .id("color-popout")
@@ -311,12 +422,24 @@ pub fn render(key: &'static str, trigger: (f32, f32)) -> Option<AnyElement> {
         .border_1()
         .border_color(c(tok(idx::BORDER_SUBTLE)))
         .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
-        .shadow([phoenix_ui_kit::shadow::shadow_border(), phoenix_ui_kit::shadow::shadow_high()].concat())
+        .shadow(
+            [
+                phoenix_ui_kit::shadow::shadow_border(),
+                phoenix_ui_kit::shadow::shadow_high(),
+            ]
+            .concat(),
+        )
         .flex()
         .flex_col()
         .gap(z(16.))
         .child(tracker())
-        .child(div().flex().flex_col().child(saturation(hsv)).child(hue(hsv)))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .child(saturation(hsv))
+                .child(hue(hsv)),
+        )
         .child(div().flex().items_center().gap(z(12.)).child(field))
         .on_mouse_down_out(|_, window, _| {
             if POP.with_borrow(|p| p.as_ref().is_some_and(|p| p.drag.is_none())) {
@@ -328,12 +451,22 @@ pub fn render(key: &'static str, trigger: (f32, f32)) -> Option<AnyElement> {
         gpui::anchored()
             .position_mode(gpui::AnchoredPositionMode::Local)
             .anchor(gpui::Anchor::TopLeft)
-            .position(gpui::point(z(trigger.0 / 2. - WIDTH / 2.), z(trigger.1 + 8.)))
+            .position(gpui::point(
+                z(trigger.0 / 2. - WIDTH / 2.),
+                z(trigger.1 + 8.),
+            ))
             .snap_to_window_with_margin(z(8.))
             .child(pop),
     )
     .with_priority(30);
-    Some(div().absolute().top_0().left_0().child(layer).into_any_element())
+    Some(
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .child(layer)
+            .into_any_element(),
+    )
 }
 
 #[cfg(test)]
@@ -342,10 +475,35 @@ mod tests {
 
     #[test]
     fn the_pointer_moves_saturation_value_and_hue() {
-        let c = Hsv { h: 200., s: 0.5, v: 0.5 };
-        assert_eq!(pick((1., 0.), Part::Saturation, c), Hsv { h: 200., s: 1., v: 1. });
-        assert_eq!(pick((-1., 2.), Part::Saturation, c), Hsv { h: 200., s: 0., v: 0. });
-        assert_eq!(pick((0.5, 0.3), Part::Hue, c), Hsv { h: 180., s: 0.5, v: 0.5 });
+        let c = Hsv {
+            h: 200.,
+            s: 0.5,
+            v: 0.5,
+        };
+        assert_eq!(
+            pick((1., 0.), Part::Saturation, c),
+            Hsv {
+                h: 200.,
+                s: 1.,
+                v: 1.
+            }
+        );
+        assert_eq!(
+            pick((-1., 2.), Part::Saturation, c),
+            Hsv {
+                h: 200.,
+                s: 0.,
+                v: 0.
+            }
+        );
+        assert_eq!(
+            pick((0.5, 0.3), Part::Hue, c),
+            Hsv {
+                h: 180.,
+                s: 0.5,
+                v: 0.5
+            }
+        );
     }
 
     #[test]

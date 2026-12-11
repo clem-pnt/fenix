@@ -11,7 +11,12 @@ fn read_wav(path: &Path) -> Vec<f32> {
         let len = u32::from_le_bytes([b[i + 4], b[i + 5], b[i + 6], b[i + 7]]) as usize;
         if id == b"data" {
             let end = (i + 8 + len).min(b.len());
-            return b[i + 8..end].as_chunks::<2>().0.iter().map(|c| i16::from_le_bytes(*c) as f32 / 32768.0).collect();
+            return b[i + 8..end]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|c| i16::from_le_bytes(*c) as f32 / 32768.0)
+                .collect();
         }
         i += 8 + len + (len & 1);
     }
@@ -19,7 +24,10 @@ fn read_wav(path: &Path) -> Vec<f32> {
 }
 
 fn write_wav(path: &Path, x: &[f32]) {
-    let data: Vec<u8> = x.iter().flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes()).collect();
+    let data: Vec<u8> = x
+        .iter()
+        .flat_map(|s| ((s.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes())
+        .collect();
     let mut h = Vec::with_capacity(44 + data.len());
     h.extend_from_slice(b"RIFF");
     h.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
@@ -39,8 +47,14 @@ fn write_wav(path: &Path, x: &[f32]) {
 
 fn settings(mode: &str) -> ChainSettings {
     match mode {
-        "standard" => ChainSettings { noise_suppression: true, ..ChainSettings::OFF },
-        "rnnoise" => ChainSettings { noise_cancellation: true, ..ChainSettings::OFF },
+        "standard" => ChainSettings {
+            noise_suppression: true,
+            ..ChainSettings::OFF
+        },
+        "rnnoise" => ChainSettings {
+            noise_cancellation: true,
+            ..ChainSettings::OFF
+        },
         _ => ChainSettings::OFF,
     }
 }
@@ -56,9 +70,16 @@ fn main() {
         }
     }
     let args: Vec<String> = std::env::args().collect();
-    let (input, output, mode) = (PathBuf::from(&args[1]), PathBuf::from(&args[2]), args[3].as_str());
+    let (input, output, mode) = (
+        PathBuf::from(&args[1]),
+        PathBuf::from(&args[2]),
+        args[3].as_str(),
+    );
     std::fs::create_dir_all(&output).expect("mkdir");
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&input).expect("dir").filter_map(|e| e.ok().map(|e| e.path())).collect();
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&input)
+        .expect("dir")
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .collect();
     files.sort();
     let mut busy = Duration::ZERO;
     let mut worst = Duration::ZERO;
@@ -83,13 +104,19 @@ fn main() {
             if mode == "deepfilter-pass" {
                 df.set_atten_lim(0.0);
             }
-            if let Some(db) = mode.strip_prefix("deepfilter-lim").and_then(|v| v.parse::<f32>().ok()) {
+            if let Some(db) = mode
+                .strip_prefix("deepfilter-lim")
+                .and_then(|v| v.parse::<f32>().ok())
+            {
                 df.set_atten_lim(db);
             }
             delay = df.delay();
             let mut noisy = ndarray::Array2::<f32>::zeros((1, BLOCK));
             let mut enh = ndarray::Array2::<f32>::zeros((1, BLOCK));
-            for c in x.chunks(BLOCK).chain(std::iter::repeat_n(&[0.0f32; BLOCK][..], delay.div_ceil(BLOCK))) {
+            for c in x.chunks(BLOCK).chain(std::iter::repeat_n(
+                &[0.0f32; BLOCK][..],
+                delay.div_ceil(BLOCK),
+            )) {
                 noisy.fill(0.0);
                 noisy.row_mut(0).as_slice_mut().unwrap()[..c.len()].copy_from_slice(c);
                 let t = Instant::now();
@@ -101,7 +128,10 @@ fn main() {
             let mut chain = InputChain::new(settings(mode), None);
             delay = chain.latency_samples();
             let mut blk = [0.0f32; BLOCK];
-            for c in x.chunks(BLOCK).chain(std::iter::repeat_n(&[0.0f32; BLOCK][..], delay.div_ceil(BLOCK))) {
+            for c in x.chunks(BLOCK).chain(std::iter::repeat_n(
+                &[0.0f32; BLOCK][..],
+                delay.div_ceil(BLOCK),
+            )) {
                 blk.fill(0.0);
                 blk[..c.len()].copy_from_slice(c);
                 let t = Instant::now();
@@ -113,5 +143,11 @@ fn main() {
         write_wav(&output.join(f.file_name().unwrap()), &y);
     }
     let avg = busy.as_secs_f64() * 1e6 / blocks.max(1) as f64;
-    println!("{mode} files={} blocks={blocks} avg_us={avg:.1} max_us={} cpu_pct={:.2} delay_ms={:.1}", files.len(), worst.as_micros(), avg / 100.0, delay as f64 / 48.0);
+    println!(
+        "{mode} files={} blocks={blocks} avg_us={avg:.1} max_us={} cpu_pct={:.2} delay_ms={:.1}",
+        files.len(),
+        worst.as_micros(),
+        avg / 100.0,
+        delay as f64 / 48.0
+    );
 }

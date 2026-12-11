@@ -1,9 +1,9 @@
 use gpui::SharedString;
 use parking_lot::RwLock;
-pub use phoenix_backend::types::sessions::Session;
 use phoenix_backend::backend::Backend as _;
-use phoenix_host::AppHost;
+pub use phoenix_backend::types::sessions::Session;
 pub use phoenix_backend::types::sessions::{current_hash, logout_request, parse, set_current_hash};
+use phoenix_host::AppHost;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -40,7 +40,9 @@ pub fn forget(hashes: &[String]) {
 
 pub fn split(list: &[Session], current: Option<&str>) -> (Option<Session>, Vec<Session>) {
     let mut rest = list.to_vec();
-    let cur = current.and_then(|h| rest.iter().position(|s| s.id_hash == h)).map(|i| rest.remove(i));
+    let cur = current
+        .and_then(|h| rest.iter().position(|s| s.id_hash == h))
+        .map(|i| rest.remove(i));
     rest.sort_by_key(|s| std::cmp::Reverse(s.last_used));
     (cur, rest)
 }
@@ -85,12 +87,20 @@ pub fn from_now(secs: i64) -> String {
 }
 
 pub fn last_active(now: i64, used: i64) -> String {
-    if now - used < 3600 { phoenix_i18n::t!("settings.devices.lt_hour").to_string() } else { from_now(now - used) }
+    if now - used < 3600 {
+        phoenix_i18n::t!("settings.devices.lt_hour").to_string()
+    } else {
+        from_now(now - used)
+    }
 }
 
 pub fn description(s: &Session, current: bool, now: i64) -> String {
     let last = (!current).then(|| last_active(now, s.last_used));
-    [s.location.clone(), last].into_iter().flatten().collect::<Vec<_>>().join(" \u{b7} ")
+    [s.location.clone(), last]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" \u{b7} ")
 }
 
 pub fn fetch<H: AppHost>(app: &H, cx: &mut gpui::Context<H>) {
@@ -139,7 +149,10 @@ mod tests {
         assert_eq!(l[2].location.as_deref(), Some("192.0.2.1"));
         let (cur, rest) = split(&l, Some("d"));
         assert_eq!(cur.map(|s| s.id_hash), Some("d".into()));
-        assert_eq!(rest.iter().map(|s| s.id_hash.as_str()).collect::<Vec<_>>(), ["b", "a", "c"]);
+        assert_eq!(
+            rest.iter().map(|s| s.id_hash.as_str()).collect::<Vec<_>>(),
+            ["b", "a", "c"]
+        );
         let (none, all) = split(&l, None);
         assert!(none.is_none());
         assert_eq!(all.len(), 4);
@@ -156,13 +169,42 @@ mod tests {
 
     #[test]
     fn last_active_uses_moment_thresholds() {
-        assert_eq!(last_active(10_000, 10_000 - 1200), phoenix_i18n::t!("settings.devices.lt_hour").to_string());
-        assert_eq!(from_now(3600), phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.hour_a")).to_string());
-        assert_eq!(from_now(5 * 3600), phoenix_i18n::t!("time.ago", what = format!("5 {}", phoenix_i18n::t!("unit.hour_many"))).to_string());
-        assert_eq!(from_now(22 * 3600), phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.day_a")).to_string());
-        assert_eq!(from_now(5 * 86400), phoenix_i18n::t!("time.ago", what = format!("5 {}", phoenix_i18n::t!("unit.day_many"))).to_string());
-        assert_eq!(from_now(27 * 86400), phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.month_a")).to_string());
-        assert_eq!(from_now(400 * 86400), phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.year_a")).to_string());
+        assert_eq!(
+            last_active(10_000, 10_000 - 1200),
+            phoenix_i18n::t!("settings.devices.lt_hour").to_string()
+        );
+        assert_eq!(
+            from_now(3600),
+            phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.hour_a")).to_string()
+        );
+        assert_eq!(
+            from_now(5 * 3600),
+            phoenix_i18n::t!(
+                "time.ago",
+                what = format!("5 {}", phoenix_i18n::t!("unit.hour_many"))
+            )
+            .to_string()
+        );
+        assert_eq!(
+            from_now(22 * 3600),
+            phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.day_a")).to_string()
+        );
+        assert_eq!(
+            from_now(5 * 86400),
+            phoenix_i18n::t!(
+                "time.ago",
+                what = format!("5 {}", phoenix_i18n::t!("unit.day_many"))
+            )
+            .to_string()
+        );
+        assert_eq!(
+            from_now(27 * 86400),
+            phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.month_a")).to_string()
+        );
+        assert_eq!(
+            from_now(400 * 86400),
+            phoenix_i18n::t!("time.ago", what = phoenix_i18n::t!("unit.year_a")).to_string()
+        );
     }
 
     #[test]

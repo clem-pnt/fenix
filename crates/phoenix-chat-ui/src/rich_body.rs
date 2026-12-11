@@ -1,4 +1,7 @@
-use gpui::{AnyElement, App, Entity, InteractiveText, IntoElement, ParentElement, SharedString, StyledText, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, Entity, InteractiveText, IntoElement, ParentElement, SharedString, Styled,
+    StyledText, Window, div, prelude::*,
+};
 use phoenix_model::Id;
 use phoenix_text::richtext::{ClickTarget, RBlock, RichText};
 use phoenix_theme::{fz, generated::idx, z};
@@ -10,14 +13,29 @@ use crate::{selection, tk};
 
 pub fn has_code(t: &RichText, mono: &'static str) -> bool {
     let mono = gpui::font(mono).family;
-    t.runs.iter().any(|r| r.font.family == mono && r.background_color != Some(r.color))
+    t.runs
+        .iter()
+        .any(|r| r.font.family == mono && r.background_color != Some(r.color))
 }
 
-pub fn rich<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, t: &RichText, edited: Option<i64>) -> AnyElement {
+pub fn rich<H: ChatHost>(
+    entity: &Entity<H>,
+    msg: Id,
+    bi: usize,
+    t: &RichText,
+    edited: Option<i64>,
+) -> AnyElement {
     rich_k(entity, msg, bi, t, edited, 1.)
 }
 
-pub fn rich_k<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, t: &RichText, edited: Option<i64>, k: f32) -> AnyElement {
+pub fn rich_k<H: ChatHost>(
+    entity: &Entity<H>,
+    msg: Id,
+    bi: usize,
+    t: &RichText,
+    edited: Option<i64>,
+    k: f32,
+) -> AnyElement {
     if !t.emoji.is_empty() || t.has_mention() || has_code(t, H::mono_font()) {
         let el = H::rich_with_emoji(entity, msg, bi, t, k);
         if let Some(at) = edited {
@@ -33,17 +51,27 @@ pub fn rich_k<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, t: &RichText,
     }
     if edited.is_none() && t.click_ranges.is_empty() {
         let [styled, probe] = plain_parts::<H>(msg, bi, t);
-        return div().line_height(gpui::relative(1.375)).child(styled).child(probe).into_any_element();
+        return div()
+            .line_height(gpui::relative(1.375))
+            .child(styled)
+            .child(probe)
+            .into_any_element();
     }
-    let (text, runs) = if edited.is_some() { with_edited(t) } else { (t.text.clone(), t.runs.clone()) };
-    let runs = H::hovered_runs(msg, bi, 0, &t.click_ranges, &t.click_targets, &runs).unwrap_or(runs);
+    let (text, runs) = if edited.is_some() {
+        with_edited(t)
+    } else {
+        (t.text.clone(), t.runs.clone())
+    };
+    let runs =
+        H::hovered_runs(msg, bi, 0, &t.click_ranges, &t.click_targets, &runs).unwrap_or(runs);
     let runs = H::anchor_runs(msg, bi, 0, &runs).unwrap_or(runs);
     let sel_bi = selection::BODY_BASE + bi;
     selection::note(msg.0, sel_bi, t.text.clone(), &[]);
     let runs = selection::highlight(msg.0, sel_bi, 0, t.text.len(), runs);
     let styled = StyledText::new(text).with_runs(runs);
     let probe = selection::probe(styled.layout().clone(), msg.0, sel_bi, 0, t.text.len());
-    let overlay = edited.map(|_| edited_overlay(styled.layout().clone(), t.text.len() + edited_gap()));
+    let overlay =
+        edited.map(|_| edited_overlay(styled.layout().clone(), t.text.len() + edited_gap()));
     let lh = gpui::relative(1.375);
     let edited_tip = edited.map(|at| {
         let from = t.text.len();
@@ -59,7 +87,11 @@ pub fn rich_k<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, t: &RichText,
                 .child(probe)
                 .children(overlay)
                 .into_any_element(),
-            None => div().line_height(lh).child(styled).child(probe).into_any_element(),
+            None => div()
+                .line_height(lh)
+                .child(styled)
+                .child(probe)
+                .into_any_element(),
         };
     }
     let targets = t.click_targets.clone();
@@ -71,8 +103,16 @@ pub fn rich_k<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, t: &RichText,
         })
         .collect();
     let link_tip = {
-        let (hr, ht, text, le) = (t.click_ranges.clone(), t.click_targets.clone(), t.text.clone(), entity.clone());
-        move |ix: usize, cx: &gpui::App| H::anchor_at(&hr, &ht, ix).map(|(r, url)| H::link_tip(&le, text.get(r).unwrap_or_default(), &url, cx))
+        let (hr, ht, text, le) = (
+            t.click_ranges.clone(),
+            t.click_targets.clone(),
+            t.text.clone(),
+            entity.clone(),
+        );
+        move |ix: usize, cx: &gpui::App| {
+            H::anchor_at(&hr, &ht, ix)
+                .map(|(r, url)| H::link_tip(&le, text.get(r).unwrap_or_default(), &url, cx))
+        }
     };
     let e = entity.clone();
     let n = t.text.len();
@@ -92,27 +132,38 @@ pub fn rich_k<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, t: &RichText,
         .child(
             InteractiveText::new(("rt", (msg.0 << 8) | bi as u64), styled)
                 .on_hover({
-                    let (hr, ht, n) = (t.click_ranges.clone(), t.click_targets.clone(), t.text.len());
+                    let (hr, ht, n) = (
+                        t.click_ranges.clone(),
+                        t.click_targets.clone(),
+                        t.text.len(),
+                    );
                     move |ix, _ev, w, _cx| {
                         H::on_hover(msg, bi, 0, &hr, &ht, ix, w);
-                        H::set_anchor(msg, bi, 0..n, ix.and_then(|i| H::anchor_at(&hr, &ht, i)).map(|a| a.0), w);
+                        H::set_anchor(
+                            msg,
+                            bi,
+                            0..n,
+                            ix.and_then(|i| H::anchor_at(&hr, &ht, i)).map(|a| a.0),
+                            w,
+                        );
                     }
                 })
                 .tooltip(move |ix, w, cx| match link_tip(ix, cx) {
                     Some(title) => Some(phoenix_ui_kit::tooltip::tip(title)(w, cx)),
                     None => edited_tip.as_ref().and_then(|tip| tip(ix, w, cx)),
                 })
-                .on_click(
-                t.click_ranges.clone(),
-                move |ix, w, cx| match &targets[ix] {
-                    ClickTarget::Link(url) => e.update(cx, |a, cx| a.open_link(&shown[ix], url, w, cx)),
-                    ClickTarget::Spoiler(sp) => {
-                        let sp = *sp;
-                        e.update(cx, |a, cx| a.reveal_spoiler(msg, sp, cx));
+                .on_click(t.click_ranges.clone(), move |ix, w, cx| {
+                    match &targets[ix] {
+                        ClickTarget::Link(url) => {
+                            e.update(cx, |a, cx| a.open_link(&shown[ix], url, w, cx))
+                        }
+                        ClickTarget::Spoiler(sp) => {
+                            let sp = *sp;
+                            e.update(cx, |a, cx| a.reveal_spoiler(msg, sp, cx));
+                        }
+                        ClickTarget::Mention(m) => H::mention_click(&e, m, w, cx),
                     }
-                    ClickTarget::Mention(m) => H::mention_click(&e, m, w, cx),
-                },
-            ),
+                }),
         )
         .child(probe)
         .children(overlay)
@@ -120,12 +171,16 @@ pub fn rich_k<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, t: &RichText,
 }
 
 pub fn is_plain<H: ChatHost>(t: &RichText) -> bool {
-    t.emoji.is_empty() && !t.has_mention() && !has_code(t, H::mono_font()) && t.click_ranges.is_empty()
+    t.emoji.is_empty()
+        && !t.has_mention()
+        && !has_code(t, H::mono_font())
+        && t.click_ranges.is_empty()
 }
 
 pub fn plain_parts<H: ChatHost>(msg: Id, bi: usize, t: &RichText) -> [AnyElement; 2] {
     let runs = t.runs.clone();
-    let runs = H::hovered_runs(msg, bi, 0, &t.click_ranges, &t.click_targets, &runs).unwrap_or(runs);
+    let runs =
+        H::hovered_runs(msg, bi, 0, &t.click_ranges, &t.click_targets, &runs).unwrap_or(runs);
     let runs = H::anchor_runs(msg, bi, 0, &runs).unwrap_or(runs);
     let sel_bi = selection::BODY_BASE + bi;
     selection::note(msg.0, sel_bi, t.text.clone(), &[]);
@@ -135,15 +190,34 @@ pub fn plain_parts<H: ChatHost>(msg: Id, bi: usize, t: &RichText) -> [AnyElement
     [styled.into_any_element(), probe.into_any_element()]
 }
 
-pub fn block<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, b: &RBlock, edited: Option<i64>) -> AnyElement {
+pub fn block<H: ChatHost>(
+    entity: &Entity<H>,
+    msg: Id,
+    bi: usize,
+    b: &RBlock,
+    edited: Option<i64>,
+) -> AnyElement {
     match b {
         RBlock::Text(t) => rich(entity, msg, bi, t, edited),
         RBlock::Quote(t) => div()
             .flex()
             .my(z(4.))
             .max_w(gpui::relative(0.9))
-            .child(div().w(z(4.)).rounded(z(4.)).bg(tk(idx::SPINE_DEFAULT)).flex_none())
-            .child(div().flex_1().min_w_0().pl(z(12.)).pr(z(8.)).child(rich(entity, msg, bi, t, None)))
+            .child(
+                div()
+                    .w(z(4.))
+                    .rounded(z(4.))
+                    .bg(tk(idx::SPINE_DEFAULT))
+                    .flex_none(),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .pl(z(12.))
+                    .pr(z(8.))
+                    .child(rich(entity, msg, bi, t, None)),
+            )
             .into_any_element(),
         RBlock::Heading(level, t) => {
             let size = match level {
@@ -165,7 +239,11 @@ pub fn block<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, b: &RBlock, ed
             .text_color(tk(idx::TEXT_SUBTLE))
             .child(rich_k(entity, msg, bi, t, edited, 14. / 16.))
             .into_any_element(),
-        RBlock::ListItem { ordered, depth, text } => {
+        RBlock::ListItem {
+            ordered,
+            depth,
+            text,
+        } => {
             let marker: SharedString = match ordered {
                 Some(n) => format!("{n}.").into(),
                 None if *depth == 0 => "\u{2022}".into(),
@@ -185,7 +263,12 @@ pub fn block<H: ChatHost>(entity: &Entity<H>, msg: Id, bi: usize, b: &RBlock, ed
                         .line_height(gpui::relative(1.375))
                         .child(marker),
                 )
-                .child(div().flex_1().min_w_0().child(rich(entity, msg, bi, text, edited)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .child(rich(entity, msg, bi, text, edited)),
+                )
                 .into_any_element()
         }
         RBlock::Code { code, runs, .. } => div()

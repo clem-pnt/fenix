@@ -1,18 +1,32 @@
 use std::rc::Rc;
 
-use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Stateful,
+    Styled, div, prelude::*,
+};
 use serde_json::Value;
 
 use super::{State, with_state};
+use crate::host::ModalsHost;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::tag::Tag as _;
-use crate::host::ModalsHost;
 
 pub type Cx<'a, H> = Context<'a, H>;
 pub type OnPick<H> = Rc<dyn Fn(&mut H, usize, &mut Context<'_, H>)>;
 
-pub fn text(t: impl Into<SharedString>, size: f32, line: f32, weight: FontWeight, color: usize) -> Div {
-    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(t.into())
+pub fn text(
+    t: impl Into<SharedString>,
+    size: f32,
+    line: f32,
+    weight: FontWeight,
+    color: usize,
+) -> Div {
+    div()
+        .text_size(z(size))
+        .line_height(z(line))
+        .font_weight(weight)
+        .text_color(c(tok(color)))
+        .child(t.into())
 }
 
 pub fn h2(t: impl Into<SharedString>) -> Div {
@@ -37,7 +51,12 @@ pub fn legend(title: SharedString, desc: Option<SharedString>) -> Div {
 }
 
 pub fn fieldset(title: SharedString, desc: Option<SharedString>, rows: Vec<AnyElement>) -> Div {
-    div().flex().flex_col().gap(z(16.)).child(legend(title, desc)).child(div().flex().flex_col().gap(z(24.)).children(rows))
+    div()
+        .flex()
+        .flex_col()
+        .gap(z(16.))
+        .child(legend(title, desc))
+        .child(div().flex().flex_col().gap(z(24.)).children(rows))
 }
 
 pub fn labels(label: SharedString, desc: Option<SharedString>) -> Div {
@@ -51,7 +70,11 @@ pub fn labels(label: SharedString, desc: Option<SharedString>) -> Div {
 }
 
 pub fn field(label: SharedString, desc: Option<SharedString>, control: impl IntoElement) -> Div {
-    div().flex().flex_col().child(labels(label, desc).mb(z(8.))).child(control)
+    div()
+        .flex()
+        .flex_col()
+        .child(labels(label, desc).mb(z(8.)))
+        .child(control)
 }
 
 pub fn helper(t: SharedString) -> Div {
@@ -59,10 +82,25 @@ pub fn helper(t: SharedString) -> Div {
 }
 
 pub fn divider() -> Div {
-    div().flex_none().h(z(1.)).w_full().bg(c(tok(idx::BORDER_STRONG))).node_opt("separator", phoenix_ui_kit::tag::seq("channel-settings-separator"))
+    div()
+        .flex_none()
+        .h(z(1.))
+        .w_full()
+        .bg(c(tok(idx::BORDER_STRONG)))
+        .node_opt(
+            "separator",
+            phoenix_ui_kit::tag::seq("channel-settings-separator"),
+        )
 }
 
-pub fn switch_field<H: ModalsHost>(id: &'static str, label: SharedString, desc: Option<SharedString>, on: bool, flip: impl Fn(&mut State) + 'static, cx: &mut Cx<H>) -> AnyElement {
+pub fn switch_field<H: ModalsHost>(
+    id: &'static str,
+    label: SharedString,
+    desc: Option<SharedString>,
+    on: bool,
+    flip: impl Fn(&mut State) + 'static,
+    cx: &mut Cx<H>,
+) -> AnyElement {
     div()
         .id(id)
         .flex()
@@ -94,17 +132,67 @@ pub fn select_box(id: impl Into<gpui::ElementId>, value: AnyElement, open: bool)
         .hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
         .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
         .cursor_pointer()
-        .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(value))
-        .child(gpui::svg().path(phoenix_theme::icons::path(if open { "chevron-up" } else { "chevron" })).flex_none().mr(z(8.)).size(z(18.)).text_color(c(tok(idx::ICON_STRONG))))
-        .when(open, |d| d.child(div().absolute().top(z(-1.)).bottom(z(-1.)).left(z(-1.)).right(z(-1.)).rounded(z(8.)).border_2().border_color(c(tok(idx::INPUT_BORDER_ACTIVE)))))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .child(value),
+        )
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(if open {
+                    "chevron-up"
+                } else {
+                    "chevron"
+                }))
+                .flex_none()
+                .mr(z(8.))
+                .size(z(18.))
+                .text_color(c(tok(idx::ICON_STRONG))),
+        )
+        .when(open, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .top(z(-1.))
+                    .bottom(z(-1.))
+                    .left(z(-1.))
+                    .right(z(-1.))
+                    .rounded(z(8.))
+                    .border_2()
+                    .border_color(c(tok(idx::INPUT_BORDER_ACTIVE))),
+            )
+        })
 }
 
-pub fn dropdown<H: ModalsHost>(s: &State, id: &'static str, value: AnyElement, opts: Vec<SharedString>, cur: Option<usize>, on_pick: OnPick<H>, cx: &mut Cx<H>) -> AnyElement {
+pub fn dropdown<H: ModalsHost>(
+    s: &State,
+    id: &'static str,
+    value: AnyElement,
+    opts: Vec<SharedString>,
+    cur: Option<usize>,
+    on_pick: OnPick<H>,
+    cx: &mut Cx<H>,
+) -> AnyElement {
     let open = s.open_select == Some(id);
-    let field = select_box(SharedString::from(format!("ss-sel-{id}")), value, open).on_click(cx.listener(move |_, _, _, cx| {
-        with_state(|s| s.open_select = if s.open_select == Some(id) { None } else { Some(id) });
-        cx.notify();
-    }));
+    let field = select_box(SharedString::from(format!("ss-sel-{id}")), value, open).on_click(
+        cx.listener(move |_, _, _, cx| {
+            with_state(|s| {
+                s.open_select = if s.open_select == Some(id) {
+                    None
+                } else {
+                    Some(id)
+                }
+            });
+            cx.notify();
+        }),
+    );
     let mut wrap = div().relative().w_full().child(field);
     if open {
         let list = div()
@@ -146,36 +234,91 @@ pub fn dropdown<H: ModalsHost>(s: &State, id: &'static str, value: AnyElement, o
                         with_state(|s| s.open_select = None);
                         cx.notify();
                     }))
-                    .child(div().flex_1().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).child(o))
-                    .when(cur == Some(i), |d| d.child(gpui::svg().path(phoenix_theme::icons::path("circle-check")).flex_none().size(z(20.)).text_color(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW)))))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(z(16.))
+                            .line_height(z(20.))
+                            .text_color(c(tok(idx::TEXT_STRONG)))
+                            .child(o),
+                    )
+                    .when(cur == Some(i), |d| {
+                        d.child(
+                            gpui::svg()
+                                .path(phoenix_theme::icons::path("circle-check"))
+                                .flex_none()
+                                .size(z(20.))
+                                .text_color(c(tok(idx::CONTROL_BRAND_FOREGROUND_NEW))),
+                        )
+                    })
             }));
         wrap = wrap.child(gpui::deferred(list).with_priority(30));
     }
     wrap.into_any_element()
 }
 
-pub fn btn_sm(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, kind: phoenix_ui_kit::controls::BtnKind) -> Stateful<Div> {
-    phoenix_ui_kit::controls::button(id, label, kind).h(z(32.)).min_w(z(0.)).px(z(12.)).text_size(z(14.)).line_height(z(18.))
+pub fn btn_sm(
+    id: impl Into<gpui::ElementId>,
+    label: impl Into<SharedString>,
+    kind: phoenix_ui_kit::controls::BtnKind,
+) -> Stateful<Div> {
+    phoenix_ui_kit::controls::button(id, label, kind)
+        .h(z(32.))
+        .min_w(z(0.))
+        .px(z(12.))
+        .text_size(z(14.))
+        .line_height(z(18.))
 }
 
 pub use crate::settings_form::critical_secondary;
 
-pub fn icon_btn(id: impl Into<gpui::ElementId>, icon: &'static str, size: f32, glyph: f32, critical: bool) -> Stateful<Div> {
-    let fg = if critical { idx::CONTROL_CRITICAL_SECONDARY_TEXT_DEFAULT } else { idx::CONTROL_SECONDARY_TEXT_DEFAULT };
+pub fn icon_btn(
+    id: impl Into<gpui::ElementId>,
+    icon: &'static str,
+    size: f32,
+    glyph: f32,
+    critical: bool,
+) -> Stateful<Div> {
+    let fg = if critical {
+        idx::CONTROL_CRITICAL_SECONDARY_TEXT_DEFAULT
+    } else {
+        idx::CONTROL_SECONDARY_TEXT_DEFAULT
+    };
     div()
         .id(id.into())
         .flex_none()
         .size(z(size))
         .rounded(z(8.))
         .border_1()
-        .border_color(c(tok(if critical { idx::CONTROL_CRITICAL_SECONDARY_BORDER_DEFAULT } else { idx::CONTROL_SECONDARY_BORDER_DEFAULT })))
-        .bg(c(tok(if critical { idx::CONTROL_CRITICAL_SECONDARY_BACKGROUND_DEFAULT } else { idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT })))
-        .hover(move |s| s.bg(c(tok(if critical { idx::CONTROL_CRITICAL_SECONDARY_BACKGROUND_HOVER } else { idx::CONTROL_SECONDARY_BACKGROUND_HOVER }))))
+        .border_color(c(tok(if critical {
+            idx::CONTROL_CRITICAL_SECONDARY_BORDER_DEFAULT
+        } else {
+            idx::CONTROL_SECONDARY_BORDER_DEFAULT
+        })))
+        .bg(c(tok(if critical {
+            idx::CONTROL_CRITICAL_SECONDARY_BACKGROUND_DEFAULT
+        } else {
+            idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT
+        })))
+        .hover(move |s| {
+            s.bg(c(tok(if critical {
+                idx::CONTROL_CRITICAL_SECONDARY_BACKGROUND_HOVER
+            } else {
+                idx::CONTROL_SECONDARY_BACKGROUND_HOVER
+            })))
+        })
         .cursor_pointer()
         .flex()
         .items_center()
         .justify_center()
-        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(glyph)).text_color(c(tok(fg))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(glyph))
+                .text_color(c(tok(fg))),
+        )
 }
 
 pub fn search_box(input: Option<&gpui::Entity<gpui_component::input::InputState>>) -> Div {
@@ -188,16 +331,46 @@ pub fn search_box(input: Option<&gpui::Entity<gpui_component::input::InputState>
         .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
         .flex()
         .items_center()
-        .child(div().size(z(30.)).flex_none().flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("search")).size(z(16.)).text_color(c(tok(idx::INPUT_ICON_DEFAULT)))))
-        .child(div().flex_1().min_w_0().text_size(z(16.)).children(input.map(|i| gpui_component::input::Input::new(i).appearance(false).bordered(false))))
+        .child(
+            div()
+                .size(z(30.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("search"))
+                        .size(z(16.))
+                        .text_color(c(tok(idx::INPUT_ICON_DEFAULT))),
+                ),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .text_size(z(16.))
+                .children(input.map(|i| {
+                    gpui_component::input::Input::new(i)
+                        .appearance(false)
+                        .bordered(false)
+                })),
+        )
 }
 
-pub fn input_value(i: Option<&gpui::Entity<gpui_component::input::InputState>>, cx: &gpui::App) -> String {
-    i.map(|i| i.read(cx).value().to_string()).unwrap_or_default()
+pub fn input_value(
+    i: Option<&gpui::Entity<gpui_component::input::InputState>>,
+    cx: &gpui::App,
+) -> String {
+    i.map(|i| i.read(cx).value().to_string())
+        .unwrap_or_default()
 }
 
 pub fn s(v: &Value, k: &str) -> String {
-    v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned()
+    v.get(k)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 
 pub fn n(v: &Value, k: &str) -> u64 {
@@ -232,11 +405,19 @@ pub fn user_avatar(u: &Value, size: u32) -> SharedString {
 }
 
 pub fn avatar(url: SharedString, size: f32) -> AnyElement {
-    gpui::img(url).size(z(size)).flex_none().rounded_full().into_any_element()
+    gpui::img(url)
+        .size(z(size))
+        .flex_none()
+        .rounded_full()
+        .into_any_element()
 }
 
 pub fn fmt_int(n: u64) -> String {
-    let sep = if phoenix_i18n::locale().starts_with("fr") { '\u{202f}' } else { ',' };
+    let sep = if phoenix_i18n::locale().starts_with("fr") {
+        '\u{202f}'
+    } else {
+        ','
+    };
     let d = n.to_string();
     let mut out = String::new();
     for (i, ch) in d.chars().enumerate() {
@@ -262,7 +443,9 @@ mod tests {
         assert_eq!(super::n(&v, "id"), 41_771_983_423_143_937);
         assert_eq!(super::n(&v, "n"), 3);
         assert_eq!(super::user_name(&v), "ferris");
-        assert!(super::user_avatar(&v, 32).starts_with("https://cdn.discordapp.com/embed/avatars/"));
+        assert!(
+            super::user_avatar(&v, 32).starts_with("https://cdn.discordapp.com/embed/avatars/")
+        );
         assert_eq!(super::snowflake_unix(41_771_983_423_143_937), 1_430_029_616);
     }
 }

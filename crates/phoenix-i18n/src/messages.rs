@@ -27,9 +27,14 @@ fn parse_mappings(src: &'static str) -> HashMap<&'static str, Mapping> {
         if l.is_empty() || l.starts_with('#') {
             continue;
         }
-        let Some((k, v)) = l.split_once(':') else { continue };
+        let Some((k, v)) = l.split_once(':') else {
+            continue;
+        };
         let v = v.trim();
-        let v = v.strip_prefix('"').and_then(|s| s.strip_suffix('"')).unwrap_or(v);
+        let v = v
+            .strip_prefix('"')
+            .and_then(|s| s.strip_suffix('"'))
+            .unwrap_or(v);
         let mut parts = v.split_whitespace();
         let Some(hash) = parts.next() else { continue };
         let mut upper = false;
@@ -47,7 +52,16 @@ fn parse_mappings(src: &'static str) -> HashMap<&'static str, Mapping> {
                 args.push((from, to));
             }
         }
-        out.insert(k.trim(), Mapping { hash, upper, flat, bold, args });
+        out.insert(
+            k.trim(),
+            Mapping {
+                hash,
+                upper,
+                flat,
+                bold,
+                args,
+            },
+        );
     }
     out
 }
@@ -56,7 +70,11 @@ pub fn render(locale: &str, ast: &Value, args: &[(&str, &str)], mapping: &Mappin
     let mapped: Vec<(&str, &str)> = args
         .iter()
         .map(|&(k, v)| {
-            let target = mapping.args.iter().find(|&&(from, _)| from == k).map_or(k, |&(_, to)| to);
+            let target = mapping
+                .args
+                .iter()
+                .find(|&&(from, _)| from == k)
+                .map_or(k, |&(_, to)| to);
             (target, v)
         })
         .collect();
@@ -72,7 +90,14 @@ pub fn render(locale: &str, ast: &Value, args: &[(&str, &str)], mapping: &Mappin
     }
 }
 
-fn eval_node(locale: &str, node: &Value, args: &[(&str, &str)], pound: Option<&str>, bold: bool, out: &mut String) {
+fn eval_node(
+    locale: &str,
+    node: &Value,
+    args: &[(&str, &str)],
+    pound: Option<&str>,
+    bold: bool,
+    out: &mut String,
+) {
     match node {
         Value::String(s) => out.push_str(s),
         Value::Array(items) => {
@@ -97,13 +122,24 @@ fn find_arg<'a>(args: &[(&str, &'a str)], name: &str) -> Option<&'a str> {
 
 fn ungrouped(raw: &str) -> std::borrow::Cow<'_, str> {
     if raw.contains([' ', '\u{a0}', '\u{202f}']) {
-        raw.chars().filter(|c| !matches!(c, ' ' | '\u{a0}' | '\u{202f}')).collect::<String>().into()
+        raw.chars()
+            .filter(|c| !matches!(c, ' ' | '\u{a0}' | '\u{202f}'))
+            .collect::<String>()
+            .into()
     } else {
         raw.into()
     }
 }
 
-fn eval_typed(locale: &str, kind: u64, items: &[Value], args: &[(&str, &str)], pound: Option<&str>, bold: bool, out: &mut String) {
+fn eval_typed(
+    locale: &str,
+    kind: u64,
+    items: &[Value],
+    args: &[(&str, &str)],
+    pound: Option<&str>,
+    bold: bool,
+    out: &mut String,
+) {
     match kind {
         1 => {
             if let Some(name) = items.get(1).and_then(Value::as_str)
@@ -127,22 +163,37 @@ fn eval_typed(locale: &str, kind: u64, items: &[Value], args: &[(&str, &str)], p
         }
         3 | 4 => {
             if let Some(name) = items.get(1).and_then(Value::as_str)
-                && let Some(val) = if kind == 4 { args.iter().rev().find(|&&(k, _)| k == name).map(|&(_, v)| v) } else { find_arg(args, name) }
+                && let Some(val) = if kind == 4 {
+                    args.iter()
+                        .rev()
+                        .find(|&&(k, _)| k == name)
+                        .map(|&(_, v)| v)
+                } else {
+                    find_arg(args, name)
+                }
             {
                 out.push_str(val);
             }
         }
         5 => {
-            let Some(name) = items.get(1).and_then(Value::as_str) else { return };
-            let Some(cases) = items.get(2).and_then(Value::as_object) else { return };
+            let Some(name) = items.get(1).and_then(Value::as_str) else {
+                return;
+            };
+            let Some(cases) = items.get(2).and_then(Value::as_object) else {
+                return;
+            };
             let val = find_arg(args, name).unwrap_or("");
             if let Some(branch) = cases.get(val).or_else(|| cases.get("other")) {
                 eval_node(locale, branch, args, pound, bold, out);
             }
         }
         6 => {
-            let Some(name) = items.get(1).and_then(Value::as_str) else { return };
-            let Some(cases) = items.get(2).and_then(Value::as_object) else { return };
+            let Some(name) = items.get(1).and_then(Value::as_str) else {
+                return;
+            };
+            let Some(cases) = items.get(2).and_then(Value::as_object) else {
+                return;
+            };
             let offset = items.get(3).and_then(Value::as_f64).unwrap_or(0.0);
             let raw = ungrouped(find_arg(args, name).unwrap_or("0"));
             let n = raw.parse::<f64>().unwrap_or(0.0);
@@ -153,7 +204,11 @@ fn eval_typed(locale: &str, kind: u64, items: &[Value], args: &[(&str, &str)], p
             } else {
                 intl::decimal(locale, n - offset, 2)
             };
-            if let Some(branch) = cases.get(&exact).or_else(|| cases.get(cat)).or_else(|| cases.get("other")) {
+            if let Some(branch) = cases
+                .get(&exact)
+                .or_else(|| cases.get(cat))
+                .or_else(|| cases.get("other"))
+            {
                 eval_node(locale, branch, args, Some(&formatted), bold, out);
             }
         }
@@ -163,7 +218,10 @@ fn eval_typed(locale: &str, kind: u64, items: &[Value], args: &[(&str, &str)], p
             }
         }
         8 => {
-            if items.get(1).and_then(Value::as_str) == Some("$p") && !out.is_empty() && !out.ends_with('\n') {
+            if items.get(1).and_then(Value::as_str) == Some("$p")
+                && !out.is_empty()
+                && !out.ends_with('\n')
+            {
                 out.push('\n');
             }
             let strong = bold && items.get(1).and_then(Value::as_str) == Some("$b");
@@ -188,10 +246,29 @@ mod tests {
 
     #[test]
     fn date_and_time_of_one_timestamp_take_their_own_args() {
-        let ast = json!(["Programmation d'un message pour le ", [3, "timestamp", "::MMMMd"], " à ", [4, "timestamp", "short"]]);
-        let mapping = Mapping { hash: "MQcRX/", upper: false, flat: false, bold: false, args: vec![("date", "timestamp"), ("time", "timestamp")] };
-        let out = render("fr", &ast, &[("date", "28 novembre"), ("time", "09:00")], &mapping);
-        assert_eq!(out, "Programmation d'un message pour le 28 novembre à 09:00");
+        let ast = json!([
+            "Programmation d'un message pour le ",
+            [3, "timestamp", "::MMMMd"],
+            " à ",
+            [4, "timestamp", "short"]
+        ]);
+        let mapping = Mapping {
+            hash: "MQcRX/",
+            upper: false,
+            flat: false,
+            bold: false,
+            args: vec![("date", "timestamp"), ("time", "timestamp")],
+        };
+        let out = render(
+            "fr",
+            &ast,
+            &[("date", "28 novembre"), ("time", "09:00")],
+            &mapping,
+        );
+        assert_eq!(
+            out,
+            "Programmation d'un message pour le 28 novembre à 09:00"
+        );
     }
 
     #[test]
@@ -203,28 +280,72 @@ mod tests {
                 "other": [[7], " items"]
             }, 0, "cardinal"]
         ]);
-        let m = Mapping { hash: "x", upper: false, flat: false, bold: false, args: vec![("n", "count")] };
+        let m = Mapping {
+            hash: "x",
+            upper: false,
+            flat: false,
+            bold: false,
+            args: vec![("n", "count")],
+        };
         assert_eq!(render("en-US", &ast, &[("n", "0")], &m), "No items");
         assert_eq!(render("en-US", &ast, &[("n", "1")], &m), "1 item");
         assert_eq!(render("en-US", &ast, &[("n", "1234")], &m), "1,234 items");
         assert_eq!(render("de", &ast, &[("n", "1234")], &m), "1.234 items");
-        assert_eq!(render("fr", &ast, &[("n", "4\u{202f}625\u{202f}124")], &m), "4\u{202f}625\u{202f}124 items");
+        assert_eq!(
+            render("fr", &ast, &[("n", "4\u{202f}625\u{202f}124")], &m),
+            "4\u{202f}625\u{202f}124 items"
+        );
         assert_eq!(render("en-US", &ast, &[("n", "1 234")], &m), "1,234 items");
 
         let hook = json!([[8, "$b", ["Hello ", [1, "name"]]]]);
-        let m2 = Mapping { hash: "y", upper: true, flat: false, bold: false, args: vec![] };
+        let m2 = Mapping {
+            hash: "y",
+            upper: true,
+            flat: false,
+            bold: false,
+            args: vec![],
+        };
         assert_eq!(render("en-US", &hook, &[("name", "Bob")], &m2), "HELLO BOB");
-        let m3 = Mapping { hash: "z", upper: false, flat: false, bold: true, args: vec![] };
-        assert_eq!(render("en-US", &hook, &[("name", "Bob")], &m3), "**Hello Bob**");
+        let m3 = Mapping {
+            hash: "z",
+            upper: false,
+            flat: false,
+            bold: true,
+            args: vec![],
+        };
+        assert_eq!(
+            render("en-US", &hook, &[("name", "Bob")], &m3),
+            "**Hello Bob**"
+        );
     }
 
     #[test]
     fn paragraphs_stack_on_their_own_lines() {
         let ast = json!([
-            [8, "$p", ["Les serveurs qui obtiennent plus de 10 nouveaux membres par semaine. Au moins une semaine."]],
-            [8, "$p", ["Observe ton serveur du point de vue d'un ", [8, "$b", ["nouveau"]], " membre."]]
+            [
+                8,
+                "$p",
+                [
+                    "Les serveurs qui obtiennent plus de 10 nouveaux membres par semaine. Au moins une semaine."
+                ]
+            ],
+            [
+                8,
+                "$p",
+                [
+                    "Observe ton serveur du point de vue d'un ",
+                    [8, "$b", ["nouveau"]],
+                    " membre."
+                ]
+            ]
         ]);
-        let m = Mapping { hash: "kMBzFj", upper: false, flat: false, bold: false, args: vec![] };
+        let m = Mapping {
+            hash: "kMBzFj",
+            upper: false,
+            flat: false,
+            bold: false,
+            args: vec![],
+        };
         assert_eq!(
             render("fr", &ast, &[], &m),
             "Les serveurs qui obtiennent plus de 10 nouveaux membres par semaine. Au moins une semaine.\nObserve ton serveur du point de vue d'un nouveau membre."
@@ -238,10 +359,28 @@ mod tests {
     #[test]
     fn line_breaks_follow_the_client_white_space() {
         let ast = json!(["Déplace automatiquement les membres\net les rend muets."]);
-        let pre = Mapping { hash: "a", upper: false, flat: false, bold: false, args: vec![] };
-        assert_eq!(render("fr", &ast, &[], &pre), "Déplace automatiquement les membres\net les rend muets.");
-        let normal = Mapping { hash: "a", upper: false, flat: true, bold: false, args: vec![] };
-        assert_eq!(render("fr", &ast, &[], &normal), "Déplace automatiquement les membres et les rend muets.");
+        let pre = Mapping {
+            hash: "a",
+            upper: false,
+            flat: false,
+            bold: false,
+            args: vec![],
+        };
+        assert_eq!(
+            render("fr", &ast, &[], &pre),
+            "Déplace automatiquement les membres\net les rend muets."
+        );
+        let normal = Mapping {
+            hash: "a",
+            upper: false,
+            flat: true,
+            bold: false,
+            args: vec![],
+        };
+        assert_eq!(
+            render("fr", &ast, &[], &normal),
+            "Déplace automatiquement les membres et les rend muets."
+        );
     }
 
     #[test]

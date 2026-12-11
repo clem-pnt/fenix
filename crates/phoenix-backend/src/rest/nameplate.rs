@@ -1,5 +1,3 @@
-
-
 pub fn palette_dark(name: &str) -> Option<u32> {
     Some(match name {
         "crimson" => 0x900007,

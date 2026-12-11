@@ -1,38 +1,38 @@
-pub mod guard;
 pub mod agent_scope;
-pub mod form;
 pub mod auth;
-pub mod profile;
-pub mod settings;
-pub mod cookies;
-pub mod net;
-pub mod ratelimit;
-pub mod science;
-pub mod search;
+pub mod backoff;
+pub mod collectibles;
 pub mod commands;
-pub mod inbox;
-pub mod moderation;
+pub mod content_inventory;
+pub mod context;
+pub mod cookies;
+pub mod experiments;
+pub mod favorites;
+pub mod form;
 pub mod forum;
-pub mod message_actions;
-pub mod members;
+pub mod frecency;
+pub mod guard;
 pub mod guild_admin;
-pub mod reporting;
 pub mod guild_manage;
 pub mod guild_server;
-pub mod threads;
-pub mod thread_create;
-pub mod content_inventory;
-pub mod collectibles;
-pub mod frecency;
-pub mod favorites;
+pub mod inbox;
+pub mod members;
+pub mod message_actions;
+pub mod moderation;
+pub mod net;
+pub mod profile;
+pub mod ratelimit;
+pub mod reporting;
+pub mod science;
+pub mod search;
+pub mod settings;
 pub mod soundboard;
-pub mod voice_regions;
-pub mod context;
-pub mod experiments;
 pub mod stage;
 pub mod streams;
+pub mod thread_create;
+pub mod threads;
 pub mod uploads;
-pub mod backoff;
+pub mod voice_regions;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -57,14 +57,26 @@ fn jar_for(base: &str) -> Arc<cookies::CookieJar> {
         return Arc::new(cookies::CookieJar::default());
     }
     SHARED_JAR
-        .get_or_init(|| Arc::new(cookies::CookieJar::default_file().map(cookies::CookieJar::persistent).unwrap_or_default()))
+        .get_or_init(|| {
+            Arc::new(
+                cookies::CookieJar::default_file()
+                    .map(cookies::CookieJar::persistent)
+                    .unwrap_or_default(),
+            )
+        })
         .clone()
 }
 
 fn base_host(base: &str) -> (String, String, bool) {
     url::Url::parse(base).map_or_else(
         |_| (String::new(), "/".into(), true),
-        |u| (u.host_str().unwrap_or_default().to_ascii_lowercase(), u.path().trim_end_matches('/').to_owned(), u.scheme() == "https"),
+        |u| {
+            (
+                u.host_str().unwrap_or_default().to_ascii_lowercase(),
+                u.path().trim_end_matches('/').to_owned(),
+                u.scheme() == "https",
+            )
+        },
     )
 }
 
@@ -89,16 +101,31 @@ pub struct MessageQuery {
 
 impl MessageQuery {
     pub fn latest(limit: u8) -> Self {
-        Self { limit: Some(limit), ..Default::default() }
+        Self {
+            limit: Some(limit),
+            ..Default::default()
+        }
     }
     pub fn before(id: MessageId, limit: u8) -> Self {
-        Self { before: Some(id), limit: Some(limit), ..Default::default() }
+        Self {
+            before: Some(id),
+            limit: Some(limit),
+            ..Default::default()
+        }
     }
     pub fn after(id: MessageId, limit: u8) -> Self {
-        Self { after: Some(id), limit: Some(limit), ..Default::default() }
+        Self {
+            after: Some(id),
+            limit: Some(limit),
+            ..Default::default()
+        }
     }
     pub fn around(id: MessageId, limit: u8) -> Self {
-        Self { around: Some(id), limit: Some(limit), ..Default::default() }
+        Self {
+            around: Some(id),
+            limit: Some(limit),
+            ..Default::default()
+        }
     }
 
     fn to_query(self) -> String {
@@ -156,7 +183,9 @@ pub struct OrderedJson<'a>(pub &'a Value, pub &'static [&'static str]);
 impl Serialize for OrderedJson<'_> {
     fn serialize<S: serde::Serializer>(&self, s: S) -> std::result::Result<S::Ok, S::Error> {
         use serde::ser::SerializeMap;
-        let Value::Object(map) = self.0 else { return self.0.serialize(s) };
+        let Value::Object(map) = self.0 else {
+            return self.0.serialize(s);
+        };
         let mut m = s.serialize_map(Some(map.len()))?;
         for k in self.1 {
             if let Some(v) = map.get(*k) {
@@ -187,7 +216,11 @@ enum WireReference<'a> {
 impl<'a> WireReference<'a> {
     fn of(r: &'a MessageReference) -> Self {
         if r.kind.is_none() && r.fail_if_not_exists.is_none() {
-            WireReference::Reply { guild_id: r.guild_id, channel_id: r.channel_id, message_id: r.message_id }
+            WireReference::Reply {
+                guild_id: r.guild_id,
+                channel_id: r.channel_id,
+                message_id: r.message_id,
+            }
         } else {
             WireReference::Other(r)
         }
@@ -206,7 +239,11 @@ impl Serialize for CreateMessage {
             flags: self.flags.unwrap_or(0),
             components: &self.components,
             sticker_ids: &self.sticker_ids,
-            attachments: self.attachments.iter().map(|a| OrderedJson(a, uploads::ATTACHMENT_ORDER)).collect(),
+            attachments: self
+                .attachments
+                .iter()
+                .map(|a| OrderedJson(a, uploads::ATTACHMENT_ORDER))
+                .collect(),
         }
         .serialize(s)
     }
@@ -214,7 +251,10 @@ impl Serialize for CreateMessage {
 
 impl CreateMessage {
     pub fn text(content: impl Into<String>) -> Self {
-        Self { content: content.into(), ..Default::default() }
+        Self {
+            content: content.into(),
+            ..Default::default()
+        }
     }
 
     pub fn reply_to(mut self, channel: ChannelId, message: MessageId, mention: bool) -> Self {
@@ -226,7 +266,8 @@ impl CreateMessage {
             fail_if_not_exists: None,
         });
         if !mention {
-            self.allowed_mentions = Some(json!({"parse": ["users", "roles", "everyone"], "replied_user": false}));
+            self.allowed_mentions =
+                Some(json!({"parse": ["users", "roles", "everyone"], "replied_user": false}));
         }
         self
     }
@@ -245,17 +286,23 @@ impl CreateMessage {
 }
 
 pub(crate) fn message_context(msg: &CreateMessage) -> Vec<(&'static str, String)> {
-    let loc = msg.location.as_deref().unwrap_or(if msg.flags.is_some_and(|f| (f & (1 << 13)) != 0) {
-        "voice_message"
-    } else {
-        "chat_input"
-    });
+    let loc =
+        msg.location
+            .as_deref()
+            .unwrap_or(if msg.flags.is_some_and(|f| (f & (1 << 13)) != 0) {
+                "voice_message"
+            } else {
+                "chat_input"
+            });
     context::location(Some(loc))
 }
 
 #[derive(Clone)]
 pub enum LoginResponse {
-    Token { user_id: Option<UserId>, token: String },
+    Token {
+        user_id: Option<UserId>,
+        token: String,
+    },
     MfaRequired {
         user_id: Option<UserId>,
         ticket: String,
@@ -270,10 +317,19 @@ pub enum LoginResponse {
 impl std::fmt::Debug for LoginResponse {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Token { user_id, .. } => {
-                f.debug_struct("Token").field("user_id", user_id).field("token", &"<redacted>").finish()
-            }
-            Self::MfaRequired { user_id, totp, sms, backup, webauthn, .. } => f
+            Self::Token { user_id, .. } => f
+                .debug_struct("Token")
+                .field("user_id", user_id)
+                .field("token", &"<redacted>")
+                .finish(),
+            Self::MfaRequired {
+                user_id,
+                totp,
+                sms,
+                backup,
+                webauthn,
+                ..
+            } => f
                 .debug_struct("MfaRequired")
                 .field("user_id", user_id)
                 .field("ticket", &"<redacted>")
@@ -354,7 +410,11 @@ impl std::fmt::Debug for CaptchaSolution {
 
 impl CaptchaSolution {
     pub fn from_challenge(key: String, body: &ApiErrorBody) -> Self {
-        Self { key, rqtoken: body.captcha_rqtoken.clone(), session_id: body.captcha_session_id.clone() }
+        Self {
+            key,
+            rqtoken: body.captcha_rqtoken.clone(),
+            session_id: body.captcha_session_id.clone(),
+        }
     }
 
     pub fn headers(&self) -> Vec<(&'static str, String)> {
@@ -382,7 +442,9 @@ pub struct RestClient {
 
 impl std::fmt::Debug for RestClient {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("RestClient").field("base", &self.inner.base).finish_non_exhaustive()
+        f.debug_struct("RestClient")
+            .field("base", &self.inner.base)
+            .finish_non_exhaustive()
     }
 }
 
@@ -399,12 +461,20 @@ struct AckBody<'a> {
 }
 
 fn ack_body_at(token: Option<&str>, now_ms: u64) -> Body {
-    let b = AckBody { token, last_viewed: last_viewed_days(now_ms) };
-    Body::Ordered(json!({ "token": token, "last_viewed": b.last_viewed }), serde_json::to_vec(&b).unwrap_or_default())
+    let b = AckBody {
+        token,
+        last_viewed: last_viewed_days(now_ms),
+    };
+    Body::Ordered(
+        json!({ "token": token, "last_viewed": b.last_viewed }),
+        serde_json::to_vec(&b).unwrap_or_default(),
+    )
 }
 
 fn ack_body(token: Option<&str>) -> Body {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64);
     ack_body_at(token, now)
 }
 
@@ -421,15 +491,30 @@ pub(crate) fn emoji_segment(emoji: &ReactionEmoji) -> String {
 }
 
 pub fn add_reaction_path(channel: ChannelId, message: MessageId, emoji: &ReactionEmoji) -> String {
-    format!("/channels/{channel}/messages/{message}/reactions/{}/@me?location=Message&type=0", emoji_segment(emoji))
+    format!(
+        "/channels/{channel}/messages/{message}/reactions/{}/@me?location=Message&type=0",
+        emoji_segment(emoji)
+    )
 }
 
-pub fn remove_reaction_path(channel: ChannelId, message: MessageId, emoji: &ReactionEmoji, user: &str) -> String {
-    format!("/channels/{channel}/messages/{message}/reactions/{}/0/{user}?location=Message&burst=false", emoji_segment(emoji))
+pub fn remove_reaction_path(
+    channel: ChannelId,
+    message: MessageId,
+    emoji: &ReactionEmoji,
+    user: &str,
+) -> String {
+    format!(
+        "/channels/{channel}/messages/{message}/reactions/{}/0/{user}?location=Message&burst=false",
+        emoji_segment(emoji)
+    )
 }
 
 fn ack_token(bytes: &[u8]) -> Option<String> {
-    serde_json::from_slice::<Value>(bytes).ok()?.get("token")?.as_str().map(str::to_owned)
+    serde_json::from_slice::<Value>(bytes)
+        .ok()?
+        .get("token")?
+        .as_str()
+        .map(str::to_owned)
 }
 
 impl RestClient {
@@ -441,16 +526,33 @@ impl RestClient {
         Self::build(None, props, crate::instance::api_base())
     }
 
-    pub fn with_base(token: Option<String>, props: ClientProperties, base: impl Into<String>) -> Self {
+    pub fn with_base(
+        token: Option<String>,
+        props: ClientProperties,
+        base: impl Into<String>,
+    ) -> Self {
         Self::build(token, props, base.into())
     }
 
     fn build(token: Option<String>, props: ClientProperties, base: String) -> Self {
         let http = net::client();
-        let chrome = props.user_agent().split("Chrome/").nth(1).and_then(|r| r.split(' ').next()).unwrap_or(crate::props::DEFAULT_CHROME_VERSION).to_owned();
-        let super_props = [props.to_header_with("focused"), props.to_header_with("unfocused")];
+        let chrome = props
+            .user_agent()
+            .split("Chrome/")
+            .nth(1)
+            .and_then(|r| r.split(' ').next())
+            .unwrap_or(crate::props::DEFAULT_CHROME_VERSION)
+            .to_owned();
+        let super_props = [
+            props.to_header_with("focused"),
+            props.to_header_with("unfocused"),
+        ];
         let origin = crate::instance::origin();
-        let referer = if token.is_some() { format!("{origin}/channels/@me") } else { format!("{origin}/login") };
+        let referer = if token.is_some() {
+            format!("{origin}/channels/@me")
+        } else {
+            format!("{origin}/login")
+        };
         let locale = crate::props::os_discord_locale();
         let cookies = jar_for(&base);
         let host = base_host(&base);
@@ -458,7 +560,13 @@ impl RestClient {
             cookies.set_session(&host.0, "locale", &locale);
         }
         Self {
-            inner: Arc::new(Inner { http, token, props, super_props, limiter: RateLimiter::new(), max_retries: 3,
+            inner: Arc::new(Inner {
+                http,
+                token,
+                props,
+                super_props,
+                limiter: RateLimiter::new(),
+                max_retries: 3,
                 locale: parking_lot::RwLock::new(locale),
                 timezone: crate::props::os_timezone(),
                 notes: Default::default(),
@@ -490,13 +598,17 @@ impl RestClient {
         if !locale.is_empty() {
             *self.inner.locale.write() = locale.to_owned();
             if !self.inner.host.0.is_empty() {
-                self.inner.cookies.set_session(&self.inner.host.0, "locale", locale);
+                self.inner
+                    .cookies
+                    .set_session(&self.inner.host.0, "locale", locale);
             }
         }
     }
 
     pub fn has_discord_cookies(&self) -> bool {
-        self.inner.cookies.has_discord_cookies(&self.inner.host.0, cookies::now_secs())
+        self.inner
+            .cookies
+            .has_discord_cookies(&self.inner.host.0, cookies::now_secs())
     }
 
     pub async fn bootstrap_cookies(&self) -> Result<()> {
@@ -528,10 +640,15 @@ impl RestClient {
         if let Some(enc) = net::ACCEPT_ENCODING {
             h.insert(net::header::ACCEPT_ENCODING, HeaderValue::from_static(enc));
         }
-        h.insert("x-debug-options", HeaderValue::from_static("bugReporterEnabled"));
+        h.insert(
+            "x-debug-options",
+            HeaderValue::from_static("bugReporterEnabled"),
+        );
         let locale = self.inner.locale.read().clone();
-        if let Ok(v) = HeaderValue::from_str(&crate::props::accept_language(&locale, &crate::props::os_locale_tag()))
-        {
+        if let Ok(v) = HeaderValue::from_str(&crate::props::accept_language(
+            &locale,
+            &crate::props::os_locale_tag(),
+        )) {
             h.insert(net::header::ACCEPT_LANGUAGE, v);
         }
         if let Ok(v) = HeaderValue::from_str(&self.inner.sec_ch_ua) {
@@ -580,13 +697,19 @@ impl RestClient {
     }
 
     pub fn set_referer_route(&self, route: &str) {
-        let route = if route.starts_with('/') { route } else { "/channels/@me" };
+        let route = if route.starts_with('/') {
+            route
+        } else {
+            "/channels/@me"
+        };
         *self.inner.referer.write() = format!("{}{route}", crate::instance::origin());
     }
 
     pub fn referer_route(&self) -> String {
         let r = self.inner.referer.read();
-        r.strip_prefix(crate::instance::origin().as_str()).unwrap_or("/channels/@me").to_owned()
+        r.strip_prefix(crate::instance::origin().as_str())
+            .unwrap_or("/channels/@me")
+            .to_owned()
     }
 
     pub fn cookie_names(&self) -> Vec<String> {
@@ -597,7 +720,13 @@ impl RestClient {
         self.raw_failed(method, path, body, 0).await
     }
 
-    async fn raw_failed(&self, method: Method, path: &str, body: Body, failed: u32) -> Result<(StatusCode, Vec<u8>)> {
+    async fn raw_failed(
+        &self,
+        method: Method,
+        path: &str,
+        body: Body,
+        failed: u32,
+    ) -> Result<(StatusCode, Vec<u8>)> {
         self.raw_with(method, path, body, failed, &[]).await
     }
 
@@ -606,18 +735,43 @@ impl RestClient {
     }
 
     fn captcha_solver(&self) -> Option<crate::captcha::Solver> {
-        self.inner.captcha.read().clone().or_else(crate::captcha::global)
+        self.inner
+            .captcha
+            .read()
+            .clone()
+            .or_else(crate::captcha::global)
     }
 
-    async fn raw_with(&self, method: Method, path: &str, body: Body, failed: u32, extra: &[(&'static str, String)]) -> Result<(StatusCode, Vec<u8>)> {
+    async fn raw_with(
+        &self,
+        method: Method,
+        path: &str,
+        body: Body,
+        failed: u32,
+        extra: &[(&'static str, String)],
+    ) -> Result<(StatusCode, Vec<u8>)> {
         let mut headers = extra.to_vec();
         let mut solves = 0;
         loop {
-            match self.raw_once(method.clone(), path, &body, failed, &headers).await {
-                Err(Error::CaptchaRequired { sitekey, body: challenge }) if solves < crate::captcha::MAX_SOLVES => {
-                    let Some(solve) = self.captcha_solver() else { return Err(Error::CaptchaRequired { sitekey, body: challenge }) };
+            match self
+                .raw_once(method.clone(), path, &body, failed, &headers)
+                .await
+            {
+                Err(Error::CaptchaRequired {
+                    sitekey,
+                    body: challenge,
+                }) if solves < crate::captcha::MAX_SOLVES => {
+                    let Some(solve) = self.captcha_solver() else {
+                        return Err(Error::CaptchaRequired {
+                            sitekey,
+                            body: challenge,
+                        });
+                    };
                     let Some(solution) = solve((*challenge).clone()).await else {
-                        return Err(Error::CaptchaRequired { sitekey, body: challenge });
+                        return Err(Error::CaptchaRequired {
+                            sitekey,
+                            body: challenge,
+                        });
                     };
                     solves += 1;
                     headers.retain(|(k, _)| !k.starts_with("x-captcha-"));
@@ -629,7 +783,14 @@ impl RestClient {
         }
     }
 
-    async fn raw_once(&self, method: Method, path: &str, body: &Body, failed: u32, extra: &[(&'static str, String)]) -> Result<(StatusCode, Vec<u8>)> {
+    async fn raw_once(
+        &self,
+        method: Method,
+        path: &str,
+        body: &Body,
+        failed: u32,
+        extra: &[(&'static str, String)],
+    ) -> Result<(StatusCode, Vec<u8>)> {
         let sent = match body {
             Body::Json(v) | Body::Ordered(v, _) => Some(v),
             Body::None | Body::Form(_) => None,
@@ -670,20 +831,31 @@ impl RestClient {
                 headers.insert("x-failed-requests", v);
             }
             for (name, value) in extra {
-                if let (Ok(n), Ok(v)) = (net::header::HeaderName::from_bytes(name.as_bytes()), HeaderValue::from_str(value)) {
+                if let (Ok(n), Ok(v)) = (
+                    net::header::HeaderName::from_bytes(name.as_bytes()),
+                    HeaderValue::from_str(value),
+                ) {
                     headers.insert(n, v);
                 }
             }
             self.cookie_headers(path, &mut headers);
             let payload = match body {
-                Body::None if matches!(method, Method::POST | Method::PUT | Method::PATCH) => Some(Vec::new()),
+                Body::None if matches!(method, Method::POST | Method::PUT | Method::PATCH) => {
+                    Some(Vec::new())
+                }
                 Body::None => None,
                 Body::Json(v) => {
-                    headers.insert(net::header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+                    headers.insert(
+                        net::header::CONTENT_TYPE,
+                        HeaderValue::from_static("application/json"),
+                    );
                     Some(serde_json::to_vec(v).unwrap_or_default())
                 }
                 Body::Ordered(_, bytes) => {
-                    headers.insert(net::header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+                    headers.insert(
+                        net::header::CONTENT_TYPE,
+                        HeaderValue::from_static("application/json"),
+                    );
                     Some(bytes.clone())
                 }
                 Body::Form(f) => {
@@ -692,7 +864,10 @@ impl RestClient {
                         headers.insert(net::header::CONTENT_TYPE, v);
                     }
                     for (k, v) in &f.headers {
-                        if let (Ok(k), Ok(v)) = (net::header::HeaderName::from_bytes(k.as_bytes()), HeaderValue::from_str(v)) {
+                        if let (Ok(k), Ok(v)) = (
+                            net::header::HeaderName::from_bytes(k.as_bytes()),
+                            HeaderValue::from_str(v),
+                        ) {
                             headers.insert(k, v);
                         }
                     }
@@ -702,7 +877,11 @@ impl RestClient {
             if let Some(p) = &payload {
                 headers.insert(net::header::CONTENT_LENGTH, HeaderValue::from(p.len()));
             }
-            let mut req = self.inner.http.request(method.clone(), &url).headers(net::chromium_order(headers));
+            let mut req = self
+                .inner
+                .http
+                .request(method.clone(), &url)
+                .headers(net::chromium_order(headers));
             if let Some(p) = payload {
                 req = req.body(p);
             }
@@ -715,7 +894,11 @@ impl RestClient {
                 }
             };
             let status = resp.status();
-            self.inner.cookies.store(&self.inner.host.0, &format!("{}{path}", self.inner.host.1), resp.headers());
+            self.inner.cookies.store(
+                &self.inner.host.0,
+                &format!("{}{path}", self.inner.host.1),
+                resp.headers(),
+            );
             let info = RateLimitInfo::from_headers(resp.headers());
             let now = Instant::now();
             self.inner.limiter.update(&route, &major, &info, now);
@@ -733,9 +916,14 @@ impl RestClient {
                 let retry = Duration::from_secs_f64(rl.retry_after.clamp(0.0, 3600.0))
                     .max(info.reset_after.unwrap_or_default());
                 let global = rl.global || info.global;
-                self.inner.limiter.on_429(&route, &major, retry, global, now);
+                self.inner
+                    .limiter
+                    .on_429(&route, &major, retry, global, now);
                 if attempt >= self.inner.max_retries {
-                    return Err(Error::RateLimited { retry_after: retry, global });
+                    return Err(Error::RateLimited {
+                        retry_after: retry,
+                        global,
+                    });
                 }
                 attempt += 1;
                 tracing::warn!(%route, ?retry, global, "429, retrying");
@@ -750,9 +938,16 @@ impl RestClient {
                 let raw = String::from_utf8_lossy(&bytes).into_owned();
                 let body: ApiErrorBody = serde_json::from_slice(&bytes).unwrap_or_default();
                 if body.captcha_key.is_some() {
-                    return Err(Error::CaptchaRequired { sitekey: body.captcha_sitekey.clone(), body: Box::new(body) });
+                    return Err(Error::CaptchaRequired {
+                        sitekey: body.captcha_sitekey.clone(),
+                        body: Box::new(body),
+                    });
                 }
-                return Err(Error::Api { status: status.as_u16(), body: Box::new(body), raw });
+                return Err(Error::Api {
+                    status: status.as_u16(),
+                    body: Box::new(body),
+                    raw,
+                });
             }
             if scoped {
                 agent_scope::observe(&method, path, &bytes);
@@ -775,15 +970,22 @@ impl RestClient {
     }
 
     pub async fn get_user(&self, id: UserId) -> Result<User> {
-        self.call(Method::GET, &format!("/users/{id}"), Body::None).await
+        self.call(Method::GET, &format!("/users/{id}"), Body::None)
+            .await
     }
 
     pub async fn get_guilds(&self) -> Result<Vec<PartialGuild>> {
-        self.call(Method::GET, "/users/@me/guilds?with_counts=true", Body::None).await
+        self.call(
+            Method::GET,
+            "/users/@me/guilds?with_counts=true",
+            Body::None,
+        )
+        .await
     }
 
     pub async fn get_private_channels(&self) -> Result<Vec<Channel>> {
-        self.call(Method::GET, "/users/@me/channels", Body::None).await
+        self.call(Method::GET, "/users/@me/channels", Body::None)
+            .await
     }
 
     pub async fn create_dm(&self, recipient: UserId) -> Result<Channel> {
@@ -792,15 +994,29 @@ impl RestClient {
 
     pub async fn create_group_dm(&self, recipients: &[UserId]) -> Result<Channel> {
         let body = Body::Json(json!({ "recipients": recipients }));
-        let (_, bytes) = self.raw_with(Method::POST, "/users/@me/channels", body, 0, &context::location(None)).await?;
+        let (_, bytes) = self
+            .raw_with(
+                Method::POST,
+                "/users/@me/channels",
+                body,
+                0,
+                &context::location(None),
+            )
+            .await?;
         Ok(serde_json::from_slice(&bytes)?)
     }
 
     pub async fn get_relationships(&self) -> Result<Vec<Relationship>> {
-        self.call(Method::GET, "/users/@me/relationships", Body::None).await
+        self.call(Method::GET, "/users/@me/relationships", Body::None)
+            .await
     }
 
-    pub async fn request_json(&self, method: Method, path: &str, body: Option<Value>) -> Result<Value> {
+    pub async fn request_json(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value> {
         let body = body.map(Body::Json).unwrap_or(Body::None);
         let (_, bytes) = self.raw(method, path, body).await?;
         if bytes.is_empty() {
@@ -809,7 +1025,13 @@ impl RestClient {
         Ok(serde_json::from_slice(&bytes)?)
     }
 
-    pub async fn request_json_with(&self, method: Method, path: &str, body: Option<Value>, extra: &[(&'static str, String)]) -> Result<Value> {
+    pub async fn request_json_with(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+        extra: &[(&'static str, String)],
+    ) -> Result<Value> {
         let body = body.map(Body::Json).unwrap_or(Body::None);
         let (_, bytes) = self.raw_with(method, path, body, 0, extra).await?;
         if bytes.is_empty() {
@@ -818,51 +1040,105 @@ impl RestClient {
         Ok(serde_json::from_slice(&bytes)?)
     }
 
-    pub async fn request_json_mfa(&self, method: Method, path: &str, body: Option<Value>, mfa_token: &str) -> Result<Value> {
+    pub async fn request_json_mfa(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+        mfa_token: &str,
+    ) -> Result<Value> {
         let body = body.map(Body::Json).unwrap_or(Body::None);
-        let (_, bytes) = self.raw_with(method, path, body, 0, &[("x-discord-mfa-authorization", mfa_token.to_owned())]).await?;
+        let (_, bytes) = self
+            .raw_with(
+                method,
+                path,
+                body,
+                0,
+                &[("x-discord-mfa-authorization", mfa_token.to_owned())],
+            )
+            .await?;
         if bytes.is_empty() {
             return Ok(Value::Null);
         }
         Ok(serde_json::from_slice(&bytes)?)
     }
 
-    pub async fn mfa_finish(&self, ticket: &str, method: guild_manage::AdminMfaMethod, code: &str) -> Result<String> {
+    pub async fn mfa_finish(
+        &self,
+        ticket: &str,
+        method: guild_manage::AdminMfaMethod,
+        code: &str,
+    ) -> Result<String> {
         #[derive(Deserialize)]
         struct T {
             token: String,
         }
-        let code: String = code.chars().filter(|c| !c.is_whitespace() && *c != '-').collect();
-        let t: T = self.call(Method::POST, "/mfa/finish", Body::Json(json!({ "ticket": ticket, "mfa_type": method.api_name(), "data": code }))).await?;
+        let code: String = code
+            .chars()
+            .filter(|c| !c.is_whitespace() && *c != '-')
+            .collect();
+        let t: T = self
+            .call(
+                Method::POST,
+                "/mfa/finish",
+                Body::Json(
+                    json!({ "ticket": ticket, "mfa_type": method.api_name(), "data": code }),
+                ),
+            )
+            .await?;
         Ok(t.token)
     }
 
     pub async fn get_guild(&self, id: GuildId) -> Result<Guild> {
-        self.call(Method::GET, &format!("/guilds/{id}"), Body::None).await
-    }
-
-    pub async fn get_guild_channels(&self, id: GuildId) -> Result<Vec<Channel>> {
-        self.call(Method::GET, &format!("/guilds/{id}/channels"), Body::None).await
-    }
-
-    pub async fn get_guild_member(&self, guild: GuildId, user: UserId) -> Result<Member> {
-        self.call(Method::GET, &format!("/guilds/{guild}/members/{user}"), Body::None).await
-    }
-
-    pub async fn get_channel(&self, id: ChannelId) -> Result<Channel> {
-        self.call(Method::GET, &format!("/channels/{id}"), Body::None).await
-    }
-
-    pub async fn get_messages(&self, channel: ChannelId, q: MessageQuery) -> Result<Vec<Message>> {
-        self.call(Method::GET, &format!("/channels/{channel}/messages?{}", q.to_query()), Body::None)
+        self.call(Method::GET, &format!("/guilds/{id}"), Body::None)
             .await
     }
 
-    pub async fn get_pinned_messages(&self, channel: ChannelId) -> Result<Vec<Message>> {
-        self.call(Method::GET, &format!("/channels/{channel}/pins"), Body::None).await
+    pub async fn get_guild_channels(&self, id: GuildId) -> Result<Vec<Channel>> {
+        self.call(Method::GET, &format!("/guilds/{id}/channels"), Body::None)
+            .await
     }
 
-    pub async fn request_stream(&self, channel: ChannelId, target: Snowflake, application_id: Option<&str>, party_id: Option<&str>, session_id: &str) -> Result<Message> {
+    pub async fn get_guild_member(&self, guild: GuildId, user: UserId) -> Result<Member> {
+        self.call(
+            Method::GET,
+            &format!("/guilds/{guild}/members/{user}"),
+            Body::None,
+        )
+        .await
+    }
+
+    pub async fn get_channel(&self, id: ChannelId) -> Result<Channel> {
+        self.call(Method::GET, &format!("/channels/{id}"), Body::None)
+            .await
+    }
+
+    pub async fn get_messages(&self, channel: ChannelId, q: MessageQuery) -> Result<Vec<Message>> {
+        self.call(
+            Method::GET,
+            &format!("/channels/{channel}/messages?{}", q.to_query()),
+            Body::None,
+        )
+        .await
+    }
+
+    pub async fn get_pinned_messages(&self, channel: ChannelId) -> Result<Vec<Message>> {
+        self.call(
+            Method::GET,
+            &format!("/channels/{channel}/pins"),
+            Body::None,
+        )
+        .await
+    }
+
+    pub async fn request_stream(
+        &self,
+        channel: ChannelId,
+        target: Snowflake,
+        application_id: Option<&str>,
+        party_id: Option<&str>,
+        session_id: &str,
+    ) -> Result<Message> {
         let mut activity = serde_json::json!({ "type": ACTIVITY_STREAM_REQUEST, "session_id": session_id, "target_user_id": target.to_string() });
         if let Some(p) = party_id {
             activity["party_id"] = p.into();
@@ -879,19 +1155,37 @@ impl RestClient {
             body["application_id"] = a.into();
         }
         let _queue = self.inner.send_queue.lock().await;
-        self.call(Method::POST, &format!("/channels/{channel}/messages"), Body::Json(body)).await
+        self.call(
+            Method::POST,
+            &format!("/channels/{channel}/messages"),
+            Body::Json(body),
+        )
+        .await
     }
 
     pub async fn send_message(&self, channel: ChannelId, msg: CreateMessage) -> Result<Message> {
         self.send_message_failed(channel, msg, 0).await
     }
 
-    pub async fn send_message_failed(&self, channel: ChannelId, mut msg: CreateMessage, failed: u32) -> Result<Message> {
+    pub async fn send_message_failed(
+        &self,
+        channel: ChannelId,
+        mut msg: CreateMessage,
+        failed: u32,
+    ) -> Result<Message> {
         fill_nonce(&mut msg);
         let extra = message_context(&msg);
         let _queue = self.inner.send_queue.lock().await;
         let body = Body::Ordered(serde_json::to_value(&msg)?, serde_json::to_vec(&msg)?);
-        let (_, bytes) = self.raw_with(Method::POST, &format!("/channels/{channel}/messages"), body, failed, &extra).await?;
+        let (_, bytes) = self
+            .raw_with(
+                Method::POST,
+                &format!("/channels/{channel}/messages"),
+                body,
+                failed,
+                &extra,
+            )
+            .await?;
         Ok(serde_json::from_slice(&bytes)?)
     }
 
@@ -901,10 +1195,22 @@ impl RestClient {
         mut msg: CreateMessage,
         files: Vec<FileUpload>,
     ) -> Result<Message> {
-        self.send_message_with_uploads_chunked(channel, &mut msg, files, None, uploads::UPLOAD_CHUNK).await
+        self.send_message_with_uploads_chunked(
+            channel,
+            &mut msg,
+            files,
+            None,
+            uploads::UPLOAD_CHUNK,
+        )
+        .await
     }
 
-    pub async fn edit_message(&self, channel: ChannelId, message: MessageId, content: &str) -> Result<Message> {
+    pub async fn edit_message(
+        &self,
+        channel: ChannelId,
+        message: MessageId,
+        content: &str,
+    ) -> Result<Message> {
         self.call(
             Method::PATCH,
             &format!("/channels/{channel}/messages/{message}"),
@@ -913,7 +1219,12 @@ impl RestClient {
         .await
     }
 
-    pub async fn patch_message_attachments(&self, channel: ChannelId, message: MessageId, attachments: Value) -> Result<Message> {
+    pub async fn patch_message_attachments(
+        &self,
+        channel: ChannelId,
+        message: MessageId,
+        attachments: Value,
+    ) -> Result<Message> {
         self.call(
             Method::PATCH,
             &format!("/channels/{channel}/messages/{message}"),
@@ -922,19 +1233,37 @@ impl RestClient {
         .await
     }
 
-    pub async fn patch_message_flags(&self, channel: ChannelId, message: MessageId, flags: u64) -> Result<Message> {
-        self.call(Method::PATCH, &format!("/channels/{channel}/messages/{message}"), Body::Json(json!({ "flags": flags }))).await
+    pub async fn patch_message_flags(
+        &self,
+        channel: ChannelId,
+        message: MessageId,
+        flags: u64,
+    ) -> Result<Message> {
+        self.call(
+            Method::PATCH,
+            &format!("/channels/{channel}/messages/{message}"),
+            Body::Json(json!({ "flags": flags })),
+        )
+        .await
     }
 
     pub async fn delete_message(&self, channel: ChannelId, message: MessageId) -> Result<()> {
-        self.call_empty(Method::DELETE, &format!("/channels/{channel}/messages/{message}"), Body::None)
-            .await
+        self.call_empty(
+            Method::DELETE,
+            &format!("/channels/{channel}/messages/{message}"),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn ack_message(&self, channel: ChannelId, message: MessageId) -> Result<()> {
         let sent = self.inner.ack_token.lock().clone();
         let (_, bytes) = self
-            .raw(Method::POST, &format!("/channels/{channel}/messages/{message}/ack"), ack_body(sent.as_deref()))
+            .raw(
+                Method::POST,
+                &format!("/channels/{channel}/messages/{message}/ack"),
+                ack_body(sent.as_deref()),
+            )
             .await?;
         if let Some(next) = ack_token(&bytes) {
             let mut t = self.inner.ack_token.lock();
@@ -945,7 +1274,12 @@ impl RestClient {
         Ok(())
     }
 
-    pub async fn ack_message_manual(&self, channel: ChannelId, message: MessageId, mention_count: u32) -> Result<()> {
+    pub async fn ack_message_manual(
+        &self,
+        channel: ChannelId,
+        message: MessageId,
+        mention_count: u32,
+    ) -> Result<()> {
         self.call_empty(
             Method::POST,
             &format!("/channels/{channel}/messages/{message}/ack"),
@@ -955,27 +1289,65 @@ impl RestClient {
     }
 
     pub async fn pin_message(&self, channel: ChannelId, message: MessageId) -> Result<()> {
-        self.call_empty(Method::PUT, &format!("/channels/{channel}/pins/{message}"), Body::None).await
+        self.call_empty(
+            Method::PUT,
+            &format!("/channels/{channel}/pins/{message}"),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn unpin_message(&self, channel: ChannelId, message: MessageId) -> Result<()> {
-        self.call_empty(Method::DELETE, &format!("/channels/{channel}/pins/{message}"), Body::None).await
+        self.call_empty(
+            Method::DELETE,
+            &format!("/channels/{channel}/pins/{message}"),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn trigger_typing(&self, channel: ChannelId) -> Result<()> {
-        self.call_empty(Method::POST, &format!("/channels/{channel}/typing"), Body::None).await
+        self.call_empty(
+            Method::POST,
+            &format!("/channels/{channel}/typing"),
+            Body::None,
+        )
+        .await
     }
 
     fn reaction_path(channel: ChannelId, message: MessageId, emoji: &ReactionEmoji) -> String {
-        format!("/channels/{channel}/messages/{message}/reactions/{}", emoji_segment(emoji))
+        format!(
+            "/channels/{channel}/messages/{message}/reactions/{}",
+            emoji_segment(emoji)
+        )
     }
 
-    pub async fn add_reaction(&self, channel: ChannelId, message: MessageId, emoji: &ReactionEmoji) -> Result<()> {
-        self.call_empty(Method::PUT, &add_reaction_path(channel, message, emoji), Body::None).await
+    pub async fn add_reaction(
+        &self,
+        channel: ChannelId,
+        message: MessageId,
+        emoji: &ReactionEmoji,
+    ) -> Result<()> {
+        self.call_empty(
+            Method::PUT,
+            &add_reaction_path(channel, message, emoji),
+            Body::None,
+        )
+        .await
     }
 
-    pub async fn remove_own_reaction(&self, channel: ChannelId, message: MessageId, emoji: &ReactionEmoji) -> Result<()> {
-        self.call_empty(Method::DELETE, &remove_reaction_path(channel, message, emoji, "@me"), Body::None).await
+    pub async fn remove_own_reaction(
+        &self,
+        channel: ChannelId,
+        message: MessageId,
+        emoji: &ReactionEmoji,
+    ) -> Result<()> {
+        self.call_empty(
+            Method::DELETE,
+            &remove_reaction_path(channel, message, emoji, "@me"),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn remove_user_reaction(
@@ -985,7 +1357,12 @@ impl RestClient {
         emoji: &ReactionEmoji,
         user: UserId,
     ) -> Result<()> {
-        self.call_empty(Method::DELETE, &remove_reaction_path(channel, message, emoji, &user.to_string()), Body::None).await
+        self.call_empty(
+            Method::DELETE,
+            &remove_reaction_path(channel, message, emoji, &user.to_string()),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn get_reactions(
@@ -996,7 +1373,12 @@ impl RestClient {
         limit: u8,
         burst: bool,
     ) -> Result<Vec<User>> {
-        let p = format!("{}?limit={}&type={}", Self::reaction_path(channel, message, emoji), limit.clamp(1, 100), u8::from(burst));
+        let p = format!(
+            "{}?limit={}&type={}",
+            Self::reaction_path(channel, message, emoji),
+            limit.clamp(1, 100),
+            u8::from(burst)
+        );
         self.call(Method::GET, &p, Body::None).await
     }
 
@@ -1013,11 +1395,22 @@ impl RestClient {
         self.login_with(login, password, None).await
     }
 
-    pub async fn login_with(&self, login: &str, password: &str, captcha: Option<&CaptchaSolution>) -> Result<LoginResponse> {
+    pub async fn login_with(
+        &self,
+        login: &str,
+        password: &str,
+        captcha: Option<&CaptchaSolution>,
+    ) -> Result<LoginResponse> {
         self.login_undelete(login, password, false, captcha).await
     }
 
-    pub async fn login_undelete(&self, login: &str, password: &str, undelete: bool, captcha: Option<&CaptchaSolution>) -> Result<LoginResponse> {
+    pub async fn login_undelete(
+        &self,
+        login: &str,
+        password: &str,
+        undelete: bool,
+        captcha: Option<&CaptchaSolution>,
+    ) -> Result<LoginResponse> {
         let body = Body::Json(json!({
             "login": login,
             "password": password,
@@ -1026,7 +1419,9 @@ impl RestClient {
             "gift_code_sku_id": null,
         }));
         let headers = captcha.map(CaptchaSolution::headers).unwrap_or_default();
-        let (_, bytes) = self.raw_with(Method::POST, "/auth/login", body, 0, &headers).await?;
+        let (_, bytes) = self
+            .raw_with(Method::POST, "/auth/login", body, 0, &headers)
+            .await?;
         parse_login(serde_json::from_slice(&bytes)?)
     }
 
@@ -1058,7 +1453,10 @@ impl RestClient {
 
 fn parse_login(raw: RawLogin) -> Result<LoginResponse> {
     if let Some(token) = raw.token {
-        return Ok(LoginResponse::Token { user_id: raw.user_id, token });
+        return Ok(LoginResponse::Token {
+            user_id: raw.user_id,
+            token,
+        });
     }
     if raw.mfa
         && let Some(ticket) = raw.ticket
@@ -1073,7 +1471,9 @@ fn parse_login(raw: RawLogin) -> Result<LoginResponse> {
             login_instance_id: raw.login_instance_id,
         });
     }
-    Err(Error::Protocol("login response had neither token nor MFA ticket".into()))
+    Err(Error::Protocol(
+        "login response had neither token nor MFA ticket".into(),
+    ))
 }
 
 fn fill_nonce(msg: &mut CreateMessage) {
@@ -1094,8 +1494,14 @@ mod tests {
         };
         let now = 1_795_600_800_000;
         assert_eq!(last_viewed_days(now), 4347);
-        assert_eq!(raw(ack_body_at(None, now)), r#"{"token":null,"last_viewed":4347}"#);
-        assert_eq!(raw(ack_body_at(Some("abc"), now)), r#"{"token":"abc","last_viewed":4347}"#);
+        assert_eq!(
+            raw(ack_body_at(None, now)),
+            r#"{"token":null,"last_viewed":4347}"#
+        );
+        assert_eq!(
+            raw(ack_body_at(Some("abc"), now)),
+            r#"{"token":"abc","last_viewed":4347}"#
+        );
         assert_eq!(ack_token(br#"{"token":"next"}"#).as_deref(), Some("next"));
         assert_eq!(ack_token(br#"{"token":null}"#), None);
         assert_eq!(ack_token(b""), None);
@@ -1104,19 +1510,30 @@ mod tests {
     #[test]
     fn message_query() {
         assert_eq!(MessageQuery::latest(50).to_query(), "limit=50");
-        assert_eq!(MessageQuery::before(Snowflake(5), 200).to_query(), "limit=100&before=5");
+        assert_eq!(
+            MessageQuery::before(Snowflake(5), 200).to_query(),
+            "limit=100&before=5"
+        );
     }
 
     #[test]
     fn login_shapes() {
-        let t: RawLogin = serde_json::from_str(r#"{"user_id":"1","token":"abc","user_settings":{}}"#).unwrap();
-        assert!(matches!(parse_login(t).unwrap(), LoginResponse::Token { token, .. } if token == "abc"));
+        let t: RawLogin =
+            serde_json::from_str(r#"{"user_id":"1","token":"abc","user_settings":{}}"#).unwrap();
+        assert!(
+            matches!(parse_login(t).unwrap(), LoginResponse::Token { token, .. } if token == "abc")
+        );
         let m: RawLogin = serde_json::from_str(
             r#"{"user_id":"1","mfa":true,"sms":false,"ticket":"tkt","backup":true,"totp":true,"webauthn":null}"#,
         )
         .unwrap();
         match parse_login(m).unwrap() {
-            LoginResponse::MfaRequired { ticket, totp, webauthn, .. } => {
+            LoginResponse::MfaRequired {
+                ticket,
+                totp,
+                webauthn,
+                ..
+            } => {
                 assert_eq!(ticket, "tkt");
                 assert!(totp);
                 assert!(!webauthn);
@@ -1143,7 +1560,10 @@ mod tests {
         let mut m = CreateMessage::text("hello there");
         m.nonce = Some("1445000000000000000".into());
         let raw = String::from_utf8(serde_json::to_vec(&m).unwrap()).unwrap();
-        assert_eq!(raw, r#"{"mobile_network_type":"unknown","content":"hello there","nonce":"1445000000000000000","tts":false,"flags":0}"#);
+        assert_eq!(
+            raw,
+            r#"{"mobile_network_type":"unknown","content":"hello there","nonce":"1445000000000000000","tts":false,"flags":0}"#
+        );
     }
 
     #[test]
@@ -1159,17 +1579,39 @@ mod tests {
 
     #[test]
     fn frequent_writes_match_the_client_routes() {
-        let uni = ReactionEmoji { id: None, name: Some("👍".into()), animated: false };
-        let custom = ReactionEmoji { id: Some(Snowflake(9)), name: Some("cat".into()), animated: false };
-        assert_eq!(add_reaction_path(Snowflake(1), Snowflake(2), &uni), "/channels/1/messages/2/reactions/%F0%9F%91%8D/@me?location=Message&type=0");
-        assert_eq!(add_reaction_path(Snowflake(1), Snowflake(2), &custom), "/channels/1/messages/2/reactions/cat:9/@me?location=Message&type=0");
-        assert_eq!(remove_reaction_path(Snowflake(1), Snowflake(2), &uni, "@me"), "/channels/1/messages/2/reactions/%F0%9F%91%8D/0/@me?location=Message&burst=false");
-        assert_eq!(remove_reaction_path(Snowflake(1), Snowflake(2), &custom, "3"), "/channels/1/messages/2/reactions/cat:9/0/3?location=Message&burst=false");
+        let uni = ReactionEmoji {
+            id: None,
+            name: Some("👍".into()),
+            animated: false,
+        };
+        let custom = ReactionEmoji {
+            id: Some(Snowflake(9)),
+            name: Some("cat".into()),
+            animated: false,
+        };
+        assert_eq!(
+            add_reaction_path(Snowflake(1), Snowflake(2), &uni),
+            "/channels/1/messages/2/reactions/%F0%9F%91%8D/@me?location=Message&type=0"
+        );
+        assert_eq!(
+            add_reaction_path(Snowflake(1), Snowflake(2), &custom),
+            "/channels/1/messages/2/reactions/cat:9/@me?location=Message&type=0"
+        );
+        assert_eq!(
+            remove_reaction_path(Snowflake(1), Snowflake(2), &uni, "@me"),
+            "/channels/1/messages/2/reactions/%F0%9F%91%8D/0/@me?location=Message&burst=false"
+        );
+        assert_eq!(
+            remove_reaction_path(Snowflake(1), Snowflake(2), &custom, "3"),
+            "/channels/1/messages/2/reactions/cat:9/0/3?location=Message&burst=false"
+        );
     }
 
     #[test]
     fn guild_reply_reference_matches_get_send_message_options_for_reply() {
-        let mut m = CreateMessage::text("ok").reply_to(Snowflake(1), Snowflake(2), true).in_guild(Some(Snowflake(9)));
+        let mut m = CreateMessage::text("ok")
+            .reply_to(Snowflake(1), Snowflake(2), true)
+            .in_guild(Some(Snowflake(9)));
         m.nonce = Some("3".into());
         let raw = String::from_utf8(serde_json::to_vec(&m).unwrap()).unwrap();
         assert_eq!(
@@ -1186,7 +1628,10 @@ mod tests {
         assert!(v.get("enforce_nonce").is_none());
         let n: u64 = v["nonce"].as_str().unwrap().parse().unwrap();
         let ms = (n >> 22) + 1_420_070_400_000;
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
         assert!(now.abs_diff(ms) < 5_000);
         assert!((n & ((1 << 22) - 1)) <= 4095);
     }
@@ -1194,12 +1639,30 @@ mod tests {
     #[test]
     fn message_context_follows_location_and_omits_it_from_body() {
         let m = CreateMessage::text("hi");
-        assert_eq!(message_context(&m), [("x-context-properties", "eyJsb2NhdGlvbiI6ImNoYXRfaW5wdXQifQ==".to_owned())]);
+        assert_eq!(
+            message_context(&m),
+            [(
+                "x-context-properties",
+                "eyJsb2NhdGlvbiI6ImNoYXRfaW5wdXQifQ==".to_owned()
+            )]
+        );
         let mut vm = CreateMessage::text("");
         vm.flags = Some(1 << 13);
-        assert_eq!(message_context(&vm), [("x-context-properties", "eyJsb2NhdGlvbiI6InZvaWNlX21lc3NhZ2UifQ==".to_owned())]);
+        assert_eq!(
+            message_context(&vm),
+            [(
+                "x-context-properties",
+                "eyJsb2NhdGlvbiI6InZvaWNlX21lc3NhZ2UifQ==".to_owned()
+            )]
+        );
         let fwd = CreateMessage::text("note").with_location("forwarding");
-        assert_eq!(message_context(&fwd), [("x-context-properties", "eyJsb2NhdGlvbiI6ImZvcndhcmRpbmcifQ==".to_owned())]);
+        assert_eq!(
+            message_context(&fwd),
+            [(
+                "x-context-properties",
+                "eyJsb2NhdGlvbiI6ImZvcndhcmRpbmcifQ==".to_owned()
+            )]
+        );
         let v = serde_json::to_value(&fwd).unwrap();
         assert!(v.get("location").is_none());
     }

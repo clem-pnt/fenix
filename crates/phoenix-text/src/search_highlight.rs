@@ -3,8 +3,9 @@ use std::{collections::HashSet, ops::Range};
 pub const HIGHLIGHT_RGBA: u32 = 0xfdb8334d;
 
 const STOP: [&str; 33] = [
-    "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", "into", "is", "it", "no", "not", "of", "on", "or", "such",
-    "that", "the", "their", "then", "there", "these", "they", "this", "to", "was", "will", "with",
+    "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", "into", "is", "it",
+    "no", "not", "of", "on", "or", "such", "that", "the", "their", "then", "there", "these",
+    "they", "this", "to", "was", "will", "with",
 ];
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -56,9 +57,15 @@ fn tokens(text: &str) -> Vec<Range<usize>> {
 
 impl Highlighter {
     pub fn new(query: &str, partial: bool) -> Self {
-        let words = query.split(|c: char| !is_word(c)).filter_map(normalize).collect();
+        let words = query
+            .split(|c: char| !is_word(c))
+            .filter_map(normalize)
+            .collect();
         let n = query.chars().count();
-        Self { words, partial: partial && (3..=12).contains(&n) }
+        Self {
+            words,
+            partial: partial && (3..=12).contains(&n),
+        }
     }
 
     pub fn is_empty(&self) -> bool {
@@ -71,8 +78,14 @@ impl Highlighter {
         }
         let mut out: Vec<Range<usize>> = Vec::new();
         for r in tokens(text) {
-            let Some(stemmed) = normalize(&text[r.clone()]) else { continue };
-            let hit = if self.partial { self.words.iter().any(|w| stemmed.contains(w.as_str())) } else { self.words.contains(&stemmed) };
+            let Some(stemmed) = normalize(&text[r.clone()]) else {
+                continue;
+            };
+            let hit = if self.partial {
+                self.words.iter().any(|w| stemmed.contains(w.as_str()))
+            } else {
+                self.words.contains(&stemmed)
+            };
             if hit {
                 out.push(r);
             }
@@ -100,7 +113,11 @@ fn short_syllable_at(w: &[u8], end: usize) -> bool {
     if end == 2 {
         return vowel(w[0]) && !vowel(w[1]);
     }
-    end >= 3 && !vowel(w[end - 3]) && vowel(w[end - 2]) && !vowel(w[end - 1]) && !matches!(w[end - 1], b'w' | b'x' | b'Y')
+    end >= 3
+        && !vowel(w[end - 3])
+        && vowel(w[end - 2])
+        && !vowel(w[end - 1])
+        && !matches!(w[end - 1], b'w' | b'x' | b'Y')
 }
 
 fn ends(w: &[u8], s: &str) -> bool {
@@ -165,14 +182,31 @@ pub fn stem(word: &str) -> String {
     } else if ends(&w, "ied") || ends(&w, "ies") {
         let with = if w.len() > 4 { "i" } else { "ie" };
         replace_end(&mut w, 3, with);
-    } else if !ends(&w, "us") && !ends(&w, "ss") && ends(&w, "s") && w.len() >= 2 && has_vowel(&w[..w.len() - 2]) {
+    } else if !ends(&w, "us")
+        && !ends(&w, "ss")
+        && ends(&w, "s")
+        && w.len() >= 2
+        && has_vowel(&w[..w.len() - 2])
+    {
         w.pop();
     }
-    if matches!(&w[..], b"inning" | b"outing" | b"canning" | b"herring" | b"earring" | b"proceed" | b"exceed" | b"succeed") {
+    if matches!(
+        &w[..],
+        b"inning"
+            | b"outing"
+            | b"canning"
+            | b"herring"
+            | b"earring"
+            | b"proceed"
+            | b"exceed"
+            | b"succeed"
+    ) {
         return String::from_utf8(w).unwrap_or_default();
     }
     let eed = ["eedly", "eed"].into_iter().find(|s| ends(&w, s));
-    let ed = ["ingly", "edly", "ing", "ed"].into_iter().find(|s| ends(&w, s));
+    let ed = ["ingly", "edly", "ing", "ed"]
+        .into_iter()
+        .find(|s| ends(&w, s));
     match (eed, ed) {
         (Some(s), _) => {
             if w.len() - s.len() >= r1 {
@@ -185,7 +219,10 @@ pub fn stem(word: &str) -> String {
                 w.push(b'e');
             } else if w.len() >= 2
                 && w[w.len() - 1] == w[w.len() - 2]
-                && matches!(w[w.len() - 1], b'b' | b'd' | b'f' | b'g' | b'm' | b'n' | b'p' | b'r' | b't')
+                && matches!(
+                    w[w.len() - 1],
+                    b'b' | b'd' | b'f' | b'g' | b'm' | b'n' | b'p' | b'r' | b't'
+                )
             {
                 w.pop();
             } else if r1 >= w.len() && short_syllable_at(&w, w.len()) {
@@ -224,12 +261,22 @@ pub fn stem(word: &str) -> String {
         ("ogi", "og"),
         ("li", ""),
     ];
-    if let Some(&(s, with)) = STEP2.iter().filter(|(s, _)| ends(&w, s)).max_by_key(|(s, _)| s.len()) {
+    if let Some(&(s, with)) = STEP2
+        .iter()
+        .filter(|(s, _)| ends(&w, s))
+        .max_by_key(|(s, _)| s.len())
+    {
         let at = w.len() - s.len();
         if at >= r1 {
             let ok = match s {
                 "ogi" => at >= 1 && w[at - 1] == b'l',
-                "li" => at >= 1 && matches!(w[at - 1], b'c' | b'd' | b'e' | b'g' | b'h' | b'k' | b'm' | b'n' | b'r' | b't'),
+                "li" => {
+                    at >= 1
+                        && matches!(
+                            w[at - 1],
+                            b'c' | b'd' | b'e' | b'g' | b'h' | b'k' | b'm' | b'n' | b'r' | b't'
+                        )
+                }
                 _ => true,
             };
             if ok {
@@ -248,14 +295,20 @@ pub fn stem(word: &str) -> String {
         ("ness", ""),
         ("ful", ""),
     ];
-    if let Some(&(s, with)) = STEP3.iter().filter(|(s, _)| ends(&w, s)).max_by_key(|(s, _)| s.len()) {
+    if let Some(&(s, with)) = STEP3
+        .iter()
+        .filter(|(s, _)| ends(&w, s))
+        .max_by_key(|(s, _)| s.len())
+    {
         let at = w.len() - s.len();
         if at >= r1 && (s != "ative" || at >= r2) {
             replace_end(&mut w, s.len(), with);
         }
     }
-    const STEP4: [&str; 18] =
-        ["ement", "ance", "ence", "able", "ible", "ment", "ant", "ent", "ism", "ate", "iti", "ous", "ive", "ize", "ion", "al", "er", "ic"];
+    const STEP4: [&str; 18] = [
+        "ement", "ance", "ence", "able", "ible", "ment", "ant", "ent", "ism", "ate", "iti", "ous",
+        "ive", "ize", "ion", "al", "er", "ic",
+    ];
     if let Some(&s) = STEP4.iter().filter(|s| ends(&w, s)).max_by_key(|s| s.len()) {
         let at = w.len() - s.len();
         if at >= r2 && (s != "ion" || (at >= 1 && matches!(w[at - 1], b's' | b't'))) {
@@ -366,7 +419,17 @@ mod tests {
     fn partial_only_for_short_queries() {
         assert_eq!(Highlighter::new("pho", true).ranges("phoenix").len(), 1);
         assert_eq!(Highlighter::new("pho", false).ranges("phoenix").len(), 0);
-        assert_eq!(Highlighter::new("phoenixes rock", true).ranges("phoenix").len(), 1);
-        assert_eq!(Highlighter::new("phoenixes rock", true).ranges("phoenixlike").len(), 0);
+        assert_eq!(
+            Highlighter::new("phoenixes rock", true)
+                .ranges("phoenix")
+                .len(),
+            1
+        );
+        assert_eq!(
+            Highlighter::new("phoenixes rock", true)
+                .ranges("phoenixlike")
+                .len(),
+            0
+        );
     }
 }

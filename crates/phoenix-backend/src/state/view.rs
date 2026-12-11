@@ -10,6 +10,10 @@ pub struct ViewSlice {
 
 impl ViewSlice {
     pub fn new(utc_offset: i64) -> Self {
-        Self { show_members: true, revealed: HashSet::new(), utc_offset }
+        Self {
+            show_members: true,
+            revealed: HashSet::new(),
+            utc_offset,
+        }
     }
 }

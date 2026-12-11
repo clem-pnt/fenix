@@ -26,12 +26,19 @@ pub fn local_rows(roles: &[Role], members: &[Member], users: &HashMap<Id, User>)
         if b.is_empty() {
             continue;
         }
-        b.sort_by_cached_key(|x| users.get(&members[*x].user).map(|u| u.display_name.to_lowercase()));
+        b.sort_by_cached_key(|x| {
+            users
+                .get(&members[*x].user)
+                .map(|u| u.display_name.to_lowercase())
+        });
         let role = hoisted.get(bi).copied();
         let count = b.len();
         rows.push(match role {
             Some(role) => MemberRow::Header(local_member_header(Some(role), false, count).into()),
-            None => MemberRow::Presence { offline: bi > hoisted.len(), count },
+            None => MemberRow::Presence {
+                offline: bi > hoisted.len(),
+                count,
+            },
         });
         rows.extend(b.into_iter().map(MemberRow::Member));
     }
@@ -49,7 +56,12 @@ pub fn local_member_header(role: Option<&Role>, offline: bool, count: usize) -> 
 
 pub fn is_new_member(guild: Id, member: &Member, bot: bool, now_ms: i64) -> bool {
     let guild_ms = (guild.0 >> 22) as i64 + 1_420_070_400_000;
-    !member.rejoined && !bot && now_ms - guild_ms >= WEEK_MS && member.joined_at.is_some_and(|j| (0..=WEEK_MS).contains(&(now_ms - j * 1000)))
+    !member.rejoined
+        && !bot
+        && now_ms - guild_ms >= WEEK_MS
+        && member
+            .joined_at
+            .is_some_and(|j| (0..=WEEK_MS).contains(&(now_ms - j * 1000)))
 }
 
 #[cfg(test)]
@@ -76,12 +88,21 @@ mod tests {
             managed: false,
             connection: false,
         };
-        assert_eq!(local_member_header(Some(&role), false, 2), "Demo Moderators — 2");
+        assert_eq!(
+            local_member_header(Some(&role), false, 2),
+            "Demo Moderators — 2"
+        );
     }
 
     #[test]
     fn presence_header_is_translated_when_rendered() {
-        let row = MemberRow::Presence { offline: false, count: 8 };
-        assert_eq!(row.header_text().as_deref(), Some(format!("{} — 8", t!("status.online")).as_str()));
+        let row = MemberRow::Presence {
+            offline: false,
+            count: 8,
+        };
+        assert_eq!(
+            row.header_text().as_deref(),
+            Some(format!("{} — 8", t!("status.online")).as_str())
+        );
     }
 }

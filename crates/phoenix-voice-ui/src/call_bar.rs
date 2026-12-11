@@ -9,12 +9,22 @@ use phoenix_ui_kit::tooltip::Tipped as _;
 use crate::call::Collapse;
 use crate::call_controls::*;
 
-pub fn bottom_controls<H: AppHost>(app: &H, level: Collapse, fullscreen: bool, selected: Option<(Id, bool)>, cx: &mut Context<H>) -> impl IntoElement + use<H> {
+pub fn bottom_controls<H: AppHost>(
+    app: &H,
+    level: Collapse,
+    fullscreen: bool,
+    selected: Option<(Id, bool)>,
+    cx: &mut Context<H>,
+) -> impl IntoElement + use<H> {
     let white = t(idx::WHITE);
     let tray = t(idx::WHITE);
     let muted = app.call_mic_muted();
     let video = app.call_self_video();
-    let (mic_i, mic_look) = if muted { (Icon::MicOff, Look::Red) } else { (Icon::Mic, Look::Dark) };
+    let (mic_i, mic_look) = if muted {
+        (Icon::MicOff, Look::Red)
+    } else {
+        (Icon::Mic, Look::Dark)
+    };
     let icon_color = |l: Look| match l {
         Look::Red => t(idx::RED_400),
         Look::Green => t(idx::GREEN_300),
@@ -23,7 +33,11 @@ pub fn bottom_controls<H: AppHost>(app: &H, level: Collapse, fullscreen: bool, s
     let live = app.call_stream_live();
     let streams_open = app.call_tray_open(false);
     let more_open = app.call_tray_open(true);
-    let (hangup_disconnects, hangup_icon, hangup_label) = (app.call_hangup_disconnects(), app.call_hangup_icon(), app.call_hangup_label());
+    let (hangup_disconnects, hangup_icon, hangup_label) = (
+        app.call_hangup_disconnects(),
+        app.call_hangup_icon(),
+        app.call_hangup_label(),
+    );
     let hangup_fg = t(idx::CONTROL_CRITICAL_PRIMARY_TEXT_DEFAULT);
     let screen_look = if live { Look::Green } else { Look::Dark };
     let cam_look = if video { Look::Green } else { Look::Dark };

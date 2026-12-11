@@ -32,7 +32,11 @@ impl SilenceWatch {
         }
         let since = self.since?;
         let detected = !silent;
-        let delay = if detected { DETECTED_DELAY } else { SILENT_DELAY };
+        let delay = if detected {
+            DETECTED_DELAY
+        } else {
+            SILENT_DELAY
+        };
         if self.committed != Some(detected) && now.duration_since(since) >= delay {
             self.committed = Some(detected);
             return Some(detected);
@@ -69,7 +73,10 @@ mod tests {
         w.push(-40.0, t0 + Duration::from_secs(3));
         w.push(-100.0, t0 + Duration::from_millis(3500));
         assert_eq!(w.push(-100.0, t0 + Duration::from_secs(6)), None);
-        assert_eq!(w.push(-100.0, t0 + Duration::from_millis(8500)), Some(false));
+        assert_eq!(
+            w.push(-100.0, t0 + Duration::from_millis(8500)),
+            Some(false)
+        );
         w.reset();
         assert_eq!(w.input_detected(), None);
     }

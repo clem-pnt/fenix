@@ -1,4 +1,7 @@
-use gpui::{AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Window,
+    div, prelude::*, px,
+};
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
 use phoenix_backend::types::commands_state::ModalSpec;
 use phoenix_theme::{Palette, c};
@@ -27,7 +30,11 @@ pub struct ModalView {
     pub error: Option<SharedString>,
 }
 
-pub fn build_modal<H: 'static>(spec: ModalSpec, window: &mut Window, cx: &mut Context<H>) -> ModalView {
+pub fn build_modal<H: 'static>(
+    spec: ModalSpec,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> ModalView {
     let inputs = spec
         .inputs
         .iter()
@@ -35,16 +42,30 @@ pub fn build_modal<H: 'static>(spec: ModalSpec, window: &mut Window, cx: &mut Co
             let ph = f.placeholder.clone().unwrap_or_default();
             let val = f.value.clone().unwrap_or_default();
             if f.style == 2 {
-                Field::Area(cx.new(|cx| TextareaState::new(window, cx).auto_grow(3, 8).placeholder(ph).default_value(val)))
+                Field::Area(cx.new(|cx| {
+                    TextareaState::new(window, cx)
+                        .auto_grow(3, 8)
+                        .placeholder(ph)
+                        .default_value(val)
+                }))
             } else {
-                Field::Line(cx.new(|cx| InputState::new(window, cx).placeholder(ph).default_value(val)))
+                Field::Line(cx.new(|cx| {
+                    InputState::new(window, cx)
+                        .placeholder(ph)
+                        .default_value(val)
+                }))
             }
         })
         .collect::<Vec<_>>();
     if let Some(Field::Line(i)) = inputs.first() {
         i.update(cx, |s, cx| s.focus(window, cx));
     }
-    ModalView { spec, inputs, sending: false, error: None }
+    ModalView {
+        spec,
+        inputs,
+        sending: false,
+        error: None,
+    }
 }
 
 pub fn collect_fields(m: &mut ModalView, cx: &App) -> Option<Vec<(String, String)>> {
@@ -59,7 +80,11 @@ pub fn collect_fields(m: &mut ModalView, cx: &App) -> Option<Vec<(String, String
             && !v.is_empty()
             && (v.chars().count() as u32) < min
         {
-            m.error = Some(phoenix_i18n::t!("form.min_chars", label = spec.label, min = min));
+            m.error = Some(phoenix_i18n::t!(
+                "form.min_chars",
+                label = spec.label,
+                min = min
+            ));
             return None;
         }
         fields.push((spec.custom_id.clone(), v));
@@ -81,8 +106,14 @@ pub fn modal_el<H: ComponentsHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEl
     let mut body = div().px(px(16.)).pb(px(16.)).flex().flex_col().gap(px(16.));
     for (spec, f) in m.spec.inputs.iter().zip(&m.inputs) {
         let field = match f {
-            Field::Line(i) => Input::new(i).appearance(false).bordered(false).into_any_element(),
-            Field::Area(i) => Textarea::new(i).appearance(false).bordered(false).into_any_element(),
+            Field::Line(i) => Input::new(i)
+                .appearance(false)
+                .bordered(false)
+                .into_any_element(),
+            Field::Area(i) => Textarea::new(i)
+                .appearance(false)
+                .bordered(false)
+                .into_any_element(),
         };
         body = body.child(
             div()
@@ -97,10 +128,17 @@ pub fn modal_el<H: ComponentsHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEl
                         .font_weight(FontWeight::BOLD)
                         .text_color(c(Palette::TEXT_MUTED))
                         .child(SharedString::from(spec.label.to_uppercase()))
-                        .when(spec.required, |d| d.child(div().text_color(c(Palette::RED)).child("*"))),
+                        .when(spec.required, |d| {
+                            d.child(div().text_color(c(Palette::RED)).child("*"))
+                        }),
                 )
                 .when_some(spec.description.clone(), |d, ds| {
-                    d.child(div().text_size(px(14.)).text_color(c(Palette::TEXT_MUTED)).child(ds))
+                    d.child(
+                        div()
+                            .text_size(px(14.))
+                            .text_color(c(Palette::TEXT_MUTED))
+                            .child(ds),
+                    )
                 })
                 .child(
                     div()
@@ -117,7 +155,12 @@ pub fn modal_el<H: ComponentsHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEl
         );
     }
     if let Some(err) = &m.error {
-        body = body.child(div().text_size(px(14.)).text_color(c(Palette::TEXT_CRITICAL)).child(err.clone()));
+        body = body.child(
+            div()
+                .text_size(px(14.))
+                .text_color(c(Palette::TEXT_CRITICAL))
+                .child(err.clone()),
+        );
     }
     let e = cx.entity();
     let close2 = close.clone();
@@ -137,7 +180,12 @@ pub fn modal_el<H: ComponentsHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEl
                 .flex_col()
                 .gap(px(4.))
                 .when_some(m.spec.app_name.clone(), |d, n| {
-                    d.child(div().text_size(px(12.)).text_color(c(Palette::TEXT_MUTED)).child(n))
+                    d.child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(c(Palette::TEXT_MUTED))
+                            .child(n),
+                    )
                 })
                 .child(
                     div()
@@ -147,7 +195,14 @@ pub fn modal_el<H: ComponentsHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEl
                         .child(SharedString::from(m.spec.title.clone())),
                 ),
         )
-        .child(div().id("modal-body").flex_1().min_h_0().overflow_y_scroll().child(body))
+        .child(
+            div()
+                .id("modal-body")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .child(body),
+        )
         .child(
             div()
                 .p(px(16.))
@@ -170,12 +225,22 @@ pub fn modal_el<H: ComponentsHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEl
                 .child(
                     pill_button(
                         "modal-submit",
-                        if m.sending { phoenix_i18n::t!("form.submitting") } else { phoenix_i18n::t!("form.submit") },
+                        if m.sending {
+                            phoenix_i18n::t!("form.submitting")
+                        } else {
+                            phoenix_i18n::t!("form.submit")
+                        },
                         true,
                         !m.sending,
                     )
-                    .on_click(move |_, _, cx: &mut App| e.update(cx, |a, cx| a.submit_interaction_modal(cx))),
+                    .on_click(move |_, _, cx: &mut App| {
+                        e.update(cx, |a, cx| a.submit_interaction_modal(cx))
+                    }),
                 ),
         );
-    Some(phoenix_ui_kit::modal::frame("interaction-modal", close, card))
+    Some(phoenix_ui_kit::modal::frame(
+        "interaction-modal",
+        close,
+        card,
+    ))
 }

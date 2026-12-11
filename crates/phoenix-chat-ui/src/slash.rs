@@ -11,7 +11,10 @@ use phoenix_ui_kit::tag::Tag as _;
 static NONCE_SEQ: AtomicU64 = AtomicU64::new(1);
 
 pub fn next_nonce() -> u64 {
-    let ms = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    let ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
     let seq = NONCE_SEQ.fetch_add(1, Ordering::Relaxed) & 0xfff;
     phoenix_api::models::Snowflake::from_timestamp_ms(ms).0 | seq
 }
@@ -35,15 +38,29 @@ pub fn name_query(t: &str) -> Option<&str> {
     (!q.contains(char::is_whitespace)).then_some(q)
 }
 
-pub fn nsfw_commands_allowed(adult: Option<bool>, guild_channel_nsfw: Option<bool>, dm_setting: bool) -> bool {
+pub fn nsfw_commands_allowed(
+    adult: Option<bool>,
+    guild_channel_nsfw: Option<bool>,
+    dm_setting: bool,
+) -> bool {
     adult == Some(true) && guild_channel_nsfw.unwrap_or(dm_setting)
 }
 
 pub fn app_icon(cmd: &SlashCommand, size: f32) -> AnyElement {
     if let Some(url) = &cmd.app_icon {
-        return gpui::img(SharedString::from(url.clone())).size(z(size)).flex_none().rounded_full().into_any_element();
+        return gpui::img(SharedString::from(url.clone()))
+            .size(z(size))
+            .flex_none()
+            .rounded_full()
+            .into_any_element();
     }
-    let initial: SharedString = cmd.app_name.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default().into();
+    let initial: SharedString = cmd
+        .app_name
+        .chars()
+        .next()
+        .map(|c| c.to_uppercase().to_string())
+        .unwrap_or_default()
+        .into();
     div()
         .size(z(size))
         .flex_none()
@@ -75,7 +92,12 @@ pub fn popup() -> gpui::Div {
 }
 
 pub fn command_row(i: usize, sel: usize, cmd: &SlashCommand) -> gpui::Stateful<gpui::Div> {
-    let usage: String = cmd.options().iter().filter(|o| slash::required(o)).map(|o| format!(" {}", slash::name(o))).collect();
+    let usage: String = cmd
+        .options()
+        .iter()
+        .filter(|o| slash::required(o))
+        .map(|o| format!(" {}", slash::name(o)))
+        .collect();
     div()
         .id(("slash-cmd", i))
         .h(z(56.))
@@ -84,7 +106,9 @@ pub fn command_row(i: usize, sel: usize, cmd: &SlashCommand) -> gpui::Stateful<g
         .py(z(8.))
         .rounded(z(3.))
         .cursor_pointer()
-        .when(i == sel, |d| d.bg(crate::tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
+        .when(i == sel, |d| {
+            d.bg(crate::tk(idx::INTERACTIVE_BACKGROUND_HOVER))
+        })
         .hover(|s| s.bg(crate::tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
         .flex()
         .items_center()
@@ -106,7 +130,14 @@ pub fn command_row(i: usize, sel: usize, cmd: &SlashCommand) -> gpui::Stateful<g
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(c(tok(idx::TEXT_STRONG)))
                         .child(SharedString::from(format!("/{}", cmd.name)))
-                        .when(!usage.is_empty(), |d| d.child(div().text_size(fz(14.)).text_color(c(tok(idx::TEXT_MUTED))).child(SharedString::from(usage)))),
+                        .when(!usage.is_empty(), |d| {
+                            d.child(
+                                div()
+                                    .text_size(fz(14.))
+                                    .text_color(c(tok(idx::TEXT_MUTED)))
+                                    .child(SharedString::from(usage)),
+                            )
+                        }),
                 )
                 .child(
                     div()

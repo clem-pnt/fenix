@@ -121,7 +121,10 @@ pub fn guild_description(
             Some(phoenix_i18n::t!("sticker.popout.desc_joined_premium")),
             Cta::Unavailable,
         ),
-        (true, false) if found => (Some(phoenix_i18n::t!("sticker.popout.desc_join")), Cta::JoinGuild),
+        (true, false) if found => (
+            Some(phoenix_i18n::t!("sticker.popout.desc_join")),
+            Cta::JoinGuild,
+        ),
         (true, false) => (
             Some(phoenix_i18n::t!("sticker.popout.desc_private")),
             Cta::Unavailable,

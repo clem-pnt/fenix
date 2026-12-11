@@ -22,7 +22,9 @@ pub fn speak(text: &str) -> bool {
     if phoenix_base::paths::is_sandboxed() {
         return false;
     }
-    let Some(bin) = tts_binary() else { return false };
+    let Some(bin) = tts_binary() else {
+        return false;
+    };
     std::process::Command::new(bin)
         .arg("--")
         .arg(text)
@@ -35,9 +37,11 @@ pub fn speak(text: &str) -> bool {
 
 fn tts_binary() -> Option<std::path::PathBuf> {
     let path = std::env::var_os("PATH")?;
-    ["spd-say", "espeak-ng"]
-        .iter()
-        .find_map(|b| std::env::split_paths(&path).map(|d| d.join(b)).find(|p| p.is_file()))
+    ["spd-say", "espeak-ng"].iter().find_map(|b| {
+        std::env::split_paths(&path)
+            .map(|d| d.join(b))
+            .find(|p| p.is_file())
+    })
 }
 
 pub fn step_in(ids: &[Id], cur: Option<Id>, step: i32) -> Option<Id> {
@@ -63,9 +67,16 @@ pub fn passes_through_composer(ks: &Keystroke) -> bool {
         return true;
     }
     if m.control && m.shift {
-        return !matches!(k, "z" | "left" | "right" | "home" | "end" | "up" | "down" | "v");
+        return !matches!(
+            k,
+            "z" | "left" | "right" | "home" | "end" | "up" | "down" | "v"
+        );
     }
-    m.control && matches!(k, "i" | "p" | "u" | "k" | "t" | "s" | "e" | "g" | "/" | "," | "tab")
+    m.control
+        && matches!(
+            k,
+            "i" | "p" | "u" | "k" | "t" | "s" | "e" | "g" | "/" | "," | "tab"
+        )
 }
 
 pub fn digit_target(rail: &[Option<Id>], key: &str) -> Option<Option<Id>> {

@@ -100,18 +100,25 @@ pub(super) fn init(dir: &Path) {
 
 fn load(out: &Path) -> Option<HashMap<u32, Badge>> {
     let src = out.join("badges.js");
-    if let Some(m) = std::fs::read_to_string(&src).ok().map(|js| parse(&js)).filter(|m| m.len() == KINDS.len()) {
+    if let Some(m) = std::fs::read_to_string(&src)
+        .ok()
+        .map(|js| parse(&js))
+        .filter(|m| m.len() == KINDS.len())
+    {
         return Some(m);
     }
     let caches = super::discord_caches();
-    let (js, found) = caches.iter().flat_map(|c| cache::asset_entries(c, ".js")).find_map(|(_, p)| {
-        let body = cache::read_body(&p)?;
-        if !body.contains(MARK) || !body.contains(".bl.SWORD:return") {
-            return None;
-        }
-        let m = parse(&body);
-        (m.len() == KINDS.len()).then_some((body, m))
-    })?;
+    let (js, found) = caches
+        .iter()
+        .flat_map(|c| cache::asset_entries(c, ".js"))
+        .find_map(|(_, p)| {
+            let body = cache::read_body(&p)?;
+            if !body.contains(MARK) || !body.contains(".bl.SWORD:return") {
+                return None;
+            }
+            let m = parse(&body);
+            (m.len() == KINDS.len()).then_some((body, m))
+        })?;
     std::fs::create_dir_all(out).ok()?;
     std::fs::write(&src, js).ok()?;
     Some(found)
@@ -123,10 +130,15 @@ fn re(cell: &'static OnceLock<Regex>, src: &str) -> &'static Regex {
 
 pub fn parse(js: &str) -> HashMap<u32, Badge> {
     static SWITCH: OnceLock<Regex> = OnceLock::new();
-    let switch = re(&SWITCH, r"case [\w$]+\.bl\.([A-Z_]+):return\(0,[\w$]+\.jsx\)\(([\w$]+),\{primaryTintColor");
+    let switch = re(
+        &SWITCH,
+        r"case [\w$]+\.bl\.([A-Z_]+):return\(0,[\w$]+\.jsx\)\(([\w$]+),\{primaryTintColor",
+    );
     let mut out = HashMap::new();
     for cap in switch.captures_iter(js) {
-        let Some(kind) = KINDS.iter().find(|(n, _)| *n == &cap[1]).map(|(_, k)| *k) else { continue };
+        let Some(kind) = KINDS.iter().find(|(n, _)| *n == &cap[1]).map(|(_, k)| *k) else {
+            continue;
+        };
         if out.contains_key(&kind) {
             continue;
         }
@@ -149,21 +161,39 @@ fn badge(js: &str, func: &str) -> Option<Badge> {
     let call = re(&CALL, r"\{primaryColorsTransformed:([\w$]+)(?:,secondaryColorsTransformed:([\w$]+))?\}=[\w$]+\(\{([^}]*)\}\)").captures(body)?;
     let pvar = call.get(1)?.as_str();
     let svar = call.get(2).map(|x| x.as_str());
-    let args: HashMap<&str, &str> = call.get(3)?.as_str().split(',').filter_map(|kv| kv.split_once(':')).collect();
+    let args: HashMap<&str, &str> = call
+        .get(3)?
+        .as_str()
+        .split(',')
+        .filter_map(|kv| kv.split_once(':'))
+        .collect();
     let before = &js[m.start().saturating_sub(6000)..m.start()];
     let ramp = |p: &str| -> Option<Ramp> {
         Some(Ramp {
             base: strings(array(before, args.get(format!("{p}BaseColors").as_str())?)?),
-            lums: numbers(array(before, args.get(format!("{p}TintLuminances").as_str())?)?),
-            weights: weights(array(before, args.get(format!("{p}LuminanceWeights").as_str())?)?),
+            lums: numbers(array(
+                before,
+                args.get(format!("{p}TintLuminances").as_str())?,
+            )?),
+            weights: weights(array(
+                before,
+                args.get(format!("{p}LuminanceWeights").as_str())?,
+            )?),
         })
     };
     let primary = ramp("primary")?;
-    let secondary = if svar.is_some() { Some(ramp("secondary")?) } else { None };
+    let secondary = if svar.is_some() {
+        Some(ramp("secondary")?)
+    } else {
+        None
+    };
     let attr = re(&ATTR, r#"(\w+):("[^"]*"|[\w$]+\[\d+\])"#);
     let mut shapes = Vec::new();
     for p in re(&PATH, r#"\(0,[\w$]+\.jsx\)\("path",\{(.*?)\}\)"#).captures_iter(body) {
-        let mut s = Shape { attrs: Vec::new(), fill: None };
+        let mut s = Shape {
+            attrs: Vec::new(),
+            fill: None,
+        };
         for a in attr.captures_iter(&p[1]) {
             let (k, v) = (&a[1], &a[2]);
             let value = if let Some(lit) = v.strip_prefix('"') {
@@ -187,7 +217,11 @@ fn badge(js: &str, func: &str) -> Option<Badge> {
         }
         shapes.push(s);
     }
-    (!shapes.is_empty()).then_some(Badge { shapes, primary, secondary })
+    (!shapes.is_empty()).then_some(Badge {
+        shapes,
+        primary,
+        secondary,
+    })
 }
 
 fn svg_attr(k: &str) -> String {
@@ -204,7 +238,8 @@ fn array<'a>(src: &'a str, name: &str) -> Option<&'a str> {
     let mut from = 0;
     while let Some(i) = src[from..].find(&needle) {
         let at = from + i;
-        let ok = at == 0 || src[..at].ends_with(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'));
+        let ok = at == 0
+            || src[..at].ends_with(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'));
         if ok {
             let start = at + needle.len() - 1;
             let end = src[start..].find(']').map(|e| start + e + 1)?;
@@ -220,12 +255,18 @@ fn strings(a: &str) -> Vec<String> {
 }
 
 fn numbers(a: &str) -> Vec<f64> {
-    a.trim_matches(['[', ']']).split(',').filter_map(|x| x.trim().parse().ok()).collect()
+    a.trim_matches(['[', ']'])
+        .split(',')
+        .filter_map(|x| x.trim().parse().ok())
+        .collect()
 }
 
 fn weights(a: &str) -> Vec<(f64, f64)> {
     static W: OnceLock<Regex> = OnceLock::new();
-    re(&W, r"\{base:([\d.]+),tint:([\d.]+)\}").captures_iter(a).filter_map(|c| Some((c[1].parse().ok()?, c[2].parse().ok()?))).collect()
+    re(&W, r"\{base:([\d.]+),tint:([\d.]+)\}")
+        .captures_iter(a)
+        .filter_map(|c| Some((c[1].parse().ok()?, c[2].parse().ok()?)))
+        .collect()
 }
 
 fn parse_hex(s: &str) -> Option<[f64; 3]> {
@@ -236,12 +277,20 @@ fn parse_hex(s: &str) -> Option<[f64; 3]> {
         _ => return None,
     };
     let v = u32::from_str_radix(&h, 16).ok()?;
-    Some([(v >> 16 & 255) as f64, (v >> 8 & 255) as f64, (v & 255) as f64])
+    Some([
+        (v >> 16 & 255) as f64,
+        (v >> 8 & 255) as f64,
+        (v & 255) as f64,
+    ])
 }
 
 fn channel_lum(c: f64) -> f64 {
     let c = c / 255.;
-    if c <= 0.03928 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
+    if c <= 0.03928 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 pub fn luminance(rgb: [f64; 3]) -> f64 {
@@ -259,10 +308,18 @@ pub fn with_luminance(rgb: [f64; 3], target: f64) -> [f64; 3] {
     if target == 1. {
         return [255.; 3];
     }
-    let (mut lo, mut hi) = if luminance(rgb) > target { ([0.; 3], rgb) } else { (rgb, [255.; 3]) };
+    let (mut lo, mut hi) = if luminance(rgb) > target {
+        ([0.; 3], rgb)
+    } else {
+        (rgb, [255.; 3])
+    };
     let mut n = 20;
     loop {
-        let mid = [lo[0] + 0.5 * (hi[0] - lo[0]), lo[1] + 0.5 * (hi[1] - lo[1]), lo[2] + 0.5 * (hi[2] - lo[2])];
+        let mid = [
+            lo[0] + 0.5 * (hi[0] - lo[0]),
+            lo[1] + 0.5 * (hi[1] - lo[1]),
+            lo[2] + 0.5 * (hi[2] - lo[2]),
+        ];
         let l = luminance(mid);
         if (target - l).abs() < 1e-7 || n == 0 {
             return mid.map(js_round);
@@ -282,16 +339,30 @@ fn hex(rgb: [f64; 3]) -> String {
 }
 
 pub fn tint(ramp: &Ramp, color: Option<&str>) -> Vec<String> {
-    let Some(c) = color else { return ramp.base.clone() };
-    let Some(rgb) = parse_hex(c) else { return ramp.lums.iter().map(|_| "#000000".to_owned()).collect() };
+    let Some(c) = color else {
+        return ramp.base.clone();
+    };
+    let Some(rgb) = parse_hex(c) else {
+        return ramp.lums.iter().map(|_| "#000000".to_owned()).collect();
+    };
     let l = luminance(rgb);
-    ramp.lums.iter().zip(&ramp.weights).map(|(h, (base, w))| hex(with_luminance(rgb, (h * base + l * w) / (base + w)))).collect()
+    ramp.lums
+        .iter()
+        .zip(&ramp.weights)
+        .map(|(h, (base, w))| hex(with_luminance(rgb, (h * base + l * w) / (base + w))))
+        .collect()
 }
 
 pub fn svg(b: &Badge, primary: Option<&str>, secondary: Option<&str>) -> String {
     let p = tint(&b.primary, primary);
-    let s = b.secondary.as_ref().map(|r| tint(r, secondary)).unwrap_or_default();
-    let mut out = String::from(r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">"#);
+    let s = b
+        .secondary
+        .as_ref()
+        .map(|r| tint(r, secondary))
+        .unwrap_or_default();
+    let mut out = String::from(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">"#,
+    );
     for sh in &b.shapes {
         out.push_str("<path");
         for (k, v) in &sh.attrs {
@@ -320,7 +391,11 @@ pub fn colors(kind: u32) -> usize {
 }
 
 pub fn file(kind: u32, primary: Option<&str>, secondary: Option<&str>) -> Option<PathBuf> {
-    let key = format!("{kind}-{}-{}", primary.unwrap_or("base").trim_start_matches('#'), secondary.unwrap_or("base").trim_start_matches('#'));
+    let key = format!(
+        "{kind}-{}-{}",
+        primary.unwrap_or("base").trim_start_matches('#'),
+        secondary.unwrap_or("base").trim_start_matches('#')
+    );
     if let Some(p) = memo().lock().get(&key) {
         return Some(p.clone());
     }
@@ -349,15 +424,28 @@ mod tests {
         assert_eq!(b.primary.weights, vec![(5., 1.), (3., 1.)]);
         assert_eq!(b.shapes.len(), 3);
         assert_eq!(b.shapes[1].fill, Some(Fill::Primary(1)));
-        assert_eq!(b.shapes[2].attrs, vec![("d".to_owned(), "M12 5h1Z".to_owned()), ("fill-rule".to_owned(), "evenodd".to_owned())]);
+        assert_eq!(
+            b.shapes[2].attrs,
+            vec![
+                ("d".to_owned(), "M12 5h1Z".to_owned()),
+                ("fill-rule".to_owned(), "evenodd".to_owned())
+            ]
+        );
         let base = svg(b, None, None);
         assert!(base.contains(r##"d="M4 11h-1Z" fill="#FAE330""##));
     }
 
     #[test]
     fn tint_follows_chroma_luminance() {
-        let r = Ramp { base: vec![], lums: vec![0.1, 0.2, 0.6, 0.9], weights: vec![(4., 1.), (3., 1.), (3., 1.), (10., 1.)] };
-        assert_eq!(tint(&r, Some("#ff1c90")), vec!["#c0156c", "#f01a87", "#ffa0d1", "#ffe5f3"]);
+        let r = Ramp {
+            base: vec![],
+            lums: vec![0.1, 0.2, 0.6, 0.9],
+            weights: vec![(4., 1.), (3., 1.), (3., 1.), (10., 1.)],
+        };
+        assert_eq!(
+            tint(&r, Some("#ff1c90")),
+            vec!["#c0156c", "#f01a87", "#ffa0d1", "#ffe5f3"]
+        );
         assert_eq!(tint(&r, Some("nope")), vec!["#000000"; 4]);
         assert_eq!(with_luminance([10., 20., 30.], 0.), [0.; 3]);
     }

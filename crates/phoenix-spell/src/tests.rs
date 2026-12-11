@@ -14,7 +14,10 @@ fn texts(text: &str, ranges: &[Range<usize>]) -> Vec<String> {
 #[test]
 fn words_skip_code_mentions_emoji_urls_and_commands() {
     let text = "/giphy chat bonjour `fauxx` <@123456> @someone #salon :smile: https://exemple.fr/chemin www.site.org fin";
-    assert_eq!(texts(text, &words::words(text, None)), ["chat", "bonjour", "fin"]);
+    assert_eq!(
+        texts(text, &words::words(text, None)),
+        ["chat", "bonjour", "fin"]
+    );
     let block = "avant\n```rust\nlet zzz = 1;\n```\napres";
     assert_eq!(texts(block, &words::words(block, None)), ["avant", "apres"]);
     let emoji = "coucou <:pepe:123456789> <a:dance:987654321> :partial";
@@ -26,8 +29,14 @@ fn words_skip_code_mentions_emoji_urls_and_commands() {
 #[test]
 fn the_word_being_typed_is_not_checked_yet() {
     let text = "bonjour fauxx";
-    assert_eq!(texts(text, &words::words(text, Some(text.len()))), ["bonjour"]);
-    assert_eq!(texts(text, &words::words(text, Some(3))), ["bonjour", "fauxx"]);
+    assert_eq!(
+        texts(text, &words::words(text, Some(text.len()))),
+        ["bonjour"]
+    );
+    assert_eq!(
+        texts(text, &words::words(text, Some(3))),
+        ["bonjour", "fauxx"]
+    );
     assert_eq!(texts(text, &words::words(text, None)), ["bonjour", "fauxx"]);
 }
 
@@ -95,7 +104,13 @@ fn nearest_occurrence_is_replaced() {
 fn languages_follow_the_app_then_the_system() {
     assert_eq!(dicts::normalize("fr-FR"), "fr_FR");
     assert_eq!(dicts::normalize("en_US.UTF-8"), "en_US");
-    assert_eq!(dicts::candidates("fr", &["fr_FR.UTF-8".into(), "C".into(), "en_US.UTF-8".into()]), ["fr", "fr_FR", "en_US"]);
+    assert_eq!(
+        dicts::candidates(
+            "fr",
+            &["fr_FR.UTF-8".into(), "C".into(), "en_US.UTF-8".into()]
+        ),
+        ["fr", "fr_FR", "en_US"]
+    );
     let dir = std::env::temp_dir().join(format!("phx-spell-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("dir");
     for code in ["en_GB", "en_US", "fr_FR", "de_DE_frami"] {
@@ -104,10 +119,16 @@ fn languages_follow_the_app_then_the_system() {
     }
     std::fs::write(dir.join("hyph_fr.dic"), "x").expect("hyph");
     let avail = dicts::scan(std::slice::from_ref(&dir));
-    assert_eq!(avail.iter().map(|a| a.code.as_str()).collect::<Vec<_>>(), ["de_DE_frami", "en_GB", "en_US", "fr_FR"]);
+    assert_eq!(
+        avail.iter().map(|a| a.code.as_str()).collect::<Vec<_>>(),
+        ["de_DE_frami", "en_GB", "en_US", "fr_FR"]
+    );
     let codes = |want: &[&str]| {
         let w: Vec<String> = want.iter().map(|s| s.to_string()).collect();
-        dicts::resolve(&w, &avail).into_iter().map(|a| a.code.clone()).collect::<Vec<_>>()
+        dicts::resolve(&w, &avail)
+            .into_iter()
+            .map(|a| a.code.clone())
+            .collect::<Vec<_>>()
     };
     assert_eq!(codes(&["fr"]), ["fr_FR"]);
     assert_eq!(codes(&["en_GB"]), ["en_GB"]);
@@ -122,7 +143,13 @@ fn languages_follow_the_app_then_the_system() {
 fn legacy_encodings_are_decoded() {
     assert_eq!(dicts::encoding(b"# x\nSET ISO8859-15\nTRY a"), "ISO8859-15");
     assert_eq!(dicts::encoding(b"TRY a"), "UTF-8");
-    assert_eq!(dicts::decode(&[0x63, 0x6F, 0x65, 0xE9], "ISO8859-1").as_deref(), Some("coeé"));
-    assert_eq!(dicts::decode(&[0xBD, 0x75, 0x66], "ISO8859-15").as_deref(), Some("œuf"));
+    assert_eq!(
+        dicts::decode(&[0x63, 0x6F, 0x65, 0xE9], "ISO8859-1").as_deref(),
+        Some("coeé")
+    );
+    assert_eq!(
+        dicts::decode(&[0xBD, 0x75, 0x66], "ISO8859-15").as_deref(),
+        Some("œuf")
+    );
     assert_eq!(dicts::decode(b"x", "KOI8-R"), None);
 }

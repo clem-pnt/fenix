@@ -40,7 +40,10 @@ pub fn peer<H: DmPanelHost>(app: &H) -> Option<Id> {
 }
 
 pub fn provisional_article_url() -> String {
-    format!("https://support.discord.com/hc/{}/articles/{PROVISIONAL_ARTICLE}", phoenix_i18n::locale().to_lowercase())
+    format!(
+        "https://support.discord.com/hc/{}/articles/{PROVISIONAL_ARTICLE}",
+        phoenix_i18n::locale().to_lowercase()
+    )
 }
 
 pub fn wrapped_lines(bio: &str, room: f32, width: impl Fn(&str) -> f32) -> usize {
@@ -71,7 +74,11 @@ pub fn hides_profile(blocked: bool, ignored: bool, revealed: bool) -> bool {
 pub fn timer_text(secs: i64) -> String {
     let secs = secs.max(0);
     let (h, m, s) = (secs / 3600, secs / 60 % 60, secs % 60);
-    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+    if h > 0 {
+        format!("{h}:{m:02}:{s:02}")
+    } else {
+        format!("{m}:{s:02}")
+    }
 }
 
 pub fn party_text(a: &Activity) -> Option<SharedString> {
@@ -79,14 +86,22 @@ pub fn party_text(a: &Activity) -> Option<SharedString> {
         return None;
     }
     let (n, max) = a.party_size?;
-    Some(if max == 0 { phoenix_i18n::t!("activity.party_n", n = n) } else { phoenix_i18n::t!("activity.party_of", n = n, max = max) })
+    Some(if max == 0 {
+        phoenix_i18n::t!("activity.party_n", n = n)
+    } else {
+        phoenix_i18n::t!("activity.party_of", n = n, max = max)
+    })
 }
 
 pub fn progress(a: &Activity, now_ms: i64) -> Option<(i64, i64, f32)> {
     let (start, end) = (a.start?, a.end?);
     let duration = (end - start).max(0);
     let elapsed = (now_ms - start).clamp(0, duration);
-    let frac = if duration > 0 { elapsed as f32 / duration as f32 } else { 0. };
+    let frac = if duration > 0 {
+        elapsed as f32 / duration as f32
+    } else {
+        0.
+    };
     Some((elapsed / 1000, duration / 1000, frac))
 }
 
@@ -106,14 +121,25 @@ pub fn watch_url(a: &Activity) -> Option<SharedString> {
 pub fn button_metadata_path(user: Id, a: &Activity) -> Option<String> {
     let session = a.session_id.as_ref()?;
     let app = a.application_id.as_deref().unwrap_or("0");
-    Some(format!("/users/{}/sessions/{session}/activities/{app}/metadata", user.0))
+    Some(format!(
+        "/users/{}/sessions/{session}/activities/{app}/metadata",
+        user.0
+    ))
 }
 
 pub fn button_url(metadata: &serde_json::Value, index: usize) -> Option<String> {
-    let u = metadata.get("button_urls")?.as_array()?.get(index)?.as_str()?;
+    let u = metadata
+        .get("button_urls")?
+        .as_array()?
+        .get(index)?
+        .as_str()?;
     let (scheme, rest) = u.split_once("://")?;
     let host = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let valid = !scheme.is_empty() && scheme.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'-' || b == b'.') && !host.is_empty();
+    let valid = !scheme.is_empty()
+        && scheme
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'-' || b == b'.')
+        && !host.is_empty();
     valid.then(|| u.to_owned())
 }
 
@@ -132,7 +158,8 @@ pub fn live_activities(acts: &[Activity]) -> Vec<&Activity> {
     let mut out: Vec<&Activity> = Vec::new();
     for a in acts.iter().filter(|a| a.kind != ActivityKind::Custom) {
         let dup = out.iter().any(|b| {
-            (a.application_id.is_some() && a.application_id == b.application_id) || (!a.name.is_empty() && a.name == b.name)
+            (a.application_id.is_some() && a.application_id == b.application_id)
+                || (!a.name.is_empty() && a.name == b.name)
         });
         if !dup {
             out.push(a);
@@ -151,7 +178,9 @@ pub fn overlay_card(id: impl Into<gpui::ElementId>) -> gpui::Stateful<Div> {
         .rounded(z(8.))
         .overflow_hidden()
         .bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)))
-        .when(profile_theme::is_light(), |d| d.border_1().border_color(c(tok(idx::BORDER_MUTED))))
+        .when(profile_theme::is_light(), |d| {
+            d.border_1().border_color(c(tok(idx::BORDER_MUTED)))
+        })
 }
 
 pub fn stack<H: AppHost>(cards: Vec<AnyElement>, uid: Id, e: Entity<H>) -> Option<Div> {
@@ -172,7 +201,9 @@ pub fn stack<H: AppHost>(cards: Vec<AnyElement>, uid: Id, e: Entity<H>) -> Optio
         .px(z(8.))
         .overflow_hidden()
         .cursor_pointer()
-        .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_profile_modal_at(uid, ACTIVITY_TAB, cx)))
+        .on_click(move |_, _, cx| {
+            e.update(cx, |a, cx| a.open_profile_modal_at(uid, ACTIVITY_TAB, cx))
+        })
         .child(
             div()
                 .absolute()
@@ -182,29 +213,67 @@ pub fn stack<H: AppHost>(cards: Vec<AnyElement>, uid: Id, e: Entity<H>) -> Optio
                 .h(z(2. * (PEEK + 2. * LIFT)))
                 .rounded(z(8.))
                 .bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)))
-                .when(profile_theme::is_light(), |d| d.border_1().border_color(c(tok(idx::BORDER_MUTED))))
-                .group_hover("dm-panel-activity-more", |s| s.bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND_HOVER)))),
+                .when(profile_theme::is_light(), |d| {
+                    d.border_1().border_color(c(tok(idx::BORDER_MUTED)))
+                })
+                .group_hover("dm-panel-activity-more", |s| {
+                    s.bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND_HOVER)))
+                }),
         );
-    let back = hover::eased_fade(hkey, ms, hover::EASE_IN_OUT, back, |d, t| d.h(z(PEEK + 2. * LIFT * t)).bottom(z(-PEEK - LIFT * t)));
-    let front = div().relative().rounded(z(8.)).shadow(crate::toolbar::shadow_low()).child(first);
-    let front = hover::eased_fade(hkey, ms, hover::EASE_IN_OUT, front, |d, t| d.top(z(-LIFT * t)));
-    Some(div().relative().pb(z(PEEK)).child(hover::track(div().id(("dm-panel-activity-stack", uid.0)).relative(), hkey).child(back).child(div().id("dm-panel-activity-front").child(front))))
+    let back = hover::eased_fade(hkey, ms, hover::EASE_IN_OUT, back, |d, t| {
+        d.h(z(PEEK + 2. * LIFT * t)).bottom(z(-PEEK - LIFT * t))
+    });
+    let front = div()
+        .relative()
+        .rounded(z(8.))
+        .shadow(crate::toolbar::shadow_low())
+        .child(first);
+    let front = hover::eased_fade(hkey, ms, hover::EASE_IN_OUT, front, |d, t| {
+        d.top(z(-LIFT * t))
+    });
+    Some(
+        div().relative().pb(z(PEEK)).child(
+            hover::track(
+                div().id(("dm-panel-activity-stack", uid.0)).relative(),
+                hkey,
+            )
+            .child(back)
+            .child(div().id("dm-panel-activity-front").child(front)),
+        ),
+    )
 }
 
 pub fn game_request_text(name: &str, game: &str) -> (SharedString, Vec<std::ops::Range<usize>>) {
     let friend = phoenix_i18n::t!("dm_panel.game_friend");
-    let body = phoenix_i18n::t!("dm_panel.game_request", name = name.to_string(), friend = friend.to_string(), app = game.to_string());
-    let mut bold: Vec<_> = [name, friend.as_ref(), game].iter().filter_map(|n| phoenix_modals_ui::channel_perms::bold_range(&body, n)).collect();
+    let body = phoenix_i18n::t!(
+        "dm_panel.game_request",
+        name = name.to_string(),
+        friend = friend.to_string(),
+        app = game.to_string()
+    );
+    let mut bold: Vec<_> = [name, friend.as_ref(), game]
+        .iter()
+        .filter_map(|n| phoenix_modals_ui::channel_perms::bold_range(&body, n))
+        .collect();
     bold.sort_by_key(|r| r.start);
     bold.dedup_by(|b, a| b.start < a.end);
     (body, bold)
 }
 
-pub fn sentence_words(body: &str, bold: &[std::ops::Range<usize>]) -> Vec<(usize, String, bool, bool)> {
+pub fn sentence_words(
+    body: &str,
+    bold: &[std::ops::Range<usize>],
+) -> Vec<(usize, String, bool, bool)> {
     let mut out = Vec::new();
     let mut start = None;
-    for (ix, ch) in body.char_indices().chain(std::iter::once((body.len(), ' '))) {
-        let cut = ch == ' ' || bold.iter().any(|r| r.end == ix || (r.start == ix && ix > 0));
+    for (ix, ch) in body
+        .char_indices()
+        .chain(std::iter::once((body.len(), ' ')))
+    {
+        let cut = ch == ' '
+            || bold
+                .iter()
+                .any(|r| r.end == ix || (r.start == ix && ix > 0));
         if cut && let Some(st) = start.take() {
             let strong = bold.iter().any(|r| r.start <= st && st < r.end);
             out.push((st, body[st..ix].to_string(), strong, ch == ' '));
@@ -223,7 +292,10 @@ mod tests {
     #[test]
     fn game_request_bolds_the_name_the_label_and_the_game() {
         let (body, bold) = game_request_text("Wumpus", "Ferris Quest");
-        assert_eq!(body.as_ref(), "Wumpus sent you a Game Friend request from Ferris Quest.");
+        assert_eq!(
+            body.as_ref(),
+            "Wumpus sent you a Game Friend request from Ferris Quest."
+        );
         let parts: Vec<&str> = bold.iter().map(|r| &body[r.clone()]).collect();
         assert_eq!(parts, ["Wumpus", "Game Friend", "Ferris Quest"]);
     }
@@ -234,7 +306,12 @@ mod tests {
         let words = sentence_words(&body, &bold);
         let strong: Vec<&str> = words.iter().filter(|w| w.2).map(|w| w.1.as_str()).collect();
         assert_eq!(strong, ["Wumpus", "Game", "Friend", "Ferris", "Quest"]);
-        let tail: Vec<(&str, bool)> = words.iter().rev().take(2).map(|w| (w.1.as_str(), w.3)).collect();
+        let tail: Vec<(&str, bool)> = words
+            .iter()
+            .rev()
+            .take(2)
+            .map(|w| (w.1.as_str(), w.3))
+            .collect();
         assert_eq!(tail, [(".", true), ("Quest", false)]);
     }
 
@@ -292,7 +369,10 @@ mod tests {
             act(ActivityKind::Listening, "Spotify", None),
         ];
         let live = live_activities(&acts);
-        assert_eq!(live.iter().map(|a| a.name.as_ref()).collect::<Vec<_>>(), ["Game", "Spotify"]);
+        assert_eq!(
+            live.iter().map(|a| a.name.as_ref()).collect::<Vec<_>>(),
+            ["Game", "Spotify"]
+        );
     }
 
     #[test]
@@ -322,15 +402,24 @@ mod tests {
     fn spotify_and_custom_button_links() {
         let mut a = act(ActivityKind::Listening, "Spotify", None);
         a.sync_id = Some("abc".into());
-        assert_eq!(spotify_track_url(&a).as_deref(), Some("https://open.spotify.com/track/abc"));
+        assert_eq!(
+            spotify_track_url(&a).as_deref(),
+            Some("https://open.spotify.com/track/abc")
+        );
         assert!(!spotify_can_play(&a));
         a.flags = 32;
         assert!(spotify_can_play(&a));
         assert_eq!(button_metadata_path(Id(7), &a), None);
         a.session_id = Some("s1".into());
-        assert_eq!(button_metadata_path(Id(7), &a).as_deref(), Some("/users/7/sessions/s1/activities/0/metadata"));
+        assert_eq!(
+            button_metadata_path(Id(7), &a).as_deref(),
+            Some("/users/7/sessions/s1/activities/0/metadata")
+        );
         let meta = serde_json::json!({"button_urls": ["https://example.com/a", "nope"]});
-        assert_eq!(button_url(&meta, 0).as_deref(), Some("https://example.com/a"));
+        assert_eq!(
+            button_url(&meta, 0).as_deref(),
+            Some("https://example.com/a")
+        );
         assert_eq!(button_url(&meta, 1), None);
         assert_eq!(button_url(&meta, 2), None);
     }

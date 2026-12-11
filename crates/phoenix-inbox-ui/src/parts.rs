@@ -1,10 +1,10 @@
 use gpui::{AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, div, prelude::*};
 use phoenix_host::AppHost;
-use phoenix_ui_kit::tokens::{named, tk};
-use phoenix_ui_kit::tag::Tag as _;
 use phoenix_model::Id;
 use phoenix_theme::{generated::idx, space, z};
 use phoenix_ui_kit::shadow::{shadow_high, shadow_medium};
+use phoenix_ui_kit::tag::Tag as _;
+use phoenix_ui_kit::tokens::{named, tk};
 
 use crate::state::InboxTab;
 
@@ -19,8 +19,14 @@ pub fn sm_icon_button(id: impl Into<gpui::ElementId>, glyph: &str) -> gpui::Stat
         .border_1()
         .border_color(tk(idx::CONTROL_SECONDARY_BORDER_DEFAULT))
         .bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
-        .hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)).border_color(tk(idx::CONTROL_SECONDARY_BORDER_HOVER)))
-        .active(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE)).border_color(tk(idx::CONTROL_SECONDARY_BORDER_ACTIVE)))
+        .hover(|s| {
+            s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))
+                .border_color(tk(idx::CONTROL_SECONDARY_BORDER_HOVER))
+        })
+        .active(|s| {
+            s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE))
+                .border_color(tk(idx::CONTROL_SECONDARY_BORDER_ACTIVE))
+        })
         .flex()
         .items_center()
         .justify_center()
@@ -28,7 +34,11 @@ pub fn sm_icon_button(id: impl Into<gpui::ElementId>, glyph: &str) -> gpui::Stat
         .child(named(glyph, 16., tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
 }
 
-pub fn sm_text_button(id: impl Into<gpui::ElementId>, label: SharedString, primary: bool) -> gpui::Stateful<gpui::Div> {
+pub fn sm_text_button(
+    id: impl Into<gpui::ElementId>,
+    label: SharedString,
+    primary: bool,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .h(z(32.))
@@ -40,15 +50,31 @@ pub fn sm_text_button(id: impl Into<gpui::ElementId>, label: SharedString, prima
             d.bg(tk(idx::CONTROL_PRIMARY_BACKGROUND_DEFAULT))
                 .border_color(tk(idx::CONTROL_PRIMARY_BORDER_DEFAULT))
                 .text_color(tk(idx::CONTROL_PRIMARY_TEXT_DEFAULT))
-                .hover(|s| s.bg(tk(idx::CONTROL_PRIMARY_BACKGROUND_HOVER)).border_color(tk(idx::CONTROL_PRIMARY_BORDER_HOVER)).text_color(tk(idx::CONTROL_PRIMARY_TEXT_HOVER)))
-                .active(|s| s.bg(tk(idx::CONTROL_PRIMARY_BACKGROUND_ACTIVE)).border_color(tk(idx::CONTROL_PRIMARY_BORDER_ACTIVE)).text_color(tk(idx::CONTROL_PRIMARY_TEXT_ACTIVE)))
+                .hover(|s| {
+                    s.bg(tk(idx::CONTROL_PRIMARY_BACKGROUND_HOVER))
+                        .border_color(tk(idx::CONTROL_PRIMARY_BORDER_HOVER))
+                        .text_color(tk(idx::CONTROL_PRIMARY_TEXT_HOVER))
+                })
+                .active(|s| {
+                    s.bg(tk(idx::CONTROL_PRIMARY_BACKGROUND_ACTIVE))
+                        .border_color(tk(idx::CONTROL_PRIMARY_BORDER_ACTIVE))
+                        .text_color(tk(idx::CONTROL_PRIMARY_TEXT_ACTIVE))
+                })
         })
         .when(!primary, |d| {
             d.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
                 .border_color(tk(idx::CONTROL_SECONDARY_BORDER_DEFAULT))
                 .text_color(tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT))
-                .hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)).border_color(tk(idx::CONTROL_SECONDARY_BORDER_HOVER)).text_color(tk(idx::CONTROL_SECONDARY_TEXT_HOVER)))
-                .active(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE)).border_color(tk(idx::CONTROL_SECONDARY_BORDER_ACTIVE)).text_color(tk(idx::CONTROL_SECONDARY_TEXT_ACTIVE)))
+                .hover(|s| {
+                    s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))
+                        .border_color(tk(idx::CONTROL_SECONDARY_BORDER_HOVER))
+                        .text_color(tk(idx::CONTROL_SECONDARY_TEXT_HOVER))
+                })
+                .active(|s| {
+                    s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE))
+                        .border_color(tk(idx::CONTROL_SECONDARY_BORDER_ACTIVE))
+                        .text_color(tk(idx::CONTROL_SECONDARY_TEXT_ACTIVE))
+                })
         })
         .flex()
         .items_center()
@@ -63,10 +89,22 @@ pub fn sm_text_button(id: impl Into<gpui::ElementId>, label: SharedString, prima
 
 pub const TABS: [(InboxTab, &str, &str); 5] = [
     (InboxTab::Unreads, "inbox-tab-unreads", "inbox.tab_unreads"),
-    (InboxTab::Mentions, "inbox-tab-mentions", "inbox.tab_mentions"),
+    (
+        InboxTab::Mentions,
+        "inbox-tab-mentions",
+        "inbox.tab_mentions",
+    ),
     (InboxTab::Saved, "inbox-tab-saved", "inbox.tab_saved"),
-    (InboxTab::Reminders, "inbox-tab-reminders", "inbox.tab_reminders"),
-    (InboxTab::Scheduled, "inbox-tab-scheduled", "inbox.tab_scheduled"),
+    (
+        InboxTab::Reminders,
+        "inbox-tab-reminders",
+        "inbox.tab_reminders",
+    ),
+    (
+        InboxTab::Scheduled,
+        "inbox-tab-scheduled",
+        "inbox.tab_scheduled",
+    ),
 ];
 
 pub fn tab_bar<H: AppHost>(sel: InboxTab, on_tab: OnTab<H>, cx: &mut Context<H>) -> AnyElement {
@@ -96,16 +134,38 @@ pub fn tab_bar<H: AppHost>(sel: InboxTab, on_tab: OnTab<H>, cx: &mut Context<H>)
                 .text_size(z(14.))
                 .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(tk(if on { idx::TEXT_BRAND } else { idx::TEXT_SUBTLE }))
-                .node(if on { "tab-selected" } else { "tab" }, move || id.to_owned())
+                .text_color(tk(if on {
+                    idx::TEXT_BRAND
+                } else {
+                    idx::TEXT_SUBTLE
+                }))
+                .node(if on { "tab-selected" } else { "tab" }, move || {
+                    id.to_owned()
+                })
                 .hover(|s| s.text_color(tk(idx::TEXT_STRONG)))
                 .on_click({
                     let on_tab = on_tab.clone();
                     cx.listener(move |a, _, _, cx| on_tab(a, t, cx))
                 })
-                .child(div().min_w_0().whitespace_nowrap().overflow_hidden().text_ellipsis().child(phoenix_i18n::t!(key)))
+                .child(
+                    div()
+                        .min_w_0()
+                        .whitespace_nowrap()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(phoenix_i18n::t!(key)),
+                )
                 .when(on, |d| {
-                    d.child(div().absolute().left_0().right_0().bottom_0().h(z(2.)).rounded_t(z(2.)).bg(tk(idx::TEXT_BRAND)))
+                    d.child(
+                        div()
+                            .absolute()
+                            .left_0()
+                            .right_0()
+                            .bottom_0()
+                            .h(z(2.))
+                            .rounded_t(z(2.))
+                            .bg(tk(idx::TEXT_BRAND)),
+                    )
                 }),
         );
     }
@@ -149,9 +209,17 @@ pub fn caught_up(tip: Option<SharedString>) -> AnyElement {
                     .line_height(z(16.))
                     .text_color(tk(idx::TEXT_DEFAULT))
                     .child(
-                        gpui::StyledText::new(format!("{} {tip}", phoenix_i18n::t!("inbox.protip"))).with_highlights([(
+                        gpui::StyledText::new(format!(
+                            "{} {tip}",
+                            phoenix_i18n::t!("inbox.protip")
+                        ))
+                        .with_highlights([(
                             0..phoenix_i18n::t!("inbox.protip").len(),
-                            gpui::HighlightStyle { color: Some(tk(idx::TEXT_FEEDBACK_POSITIVE)), font_weight: Some(FontWeight::MEDIUM), ..Default::default() },
+                            gpui::HighlightStyle {
+                                color: Some(tk(idx::TEXT_FEEDBACK_POSITIVE)),
+                                font_weight: Some(FontWeight::MEDIUM),
+                                ..Default::default()
+                            },
                         )]),
                     ),
             )
@@ -162,8 +230,13 @@ pub fn caught_up(tip: Option<SharedString>) -> AnyElement {
 pub fn bold_middle(a: SharedString, b: SharedString, c2: SharedString) -> gpui::StyledText {
     let start = a.len();
     let end = start + b.len();
-    gpui::StyledText::new(format!("{a}{b}{c2}"))
-        .with_highlights([(start..end, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })])
+    gpui::StyledText::new(format!("{a}{b}{c2}")).with_highlights([(
+        start..end,
+        gpui::HighlightStyle {
+            font_weight: Some(FontWeight::SEMIBOLD),
+            ..Default::default()
+        },
+    )])
 }
 
 pub fn demo_menu_row(glyph: &str, label: SharedString, hi: bool) -> gpui::Div {
@@ -175,8 +248,23 @@ pub fn demo_menu_row(glyph: &str, label: SharedString, hi: bool) -> gpui::Div {
         .items_center()
         .gap(z(8.))
         .when(hi, |d| d.bg(tk(idx::BACKGROUND_MOD_NORMAL)))
-        .child(named(glyph, 16., tk(if hi { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::INTERACTIVE_TEXT_DEFAULT })))
-        .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_DEFAULT)).child(label))
+        .child(named(
+            glyph,
+            16.,
+            tk(if hi {
+                idx::INTERACTIVE_TEXT_ACTIVE
+            } else {
+                idx::INTERACTIVE_TEXT_DEFAULT
+            }),
+        ))
+        .child(
+            div()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(tk(idx::TEXT_DEFAULT))
+                .child(label),
+        )
 }
 
 pub fn demo_menu(rows: Vec<gpui::Div>) -> gpui::Div {
@@ -194,7 +282,16 @@ pub fn demo_menu(rows: Vec<gpui::Div>) -> gpui::Div {
 
 pub fn wumpus_demo(hi_second: bool, time: SharedString) -> AnyElement {
     let line = |t: SharedString| {
-        div().pl(z(80.)).pr(z(30.)).py(z(2.)).text_size(z(16.)).line_height(z(22.)).text_color(tk(idx::TEXT_DEFAULT)).whitespace_nowrap().overflow_hidden().child(t)
+        div()
+            .pl(z(80.))
+            .pr(z(30.))
+            .py(z(2.))
+            .text_size(z(16.))
+            .line_height(z(22.))
+            .text_color(tk(idx::TEXT_DEFAULT))
+            .whitespace_nowrap()
+            .overflow_hidden()
+            .child(t)
     };
     div()
         .relative()
@@ -211,28 +308,74 @@ pub fn wumpus_demo(hi_second: bool, time: SharedString) -> AnyElement {
                 .pl(z(80.))
                 .pr(z(30.))
                 .py(z(2.))
-                .child(div().absolute().left(z(20.)).top(z(4.)).child(phoenix_ui_kit::avatar::avatar(None, 40.)))
+                .child(
+                    div()
+                        .absolute()
+                        .left(z(20.))
+                        .top(z(4.))
+                        .child(phoenix_ui_kit::avatar::avatar(None, 40.)),
+                )
                 .child(
                     div()
                         .flex()
                         .items_baseline()
-                        .child(div().mr(z(4.)).text_size(z(16.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_STRONG)).child("Wumpus"))
-                        .child(div().ml(z(4.)).text_size(z(12.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::CHAT_TEXT_MUTED)).child(time)),
+                        .child(
+                            div()
+                                .mr(z(4.))
+                                .text_size(z(16.))
+                                .line_height(z(22.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(tk(idx::TEXT_STRONG))
+                                .child("Wumpus"),
+                        )
+                        .child(
+                            div()
+                                .ml(z(4.))
+                                .text_size(z(12.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(tk(idx::CHAT_TEXT_MUTED))
+                                .child(time),
+                        ),
                 )
-                .child(div().text_size(z(16.)).line_height(z(22.)).text_color(tk(idx::TEXT_DEFAULT)).whitespace_nowrap().overflow_hidden().child(phoenix_i18n::t!("inbox.demo_1"))),
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(22.))
+                        .text_color(tk(idx::TEXT_DEFAULT))
+                        .whitespace_nowrap()
+                        .overflow_hidden()
+                        .child(phoenix_i18n::t!("inbox.demo_1")),
+                ),
         )
         .child(line(phoenix_i18n::t!("inbox.demo_2")))
         .child(line(phoenix_i18n::t!("inbox.demo_3")))
         .child(
-            div().absolute().left(z(300.)).top(z(49.)).child(demo_menu(vec![
-                demo_menu_row("inbox/bookmark", phoenix_i18n::t!("inbox.demo_save"), !hi_second),
-                demo_menu_row("inbox/clock", phoenix_i18n::t!("inbox.demo_remind"), hi_second),
-            ])),
+            div()
+                .absolute()
+                .left(z(300.))
+                .top(z(49.))
+                .child(demo_menu(vec![
+                    demo_menu_row(
+                        "inbox/bookmark",
+                        phoenix_i18n::t!("inbox.demo_save"),
+                        !hi_second,
+                    ),
+                    demo_menu_row(
+                        "inbox/clock",
+                        phoenix_i18n::t!("inbox.demo_remind"),
+                        hi_second,
+                    ),
+                ])),
         )
         .into_any_element()
 }
 
-pub fn upsell(glyph: &str, title: SharedString, body: gpui::StyledText, demo: AnyElement) -> AnyElement {
+pub fn upsell(
+    glyph: &str,
+    title: SharedString,
+    body: gpui::StyledText,
+    demo: AnyElement,
+) -> AnyElement {
     div()
         .h(z(480.))
         .p(z(16.))
@@ -241,7 +384,14 @@ pub fn upsell(glyph: &str, title: SharedString, body: gpui::StyledText, demo: An
         .justify_center()
         .items_center()
         .child(
-            div().mb(z(24.)).w(z(140.)).h(z(93.)).flex().items_center().justify_center().child(named(glyph, 72., tk(idx::TEXT_BRAND))),
+            div()
+                .mb(z(24.))
+                .w(z(140.))
+                .h(z(93.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(named(glyph, 72., tk(idx::TEXT_BRAND))),
         )
         .child(
             div()
@@ -276,7 +426,11 @@ pub fn scheduled_demo() -> AnyElement {
         .flex_col()
         .child(div().ml(z(12.)).mb(z(-5.)).flex().child(demo_menu(vec![
             demo_menu_row("chat/upload", phoenix_i18n::t!("inbox.demo_upload"), false),
-            demo_menu_row("inbox/schedule", phoenix_i18n::t!("inbox.demo_schedule"), true),
+            demo_menu_row(
+                "inbox/schedule",
+                phoenix_i18n::t!("inbox.demo_schedule"),
+                true,
+            ),
         ])))
         .child(
             div()
@@ -289,8 +443,23 @@ pub fn scheduled_demo() -> AnyElement {
                 .flex()
                 .items_center()
                 .gap(z(8.))
-                .child(div().size(z(24.)).rounded(z(8.)).bg(tk(idx::BACKGROUND_MOD_STRONG)).flex().items_center().justify_center().child(named("plus", 16., tk(idx::INTERACTIVE_TEXT_ACTIVE))))
-                .child(div().text_size(z(14.)).line_height(z(18.)).text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("inbox.demo_placeholder"))),
+                .child(
+                    div()
+                        .size(z(24.))
+                        .rounded(z(8.))
+                        .bg(tk(idx::BACKGROUND_MOD_STRONG))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(named("plus", 16., tk(idx::INTERACTIVE_TEXT_ACTIVE))),
+                )
+                .child(
+                    div()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .text_color(tk(idx::TEXT_MUTED))
+                        .child(phoenix_i18n::t!("inbox.demo_placeholder")),
+                ),
         )
         .into_any_element()
 }
@@ -304,15 +473,28 @@ pub struct Stick {
     pub bottom: gpui::Pixels,
 }
 
-pub fn stick_at(card_top: gpui::Pixels, card_h: gpui::Pixels, head_h: gpui::Pixels, edge: gpui::Pixels, radius: gpui::Pixels) -> Stick {
+pub fn stick_at(
+    card_top: gpui::Pixels,
+    card_h: gpui::Pixels,
+    head_h: gpui::Pixels,
+    edge: gpui::Pixels,
+    radius: gpui::Pixels,
+) -> Stick {
     let inner = (radius - edge).max(gpui::px(0.));
     let max = (card_h - edge - edge - head_h).max(gpui::px(0.));
     let shift = (-(card_top + edge)).clamp(gpui::px(0.), max);
-    Stick { shift, top: (inner - shift).max(gpui::px(0.)), bottom: (inner - (max - shift)).max(gpui::px(0.)) }
+    Stick {
+        shift,
+        top: (inner - shift).max(gpui::px(0.)),
+        bottom: (inner - (max - shift)).max(gpui::px(0.)),
+    }
 }
 
 pub fn sticky_head(head: gpui::Stateful<gpui::Div>, s: Stick) -> gpui::Stateful<gpui::Div> {
-    head.flex_none().relative().top(s.shift).block_mouse_except_scroll()
+    head.flex_none()
+        .relative()
+        .top(s.shift)
+        .block_mouse_except_scroll()
 }
 
 pub fn inbox_box() -> gpui::Div {
@@ -351,8 +533,12 @@ pub fn unread_jump_button(id: Id) -> gpui::Stateful<gpui::Div> {
                 .font_weight(FontWeight::MEDIUM)
                 .whitespace_nowrap()
                 .text_color(tk(idx::TEXT_DEFAULT))
-                .group_hover("inbox-unread-jump", |s| s.text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
-                .group_active("inbox-unread-jump", |s| s.text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)))
+                .group_hover("inbox-unread-jump", |s| {
+                    s.text_color(tk(idx::INTERACTIVE_TEXT_HOVER))
+                })
+                .group_active("inbox-unread-jump", |s| {
+                    s.text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE))
+                })
                 .child(phoenix_i18n::t!("inbox.jump")),
         )
 }
@@ -395,11 +581,16 @@ pub fn loading_spinner(empty: bool) -> AnyElement {
 
 pub fn inbox_scroll_frames(spec: &str) -> Vec<f32> {
     let mut it = spec.split(':').filter_map(|v| v.trim().parse::<f32>().ok());
-    let (Some(a), Some(b), Some(step)) = (it.next(), it.next(), it.next()) else { return Vec::new() };
+    let (Some(a), Some(b), Some(step)) = (it.next(), it.next(), it.next()) else {
+        return Vec::new();
+    };
     if step <= 0. {
         return Vec::new();
     }
-    (0..).map(|i| a + step * i as f32).take_while(|y| *y <= b).collect()
+    (0..)
+        .map(|i| a + step * i as f32)
+        .take_while(|y| *y <= b)
+        .collect()
 }
 
 #[cfg(test)]

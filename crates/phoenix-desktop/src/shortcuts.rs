@@ -1,4 +1,6 @@
-use gpui::{FontWeight, IntoElement, ParentElement, Pixels, SharedString, Styled, div, prelude::*, px};
+use gpui::{
+    FontWeight, IntoElement, ParentElement, Pixels, SharedString, Styled, div, prelude::*, px,
+};
 use phoenix_model::Id;
 use phoenix_theme::{c, generated::idx, tok, z};
 
@@ -7,7 +9,10 @@ pub const ZOOM_SCALES: [u32; 11] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175,
 pub const ZOOM_DEFAULT: u32 = 100;
 
 pub fn zoom_step(cur: u32, dir: i32) -> u32 {
-    let at = ZOOM_SCALES.iter().position(|&z| z == cur).map_or(-1, |i| i as i64);
+    let at = ZOOM_SCALES
+        .iter()
+        .position(|&z| z == cur)
+        .map_or(-1, |i| i as i64);
     ZOOM_SCALES[(at + i64::from(dir)).clamp(0, ZOOM_SCALES.len() as i64 - 1) as usize]
 }
 
@@ -43,11 +48,23 @@ macro_rules! sc {
 }
 
 pub const SHORTCUTS: &[Shortcut] = &[
-    sc!(Navigation, "shortcuts.guilds", ["ctrl-alt-up", "ctrl-alt-down"]),
+    sc!(
+        Navigation,
+        "shortcuts.guilds",
+        ["ctrl-alt-up", "ctrl-alt-down"]
+    ),
     sc!(Navigation, "shortcuts.channels", ["alt-up", "alt-down"]),
     sc!(Navigation, "shortcuts.history", ["alt-left", "alt-right"]),
-    sc!(Navigation, "shortcuts.unread", ["alt-shift-up", "alt-shift-down"]),
-    sc!(Navigation, "shortcuts.mentions", ["ctrl-shift-alt-up", "ctrl-shift-alt-down"]),
+    sc!(
+        Navigation,
+        "shortcuts.unread",
+        ["alt-shift-up", "alt-shift-down"]
+    ),
+    sc!(
+        Navigation,
+        "shortcuts.mentions",
+        ["ctrl-shift-alt-up", "ctrl-shift-alt-down"]
+    ),
     sc!(Navigation, "shortcuts.jump_call", ["ctrl-shift-alt-v"]),
     sc!(Navigation, "shortcuts.last_guild", ["ctrl-alt-right"]),
     sc!(Navigation, "shortcuts.switcher", ["ctrl-k"]),
@@ -82,7 +99,11 @@ fn mac_keys(keys: &str) -> std::borrow::Cow<'_, str> {
     if !cfg!(target_os = "macos") || keys.ends_with("-tab") {
         return keys.into();
     }
-    keys.split('-').map(|k| if k == "ctrl" { "cmd" } else { k }).collect::<Vec<_>>().join("-").into()
+    keys.split('-')
+        .map(|k| if k == "ctrl" { "cmd" } else { k })
+        .collect::<Vec<_>>()
+        .join("-")
+        .into()
 }
 
 pub fn platform_keys(keys: &'static str) -> &'static str {
@@ -113,9 +134,16 @@ pub fn cycle<T: Copy + PartialEq>(list: &[T], cur: Option<T>, step: i32) -> Opti
     Some(list[i as usize])
 }
 
-pub fn seek<T: Copy + PartialEq>(list: &[T], cur: Option<T>, step: i32, pred: impl Fn(T) -> bool) -> Option<T> {
+pub fn seek<T: Copy + PartialEq>(
+    list: &[T],
+    cur: Option<T>,
+    step: i32,
+    pred: impl Fn(T) -> bool,
+) -> Option<T> {
     let n = list.len() as i32;
-    let start = cur.and_then(|c| list.iter().position(|x| *x == c)).map(|i| i as i32);
+    let start = cur
+        .and_then(|c| list.iter().position(|x| *x == c))
+        .map(|i| i as i32);
     (1..=n)
         .map(|k| match start {
             Some(s) => (s + step.signum() * k).rem_euclid(n),
@@ -260,11 +288,21 @@ fn keybind_card(label: SharedString, keys: &[&str], width: Pixels) -> impl IntoE
         .flex()
         .flex_col()
         .gap(z(8.))
-        .child(div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(label))
+        .child(
+            div()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .child(label),
+        )
         .child(combos)
 }
 
-fn section(title: SharedString, desc: Option<SharedString>, rows: Vec<gpui::AnyElement>) -> impl IntoElement {
+fn section(
+    title: SharedString,
+    desc: Option<SharedString>,
+    rows: Vec<gpui::AnyElement>,
+) -> impl IntoElement {
     div()
         .ml(z(16.))
         .px(z(8.))
@@ -280,9 +318,24 @@ fn section(title: SharedString, desc: Option<SharedString>, rows: Vec<gpui::AnyE
                 .child(title),
         )
         .when_some(desc, |d, t| {
-            d.child(div().mt(z(8.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(t))
+            d.child(
+                div()
+                    .mt(z(8.))
+                    .text_size(z(14.))
+                    .line_height(z(18.))
+                    .text_color(c(tok(idx::TEXT_DEFAULT)))
+                    .child(t),
+            )
         })
-        .child(div().mt(z(8.)).py(z(8.)).flex().flex_col().gap(z(24.)).children(rows))
+        .child(
+            div()
+                .mt(z(8.))
+                .py(z(8.))
+                .flex()
+                .flex_col()
+                .gap(z(24.))
+                .children(rows),
+        )
 }
 
 pub fn grid_columns(content: &[f32], avail: f32, min: f32, gap: f32) -> Vec<f32> {
@@ -295,7 +348,9 @@ pub fn grid_columns(content: &[f32], avail: f32, min: f32, gap: f32) -> Vec<f32>
     }
     let mut free = avail - gap * (cols.len() as f32 - 1.) - cols.iter().sum::<f32>();
     while free > 0.5 {
-        let growing: Vec<usize> = (0..cols.len()).filter(|&i| limits[i] - cols[i] > 0.01).collect();
+        let growing: Vec<usize> = (0..cols.len())
+            .filter(|&i| limits[i] - cols[i] > 0.01)
+            .collect();
         if growing.is_empty() {
             break;
         }
@@ -312,8 +367,20 @@ pub fn grid_columns(content: &[f32], avail: f32, min: f32, gap: f32) -> Vec<f32>
 fn text_width(window: &gpui::Window, text: &str, size: Pixels, weight: FontWeight) -> f32 {
     let mut font = phoenix_text::richtext::ui_font();
     font.weight = weight;
-    let run = gpui::TextRun { len: text.len(), font, color: gpui::black(), background_color: None, underline: None, strikethrough: None };
-    f32::from(window.text_system().layout_line(text, size, &[run], None).width)
+    let run = gpui::TextRun {
+        len: text.len(),
+        font,
+        color: gpui::black(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    f32::from(
+        window
+            .text_system()
+            .layout_line(text, size, &[run], None)
+            .width,
+    )
 }
 
 fn card_content_width(window: &gpui::Window, label: &str, keys: &[&str]) -> f32 {
@@ -322,15 +389,25 @@ fn card_content_width(window: &gpui::Window, label: &str, keys: &[&str]) -> f32 
         .iter()
         .map(|k| {
             let caps = key_caps(k);
-            caps.iter().map(|c| text_width(window, c, z(12.), FontWeight::SEMIBOLD).max(2.) + 14.).sum::<f32>() + 3. * (caps.len() as f32 - 1.)
+            caps.iter()
+                .map(|c| text_width(window, c, z(12.), FontWeight::SEMIBOLD).max(2.) + 14.)
+                .sum::<f32>()
+                + 3. * (caps.len() as f32 - 1.)
         })
         .sum::<f32>()
         + 8. * (keys.len() as f32 - 1.);
     label_w.max(combos).ceil() + 24.
 }
 
-fn grid_rows(window: &gpui::Window, items: Vec<(SharedString, &[&str])>, avail: f32) -> Vec<gpui::AnyElement> {
-    let widths: Vec<f32> = items.iter().map(|(l, k)| card_content_width(window, l, k)).collect();
+fn grid_rows(
+    window: &gpui::Window,
+    items: Vec<(SharedString, &[&str])>,
+    avail: f32,
+) -> Vec<gpui::AnyElement> {
+    let widths: Vec<f32> = items
+        .iter()
+        .map(|(l, k)| card_content_width(window, l, k))
+        .collect();
     let cols = grid_columns(&widths, avail, 180., 24.);
     let n = cols.len();
     let mut rows = Vec::new();
@@ -338,7 +415,9 @@ fn grid_rows(window: &gpui::Window, items: Vec<(SharedString, &[&str])>, avail: 
     while it.peek().is_some() {
         let mut row = div().flex().gap(z(24.));
         for _ in 0..n {
-            let Some((i, (label, keys))) = it.next() else { break };
+            let Some((i, (label, keys))) = it.next() else {
+                break;
+            };
             row = row.child(keybind_card(label, keys, px(cols[i % n])));
         }
         rows.push(row.into_any_element());
@@ -350,11 +429,27 @@ pub fn help_card(window: &gpui::Window, arrows: gpui::AnyElement) -> gpui::AnyEl
     let vp = window.viewport_size();
     let w = (vp.width * 0.8).clamp(px(800.), px(950.));
     let avail = f32::from(w) - 48.;
-    let mut list = div().id("shortcuts-list").flex_1().min_h_0().overflow_y_scroll().pr(z(16.));
-    let msg: Vec<(SharedString, &[&str])> = MESSAGE_SHORTCUTS.iter().map(|(k, l)| (phoenix_i18n::t!(l), std::slice::from_ref(k))).collect();
-    list = list.child(section(phoenix_i18n::t!("shortcuts.group.messages"), Some(phoenix_i18n::t!("shortcuts.group.messages_desc")), grid_rows(window, msg, avail)));
+    let mut list = div()
+        .id("shortcuts-list")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .pr(z(16.));
+    let msg: Vec<(SharedString, &[&str])> = MESSAGE_SHORTCUTS
+        .iter()
+        .map(|(k, l)| (phoenix_i18n::t!(l), std::slice::from_ref(k)))
+        .collect();
+    list = list.child(section(
+        phoenix_i18n::t!("shortcuts.group.messages"),
+        Some(phoenix_i18n::t!("shortcuts.group.messages_desc")),
+        grid_rows(window, msg, avail),
+    ));
     for g in [Group::Navigation, Group::Voice, Group::Chat, Group::Misc] {
-        let items = SHORTCUTS.iter().filter(|s| s.group == g).map(|s| (phoenix_i18n::t!(s.label), s.keys)).collect();
+        let items = SHORTCUTS
+            .iter()
+            .filter(|s| s.group == g)
+            .map(|s| (phoenix_i18n::t!(s.label), s.keys))
+            .collect();
         list = list.child(section(g.title(), None, grid_rows(window, items, avail)));
     }
     div()
@@ -418,9 +513,13 @@ mod tests {
         assert_eq!(zoom_step(50, -1), 50);
         assert_eq!(zoom_step(105, 1), 50);
         assert_eq!(zoom_step(105, -1), 50);
-        let up: Vec<u32> = std::iter::successors(Some(50), |&z| Some(zoom_step(z, 1)).filter(|&n| n != z)).collect();
+        let up: Vec<u32> =
+            std::iter::successors(Some(50), |&z| Some(zoom_step(z, 1)).filter(|&n| n != z))
+                .collect();
         assert_eq!(up, ZOOM_SCALES);
-        let down: Vec<u32> = std::iter::successors(Some(200), |&z| Some(zoom_step(z, -1)).filter(|&n| n != z)).collect();
+        let down: Vec<u32> =
+            std::iter::successors(Some(200), |&z| Some(zoom_step(z, -1)).filter(|&n| n != z))
+                .collect();
         assert_eq!(down, ZOOM_SCALES.iter().rev().copied().collect::<Vec<_>>());
     }
 
@@ -483,11 +582,19 @@ mod tests {
 
     #[test]
     fn grid_columns_follow_auto_fill_max_content() {
-        let cols = grid_columns(&[150., 245., 120., 180., 90., 100., 170., 160.], 902., 180., 24.);
+        let cols = grid_columns(
+            &[150., 245., 120., 180., 90., 100., 170., 160.],
+            902.,
+            180.,
+            24.,
+        );
         assert_eq!(cols, vec![180., 245., 180., 180.]);
         assert_eq!(grid_columns(&[300.], 902., 180., 24.), vec![300.]);
         let cols = grid_columns(&[220., 220., 400., 400.], 902., 180., 24.);
-        assert!((cols.iter().sum::<f32>() + 72. - 902.).abs() < 1., "{cols:?}");
+        assert!(
+            (cols.iter().sum::<f32>() + 72. - 902.).abs() < 1.,
+            "{cols:?}"
+        );
         assert!(cols.iter().all(|c| *c >= 180. && *c <= 400.), "{cols:?}");
     }
 

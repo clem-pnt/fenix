@@ -24,7 +24,10 @@ impl Kind {
 }
 
 pub fn kind(name: &str) -> Kind {
-    let ext = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default();
     match ext.as_str() {
         "png" | "jpg" | "jpeg" | "webp" | "avif" => Kind::Image,
         "gif" => Kind::Gif,
@@ -41,19 +44,30 @@ pub struct Decoded {
 }
 
 pub fn target_px() -> (u32, u32) {
-    ((MEDIA_BOX.0 * DECODE_SCALE) as u32, (MEDIA_BOX.1 * DECODE_SCALE) as u32)
+    (
+        (MEDIA_BOX.0 * DECODE_SCALE) as u32,
+        (MEDIA_BOX.1 * DECODE_SCALE) as u32,
+    )
 }
 
 pub fn fit(w: u32, h: u32, max: (u32, u32)) -> (u32, u32) {
     if w == 0 || h == 0 {
         return (1, 1);
     }
-    let k = (max.0 as f64 / w as f64).min(max.1 as f64 / h as f64).min(1.);
-    (((w as f64 * k).round() as u32).max(1), ((h as f64 * k).round() as u32).max(1))
+    let k = (max.0 as f64 / w as f64)
+        .min(max.1 as f64 / h as f64)
+        .min(1.);
+    (
+        ((w as f64 * k).round() as u32).max(1),
+        ((h as f64 * k).round() as u32).max(1),
+    )
 }
 
 pub fn render_bytes(img: &RenderImage) -> usize {
-    (0..img.frame_count()).filter_map(|i| img.as_bytes(i)).map(<[u8]>::len).sum()
+    (0..img.frame_count())
+        .filter_map(|i| img.as_bytes(i))
+        .map(<[u8]>::len)
+        .sum()
 }
 
 fn to_bgra(mut buf: RgbaImage) -> RgbaImage {
@@ -78,14 +92,20 @@ fn blurred(thumb: &RgbaImage) -> RgbaImage {
 }
 
 fn blur(thumb: &RgbaImage) -> Arc<RenderImage> {
-    Arc::new(RenderImage::new(vec![image::Frame::new(to_bgra(blurred(thumb)))]))
+    Arc::new(RenderImage::new(vec![image::Frame::new(to_bgra(blurred(
+        thumb,
+    )))]))
 }
 
 pub fn blur_render(img: &RenderImage) -> Option<Arc<RenderImage>> {
     let mut frames = Vec::with_capacity(img.frame_count());
     for i in 0..img.frame_count() {
         let size = img.size(i);
-        let bgra = RgbaImage::from_raw(size.width.0 as u32, size.height.0 as u32, img.as_bytes(i)?.to_vec())?;
+        let bgra = RgbaImage::from_raw(
+            size.width.0 as u32,
+            size.height.0 as u32,
+            img.as_bytes(i)?.to_vec(),
+        )?;
         frames.push(image::Frame::from_parts(blurred(&bgra), 0, 0, img.delay(i)));
     }
     (!frames.is_empty()).then(|| Arc::new(RenderImage::new(frames)))
@@ -93,7 +113,10 @@ pub fn blur_render(img: &RenderImage) -> Option<Arc<RenderImage>> {
 
 pub fn under_tags(thumb: &RgbaImage) -> Option<[u8; 3]> {
     let (w, h) = thumb.dimensions();
-    let (pw, ph) = (w.min((60. * DECODE_SCALE) as u32), h.min((24. * DECODE_SCALE) as u32));
+    let (pw, ph) = (
+        w.min((60. * DECODE_SCALE) as u32),
+        h.min((24. * DECODE_SCALE) as u32),
+    );
     if pw == 0 || ph == 0 {
         return None;
     }
@@ -116,14 +139,25 @@ fn still(src: RgbaImage, spoiler: bool) -> Decoded {
     drop(src);
     let blurred = spoiler.then(|| blur(&thumb));
     let under = under_tags(&thumb);
-    Decoded { image: Arc::new(RenderImage::new(vec![image::Frame::new(to_bgra(thumb))])), blurred, source, under }
+    Decoded {
+        image: Arc::new(RenderImage::new(vec![image::Frame::new(to_bgra(thumb))])),
+        blurred,
+        source,
+        under,
+    }
 }
 
 pub fn decode_image(bytes: &[u8], spoiler: bool) -> Option<Decoded> {
-    let Ok(src) = image::load_from_memory(bytes) else { return ffmpeg_still("avif", bytes, spoiler) };
+    let Ok(src) = image::load_from_memory(bytes) else {
+        return ffmpeg_still("avif", bytes, spoiler);
+    };
     let source = (src.width(), src.height());
     let (w, h) = fit(source.0, source.1, target_px());
-    let thumb = if (w, h) == source { src.into_rgba8() } else { src.thumbnail_exact(w, h).into_rgba8() };
+    let thumb = if (w, h) == source {
+        src.into_rgba8()
+    } else {
+        src.thumbnail_exact(w, h).into_rgba8()
+    };
     let mut d = still(thumb, spoiler);
     d.source = source;
     Some(d)
@@ -148,7 +182,12 @@ pub fn decode_gif(bytes: &[u8], spoiler: bool) -> Option<Decoded> {
         let thumb = shrink(&buf, max);
         drop(buf);
         if spoiler {
-            blurred_frames.push(image::Frame::from_parts(to_bgra(blurred(&thumb)), 0, 0, delay));
+            blurred_frames.push(image::Frame::from_parts(
+                to_bgra(blurred(&thumb)),
+                0,
+                0,
+                delay,
+            ));
         }
         if under.is_none() {
             under = under_tags(&thumb);
@@ -167,9 +206,17 @@ pub fn decode_gif(bytes: &[u8], spoiler: bool) -> Option<Decoded> {
     if frames.is_empty() {
         return None;
     }
-    let frames: Vec<image::Frame> = frames.into_iter().map(|(img, d)| image::Frame::from_parts(to_bgra(img), 0, 0, d)).collect();
+    let frames: Vec<image::Frame> = frames
+        .into_iter()
+        .map(|(img, d)| image::Frame::from_parts(to_bgra(img), 0, 0, d))
+        .collect();
     let blurred = (!blurred_frames.is_empty()).then(|| Arc::new(RenderImage::new(blurred_frames)));
-    Some(Decoded { image: Arc::new(RenderImage::new(frames)), blurred, source, under })
+    Some(Decoded {
+        image: Arc::new(RenderImage::new(frames)),
+        blurred,
+        source,
+        under,
+    })
 }
 
 pub fn decode_video(name: &str, bytes: &[u8], spoiler: bool) -> Option<Decoded> {
@@ -190,7 +237,10 @@ fn ffmpeg_still(ext: &str, bytes: &[u8], spoiler: bool) -> Option<Decoded> {
         .args(["-hide_banner", "-loglevel", "error", "-nostdin", "-i"])
         .arg(&path)
         .args(["-an", "-sn", "-frames:v", "1", "-vf"])
-        .arg(format!("scale=w='min(iw,{})':h='min(ih,{})':force_original_aspect_ratio=decrease", max.0, max.1))
+        .arg(format!(
+            "scale=w='min(iw,{})':h='min(ih,{})':force_original_aspect_ratio=decrease",
+            max.0, max.1
+        ))
         .args(["-f", "image2pipe", "-c:v", "png", "-"])
         .stdin(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
@@ -215,7 +265,9 @@ mod tests {
     use super::*;
 
     fn png(w: u32, h: u32) -> Vec<u8> {
-        let img = RgbaImage::from_fn(w, h, |x, y| image::Rgba([(x % 256) as u8, (y % 256) as u8, 128, 255]));
+        let img = RgbaImage::from_fn(w, h, |x, y| {
+            image::Rgba([(x % 256) as u8, (y % 256) as u8, 128, 255])
+        });
         let mut out = std::io::Cursor::new(Vec::new());
         img.write_to(&mut out, image::ImageFormat::Png).unwrap();
         out.into_inner()
@@ -226,7 +278,11 @@ mod tests {
         {
             let mut enc = image::codecs::gif::GifEncoder::new(&mut out);
             let frames = (0..n).map(|i| {
-                let img = RgbaImage::from_pixel(w as u32, h as u32, image::Rgba([(i * 40) as u8, 0, 0, 255]));
+                let img = RgbaImage::from_pixel(
+                    w as u32,
+                    h as u32,
+                    image::Rgba([(i * 40) as u8, 0, 0, 255]),
+                );
                 image::Frame::from_parts(img, 0, 0, image::Delay::from_numer_denom_ms(50, 1))
             });
             enc.encode_frames(frames).unwrap();
@@ -284,13 +340,23 @@ mod tests {
         assert!(d.image.size(0).width.0 <= 368 && d.image.size(0).height.0 <= 312);
         assert!(render_bytes(&d.image) <= 6 * 368 * 312 * 4);
         let s = decode_gif(&gif(80, 60, 4), true).unwrap();
-        assert_eq!(s.blurred.as_ref().unwrap().frame_count(), 4, "a spoilered GIF stays animated under the blur");
+        assert_eq!(
+            s.blurred.as_ref().unwrap().frame_count(),
+            4,
+            "a spoilered GIF stays animated under the blur"
+        );
         assert_eq!(blur_render(&s.image).unwrap().frame_count(), 4);
     }
 
     #[test]
     fn tags_read_the_colour_under_them() {
-        let img = RgbaImage::from_fn(200, 100, |x, y| if x < 120 && y >= 52 { image::Rgba([200, 10, 20, 255]) } else { image::Rgba([0, 0, 0, 255]) });
+        let img = RgbaImage::from_fn(200, 100, |x, y| {
+            if x < 120 && y >= 52 {
+                image::Rgba([200, 10, 20, 255])
+            } else {
+                image::Rgba([0, 0, 0, 255])
+            }
+        });
         assert_eq!(under_tags(&img), Some([200, 10, 20]));
     }
 
@@ -298,7 +364,11 @@ mod tests {
     fn long_gifs_stay_under_the_budget() {
         let d = decode_gif(&gif(400, 300, 80), false).unwrap();
         assert_eq!(d.image.frame_count(), 80);
-        assert!(render_bytes(&d.image) <= GIF_BUDGET, "{}", render_bytes(&d.image));
+        assert!(
+            render_bytes(&d.image) <= GIF_BUDGET,
+            "{}",
+            render_bytes(&d.image)
+        );
     }
 
     #[test]

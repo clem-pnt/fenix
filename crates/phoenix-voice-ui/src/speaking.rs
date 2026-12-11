@@ -52,7 +52,10 @@ pub fn speaking_deco_avatar(user: Option<&User>, size: f32, play: bool) -> AnyEl
             .flex_none()
             .size(px(size))
             .child(face)
-            .child(phoenix_ui_kit::deco::layer(phoenix_ui_kit::deco::src(&deco, play), size))
+            .child(phoenix_ui_kit::deco::layer(
+                phoenix_ui_kit::deco::src(&deco, play),
+                size,
+            ))
             .into_any_element(),
         None => face,
     }
@@ -66,6 +69,9 @@ mod tests {
     fn silent_avatar_uses_the_first_frame() {
         let gif = "https://cdn.discordapp.com/avatars/1/a_ab.gif?size=80";
         assert_eq!(speaking_avatar_src(gif, true).as_ref(), gif);
-        assert_eq!(speaking_avatar_src(gif, false).as_ref(), "https://cdn.discordapp.com/avatars/1/a_ab.png?size=80");
+        assert_eq!(
+            speaking_avatar_src(gif, false).as_ref(),
+            "https://cdn.discordapp.com/avatars/1/a_ab.png?size=80"
+        );
     }
 }

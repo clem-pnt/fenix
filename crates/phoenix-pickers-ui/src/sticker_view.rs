@@ -2,7 +2,10 @@ use gpui::{AnyElement, Context, ParentElement, SharedString, Styled, div, img, p
 use phoenix_backend::{backend::Backend, types::pickers::StickerData};
 use phoenix_model::{Id, ImageRef};
 use phoenix_theme::generated::idx;
-use phoenix_ui_kit::{icon::{Icon, icon}, scrollbar};
+use phoenix_ui_kit::{
+    icon::{Icon, icon},
+    scrollbar,
+};
 
 use crate::{
     grid,
@@ -36,12 +39,19 @@ pub fn load_packs<H: PickerHost>(app: &mut H, cx: &mut Context<H>) {
 }
 
 fn send<H: PickerHost>(app: &mut H, id: Id, window: &mut gpui::Window, cx: &mut Context<H>) {
-    let Some(ch) = app.selected_channel() else { return };
+    let Some(ch) = app.selected_channel() else {
+        return;
+    };
     crate::frame::detach(app.backend().send_sticker(ch, id), cx);
     crate::control::close(app, window, cx);
 }
 
-fn cell<H: PickerHost>(s: &StickerData, section: SharedString, inspected: bool, locked: bool) -> AnyElement {
+fn cell<H: PickerHost>(
+    s: &StickerData,
+    section: SharedString,
+    inspected: bool,
+    locked: bool,
+) -> AnyElement {
     let id = s.id;
     let data = s.clone();
     div()
@@ -52,7 +62,15 @@ fn cell<H: PickerHost>(s: &StickerData, section: SharedString, inspected: bool, 
         .p(px(1.))
         .rounded(px(4.))
         .cursor_pointer()
-        .when(inspected, |d| d.child(div().absolute().inset_0().rounded(px(12.)).bg(tk(idx::INTERACTIVE_BACKGROUND_SELECTED))))
+        .when(inspected, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .rounded(px(12.))
+                    .bg(tk(idx::INTERACTIVE_BACKGROUND_SELECTED)),
+            )
+        })
         .on_hover(move |h, w, cx| {
             if *h {
                 let (data, section) = (data.clone(), section.clone());
@@ -65,22 +83,35 @@ fn cell<H: PickerHost>(s: &StickerData, section: SharedString, inspected: bool, 
                 });
             }
         })
-        .when(!locked, |d| d.on_click(move |_, w, cx| with_host::<H>(cx, w, move |a, w, cx| send(a, id, w, cx))))
+        .when(!locked, |d| {
+            d.on_click(move |_, w, cx| with_host::<H>(cx, w, move |a, w, cx| send(a, id, w, cx)))
+        })
         .child(
             div()
                 .relative()
                 .size_full()
-                .when(locked, |d| d.opacity(if phoenix_theme::is_light() { 0.4 } else { 0.3 }))
+                .when(locked, |d| {
+                    d.opacity(if phoenix_theme::is_light() { 0.4 } else { 0.3 })
+                })
                 .child(sticker_graphic(s, CELL - 2.)),
         )
         .into_any_element()
 }
 
-type Section = (SharedString, Option<(ImageRef, SharedString)>, Vec<StickerData>, bool);
+type Section = (
+    SharedString,
+    Option<(ImageRef, SharedString)>,
+    Vec<StickerData>,
+    bool,
+);
 
 pub fn render_body<H: PickerHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     let p = cx.global::<Pickers>();
-    let q = p.open.as_ref().map(|o| o.input.read(cx).value().trim().to_lowercase()).unwrap_or_default();
+    let q = p
+        .open
+        .as_ref()
+        .map(|o| o.input.read(cx).value().trim().to_lowercase())
+        .unwrap_or_default();
     let premium = app.backend().has_premium();
     let sel_guild = app.selected_guild();
     let mut sections: Vec<Section> = Vec::new();
@@ -89,14 +120,29 @@ pub fn render_body<H: PickerHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         guilds.sort_by_key(|g| g.id != sel);
     }
     for g in guilds {
-        let st: Vec<_> = app.backend().guild_stickers(g.id).into_iter().filter(|s| matches(s, &q)).collect();
+        let st: Vec<_> = app
+            .backend()
+            .guild_stickers(g.id)
+            .into_iter()
+            .filter(|s| matches(s, &q))
+            .collect();
         if !st.is_empty() {
             let locked = !premium && Some(g.id) != sel_guild;
-            sections.push((g.name.clone(), Some((g.icon.clone(), g.acronym.clone())), st, locked));
+            sections.push((
+                g.name.clone(),
+                Some((g.icon.clone(), g.acronym.clone())),
+                st,
+                locked,
+            ));
         }
     }
     for pack in p.stickers.packs.iter().flatten() {
-        let st: Vec<_> = pack.stickers.iter().filter(|s| matches(s, &q)).cloned().collect();
+        let st: Vec<_> = pack
+            .stickers
+            .iter()
+            .filter(|s| matches(s, &q))
+            .cloned()
+            .collect();
         if !st.is_empty() {
             sections.push((pack.name.clone(), None, st, false));
         }
@@ -108,7 +154,13 @@ pub fn render_body<H: PickerHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         let freq: Vec<StickerData> = f
             .stickers
             .iter()
-            .filter_map(|id| sections.iter().flat_map(|s| s.2.iter()).find(|d| d.id == *id).cloned())
+            .filter_map(|id| {
+                sections
+                    .iter()
+                    .flat_map(|s| s.2.iter())
+                    .find(|d| d.id == *id)
+                    .cloned()
+            })
             .take(20)
             .collect();
         if !freq.is_empty() {
@@ -117,14 +169,28 @@ pub fn render_body<H: PickerHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         }
     }
     if sections.is_empty() {
-        return empty_state(if p.stickers.loading { phoenix_i18n::t!("picker.loading_stickers") } else { phoenix_i18n::t!("picker.no_stickers") });
+        return empty_state(if p.stickers.loading {
+            phoenix_i18n::t!("picker.loading_stickers")
+        } else {
+            phoenix_i18n::t!("picker.no_stickers")
+        });
     }
-    let origin = |id: Id| sections.iter().skip(usize::from(has_frequent)).find(|s| s.2.iter().any(|d| d.id == id)).map(|s| s.0.clone());
+    let origin = |id: Id| {
+        sections
+            .iter()
+            .skip(usize::from(has_frequent))
+            .find(|s| s.2.iter().any(|d| d.id == id))
+            .map(|s| s.0.clone())
+    };
     let inspected = p
         .stickers
         .inspected
         .clone()
-        .or_else(|| sections.first().and_then(|s| s.2.first().map(|d| (d.clone(), s.0.clone()))))
+        .or_else(|| {
+            sections
+                .first()
+                .and_then(|s| s.2.first().map(|d| (d.clone(), s.0.clone())))
+        })
         .map(|(d, from)| {
             let from = origin(d.id).unwrap_or(from);
             (d, from)
@@ -132,33 +198,57 @@ pub fn render_body<H: PickerHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     let insp_id = inspected.as_ref().map(|(d, _)| d.id);
 
     let scroll = scrollbar::handle("sticker-scroll");
-    let mut body = div().id("sticker-scroll").track_scroll(&scroll).size_full().overflow_y_scroll().pl(px(8.));
+    let mut body = div()
+        .id("sticker-scroll")
+        .track_scroll(&scroll)
+        .size_full()
+        .overflow_y_scroll()
+        .pl(px(8.));
     let mut rail = grid::rail();
     for (si, (title, gicon, st, locked)) in sections.iter().enumerate() {
         let is_frequent = has_frequent && si == 0;
-        let clock = |size: f32| gpui::svg().path(phoenix_theme::icons::path("picker/clock")).size(px(size)).flex_none();
+        let clock = |size: f32| {
+            gpui::svg()
+                .path(phoenix_theme::icons::path("picker/clock"))
+                .size(px(size))
+                .flex_none()
+        };
         let lead = if is_frequent {
-            Some(clock(16.).text_color(tk(idx::TEXT_DEFAULT)).into_any_element())
+            Some(
+                clock(16.)
+                    .text_color(tk(idx::TEXT_DEFAULT))
+                    .into_any_element(),
+            )
         } else {
             gicon.as_ref().and_then(|(i, _)| match i {
-                ImageRef::Url(u) => Some(img(u.clone()).size(px(16.)).rounded(px(4.)).flex_none().into_any_element()),
+                ImageRef::Url(u) => Some(
+                    img(u.clone())
+                        .size(px(16.))
+                        .rounded(px(4.))
+                        .flex_none()
+                        .into_any_element(),
+                ),
                 _ => None,
             })
         };
         body = body.child(section_header(lead, title.clone()).ml(px(-8.)));
         let mut sec = div().flex().flex_col().pb(px(12.));
         for chunk in st.chunks(COLS) {
-            let row = div()
-                .flex()
-                .gap(px(COL_GAP))
-                .mb(px(ROW_GAP))
-                .children(chunk.iter().map(|s| cell::<H>(s, title.clone(), Some(s.id) == insp_id, *locked)));
+            let row = div().flex().gap(px(COL_GAP)).mb(px(ROW_GAP)).children(
+                chunk
+                    .iter()
+                    .map(|s| cell::<H>(s, title.clone(), Some(s.id) == insp_id, *locked)),
+            );
             sec = sec.child(row);
         }
         body = body.child(sec);
         let content: AnyElement = match gicon {
             _ if is_frequent => clock(24.)
-                .text_color(tk(if si == 0 { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::INTERACTIVE_TEXT_DEFAULT }))
+                .text_color(tk(if si == 0 {
+                    idx::INTERACTIVE_TEXT_ACTIVE
+                } else {
+                    idx::INTERACTIVE_TEXT_DEFAULT
+                }))
                 .into_any_element(),
             Some((i, a)) => grid::rail_guild_icon(i, a),
             None => icon(Icon::Sticker, 24., tk(idx::INTERACTIVE_TEXT_DEFAULT)).into_any_element(),
@@ -180,7 +270,18 @@ pub fn render_body<H: PickerHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
                 Some(g) => grid::rail_guild_icon(&g.icon, &g.acronym),
                 None => sticker_graphic(&d, 32.),
             };
-            grid::inspector(Some(sticker_graphic(&d, 28.)), Some(d.name.clone()), Some(from), Some(div().ml(px(8.)).flex_none().child(trailing).into_any_element()))
+            grid::inspector(
+                Some(sticker_graphic(&d, 28.)),
+                Some(d.name.clone()),
+                Some(from),
+                Some(
+                    div()
+                        .ml(px(8.))
+                        .flex_none()
+                        .child(trailing)
+                        .into_any_element(),
+                ),
+            )
         }
         None => grid::inspector(None, None, None, None),
     };
@@ -188,7 +289,21 @@ pub fn render_body<H: PickerHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         .size_full()
         .flex()
         .child(grid::rail_shell(rail, shortcut))
-        .child(div().flex_1().min_w_0().flex().flex_col().child(scrollbar::host(scrollbar::Bar::Thin).flex_1().min_h_0().child(body).children(scrollbar::bar_for("sticker-scroll", scrollbar::Bar::Thin))).child(footer))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .child(
+                    scrollbar::host(scrollbar::Bar::Thin)
+                        .flex_1()
+                        .min_h_0()
+                        .child(body)
+                        .children(scrollbar::bar_for("sticker-scroll", scrollbar::Bar::Thin)),
+                )
+                .child(footer),
+        )
         .into_any_element()
 }
 

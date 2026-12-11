@@ -42,12 +42,34 @@ pub fn user(u: &api::User) -> phoenix_model::User {
         avatar,
         bot: u.bot || u.system,
         verified_bot: u.system || u.public_flags.is_some_and(|f| f & (1 << 16) != 0),
-        tag: u.primary_guild.as_ref().and_then(|p| Some((p.shown_tag()?.to_owned().into(), p.badge_url().map(Into::into)))),
-        tag_guild: u.primary_guild.as_ref().and_then(|p| p.shown_tag().and(p.identity_guild_id).map(id)),
-        nameplate: u.nameplate().map(|(url, pal)| (url.into(), pal.as_deref().and_then(phoenix_backend::rest::nameplate::palette_dark))),
-        name_style: u.display_name_styles.as_ref().map(|s| (s.font_id, s.effect_id, s.colors.clone())),
+        tag: u.primary_guild.as_ref().and_then(|p| {
+            Some((
+                p.shown_tag()?.to_owned().into(),
+                p.badge_url().map(Into::into),
+            ))
+        }),
+        tag_guild: u
+            .primary_guild
+            .as_ref()
+            .and_then(|p| p.shown_tag().and(p.identity_guild_id).map(id)),
+        nameplate: u.nameplate().map(|(url, pal)| {
+            (
+                url.into(),
+                pal.as_deref()
+                    .and_then(phoenix_backend::rest::nameplate::palette_dark),
+            )
+        }),
+        name_style: u
+            .display_name_styles
+            .as_ref()
+            .map(|s| (s.font_id, s.effect_id, s.colors.clone())),
         decoration: decoration_url(u),
-        flags: u.flags.unwrap_or(0) | if u.system { phoenix_model::User::SYSTEM_USER } else { 0 },
+        flags: u.flags.unwrap_or(0)
+            | if u.system {
+                phoenix_model::User::SYSTEM_USER
+            } else {
+                0
+            },
     }
 }
 
@@ -58,7 +80,13 @@ pub fn decoration_url(u: &api::User) -> Option<SharedString> {
 pub fn member_avatar_url(g: api::GuildId, u: api::UserId, m: &api::Member) -> Option<SharedString> {
     let h = m.avatar.as_deref().filter(|h| !h.is_empty())?;
     let ext = if h.starts_with("a_") { "gif" } else { "png" };
-    Some(format!("https://cdn.discordapp.com/guilds/{}/users/{}/avatars/{h}.{ext}?size={AVATAR_SIZE}", g.0, u.0).into())
+    Some(
+        format!(
+            "https://cdn.discordapp.com/guilds/{}/users/{}/avatars/{h}.{ext}?size={AVATAR_SIZE}",
+            g.0, u.0
+        )
+        .into(),
+    )
 }
 
 pub fn member_decoration_url(m: &api::Member) -> Option<SharedString> {
@@ -66,7 +94,13 @@ pub fn member_decoration_url(m: &api::Member) -> Option<SharedString> {
 }
 
 pub fn member_nameplate(m: &api::Member) -> Option<(SharedString, Option<u32>)> {
-    m.nameplate().map(|(url, pal)| (url.into(), pal.as_deref().and_then(phoenix_backend::rest::nameplate::palette_dark)))
+    m.nameplate().map(|(url, pal)| {
+        (
+            url.into(),
+            pal.as_deref()
+                .and_then(phoenix_backend::rest::nameplate::palette_dark),
+        )
+    })
 }
 
 fn live_sound(x: &api::SoundboardSound, guild: api::GuildId) -> phoenix_model::SoundboardSound {
@@ -92,11 +126,17 @@ pub fn presence(status: &str) -> phoenix_model::Presence {
 }
 
 pub fn activity(activities: &[Value]) -> Option<SharedString> {
-    let a = activities.iter().find(|a| a.get("type").and_then(Value::as_u64) != Some(6))?;
+    let a = activities
+        .iter()
+        .find(|a| a.get("type").and_then(Value::as_u64) != Some(6))?;
     let kind = a.get("type").and_then(Value::as_u64).unwrap_or(0);
     let name = a.get("name").and_then(Value::as_str).unwrap_or_default();
     let text = match kind {
-        4 => a.get("state").and_then(Value::as_str).unwrap_or_default().to_owned(),
+        4 => a
+            .get("state")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned(),
         1 => phoenix_i18n::t!("activity.streaming_n", n = name).to_string(),
         2 => phoenix_i18n::t!("activity.listening_n", n = name).to_string(),
         3 => phoenix_i18n::t!("activity.watching_n", n = name).to_string(),
@@ -106,28 +146,63 @@ pub fn activity(activities: &[Value]) -> Option<SharedString> {
     (!text.trim().is_empty()).then(|| text.into())
 }
 
-fn embed_media(m: &Option<api::EmbedMedia>, atts: &[api::Attachment]) -> Option<phoenix_model::EmbedMedia> {
+fn embed_media(
+    m: &Option<api::EmbedMedia>,
+    atts: &[api::Attachment],
+) -> Option<phoenix_model::EmbedMedia> {
     let m = m.as_ref()?;
-    let url = m.proxy_url.clone().filter(|u| u.starts_with("https://")).or_else(|| m.url.clone())?;
+    let url = m
+        .proxy_url
+        .clone()
+        .filter(|u| u.starts_with("https://"))
+        .or_else(|| m.url.clone())?;
     let (mut w, mut h) = (m.width.unwrap_or(0), m.height.unwrap_or(0));
     if w == 0 || h == 0 {
-        let path = |u: &str| u.split('?').next().unwrap_or("").rsplit('/').take(2).collect::<Vec<_>>().join("/");
+        let path = |u: &str| {
+            u.split('?')
+                .next()
+                .unwrap_or("")
+                .rsplit('/')
+                .take(2)
+                .collect::<Vec<_>>()
+                .join("/")
+        };
         let want = path(&url);
-        if let Some(a) = atts.iter().find(|a| path(&a.url) == want || path(&a.proxy_url) == want) {
+        if let Some(a) = atts
+            .iter()
+            .find(|a| path(&a.url) == want || path(&a.proxy_url) == want)
+        {
             (w, h) = (a.width.unwrap_or(0), a.height.unwrap_or(0));
         }
     }
-    Some(phoenix_model::EmbedMedia { url: url.into(), width: w, height: h })
+    Some(phoenix_model::EmbedMedia {
+        url: url.into(),
+        width: w,
+        height: h,
+    })
 }
 
 fn forward_snapshot(m: &api::Message) -> Option<(api::Message, phoenix_model::Forward)> {
     let snap = m.message_snapshots.as_ref()?.get(0)?.get("message")?;
     let mut v = serde_json::to_value(m).ok()?;
     let o = v.as_object_mut()?;
-    for k in ["content", "attachments", "embeds", "edited_timestamp", "sticker_items"] {
-        o.insert(k.into(), snap.get(k).cloned().unwrap_or(serde_json::Value::Null));
+    for k in [
+        "content",
+        "attachments",
+        "embeds",
+        "edited_timestamp",
+        "sticker_items",
+    ] {
+        o.insert(
+            k.into(),
+            snap.get(k).cloned().unwrap_or(serde_json::Value::Null),
+        );
     }
-    for k in ["message_snapshots", "message_reference", "referenced_message"] {
+    for k in [
+        "message_snapshots",
+        "message_reference",
+        "referenced_message",
+    ] {
         o.remove(k);
     }
     if o.get("content").is_some_and(|c| c.is_null()) {
@@ -145,11 +220,17 @@ fn forward_snapshot(m: &api::Message) -> Option<(api::Message, phoenix_model::Fo
         .and_then(|t| t.as_str())
         .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
         .map(|t| t.timestamp())
-        .or_else(|| r.and_then(|r| r.message_id).map(|i| (i.timestamp_ms() / 1000) as i64))
+        .or_else(|| {
+            r.and_then(|r| r.message_id)
+                .map(|i| (i.timestamp_ms() / 1000) as i64)
+        })
         .unwrap_or(0);
     let f = phoenix_model::Forward {
         guild: r.and_then(|r| r.guild_id).map(id),
-        channel: r.and_then(|r| r.channel_id).map(id).unwrap_or(id(m.channel_id)),
+        channel: r
+            .and_then(|r| r.channel_id)
+            .map(id)
+            .unwrap_or(id(m.channel_id)),
         timestamp: ts,
     };
     Some((inner, f))
@@ -185,60 +266,113 @@ pub fn message(m: &api::Message) -> phoenix_model::Message {
         author: id(m.author.id),
         timestamp: (m.id.timestamp_ms() / 1000) as i64,
         edited: m.edited_timestamp.is_some(),
-        edited_at: m.edited_timestamp.as_deref().and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok()).map_or(0, |d| d.timestamp()),
+        edited_at: m
+            .edited_timestamp
+            .as_deref()
+            .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+            .map_or(0, |d| d.timestamp()),
         content: m.content.clone().into(),
         reply_to,
         reply_mentions_author: m
             .referenced_message
             .as_ref()
             .is_some_and(|r| m.mentions.iter().any(|u| u.user.id == r.author.id)),
-        reply_preview: m.referenced_message.as_ref().filter(|_| reply_to.is_some()).map(|r| {
-            let nick = r.member.as_ref().and_then(|mb| mb.nick.as_deref()).filter(|n| !n.is_empty()).map(|n| collapse_ws(n).into());
-            (id(r.author.id), nick, r.content.clone().into())
+        reply_preview: m
+            .referenced_message
+            .as_ref()
+            .filter(|_| reply_to.is_some())
+            .map(|r| {
+                let nick = r
+                    .member
+                    .as_ref()
+                    .and_then(|mb| mb.nick.as_deref())
+                    .filter(|n| !n.is_empty())
+                    .map(|n| collapse_ws(n).into());
+                (id(r.author.id), nick, r.content.clone().into())
+            }),
+        reply_voice: m.referenced_message.as_ref().is_some_and(|r| {
+            r.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0
         }),
-        reply_voice: m.referenced_message.as_ref().is_some_and(|r| r.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0),
-        reply_ref: m.referenced_message.as_ref().filter(|_| reply_to.is_some()).map(|r| Box::new(message(r))),
+        reply_ref: m
+            .referenced_message
+            .as_ref()
+            .filter(|_| reply_to.is_some())
+            .map(|r| Box::new(message(r))),
         forward: None,
-        author_nick: m.member.as_ref().and_then(|mb| mb.nick.as_deref()).filter(|n| !n.is_empty()).map(|n| collapse_ws(n).into()),
-        embeds: phoenix_model::merge_embeds_on_url(m
-            .embeds
-            .iter()
-            .filter(|e| e.title.is_some() || e.description.is_some() || e.image.is_some() || e.thumbnail.is_some() || e.author.is_some() || !e.fields.is_empty())
-            .map(|e| phoenix_model::Embed {
-                color: e.color,
-                provider: e.provider.as_ref().and_then(|p| p.name.clone()).map(Into::into),
-                provider_url: e.provider.as_ref().and_then(|p| p.url.clone()).filter(|u| u.starts_with("http")).map(Into::into),
-                title: e.title.clone().map(Into::into),
-                description: e.description.clone().map(Into::into),
-                url: e.url.clone().map(Into::into),
-                kind: e.kind.clone().map(Into::into),
-                thumbnail: embed_media(&e.thumbnail, &m.attachments),
-                image: embed_media(&e.image, &m.attachments),
-                images: Vec::new(),
-                video: embed_media(&e.video, &m.attachments),
-                author: e.author.as_ref().map(|a| phoenix_model::EmbedAuthor {
-                    name: a.name.clone().into(),
-                    url: a.url.clone().map(Into::into),
-                    icon: a.proxy_icon_url.clone().or_else(|| a.icon_url.clone()).map(Into::into),
-                }),
-                fields: e
-                    .fields
-                    .iter()
-                    .map(|f| phoenix_model::EmbedField { name: f.name.clone().into(), value: f.value.clone().into(), inline: f.inline })
-                    .collect(),
-                footer: e.footer.as_ref().map(|f| phoenix_model::EmbedFooter {
-                    text: f.text.clone().into(),
-                    icon: f.proxy_icon_url.clone().or_else(|| f.icon_url.clone()).map(Into::into),
-                }),
-                timestamp: e
-                    .timestamp
-                    .as_deref()
-                    .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
-                    .map(|d| d.timestamp()),
-                harm: phoenix_model::Attachment::harm_from_flags(e.flags),
-                unscanned: embed_unscanned(e, m.author.bot),
-            })
-            .collect()),
+        author_nick: m
+            .member
+            .as_ref()
+            .and_then(|mb| mb.nick.as_deref())
+            .filter(|n| !n.is_empty())
+            .map(|n| collapse_ws(n).into()),
+        embeds: phoenix_model::merge_embeds_on_url(
+            m.embeds
+                .iter()
+                .filter(|e| {
+                    e.title.is_some()
+                        || e.description.is_some()
+                        || e.image.is_some()
+                        || e.thumbnail.is_some()
+                        || e.author.is_some()
+                        || !e.fields.is_empty()
+                })
+                .map(|e| phoenix_model::Embed {
+                    color: e.color,
+                    provider: e
+                        .provider
+                        .as_ref()
+                        .and_then(|p| p.name.clone())
+                        .map(Into::into),
+                    provider_url: e
+                        .provider
+                        .as_ref()
+                        .and_then(|p| p.url.clone())
+                        .filter(|u| u.starts_with("http"))
+                        .map(Into::into),
+                    title: e.title.clone().map(Into::into),
+                    description: e.description.clone().map(Into::into),
+                    url: e.url.clone().map(Into::into),
+                    kind: e.kind.clone().map(Into::into),
+                    thumbnail: embed_media(&e.thumbnail, &m.attachments),
+                    image: embed_media(&e.image, &m.attachments),
+                    images: Vec::new(),
+                    video: embed_media(&e.video, &m.attachments),
+                    author: e.author.as_ref().map(|a| phoenix_model::EmbedAuthor {
+                        name: a.name.clone().into(),
+                        url: a.url.clone().map(Into::into),
+                        icon: a
+                            .proxy_icon_url
+                            .clone()
+                            .or_else(|| a.icon_url.clone())
+                            .map(Into::into),
+                    }),
+                    fields: e
+                        .fields
+                        .iter()
+                        .map(|f| phoenix_model::EmbedField {
+                            name: f.name.clone().into(),
+                            value: f.value.clone().into(),
+                            inline: f.inline,
+                        })
+                        .collect(),
+                    footer: e.footer.as_ref().map(|f| phoenix_model::EmbedFooter {
+                        text: f.text.clone().into(),
+                        icon: f
+                            .proxy_icon_url
+                            .clone()
+                            .or_else(|| f.icon_url.clone())
+                            .map(Into::into),
+                    }),
+                    timestamp: e
+                        .timestamp
+                        .as_deref()
+                        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+                        .map(|d| d.timestamp()),
+                    harm: phoenix_model::Attachment::harm_from_flags(e.flags),
+                    unscanned: embed_unscanned(e, m.author.bot),
+                })
+                .collect(),
+        ),
         attachments: m
             .attachments
             .iter()
@@ -254,11 +388,23 @@ pub fn message(m: &api::Message) -> phoenix_model::Message {
                 } else {
                     phoenix_model::AttachmentKind::File
                 };
-                let proxy = if a.proxy_url.starts_with("https://") { &a.proxy_url } else { &a.url };
+                let proxy = if a.proxy_url.starts_with("https://") {
+                    &a.proxy_url
+                } else {
+                    &a.url
+                };
                 phoenix_model::Attachment {
                     id: id(a.id),
                     filename: a.filename.clone().into(),
-                    url: if matches!(kind, phoenix_model::AttachmentKind::File | phoenix_model::AttachmentKind::Audio) { a.url.clone() } else { proxy.clone() }.into(),
+                    url: if matches!(
+                        kind,
+                        phoenix_model::AttachmentKind::File | phoenix_model::AttachmentKind::Audio
+                    ) {
+                        a.url.clone()
+                    } else {
+                        proxy.clone()
+                    }
+                    .into(),
                     width: a.width.unwrap_or(0),
                     height: a.height.unwrap_or(0),
                     is_image: kind == phoenix_model::AttachmentKind::Image,
@@ -268,12 +414,19 @@ pub fn message(m: &api::Message) -> phoenix_model::Message {
                     spoiler: a.flags & 8 != 0 || a.filename.starts_with("SPOILER_"),
                     harm: phoenix_model::Attachment::harm_from_flags(a.flags),
                     unscanned: phoenix_base::prefs::unscanned_from_version(a.content_scan_version),
-                    description: a.description.clone().filter(|d| !d.is_empty()).map(Into::into),
-                    voice: (kind == phoenix_model::AttachmentKind::Audio && (m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE != 0 || a.waveform.is_some()))
-                        .then(|| phoenix_model::VoiceMeta {
-                            duration_secs: a.duration_secs.unwrap_or(0.),
-                            waveform: a.waveform.clone().unwrap_or_default().into(),
-                        }),
+                    description: a
+                        .description
+                        .clone()
+                        .filter(|d| !d.is_empty())
+                        .map(Into::into),
+                    voice: (kind == phoenix_model::AttachmentKind::Audio
+                        && (m.flags & phoenix_voice::audio::voice_message::FLAG_IS_VOICE_MESSAGE
+                            != 0
+                            || a.waveform.is_some()))
+                    .then(|| phoenix_model::VoiceMeta {
+                        duration_secs: a.duration_secs.unwrap_or(0.),
+                        waveform: a.waveform.clone().unwrap_or_default().into(),
+                    }),
                     clip: kind == phoenix_model::AttachmentKind::Video && a.flags & 1 != 0,
                     thumbnail: a.flags & 2 != 0,
                 }
@@ -288,7 +441,8 @@ pub fn message(m: &api::Message) -> phoenix_model::Message {
                 };
                 phoenix_model::Attachment {
                     filename: st.name.clone().into(),
-                    url: phoenix_media::sticker_play_url(st.id.0, format).unwrap_or_else(|| phoenix_media::lottie::url(st.id.0)),
+                    url: phoenix_media::sticker_play_url(st.id.0, format)
+                        .unwrap_or_else(|| phoenix_media::lottie::url(st.id.0)),
                     width: 160,
                     height: 160,
                     kind: phoenix_model::AttachmentKind::Sticker(format),
@@ -296,28 +450,43 @@ pub fn message(m: &api::Message) -> phoenix_model::Message {
                 }
             }))
             .collect(),
-        soundboard_sounds: m.soundboard_sounds.iter().map(|s| phoenix_model::SoundboardSound {
-            id: id(s.sound_id),
-            guild: s.guild_id.map(id),
-            name: s.name.clone().filter(|n| !n.is_empty()).map(Into::into),
-            emoji_id: s.emoji_id.map(id),
-            emoji_name: s.emoji_name.clone().filter(|n| !n.is_empty()).map(Into::into),
-            volume: 1.0,
-            available: true,
-            user: None,
-        }).collect(),
+        soundboard_sounds: m
+            .soundboard_sounds
+            .iter()
+            .map(|s| phoenix_model::SoundboardSound {
+                id: id(s.sound_id),
+                guild: s.guild_id.map(id),
+                name: s.name.clone().filter(|n| !n.is_empty()).map(Into::into),
+                emoji_id: s.emoji_id.map(id),
+                emoji_name: s
+                    .emoji_name
+                    .clone()
+                    .filter(|n| !n.is_empty())
+                    .map(Into::into),
+                volume: 1.0,
+                available: true,
+                user: None,
+            })
+            .collect(),
         reactions: m
             .reactions
             .iter()
             .map(|r| phoenix_model::Reaction {
                 emoji: match (&r.emoji.id, &r.emoji.name) {
-                    (Some(eid), Some(n)) => {
-                        format!("<{}:{n}:{}>", if r.emoji.animated { "a" } else { "" }, eid.0).into()
-                    }
+                    (Some(eid), Some(n)) => format!(
+                        "<{}:{n}:{}>",
+                        if r.emoji.animated { "a" } else { "" },
+                        eid.0
+                    )
+                    .into(),
                     (_, Some(n)) => n.clone().into(),
                     _ => "?".into(),
                 },
-                count: if r.count_details.normal + r.count_details.burst > 0 { r.count_details.normal } else { r.count },
+                count: if r.count_details.normal + r.count_details.burst > 0 {
+                    r.count_details.normal
+                } else {
+                    r.count
+                },
                 me: r.me,
                 emoji_id: r.emoji.id.map(id),
                 burst_count: r.count_details.burst,
@@ -326,9 +495,20 @@ pub fn message(m: &api::Message) -> phoenix_model::Message {
             })
             .collect(),
         kind: match message_kind(m.kind) {
-            phoenix_model::MessageKind::RecipientAdd(_) => phoenix_model::MessageKind::RecipientAdd(m.mentions.first().map(|x| id(x.user.id))),
-            phoenix_model::MessageKind::RecipientRemove(_) => phoenix_model::MessageKind::RecipientRemove(m.mentions.first().map(|x| id(x.user.id))),
-            phoenix_model::MessageKind::PollResult(_) => phoenix_model::MessageKind::PollResult(m.message_reference.as_ref().and_then(|r| r.message_id).map(id)),
+            phoenix_model::MessageKind::RecipientAdd(_) => {
+                phoenix_model::MessageKind::RecipientAdd(m.mentions.first().map(|x| id(x.user.id)))
+            }
+            phoenix_model::MessageKind::RecipientRemove(_) => {
+                phoenix_model::MessageKind::RecipientRemove(
+                    m.mentions.first().map(|x| id(x.user.id)),
+                )
+            }
+            phoenix_model::MessageKind::PollResult(_) => phoenix_model::MessageKind::PollResult(
+                m.message_reference
+                    .as_ref()
+                    .and_then(|r| r.message_id)
+                    .map(id),
+            ),
             k => k,
         },
         pinned: m.pinned,
@@ -350,18 +530,26 @@ pub fn message(m: &api::Message) -> phoenix_model::Message {
         has_mentions: !m.mentions.is_empty() || !m.mention_roles.is_empty() || m.mention_everyone,
         mention_users: m.mentions.iter().map(|u| id(u.user.id)).collect(),
         tts: m.tts,
-        interaction: m.command_use().map(|(iid, u, name, command_type, target)| phoenix_model::CommandUse {
-            id: id(iid),
-            user: id(u.id),
-            name: name.into(),
-            command_type,
-            target: target.map(|t| id(t.id)),
+        interaction: m.command_use().map(|(iid, u, name, command_type, target)| {
+            phoenix_model::CommandUse {
+                id: id(iid),
+                user: id(u.id),
+                name: name.into(),
+                command_type,
+                target: target.map(|t| id(t.id)),
+            }
         }),
         call: m.call.as_ref().map(|c| {
-            let ms = |t: &str| chrono::DateTime::parse_from_rfc3339(t).ok().map(|d| d.timestamp_millis());
+            let ms = |t: &str| {
+                chrono::DateTime::parse_from_rfc3339(t)
+                    .ok()
+                    .map(|d| d.timestamp_millis())
+            };
             phoenix_model::CallInfo {
                 participants: c.participants.iter().map(|p| id(*p)).collect(),
-                duration_ms: c.ended_timestamp.as_deref().and_then(ms).map(|end| end - ms(m.timestamp.as_str()).unwrap_or(m.id.timestamp_ms() as i64)),
+                duration_ms: c.ended_timestamp.as_deref().and_then(ms).map(|end| {
+                    end - ms(m.timestamp.as_str()).unwrap_or(m.id.timestamp_ms() as i64)
+                }),
             }
         }),
         sys: sys_data(m),
@@ -373,16 +561,38 @@ fn sys_data(m: &api::Message) -> Option<Box<phoenix_model::SysData>> {
     if matches!(kind, 0 | 19 | 20 | 23) {
         return None;
     }
-    let text = |v: Option<&serde_json::Value>| v.and_then(|v| v.as_str()).map(|s| SharedString::from(s.to_owned()));
+    let text = |v: Option<&serde_json::Value>| {
+        v.and_then(|v| v.as_str())
+            .map(|s| SharedString::from(s.to_owned()))
+    };
     let role = m.role_subscription_data.as_ref();
     let data = phoenix_model::SysData {
         app_name: text(m.application.as_ref().and_then(|a| a.get("name"))),
         tier_name: text(role.and_then(|r| r.get("tier_name"))),
-        months: role.and_then(|r| r.get("total_months_subscribed")).and_then(|v| v.as_u64()).map_or(0, |v| v as u32),
-        renewal: role.and_then(|r| r.get("is_renewal")).and_then(|v| v.as_bool()).unwrap_or(false),
-        product: text(m.purchase_notification.as_ref().and_then(|p| p.get("guild_product_purchase")).and_then(|p| p.get("product_name"))),
-        ref_channel: m.message_reference.as_ref().and_then(|r| r.channel_id).map(id),
-        ref_guild: m.message_reference.as_ref().and_then(|r| r.guild_id).map(id),
+        months: role
+            .and_then(|r| r.get("total_months_subscribed"))
+            .and_then(|v| v.as_u64())
+            .map_or(0, |v| v as u32),
+        renewal: role
+            .and_then(|r| r.get("is_renewal"))
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
+        product: text(
+            m.purchase_notification
+                .as_ref()
+                .and_then(|p| p.get("guild_product_purchase"))
+                .and_then(|p| p.get("product_name")),
+        ),
+        ref_channel: m
+            .message_reference
+            .as_ref()
+            .and_then(|r| r.channel_id)
+            .map(id),
+        ref_guild: m
+            .message_reference
+            .as_ref()
+            .and_then(|r| r.guild_id)
+            .map(id),
         mention: m.mentions.first().map(|x| id(x.user.id)),
     };
     Some(Box::new(data))
@@ -392,7 +602,9 @@ fn message_kind(k: api::MessageType) -> phoenix_model::MessageKind {
     use api::MessageType as T;
     use phoenix_model::MessageKind as K;
     match k {
-        T::Default | T::ChatInputCommand | T::ContextMenuCommand | T::ThreadStarterMessage => K::Default,
+        T::Default | T::ChatInputCommand | T::ContextMenuCommand | T::ThreadStarterMessage => {
+            K::Default
+        }
         T::Unknown(26 | 41 | 45 | 47 | 68) => K::Default,
         T::Reply => K::Reply,
         T::UserJoin => K::Join,
@@ -433,7 +645,12 @@ pub fn message_users(m: &api::Message, out: &mut Vec<phoenix_model::User>) {
     }
     out.extend(m.mentions.iter().map(|x| user(&x.user)));
     if let Some((_, u, _, _, t)) = m.command_use() {
-        out.extend([u].into_iter().chain(t).filter(|u| !u.username.is_empty()).map(user));
+        out.extend(
+            [u].into_iter()
+                .chain(t)
+                .filter(|u| !u.username.is_empty())
+                .map(user),
+        );
     }
     if let Some(r) = &m.referenced_message {
         message_users(r, out);
@@ -478,8 +695,15 @@ impl EventReads {
             if e.get("read_state_type").and_then(Value::as_u64) != Some(READ_STATE_GUILD_EVENT) {
                 continue;
             }
-            let Some(g) = e.get("id").and_then(snowflake_value) else { continue };
-            out.acked.insert(g, e.get("last_acked_id").and_then(snowflake_value).unwrap_or(0));
+            let Some(g) = e.get("id").and_then(snowflake_value) else {
+                continue;
+            };
+            out.acked.insert(
+                g,
+                e.get("last_acked_id")
+                    .and_then(snowflake_value)
+                    .unwrap_or(0),
+            );
         }
         out
     }
@@ -521,7 +745,9 @@ impl EventReads {
         let last = self.last_event(g)?;
         let acked = self.acked.get(&g.id.0).copied().or_else(|| {
             let joined = chrono::DateTime::parse_from_rfc3339(g.joined_at.as_deref()?).ok()?;
-            Some(phoenix_backend::types::inbox::snowflake_from_ms(joined.timestamp_millis().max(0) as u64))
+            Some(phoenix_backend::types::inbox::snowflake_from_ms(
+                joined.timestamp_millis().max(0) as u64,
+            ))
         });
         (last > acked.unwrap_or(0)).then_some(last)
     }
@@ -538,13 +764,28 @@ pub fn parse_read_state(v: Option<&Value>) -> HashMap<u64, ReadMark> {
         _ => return out,
     };
     for e in entries {
-        if e.get("read_state_type").and_then(Value::as_u64).unwrap_or(0) != 0 {
+        if e.get("read_state_type")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+            != 0
+        {
             continue;
         }
-        let Some(cid) = e.get("id").and_then(snowflake_value) else { continue };
-        let last_read = e.get("last_message_id").and_then(snowflake_value).unwrap_or(0);
+        let Some(cid) = e.get("id").and_then(snowflake_value) else {
+            continue;
+        };
+        let last_read = e
+            .get("last_message_id")
+            .and_then(snowflake_value)
+            .unwrap_or(0);
         let mentions = e.get("mention_count").and_then(Value::as_u64).unwrap_or(0) as u32;
-        out.insert(cid, ReadMark { last_read, mentions });
+        out.insert(
+            cid,
+            ReadMark {
+                last_read,
+                mentions,
+            },
+        );
     }
     out
 }
@@ -561,11 +802,19 @@ pub struct MuteSettings {
 
 impl MuteSettings {
     pub fn apply_guild_entry(&mut self, g: u64, entry: &Value) {
-        for set in [&mut self.guilds, &mut self.suppress_everyone, &mut self.suppress_roles, &mut self.opt_in] {
+        for set in [
+            &mut self.guilds,
+            &mut self.suppress_everyone,
+            &mut self.suppress_roles,
+            &mut self.opt_in,
+        ] {
             set.remove(&g);
         }
         if let Some(Value::Array(ovs)) = entry.get("channel_overrides") {
-            for c in ovs.iter().filter_map(|o| o.get("channel_id").and_then(snowflake_value)) {
+            for c in ovs
+                .iter()
+                .filter_map(|o| o.get("channel_id").and_then(snowflake_value))
+            {
                 self.channels.remove(&c);
                 self.opted_in.remove(&c);
             }
@@ -596,10 +845,16 @@ pub fn parse_mutes(v: Option<&Value>) -> MuteSettings {
             out.guilds.insert(g);
         }
         if let Some(g) = e.get("guild_id").and_then(snowflake_value) {
-            if e.get("suppress_everyone").and_then(Value::as_bool).unwrap_or(false) {
+            if e.get("suppress_everyone")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
                 out.suppress_everyone.insert(g);
             }
-            if e.get("suppress_roles").and_then(Value::as_bool).unwrap_or(false) {
+            if e.get("suppress_roles")
+                .and_then(Value::as_bool)
+                .unwrap_or(false)
+            {
                 out.suppress_roles.insert(g);
             }
             if e.get("flags").and_then(Value::as_u64).unwrap_or(0) & 16384 != 0 {
@@ -608,7 +863,9 @@ pub fn parse_mutes(v: Option<&Value>) -> MuteSettings {
         }
         if let Some(Value::Array(ovs)) = e.get("channel_overrides") {
             for o in ovs {
-                let Some(c) = o.get("channel_id").and_then(snowflake_value) else { continue };
+                let Some(c) = o.get("channel_id").and_then(snowflake_value) else {
+                    continue;
+                };
                 if phoenix_backend::types::notify_prefs::mute_now(o) {
                     out.channels.insert(c);
                 }
@@ -662,7 +919,12 @@ impl<'a> Pb<'a> {
             }
             5 => {
                 let b = self.take(4)?;
-                Some((num, wt, b, u64::from(u32::from_le_bytes(b.try_into().ok()?))))
+                Some((
+                    num,
+                    wt,
+                    b,
+                    u64::from(u32::from_le_bytes(b.try_into().ok()?)),
+                ))
             }
             _ => None,
         }
@@ -672,13 +934,21 @@ impl<'a> Pb<'a> {
 fn fixed64s(wt: u8, payload: &[u8], scalar: u64, out: &mut Vec<u64>) {
     match wt {
         1 => out.push(scalar),
-        2 => out.extend(payload.as_chunks::<8>().0.iter().map(|c| u64::from_le_bytes(*c))),
+        2 => out.extend(
+            payload
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|c| u64::from_le_bytes(*c)),
+        ),
         _ => {}
     }
 }
 
 pub fn guild_order_from_proto(b64: &str) -> Option<Vec<u64>> {
-    let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).ok()?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(b64.trim())
+        .ok()?;
     let mut top = Pb(&bytes);
     while let Some((num, wt, payload, _)) = top.field() {
         if num != 14 || wt != 2 {
@@ -700,7 +970,11 @@ pub fn guild_order_from_proto(b64: &str) -> Option<Vec<u64>> {
                 _ => {}
             }
         }
-        let order = if folders.is_empty() { positions } else { folders };
+        let order = if folders.is_empty() {
+            positions
+        } else {
+            folders
+        };
         return (!order.is_empty()).then_some(order);
     }
     None
@@ -719,7 +993,12 @@ pub fn guild_order_from_json(v: Option<&Value>) -> Option<Vec<u64>> {
             return Some(ids);
         }
     }
-    let ids: Vec<u64> = v.get("guild_positions")?.as_array()?.iter().filter_map(snowflake_value).collect();
+    let ids: Vec<u64> = v
+        .get("guild_positions")?
+        .as_array()?
+        .iter()
+        .filter_map(snowflake_value)
+        .collect();
     (!ids.is_empty()).then_some(ids)
 }
 
@@ -765,7 +1044,12 @@ impl ReadCtx<'_> {
     }
 }
 
-fn channel(c: &api::Channel, position: i32, rc: &ReadCtx, voice_users: Vec<Id>) -> Option<phoenix_model::Channel> {
+fn channel(
+    c: &api::Channel,
+    position: i32,
+    rc: &ReadCtx,
+    voice_users: Vec<Id>,
+) -> Option<phoenix_model::Channel> {
     let kind = channel_kind(c.kind)?;
     let (unread, mentions) = rc.unread(c);
     Some(phoenix_model::Channel {
@@ -783,24 +1067,42 @@ fn channel(c: &api::Channel, position: i32, rc: &ReadCtx, voice_users: Vec<Id>) 
     })
 }
 
-pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec<phoenix_model::Channel> {
-    let perms_known = cache.current_user().is_some_and(|me| cache.member(guild, me.id).is_some());
+pub fn guild_channels(
+    cache: &Cache,
+    guild: api::Snowflake,
+    rc: &ReadCtx,
+) -> Vec<phoenix_model::Channel> {
+    let perms_known = cache
+        .current_user()
+        .is_some_and(|me| cache.member(guild, me.id).is_some());
     let listed: Vec<_> = cache
         .guild_channels(guild)
         .into_iter()
         .filter(|c| !c.is_obfuscated() && !c.kind.is_thread() && channel_kind(c.kind).is_some())
         .filter(|c| !c.is_guild_resource() || !rc.mutes.opt_in.contains(&guild.0))
         .collect();
-    let perms = |c: &api::Channel| if perms_known { cache.permissions_in(c.id) } else { api::Permissions::all() };
+    let perms = |c: &api::Channel| {
+        if perms_known {
+            cache.permissions_in(c.id)
+        } else {
+            api::Permissions::all()
+        }
+    };
     let all: Vec<_> = listed
         .iter()
-        .filter(|c| c.kind != api::ChannelType::GuildCategory && perms(c).contains(api::Permissions::VIEW_CHANNEL))
+        .filter(|c| {
+            c.kind != api::ChannelType::GuildCategory
+                && perms(c).contains(api::Permissions::VIEW_CHANNEL)
+        })
         .cloned()
         .collect();
     let key = |c: &api::Channel| (c.kind.is_voice(), c.position.unwrap_or(0), c.id.0);
     let mut top: Vec<_> = all.iter().filter(|c| c.parent_id.is_none()).collect();
     top.sort_by_key(|c| key(c));
-    let mut cats: Vec<_> = listed.iter().filter(|c| c.kind == api::ChannelType::GuildCategory).collect();
+    let mut cats: Vec<_> = listed
+        .iter()
+        .filter(|c| c.kind == api::ChannelType::GuildCategory)
+        .collect();
     cats.sort_by_key(|c| (c.position.unwrap_or(0), c.id.0));
     let manage = api::Permissions::MANAGE_CHANNELS | api::Permissions::VIEW_CHANNEL;
     let mut voice: HashMap<u64, Vec<Id>> = HashMap::new();
@@ -813,7 +1115,9 @@ pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec
     let mut ordered: Vec<&api::Channel> = top.iter().map(|c| &***c).collect();
     for cat in cats {
         let mut kids: Vec<_> = all.iter().filter(|c| c.parent_id == Some(cat.id)).collect();
-        let childless = !listed.iter().any(|c| c.parent_id == Some(cat.id) && c.kind != api::ChannelType::GuildCategory);
+        let childless = !listed
+            .iter()
+            .any(|c| c.parent_id == Some(cat.id) && c.kind != api::ChannelType::GuildCategory);
         if !show_category(!kids.is_empty(), childless, perms(cat).contains(manage)) {
             continue;
         }
@@ -824,7 +1128,9 @@ pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec
     for c in &all {
         if let Some(p) = c.parent_id
             && !ordered.iter().any(|o| o.id == c.id)
-            && !listed.iter().any(|x| x.id == p && x.kind == api::ChannelType::GuildCategory)
+            && !listed
+                .iter()
+                .any(|x| x.id == p && x.kind == api::ChannelType::GuildCategory)
         {
             ordered.push(c);
         }
@@ -836,7 +1142,11 @@ pub fn guild_channels(cache: &Cache, guild: api::Snowflake, rc: &ReadCtx) -> Vec
         .collect()
 }
 
-pub fn show_category(has_visible_children: bool, childless: bool, can_manage_and_view: bool) -> bool {
+pub fn show_category(
+    has_visible_children: bool,
+    childless: bool,
+    can_manage_and_view: bool,
+) -> bool {
     has_visible_children || (childless && can_manage_and_view)
 }
 
@@ -844,7 +1154,13 @@ pub fn dm_channel(c: &api::Channel, rc: &ReadCtx) -> Option<phoenix_model::Chann
     if !c.kind.is_private() || c.guild_id.is_some() {
         return None;
     }
-    let recip = c.recipient_user_ids().first().copied().map(id).into_iter().collect();
+    let recip = c
+        .recipient_user_ids()
+        .first()
+        .copied()
+        .map(id)
+        .into_iter()
+        .collect();
     channel(c, 0, rc, recip)
 }
 
@@ -879,7 +1195,12 @@ pub fn roles(g: &api::Guild) -> Vec<phoenix_model::Role> {
         .collect()
 }
 
-pub fn guild_with_threads(cache: &Cache, g: &api::Guild, channels: &[phoenix_model::Channel], rc: &ReadCtx) -> phoenix_model::Guild {
+pub fn guild_with_threads(
+    cache: &Cache,
+    g: &api::Guild,
+    channels: &[phoenix_model::Channel],
+    rc: &ReadCtx,
+) -> phoenix_model::Guild {
     let muted = rc.mutes.guilds.contains(&g.id.0);
     let mut out = guild(g, channels, muted);
     let (unread, mentions) = event_and_thread_unread(cache, g, rc, muted);
@@ -888,7 +1209,12 @@ pub fn guild_with_threads(cache: &Cache, g: &api::Guild, channels: &[phoenix_mod
     out
 }
 
-fn event_and_thread_unread(cache: &Cache, g: &api::Guild, rc: &ReadCtx, muted: bool) -> (bool, u32) {
+fn event_and_thread_unread(
+    cache: &Cache,
+    g: &api::Guild,
+    rc: &ReadCtx,
+    muted: bool,
+) -> (bool, u32) {
     let mut out = (!muted && rc.events.unread(g).is_some(), 0);
     for t in cache.guild_channels(g.id) {
         let Some(m) = t.member.as_ref() else { continue };
@@ -905,7 +1231,9 @@ fn event_and_thread_unread(cache: &Cache, g: &api::Guild, rc: &ReadCtx, muted: b
 
 pub fn guild_unread(cache: &Cache, g: &api::Guild, rc: &ReadCtx) -> (bool, u32) {
     let muted = rc.mutes.guilds.contains(&g.id.0);
-    let perms_known = cache.current_user().is_some_and(|me| cache.member(g.id, me.id).is_some());
+    let perms_known = cache
+        .current_user()
+        .is_some_and(|me| cache.member(g.id, me.id).is_some());
     let listed: Vec<_> = cache
         .guild_channels(g.id)
         .into_iter()
@@ -913,15 +1241,25 @@ pub fn guild_unread(cache: &Cache, g: &api::Guild, rc: &ReadCtx) -> (bool, u32) 
         .filter(|c| !c.is_guild_resource() || !rc.mutes.opt_in.contains(&g.id.0))
         .collect();
     let muted_cat = |p: api::Snowflake| {
-        rc.mutes.channels.contains(&p.0) && listed.iter().any(|c| c.id == p && c.kind == api::ChannelType::GuildCategory)
+        rc.mutes.channels.contains(&p.0)
+            && listed
+                .iter()
+                .any(|c| c.id == p && c.kind == api::ChannelType::GuildCategory)
     };
     let (mut unread, mut mentions) = (false, 0);
-    for c in listed.iter().filter(|c| c.kind != api::ChannelType::GuildCategory) {
+    for c in listed
+        .iter()
+        .filter(|c| c.kind != api::ChannelType::GuildCategory)
+    {
         let (u, m) = rc.unread(c);
         if !u && m == 0 {
             continue;
         }
-        if perms_known && !cache.permissions_in(c.id).contains(api::Permissions::VIEW_CHANNEL) {
+        if perms_known
+            && !cache
+                .permissions_in(c.id)
+                .contains(api::Permissions::VIEW_CHANNEL)
+        {
             continue;
         }
         mentions += m;
@@ -933,24 +1271,44 @@ pub fn guild_unread(cache: &Cache, g: &api::Guild, rc: &ReadCtx) -> (bool, u32) 
 
 fn guild_unread_event(cache: &Cache, g: &api::Guild, rc: &ReadCtx) -> AppEvent {
     let (unread, mentions) = guild_unread(cache, g, rc);
-    AppEvent::GuildUnread { guild: id(g.id), unread, mentions }
+    AppEvent::GuildUnread {
+        guild: id(g.id),
+        unread,
+        mentions,
+    }
 }
 
 pub fn guild_age_restricted(p: &api::GuildProperties) -> bool {
-    matches!(p.owner_configured_content_level.or(p.nsfw_level), Some(1 | 3))
+    matches!(
+        p.owner_configured_content_level.or(p.nsfw_level),
+        Some(1 | 3)
+    )
 }
 
 pub fn embed_unscanned(e: &api::Embed, bot: bool) -> u8 {
-    let empty = |m: &Option<api::EmbedMedia>| m.as_ref().is_some_and(|m| m.width == Some(0) && m.height == Some(0));
+    let empty = |m: &Option<api::EmbedMedia>| {
+        m.as_ref()
+            .is_some_and(|m| m.width == Some(0) && m.height == Some(0))
+    };
     if bot || empty(&e.video) || empty(&e.thumbnail) || empty(&e.image) {
         return 0;
     }
     phoenix_base::prefs::unscanned_from_version(e.content_scan_version)
 }
 
-pub fn guild(g: &api::Guild, channels: &[phoenix_model::Channel], muted: bool) -> phoenix_model::Guild {
-    let muted_cats: HashSet<Id> = channels.iter().filter(|c| c.kind == phoenix_model::ChannelKind::Category && c.muted).map(|c| c.id).collect();
-    let visible = channels.iter().filter(|c| !c.muted && !c.parent.is_some_and(|p| muted_cats.contains(&p)));
+pub fn guild(
+    g: &api::Guild,
+    channels: &[phoenix_model::Channel],
+    muted: bool,
+) -> phoenix_model::Guild {
+    let muted_cats: HashSet<Id> = channels
+        .iter()
+        .filter(|c| c.kind == phoenix_model::ChannelKind::Category && c.muted)
+        .map(|c| c.id)
+        .collect();
+    let visible = channels
+        .iter()
+        .filter(|c| !c.muted && !c.parent.is_some_and(|p| muted_cats.contains(&p)));
     phoenix_model::Guild {
         id: id(g.id),
         name: g.name().to_owned().into(),
@@ -999,25 +1357,46 @@ impl Prefs {
         }
     }
     pub fn ctx(&self) -> ReadCtx<'_> {
-        ReadCtx { reads: &self.reads, mutes: &self.mutes, events: &self.events }
+        ReadCtx {
+            reads: &self.reads,
+            mutes: &self.mutes,
+            events: &self.events,
+        }
     }
 }
 
 pub fn build_ready(cache: &Cache, ready: &Ready, prefs: &Prefs) -> ReadyData {
     let rc = prefs.ctx();
-    let me = cache.current_user().map(|u| user(&u)).unwrap_or_else(|| user(&ready.user));
-    phoenix_backend::types::account::set_from_user(cache.current_user().as_deref().unwrap_or(&ready.user));
+    let me = cache
+        .current_user()
+        .map(|u| user(&u))
+        .unwrap_or_else(|| user(&ready.user));
+    phoenix_backend::types::account::set_from_user(
+        cache.current_user().as_deref().unwrap_or(&ready.user),
+    );
     phoenix_backend::types::sessions::set_current_hash(ready.auth_session_id_hash.clone());
     crate::dave_key::set_session(ready.static_client_session_id.clone());
     phoenix_backend::types::account::set_connections(ready.connected_accounts.len());
-    phoenix_backend::types::synced_map::set_ready_flags(phoenix_backend::types::synced_map::ReadyFlags::from_ready(
-        ready.ad_personalization_toggles_disabled,
-        ready.swp_message_promotion_locked,
-        ready.swp_message_promotion_default_opted_out,
-    ));
+    phoenix_backend::types::synced_map::set_ready_flags(
+        phoenix_backend::types::synced_map::ReadyFlags::from_ready(
+            ready.ad_personalization_toggles_disabled,
+            ready.swp_message_promotion_locked,
+            ready.swp_message_promotion_default_opted_out,
+        ),
+    );
 
-    let mut ids: Vec<api::Snowflake> = cache.guilds().iter().filter(|g| !g.unavailable).map(|g| g.id).collect();
-    let ready_pos: HashMap<u64, usize> = ready.guilds.iter().enumerate().map(|(i, g)| (g.id.0, i)).collect();
+    let mut ids: Vec<api::Snowflake> = cache
+        .guilds()
+        .iter()
+        .filter(|g| !g.unavailable)
+        .map(|g| g.id)
+        .collect();
+    let ready_pos: HashMap<u64, usize> = ready
+        .guilds
+        .iter()
+        .enumerate()
+        .map(|(i, g)| (g.id.0, i))
+        .collect();
     ids.sort_by_key(|g| ready_pos.get(&g.0).copied().unwrap_or(usize::MAX));
     let order = ready
         .user_settings_proto
@@ -1038,7 +1417,11 @@ pub fn build_ready(cache: &Cache, ready: &Ready, prefs: &Prefs) -> ReadyData {
     }
 
     let mut users: HashMap<u64, phoenix_model::User> = HashMap::new();
-    for u in ready.users.iter().chain(ready.relationships.iter().filter_map(|r| r.user.as_ref())) {
+    for u in ready
+        .users
+        .iter()
+        .chain(ready.relationships.iter().filter_map(|r| r.user.as_ref()))
+    {
         users.insert(u.id.0, user(u));
     }
     for c in cache.private_channels() {
@@ -1073,7 +1456,10 @@ struct ListSlot {
 
 impl ListSlot {
     fn new(item: &MemberListItem) -> Self {
-        Self { item: item.clone(), conv: std::sync::OnceLock::new() }
+        Self {
+            item: item.clone(),
+            conv: std::sync::OnceLock::new(),
+        }
     }
 
     fn conv(&self, guild: api::GuildId) -> &ListConv {
@@ -1088,9 +1474,21 @@ impl ListSlot {
                     let member = phoenix_model::Member {
                         user: id(u.id),
                         roles: m.member.roles.iter().copied().map(id).collect(),
-                        presence: presence(p.and_then(|p| p.get("status")).and_then(Value::as_str).unwrap_or("offline")),
-                        activity: p.and_then(|p| p.get("activities")).and_then(Value::as_array).and_then(|a| activity(a)),
-                        nick: m.member.nick.as_deref().filter(|n| !n.is_empty()).map(|n| collapse_ws(n).into()),
+                        presence: presence(
+                            p.and_then(|p| p.get("status"))
+                                .and_then(Value::as_str)
+                                .unwrap_or("offline"),
+                        ),
+                        activity: p
+                            .and_then(|p| p.get("activities"))
+                            .and_then(Value::as_array)
+                            .and_then(|a| activity(a)),
+                        nick: m
+                            .member
+                            .nick
+                            .as_deref()
+                            .filter(|n| !n.is_empty())
+                            .map(|n| collapse_ws(n).into()),
                         avatar: member_avatar_url(guild, u.id, &m.member),
                         decoration: member_decoration_url(&m.member),
                         nameplate: member_nameplate(&m.member),
@@ -1153,11 +1551,20 @@ impl MemberList {
         }
     }
 
-    fn rows(&self, guild: api::GuildId) -> (Vec<phoenix_backend::types::presence::ListEntry>, Vec<(Id, Vec<phoenix_backend::types::presence::Activity>)>) {
+    fn rows(
+        &self,
+        guild: api::GuildId,
+    ) -> (
+        Vec<phoenix_backend::types::presence::ListEntry>,
+        Vec<(Id, Vec<phoenix_backend::types::presence::Activity>)>,
+    ) {
         let (mut rows, mut acts) = (Vec::with_capacity(self.items.len()), Vec::new());
         for slot in &self.items {
             match slot {
-                Some(ListSlot { item: item @ MemberListItem::Group { .. }, .. }) => rows.push(crate::presence_parse::list_row(Some(item)).0),
+                Some(ListSlot {
+                    item: item @ MemberListItem::Group { .. },
+                    ..
+                }) => rows.push(crate::presence_parse::list_row(Some(item)).0),
                 Some(slot) => {
                     let c = slot.conv(guild);
                     rows.push(c.row.clone());
@@ -1169,11 +1576,21 @@ impl MemberList {
         (rows, acts)
     }
 
-    fn members(&self, guild: api::GuildId) -> (Vec<phoenix_model::Member>, Vec<phoenix_model::User>) {
+    fn members(
+        &self,
+        guild: api::GuildId,
+    ) -> (Vec<phoenix_model::Member>, Vec<phoenix_model::User>) {
         let mut seen = HashSet::new();
         let (mut ms, mut us) = (Vec::new(), Vec::new());
-        for slot in self.items.iter().flatten().filter(|s| matches!(s.item, MemberListItem::Member(_))) {
-            let Some((m, u)) = &slot.conv(guild).member else { continue };
+        for slot in self
+            .items
+            .iter()
+            .flatten()
+            .filter(|s| matches!(s.item, MemberListItem::Member(_)))
+        {
+            let Some((m, u)) = &slot.conv(guild).member else {
+                continue;
+            };
             if !seen.insert(m.user.0) {
                 continue;
             }
@@ -1195,7 +1612,14 @@ pub struct Adapter {
 
 impl Adapter {
     pub fn new(me: api::Snowflake, prefs: Prefs) -> Self {
-        Self { me, prefs, lists: HashMap::new(), shown: HashMap::new(), chunked: HashMap::new(), statuses: HashMap::new() }
+        Self {
+            me,
+            prefs,
+            lists: HashMap::new(),
+            shown: HashMap::new(),
+            chunked: HashMap::new(),
+            statuses: HashMap::new(),
+        }
     }
 
     pub fn forget_lists(&mut self, guilds: &[api::GuildId]) {
@@ -1209,23 +1633,37 @@ impl Adapter {
         if m.author.id == self.me || self.prefs.blocked.contains(&m.author.id.0) {
             return false;
         }
-        let guild = m.guild_id.or_else(|| cache.channel(m.channel_id).and_then(|channel| channel.guild_id));
+        let guild = m.guild_id.or_else(|| {
+            cache
+                .channel(m.channel_id)
+                .and_then(|channel| channel.guild_id)
+        });
         let g = guild.map(|g| g.0);
         let sup_every = g.is_some_and(|g| self.prefs.mutes.suppress_everyone.contains(&g));
         let sup_roles = g.is_some_and(|g| self.prefs.mutes.suppress_roles.contains(&g));
         m.mentions_user(self.me)
             || (m.mention_everyone && !sup_every)
             || (!sup_roles
-                && guild.and_then(|g| cache.member(g, self.me)).is_some_and(|me| m.mention_roles.iter().any(|r| me.roles.contains(r))))
+                && guild
+                    .and_then(|g| cache.member(g, self.me))
+                    .is_some_and(|me| m.mention_roles.iter().any(|r| me.roles.contains(r))))
     }
 
-    pub fn recount_mentions(&mut self, cache: &Cache, channel: u64, latest_page: &[api::Message]) -> Option<AppEvent> {
+    pub fn recount_mentions(
+        &mut self,
+        cache: &Cache,
+        channel: u64,
+        latest_page: &[api::Message],
+    ) -> Option<AppEvent> {
         let last_read = self.prefs.reads.get(&channel).map(|r| r.last_read)?;
         let oldest = latest_page.iter().map(|m| m.id.0).min()?;
         if oldest > last_read {
             return None;
         }
-        let n = latest_page.iter().filter(|m| m.id.0 > last_read && self.mentions_me(cache, m)).count() as u32;
+        let n = latest_page
+            .iter()
+            .filter(|m| m.id.0 > last_read && self.mentions_me(cache, m))
+            .count() as u32;
         let e = self.prefs.reads.entry(channel).or_default();
         if e.mentions == n {
             return None;
@@ -1250,20 +1688,24 @@ impl Adapter {
 
     pub fn read_events(&self, cache: &Cache, channel: api::ChannelId) -> Vec<AppEvent> {
         let mut out = Vec::new();
-        let Some(c) = cache.channel(channel) else { return out };
+        let Some(c) = cache.channel(channel) else {
+            return out;
+        };
         let guild = c.guild_id;
         let is_dm = guild.is_none() && c.kind.is_private();
         if guild.is_some() {
             let (unread, mentions) = self.prefs.ctx().unread(&c);
-            out.push(AppEvent::ChannelUnread { channel: id(channel), unread, mentions });
+            out.push(AppEvent::ChannelUnread {
+                channel: id(channel),
+                unread,
+                mentions,
+            });
         }
         if let Some(g) = guild
             && let Some(gg) = cache.guild(g)
         {
             out.push(guild_unread_event(cache, &gg, &self.prefs.ctx()));
-        } else if is_dm
-            && let Some(dm) = dm_channel(&c, &self.prefs.ctx())
-        {
+        } else if is_dm && let Some(dm) = dm_channel(&c, &self.prefs.ctx()) {
             out.push(AppEvent::DmUpsert(dm));
         }
         out
@@ -1274,13 +1716,23 @@ impl Adapter {
         let chs = guild_channels(cache, g, &rc);
         if let Some(gg) = cache.guild(g) {
             let m = guild_with_threads(cache, &gg, &chs, &self.prefs.ctx());
-            out.push(AppEvent::GuildUnread { guild: m.id, unread: m.unread, mentions: m.mentions });
+            out.push(AppEvent::GuildUnread {
+                guild: m.id,
+                unread: m.unread,
+                mentions: m.mentions,
+            });
         }
-        out.push(AppEvent::GuildChannels { guild: id(g), channels: chs });
+        out.push(AppEvent::GuildChannels {
+            guild: id(g),
+            channels: chs,
+        });
     }
 
     fn list_update(&mut self, cache: &Cache, l: &GuildMemberListUpdate, out: &mut Vec<AppEvent>) {
-        let has_full_sync = l.ops.iter().any(|o| matches!(o, MemberListOp::Sync { range, .. } if range[0] == 0));
+        let has_full_sync = l
+            .ops
+            .iter()
+            .any(|o| matches!(o, MemberListOp::Sync { range, .. } if range[0] == 0));
         let lists = self.lists.entry(l.guild_id.0).or_default();
         if !lists.contains_key(&l.id) && !has_full_sync {
             return;
@@ -1294,11 +1746,19 @@ impl Adapter {
                 *count = g.count;
             }
         }
-        let total: usize = l.groups.iter().filter(|g| g.count > 0).map(|g| g.count as usize + 1).sum();
+        let total: usize = l
+            .groups
+            .iter()
+            .filter(|g| g.count > 0)
+            .map(|g| g.count as usize + 1)
+            .sum();
         if total > 0 {
             list.items.resize(total, None);
         }
-        let shown = self.shown.entry(l.guild_id.0).or_insert_with(|| l.id.clone());
+        let shown = self
+            .shown
+            .entry(l.guild_id.0)
+            .or_insert_with(|| l.id.clone());
         if *shown != l.id {
             return;
         }
@@ -1307,7 +1767,9 @@ impl Adapter {
 
     pub fn show_list(&mut self, cache: &Cache, channel: api::ChannelId) -> Vec<AppEvent> {
         let mut out = Vec::new();
-        let Some(g) = cache.channel(channel).and_then(|c| c.guild_id) else { return out };
+        let Some(g) = cache.channel(channel).and_then(|c| c.guild_id) else {
+            return out;
+        };
         let Some(list_id) = super::member_list_id::for_channel(cache, channel) else {
             self.shown.remove(&g.0);
             return out;
@@ -1315,7 +1777,10 @@ impl Adapter {
         if self.shown.get(&g.0) == Some(&list_id) {
             return out;
         }
-        let synced = self.lists.get(&g.0).is_some_and(|l| l.contains_key(&list_id));
+        let synced = self
+            .lists
+            .get(&g.0)
+            .is_some_and(|l| l.contains_key(&list_id));
         self.shown.insert(g.0, list_id);
         if synced {
             self.emit_list(cache, g, &mut out);
@@ -1328,15 +1793,29 @@ impl Adapter {
     }
 
     fn emit_list(&self, cache: &Cache, guild: api::GuildId, out: &mut Vec<AppEvent>) {
-        let Some(list) = self.shown_list(guild.0) else { return };
+        let Some(list) = self.shown_list(guild.0) else {
+            return;
+        };
         let (rows, acts) = list.rows(guild);
         self.emit_members(cache, guild, out);
         let me = id(self.me);
-        out.extend(acts.into_iter().filter(|(user, _)| *user != me).map(|(user, activities)| AppEvent::Activities { user, activities }));
-        out.push(AppEvent::MemberListRows { guild: id(guild), rows });
+        out.extend(
+            acts.into_iter()
+                .filter(|(user, _)| *user != me)
+                .map(|(user, activities)| AppEvent::Activities { user, activities }),
+        );
+        out.push(AppEvent::MemberListRows {
+            guild: id(guild),
+            rows,
+        });
     }
 
-    pub fn note_authors(&mut self, cache: &Cache, guild: api::GuildId, users: impl IntoIterator<Item = api::Snowflake>) -> (Vec<AppEvent>, Vec<api::Snowflake>) {
+    pub fn note_authors(
+        &mut self,
+        cache: &Cache,
+        guild: api::GuildId,
+        users: impl IntoIterator<Item = api::Snowflake>,
+    ) -> (Vec<AppEvent>, Vec<api::Snowflake>) {
         let mut missing = Vec::new();
         let mut added = false;
         for u in users {
@@ -1362,8 +1841,15 @@ impl Adapter {
     }
 
     fn emit_members(&self, cache: &Cache, guild: api::GuildId, out: &mut Vec<AppEvent>) {
-        let (mut members, users) = self.shown_list(guild.0).map(|l| l.members(guild)).unwrap_or_default();
-        let voice: Vec<api::Snowflake> = cache.voice_states(Some(guild)).iter().map(|v| v.user_id).collect();
+        let (mut members, users) = self
+            .shown_list(guild.0)
+            .map(|l| l.members(guild))
+            .unwrap_or_default();
+        let voice: Vec<api::Snowflake> = cache
+            .voice_states(Some(guild))
+            .iter()
+            .map(|v| v.user_id)
+            .collect();
         let extra = std::iter::once(self.me)
             .chain(self.chunked.get(&guild.0).into_iter().flatten().copied())
             .chain(voice);
@@ -1378,10 +1864,17 @@ impl Adapter {
                     presence: if u == self.me {
                         phoenix_model::Presence::Online
                     } else {
-                        self.statuses.get(&u.0).copied().unwrap_or(phoenix_model::Presence::Offline)
+                        self.statuses
+                            .get(&u.0)
+                            .copied()
+                            .unwrap_or(phoenix_model::Presence::Offline)
                     },
                     activity: None,
-                    nick: m.nick.as_deref().filter(|n| !n.is_empty()).map(|n| collapse_ws(n).into()),
+                    nick: m
+                        .nick
+                        .as_deref()
+                        .filter(|n| !n.is_empty())
+                        .map(|n| collapse_ws(n).into()),
                     avatar: member_avatar_url(guild, u, &m),
                     decoration: member_decoration_url(&m),
                     nameplate: member_nameplate(&m),
@@ -1392,7 +1885,10 @@ impl Adapter {
             }
         }
         out.push(AppEvent::Users(users));
-        out.push(AppEvent::GuildMembers { guild: id(guild), members });
+        out.push(AppEvent::GuildMembers {
+            guild: id(guild),
+            members,
+        });
     }
 
     pub fn map(&mut self, cache: &Cache, ev: &GatewayEvent) -> Vec<AppEvent> {
@@ -1403,8 +1899,11 @@ impl Adapter {
                 message_users(m, &mut users);
                 out.push(AppEvent::Users(users));
                 let channel = cache.channel(m.channel_id);
-                let guild = m.guild_id.or_else(|| channel.as_ref().and_then(|c| c.guild_id));
-                let is_dm = guild.is_none() && channel.as_ref().is_some_and(|c| c.kind.is_private());
+                let guild = m
+                    .guild_id
+                    .or_else(|| channel.as_ref().and_then(|c| c.guild_id));
+                let is_dm =
+                    guild.is_none() && channel.as_ref().is_some_and(|c| c.kind.is_private());
                 let mentioned = self.mentions_me(cache, m)
                     || (is_dm
                         && m.author.id != self.me
@@ -1420,14 +1919,20 @@ impl Adapter {
                     && guild.is_some()
                 {
                     let (unread, mentions) = self.prefs.ctx().unread(c);
-                    out.push(AppEvent::ChannelUnread { channel: id(m.channel_id), unread, mentions });
+                    out.push(AppEvent::ChannelUnread {
+                        channel: id(m.channel_id),
+                        unread,
+                        mentions,
+                    });
                 }
                 if let Some(g) = guild
                     && let Some(gg) = cache.guild(g)
                 {
                     out.push(guild_unread_event(cache, &gg, &self.prefs.ctx()));
                 } else if is_dm
-                    && let Some(dm) = channel.as_deref().and_then(|c| dm_channel(c, &self.prefs.ctx()))
+                    && let Some(dm) = channel
+                        .as_deref()
+                        .and_then(|c| dm_channel(c, &self.prefs.ctx()))
                 {
                     out.push(AppEvent::DmUpsert(dm));
                 }
@@ -1436,7 +1941,11 @@ impl Adapter {
                 let ctx = self.prefs.ctx();
                 for c in channels.iter().filter_map(|p| cache.channel(p.id)) {
                     let (unread, mentions) = ctx.unread(&c);
-                    out.push(AppEvent::ChannelUnread { channel: id(c.id), unread, mentions });
+                    out.push(AppEvent::ChannelUnread {
+                        channel: id(c.id),
+                        unread,
+                        mentions,
+                    });
                 }
                 if let Some(gg) = cache.guild(*guild_id) {
                     out.push(guild_unread_event(cache, &gg, &ctx));
@@ -1455,11 +1964,22 @@ impl Adapter {
                 if let Some(m) = cache.message(r.channel_id, r.message_id) {
                     let conv = message(&m);
                     let burst = (r.burst && matches!(ev, GatewayEvent::MessageReactionAdd(_)))
-                        .then(|| conv.reactions.iter().find(|x| burst_target(x, &r.emoji)).cloned())
+                        .then(|| {
+                            conv.reactions
+                                .iter()
+                                .find(|x| burst_target(x, &r.emoji))
+                                .cloned()
+                        })
                         .flatten();
                     out.push(AppEvent::MessageUpdate(conv));
                     if let Some(x) = burst {
-                        out.push(AppEvent::BurstReaction { channel: id(r.channel_id), msg: id(r.message_id), emoji: x.emoji, emoji_id: x.emoji_id, colors: x.burst_colors });
+                        out.push(AppEvent::BurstReaction {
+                            channel: id(r.channel_id),
+                            msg: id(r.message_id),
+                            emoji: x.emoji,
+                            emoji_id: x.emoji_id,
+                            colors: x.burst_colors,
+                        });
                     }
                 }
             }
@@ -1468,16 +1988,23 @@ impl Adapter {
                     out.push(AppEvent::MessageUpdate(message(&m)));
                 }
             }
-            GatewayEvent::MessageReactionRemoveAll(r) | GatewayEvent::MessageReactionRemoveEmoji(r) => {
+            GatewayEvent::MessageReactionRemoveAll(r)
+            | GatewayEvent::MessageReactionRemoveEmoji(r) => {
                 if let Some(m) = cache.message(r.channel_id, r.message_id) {
                     out.push(AppEvent::MessageUpdate(message(&m)));
                 }
             }
             GatewayEvent::MessageDelete(d) => {
-                out.push(AppEvent::MessageDelete { channel: id(d.channel_id), id: id(d.id) });
+                out.push(AppEvent::MessageDelete {
+                    channel: id(d.channel_id),
+                    id: id(d.id),
+                });
             }
             GatewayEvent::MessageDeleteBulk(d) => {
-                out.extend(d.ids.iter().map(|m| AppEvent::MessageDelete { channel: id(d.channel_id), id: id(*m) }));
+                out.extend(d.ids.iter().map(|m| AppEvent::MessageDelete {
+                    channel: id(d.channel_id),
+                    id: id(*m),
+                }));
             }
             GatewayEvent::MessageAck(a) => {
                 if a.manual {
@@ -1489,7 +2016,11 @@ impl Adapter {
                     Some(c) if a.manual => self.prefs.ctx().unread(&c),
                     _ => (false, 0),
                 };
-                out.push(AppEvent::ChannelUnread { channel: id(a.channel_id), unread, mentions });
+                out.push(AppEvent::ChannelUnread {
+                    channel: id(a.channel_id),
+                    unread,
+                    mentions,
+                });
                 if let Some(c) = cache.channel(a.channel_id)
                     && let Some(g) = c.guild_id
                     && let Some(gg) = cache.guild(g)
@@ -1501,8 +2032,16 @@ impl Adapter {
                 if let Some(u) = t.member.as_ref().and_then(|m| m.user.as_ref()) {
                     out.push(AppEvent::Users(vec![user(u)]));
                 }
-                let nick = t.member.as_ref().and_then(|m| m.nick.clone()).map(SharedString::from);
-                out.push(AppEvent::TypingStart { channel: id(t.channel_id), user: id(t.user_id), nick });
+                let nick = t
+                    .member
+                    .as_ref()
+                    .and_then(|m| m.nick.clone())
+                    .map(SharedString::from);
+                out.push(AppEvent::TypingStart {
+                    channel: id(t.channel_id),
+                    user: id(t.user_id),
+                    nick,
+                });
             }
             GatewayEvent::PresenceUpdate(p) => {
                 if p.user.username.is_some()
@@ -1512,27 +2051,59 @@ impl Adapter {
                 }
                 if p.user.id != self.me {
                     self.statuses.insert(p.user.id.0, presence(&p.status));
-                    phoenix_backend::mobile_status::note(p.user.id.0, &p.status, p.client_status.as_ref());
-                    out.push(AppEvent::PresenceUpdate { user: id(p.user.id), presence: presence(&p.status) });
+                    phoenix_backend::mobile_status::note(
+                        p.user.id.0,
+                        &p.status,
+                        p.client_status.as_ref(),
+                    );
+                    out.push(AppEvent::PresenceUpdate {
+                        user: id(p.user.id),
+                        presence: presence(&p.status),
+                    });
                     let activities = crate::presence_parse::parse_activities(&p.activities);
-                    out.push(AppEvent::Activities { user: id(p.user.id), activities });
+                    out.push(AppEvent::Activities {
+                        user: id(p.user.id),
+                        activities,
+                    });
                 }
             }
             GatewayEvent::ReadySupplemental(r) => {
                 let me = self.me.0;
                 self.statuses.retain(|u, _| *u == me);
                 if let Some(Value::Object(mp)) = &r.merged_presences {
-                    let friends = mp.get("friends").and_then(Value::as_array).into_iter().flatten();
-                    let guilds = mp.get("guilds").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_array).flatten();
+                    let friends = mp
+                        .get("friends")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten();
+                    let guilds = mp
+                        .get("guilds")
+                        .and_then(Value::as_array)
+                        .into_iter()
+                        .flatten()
+                        .filter_map(Value::as_array)
+                        .flatten();
                     for p in friends.chain(guilds) {
-                        let uid = p.get("user_id").or_else(|| p.get("user").and_then(|u| u.get("id"))).and_then(snowflake_value);
+                        let uid = p
+                            .get("user_id")
+                            .or_else(|| p.get("user").and_then(|u| u.get("id")))
+                            .and_then(snowflake_value);
                         if let Some(u) = uid.filter(|u| *u != me) {
                             let st = p.get("status").and_then(Value::as_str).unwrap_or("offline");
                             self.statuses.insert(u, presence(st));
                             phoenix_backend::mobile_status::note_value(u, p);
-                            out.push(AppEvent::PresenceUpdate { user: Id(u), presence: presence(st) });
-                            let a = p.get("activities").and_then(Value::as_array).map(|a| crate::presence_parse::parse_activities(a));
-                            out.push(AppEvent::Activities { user: Id(u), activities: a.unwrap_or_default() });
+                            out.push(AppEvent::PresenceUpdate {
+                                user: Id(u),
+                                presence: presence(st),
+                            });
+                            let a = p
+                                .get("activities")
+                                .and_then(Value::as_array)
+                                .map(|a| crate::presence_parse::parse_activities(a));
+                            out.push(AppEvent::Activities {
+                                user: Id(u),
+                                activities: a.unwrap_or_default(),
+                            });
                         }
                     }
                 }
@@ -1540,24 +2111,52 @@ impl Adapter {
                     out.push(AppEvent::GuildVoiceReset(id(g.id)));
                     for v in &g.voice_states {
                         if v.channel_id.is_some() {
-                            out.push(AppEvent::VoiceStateUpdate { guild: Some(id(g.id)), channel: v.channel_id.map(id), user: id(v.user_id), own: false });
-                            out.push(AppEvent::VoiceFlags { user: id(v.user_id), flags: voice_flags(v) });
+                            out.push(AppEvent::VoiceStateUpdate {
+                                guild: Some(id(g.id)),
+                                channel: v.channel_id.map(id),
+                                user: id(v.user_id),
+                                own: false,
+                            });
+                            out.push(AppEvent::VoiceFlags {
+                                user: id(v.user_id),
+                                flags: voice_flags(v),
+                            });
                         }
                     }
                 }
             }
             GatewayEvent::GuildMemberListUpdate(l) => self.list_update(cache, l, &mut out),
             GatewayEvent::GuildMembersChunk(c) => {
-                out.push(AppEvent::Users(c.members.iter().filter_map(|m| m.user.as_ref()).map(user).collect()));
+                out.push(AppEvent::Users(
+                    c.members
+                        .iter()
+                        .filter_map(|m| m.user.as_ref())
+                        .map(user)
+                        .collect(),
+                ));
                 for p in &c.presences {
-                    let uid = p.get("user").and_then(|u| u.get("id")).or_else(|| p.get("user_id")).and_then(snowflake_value);
+                    let uid = p
+                        .get("user")
+                        .and_then(|u| u.get("id"))
+                        .or_else(|| p.get("user_id"))
+                        .and_then(snowflake_value);
                     if let Some(u) = uid.filter(|u| *u != self.me.0) {
-                        let st = presence(p.get("status").and_then(Value::as_str).unwrap_or("offline"));
+                        let st =
+                            presence(p.get("status").and_then(Value::as_str).unwrap_or("offline"));
                         self.statuses.insert(u, st);
                         phoenix_backend::mobile_status::note_value(u, p);
-                        out.push(AppEvent::PresenceUpdate { user: Id(u), presence: st });
-                        let a = p.get("activities").and_then(Value::as_array).map(|a| crate::presence_parse::parse_activities(a));
-                        out.push(AppEvent::Activities { user: Id(u), activities: a.unwrap_or_default() });
+                        out.push(AppEvent::PresenceUpdate {
+                            user: Id(u),
+                            presence: st,
+                        });
+                        let a = p
+                            .get("activities")
+                            .and_then(Value::as_array)
+                            .map(|a| crate::presence_parse::parse_activities(a));
+                        out.push(AppEvent::Activities {
+                            user: Id(u),
+                            activities: a.unwrap_or_default(),
+                        });
                     }
                 }
                 let ids = self.chunked.entry(c.guild_id.0).or_default();
@@ -1569,27 +2168,46 @@ impl Adapter {
                 self.emit_members(cache, c.guild_id, &mut out);
             }
             GatewayEvent::UserUpdate(u) => out.push(AppEvent::Users(vec![user(u)])),
-            GatewayEvent::VoiceChannelEffectSend(e) => out.push(AppEvent::VoiceEffect(phoenix_backend::types::soundboard::Effect {
-                channel: Id(e.channel_id.0),
-                user: Id(e.user_id.0),
-                sound: e.sound_id.map(|x| Id(x.0)),
-                sound_volume: e.sound_volume.unwrap_or(1.0) as f32,
-                emoji_id: e.emoji.as_ref().and_then(|x| x.id).map(|x| Id(x.0)),
-                emoji_name: e.emoji.as_ref().and_then(|x| x.name.clone()).map(Into::into),
-                emoji_animated: e.emoji.as_ref().is_some_and(|x| x.animated),
-                animation: e.animation_type.zip(e.animation_id),
-            })),
+            GatewayEvent::VoiceChannelEffectSend(e) => out.push(AppEvent::VoiceEffect(
+                phoenix_backend::types::soundboard::Effect {
+                    channel: Id(e.channel_id.0),
+                    user: Id(e.user_id.0),
+                    sound: e.sound_id.map(|x| Id(x.0)),
+                    sound_volume: e.sound_volume.unwrap_or(1.0) as f32,
+                    emoji_id: e.emoji.as_ref().and_then(|x| x.id).map(|x| Id(x.0)),
+                    emoji_name: e
+                        .emoji
+                        .as_ref()
+                        .and_then(|x| x.name.clone())
+                        .map(Into::into),
+                    emoji_animated: e.emoji.as_ref().is_some_and(|x| x.animated),
+                    animation: e.animation_type.zip(e.animation_id),
+                },
+            )),
             GatewayEvent::SoundboardSounds(s) => {
-                let sounds = s.soundboard_sounds.iter().map(|x| live_sound(x, s.guild_id)).collect();
-                out.push(AppEvent::SoundboardSounds { guild: Id(s.guild_id.0), sounds });
+                let sounds = s
+                    .soundboard_sounds
+                    .iter()
+                    .map(|x| live_sound(x, s.guild_id))
+                    .collect();
+                out.push(AppEvent::SoundboardSounds {
+                    guild: Id(s.guild_id.0),
+                    sounds,
+                });
             }
             GatewayEvent::SoundboardSoundUpsert(x) => {
                 if let Some(g) = x.guild_id {
-                    out.push(AppEvent::SoundboardSoundUpsert { guild: Id(g.0), sound: live_sound(x, g) });
+                    out.push(AppEvent::SoundboardSoundUpsert {
+                        guild: Id(g.0),
+                        sound: live_sound(x, g),
+                    });
                 }
             }
             GatewayEvent::SoundboardSoundDelete(d) => {
-                out.push(AppEvent::SoundboardSoundDelete { guild: Id(d.guild_id.0), sound: Id(d.sound_id.0) });
+                out.push(AppEvent::SoundboardSoundDelete {
+                    guild: Id(d.guild_id.0),
+                    sound: Id(d.sound_id.0),
+                });
             }
             GatewayEvent::GuildCreate(g) => {
                 let rc = self.prefs.ctx();
@@ -1620,13 +2238,19 @@ impl Adapter {
             }
             GatewayEvent::GuildRoleCreate(r) | GatewayEvent::GuildRoleUpdate(r) => {
                 if let Some(gg) = cache.guild(r.guild_id) {
-                    out.push(AppEvent::GuildRoles { guild: id(r.guild_id), roles: roles(&gg) });
+                    out.push(AppEvent::GuildRoles {
+                        guild: id(r.guild_id),
+                        roles: roles(&gg),
+                    });
                 }
                 self.guild_state(cache, r.guild_id, &mut out);
             }
             GatewayEvent::GuildRoleDelete(r) => {
                 if let Some(gg) = cache.guild(r.guild_id) {
-                    out.push(AppEvent::GuildRoles { guild: id(r.guild_id), roles: roles(&gg) });
+                    out.push(AppEvent::GuildRoles {
+                        guild: id(r.guild_id),
+                        roles: roles(&gg),
+                    });
                 }
                 self.guild_state(cache, r.guild_id, &mut out);
             }
@@ -1645,7 +2269,9 @@ impl Adapter {
                     self.emit_members(cache, g, &mut out);
                 }
             }
-            GatewayEvent::ChannelCreate(c) | GatewayEvent::ChannelUpdate(c) | GatewayEvent::ChannelDelete(c) => {
+            GatewayEvent::ChannelCreate(c)
+            | GatewayEvent::ChannelUpdate(c)
+            | GatewayEvent::ChannelDelete(c) => {
                 let cached = cache.channel(c.id);
                 let current = cached.as_deref().unwrap_or(c);
                 if let Some(guild) = c.guild_id.or(current.guild_id) {
@@ -1654,7 +2280,9 @@ impl Adapter {
                     if matches!(ev, GatewayEvent::ChannelDelete(_)) {
                         out.push(AppEvent::DmDelete(dm.id));
                     } else {
-                        out.push(AppEvent::Users(current.recipients.iter().map(user).collect()));
+                        out.push(AppEvent::Users(
+                            current.recipients.iter().map(user).collect(),
+                        ));
                         out.push(AppEvent::DmUpsert(dm));
                     }
                 }
@@ -1663,12 +2291,28 @@ impl Adapter {
                 if let Some(u) = v.member.as_ref().and_then(|m| m.user.as_ref()) {
                     out.push(AppEvent::Users(vec![user(u)]));
                 }
-                let own = v.user_id.0 == self.me.0 && !v.session_id.is_empty() && v.session_id == phoenix_backend::session::session_id();
-                out.push(AppEvent::VoiceStateUpdate { guild: v.guild_id.map(id), channel: v.channel_id.map(id), user: id(v.user_id), own });
-                out.push(AppEvent::VoiceFlags { user: id(v.user_id), flags: voice_flags(v) });
+                let own = v.user_id.0 == self.me.0
+                    && !v.session_id.is_empty()
+                    && v.session_id == phoenix_backend::session::session_id();
+                out.push(AppEvent::VoiceStateUpdate {
+                    guild: v.guild_id.map(id),
+                    channel: v.channel_id.map(id),
+                    user: id(v.user_id),
+                    own,
+                });
+                out.push(AppEvent::VoiceFlags {
+                    user: id(v.user_id),
+                    flags: voice_flags(v),
+                });
             }
-            GatewayEvent::Unknown { name, data } if name == "CHANNEL_RECIPIENT_ADD" || name == "CHANNEL_RECIPIENT_REMOVE" => {
-                if let Some(c) = data.get("channel_id").and_then(snowflake_value).and_then(|c| cache.channel(api::Snowflake(c))) {
+            GatewayEvent::Unknown { name, data }
+                if name == "CHANNEL_RECIPIENT_ADD" || name == "CHANNEL_RECIPIENT_REMOVE" =>
+            {
+                if let Some(c) = data
+                    .get("channel_id")
+                    .and_then(snowflake_value)
+                    .and_then(|c| cache.channel(api::Snowflake(c)))
+                {
                     out.push(AppEvent::Users(c.recipients.iter().map(user).collect()));
                     if let Some(dm) = dm_channel(&c, &self.prefs.ctx()) {
                         out.push(AppEvent::DmUpsert(dm));
@@ -1676,28 +2320,53 @@ impl Adapter {
                 }
             }
             GatewayEvent::Unknown { name, data } if name == "SESSIONS_REPLACE" => {
-                let all = data.as_array().into_iter().flatten().find(|s| s.get("session_id").and_then(Value::as_str) == Some("all"));
+                let all = data
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .find(|s| s.get("session_id").and_then(Value::as_str) == Some("all"));
                 if let Some(st) = all.and_then(|s| s.get("status")).and_then(Value::as_str) {
                     let p = presence(st);
                     self.statuses.insert(self.me.0, p);
-                    out.push(AppEvent::PresenceUpdate { user: id(self.me), presence: p });
+                    out.push(AppEvent::PresenceUpdate {
+                        user: id(self.me),
+                        presence: p,
+                    });
                 }
-                if let Some(acts) = all.and_then(|s| s.get("activities")).and_then(Value::as_array) {
-                    out.push(AppEvent::Activities { user: id(self.me), activities: crate::presence_parse::parse_activities(acts) });
+                if let Some(acts) = all
+                    .and_then(|s| s.get("activities"))
+                    .and_then(Value::as_array)
+                {
+                    out.push(AppEvent::Activities {
+                        user: id(self.me),
+                        activities: crate::presence_parse::parse_activities(acts),
+                    });
                 }
             }
             GatewayEvent::Unknown { name, data } if name == "GUILD_FEATURE_ACK" => {
                 if data.get("ack_type").and_then(Value::as_u64) == Some(READ_STATE_GUILD_EVENT)
-                    && let (Some(g), Some(ev)) = (data.get("resource_id").and_then(snowflake_value), data.get("entity_id").and_then(snowflake_value))
+                    && let (Some(g), Some(ev)) = (
+                        data.get("resource_id").and_then(snowflake_value),
+                        data.get("entity_id").and_then(snowflake_value),
+                    )
                     && self.prefs.events.ack(g, ev)
                 {
                     self.guild_state(cache, api::Snowflake(g), &mut out);
                 }
             }
             GatewayEvent::Unknown { name, data }
-                if matches!(name.as_str(), "GUILD_SCHEDULED_EVENT_CREATE" | "GUILD_SCHEDULED_EVENT_UPDATE" | "GUILD_SCHEDULED_EVENT_DELETE") =>
+                if matches!(
+                    name.as_str(),
+                    "GUILD_SCHEDULED_EVENT_CREATE"
+                        | "GUILD_SCHEDULED_EVENT_UPDATE"
+                        | "GUILD_SCHEDULED_EVENT_DELETE"
+                ) =>
             {
-                if let Some(g) = self.prefs.events.on_event(data, self.me.0, name == "GUILD_SCHEDULED_EVENT_DELETE") {
+                if let Some(g) = self.prefs.events.on_event(
+                    data,
+                    self.me.0,
+                    name == "GUILD_SCHEDULED_EVENT_DELETE",
+                ) {
                     self.guild_state(cache, api::Snowflake(g), &mut out);
                 }
             }
@@ -1727,7 +2396,6 @@ pub fn fatal_message(code: u16, reason: &str) -> String {
     }
 }
 
-
 pub fn burst_target(x: &phoenix_model::Reaction, e: &api::ReactionEmoji) -> bool {
     match (x.emoji_id, e.id) {
         (Some(a), Some(b)) => a == id(b),
@@ -1737,9 +2405,9 @@ pub fn burst_target(x: &phoenix_model::Reaction, e: &api::ReactionEmoji) -> bool
 }
 
 #[cfg(test)]
-mod tests;
-#[cfg(test)]
 mod live_tests;
+#[cfg(test)]
+mod tests;
 
 pub fn forum_tags(c: &api::Channel) -> Vec<phoenix_backend::types::commands::ForumTag> {
     c.available_tags
@@ -1762,7 +2430,10 @@ pub fn voice_flag_events(cache: &Cache, guild: Option<api::Snowflake>) -> Vec<Ap
         .voice_states(guild)
         .iter()
         .filter(|v| v.channel_id.is_some())
-        .map(|v| AppEvent::VoiceFlags { user: id(v.user_id), flags: voice_flags(v) })
+        .map(|v| AppEvent::VoiceFlags {
+            user: id(v.user_id),
+            flags: voice_flags(v),
+        })
         .collect()
 }
 
@@ -1776,35 +2447,81 @@ fn voice_flags(v: &phoenix_api::models::VoiceState) -> phoenix_model::VoiceFlags
         video: v.self_video,
         suppress: v.suppress,
         undiscoverable: v.discoverable == Some(false),
-        hand: v.request_to_speak_timestamp.as_deref().and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok()).map(|d| d.timestamp_millis()),
+        hand: v
+            .request_to_speak_timestamp
+            .as_deref()
+            .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+            .map(|d| d.timestamp_millis()),
     }
 }
 
 pub fn self_status(r: &phoenix_api::gateway::events::Ready) -> Option<AppEvent> {
-    let proto = r.user_settings_proto.as_deref().and_then(|b| base64::engine::general_purpose::STANDARD.decode(b.trim()).ok());
+    let proto = r.user_settings_proto.as_deref().and_then(|b| {
+        base64::engine::general_purpose::STANDARD
+            .decode(b.trim())
+            .ok()
+    });
     let from_proto = proto.as_deref().and_then(|b| {
-        let st = super::nav::fields(b).into_iter().find(|f| f.0 == 11 && f.1 == 2)?.2;
-        let sv = super::nav::fields(st).into_iter().find(|f| f.0 == 1 && f.1 == 2)?.2;
-        let v = super::nav::fields(sv).into_iter().find(|f| f.0 == 1 && f.1 == 2)?.2;
-        std::str::from_utf8(v).ok().filter(|t| !t.is_empty()).map(str::to_owned)
+        let st = super::nav::fields(b)
+            .into_iter()
+            .find(|f| f.0 == 11 && f.1 == 2)?
+            .2;
+        let sv = super::nav::fields(st)
+            .into_iter()
+            .find(|f| f.0 == 1 && f.1 == 2)?
+            .2;
+        let v = super::nav::fields(sv)
+            .into_iter()
+            .find(|f| f.0 == 1 && f.1 == 2)?
+            .2;
+        std::str::from_utf8(v)
+            .ok()
+            .filter(|t| !t.is_empty())
+            .map(str::to_owned)
     });
     let status = from_proto.or_else(|| {
         let sessions = r.sessions.as_ref()?.as_array()?;
-        let s = sessions.iter().find(|s| s.get("session_id").and_then(Value::as_str) == Some("all")).or_else(|| sessions.first())?;
+        let s = sessions
+            .iter()
+            .find(|s| s.get("session_id").and_then(Value::as_str) == Some("all"))
+            .or_else(|| sessions.first())?;
         s.get("status").and_then(Value::as_str).map(str::to_owned)
     })?;
-    Some(AppEvent::PresenceUpdate { user: id(r.user.id), presence: presence(&status) })
+    Some(AppEvent::PresenceUpdate {
+        user: id(r.user.id),
+        presence: presence(&status),
+    })
 }
 
 pub fn self_activities(r: &phoenix_api::gateway::events::Ready) -> Option<AppEvent> {
-    let proto = r.user_settings_proto.as_deref().and_then(|b| base64::engine::general_purpose::STANDARD.decode(b.trim()).ok());
+    let proto = r.user_settings_proto.as_deref().and_then(|b| {
+        base64::engine::general_purpose::STANDARD
+            .decode(b.trim())
+            .ok()
+    });
     let from_proto = proto.as_deref().and_then(|b| {
-        let st = super::nav::fields(b).into_iter().find(|f| f.0 == 11 && f.1 == 2)?.2;
-        let cs = super::nav::fields(st).into_iter().find(|f| f.0 == 2 && f.1 == 2)?.2;
+        let st = super::nav::fields(b)
+            .into_iter()
+            .find(|f| f.0 == 11 && f.1 == 2)?
+            .2;
+        let cs = super::nav::fields(st)
+            .into_iter()
+            .find(|f| f.0 == 2 && f.1 == 2)?
+            .2;
         let f = super::nav::fields(cs);
-        let get = |n| f.iter().find(|x| x.0 == n && x.1 == 2).and_then(|x| std::str::from_utf8(x.2).ok()).filter(|t| !t.is_empty()).map(str::to_owned);
+        let get = |n| {
+            f.iter()
+                .find(|x| x.0 == n && x.1 == 2)
+                .and_then(|x| std::str::from_utf8(x.2).ok())
+                .filter(|t| !t.is_empty())
+                .map(str::to_owned)
+        };
         let (text, emoji) = (get(1), get(3));
-        let emoji_id = f.iter().find(|x| x.0 == 2 && (x.1 == 1 || x.1 == 0)).map(|x| x.3).filter(|v| *v != 0);
+        let emoji_id = f
+            .iter()
+            .find(|x| x.0 == 2 && (x.1 == 1 || x.1 == 0))
+            .map(|x| x.3)
+            .filter(|v| *v != 0);
         (text.is_some() || emoji.is_some()).then_some((text, emoji, emoji_id))
     });
     if let Some((text, emoji, emoji_id)) = from_proto {
@@ -1812,21 +2529,37 @@ pub fn self_activities(r: &phoenix_api::gateway::events::Ready) -> Option<AppEve
             Some(i) => serde_json::json!({"name": e, "id": i.to_string(), "animated": true}),
             None => serde_json::json!({"name": e}),
         });
-        let a = serde_json::json!({"type": 4, "name": "Custom Status", "state": text, "emoji": emoji});
-        return Some(AppEvent::Activities { user: id(r.user.id), activities: crate::presence_parse::parse_activities(&[a]) });
+        let a =
+            serde_json::json!({"type": 4, "name": "Custom Status", "state": text, "emoji": emoji});
+        return Some(AppEvent::Activities {
+            user: id(r.user.id),
+            activities: crate::presence_parse::parse_activities(&[a]),
+        });
     }
     let sessions = r.sessions.as_ref()?.as_array()?;
-    let s = sessions.iter().find(|s| s.get("session_id").and_then(Value::as_str) == Some("all")).or_else(|| sessions.first())?;
+    let s = sessions
+        .iter()
+        .find(|s| s.get("session_id").and_then(Value::as_str) == Some("all"))
+        .or_else(|| sessions.first())?;
     let acts = s.get("activities").and_then(Value::as_array)?;
-    Some(AppEvent::Activities { user: id(r.user.id), activities: crate::presence_parse::parse_activities(acts) })
+    Some(AppEvent::Activities {
+        user: id(r.user.id),
+        activities: crate::presence_parse::parse_activities(acts),
+    })
 }
 
 pub(super) fn premium_unix(m: &api::Member) -> Option<i64> {
-    m.premium_since.as_deref().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()).map(|d| d.timestamp())
+    m.premium_since
+        .as_deref()
+        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+        .map(|d| d.timestamp())
 }
 
 pub(super) fn joined_unix(m: &api::Member) -> Option<i64> {
-    m.joined_at.as_deref().and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok()).map(|d| d.timestamp())
+    m.joined_at
+        .as_deref()
+        .and_then(|s| chrono::DateTime::parse_from_rfc3339(s).ok())
+        .map(|d| d.timestamp())
 }
 
 pub fn collapse_ws(s: &str) -> String {

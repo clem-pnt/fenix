@@ -25,15 +25,27 @@ pub fn parse(text: &str) -> Result<Values, String> {
     let mut out = Values::default();
     if let Some(colors) = root.get("colors").and_then(|v| v.as_object()) {
         for (name, v) in colors {
-            let key = if name.starts_with("--") { name.clone() } else { format!("--{name}") };
-            let i = super::generated::NAMES.iter().position(|n| *n == key).ok_or_else(|| format!("unknown color token {key}"))?;
-            let c = v.as_str().and_then(parse_color).ok_or_else(|| format!("bad color for {key}: {v}"))?;
+            let key = if name.starts_with("--") {
+                name.clone()
+            } else {
+                format!("--{name}")
+            };
+            let i = super::generated::NAMES
+                .iter()
+                .position(|n| *n == key)
+                .ok_or_else(|| format!("unknown color token {key}"))?;
+            let c = v
+                .as_str()
+                .and_then(parse_color)
+                .ok_or_else(|| format!("bad color for {key}: {v}"))?;
             out.colors.insert(i, c);
         }
     }
     if let Some(sizes) = root.get("sizes").and_then(|v| v.as_object()) {
         for (name, v) in sizes {
-            let n = v.as_f64().ok_or_else(|| format!("bad size for {name}: {v}"))?;
+            let n = v
+                .as_f64()
+                .ok_or_else(|| format!("bad size for {name}: {v}"))?;
             out.sizes.insert(name.clone(), n as f32);
         }
     }
@@ -65,11 +77,17 @@ mod imp {
         if !ACTIVE.load(Ordering::Relaxed) {
             return default;
         }
-        VALUES.read().ok().and_then(|v| v.as_ref()?.sizes.get(key).copied()).unwrap_or(default)
+        VALUES
+            .read()
+            .ok()
+            .and_then(|v| v.as_ref()?.sizes.get(key).copied())
+            .unwrap_or(default)
     }
 
     fn path() -> Option<PathBuf> {
-        std::env::var_os("PHX_HOT_THEME").map(PathBuf::from).or_else(|| phoenix_base::paths::config_file("hot-theme.json"))
+        std::env::var_os("PHX_HOT_THEME")
+            .map(PathBuf::from)
+            .or_else(|| phoenix_base::paths::config_file("hot-theme.json"))
     }
 
     fn load(file: &Path) {
@@ -83,7 +101,11 @@ mod imp {
             },
             Err(_) => Values::default(),
         };
-        tracing::info!("hot theme: {} colors, {} sizes", values.colors.len(), values.sizes.len());
+        tracing::info!(
+            "hot theme: {} colors, {} sizes",
+            values.colors.len(),
+            values.sizes.len()
+        );
         let active = !values.colors.is_empty() || !values.sizes.is_empty();
         if let Ok(mut slot) = VALUES.write() {
             *slot = Some(values);
@@ -94,7 +116,9 @@ mod imp {
 
     pub fn watch(cx: &mut App) {
         let Some(file) = path() else { return };
-        let Some(dir) = file.parent().map(Path::to_path_buf) else { return };
+        let Some(dir) = file.parent().map(Path::to_path_buf) else {
+            return;
+        };
         if std::fs::create_dir_all(&dir).is_err() {
             return;
         }
@@ -103,14 +127,20 @@ mod imp {
         let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
         let watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             if let Ok(ev) = res
-                && matches!(ev.kind, notify::EventKind::Create(_) | notify::EventKind::Modify(_) | notify::EventKind::Remove(_))
+                && matches!(
+                    ev.kind,
+                    notify::EventKind::Create(_)
+                        | notify::EventKind::Modify(_)
+                        | notify::EventKind::Remove(_)
+                )
                 && ev.paths.iter().any(|p| p.file_name() == name.as_deref())
             {
                 let _ = tx.unbounded_send(());
             }
         });
         let Ok(mut watcher) = watcher else { return };
-        if notify::Watcher::watch(&mut watcher, &dir, notify::RecursiveMode::NonRecursive).is_err() {
+        if notify::Watcher::watch(&mut watcher, &dir, notify::RecursiveMode::NonRecursive).is_err()
+        {
             return;
         }
         cx.spawn(async move |cx| {

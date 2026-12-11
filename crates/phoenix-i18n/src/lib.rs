@@ -32,7 +32,12 @@ fn arabic_table() -> &'static Table {
 
 fn phoenix_table() -> &'static HashMap<(&'static str, &'static str), &'static str> {
     static T: OnceLock<HashMap<(&'static str, &'static str), &'static str>> = OnceLock::new();
-    T.get_or_init(|| parse_yml(LOCAL_PHOENIX).into_iter().filter_map(|(k, v)| k.split_once('/').map(|(code, key)| ((code, key), v))).collect())
+    T.get_or_init(|| {
+        parse_yml(LOCAL_PHOENIX)
+            .into_iter()
+            .filter_map(|(k, v)| k.split_once('/').map(|(code, key)| ((code, key), v)))
+            .collect()
+    })
 }
 
 fn parse_yml(src: &'static str) -> Table {
@@ -42,13 +47,18 @@ fn parse_yml(src: &'static str) -> Table {
         if l.is_empty() || l.starts_with('#') {
             continue;
         }
-        let Some((k, v)) = l.split_once(':') else { continue };
+        let Some((k, v)) = l.split_once(':') else {
+            continue;
+        };
         let v = v.trim();
         let v = match v.rfind("\" # ") {
             Some(i) if v.starts_with('"') => &v[..=i],
             _ => v,
         };
-        let v = v.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or(v);
+        let v = v
+            .strip_prefix('"')
+            .and_then(|v| v.strip_suffix('"'))
+            .unwrap_or(v);
         m.insert(k.trim(), v);
     }
     m
@@ -81,7 +91,9 @@ fn env_locale() -> Option<String> {
     if testing() {
         return None;
     }
-    std::env::var("PHOENIX_LOCALE").ok().filter(|s| !s.is_empty())
+    std::env::var("PHOENIX_LOCALE")
+        .ok()
+        .filter(|s| !s.is_empty())
 }
 
 pub fn local_locale() -> Option<String> {
@@ -91,11 +103,15 @@ pub fn local_locale() -> Option<String> {
     let path = phoenix_base::paths::config_file(LOCAL_LOCALE_FILE)?;
     let code = std::fs::read_to_string(path).ok()?;
     let code = code.trim();
-    languages::supported_code(code).filter(|c| languages::is_local_only(c)).map(str::to_owned)
+    languages::supported_code(code)
+        .filter(|c| languages::is_local_only(c))
+        .map(str::to_owned)
 }
 
 pub fn set_local_locale(code: Option<&str>) {
-    let Some(path) = phoenix_base::paths::config_file(LOCAL_LOCALE_FILE) else { return };
+    let Some(path) = phoenix_base::paths::config_file(LOCAL_LOCALE_FILE) else {
+        return;
+    };
     match code {
         Some(code) => {
             if let Some(dir) = path.parent() {
@@ -195,13 +211,22 @@ macro_rules! t {
     };
 }
 
-pub fn calendar(dt: chrono::DateTime<chrono::Local>, now: chrono::DateTime<chrono::Local>) -> SharedString {
+pub fn calendar(
+    dt: chrono::DateTime<chrono::Local>,
+    now: chrono::DateTime<chrono::Local>,
+) -> SharedString {
     let time = clock(dt);
     let days = (now.date_naive() - dt.date_naive()).num_days();
     match days {
         0 => time.into(),
         1 => t!("time.yesterday_at", time = time),
-        _ => intl::format(locale(), "L LT", &intl::Parts::of(&dt), phoenix_base::prefs::hour24()).into(),
+        _ => intl::format(
+            locale(),
+            "L LT",
+            &intl::Parts::of(&dt),
+            phoenix_base::prefs::hour24(),
+        )
+        .into(),
     }
 }
 
@@ -209,7 +234,12 @@ pub fn clock<Tz: chrono::TimeZone>(dt: chrono::DateTime<Tz>) -> String
 where
     Tz::Offset: std::fmt::Display,
 {
-    intl::format(locale(), "LT", &intl::Parts::of(&dt), phoenix_base::prefs::hour24())
+    intl::format(
+        locale(),
+        "LT",
+        &intl::Parts::of(&dt),
+        phoenix_base::prefs::hour24(),
+    )
 }
 
 pub fn short_date<Tz: chrono::TimeZone>(dt: chrono::DateTime<Tz>) -> String
@@ -230,7 +260,12 @@ pub fn medium_date(date: chrono::NaiveDate) -> String {
 }
 
 pub fn full_datetime(dt: chrono::DateTime<chrono::Local>) -> String {
-    intl::format(locale(), "LLLL", &intl::Parts::of(&dt), phoenix_base::prefs::hour24())
+    intl::format(
+        locale(),
+        "LLLL",
+        &intl::Parts::of(&dt),
+        phoenix_base::prefs::hour24(),
+    )
 }
 
 pub fn relative_long(delta: i64) -> String {
@@ -246,10 +281,17 @@ pub fn relative_long(delta: i64) -> String {
     let what = if n == 1 && unit != "second" {
         t(&format!("unit.{unit}_a"), &[]).to_string()
     } else {
-        let u = t(&format!("unit.{unit}_{}", if n == 1 { "one" } else { "many" }), &[]);
+        let u = t(
+            &format!("unit.{unit}_{}", if n == 1 { "one" } else { "many" }),
+            &[],
+        );
         format!("{} {u}", number(n as i64))
     };
-    t(if delta >= 0 { "time.in" } else { "time.ago" }, &[("what", &what)]).to_string()
+    t(
+        if delta >= 0 { "time.in" } else { "time.ago" },
+        &[("what", &what)],
+    )
+    .to_string()
 }
 
 pub fn ago_short(secs: i64) -> SharedString {
@@ -284,7 +326,10 @@ mod tests {
             .filter(|k| !en.contains_key(*k) && !phoenix_table().contains_key(&("en-US", **k)))
             .collect();
         missing.sort();
-        assert!(missing.is_empty(), "en.yml is missing keys mapped in discord.yml: {missing:?}");
+        assert!(
+            missing.is_empty(),
+            "en.yml is missing keys mapped in discord.yml: {missing:?}"
+        );
     }
 
     #[test]
@@ -315,11 +360,17 @@ mod tests {
         let en = t_in("en-US", "gs.access.hd_retention_desc", &[]);
         assert_eq!(en.lines().count(), 2);
         assert!(!t_in("fr", "gs.eng.afk_desc", &[]).contains('\n'));
-        assert_eq!(t_in("en-US", "cs.change_avatar", &[]).as_ref(), "Change\nAvatar");
+        assert_eq!(
+            t_in("en-US", "cs.change_avatar", &[]).as_ref(),
+            "Change\nAvatar"
+        );
         let glued = regex::Regex::new(r"[a-z][.?!][A-Z]").expect("regex");
         let (en, fr) = local_tables();
         for (k, v) in en.iter().chain(fr.iter()) {
-            assert!(!glued.is_match(v) || v.contains("://") || v.contains('`'), "glued sentences in {k}: {v}");
+            assert!(
+                !glued.is_match(v) || v.contains("://") || v.contains('`'),
+                "glued sentences in {k}: {v}"
+            );
         }
     }
 
@@ -327,34 +378,55 @@ mod tests {
     fn phoenix_only_strings_exist_in_every_language() {
         let (en, _) = local_tables();
         for key in ["sp.dv.mcp", "sp.dv.mcp_d"] {
-            let base = en.get(key).copied().unwrap_or_else(|| panic!("en.yml is missing {key}"));
+            let base = en
+                .get(key)
+                .copied()
+                .unwrap_or_else(|| panic!("en.yml is missing {key}"));
             for lang in languages::LANGUAGES {
-                let s = local_lookup(lang.code, key).unwrap_or_else(|| panic!("{key} missing for {}", lang.code));
+                let s = local_lookup(lang.code, key)
+                    .unwrap_or_else(|| panic!("{key} missing for {}", lang.code));
                 if !lang.code.starts_with("en") {
                     assert_ne!(s, base, "{key} falls back to English in {}", lang.code);
                 }
                 if key.ends_with("_d") {
                     let open = s.matches('[').count();
-                    assert!(open == 1 && s.matches(']').count() == 1 && s.find('[') < s.find(']'), "{key} has no documentation link in {}", lang.code);
+                    assert!(
+                        open == 1 && s.matches(']').count() == 1 && s.find('[') < s.find(']'),
+                        "{key} has no documentation link in {}",
+                        lang.code
+                    );
                 }
             }
         }
         for (code, key) in phoenix_table().keys() {
-            assert!(languages::supported_code(code).is_some(), "phoenix.yml has an unknown language: {code}");
-            assert!(en.contains_key(key), "phoenix.yml has a key not in en.yml: {key}");
+            assert!(
+                languages::supported_code(code).is_some(),
+                "phoenix.yml has an unknown language: {code}"
+            );
+            assert!(
+                en.contains_key(key),
+                "phoenix.yml has a key not in en.yml: {key}"
+            );
         }
     }
 
     #[test]
     fn lookup_and_fallback() {
         assert_eq!(t_in("fr", "status.online", &[]).as_ref(), "En ligne");
-        assert_eq!(t_in("fr", "chat.typing_one", &[("a", "Bob")]).as_ref(), "Bob est en train d'écrire…");
+        assert_eq!(
+            t_in("fr", "chat.typing_one", &[("a", "Bob")]).as_ref(),
+            "Bob est en train d'écrire…"
+        );
         assert_eq!(t_in("en-US", "no.such.key", &[]).as_ref(), "no.such.key");
         assert_eq!(t_in("de", "status.online", &[]).as_ref(), "Online");
     }
 
     fn holes(s: &str) -> Vec<String> {
-        let mut v: Vec<String> = s.split('{').skip(1).filter_map(|p| p.split_once('}').map(|x| x.0.to_owned())).collect();
+        let mut v: Vec<String> = s
+            .split('{')
+            .skip(1)
+            .filter_map(|p| p.split_once('}').map(|x| x.0.to_owned()))
+            .collect();
         v.sort();
         v
     }
@@ -365,16 +437,25 @@ mod tests {
         let ar = arabic_table();
         assert!(ar.len() >= 500, "first Arabic batch has {} keys", ar.len());
         for (k, av) in ar {
-            let ev = en.get(k).unwrap_or_else(|| panic!("ar.yml has a key not in en.yml: {k}"));
+            let ev = en
+                .get(k)
+                .unwrap_or_else(|| panic!("ar.yml has a key not in en.yml: {k}"));
             assert_eq!(holes(ev), holes(av), "placeholder mismatch for {k} in ar");
-            assert!(!av.contains("# review"), "review marker kept in the value of {k}");
+            assert!(
+                !av.contains("# review"),
+                "review marker kept in the value of {k}"
+            );
         }
     }
 
     #[test]
     fn arabic_has_no_duplicate_keys() {
         let mut seen = std::collections::HashSet::new();
-        for line in LOCAL_AR.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+        for line in LOCAL_AR
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        {
             let key = line.split_once(':').map(|(k, _)| k.trim()).unwrap_or(line);
             assert!(seen.insert(key), "duplicate key in ar.yml: {key}");
         }
@@ -383,9 +464,16 @@ mod tests {
     #[test]
     fn arabic_lookup_falls_back_to_english() {
         assert_eq!(t_in("ar", "status.online", &[]).as_ref(), "متصل");
-        assert_eq!(t_in("ar", "chat.typing_one", &[("a", "Bob")]).as_ref(), "Bob يكتب...");
+        assert_eq!(
+            t_in("ar", "chat.typing_one", &[("a", "Bob")]).as_ref(),
+            "Bob يكتب..."
+        );
         assert_eq!(t_in("ar", "settings.theme.ash", &[]).as_ref(), "رمادي");
-        let en_only = local_tables().0.keys().find(|k| !arabic_table().contains_key(*k)).expect("untranslated key");
+        let en_only = local_tables()
+            .0
+            .keys()
+            .find(|k| !arabic_table().contains_key(*k))
+            .expect("untranslated key");
         assert_eq!(t_in("ar", en_only, &[]), t_in("en-US", en_only, &[]));
         assert!(intl::data("ar").rtl);
         assert_eq!(intl::plural("ar", 0.0), "zero");

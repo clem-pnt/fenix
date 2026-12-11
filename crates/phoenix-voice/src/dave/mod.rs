@@ -24,7 +24,13 @@ pub fn displayable_code(data: &[u8], len: usize, group: usize) -> Option<String>
 
 pub fn privacy_code(epoch_authenticator: &[u8]) -> Option<String> {
     let code = displayable_code(epoch_authenticator, 30, 5)?;
-    Some(code.as_bytes().chunks(5).map(|c| String::from_utf8_lossy(c).into_owned()).collect::<Vec<_>>().join(" "))
+    Some(
+        code.as_bytes()
+            .chunks(5)
+            .map(|c| String::from_utf8_lossy(c).into_owned())
+            .collect::<Vec<_>>()
+            .join(" "),
+    )
 }
 
 #[cfg(test)]

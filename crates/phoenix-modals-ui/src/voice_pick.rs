@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use gpui_component::input::InputState;
 
 use phoenix_model::{ChannelKind, Id};
@@ -33,7 +36,11 @@ pub fn results<H: ModalsHost>(app: &H, q: &str) -> Vec<(Id, SharedString, Shared
             continue;
         }
         for id in app.guild_channels(g.id).into_iter().flatten() {
-            if let Some(ch) = app.channel(*id).filter(|c| is_voice(c.kind)).filter(|c| q.is_empty() || c.name.to_lowercase().contains(&q)) {
+            if let Some(ch) = app
+                .channel(*id)
+                .filter(|c| is_voice(c.kind))
+                .filter(|c| q.is_empty() || c.name.to_lowercase().contains(&q))
+            {
                 out.push((*id, ch.name.clone(), g.name.clone()));
             }
         }
@@ -41,7 +48,12 @@ pub fn results<H: ModalsHost>(app: &H, q: &str) -> Vec<(Id, SharedString, Shared
     out
 }
 
-pub fn channel_row<H: ModalsHost>(app: &H, id: Id, name: SharedString, guild: SharedString) -> gpui::Div {
+pub fn channel_row<H: ModalsHost>(
+    app: &H,
+    id: Id,
+    name: SharedString,
+    guild: SharedString,
+) -> gpui::Div {
     let kind = app.channel(id).map_or(ChannelKind::Voice, |c| c.kind);
     div()
         .h(z(34.))
@@ -49,18 +61,55 @@ pub fn channel_row<H: ModalsHost>(app: &H, id: Id, name: SharedString, guild: Sh
         .flex()
         .items_center()
         .gap(z(8.))
-        .child(phoenix_ui_kit::icon::icon(H::channel_kind_icon(kind), 20., c(tok(idx::CHANNEL_ICON))))
-        .child(div().flex_shrink_0().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(name))
-        .child(div().flex_shrink(1.).min_w_0().truncate().text_size(z(12.)).text_color(c(tok(idx::TEXT_MUTED))).child(guild))
+        .child(phoenix_ui_kit::icon::icon(
+            H::channel_kind_icon(kind),
+            20.,
+            c(tok(idx::CHANNEL_ICON)),
+        ))
+        .child(
+            div()
+                .flex_shrink_0()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(name),
+        )
+        .child(
+            div()
+                .flex_shrink(1.)
+                .min_w_0()
+                .truncate()
+                .text_size(z(12.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(guild),
+        )
 }
 
 pub fn render_pick<H: ModalsHost>(app: &H, p: &VoicePick, cx: &mut Context<H>) -> AnyElement {
-    let q = p.search.as_ref().map(|s| s.read(cx).value().to_string()).unwrap_or_default();
+    let q = p
+        .search
+        .as_ref()
+        .map(|s| s.read(cx).value().to_string())
+        .unwrap_or_default();
     let keybind = p.keybind;
     let rows = results(app, &q);
-    let mut list = div().id("vpick-list").max_h(z(320.)).overflow_y_scroll().flex().flex_col();
+    let mut list = div()
+        .id("vpick-list")
+        .max_h(z(320.))
+        .overflow_y_scroll()
+        .flex()
+        .flex_col();
     if rows.is_empty() {
-        list = list.child(div().p(z(16.)).text_center().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_MUTED))).child(phoenix_i18n::t!("kb.no_channel")));
+        list = list.child(
+            div()
+                .p(z(16.))
+                .text_center()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(phoenix_i18n::t!("kb.no_channel")),
+        );
     }
     for (id, name, guild) in rows {
         list = list.child(
@@ -80,7 +129,14 @@ pub fn render_pick<H: ModalsHost>(app: &H, p: &VoicePick, cx: &mut Context<H>) -
     if let Some(s) = &p.search {
         body = body.child(input_box(s));
     }
-    card(440., phoenix_i18n::t!("kb.pick_channel"), Some(phoenix_i18n::t!("kb.channel")), body.child(list).into_any_element(), None, cx)
+    card(
+        440.,
+        phoenix_i18n::t!("kb.pick_channel"),
+        Some(phoenix_i18n::t!("kb.channel")),
+        body.child(list).into_any_element(),
+        None,
+        cx,
+    )
 }
 
 fn set_dont_ask<H: ModalsHost>(app: &mut H, on: bool, cx: &mut Context<H>) {
@@ -89,7 +145,10 @@ fn set_dont_ask<H: ModalsHost>(app: &mut H, on: bool, cx: &mut Context<H>) {
 }
 
 pub fn render_switch<H: ModalsHost>(app: &H, s: &VoiceSwitch, cx: &mut Context<H>) -> AnyElement {
-    let name = app.channel(s.channel).map(|c| c.name.to_string()).unwrap_or_default();
+    let name = app
+        .channel(s.channel)
+        .map(|c| c.name.to_string())
+        .unwrap_or_default();
     let channel = s.channel;
     let on = s.dont_ask;
     let footer = div()
@@ -98,16 +157,44 @@ pub fn render_switch<H: ModalsHost>(app: &H, s: &VoiceSwitch, cx: &mut Context<H
         .items_center()
         .justify_between()
         .gap(z(8.))
-        .child(controls::checkbox_option("vswitch-dont-ask", phoenix_i18n::t!("vc.switch_dont_ask"), on).on_click(cx.listener(move |a, _, _, cx| set_dont_ask(a, !on, cx))))
+        .child(
+            controls::checkbox_option(
+                "vswitch-dont-ask",
+                phoenix_i18n::t!("vc.switch_dont_ask"),
+                on,
+            )
+            .on_click(cx.listener(move |a, _, _, cx| set_dont_ask(a, !on, cx))),
+        )
         .child(
             div()
                 .flex()
                 .gap(z(8.))
-                .child(button("vswitch-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).on_click(cx.listener(|a, _, _, cx| a.close_modal(cx))))
-                .child(button("vswitch-ok", phoenix_i18n::t!("vc.switch_confirm"), BtnKind::Primary).on_click(cx.listener(move |a, _, _, cx| {
-                    a.close_modal(cx);
-                    a.enter_voice_channel(channel, cx);
-                }))),
+                .child(
+                    button(
+                        "vswitch-cancel",
+                        phoenix_i18n::t!("common.cancel"),
+                        BtnKind::Secondary,
+                    )
+                    .on_click(cx.listener(|a, _, _, cx| a.close_modal(cx))),
+                )
+                .child(
+                    button(
+                        "vswitch-ok",
+                        phoenix_i18n::t!("vc.switch_confirm"),
+                        BtnKind::Primary,
+                    )
+                    .on_click(cx.listener(move |a, _, _, cx| {
+                        a.close_modal(cx);
+                        a.enter_voice_channel(channel, cx);
+                    })),
+                ),
         );
-    card(480., phoenix_i18n::t!("vc.switch_title"), Some(phoenix_i18n::t!("vc.switch_body", channel = name)), div().into_any_element(), Some(footer.into_any_element()), cx)
+    card(
+        480.,
+        phoenix_i18n::t!("vc.switch_title"),
+        Some(phoenix_i18n::t!("vc.switch_body", channel = name)),
+        div().into_any_element(),
+        Some(footer.into_any_element()),
+        cx,
+    )
 }

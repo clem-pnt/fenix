@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, svg};
+use gpui::{
+    AnyElement, Context, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
+    svg,
+};
 use phoenix_theme::{generated::idx, tok, z};
 use phoenix_ui_kit::tag::Tag as _;
 use phoenix_ui_kit::tooltip::Tipped as _;
@@ -51,19 +54,40 @@ pub fn svg_asset(path: &str) -> Option<&'static str> {
 }
 
 pub fn glyph(path: impl Into<SharedString>, size: f32, color: Hsla) -> gpui::Svg {
-    svg().path(path.into()).size(z(size)).flex_none().text_color(color)
+    svg()
+        .path(path.into())
+        .size(z(size))
+        .flex_none()
+        .text_color(color)
 }
 
 fn call_node(id: &str) -> String {
-    if id.starts_with("call-") { id.to_owned() } else { format!("call-{id}") }
+    if id.starts_with("call-") {
+        id.to_owned()
+    } else {
+        format!("call-{id}")
+    }
 }
 
 pub fn call_key(id: &'static str) -> u64 {
     phoenix_ui_kit::hover::key(("call-btn", id))
 }
 
-pub fn anim(id: &'static str, kind: phoenix_theme::icons::lottie_icons::Lottie, on: bool, color: Hsla, fallback: gpui::Svg) -> AnyElement {
-    phoenix_ui_kit::hover_icon::icon(call_key(id), kind, on, 20. * phoenix_theme::zoom(), (color, color), || fallback.into_any_element())
+pub fn anim(
+    id: &'static str,
+    kind: phoenix_theme::icons::lottie_icons::Lottie,
+    on: bool,
+    color: Hsla,
+    fallback: gpui::Svg,
+) -> AnyElement {
+    phoenix_ui_kit::hover_icon::icon(
+        call_key(id),
+        kind,
+        on,
+        20. * phoenix_theme::zoom(),
+        (color, color),
+        || fallback.into_any_element(),
+    )
 }
 
 pub fn named(name: &str, size: f32, color: Hsla) -> gpui::Svg {
@@ -83,18 +107,29 @@ pub fn participants_pill(open: bool) -> gpui::Stateful<gpui::Div> {
         .bg(t(idx::PRIMARY_630))
         .hover(|s| s.bg(t(idx::PRIMARY_700)))
         .shadow(phoenix_ui_kit::shadow::popout_shadow())
-        .node(if open { "button-on" } else { "button" }, || "call-participants".into())
+        .node(if open { "button-on" } else { "button" }, || {
+            "call-participants".into()
+        })
         .cursor_pointer()
         .tip(if open {
             phoenix_i18n::t!("call.hide_members")
         } else {
             phoenix_i18n::t!("call.show_members")
         })
-        .child(named(if open { "chevron" } else { "chevron-up" }, 24., white))
+        .child(named(
+            if open { "chevron" } else { "chevron-up" },
+            24.,
+            white,
+        ))
         .child(named("members", 24., white).mr(z(4.)))
 }
 
-pub fn tile_overlay_button(id: SharedString, icon: &str, tip: SharedString, fade: f32) -> gpui::Stateful<gpui::Div> {
+pub fn tile_overlay_button(
+    id: SharedString,
+    icon: &str,
+    tip: SharedString,
+    fade: f32,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex_none()
@@ -107,7 +142,11 @@ pub fn tile_overlay_button(id: SharedString, icon: &str, tip: SharedString, fade
         .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
         .hover(|s| s.bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER)))
         .tip(tip)
-        .child(named(icon, 16., t(idx::CONTROL_OVERLAY_SECONDARY_TEXT_DEFAULT)))
+        .child(named(
+            icon,
+            16.,
+            t(idx::CONTROL_OVERLAY_SECONDARY_TEXT_DEFAULT),
+        ))
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -143,7 +182,9 @@ pub fn center_button_ex<H: 'static>(
     on_click: impl Fn(&mut H, &mut Context<H>) + 'static,
     cx: &mut Context<H>,
 ) -> AnyElement {
-    center_button_full(id, icon, look, caret, on_caret, None, active, tip, on_click, cx)
+    center_button_full(
+        id, icon, look, caret, on_caret, None, active, tip, on_click, cx,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -182,7 +223,9 @@ pub fn center_button_full<H: 'static>(
         .group_hover(group.clone(), |s| s.bg(hover))
         .when(caret, |d| d.rounded_l(z(8.)))
         .when(!caret, |d| d.rounded(z(8.)))
-        .node(if active { "button-on" } else { "button" }, || call_node(id))
+        .node(if active { "button-on" } else { "button" }, || {
+            call_node(id)
+        })
         .cursor_pointer()
         .occlude()
         .tip(tip)
@@ -208,12 +251,20 @@ pub fn center_button_full<H: 'static>(
                 .bg(bg)
                 .group_hover(group, |s| s.bg(hover))
                 .cursor_pointer()
-                .child(named(if active { "chevron-up" } else { "chevron" }, 16., caret_color))
+                .child(named(
+                    if active { "chevron-up" } else { "chevron" },
+                    16.,
+                    caret_color,
+                ))
                 .id(SharedString::from(format!("{id}-caret")))
                 .node("button", || format!("{}-caret", call_node(id)))
                 .occlude()
                 .when_some(caret_tip, |d, tip| d.tip(tip))
-                .when_some(on_caret, |d, f| d.on_click(cx.listener(move |a, ev: &gpui::ClickEvent, _, cx| f(a, ev.position(), cx)))),
+                .when_some(on_caret, |d, f| {
+                    d.on_click(
+                        cx.listener(move |a, ev: &gpui::ClickEvent, _, cx| f(a, ev.position(), cx)),
+                    )
+                }),
         );
     }
     wrap.into_any_element()
@@ -232,7 +283,11 @@ pub fn section() -> gpui::Div {
         .node_opt("card", phoenix_ui_kit::tag::seq("call-section"))
 }
 
-pub fn tray_icon(id: &'static str, icon: gpui::Svg, tip: SharedString) -> gpui::Stateful<gpui::Div> {
+pub fn tray_icon(
+    id: &'static str,
+    icon: gpui::Svg,
+    tip: SharedString,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .size(z(24.))
@@ -240,7 +295,9 @@ pub fn tray_icon(id: &'static str, icon: gpui::Svg, tip: SharedString) -> gpui::
         .flex()
         .items_center()
         .justify_center()
-        .node("button", || format!("call-tray-{}", id.strip_prefix("call-").unwrap_or(id)))
+        .node("button", || {
+            format!("call-tray-{}", id.strip_prefix("call-").unwrap_or(id))
+        })
         .cursor_pointer()
         .occlude()
         .tip(tip)
@@ -265,8 +322,17 @@ mod overlay_click_tests {
     struct Scene(Rc<Hits>);
 
     impl gpui::Render for Scene {
-        fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
-            let (tile, hover, pill, tray) = (self.0.clone(), self.0.clone(), self.0.clone(), self.0.clone());
+        fn render(
+            &mut self,
+            _: &mut gpui::Window,
+            _: &mut gpui::Context<Self>,
+        ) -> impl IntoElement {
+            let (tile, hover, pill, tray) = (
+                self.0.clone(),
+                self.0.clone(),
+                self.0.clone(),
+                self.0.clone(),
+            );
             div()
                 .relative()
                 .size(px(400.))
@@ -281,16 +347,30 @@ mod overlay_click_tests {
                         .on_click(move |_, _, _| tile.tile.set(tile.tile.get() + 1)),
                 )
                 .child(
-                    div().absolute().left_0().right_0().top(px(100.)).flex().justify_center().child(
-                        div()
-                            .debug_selector(|| "pill".into())
-                            .child(participants_pill(false).on_click(move |_, _, _| pill.pill.set(pill.pill.get() + 1))),
-                    ),
+                    div()
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(px(100.))
+                        .flex()
+                        .justify_center()
+                        .child(
+                            div().debug_selector(|| "pill".into()).child(
+                                participants_pill(false)
+                                    .on_click(move |_, _, _| pill.pill.set(pill.pill.get() + 1)),
+                            ),
+                        ),
                 )
                 .child(
-                    div().absolute().left(px(20.)).top(px(300.)).debug_selector(|| "tray".into()).child(
-                        tray_icon("tray", named("members", 24., gpui::white()), "tray".into()).on_click(move |_, _, _| tray.tray.set(tray.tray.get() + 1)),
-                    ),
+                    div()
+                        .absolute()
+                        .left(px(20.))
+                        .top(px(300.))
+                        .debug_selector(|| "tray".into())
+                        .child(
+                            tray_icon("tray", named("members", 24., gpui::white()), "tray".into())
+                                .on_click(move |_, _, _| tray.tray.set(tray.tray.get() + 1)),
+                        ),
                 )
         }
     }

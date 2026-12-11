@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, Rgba, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, Rgba, SharedString, Styled, div,
+    prelude::*,
+};
 
 use phoenix_i18n::t;
 use phoenix_media::emoji::emoji_element;
@@ -32,7 +35,15 @@ pub trait ReactionsHost: ModalsHost {
     fn burst_header(&self, r: &Reactions, x: &Reaction) -> AnyElement;
     fn select_reaction_tab(&mut self, tab: usize, cx: &mut Context<Self>);
     fn open_reactor_profile(&mut self, user: Id, cx: &mut Context<Self>);
-    fn remove_reactor(&mut self, channel: Id, msg: Id, emoji: &Reaction, burst: bool, user: Id, cx: &mut Context<Self>);
+    fn remove_reactor(
+        &mut self,
+        channel: Id,
+        msg: Id,
+        emoji: &Reaction,
+        burst: bool,
+        user: Id,
+        cx: &mut Context<Self>,
+    );
 }
 
 pub struct Reactions {
@@ -56,7 +67,10 @@ pub fn entries(list: &[Reaction]) -> Vec<Entry> {
             out.push(Entry { index, burst: true });
         }
         if r.count > 0 {
-            out.push(Entry { index, burst: false });
+            out.push(Entry {
+                index,
+                burst: false,
+            });
         }
     }
     out.sort_by_key(|e| std::cmp::Reverse(entry_count(list, *e)));
@@ -64,14 +78,19 @@ pub fn entries(list: &[Reaction]) -> Vec<Entry> {
 }
 
 pub fn entry_count(list: &[Reaction], e: Entry) -> u32 {
-    list.get(e.index).map_or(0, |r| if e.burst { r.burst_count } else { r.count })
+    list.get(e.index)
+        .map_or(0, |r| if e.burst { r.burst_count } else { r.count })
 }
 
 pub const MAX_H: f32 = 800.;
 
 pub fn modal_height(viewport_h: f32) -> f32 {
     let room = viewport_h - 2. * (m::TITLE_BAR_H + 24.);
-    if viewport_h > 0. { room.min(MAX_H) } else { MAX_H }
+    if viewport_h > 0. {
+        room.min(MAX_H)
+    } else {
+        MAX_H
+    }
 }
 
 pub fn body_height(viewport_h: f32) -> f32 {
@@ -88,9 +107,15 @@ pub fn render<H: ReactionsHost>(app: &H, r: &Reactions, cx: &mut Context<H>) -> 
     let dark = !is_light();
     let mut tabs = div().flex().flex_col();
     for (i, en) in all.iter().copied().enumerate() {
-        let Some(x) = list.get(en.index) else { continue };
+        let Some(x) = list.get(en.index) else {
+            continue;
+        };
         let on = i == r.selected;
-        let pal = if en.burst { H::burst_tint(&x.burst_colors, dark) } else { None };
+        let pal = if en.burst {
+            H::burst_tint(&x.burst_colors, dark)
+        } else {
+            None
+        };
         let n = entry_count(&list, en);
         tabs = tabs.child(
             div()
@@ -103,13 +128,29 @@ pub fn render<H: ReactionsHost>(app: &H, r: &Reactions, cx: &mut Context<H>) -> 
                 .items_center()
                 .map(|d| match pal {
                     Some(p) if on => d.bg(p.on_bg).border_1().border_color(p.on_border),
-                    Some(p) => d.cursor_pointer().bg(p.off_bg).border_1().border_color(p.off_border),
-                    None if on => d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))).hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG)))),
-                    None => d.cursor_pointer().hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER)))),
+                    Some(p) => d
+                        .cursor_pointer()
+                        .bg(p.off_bg)
+                        .border_1()
+                        .border_color(p.off_border),
+                    None if on => d
+                        .bg(c(tok(idx::BACKGROUND_MOD_NORMAL)))
+                        .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG)))),
+                    None => d
+                        .cursor_pointer()
+                        .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER)))),
                 })
                 .tooltip(tip(H::reaction_tab_label(x)))
                 .on_click(cx.listener(move |a, _, _, cx| a.select_reaction_tab(i, cx)))
-                .child(div().flex_none().pt(z(4.)).pb(z(4.)).pl(z(4.)).pr(z(8.)).child(emoji_element(&x.emoji, 24.)))
+                .child(
+                    div()
+                        .flex_none()
+                        .pt(z(4.))
+                        .pb(z(4.))
+                        .pl(z(4.))
+                        .pr(z(8.))
+                        .child(emoji_element(&x.emoji, 24.)),
+                )
                 .child(
                     div()
                         .text_size(z(14.))
@@ -125,12 +166,25 @@ pub fn render<H: ReactionsHost>(app: &H, r: &Reactions, cx: &mut Context<H>) -> 
     }
     let mut users = div().flex().flex_col();
     match current.and_then(|e| r.users.get(&e)) {
-        None => users = users.child(div().h(z(52.)).w_full().flex().items_center().justify_center()),
+        None => {
+            users = users.child(
+                div()
+                    .h(z(52.))
+                    .w_full()
+                    .flex()
+                    .items_center()
+                    .justify_center(),
+            )
+        }
         Some(ids) => {
             for u in ids {
                 let user = app.user(*u);
                 let uid = *u;
-                let nick = app.reaction_nick(guild, uid).map(|n| n.to_string()).or_else(|| user.map(|u| u.display_name.to_string())).unwrap_or_default();
+                let nick = app
+                    .reaction_nick(guild, uid)
+                    .map(|n| n.to_string())
+                    .or_else(|| user.map(|u| u.display_name.to_string()))
+                    .unwrap_or_default();
                 let removable = manage || me == Some(uid);
                 let emoji = current.and_then(|e| list.get(e.index)).cloned();
                 let burst = current.is_some_and(|e| e.burst);
@@ -153,7 +207,9 @@ pub fn render<H: ReactionsHost>(app: &H, r: &Reactions, cx: &mut Context<H>) -> 
                                 .flex()
                                 .items_center()
                                 .cursor_pointer()
-                                .on_click(cx.listener(move |a, _, _, cx| a.open_reactor_profile(uid, cx)))
+                                .on_click(
+                                    cx.listener(move |a, _, _, cx| a.open_reactor_profile(uid, cx)),
+                                )
                                 .child(div().flex_none().child(avatar(user, 32.)))
                                 .child(
                                     div()
@@ -161,8 +217,26 @@ pub fn render<H: ReactionsHost>(app: &H, r: &Reactions, cx: &mut Context<H>) -> 
                                         .min_w_0()
                                         .flex()
                                         .flex_col()
-                                        .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).truncate().child(nick))
-                                        .child(div().text_size(z(12.)).line_height(z(14.)).text_color(c(tok(idx::TEXT_MUTED))).truncate().child(user.map(|u| u.name.clone()).unwrap_or_default())),
+                                        .child(
+                                            div()
+                                                .text_size(z(16.))
+                                                .line_height(z(20.))
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                                                .truncate()
+                                                .child(nick),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(z(12.))
+                                                .line_height(z(14.))
+                                                .text_color(c(tok(idx::TEXT_MUTED)))
+                                                .truncate()
+                                                .child(
+                                                    user.map(|u| u.name.clone())
+                                                        .unwrap_or_default(),
+                                                ),
+                                        ),
                                 ),
                         )
                         .when(removable, |d| {
@@ -179,7 +253,12 @@ pub fn render<H: ReactionsHost>(app: &H, r: &Reactions, cx: &mut Context<H>) -> 
                                     .opacity(0.)
                                     .group_hover(grp, |s| s.opacity(1.))
                                     .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))))
-                                    .child(gpui::svg().path(icons::path("close-small")).size(z(20.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                                    .child(
+                                        gpui::svg()
+                                            .path(icons::path("close-small"))
+                                            .size(z(20.))
+                                            .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
+                                    )
                                     .on_click(cx.listener(move |a, _, _, cx| {
                                         if let Some(e) = emoji.as_ref() {
                                             a.remove_reactor(ch, msg, e, burst, uid, cx);
@@ -198,16 +277,38 @@ pub fn render<H: ReactionsHost>(app: &H, r: &Reactions, cx: &mut Context<H>) -> 
         .mt(z(16.))
         .border_r_1()
         .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .child(div().id("rx-tabs").size_full().overflow_y_scroll().track_scroll(&scrollbar::handle("rx-tabs")).pr(z(24.)).child(tabs))
+        .child(
+            div()
+                .id("rx-tabs")
+                .size_full()
+                .overflow_y_scroll()
+                .track_scroll(&scrollbar::handle("rx-tabs"))
+                .pr(z(24.))
+                .child(tabs),
+        )
         .children(scrollbar::bar_for("rx-tabs", Bar::ThinFade));
-    let header = current.filter(|e| e.burst).and_then(|e| list.get(e.index)).map(|x| app.burst_header(r, x));
+    let header = current
+        .filter(|e| e.burst)
+        .and_then(|e| list.get(e.index))
+        .map(|x| app.burst_header(r, x));
     let users_el = scrollbar::host(Bar::AutoFade)
         .flex_1()
         .min_w_0()
         .flex()
         .flex_col()
         .children(header)
-        .child(div().id("rx-users").flex_1().min_h_0().w_full().overflow_y_scroll().track_scroll(&scrollbar::handle("rx-users")).pt(z(12.)).pr(z(40.)).child(users))
+        .child(
+            div()
+                .id("rx-users")
+                .flex_1()
+                .min_h_0()
+                .w_full()
+                .overflow_y_scroll()
+                .track_scroll(&scrollbar::handle("rx-users"))
+                .pt(z(12.))
+                .pr(z(40.))
+                .child(users),
+        )
         .children(scrollbar::bar_for("rx-users", Bar::AutoFade));
     let body = div()
         .mx(z(-24.))
@@ -215,9 +316,27 @@ pub fn render<H: ReactionsHost>(app: &H, r: &Reactions, cx: &mut Context<H>) -> 
         .mb(z(-16.))
         .flex()
         .flex_col()
-        .child(div().pt(z(8.)).border_b_1().border_color(c(tok(idx::BORDER_SUBTLE))))
-        .child(div().h(z(h)).pl(z(24.)).flex().child(tabs_el).child(users_el));
-    card_max(480., MAX_H, t!("msg.reactions_title"), body.into_any_element(), cx)
+        .child(
+            div()
+                .pt(z(8.))
+                .border_b_1()
+                .border_color(c(tok(idx::BORDER_SUBTLE))),
+        )
+        .child(
+            div()
+                .h(z(h))
+                .pl(z(24.))
+                .flex()
+                .child(tabs_el)
+                .child(users_el),
+        );
+    card_max(
+        480.,
+        MAX_H,
+        t!("msg.reactions_title"),
+        body.into_any_element(),
+        cx,
+    )
 }
 
 #[cfg(test)]
@@ -233,16 +352,33 @@ mod tests {
 
     #[test]
     fn super_reactions_get_their_own_tab() {
-        let r = |e: &str, count, burst_count| Reaction { emoji: e.into(), count, burst_count, ..Default::default() };
+        let r = |e: &str, count, burst_count| Reaction {
+            emoji: e.into(),
+            count,
+            burst_count,
+            ..Default::default()
+        };
         let list = vec![r("👍", 3, 0), r("🔥", 1, 5), r("😀", 0, 2)];
         let e = entries(&list);
         assert_eq!(
             e,
             vec![
-                Entry { index: 1, burst: true },
-                Entry { index: 0, burst: false },
-                Entry { index: 2, burst: true },
-                Entry { index: 1, burst: false },
+                Entry {
+                    index: 1,
+                    burst: true
+                },
+                Entry {
+                    index: 0,
+                    burst: false
+                },
+                Entry {
+                    index: 2,
+                    burst: true
+                },
+                Entry {
+                    index: 1,
+                    burst: false
+                },
             ]
         );
         assert_eq!(entry_count(&list, e[0]), 5);

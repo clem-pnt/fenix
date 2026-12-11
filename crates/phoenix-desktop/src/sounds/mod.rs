@@ -38,18 +38,24 @@ pub fn sync_prefs(p: &LocalPrefs) {
 
 pub fn is_disabled(name: &str) -> bool {
     let g = gates();
-    let Some(p) = g.prefs.as_ref() else { return false };
+    let Some(p) = g.prefs.as_ref() else {
+        return false;
+    };
     !p.notification_sounds || !p.flag(&setting_id(name), true)
 }
 
 pub fn notify_selected_channel() -> bool {
     let g = gates();
-    g.prefs.as_ref().is_some_and(|p| p.notification_sounds && p.flag("snd-msg-cur", false))
+    g.prefs
+        .as_ref()
+        .is_some_and(|p| p.notification_sounds && p.flag("snd-msg-cur", false))
 }
 
 fn streamer_mutes() -> bool {
     let g = gates();
-    g.prefs.as_ref().is_some_and(|p| p.flag("streamer", false) && p.flag("st-sounds", true))
+    g.prefs
+        .as_ref()
+        .is_some_and(|p| p.flag("streamer", false) && p.flag("st-sounds", true))
 }
 
 fn scaled(output_volume: u32, volume: f32) -> f32 {
@@ -57,7 +63,10 @@ fn scaled(output_volume: u32, volume: f32) -> f32 {
 }
 
 fn effective_volume(volume: f32) -> f32 {
-    scaled(phoenix_voice_session::prefs::prefs().lock().output_volume, volume)
+    scaled(
+        phoenix_voice_session::prefs::prefs().lock().output_volume,
+        volume,
+    )
 }
 
 static MUTED: AtomicBool = AtomicBool::new(true);
@@ -99,11 +108,13 @@ fn start(name: &str, volume: f32, looped: bool) -> Option<Handle> {
         Some(p) => effects::start(&h, p, looped),
         None => {
             let (n, h2) = (name.to_owned(), h.clone());
-            let _ = std::thread::Builder::new().name("sound-load".into()).spawn(move || {
-                if let Some(p) = pcm(&n) {
-                    effects::start(&h2, p, looped);
-                }
-            });
+            let _ = std::thread::Builder::new()
+                .name("sound-load".into())
+                .spawn(move || {
+                    if let Some(p) = pcm(&n) {
+                        effects::start(&h2, p, looped);
+                    }
+                });
         }
     }
     Some(h)
@@ -114,7 +125,9 @@ fn throttled(name: &str) -> bool {
         return false;
     }
     static LAST: Mutex<Option<Instant>> = Mutex::new(None);
-    let mut last = LAST.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut last = LAST
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let now = Instant::now();
     if last.is_some_and(|t| now.duration_since(t) < Duration::from_secs(1)) {
         return true;
@@ -148,7 +161,9 @@ pub fn play_loop(name: &str, volume: f32) -> Option<Handle> {
 
 pub fn preview(name: &str) {
     static CUR: Mutex<Option<Handle>> = Mutex::new(None);
-    let mut cur = CUR.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut cur = CUR
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(h) = cur.take() {
         h.stop();
     }
@@ -156,11 +171,13 @@ pub fn preview(name: &str) {
 }
 
 pub fn warm(names: &'static [&'static str]) {
-    let _ = std::thread::Builder::new().name("sound-warm".into()).spawn(move || {
-        for n in names {
-            let _ = pcm(n);
-        }
-    });
+    let _ = std::thread::Builder::new()
+        .name("sound-warm".into())
+        .spawn(move || {
+            for n in names {
+                let _ = pcm(n);
+            }
+        });
 }
 
 pub fn init() {
@@ -183,10 +200,17 @@ impl MessageCtx {
     }
 }
 
-static CTX: Mutex<MessageCtx> = Mutex::new(MessageCtx { focused: true, selected: None, sidebar: None, dnd: false, quiet: false });
+static CTX: Mutex<MessageCtx> = Mutex::new(MessageCtx {
+    focused: true,
+    selected: None,
+    sidebar: None,
+    dnd: false,
+    quiet: false,
+});
 
 fn ctx() -> MutexGuard<'static, MessageCtx> {
-    CTX.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    CTX.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 pub fn message_ctx() -> MessageCtx {
@@ -201,10 +225,20 @@ pub fn set_focused(on: bool) {
 
 const SUPPRESS_NOTIFICATIONS: u64 = 1 << 12;
 
-pub fn message_sounds(c: &MessageCtx, f: &crate::notify::MessageFacts, flags: u64, blocked: bool, notify: bool, allow_any: bool) -> Vec<&'static str> {
+pub fn message_sounds(
+    c: &MessageCtx,
+    f: &crate::notify::MessageFacts,
+    flags: u64,
+    blocked: bool,
+    notify: bool,
+    allow_any: bool,
+) -> Vec<&'static str> {
     let base = !f.from_me && !blocked && !c.dnd && !c.quiet;
     let selected = c.selected == Some(f.channel);
-    let p = base && flags & SUPPRESS_NOTIFICATIONS == 0 && notify && (!c.focused || !c.viewing(f.channel));
+    let p = base
+        && flags & SUPPRESS_NOTIFICATIONS == 0
+        && notify
+        && (!c.focused || !c.viewing(f.channel));
     let m = notify_selected_channel() && base && selected && allow_any;
     if !p && !m {
         return Vec::new();
@@ -225,7 +259,12 @@ pub fn message_sounds(c: &MessageCtx, f: &crate::notify::MessageFacts, flags: u6
     out
 }
 
-pub fn on_message(prefs: &crate::notify::NotifyPrefs, cache: &phoenix_api::Cache, me: phoenix_api::models::Snowflake, m: &phoenix_api::models::Message) {
+pub fn on_message(
+    prefs: &crate::notify::NotifyPrefs,
+    cache: &phoenix_api::Cache,
+    me: phoenix_api::models::Snowflake,
+    m: &phoenix_api::models::Message,
+) {
     let f = crate::notify::facts(cache, me, m);
     let notify = crate::notify::should_notify(prefs, &f);
     let allow_any = !prefs.allow_no_messages(f.guild, f.channel, f.parent);
@@ -261,21 +300,85 @@ mod tests {
 
     #[test]
     fn gates_and_message_rules() {
-        let _g = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _g = SERIAL
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         prefs(|_| {});
-        let f = MessageFacts { channel: 7, ..Default::default() };
-        let c = MessageCtx { focused: true, selected: Some(1), ..Default::default() };
+        let f = MessageFacts {
+            channel: 7,
+            ..Default::default()
+        };
+        let c = MessageCtx {
+            focused: true,
+            selected: Some(1),
+            ..Default::default()
+        };
         assert_eq!(message_sounds(&c, &f, 0, false, true, true), ["message1"]);
-        assert!(message_sounds(&c, &f, SUPPRESS_NOTIFICATIONS, false, true, true).is_empty(), "@silent");
-        assert!(message_sounds(&c, &f, 0, true, true, true).is_empty(), "blocked");
-        assert!(message_sounds(&c, &f, 0, false, false, true).is_empty(), "muted / not notified");
-        assert!(message_sounds(&MessageCtx { dnd: true, ..c }, &f, 0, false, true, true).is_empty(), "DND");
-        assert!(message_sounds(&MessageCtx { quiet: true, ..c }, &f, 0, false, true, true).is_empty(), "quiet mode");
-        assert!(message_sounds(&c, &MessageFacts { from_me: true, ..f }, 0, false, true, true).is_empty());
-        let viewing = MessageCtx { selected: Some(7), ..c };
+        assert!(
+            message_sounds(&c, &f, SUPPRESS_NOTIFICATIONS, false, true, true).is_empty(),
+            "@silent"
+        );
+        assert!(
+            message_sounds(&c, &f, 0, true, true, true).is_empty(),
+            "blocked"
+        );
+        assert!(
+            message_sounds(&c, &f, 0, false, false, true).is_empty(),
+            "muted / not notified"
+        );
+        assert!(
+            message_sounds(&MessageCtx { dnd: true, ..c }, &f, 0, false, true, true).is_empty(),
+            "DND"
+        );
+        assert!(
+            message_sounds(&MessageCtx { quiet: true, ..c }, &f, 0, false, true, true).is_empty(),
+            "quiet mode"
+        );
+        assert!(
+            message_sounds(
+                &c,
+                &MessageFacts { from_me: true, ..f },
+                0,
+                false,
+                true,
+                true
+            )
+            .is_empty()
+        );
+        let viewing = MessageCtx {
+            selected: Some(7),
+            ..c
+        };
         assert!(message_sounds(&viewing, &f, 0, false, true, true).is_empty());
-        assert!(message_sounds(&MessageCtx { sidebar: Some(7), ..c }, &f, 0, false, true, true).is_empty(), "thread side panel");
-        assert_eq!(message_sounds(&MessageCtx { focused: false, ..viewing }, &f, 0, false, true, true), ["message1"]);
+        assert!(
+            message_sounds(
+                &MessageCtx {
+                    sidebar: Some(7),
+                    ..c
+                },
+                &f,
+                0,
+                false,
+                true,
+                true
+            )
+            .is_empty(),
+            "thread side panel"
+        );
+        assert_eq!(
+            message_sounds(
+                &MessageCtx {
+                    focused: false,
+                    ..viewing
+                },
+                &f,
+                0,
+                false,
+                true,
+                true
+            ),
+            ["message1"]
+        );
         prefs(|p| {
             p.ui.insert("snd-msg".into(), 0);
         });
@@ -285,20 +388,41 @@ mod tests {
         prefs(|p| {
             p.ui.insert("snd-msg-cur".into(), 1);
         });
-        assert_eq!(message_sounds(&viewing, &f, 0, false, true, true), ["message3"]);
-        assert_eq!(message_sounds(&MessageCtx { focused: false, ..viewing }, &f, 0, false, true, true), ["message3"]);
+        assert_eq!(
+            message_sounds(&viewing, &f, 0, false, true, true),
+            ["message3"]
+        );
+        assert_eq!(
+            message_sounds(
+                &MessageCtx {
+                    focused: false,
+                    ..viewing
+                },
+                &f,
+                0,
+                false,
+                true,
+                true
+            ),
+            ["message3"]
+        );
         prefs(|_| {});
     }
 
     #[test]
     fn streamer_mode_and_volume() {
-        let _g = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _g = SERIAL
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         prefs(|p| {
             p.ui.insert("streamer".into(), 1);
         });
         PLAYED.with(|p| p.borrow_mut().clear());
         assert!(play("deafen", VOLUME).is_none());
-        assert!(PLAYED.with(|p| p.borrow().is_empty()), "streamer mode mutes");
+        assert!(
+            PLAYED.with(|p| p.borrow().is_empty()),
+            "streamer mode mutes"
+        );
         prefs(|_| {});
         assert!((scaled(200, 0.4) - 0.4 * 10f32.powf(0.3)).abs() < 1e-5);
         assert_eq!(scaled(200, 1.), 1.);

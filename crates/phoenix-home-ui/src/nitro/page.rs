@@ -1,10 +1,17 @@
-use gpui::{AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, img, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, img,
+    prelude::*,
+};
 
 use phoenix_ui_kit::tooltip::Tipped as _;
 
 use phoenix_backend::backend::Backend as _;
 use phoenix_theme::{c, generated::idx, tok, z};
-use phoenix_ui_kit::{avatar::avatar, icon::{Icon, icon}, tag::Tag as _};
+use phoenix_ui_kit::{
+    avatar::avatar,
+    icon::{Icon, icon},
+    tag::Tag as _,
+};
 
 use crate::{host::HomeHost, nitro::model::*};
 
@@ -40,7 +47,14 @@ fn section_title(t: SharedString) -> gpui::Div {
         .child(SharedString::from(t.to_uppercase()))
 }
 
-fn card<H: HomeHost>(ix: usize, p: &Perk, pill: Option<SharedString>, caption: Option<SharedString>, w: f32, cx: &mut Context<H>) -> AnyElement {
+fn card<H: HomeHost>(
+    ix: usize,
+    p: &Perk,
+    pill: Option<SharedString>,
+    caption: Option<SharedString>,
+    w: f32,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let group: SharedString = format!("nitro-card-{ix}").into();
     let cta = p.cta;
     let inner = div()
@@ -82,7 +96,13 @@ fn card<H: HomeHost>(ix: usize, p: &Perk, pill: Option<SharedString>, caption: O
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(img(p.art).max_h(z(if p.id == TENURE_ID { 230. } else { 180. })).max_w(z(p.art_max_w.unwrap_or(290.))).rounded(z(16.)).object_fit(gpui::ObjectFit::Contain)),
+                .child(
+                    img(p.art)
+                        .max_h(z(if p.id == TENURE_ID { 230. } else { 180. }))
+                        .max_w(z(p.art_max_w.unwrap_or(290.)))
+                        .rounded(z(16.))
+                        .object_fit(gpui::ObjectFit::Contain),
+                ),
         )
         .child(
             div()
@@ -92,8 +112,22 @@ fn card<H: HomeHost>(ix: usize, p: &Perk, pill: Option<SharedString>, caption: O
                 .p(z(20.))
                 .flex()
                 .flex_col()
-                .children(caption.map(|t| div().mb(z(4.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(t)))
-                .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(p.title.clone()))
+                .children(caption.map(|t| {
+                    div()
+                        .mb(z(4.))
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .text_color(c(tok(idx::TEXT_MUTED)))
+                        .child(t)
+                }))
+                .child(
+                    div()
+                        .text_size(z(20.))
+                        .line_height(z(24.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .child(p.title.clone()),
+                )
                 .child(
                     div()
                         .mt(z(4.))
@@ -105,7 +139,13 @@ fn card<H: HomeHost>(ix: usize, p: &Perk, pill: Option<SharedString>, caption: O
                         .text_color(c(tok(idx::TEXT_DEFAULT)))
                         .child(p.description.clone()),
                 )
-                .when(cta.is_some(), |d| d.child(div().h(z(0.)).group_hover(group.clone(), |s| s.h(z(36.)).mt(z(16.))))),
+                .when(cta.is_some(), |d| {
+                    d.child(
+                        div()
+                            .h(z(0.))
+                            .group_hover(group.clone(), |s| s.h(z(36.)).mt(z(16.))),
+                    )
+                }),
         )
         .children(cta.map(|cta| {
             div()
@@ -124,8 +164,14 @@ fn card<H: HomeHost>(ix: usize, p: &Perk, pill: Option<SharedString>, caption: O
                         .border_1()
                         .border_color(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BORDER_DEFAULT)))
                         .bg(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BACKGROUND_DEFAULT)))
-                        .hover(|s| s.bg(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BACKGROUND_HOVER))).border_color(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BORDER_HOVER))))
-                        .active(|s| s.bg(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BACKGROUND_ACTIVE))).border_color(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BORDER_ACTIVE))))
+                        .hover(|s| {
+                            s.bg(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BACKGROUND_HOVER)))
+                                .border_color(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BORDER_HOVER)))
+                        })
+                        .active(|s| {
+                            s.bg(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BACKGROUND_ACTIVE)))
+                                .border_color(c(tok(idx::CONTROL_OVERLAY_PRIMARY_BORDER_ACTIVE)))
+                        })
                         .cursor_pointer()
                         .flex()
                         .items_center()
@@ -169,17 +215,41 @@ fn compare_plans<H: HomeHost>(cx: &mut Context<H>) -> gpui::Div {
     ];
     let col = || div().w(z(108.)).flex_none().text_center();
     let included = |available| {
-        if available { phoenix_i18n::t!("nitro.compare_included") } else { SharedString::from("—") }
+        if available {
+            phoenix_i18n::t!("nitro.compare_included")
+        } else {
+            SharedString::from("—")
+        }
     };
-    let headers = div().flex().items_center().gap(z(8.)).px(z(12.)).py(z(10.)).font_weight(FontWeight::SEMIBOLD)
-        .child(div().flex_1().min_w_0().child(phoenix_i18n::t!("nitro.compare_perk")))
+    let headers = div()
+        .flex()
+        .items_center()
+        .gap(z(8.))
+        .px(z(12.))
+        .py(z(10.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(phoenix_i18n::t!("nitro.compare_perk")),
+        )
         .child(col().child("Nitro Basic"))
         .child(col().child("Nitro"));
-    div().flex().flex_col()
+    div()
+        .flex()
+        .flex_col()
         .child(headers)
         .children(perks.into_iter().map(|(key, basic, action)| {
-            div().id(key).flex().items_center().gap(z(8.)).px(z(12.)).py(z(8.))
-                .border_t_1().border_color(c(tok(idx::BORDER_SUBTLE)))
+            div()
+                .id(key)
+                .flex()
+                .items_center()
+                .gap(z(8.))
+                .px(z(12.))
+                .py(z(8.))
+                .border_t_1()
+                .border_color(c(tok(idx::BORDER_SUBTLE)))
                 .child(div().flex_1().min_w_0().child(phoenix_i18n::t!(key)))
                 .child(col().text_sm().child(included(basic)))
                 .child(col().text_sm().child(included(true)))
@@ -189,9 +259,19 @@ fn compare_plans<H: HomeHost>(cx: &mut Context<H>) -> gpui::Div {
                         .on_click(cx.listener(move |app, _, _, cx| run(app, action, cx)))
                 })
         }))
-        .child(div().id("nitro-official-benefits").mt(z(10.)).px(z(12.)).py(z(6.)).text_color(c(tok(idx::TEXT_LINK)))
-            .cursor_pointer().child(phoenix_i18n::t!("nitro.compare_details"))
-            .on_click(|_, _, cx| cx.open_url("https://support.discord.com/hc/en-us/articles/115000435108")))
+        .child(
+            div()
+                .id("nitro-official-benefits")
+                .mt(z(10.))
+                .px(z(12.))
+                .py(z(6.))
+                .text_color(c(tok(idx::TEXT_LINK)))
+                .cursor_pointer()
+                .child(phoenix_i18n::t!("nitro.compare_details"))
+                .on_click(|_, _, cx| {
+                    cx.open_url("https://support.discord.com/hc/en-us/articles/115000435108")
+                }),
+        )
 }
 
 pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H>) -> AnyElement {
@@ -243,45 +323,104 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
                         .px(z(0.))
                         .justify_center()
                         .node("button", || "nitro-wishlist".into())
-                        .on_click(cx.listener(move |a, _, _, cx| {
-                            a.toggle_nitro_wish(cx)
-                        }))
-                        .child(gpui::svg().path(phoenix_theme::icons::path("heart")).size(z(16.)).text_color(if on { WISHLISTED.into() } else { gpui::white() }));
+                        .on_click(cx.listener(move |a, _, _, cx| a.toggle_nitro_wish(cx)))
+                        .child(
+                            gpui::svg()
+                                .path(phoenix_theme::icons::path("heart"))
+                                .size(z(16.))
+                                .text_color(if on { WISHLISTED.into() } else { gpui::white() }),
+                        );
                     if on {
-                        btn.tip_side(phoenix_i18n::t!("wishlist.remove_tip"), phoenix_ui_kit::tooltip::Side::Bottom)
+                        btn.tip_side(
+                            phoenix_i18n::t!("wishlist.remove_tip"),
+                            phoenix_ui_kit::tooltip::Side::Bottom,
+                        )
                     } else if empty {
-                        btn.tip_rich(phoenix_i18n::t!("nitro.wishlist_tip"), phoenix_i18n::t!("nitro.wishlist_tip_body"), phoenix_ui_kit::tooltip::Side::Bottom)
+                        btn.tip_rich(
+                            phoenix_i18n::t!("nitro.wishlist_tip"),
+                            phoenix_i18n::t!("nitro.wishlist_tip_body"),
+                            phoenix_ui_kit::tooltip::Side::Bottom,
+                        )
                     } else {
-                        btn.tip_side(phoenix_i18n::t!("wishlist.add_tip"), phoenix_ui_kit::tooltip::Side::Bottom)
+                        btn.tip_side(
+                            phoenix_i18n::t!("wishlist.add_tip"),
+                            phoenix_ui_kit::tooltip::Side::Bottom,
+                        )
                     }
                 })
-                .child(overlay_btn("nitro-gift").child(icon(Icon::Gift, 16., gpui::white())).child(phoenix_i18n::t!("nitro.gift")).on_click(cx.listener(|a, _, _, cx| a.open_gift_nitro(None, cx)))),
+                .child(
+                    overlay_btn("nitro-gift")
+                        .child(icon(Icon::Gift, 16., gpui::white()))
+                        .child(phoenix_i18n::t!("nitro.gift"))
+                        .on_click(cx.listener(|a, _, _, cx| a.open_gift_nitro(None, cx))),
+                ),
         );
     let hello = div()
         .flex()
         .flex_col()
         .gap(z(12.))
-        .child(phoenix_text::fonts::nitro(div().text_size(z(32.)).line_height(z(34.)), true).text_color(gpui::white()).child(SharedString::from(greeting(chrono::Timelike::hour(&chrono::Local::now())).to_uppercase())))
+        .child(
+            phoenix_text::fonts::nitro(div().text_size(z(32.)).line_height(z(34.)), true)
+                .text_color(gpui::white())
+                .child(SharedString::from(
+                    greeting(chrono::Timelike::hour(&chrono::Local::now())).to_uppercase(),
+                )),
+        )
         .child(
             div()
                 .flex()
                 .items_center()
                 .gap(z(16.))
-                .child(div().flex_none().size(z(67.)).flex().items_center().justify_center().child(avatar(Some(&me), 56.)))
-                .child(phoenix_text::fonts::styled_name(div().text_size(z(40.)).line_height(z(58.)).font_weight(FontWeight::BOLD).text_color(gpui::white()), Some(&me), false).child(me.display_name.clone())),
+                .child(
+                    div()
+                        .flex_none()
+                        .size(z(67.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(avatar(Some(&me), 56.)),
+                )
+                .child(
+                    phoenix_text::fonts::styled_name(
+                        div()
+                            .text_size(z(40.))
+                            .line_height(z(58.))
+                            .font_weight(FontWeight::BOLD)
+                            .text_color(gpui::white()),
+                        Some(&me),
+                        false,
+                    )
+                    .child(me.display_name.clone()),
+                ),
         );
     app.ensure_quests(cx);
     let (cols, content_w) = grid_columns(PAGE_W.with(std::cell::Cell::get));
     let card_w = content_w.map_or(CARD_W, |w| (w - 24. * (cols - 1) as f32) / cols as f32);
     let mut cards: Vec<AnyElement> = Vec::new();
     ensure_premium_since(app, cx);
-    if let Some((perk, caption)) = MY_PREMIUM_SINCE.with(std::cell::Cell::get).and_then(|since| tenure_perk(since, chrono::Utc::now().timestamp())) {
-        cards.push(card(usize::MAX, &perk, Some(phoenix_i18n::t!("nitro.tenure_pill")), Some(caption), card_w, cx));
+    if let Some((perk, caption)) = MY_PREMIUM_SINCE
+        .with(std::cell::Cell::get)
+        .and_then(|since| tenure_perk(since, chrono::Utc::now().timestamp()))
+    {
+        cards.push(card(
+            usize::MAX,
+            &perk,
+            Some(phoenix_i18n::t!("nitro.tenure_pill")),
+            Some(caption),
+            card_w,
+            cx,
+        ));
     }
     for (i, p) in perks(H::quest_premium_multiplier()).iter().enumerate() {
         cards.push(card(i, p, None, None, card_w, cx));
     }
-    let grid = div().flex().flex_wrap().gap_x(z(24.)).gap_y(z(24.)).node("list", || "nitro-cards".into()).children(cards);
+    let grid = div()
+        .flex()
+        .flex_wrap()
+        .gap_x(z(24.))
+        .gap_y(z(24.))
+        .node("list", || "nitro-cards".into())
+        .children(cards);
     div()
         .id("nitro-home")
         .relative()
@@ -308,15 +447,31 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
                         .h(z(HERO_GRADIENT_H))
                         .bg(gpui::linear_gradient(
                             160.,
-                            gpui::linear_color_stop(c(tok(idx::BACKGROUND_BRAND)).opacity(0.55), 0.),
+                            gpui::linear_color_stop(
+                                c(tok(idx::BACKGROUND_BRAND)).opacity(0.55),
+                                0.,
+                            ),
                             gpui::linear_color_stop(gpui::black(), 1.),
                         ))
-                        .child(img(PAGE_GRADIENT).size_full().object_fit(gpui::ObjectFit::Fill)),
+                        .child(
+                            img(PAGE_GRADIENT)
+                                .size_full()
+                                .object_fit(gpui::ObjectFit::Fill),
+                        ),
                 )
                 .child(
-                    gpui::canvas(|b, _, _| PAGE_W.with(|w| w.set(f32::from(b.size.width) / phoenix_theme::zoom() - SCROLL_GUTTER)), |_, _, _, _| {})
-                        .w_full()
-                        .h(gpui::px(0.)),
+                    gpui::canvas(
+                        |b, _, _| {
+                            PAGE_W.with(|w| {
+                                w.set(
+                                    f32::from(b.size.width) / phoenix_theme::zoom() - SCROLL_GUTTER,
+                                )
+                            })
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .w_full()
+                    .h(gpui::px(0.)),
                 )
                 .child(
                     div()
@@ -324,7 +479,19 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
                         .flex_col()
                         .pr(z(SCROLL_GUTTER))
                         .child(nav)
-                        .child(div().relative().px(z(32.)).child(div().pt(z(80.)).pb(z(64.)).node("region", || "nitro-hero".into()).child(hello)).child(hero_art(cx))),
+                        .child(
+                            div()
+                                .relative()
+                                .px(z(32.))
+                                .child(
+                                    div()
+                                        .pt(z(80.))
+                                        .pb(z(64.))
+                                        .node("region", || "nitro-hero".into())
+                                        .child(hello),
+                                )
+                                .child(hero_art(cx)),
+                        ),
                 )
                 .child(
                     div()
@@ -335,25 +502,52 @@ pub fn render<H: HomeHost>(app: &mut H, _window: &mut Window, cx: &mut Context<H
                         .child(section_title(phoenix_i18n::t!("nitro.whats_new")))
                         .child(grid),
                 )
-                .child(div().px(z(32.)).pb(z(32.)).child(section_title(phoenix_i18n::t!("nitro.compare_title"))).child(compare_plans(cx))),
+                .child(
+                    div()
+                        .px(z(32.))
+                        .pb(z(32.))
+                        .child(section_title(phoenix_i18n::t!("nitro.compare_title")))
+                        .child(compare_plans(cx)),
+                ),
         )
-        .children(phoenix_ui_kit::scrollbar::bar_for("nitro-scroll", phoenix_ui_kit::scrollbar::Bar::Auto))
+        .children(phoenix_ui_kit::scrollbar::bar_for(
+            "nitro-scroll",
+            phoenix_ui_kit::scrollbar::Bar::Auto,
+        ))
         .into_any_element()
 }
 
 fn hero_art<H: HomeHost>(cx: &mut Context<H>) -> AnyElement {
     let plays = !phoenix_base::prefs::reduced_motion();
-    let mut art = div().absolute().top(z(80.)).right(z(32.)).w(z(ART_W)).h(z(0.)).child(
-        div()
-            .absolute()
-            .left(z(89.7))
-            .top(z(-0.17))
-            .size(z(174.56))
-            .child(H::gifv("nitro-home-wumpus".into(), WUMPUS.into(), plays, cx)),
-    );
+    let mut art = div()
+        .absolute()
+        .top(z(80.))
+        .right(z(32.))
+        .w(z(ART_W))
+        .h(z(0.))
+        .child(
+            div()
+                .absolute()
+                .left(z(89.7))
+                .top(z(-0.17))
+                .size(z(174.56))
+                .child(H::gifv(
+                    "nitro-home-wumpus".into(),
+                    WUMPUS.into(),
+                    plays,
+                    cx,
+                )),
+        );
     for (url, x, y, w, h) in TRINKETS {
-        art = art.child(img(url).absolute().left(z(x)).top(z(y)).w(z(w)).h(z(h)).object_fit(gpui::ObjectFit::Contain));
+        art = art.child(
+            img(url)
+                .absolute()
+                .left(z(x))
+                .top(z(y))
+                .w(z(w))
+                .h(z(h))
+                .object_fit(gpui::ObjectFit::Contain),
+        );
     }
     art.into_any_element()
 }
-

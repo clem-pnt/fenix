@@ -16,7 +16,10 @@ pub fn keep_ticking<T: 'static>(cx: &mut Context<T>) {
     cx.spawn(async move |this, cx| {
         loop {
             cx.background_executor().timer(Duration::from_secs(1)).await;
-            let fresh = TICK_WANTED.with(|w| w.get().is_some_and(|t| t.elapsed() < Duration::from_millis(2500)));
+            let fresh = TICK_WANTED.with(|w| {
+                w.get()
+                    .is_some_and(|t| t.elapsed() < Duration::from_millis(2500))
+            });
             if !fresh || this.update(cx, |_, cx| cx.notify()).is_err() {
                 TICKING.with(|t| t.set(false));
                 break;

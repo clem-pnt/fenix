@@ -1,4 +1,6 @@
-use gpui::{AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, prelude::*,
+};
 use phoenix_theme::{generated::idx, z};
 use phoenix_ui_kit::tag::Tag as _;
 
@@ -30,8 +32,21 @@ fn header(text: SharedString) -> gpui::Div {
         .child(text)
 }
 
-fn row<H: 'static>(i: usize, r: Row, selected: bool, accept: Accept<H>, cx: &mut Context<H>) -> AnyElement {
-    let Row { lead, main, hint, similar, small, .. } = r;
+fn row<H: 'static>(
+    i: usize,
+    r: Row,
+    selected: bool,
+    accept: Accept<H>,
+    cx: &mut Context<H>,
+) -> AnyElement {
+    let Row {
+        lead,
+        main,
+        hint,
+        similar,
+        small,
+        ..
+    } = r;
     div()
         .px(z(8.))
         .child(
@@ -68,15 +83,41 @@ fn row<H: 'static>(i: usize, r: Row, selected: bool, accept: Accept<H>, cx: &mut
                         .whitespace_nowrap()
                         .child(main)
                         .when_some(similar, |d, t| {
-                            d.child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::NORMAL).child(phoenix_i18n::t!("ac.similar", q = t)))
+                            d.child(
+                                div()
+                                    .text_size(z(12.))
+                                    .line_height(z(16.))
+                                    .font_weight(FontWeight::NORMAL)
+                                    .child(phoenix_i18n::t!("ac.similar", q = t)),
+                            )
                         }),
                 )
-                .when_some(hint, |d, h| d.child(div().flex_1().ml(z(16.)).min_w_0().overflow_hidden().whitespace_nowrap().flex().justify_end().child(h))),
+                .when_some(hint, |d, h| {
+                    d.child(
+                        div()
+                            .flex_1()
+                            .ml(z(16.))
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .flex()
+                            .justify_end()
+                            .child(h),
+                    )
+                }),
         )
         .into_any_element()
 }
 
-pub fn popup<H: 'static>(title: SharedString, query: &str, items: Vec<Row>, selected: usize, max_h: f32, accept: Accept<H>, cx: &mut Context<H>) -> AnyElement {
+pub fn popup<H: 'static>(
+    title: SharedString,
+    query: &str,
+    items: Vec<Row>,
+    selected: usize,
+    max_h: f32,
+    accept: Accept<H>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let count = items.len();
     let mut rows: Vec<AnyElement> = Vec::new();
     let mut selected_child = 0;
@@ -85,7 +126,13 @@ pub fn popup<H: 'static>(title: SharedString, query: &str, items: Vec<Row>, sele
         if item.sticker && !stickers_started {
             stickers_started = true;
             if i > 0 {
-                rows.push(div().px(z(16.)).py(z(8.)).child(div().h(z(1.)).bg(tk(idx::BORDER_SUBTLE))).into_any_element());
+                rows.push(
+                    div()
+                        .px(z(16.))
+                        .py(z(8.))
+                        .child(div().h(z(1.)).bg(tk(idx::BORDER_SUBTLE)))
+                        .into_any_element(),
+                );
             }
             rows.push(header(phoenix_i18n::t!("ac.stickers", q = query)).into_any_element());
         }

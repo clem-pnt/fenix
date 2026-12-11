@@ -1,6 +1,9 @@
 use std::rc::Rc;
 
-use gpui::{AnyElement, Entity, FontWeight, ImageSource, ParentElement, SharedString, Styled, div, img, prelude::*};
+use gpui::{
+    AnyElement, Entity, FontWeight, ImageSource, ParentElement, SharedString, Styled, div, img,
+    prelude::*,
+};
 use phoenix_backend::types::{
     events::GuildEvent,
     home::{InvitePreview, InviteUser},
@@ -12,7 +15,10 @@ use phoenix_ui_kit::controls::{BtnKind, button, button_icon, button_sm};
 use crate::invite_embed::{InviteHost, accept_click};
 use crate::invite_kit::{body, guild_icon, header_line, info, text, tk, wrapper};
 
-pub fn visible_voice_channel<'a, H: InviteHost>(app: &'a H, p: &InvitePreview) -> Option<&'a Channel> {
+pub fn visible_voice_channel<'a, H: InviteHost>(
+    app: &'a H,
+    p: &InvitePreview,
+) -> Option<&'a Channel> {
     if p.channel_type != Some(2) {
         return None;
     }
@@ -48,7 +54,9 @@ pub fn voice_list_card<H: InviteHost>(app: &H, entity: &Entity<H>, ch: &Channel)
                 .text_size(z(12.))
                 .line_height(z(16.))
                 .text_color(tk(idx::TEXT_FEEDBACK_POSITIVE))
-                .child(phoenix_backend::voice_start_time::format(phoenix_backend::voice_start_time::now_s() - st))
+                .child(phoenix_backend::voice_start_time::format(
+                    phoenix_backend::voice_start_time::now_s() - st,
+                ))
         });
     let id = ch.id;
     let open = entity.clone();
@@ -56,15 +64,27 @@ pub fn voice_list_card<H: InviteHost>(app: &H, entity: &Entity<H>, ch: &Channel)
         .id(("invite-voice-name", id.0))
         .min_w_0()
         .cursor_pointer()
-        .tooltip(phoenix_ui_kit::tooltip::tip(SharedString::from(format!("{guild_name} / {}", ch.name))))
+        .tooltip(phoenix_ui_kit::tooltip::tip(SharedString::from(format!(
+            "{guild_name} / {}",
+            ch.name
+        ))))
         .on_click(move |_, _, cx| open.update(cx, |a, cx| a.invite_select_channel(id, cx)))
         .child(
-            text(16., 20., FontWeight::NORMAL, if in_channel { idx::TEXT_DEFAULT } else { idx::TEXT_MUTED })
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .text_ellipsis()
-                .hover(|s| s.underline())
-                .child(ch.name.clone()),
+            text(
+                16.,
+                20.,
+                FontWeight::NORMAL,
+                if in_channel {
+                    idx::TEXT_DEFAULT
+                } else {
+                    idx::TEXT_MUTED
+                },
+            )
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .hover(|s| s.underline())
+            .child(ch.name.clone()),
         );
     let header = div()
         .flex()
@@ -85,7 +105,11 @@ pub fn voice_list_card<H: InviteHost>(app: &H, entity: &Entity<H>, ch: &Channel)
                         gpui::svg()
                             .path(phoenix_theme::icons::path("speaker"))
                             .size(z(20.))
-                            .text_color(tk(if users.is_empty() { idx::ICON_SUBTLE } else { idx::TEXT_FEEDBACK_POSITIVE })),
+                            .text_color(tk(if users.is_empty() {
+                                idx::ICON_SUBTLE
+                            } else {
+                                idx::TEXT_FEEDBACK_POSITIVE
+                            })),
                     ),
                 )
                 .child(name),
@@ -94,7 +118,10 @@ pub fn voice_list_card<H: InviteHost>(app: &H, entity: &Entity<H>, ch: &Channel)
     let list: AnyElement = if users.is_empty() {
         div()
             .p(z(space::md()))
-            .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_MUTED).child(phoenix_i18n::t!("invite.card.voice_nobody")))
+            .child(
+                text(14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)
+                    .child(phoenix_i18n::t!("invite.card.voice_nobody")),
+            )
             .into_any_element()
     } else {
         div()
@@ -113,9 +140,14 @@ pub fn voice_list_card<H: InviteHost>(app: &H, entity: &Entity<H>, ch: &Channel)
             .into_any_element()
     };
     let join = entity.clone();
-    let btn = button_icon(("invite-voice-join", id.0), "speaker", phoenix_i18n::t!("invite.card.join_voice"), BtnKind::Active)
-        .w_full()
-        .on_click(move |_, _, cx| join.update(cx, |a, cx| a.join_voice(Some(id), cx)));
+    let btn = button_icon(
+        ("invite-voice-join", id.0),
+        "speaker",
+        phoenix_i18n::t!("invite.card.join_voice"),
+        BtnKind::Active,
+    )
+    .w_full()
+    .on_click(move |_, _, cx| join.update(cx, |a, cx| a.join_voice(Some(id), cx)));
     div()
         .mt(z(2.))
         .flex()
@@ -147,7 +179,13 @@ fn members_only_footer() -> gpui::Div {
         .gap(z(2.))
         .min_w_0()
         .overflow_hidden()
-        .child(gpui::svg().path(phoenix_theme::icons::path("chat/eye-slash")).size(z(14.)).flex_none().text_color(tk(idx::TEXT_MUTED)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("chat/eye-slash"))
+                .size(z(14.))
+                .flex_none()
+                .text_color(tk(idx::TEXT_MUTED)),
+        )
         .child(
             text(14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED)
                 .overflow_hidden()
@@ -157,7 +195,11 @@ fn members_only_footer() -> gpui::Div {
         )
 }
 
-pub fn stream_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePreview>) -> AnyElement {
+pub fn stream_card<H: InviteHost>(
+    app: &H,
+    entity: &Entity<H>,
+    p: &Rc<InvitePreview>,
+) -> AnyElement {
     let Some(gid) = p.guild else {
         return div().into_any_element();
     };
@@ -168,38 +210,68 @@ pub fn stream_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrev
     let member = app.guilds().iter().any(|g| g.id == gid);
     let live_here = target.id.is_some_and(|u| {
         phoenix_backend::voice_flags::flags(u).stream
-            && p.channel_id.and_then(|c| app.channel(c)).is_some_and(|c| c.voice_users.contains(&u))
+            && p.channel_id
+                .and_then(|c| app.channel(c))
+                .is_some_and(|c| c.voice_users.contains(&u))
     });
-    let key = target.id.zip(p.channel_id).map(|(u, c)| phoenix_backend::types::stream::key(Some(gid.0), c.0, u.0));
-    let watching = live_here && key.as_ref().is_some_and(|k| app.voice().watching.contains(k));
+    let key = target
+        .id
+        .zip(p.channel_id)
+        .map(|(u, c)| phoenix_backend::types::stream::key(Some(gid.0), c.0, u.0));
+    let watching = live_here
+        && key
+            .as_ref()
+            .is_some_and(|k| app.voice().watching.contains(k));
     let name = target.name.clone();
     let (title, label, kind, disabled) = if member && !live_here {
         (
-            if own { phoenix_i18n::t!("invite.card.you_were_live") } else { phoenix_i18n::t!("invite.card.was_live", name = name) },
+            if own {
+                phoenix_i18n::t!("invite.card.you_were_live")
+            } else {
+                phoenix_i18n::t!("invite.card.was_live", name = name)
+            },
             phoenix_i18n::t!("invite.card.stream_ended"),
             BtnKind::Active,
             true,
         )
     } else if watching {
         (
-            if own { phoenix_i18n::t!("invite.card.you_are_live") } else { phoenix_i18n::t!("invite.card.is_live", name = name) },
+            if own {
+                phoenix_i18n::t!("invite.card.you_are_live")
+            } else {
+                phoenix_i18n::t!("invite.card.is_live", name = name)
+            },
             phoenix_i18n::t!("invite.card.watching"),
             BtnKind::Secondary,
             true,
         )
     } else {
         (
-            if own { phoenix_i18n::t!("invite.card.you_are_live") } else { phoenix_i18n::t!("invite.card.is_live", name = name) },
+            if own {
+                phoenix_i18n::t!("invite.card.you_are_live")
+            } else {
+                phoenix_i18n::t!("invite.card.is_live", name = name)
+            },
             phoenix_i18n::t!("invite.card.watch"),
             BtnKind::Active,
             false,
         )
     };
-    let detail: AnyElement = match p.channel_id.and_then(|c| app.channel(c)).filter(|_| app.selected_guild() == Some(gid)) {
+    let detail: AnyElement = match p
+        .channel_id
+        .and_then(|c| app.channel(c))
+        .filter(|_| app.selected_guild() == Some(gid))
+    {
         Some(ch) => div()
             .flex()
             .items_center()
-            .child(gpui::svg().path(phoenix_theme::icons::path("speaker")).size(z(16.)).flex_none().text_color(tk(idx::TEXT_MUTED)))
+            .child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("speaker"))
+                    .size(z(16.))
+                    .flex_none()
+                    .text_color(tk(idx::TEXT_MUTED)),
+            )
             .child(
                 text(14., 16., FontWeight::NORMAL, idx::INTERACTIVE_TEXT_DEFAULT)
                     .ml(z(4.))
@@ -214,7 +286,10 @@ pub fn stream_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrev
             .overflow_hidden()
             .whitespace_nowrap()
             .text_ellipsis()
-            .child(phoenix_i18n::t!("invite.card.in_guild", guild = p.guild_name.clone()))
+            .child(phoenix_i18n::t!(
+                "invite.card.in_guild",
+                guild = p.guild_name.clone()
+            ))
             .into_any_element(),
     };
     let channel = p.channel_id;
@@ -225,7 +300,9 @@ pub fn stream_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrev
             let e = entity.clone();
             b.on_click(move |_, _, cx| {
                 if let Some(k) = key.clone() {
-                    e.update(cx, |a, cx| phoenix_voice_ui::voice_row::watch_from_sidebar(a, k, cx));
+                    e.update(cx, |a, cx| {
+                        phoenix_voice_ui::voice_row::watch_from_sidebar(a, k, cx)
+                    });
                 }
             })
         } else {
@@ -233,12 +310,20 @@ pub fn stream_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrev
         }
     });
     wrapper()
-        .child(crate::invite_kit::title(phoenix_i18n::t!("invite.card.stream_title")))
+        .child(crate::invite_kit::title(phoenix_i18n::t!(
+            "invite.card.stream_title"
+        )))
         .child(
             body()
                 .child(header_line(
                     Some(guild_icon(p, 48., 12., 16.)),
-                    info(title.into_any_element(), Some(detail), idx::TEXT_STRONG, FontWeight::SEMIBOLD, 2.),
+                    info(
+                        title.into_any_element(),
+                        Some(detail),
+                        idx::TEXT_STRONG,
+                        FontWeight::SEMIBOLD,
+                        2.,
+                    ),
                 ))
                 .child(div().flex_none().child(btn)),
         )
@@ -267,16 +352,28 @@ pub fn event_time(e: &GuildEvent, now: i64) -> EventTime {
 }
 
 pub fn when_label_at(ts: i64) -> String {
-    let Some(d) = chrono::DateTime::from_timestamp(ts, 0) else { return String::new() };
+    let Some(d) = chrono::DateTime::from_timestamp(ts, 0) else {
+        return String::new();
+    };
     let local = d.with_timezone(&chrono::Local);
-    format!("{} {}", phoenix_i18n::long_date(local.date_naive()), local.format("%H:%M"))
+    format!(
+        "{} {}",
+        phoenix_i18n::long_date(local.date_naive()),
+        local.format("%H:%M")
+    )
 }
 
 fn calendar_label(ts: i64, now: i64) -> String {
-    let (Some(d), Some(n)) = (chrono::DateTime::from_timestamp(ts, 0), chrono::DateTime::from_timestamp(now, 0)) else {
+    let (Some(d), Some(n)) = (
+        chrono::DateTime::from_timestamp(ts, 0),
+        chrono::DateTime::from_timestamp(now, 0),
+    ) else {
         return String::new();
     };
-    let (d, n) = (d.with_timezone(&chrono::Local), n.with_timezone(&chrono::Local));
+    let (d, n) = (
+        d.with_timezone(&chrono::Local),
+        n.with_timezone(&chrono::Local),
+    );
     let days = (d.date_naive() - n.date_naive()).num_days();
     let time = d.format("%H:%M").to_string();
     match days {
@@ -291,7 +388,10 @@ pub fn event_status_text(e: &GuildEvent, now: i64) -> String {
     let end = e.end.map(|end| {
         let same_day = chrono::DateTime::from_timestamp(end, 0)
             .zip(chrono::DateTime::from_timestamp(e.start, 0))
-            .is_some_and(|(a, b)| a.with_timezone(&chrono::Local).date_naive() == b.with_timezone(&chrono::Local).date_naive());
+            .is_some_and(|(a, b)| {
+                a.with_timezone(&chrono::Local).date_naive()
+                    == b.with_timezone(&chrono::Local).date_naive()
+            });
         if same_day {
             chrono::DateTime::from_timestamp(end, 0)
                 .map(|d| d.with_timezone(&chrono::Local).format("%H:%M").to_string())
@@ -301,7 +401,9 @@ pub fn event_status_text(e: &GuildEvent, now: i64) -> String {
         }
     });
     match event_time(e, now) {
-        EventTime::Canceled => phoenix_i18n::t!("invite.card.event_canceled", date = start).to_string(),
+        EventTime::Canceled => {
+            phoenix_i18n::t!("invite.card.event_canceled", date = start).to_string()
+        }
         EventTime::StartingWithinHour => {
             let mins = (e.start - now) / 60;
             if mins > 0 {
@@ -318,12 +420,16 @@ pub fn event_status_text(e: &GuildEvent, now: i64) -> String {
                 phoenix_i18n::t!("invite.card.event_live")
             };
             match end {
-                Some(end) => phoenix_i18n::t!("invite.card.event_range", start = live, end = end).to_string(),
+                Some(end) => {
+                    phoenix_i18n::t!("invite.card.event_range", start = live, end = end).to_string()
+                }
                 None => live.to_string(),
             }
         }
         EventTime::Ended | EventTime::Upcoming => match end {
-            Some(end) => phoenix_i18n::t!("invite.card.event_range", start = start, end = end).to_string(),
+            Some(end) => {
+                phoenix_i18n::t!("invite.card.event_range", start = start, end = end).to_string()
+            }
             None => start,
         },
     }
@@ -333,9 +439,19 @@ fn event_header(e: &GuildEvent, creator: Option<&InviteUser>) -> gpui::Div {
     let now = chrono::Utc::now().timestamp();
     let time = event_time(e, now);
     let (icon, icon_color, text_color) = match time {
-        EventTime::Active => ("calendar", idx::TEXT_FEEDBACK_POSITIVE, if e.end.is_some() { idx::TEXT_DEFAULT } else { idx::TEXT_FEEDBACK_POSITIVE }),
+        EventTime::Active => (
+            "calendar",
+            idx::TEXT_FEEDBACK_POSITIVE,
+            if e.end.is_some() {
+                idx::TEXT_DEFAULT
+            } else {
+                idx::TEXT_FEEDBACK_POSITIVE
+            },
+        ),
         EventTime::Ended => ("inbox/clock", idx::TEXT_BRAND, idx::TEXT_DEFAULT),
-        EventTime::Started | EventTime::StartingWithinHour => ("calendar", idx::TEXT_BRAND, idx::TEXT_BRAND),
+        EventTime::Started | EventTime::StartingWithinHour => {
+            ("calendar", idx::TEXT_BRAND, idx::TEXT_BRAND)
+        }
         EventTime::Canceled => ("calendar", idx::TEXT_FEEDBACK_CRITICAL, idx::TEXT_DEFAULT),
         EventTime::Upcoming => ("calendar", idx::TEXT_BRAND, idx::TEXT_DEFAULT),
     };
@@ -355,17 +471,31 @@ fn event_header(e: &GuildEvent, creator: Option<&InviteUser>) -> gpui::Div {
                 .items_center()
                 .gap(z(8.))
                 .min_w_0()
-                .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(20.)).flex_none().text_color(tk(icon_color)))
-                .child(text(14., 18., FontWeight::SEMIBOLD, text_color).child(event_status_text(e, now))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path(icon))
+                        .size(z(20.))
+                        .flex_none()
+                        .text_color(tk(icon_color)),
+                )
+                .child(
+                    text(14., 18., FontWeight::SEMIBOLD, text_color)
+                        .child(event_status_text(e, now)),
+                ),
         )
         .child(div().flex_1())
         .children(creator.map(|c| {
             div()
                 .id(("invite-event-creator", e.id.0))
                 .flex_none()
-                .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("invite.card.event_created_by", name = c.name.clone())))
+                .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                    "invite.card.event_created_by",
+                    name = c.name.clone()
+                )))
                 .child(phoenix_ui_kit::avatar::avatar_ref(
-                    c.avatar.clone().unwrap_or(ImageRef::Default(c.id.map_or(0, |u| ((u.0 >> 22) % 6) as u8))),
+                    c.avatar.clone().unwrap_or(ImageRef::Default(
+                        c.id.map_or(0, |u| ((u.0 >> 22) % 6) as u8),
+                    )),
                     20. * phoenix_theme::zoom(),
                 ))
         }))
@@ -377,8 +507,16 @@ fn event_header(e: &GuildEvent, creator: Option<&InviteUser>) -> gpui::Div {
                 .items_center()
                 .gap(z(4.))
                 .tooltip(phoenix_ui_kit::tooltip::tip(count_tip))
-                .child(gpui::svg().path(phoenix_theme::icons::path("members")).size(z(12.)).flex_none().text_color(tk(idx::TEXT_DEFAULT)))
-                .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).child(count.to_string())),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("members"))
+                        .size(z(12.))
+                        .flex_none()
+                        .text_color(tk(idx::TEXT_DEFAULT)),
+                )
+                .child(
+                    text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).child(count.to_string()),
+                ),
         );
     div()
         .flex()
@@ -387,11 +525,18 @@ fn event_header(e: &GuildEvent, creator: Option<&InviteUser>) -> gpui::Div {
         .child(status)
         .child(text(20., 24., FontWeight::MEDIUM, idx::TEXT_STRONG).child(e.name.clone()))
         .when(!e.description.is_empty(), |d| {
-            d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).child(e.description.clone()))
+            d.child(
+                text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT).child(e.description.clone()),
+            )
         })
 }
 
-pub fn event_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePreview>, e: &GuildEvent) -> AnyElement {
+pub fn event_card<H: InviteHost>(
+    app: &H,
+    entity: &Entity<H>,
+    p: &Rc<InvitePreview>,
+    e: &GuildEvent,
+) -> AnyElement {
     let Some(gid) = p.guild else {
         return div().into_any_element();
     };
@@ -404,17 +549,36 @@ pub fn event_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrevi
     let external = e.location.is_some();
     let place: Option<(&'static str, SharedString)> = match (&e.location, ch) {
         (Some(l), _) => Some(("event/location", l.clone().into())),
-        (None, Some(c)) => Some((if c.kind == ChannelKind::Stage { "stage" } else { "speaker" }, c.name.clone())),
+        (None, Some(c)) => Some((
+            if c.kind == ChannelKind::Stage {
+                "stage"
+            } else {
+                "speaker"
+            },
+            c.name.clone(),
+        )),
         (None, None) => p.channel_name.clone().map(|n| ("speaker", n)),
     };
     let btn = if !member {
-        button_sm(("invite-event", e.id.0), phoenix_i18n::t!("invite.card.event_join"), BtnKind::Active)
-            .on_click(accept_click(entity, p.code.clone(), Some(gid), channel))
+        button_sm(
+            ("invite-event", e.id.0),
+            phoenix_i18n::t!("invite.card.event_join"),
+            BtnKind::Active,
+        )
+        .on_click(accept_click(entity, p.code.clone(), Some(gid), channel))
     } else if time == EventTime::Active {
         if external {
-            button_sm(("invite-event", e.id.0), phoenix_i18n::t!("invite.card.event_details"), BtnKind::Secondary)
+            button_sm(
+                ("invite-event", e.id.0),
+                phoenix_i18n::t!("invite.card.event_details"),
+                BtnKind::Secondary,
+            )
         } else {
-            let label = if in_channel { phoenix_i18n::t!("invite.card.event_go_to_channel") } else { phoenix_i18n::t!("invite.card.event_join") };
+            let label = if in_channel {
+                phoenix_i18n::t!("invite.card.event_go_to_channel")
+            } else {
+                phoenix_i18n::t!("invite.card.event_join")
+            };
             let en = entity.clone();
             button_sm(("invite-event", e.id.0), label, BtnKind::Active).on_click(move |_, _, cx| {
                 if let Some(c) = channel {
@@ -423,28 +587,52 @@ pub fn event_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrevi
             })
         }
     } else if time == EventTime::Ended {
-        button_sm(("invite-event", e.id.0), phoenix_i18n::t!("invite.card.event_over"), BtnKind::Secondary).opacity(0.5).cursor_default()
+        button_sm(
+            ("invite-event", e.id.0),
+            phoenix_i18n::t!("invite.card.event_over"),
+            BtnKind::Secondary,
+        )
+        .opacity(0.5)
+        .cursor_default()
     } else {
         let on = H::invite_rsvped(e.id);
         let (kind, icon, fg) = if on {
-            (BtnKind::Active, "check", idx::CONTROL_CONNECTED_TEXT_DEFAULT)
+            (
+                BtnKind::Active,
+                "check",
+                idx::CONTROL_CONNECTED_TEXT_DEFAULT,
+            )
         } else {
-            (BtnKind::Secondary, "bell", idx::CONTROL_SECONDARY_TEXT_DEFAULT)
+            (
+                BtnKind::Secondary,
+                "bell",
+                idx::CONTROL_SECONDARY_TEXT_DEFAULT,
+            )
         };
         let (en, ev) = (entity.clone(), e.id);
-        button(("invite-event", e.id.0), phoenix_i18n::t!("invite.card.event_interested"), kind)
-            .h(z(32.))
-            .min_w(z(60.))
-            .px(z(12.))
-            .text_size(z(14.))
-            .line_height(z(18.))
-            .gap(z(4.))
-            .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).flex_none().text_color(tk(fg)))
-            .flex_row_reverse()
-            .on_click(move |_, _, cx| {
-                cx.stop_propagation();
-                en.update(cx, |a, cx| a.invite_toggle_rsvp(gid, ev, cx));
-            })
+        button(
+            ("invite-event", e.id.0),
+            phoenix_i18n::t!("invite.card.event_interested"),
+            kind,
+        )
+        .h(z(32.))
+        .min_w(z(60.))
+        .px(z(12.))
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .gap(z(4.))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(16.))
+                .flex_none()
+                .text_color(tk(fg)),
+        )
+        .flex_row_reverse()
+        .on_click(move |_, _, cx| {
+            cx.stop_propagation();
+            en.update(cx, |a, cx| a.invite_toggle_rsvp(gid, ev, cx));
+        })
     };
     let guild_name = p.guild_name.clone();
     let details = div()
@@ -478,7 +666,13 @@ pub fn event_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrevi
                         .gap(z(4.))
                         .min_w_0()
                         .text_color(tk(idx::TEXT_DEFAULT))
-                        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(12.)).flex_none().text_color(tk(idx::TEXT_DEFAULT)))
+                        .child(
+                            gpui::svg()
+                                .path(phoenix_theme::icons::path(icon))
+                                .size(z(12.))
+                                .flex_none()
+                                .text_color(tk(idx::TEXT_DEFAULT)),
+                        )
                         .child(
                             text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)
                                 .min_w_0()
@@ -491,7 +685,11 @@ pub fn event_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrevi
         );
     wrapper()
         .when_some(e.image.as_ref(), |d, hash| {
-            let url: SharedString = format!("https://cdn.discordapp.com/guild-events/{}/{hash}.png?size=1024", e.id.0).into();
+            let url: SharedString = format!(
+                "https://cdn.discordapp.com/guild-events/{}/{hash}.png?size=1024",
+                e.id.0
+            )
+            .into();
             d.child(
                 div()
                     .mt(z(-16.))
@@ -500,11 +698,26 @@ pub fn event_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePrevi
                     .h(z(176.))
                     .rounded_t(z(7.))
                     .overflow_hidden()
-                    .child(img(ImageSource::from(url)).size_full().rounded_t(z(7.)).object_fit(gpui::ObjectFit::Cover)),
+                    .child(
+                        img(ImageSource::from(url))
+                            .size_full()
+                            .rounded_t(z(7.))
+                            .object_fit(gpui::ObjectFit::Cover),
+                    ),
             )
         })
         .child(event_header(e, p.event_creator.as_ref()))
-        .child(div().mt(z(12.)).flex().flex_wrap().items_center().gap(z(16.)).overflow_hidden().child(details).child(div().flex_none().child(btn)))
+        .child(
+            div()
+                .mt(z(12.))
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(z(16.))
+                .overflow_hidden()
+                .child(details)
+                .child(div().flex_none().child(btn)),
+        )
         .into_any_element()
 }
 
@@ -513,7 +726,11 @@ mod tests {
     use super::*;
 
     fn ev(status: u8, start: i64) -> GuildEvent {
-        GuildEvent { status, start, ..Default::default() }
+        GuildEvent {
+            status,
+            start,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -523,9 +740,15 @@ mod tests {
         assert_eq!(event_time(&ev(2, now - 10), now), EventTime::Active);
         assert_eq!(event_time(&ev(3, now - 10), now), EventTime::Ended);
         assert_eq!(event_time(&ev(1, now - 10), now), EventTime::Started);
-        assert_eq!(event_time(&ev(1, now + 1800), now), EventTime::StartingWithinHour);
+        assert_eq!(
+            event_time(&ev(1, now + 1800), now),
+            EventTime::StartingWithinHour
+        );
         assert_eq!(event_time(&ev(1, now + 7200), now), EventTime::Upcoming);
-        assert_eq!(event_status_text(&ev(1, now + 1800), now), "Starting in 30m");
+        assert_eq!(
+            event_status_text(&ev(1, now + 1800), now),
+            "Starting in 30m"
+        );
         assert_eq!(event_status_text(&ev(1, now - 5), now), "Starting soon");
         assert_eq!(event_status_text(&ev(2, now - 5), now), "Live Now");
     }

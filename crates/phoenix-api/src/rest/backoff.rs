@@ -23,7 +23,13 @@ impl Default for Backoff {
 
 impl Backoff {
     pub fn new(min_ms: f64, max_ms: Option<f64>, jitter: bool) -> Self {
-        Self { min: min_ms, max: max_ms.unwrap_or(10. * min_ms), jitter, current: min_ms, fails: 0 }
+        Self {
+            min: min_ms,
+            max: max_ms.unwrap_or(10. * min_ms),
+            jitter,
+            current: min_ms,
+            fails: 0,
+        }
     }
 
     pub fn fails(&self) -> u32 {

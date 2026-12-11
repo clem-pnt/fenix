@@ -2,11 +2,26 @@ use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::tag::{Tag as _, id_for, note_text, slug};
 
-pub fn text(size: f32, line: f32, weight: FontWeight, color: usize, t: impl Into<SharedString>) -> Div {
-    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(t.into())
+pub fn text(
+    size: f32,
+    line: f32,
+    weight: FontWeight,
+    color: usize,
+    t: impl Into<SharedString>,
+) -> Div {
+    div()
+        .text_size(z(size))
+        .line_height(z(line))
+        .font_weight(weight)
+        .text_color(c(tok(color)))
+        .child(t.into())
 }
 
-pub fn cat_header(title: SharedString, subtitle: Option<AnyElement>, trailing: Option<AnyElement>) -> Div {
+pub fn cat_header(
+    title: SharedString,
+    subtitle: Option<AnyElement>,
+    trailing: Option<AnyElement>,
+) -> Div {
     let nid = id_for(|| format!("settings-header-{}", slug(&title)));
     let tid = nid.as_ref().map(|n| format!("{n}-title"));
     div()
@@ -22,7 +37,10 @@ pub fn cat_header(title: SharedString, subtitle: Option<AnyElement>, trailing: O
                 .flex()
                 .flex_col()
                 .gap(z(4.))
-                .child(text(24., 32., FontWeight::MEDIUM, idx::TEXT_STRONG, title).node_opt("heading", tid))
+                .child(
+                    text(24., 32., FontWeight::MEDIUM, idx::TEXT_STRONG, title)
+                        .node_opt("heading", tid),
+                )
                 .children(subtitle),
         )
         .children(trailing.map(|t| div().flex_none().flex().gap(z(16.)).child(t)))
@@ -33,7 +51,10 @@ pub fn subtitle(t: SharedString) -> AnyElement {
 }
 
 pub fn links(t: SharedString, color: usize, size: f32, line: f32) -> AnyElement {
-    let link = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
+    let link = gpui::HighlightStyle {
+        color: Some(c(tok(idx::TEXT_LINK))),
+        ..Default::default()
+    };
     let mut plain = String::new();
     let mut hl = Vec::new();
     let mut start = None;
@@ -56,7 +77,14 @@ pub fn links(t: SharedString, color: usize, size: f32, line: f32) -> AnyElement 
         .into_any_element()
 }
 
-pub fn session_row(icon: &'static str, muted: bool, label: SharedString, sub: Option<SharedString>, desc: AnyElement, trailing: Option<AnyElement>) -> Div {
+pub fn session_row(
+    icon: &'static str,
+    muted: bool,
+    label: SharedString,
+    sub: Option<SharedString>,
+    desc: AnyElement,
+    trailing: Option<AnyElement>,
+) -> Div {
     let nid = id_for(|| format!("setting-row-{}", slug(&label)));
     let tid = nid.as_ref().map(|n| format!("{n}-title"));
     if let (Some(n), Some(t)) = (&nid, &tid) {
@@ -78,7 +106,17 @@ pub fn session_row(icon: &'static str, muted: bool, label: SharedString, sub: Op
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(24.)).flex_none().text_color(c(tok(if muted { idx::ICON_MUTED } else { idx::TEXT_DEFAULT })))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path(icon))
+                        .size(z(24.))
+                        .flex_none()
+                        .text_color(c(tok(if muted {
+                            idx::ICON_MUTED
+                        } else {
+                            idx::TEXT_DEFAULT
+                        }))),
+                ),
         )
         .child(
             div()
@@ -91,12 +129,21 @@ pub fn session_row(icon: &'static str, muted: bool, label: SharedString, sub: Op
                     div()
                         .flex()
                         .gap(z(10.))
-                        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, label).node_opt("title", tid))
+                        .child(
+                            text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG, label)
+                                .node_opt("title", tid),
+                        )
                         .children(sub.map(|s| {
                             div()
                                 .flex()
                                 .gap(z(10.))
-                                .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_SUBTLE, "\u{2022}"))
+                                .child(text(
+                                    16.,
+                                    20.,
+                                    FontWeight::MEDIUM,
+                                    idx::TEXT_SUBTLE,
+                                    "\u{2022}",
+                                ))
                                 .child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_SUBTLE, s))
                         })),
                 )
@@ -114,12 +161,17 @@ pub fn group(title: SharedString, rows: Vec<AnyElement>) -> Div {
         .flex()
         .flex_col()
         .gap(z(30.))
-        .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_MUTED, title).node_opt("heading", tid))
+        .child(
+            text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_MUTED, title).node_opt("heading", tid),
+        )
         .child(div().flex().flex_col().gap(z(30.)).children(rows))
 }
 
 pub fn linked_desc(t: SharedString) -> AnyElement {
-    let link = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
+    let link = gpui::HighlightStyle {
+        color: Some(c(tok(idx::TEXT_LINK))),
+        ..Default::default()
+    };
     let (plain, hl) = bracket_runs(&t, link);
     div()
         .text_size(z(14.))
@@ -130,7 +182,10 @@ pub fn linked_desc(t: SharedString) -> AnyElement {
 }
 
 pub fn bold_desc(t: SharedString) -> AnyElement {
-    let strong = gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
+    let strong = gpui::HighlightStyle {
+        font_weight: Some(FontWeight::SEMIBOLD),
+        ..Default::default()
+    };
     let (plain, hl) = bracket_runs(&t, strong);
     div()
         .text_size(z(14.))
@@ -140,7 +195,10 @@ pub fn bold_desc(t: SharedString) -> AnyElement {
         .into_any_element()
 }
 
-pub fn bracket_runs(t: &str, style: gpui::HighlightStyle) -> (String, Vec<(std::ops::Range<usize>, gpui::HighlightStyle)>) {
+pub fn bracket_runs(
+    t: &str,
+    style: gpui::HighlightStyle,
+) -> (String, Vec<(std::ops::Range<usize>, gpui::HighlightStyle)>) {
     let mut plain = String::new();
     let mut hl = Vec::new();
     let mut start = None;

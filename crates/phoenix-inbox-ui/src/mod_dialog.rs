@@ -1,4 +1,7 @@
-use gpui::{AnyElement, App, Context, FontWeight, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, Context, FontWeight, ParentElement, SharedString, Styled, Window, div,
+    prelude::*,
+};
 use phoenix_backend::backend::Backend as _;
 use phoenix_model::Id;
 use phoenix_theme::{c, generated::idx, tok, z};
@@ -18,10 +21,22 @@ fn mod_heading(s: impl Into<SharedString>, required: bool) -> gpui::Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(tok(idx::TEXT_STRONG)))
         .child(s.into())
-        .when(required, |d| d.child(div().text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child("*")))
+        .when(required, |d| {
+            d.child(
+                div()
+                    .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
+                    .child("*"),
+            )
+        })
 }
 
-fn mod_reason_area<H: InboxHost>(guild: Id, kind: ModKind, rows: usize, placeholder: Option<SharedString>, cx: &mut Context<H>) -> AnyElement {
+fn mod_reason_area<H: InboxHost>(
+    guild: Id,
+    kind: ModKind,
+    rows: usize,
+    placeholder: Option<SharedString>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let key = reason_area_key(kind);
     let empty = H::reason_area_value(guild, key, cx).is_none_or(|v| v.is_empty());
     let h = rows as f32 * 20. + 22.;
@@ -30,7 +45,17 @@ fn mod_reason_area<H: InboxHost>(guild: Id, kind: ModKind, rows: usize, placehol
         Some(p) => div()
             .relative()
             .child(field)
-            .child(div().absolute().top(z(11.)).left(z(11.)).right(z(11.)).text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_MUTED))).child(p))
+            .child(
+                div()
+                    .absolute()
+                    .top(z(11.))
+                    .left(z(11.))
+                    .right(z(11.))
+                    .text_size(z(16.))
+                    .line_height(z(20.))
+                    .text_color(c(tok(idx::TEXT_MUTED)))
+                    .child(p),
+            )
             .into_any_element(),
         None => field.into_any_element(),
     }
@@ -49,21 +74,34 @@ fn mod_dropdown<H: InboxHost>(
     let toggle: std::rc::Rc<dyn Fn(&mut App)> = std::rc::Rc::new(move |cx: &mut App| {
         e1.update(cx, |a, cx| {
             if let Some(m) = a.moderation_mut() {
-                m.open_select = if m.open_select == Some(slot) { None } else { Some(slot) };
+                m.open_select = if m.open_select == Some(slot) {
+                    None
+                } else {
+                    Some(slot)
+                };
             }
             cx.notify();
         })
     });
-    let pick: crate::host::OnPick = std::rc::Rc::new(move |i: usize, _: &mut Window, cx: &mut App| {
-        e2.update(cx, |a, cx| {
-            if let Some(m) = a.moderation_mut() {
-                pick(m, i);
-                m.open_select = None;
-            }
-            cx.notify();
-        })
-    });
-    H::dropdown(id, options, selected, d.open_select == Some(slot), toggle, pick, cx)
+    let pick: crate::host::OnPick =
+        std::rc::Rc::new(move |i: usize, _: &mut Window, cx: &mut App| {
+            e2.update(cx, |a, cx| {
+                if let Some(m) = a.moderation_mut() {
+                    pick(m, i);
+                    m.open_select = None;
+                }
+                cx.notify();
+            })
+        });
+    H::dropdown(
+        id,
+        options,
+        selected,
+        d.open_select == Some(slot),
+        toggle,
+        pick,
+        cx,
+    )
 }
 
 fn duration_buttons<H: InboxHost>(d: ModDialog, secs: u64, cx: &mut Context<H>) -> gpui::Div {
@@ -111,25 +149,59 @@ fn duration_buttons<H: InboxHost>(d: ModDialog, secs: u64, cx: &mut Context<H>) 
 pub fn moderation_dialog<H: InboxHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement> {
     let d = app.moderation()?;
     let user = app.user(d.user);
-    let username = user.map(|u| u.name.to_string()).unwrap_or_else(|| phoenix_i18n::t!("common.this_user").to_string());
-    let shown = user.map(|u| if u.display_name.is_empty() { u.name.to_string() } else { u.display_name.to_string() }).unwrap_or_else(|| username.clone());
-    let text_el = |s: String| div().text_color(c(tok(idx::TEXT_DEFAULT))).child(s).into_any_element();
-    let (title, confirm, danger, body): (String, SharedString, bool, Vec<AnyElement>) = match d.kind {
+    let username = user
+        .map(|u| u.name.to_string())
+        .unwrap_or_else(|| phoenix_i18n::t!("common.this_user").to_string());
+    let shown = user
+        .map(|u| {
+            if u.display_name.is_empty() {
+                u.name.to_string()
+            } else {
+                u.display_name.to_string()
+            }
+        })
+        .unwrap_or_else(|| username.clone());
+    let text_el = |s: String| {
+        div()
+            .text_color(c(tok(idx::TEXT_DEFAULT)))
+            .child(s)
+            .into_any_element()
+    };
+    let (title, confirm, danger, body): (String, SharedString, bool, Vec<AnyElement>) = match d.kind
+    {
         ModKind::Timeout(0) => {
-            let units = [phoenix_i18n::t!("mod2.unit_d"), phoenix_i18n::t!("mod2.unit_h"), phoenix_i18n::t!("mod2.unit_m"), phoenix_i18n::t!("mod2.unit_s")];
+            let units = [
+                phoenix_i18n::t!("mod2.unit_d"),
+                phoenix_i18n::t!("mod2.unit_h"),
+                phoenix_i18n::t!("mod2.unit_m"),
+                phoenix_i18n::t!("mod2.unit_s"),
+            ];
             let left = app
                 .backend()
                 .member_timeout_until(d.guild, d.user)
                 .and_then(|u| chrono::DateTime::parse_from_rfc3339(&u).ok())
-                .map(|u| countdown_label(u.timestamp() - chrono::Utc::now().timestamp(), units.each_ref().map(|u| u.as_ref())))
+                .map(|u| {
+                    countdown_label(
+                        u.timestamp() - chrono::Utc::now().timestamp(),
+                        units.each_ref().map(|u| u.as_ref()),
+                    )
+                })
                 .unwrap_or_default();
             phoenix_ui_kit::ticker::keep_ticking(cx);
             let marker = "\u{1}";
-            let full = phoenix_i18n::t!("mod2.remove_left", name = username, left = marker).to_string();
+            let full =
+                phoenix_i18n::t!("mod2.remove_left", name = username, left = marker).to_string();
             let at = full.find(marker).unwrap_or(full.len());
             let full = full.replacen(marker, &left, 1);
-            let hl = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_STRONG))), font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
-            let line = div().text_color(c(tok(idx::TEXT_DEFAULT))).child(gpui::StyledText::new(full).with_highlights([(at..at + left.len(), hl)])).into_any_element();
+            let hl = gpui::HighlightStyle {
+                color: Some(c(tok(idx::TEXT_STRONG))),
+                font_weight: Some(FontWeight::SEMIBOLD),
+                ..Default::default()
+            };
+            let line = div()
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .child(gpui::StyledText::new(full).with_highlights([(at..at + left.len(), hl)]))
+                .into_any_element();
             (
                 phoenix_i18n::t!("mod2.remove_title").to_string(),
                 phoenix_i18n::t!("mod2.remove_confirm"),
@@ -150,14 +222,27 @@ pub fn moderation_dialog<H: InboxHost>(app: &H, cx: &mut Context<H>) -> Option<A
                     .flex()
                     .flex_col()
                     .gap(z(16.))
-                    .child(div().flex().flex_col().gap(z(8.)).child(mod_heading(phoenix_i18n::t!("mod2.duration"), false)).child(duration_buttons(d, secs, cx)))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(z(8.))
+                            .child(mod_heading(phoenix_i18n::t!("mod2.duration"), false))
+                            .child(duration_buttons(d, secs, cx)),
+                    )
                     .child(
                         div()
                             .flex()
                             .flex_col()
                             .gap(z(8.))
                             .child(mod_heading(phoenix_i18n::t!("mod2.reason"), false))
-                            .child(mod_reason_area(d.guild, d.kind, 4, Some(phoenix_i18n::t!("mod2.reason_ph")), cx)),
+                            .child(mod_reason_area(
+                                d.guild,
+                                d.kind,
+                                4,
+                                Some(phoenix_i18n::t!("mod2.reason_ph")),
+                                cx,
+                            )),
                     )
                     .into_any_element(),
             ],
@@ -178,15 +263,27 @@ pub fn moderation_dialog<H: InboxHost>(app: &H, cx: &mut Context<H>) -> Option<A
             ],
         ),
         ModKind::Ban(del) => {
-            let reasons: Vec<SharedString> = BAN_REASONS.iter().map(|k| phoenix_i18n::t!(k)).collect();
-            let history: Vec<SharedString> = BAN_HISTORY.iter().map(|(k, _)| phoenix_i18n::t!(k)).collect();
+            let reasons: Vec<SharedString> =
+                BAN_REASONS.iter().map(|k| phoenix_i18n::t!(k)).collect();
+            let history: Vec<SharedString> = BAN_HISTORY
+                .iter()
+                .map(|(k, _)| phoenix_i18n::t!(k))
+                .collect();
             let at = BAN_HISTORY.iter().position(|(_, s)| *s == del).unwrap_or(1);
             let mut reason = div()
                 .flex()
                 .flex_col()
                 .gap(z(8.))
                 .child(mod_heading(phoenix_i18n::t!("mod2.ban_reason"), true))
-                .child(mod_dropdown("mod-ban-reason", 0, d, reasons, d.ban_reason.unwrap_or(usize::MAX), |m, i| m.ban_reason = Some(i), cx));
+                .child(mod_dropdown(
+                    "mod-ban-reason",
+                    0,
+                    d,
+                    reasons,
+                    d.ban_reason.unwrap_or(usize::MAX),
+                    |m, i| m.ban_reason = Some(i),
+                    cx,
+                ));
             if d.ban_reason == Some(3) {
                 reason = reason.child(mod_reason_area(d.guild, d.kind, 5, None, cx));
             }
@@ -207,7 +304,19 @@ pub fn moderation_dialog<H: InboxHost>(app: &H, cx: &mut Context<H>) -> Option<A
                                 .flex_col()
                                 .gap(z(8.))
                                 .child(mod_heading(phoenix_i18n::t!("mod2.delete_history"), false))
-                                .child(mod_dropdown("mod-ban-history", 1, d, history, at, |m, i| m.kind = ModKind::Ban(BAN_HISTORY[i.min(BAN_HISTORY.len() - 1)].1), cx)),
+                                .child(mod_dropdown(
+                                    "mod-ban-history",
+                                    1,
+                                    d,
+                                    history,
+                                    at,
+                                    |m, i| {
+                                        m.kind = ModKind::Ban(
+                                            BAN_HISTORY[i.min(BAN_HISTORY.len() - 1)].1,
+                                        )
+                                    },
+                                    cx,
+                                )),
                         )
                         .into_any_element(),
                 ],
@@ -221,7 +330,9 @@ pub fn moderation_dialog<H: InboxHost>(app: &H, cx: &mut Context<H>) -> Option<A
             body,
             confirm_label: confirm,
             danger,
-            on_confirm: std::rc::Rc::new(move |_, cx| e1.update(cx, |a, cx| a.confirm_moderation(cx))),
+            on_confirm: std::rc::Rc::new(move |_, cx| {
+                e1.update(cx, |a, cx| a.confirm_moderation(cx))
+            }),
             on_cancel: std::rc::Rc::new(move |_, cx| e2.update(cx, |a, cx| a.close_moderation(cx))),
         },
         phoenix_i18n::t!("mod2.cancel"),
@@ -231,4 +342,3 @@ pub fn moderation_dialog<H: InboxHost>(app: &H, cx: &mut Context<H>) -> Option<A
         },
     ))
 }
-

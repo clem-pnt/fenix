@@ -12,7 +12,9 @@ use crate::dave::frame::OPUS_SILENCE;
 use crate::dave::openmls_session::OpenMlsSession;
 use crate::dave::session::{DaveAction, DaveSession};
 use crate::gateway::protocol::speaking;
-use crate::gateway::{self, GatewayEvent, GatewayHandle, ReconnectPolicy, ServerMessage, VoiceConnectInfo};
+use crate::gateway::{
+    self, GatewayEvent, GatewayHandle, ReconnectPolicy, ServerMessage, VoiceConnectInfo,
+};
 use crate::rtp::{self, RtpSender};
 use crate::sink_wants::{CallView, GoLiveWants, SinkWants};
 use crate::udp::{Incoming, MediaSocket};
@@ -43,19 +45,49 @@ pub struct AudioIn {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum VoiceEvent {
-    Connected { ssrc: u32, mode: String },
+    Connected {
+        ssrc: u32,
+        mode: String,
+    },
     Ping(u32),
-    Speaking { user_id: u64, speaking: bool },
-    SpeakingFlags { user_id: u64, flags: u32 },
-    Encryption { e2ee: bool, protocol_version: u16 },
+    Speaking {
+        user_id: u64,
+        speaking: bool,
+    },
+    SpeakingFlags {
+        user_id: u64,
+        flags: u32,
+    },
+    Encryption {
+        e2ee: bool,
+        protocol_version: u16,
+    },
     PrivacyCode(Option<String>),
     Stats(ConnStats),
     Reconnecting,
-    Disconnected { reason: String, retry: bool },
-    VideoState { user_id: u64, active: bool },
-    VideoQuality { user_id: u64, quality: video_rx::DeclaredQuality },
-    Clients { user_ids: Vec<u64>, connected: bool },
-    Video { user_id: u64, codec: Codec, keyframe: bool, rotation: u16, frame: Vec<u8> },
+    Disconnected {
+        reason: String,
+        retry: bool,
+    },
+    VideoState {
+        user_id: u64,
+        active: bool,
+    },
+    VideoQuality {
+        user_id: u64,
+        quality: video_rx::DeclaredQuality,
+    },
+    Clients {
+        user_ids: Vec<u64>,
+        connected: bool,
+    },
+    Video {
+        user_id: u64,
+        codec: Codec,
+        keyframe: bool,
+        rotation: u16,
+        frame: Vec<u8>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -89,7 +121,10 @@ impl VoiceConfig {
         if !self.info.stream {
             return Ok(self.channel_id);
         }
-        self.info.server_id.parse::<u64>().ok()
+        self.info
+            .server_id
+            .parse::<u64>()
+            .ok()
             .and_then(|id| id.checked_sub(1))
             .filter(|id| *id != 0)
             .ok_or_else(|| Error::Protocol("invalid Go Live RTC server ID for DAVE".into()))
@@ -98,8 +133,19 @@ impl VoiceConfig {
 
 #[derive(Debug)]
 pub enum VideoOut {
-    Start { width: u32, height: u32, fps: u32, bitrate: u32 },
-    Update { width: u32, height: u32, fps: u32, bitrate: u32, source_resolution: bool },
+    Start {
+        width: u32,
+        height: u32,
+        fps: u32,
+        bitrate: u32,
+    },
+    Update {
+        width: u32,
+        height: u32,
+        fps: u32,
+        bitrate: u32,
+        source_resolution: bool,
+    },
     Frame(crate::media::EncodedVideo),
     Stop,
 }
@@ -179,13 +225,17 @@ const SENDER_REPORT_TICKS: u32 = 10;
 
 pub fn audio_advance(since_last: Option<Duration>) -> u32 {
     let frame = crate::FRAME_SAMPLES as u32;
-    let Some(gap) = since_last.filter(|g| *g >= Duration::from_millis(100)) else { return frame };
+    let Some(gap) = since_last.filter(|g| *g >= Duration::from_millis(100)) else {
+        return frame;
+    };
     let frames = ((gap.as_micros() + 10_000) / 20_000).clamp(1, 60 * 50) as u32;
     frame * frames
 }
 
 pub fn audio_rtp_now(s: &RtpSender, now: Instant) -> u32 {
-    let Some(at) = s.last_sent else { return s.last_timestamp };
+    let Some(at) = s.last_sent else {
+        return s.last_timestamp;
+    };
     let ticks = now.saturating_duration_since(at).as_micros() * 48 / 1000;
     s.last_timestamp.wrapping_add(ticks as u32)
 }
@@ -197,13 +247,25 @@ pub fn video_rtp_now(base: u32, clock_us: u64) -> u32 {
 async fn send_sender_reports(m: &mut Media) {
     let now = Instant::now();
     let wall = std::time::SystemTime::now();
-    let fresh = |s: &RtpSender| s.last_sent.is_some_and(|t| now.saturating_duration_since(t) < Duration::from_secs(5));
+    let fresh = |s: &RtpSender| {
+        s.last_sent
+            .is_some_and(|t| now.saturating_duration_since(t) < Duration::from_secs(5))
+    };
     let mut packets = Vec::new();
     if fresh(&m.sender) {
-        packets.push(rtp::rtcp::SenderReport::at(&m.sender, audio_rtp_now(&m.sender, now), wall).to_bytes());
+        packets.push(
+            rtp::rtcp::SenderReport::at(&m.sender, audio_rtp_now(&m.sender, now), wall).to_bytes(),
+        );
     }
     if let Some(vt) = m.video.as_ref().filter(|vt| fresh(&vt.sender)) {
-        packets.push(rtp::rtcp::SenderReport::at(&vt.sender, video_rtp_now(vt.base, crate::media::clock_us()), wall).to_bytes());
+        packets.push(
+            rtp::rtcp::SenderReport::at(
+                &vt.sender,
+                video_rtp_now(vt.base, crate::media::clock_us()),
+                wall,
+            )
+            .to_bytes(),
+        );
     }
     for p in packets {
         if let Err(e) = m.socket.send_rtcp(&p).await {
@@ -214,8 +276,14 @@ async fn send_sender_reports(m: &mut Media) {
 
 pub fn retryable(e: &Error) -> bool {
     match e {
-        Error::Closed { code: Some(c), .. } => !matches!(*c, 1000 | 4004 | 4006 | 4011 | 4014 | 4021 | 4022),
-        Error::Closed { code: None, .. } | Error::WebSocket(_) | Error::Io(_) | Error::Timeout(_) | Error::Protocol(_) => true,
+        Error::Closed { code: Some(c), .. } => {
+            !matches!(*c, 1000 | 4004 | 4006 | 4011 | 4014 | 4021 | 4022)
+        }
+        Error::Closed { code: None, .. }
+        | Error::WebSocket(_)
+        | Error::Io(_)
+        | Error::Timeout(_)
+        | Error::Protocol(_) => true,
         _ => false,
     }
 }
@@ -261,7 +329,12 @@ impl RtxHistory {
         if self.packets.len() == RTX_HISTORY {
             self.packets.pop_front();
         }
-        self.packets.push_back(SentPacket { sequence, timestamp, marker, payload: payload.to_vec() });
+        self.packets.push_back(SentPacket {
+            sequence,
+            timestamp,
+            marker,
+            payload: payload.to_vec(),
+        });
     }
 
     pub fn retransmit(&self, rtx: &mut RtpSender, lost: &[u16]) -> Vec<Vec<u8>> {
@@ -271,7 +344,13 @@ impl RtxHistory {
                 let mut body = Vec::with_capacity(p.payload.len() + 2);
                 body.extend_from_slice(&seq.to_be_bytes());
                 body.extend_from_slice(&p.payload);
-                let h = rtp::RtpHeader::new(rtx.payload_type, rtx.sequence, p.timestamp, rtx.ssrc, p.marker);
+                let h = rtp::RtpHeader::new(
+                    rtx.payload_type,
+                    rtx.sequence,
+                    p.timestamp,
+                    rtx.ssrc,
+                    p.marker,
+                );
                 rtx.sequence = rtx.sequence.wrapping_add(1);
                 Some(rtp::build_packet(&h, &body))
             })
@@ -291,10 +370,14 @@ pub fn video_feedback(rtcp: &[u8], video_ssrc: u32) -> Vec<VideoFeedback> {
     let mut out = Vec::new();
     for f in rtp::rtcp::parse(rtcp).unwrap_or_default() {
         match f {
-            rtp::rtcp::Feedback::Pli { media_ssrc } | rtp::rtcp::Feedback::Fir { media_ssrc } if media_ssrc == video_ssrc => {
+            rtp::rtcp::Feedback::Pli { media_ssrc } | rtp::rtcp::Feedback::Fir { media_ssrc }
+                if media_ssrc == video_ssrc =>
+            {
                 out.push(VideoFeedback::KeyFrame);
             }
-            rtp::rtcp::Feedback::Nack { media_ssrc, lost } if media_ssrc == video_ssrc => out.push(VideoFeedback::Nack(lost)),
+            rtp::rtcp::Feedback::Nack { media_ssrc, lost } if media_ssrc == video_ssrc => {
+                out.push(VideoFeedback::Nack(lost))
+            }
             _ => {}
         }
     }
@@ -350,7 +433,13 @@ impl VideoSendState {
         self.rtx_ssrc
     }
 
-    pub fn start(&mut self, width: u32, height: u32, fps: u32, bitrate: u32) -> Option<gateway::protocol::VideoPayload> {
+    pub fn start(
+        &mut self,
+        width: u32,
+        height: u32,
+        fps: u32,
+        bitrate: u32,
+    ) -> Option<gateway::protocol::VideoPayload> {
         if self.video_ssrc == 0 {
             return None;
         }
@@ -374,8 +463,13 @@ impl VideoSendState {
         if !self.active || self.video_ssrc == 0 {
             return None;
         }
-        if (self.width, self.height, self.fps, self.bitrate, self.source_resolution)
-            == (width, height, fps, bitrate, source_resolution)
+        if (
+            self.width,
+            self.height,
+            self.fps,
+            self.bitrate,
+            self.source_resolution,
+        ) == (width, height, fps, bitrate, source_resolution)
         {
             return None;
         }
@@ -398,11 +492,23 @@ impl VideoSendState {
     pub fn payload(&self) -> gateway::protocol::VideoPayload {
         use gateway::protocol::{Resolution, StreamDescriptor, VideoPayload};
         let max_resolution = if self.active && self.source_resolution {
-            Resolution { kind: "source".into(), width: 0, height: 0 }
+            Resolution {
+                kind: "source".into(),
+                width: 0,
+                height: 0,
+            }
         } else if self.active {
-            Resolution { kind: "fixed".into(), width: self.width, height: self.height }
+            Resolution {
+                kind: "fixed".into(),
+                width: self.width,
+                height: self.height,
+            }
         } else {
-            Resolution { kind: "fixed".into(), width: 1280, height: 720 }
+            Resolution {
+                kind: "fixed".into(),
+                width: 1280,
+                height: 720,
+            }
         };
         let stream = StreamDescriptor {
             kind: self.kind.into(),
@@ -425,8 +531,20 @@ impl VideoSendState {
     }
 }
 
-pub fn video_payload(audio_ssrc: u32, video_ssrc: u32, rtx_ssrc: u32, active: Option<(u32, u32, u32)>) -> gateway::protocol::VideoPayload {
-    stream_payload("video", audio_ssrc, video_ssrc, rtx_ssrc, active, CAMERA_MAX_BITRATE)
+pub fn video_payload(
+    audio_ssrc: u32,
+    video_ssrc: u32,
+    rtx_ssrc: u32,
+    active: Option<(u32, u32, u32)>,
+) -> gateway::protocol::VideoPayload {
+    stream_payload(
+        "video",
+        audio_ssrc,
+        video_ssrc,
+        rtx_ssrc,
+        active,
+        CAMERA_MAX_BITRATE,
+    )
 }
 
 pub fn stream_payload(
@@ -447,11 +565,18 @@ pub fn stream_payload(
         quality: 100,
         max_bitrate: Some(max_bitrate),
         max_framerate: Some(active.map_or(20, |(_, _, fps)| fps)),
-        max_resolution: Some(active.map_or(Resolution { kind: "fixed".into(), width: 1280, height: 720 }, |(width, height, _)| Resolution {
-            kind: "fixed".into(),
-            width,
-            height,
-        })),
+        max_resolution: Some(active.map_or(
+            Resolution {
+                kind: "fixed".into(),
+                width: 1280,
+                height: 720,
+            },
+            |(width, height, _)| Resolution {
+                kind: "fixed".into(),
+                width,
+                height,
+            },
+        )),
     };
     VideoPayload {
         user_id: None,
@@ -492,7 +617,10 @@ impl Receiver {
         }
         self.ssrc_users.retain(|s, u| *u != uid || *s == ssrc);
         self.ssrc_users.insert(ssrc, uid);
-        self.unmapped.remove(&ssrc).map(Vec::from).unwrap_or_default()
+        self.unmapped
+            .remove(&ssrc)
+            .map(Vec::from)
+            .unwrap_or_default()
     }
 
     pub fn hold(&mut self, p: RxPacket) {
@@ -510,7 +638,10 @@ impl Receiver {
         self.ssrc_users.retain(|_, u| *u != uid);
         self.opened.remove(&uid);
         if self.last_heard.remove(&uid).is_some() {
-            let _ = events.send(VoiceEvent::Speaking { user_id: uid, speaking: false });
+            let _ = events.send(VoiceEvent::Speaking {
+                user_id: uid,
+                speaking: false,
+            });
         }
     }
 
@@ -551,24 +682,49 @@ impl Receiver {
             );
         }
         if opus != OPUS_SILENCE && self.last_heard.insert(uid, Instant::now()).is_none() {
-            let _ = events.send(VoiceEvent::Speaking { user_id: uid, speaking: true });
+            let _ = events.send(VoiceEvent::Speaking {
+                user_id: uid,
+                speaking: true,
+            });
         }
-        audio_in(AudioIn { user_id: uid, ssrc: p.ssrc, sequence: p.sequence, timestamp: p.timestamp, opus });
+        audio_in(AudioIn {
+            user_id: uid,
+            ssrc: p.ssrc,
+            sequence: p.sequence,
+            timestamp: p.timestamp,
+            opus,
+        });
     }
 
     pub fn summary(&self) -> String {
-        let mut mapped: Vec<_> = self.ssrc_users.iter().map(|(s, u)| format!("{s}:{u}")).collect();
+        let mut mapped: Vec<_> = self
+            .ssrc_users
+            .iter()
+            .map(|(s, u)| format!("{s}:{u}"))
+            .collect();
         mapped.sort();
-        let mut held: Vec<_> = self.unmapped.iter().map(|(s, q)| format!("{s}:{}", q.len())).collect();
+        let mut held: Vec<_> = self
+            .unmapped
+            .iter()
+            .map(|(s, q)| format!("{s}:{}", q.len()))
+            .collect();
         held.sort();
-        format!("mapped=[{}] unmapped=[{}] decrypt_errors={}", mapped.join(","), held.join(","), self.decrypt_errors)
+        format!(
+            "mapped=[{}] unmapped=[{}] decrypt_errors={}",
+            mapped.join(","),
+            held.join(","),
+            self.decrypt_errors
+        )
     }
 
     pub fn expire(&mut self, now: Instant, events: &mpsc::UnboundedSender<VoiceEvent>) {
         self.last_heard.retain(|uid, t| {
             let alive = now.duration_since(*t) < SPEAKING_TIMEOUT;
             if !alive {
-                let _ = events.send(VoiceEvent::Speaking { user_id: *uid, speaking: false });
+                let _ = events.send(VoiceEvent::Speaking {
+                    user_id: *uid,
+                    speaking: false,
+                });
             }
             alive
         });
@@ -582,10 +738,17 @@ pub fn open_video_frame(f: &EncodedFrame, dave: &mut DaveSession) -> Option<Vec<
     if f.codec != Codec::Av1 {
         return None;
     }
-    dave.decrypt(f.user_id, &rtp::av1::without_last_obu_size(&f.data)?).ok()
+    dave.decrypt(f.user_id, &rtp::av1::without_last_obu_size(&f.data)?)
+        .ok()
 }
 
-fn deliver_video(frames: Vec<EncodedFrame>, vrx: &mut VideoReceiver, dave: &mut DaveSession, stats: &mut ConnStats, events: &mpsc::UnboundedSender<VoiceEvent>) {
+fn deliver_video(
+    frames: Vec<EncodedFrame>,
+    vrx: &mut VideoReceiver,
+    dave: &mut DaveSession,
+    stats: &mut ConnStats,
+    events: &mpsc::UnboundedSender<VoiceEvent>,
+) {
     for f in frames {
         let Some(plain) = open_video_frame(&f, dave) else {
             stats.video_decrypt_errors += 1;
@@ -595,7 +758,13 @@ fn deliver_video(frames: Vec<EncodedFrame>, vrx: &mut VideoReceiver, dave: &mut 
         let keyframe = video_rx::is_keyframe(f.codec, &plain);
         if vrx.accept(&f, keyframe) {
             stats.video_frames_received += 1;
-            let _ = events.send(VoiceEvent::Video { user_id: f.user_id, codec: f.codec, keyframe, rotation: f.rotation, frame: plain });
+            let _ = events.send(VoiceEvent::Video {
+                user_id: f.user_id,
+                codec: f.codec,
+                keyframe,
+                rotation: f.rotation,
+                frame: plain,
+            });
         }
     }
 }
@@ -641,7 +810,12 @@ async fn run(
     events: &mpsc::UnboundedSender<VoiceEvent>,
 ) -> Result<()> {
     let signer = match cfg.persistent_key.clone() {
-        Some(k) => tokio::task::spawn_blocking(move || crate::dave::persisted_key::load_or_create(&k)).await.ok().flatten(),
+        Some(k) => {
+            tokio::task::spawn_blocking(move || crate::dave::persisted_key::load_or_create(&k))
+                .await
+                .ok()
+                .flatten()
+        }
         None => None,
     };
     let mls = OpenMlsSession::with_signer(cfg.user_id, cfg.dave_group_id()?, signer)?;
@@ -1096,10 +1270,16 @@ mod video_tests {
     #[test]
     fn a_connection_without_session_description_gives_up_and_retries() {
         let t0 = Instant::now();
-        assert!(!connect_timed_out(false, t0, t0 + CONNECT_TIMEOUT - Duration::from_millis(1)));
+        assert!(!connect_timed_out(
+            false,
+            t0,
+            t0 + CONNECT_TIMEOUT - Duration::from_millis(1)
+        ));
         assert!(connect_timed_out(false, t0, t0 + CONNECT_TIMEOUT));
         assert!(!connect_timed_out(true, t0, t0 + CONNECT_TIMEOUT * 3));
-        assert!(retryable(&Error::Timeout("no session description from the voice server")));
+        assert!(retryable(&Error::Timeout(
+            "no session description from the voice server"
+        )));
     }
 
     #[test]
@@ -1117,7 +1297,10 @@ mod video_tests {
         assert_eq!(audio_rtp_now(&s, Instant::now()), 0);
         let _ = s.wrap(vec![vec![1]], 1000);
         let at = s.last_sent.unwrap();
-        assert_eq!(audio_rtp_now(&s, at + Duration::from_millis(500)), 1000 + 24_000);
+        assert_eq!(
+            audio_rtp_now(&s, at + Duration::from_millis(500)),
+            1000 + 24_000
+        );
         assert_eq!(video_rtp_now(10, 1_000_000), 90_010);
         assert_eq!(video_rtp_now(u32::MAX, 1000), 89);
     }
@@ -1156,7 +1339,10 @@ mod video_tests {
         let s = &on.streams[0];
         assert!(s.active);
         assert_eq!(s.max_framerate, Some(30));
-        assert_eq!(s.max_resolution.as_ref().map(|r| (r.width, r.height)), Some((1280, 720)));
+        assert_eq!(
+            s.max_resolution.as_ref().map(|r| (r.width, r.height)),
+            Some((1280, 720))
+        );
         let off = video_payload(1, 2, 3, None);
         assert_eq!(off.video_ssrc, 0);
         assert!(!off.streams[0].active);
@@ -1171,7 +1357,10 @@ mod video_tests {
 
         let started = st.start(1280, 720, 30, 2_500_000).unwrap();
         assert!(st.is_active());
-        assert_eq!((started.audio_ssrc, started.video_ssrc, started.rtx_ssrc), (10, 20, 21));
+        assert_eq!(
+            (started.audio_ssrc, started.video_ssrc, started.rtx_ssrc),
+            (10, 20, 21)
+        );
         assert_eq!(started.streams[0].kind, "screen");
         assert_eq!(started.streams[0].max_framerate, Some(30));
         assert_eq!(started.streams[0].max_bitrate, Some(2_500_000));
@@ -1180,7 +1369,8 @@ mod video_tests {
 
         let updated = st.update(1920, 1080, 60, 6_000_000, false).unwrap();
         assert!(st.is_active());
-        let json: serde_json::Value = serde_json::from_str(&gateway::protocol::video(&updated).unwrap()).unwrap();
+        let json: serde_json::Value =
+            serde_json::from_str(&gateway::protocol::video(&updated).unwrap()).unwrap();
         assert_eq!(json["op"], 12);
         assert_eq!(json["d"]["audio_ssrc"], 10);
         assert_eq!(json["d"]["video_ssrc"], 20);
@@ -1193,8 +1383,12 @@ mod video_tests {
         assert_eq!(json["d"]["streams"][0]["max_resolution"]["height"], 1080);
 
         let src = st.update(2560, 1440, 30, 8_000_000, true).unwrap();
-        let src_json: serde_json::Value = serde_json::from_str(&gateway::protocol::video(&src).unwrap()).unwrap();
-        assert_eq!(src_json["d"]["streams"][0]["max_resolution"]["type"], "source");
+        let src_json: serde_json::Value =
+            serde_json::from_str(&gateway::protocol::video(&src).unwrap()).unwrap();
+        assert_eq!(
+            src_json["d"]["streams"][0]["max_resolution"]["type"],
+            "source"
+        );
         assert_eq!(src_json["d"]["streams"][0]["max_resolution"]["width"], 0);
         assert_eq!(src_json["d"]["streams"][0]["max_resolution"]["height"], 0);
 
@@ -1214,8 +1408,15 @@ mod go_live_loop_tests {
     use crate::udp::classify_and_decrypt;
     use crate::video_rx::Layer;
 
-    fn through(rxc: &TransportCipher, vrx: &mut VideoReceiver, wire: &[u8], now: Instant) -> Vec<EncodedFrame> {
-        let Incoming::Rtp(p) = classify_and_decrypt(Some(rxc), wire).unwrap() else { panic!("rtcp") };
+    fn through(
+        rxc: &TransportCipher,
+        vrx: &mut VideoReceiver,
+        wire: &[u8],
+        now: Instant,
+    ) -> Vec<EncodedFrame> {
+        let Incoming::Rtp(p) = classify_and_decrypt(Some(rxc), wire).unwrap() else {
+            panic!("rtcp")
+        };
         let (h, payload) = rtp::parse_packet(&p).unwrap();
         assert!(Codec::from_payload_type(h.payload_type).is_some_and(|(c, _)| c == Codec::H264));
         vrx.push(&h, payload, now)
@@ -1230,7 +1431,10 @@ mod go_live_loop_tests {
         let out = h.retransmit(&mut rtx, &[11, 10, 99]);
         assert_eq!(out.len(), 2);
         let (a, pa) = rtp::parse_packet(&out[0]).unwrap();
-        assert_eq!((a.ssrc, a.payload_type, a.timestamp, a.marker), (51, 106, 900, true));
+        assert_eq!(
+            (a.ssrc, a.payload_type, a.timestamp, a.marker),
+            (51, 106, 900, true)
+        );
         assert_eq!(pa, [0, 11, 3]);
         let (b, pb) = rtp::parse_packet(&out[1]).unwrap();
         assert_eq!((b.marker, b.sequence), (false, a.sequence.wrapping_add(1)));
@@ -1239,7 +1443,9 @@ mod go_live_loop_tests {
         pli.extend(rtp::rtcp::build_nack(1, 50, &[10, 11]));
         pli.extend(rtp::rtcp::build_pli(1, 77));
         let f = video_feedback(&pli, 50);
-        assert!(matches!(f.as_slice(), [VideoFeedback::KeyFrame, VideoFeedback::Nack(l)] if l == &[10, 11]));
+        assert!(
+            matches!(f.as_slice(), [VideoFeedback::KeyFrame, VideoFeedback::Nack(l)] if l == &[10, 11])
+        );
         assert!(video_feedback(&pli, 0).is_empty());
     }
 
@@ -1248,7 +1454,9 @@ mod go_live_loop_tests {
         if !ffmpeg::available() || !ffmpeg::decoder_support().codecs.contains(&Codec::H264) {
             return;
         }
-        let Some(aus) = ffmpeg::synthetic_frames(Codec::H264, "testsrc=s=320x180:r=10", 12) else { return };
+        let Some(aus) = ffmpeg::synthetic_frames(Codec::H264, "testsrc=s=320x180:r=10", 12) else {
+            return;
+        };
         assert!(aus.len() >= 10);
         let (mut alice, mut bob) = crate::dave::session::tests::paired_sessions();
         let mut tx = TransportCipher::new(EncryptionMode::Aes256GcmRtpSize, &[5; 32]).unwrap();
@@ -1258,7 +1466,14 @@ mod go_live_loop_tests {
         let mut rtx = RtpSender::new(201, Codec::H264.rtx_payload_type().unwrap());
         let mut history = RtxHistory::default();
         let mut vrx = VideoReceiver::default();
-        vrx.set_layers(1, vec![Layer { ssrc: 200, rtx_ssrc: 201, quality: 100 }]);
+        vrx.set_layers(
+            1,
+            vec![Layer {
+                ssrc: 200,
+                rtx_ssrc: 201,
+                quality: 100,
+            }],
+        );
         let now = Instant::now();
         let mut order: Vec<usize> = vec![0];
         order.extend(0..aus.len());
@@ -1270,12 +1485,27 @@ mod go_live_loop_tests {
             let enc = alice.encrypt(Codec::H264, &au).unwrap();
             if i == 0 {
                 let footer = crate::dave::frame::parse_footer(&enc).unwrap();
-                let idr = au.windows(5).position(|w| w[..4] == [0, 0, 0, 1] && w[4] & 0x1f == 5).unwrap();
-                let clear = footer.ranges.iter().find(|r| r.offset <= idr && idr < r.offset + r.len).unwrap();
-                assert!(clear.offset + clear.len > idr + 5, "slice header through the PPS id stays clear");
-                assert_eq!(&enc[..clear.offset + clear.len], &au[..clear.offset + clear.len]);
+                let idr = au
+                    .windows(5)
+                    .position(|w| w[..4] == [0, 0, 0, 1] && w[4] & 0x1f == 5)
+                    .unwrap();
+                let clear = footer
+                    .ranges
+                    .iter()
+                    .find(|r| r.offset <= idr && idr < r.offset + r.len)
+                    .unwrap();
+                assert!(
+                    clear.offset + clear.len > idr + 5,
+                    "slice header through the PPS id stays clear"
+                );
+                assert_eq!(
+                    &enc[..clear.offset + clear.len],
+                    &au[..clear.offset + clear.len]
+                );
             }
-            let payloads = packetizer.packetize_prepared(&enc, rtp::DEFAULT_MAX_PAYLOAD).unwrap();
+            let payloads = packetizer
+                .packetize_prepared(&enc, rtp::DEFAULT_MAX_PAYLOAD)
+                .unwrap();
             let ts = (step as u32 + 1) * 9000;
             let first = sender.sequence;
             let count = payloads.len();
@@ -1296,11 +1526,22 @@ mod go_live_loop_tests {
                 let rtcp = feedback_packet(9, &r);
                 for f in video_feedback(&rtcp, 200) {
                     match f {
-                        VideoFeedback::KeyFrame => assert_eq!(step, 0, "only the frame before the first marker asks for a keyframe"),
+                        VideoFeedback::KeyFrame => assert_eq!(
+                            step, 0,
+                            "only the frame before the first marker asks for a keyframe"
+                        ),
                         VideoFeedback::Nack(lost) => {
-                            assert_eq!(Some(lost.as_slice()), dropped.as_ref().map(std::slice::from_ref));
+                            assert_eq!(
+                                Some(lost.as_slice()),
+                                dropped.as_ref().map(std::slice::from_ref)
+                            );
                             for p in history.retransmit(&mut rtx, &lost) {
-                                frames.extend(through(&rxc, &mut vrx, &tx.encrypt_rtp(&p).unwrap(), now));
+                                frames.extend(through(
+                                    &rxc,
+                                    &mut vrx,
+                                    &tx.encrypt_rtp(&p).unwrap(),
+                                    now,
+                                ));
                             }
                         }
                     }
@@ -1323,7 +1564,12 @@ mod go_live_loop_tests {
         while dec.decoded() < sent.len() as u64 && t.elapsed() < Duration::from_secs(20) {
             std::thread::sleep(Duration::from_millis(20));
         }
-        assert!(dec.decoded() + 1 >= sent.len() as u64, "decoded {} of {}", dec.decoded(), sent.len());
+        assert!(
+            dec.decoded() + 1 >= sent.len() as u64,
+            "decoded {} of {}",
+            dec.decoded(),
+            sent.len()
+        );
         let last = dec.latest.lock().unwrap().clone().unwrap();
         assert_eq!((last.width, last.height), (320, 180));
     }
@@ -1336,16 +1582,29 @@ mod receive_tests {
     use crate::udp::classify_and_decrypt;
 
     fn wire(tx: &mut TransportCipher, ssrc: u32, seq: u16, payload: &[u8]) -> Vec<u8> {
-        let mut h = RtpHeader::new(Codec::Opus.payload_type(), seq, seq as u32 * 960, ssrc, false);
+        let mut h = RtpHeader::new(
+            Codec::Opus.payload_type(),
+            seq,
+            seq as u32 * 960,
+            ssrc,
+            false,
+        );
         h.extension = Some((0xbede, vec![0x10, 0x7f, 0x00, 0x00]));
         tx.encrypt_rtp(&rtp::build_packet(&h, payload)).unwrap()
     }
 
     fn unwrap_wire(rx: &TransportCipher, w: &[u8]) -> RxPacket {
-        let Incoming::Rtp(p) = classify_and_decrypt(Some(rx), w).unwrap() else { panic!("rtcp") };
+        let Incoming::Rtp(p) = classify_and_decrypt(Some(rx), w).unwrap() else {
+            panic!("rtcp")
+        };
         let (h, payload) = rtp::parse_packet(&p).unwrap();
         assert_eq!(h.extension.as_ref().map(|e| e.0), Some(0xbede));
-        RxPacket { ssrc: h.ssrc, sequence: h.sequence, timestamp: h.timestamp, payload: payload.to_vec() }
+        RxPacket {
+            ssrc: h.ssrc,
+            sequence: h.sequence,
+            timestamp: h.timestamp,
+            payload: payload.to_vec(),
+        }
     }
 
     type Sink = Box<dyn FnMut(AudioIn) + Send>;
@@ -1362,7 +1621,10 @@ mod receive_tests {
         let (mut alice, mut bob) = crate::dave::session::tests::paired_sessions();
         let (etx, mut erx) = mpsc::unbounded_channel();
         let (mut sink, got) = collect();
-        for mode in [EncryptionMode::Aes256GcmRtpSize, EncryptionMode::XChaCha20Poly1305RtpSize] {
+        for mode in [
+            EncryptionMode::Aes256GcmRtpSize,
+            EncryptionMode::XChaCha20Poly1305RtpSize,
+        ] {
             let mut tx = TransportCipher::new(mode, &[3; 32]).unwrap();
             let rxc = TransportCipher::new(mode, &[3; 32]).unwrap();
             let mut r = Receiver::default();
@@ -1390,19 +1652,43 @@ mod receive_tests {
             r.deliver(1, p, &mut bob, &mut *sink, &etx);
         }
         let got = got.lock().unwrap();
-        assert!(got.iter().all(|a| a.opus == [0x78u8, 9, 8, 7, 6, 5, 4, 3, 2, 1] && a.user_id == 1 && a.ssrc == 77));
-        assert_eq!(got.iter().map(|a| a.sequence).collect::<Vec<_>>(), [10, 11, 10, 11]);
+        assert!(
+            got.iter()
+                .all(|a| a.opus == [0x78u8, 9, 8, 7, 6, 5, 4, 3, 2, 1]
+                    && a.user_id == 1
+                    && a.ssrc == 77)
+        );
+        assert_eq!(
+            got.iter().map(|a| a.sequence).collect::<Vec<_>>(),
+            [10, 11, 10, 11]
+        );
         for _ in 0..2 {
-            assert_eq!(erx.try_recv().ok(), Some(VoiceEvent::Speaking { user_id: 1, speaking: true }));
+            assert_eq!(
+                erx.try_recv().ok(),
+                Some(VoiceEvent::Speaking {
+                    user_id: 1,
+                    speaking: true
+                })
+            );
         }
         assert!(erx.try_recv().is_err());
     }
 
     #[test]
     fn transient_failures_are_retried_but_not_kicks() {
-        let closed = |code| Error::Closed { code, reason: String::new() };
-        assert!(retryable(&closed(Some(4015))) && retryable(&closed(Some(4009))) && retryable(&closed(None)));
-        assert!(retryable(&Error::Timeout("ip discovery")) && retryable(&Error::Io(std::io::ErrorKind::BrokenPipe.into())));
+        let closed = |code| Error::Closed {
+            code,
+            reason: String::new(),
+        };
+        assert!(
+            retryable(&closed(Some(4015)))
+                && retryable(&closed(Some(4009)))
+                && retryable(&closed(None))
+        );
+        assert!(
+            retryable(&Error::Timeout("ip discovery"))
+                && retryable(&Error::Io(std::io::ErrorKind::BrokenPipe.into()))
+        );
         for code in [1000, 4004, 4006, 4014, 4022] {
             assert!(!retryable(&closed(Some(code))));
         }
@@ -1416,7 +1702,12 @@ mod receive_tests {
         let (mut sink, got) = collect();
         let mut r = Receiver::default();
         for s in 0..40u16 {
-            r.hold(RxPacket { ssrc: 5, sequence: s, timestamp: 0, payload: vec![1, 2, 3] });
+            r.hold(RxPacket {
+                ssrc: 5,
+                sequence: s,
+                timestamp: 0,
+                payload: vec![1, 2, 3],
+            });
         }
         let held = r.map_ssrc(5, 42);
         assert_eq!(held.len(), UNMAPPED_HOLD);
@@ -1424,18 +1715,75 @@ mod receive_tests {
         assert!(r.map_ssrc(0, 42).is_empty());
         r.map_ssrc(6, 42);
         assert_eq!((r.user_for(5), r.user_for(6)), (None, Some(42)));
-        r.deliver(42, RxPacket { ssrc: 6, sequence: 1, timestamp: 0, payload: OPUS_SILENCE.to_vec() }, &mut dave, &mut *sink, &etx);
+        r.deliver(
+            42,
+            RxPacket {
+                ssrc: 6,
+                sequence: 1,
+                timestamp: 0,
+                payload: OPUS_SILENCE.to_vec(),
+            },
+            &mut dave,
+            &mut *sink,
+            &etx,
+        );
         assert!(erx.try_recv().is_err());
-        r.deliver(42, RxPacket { ssrc: 6, sequence: 2, timestamp: 960, payload: vec![0x78, 1] }, &mut dave, &mut *sink, &etx);
-        assert_eq!(erx.try_recv().ok(), Some(VoiceEvent::Speaking { user_id: 42, speaking: true }));
+        r.deliver(
+            42,
+            RxPacket {
+                ssrc: 6,
+                sequence: 2,
+                timestamp: 960,
+                payload: vec![0x78, 1],
+            },
+            &mut dave,
+            &mut *sink,
+            &etx,
+        );
+        assert_eq!(
+            erx.try_recv().ok(),
+            Some(VoiceEvent::Speaking {
+                user_id: 42,
+                speaking: true
+            })
+        );
         r.expire(Instant::now(), &etx);
         assert!(erx.try_recv().is_err());
         r.expire(Instant::now() + SPEAKING_TIMEOUT, &etx);
-        assert_eq!(erx.try_recv().ok(), Some(VoiceEvent::Speaking { user_id: 42, speaking: false }));
-        r.deliver(42, RxPacket { ssrc: 6, sequence: 3, timestamp: 1920, payload: vec![0x78, 1] }, &mut dave, &mut *sink, &etx);
+        assert_eq!(
+            erx.try_recv().ok(),
+            Some(VoiceEvent::Speaking {
+                user_id: 42,
+                speaking: false
+            })
+        );
+        r.deliver(
+            42,
+            RxPacket {
+                ssrc: 6,
+                sequence: 3,
+                timestamp: 1920,
+                payload: vec![0x78, 1],
+            },
+            &mut dave,
+            &mut *sink,
+            &etx,
+        );
         r.remove_user(42, &etx);
-        assert_eq!(erx.try_recv().ok(), Some(VoiceEvent::Speaking { user_id: 42, speaking: true }));
-        assert_eq!(erx.try_recv().ok(), Some(VoiceEvent::Speaking { user_id: 42, speaking: false }));
+        assert_eq!(
+            erx.try_recv().ok(),
+            Some(VoiceEvent::Speaking {
+                user_id: 42,
+                speaking: true
+            })
+        );
+        assert_eq!(
+            erx.try_recv().ok(),
+            Some(VoiceEvent::Speaking {
+                user_id: 42,
+                speaking: false
+            })
+        );
         assert!(r.user_for(6).is_none());
         assert_eq!(got.lock().unwrap().len(), 3);
     }
@@ -1451,21 +1799,28 @@ mod receive_tests {
         let (etx, _erx) = mpsc::unbounded_channel();
         let mixer = std::sync::Arc::new(std::sync::Mutex::new(Mixer::default()));
         let m2 = mixer.clone();
-        let mut sink: Box<dyn FnMut(AudioIn) + Send> = Box::new(move |a| m2.lock().unwrap().push(a));
+        let mut sink: Box<dyn FnMut(AudioIn) + Send> =
+            Box::new(move |a| m2.lock().unwrap().push(a));
         let mut tx = TransportCipher::new(EncryptionMode::Aes256GcmRtpSize, &[9; 32]).unwrap();
         let rxc = TransportCipher::new(EncryptionMode::Aes256GcmRtpSize, &[9; 32]).unwrap();
         let mut enc = OpusEncoder::new(true, 64_000).unwrap();
-        let pcm: Vec<i16> = (0..crate::FRAME_SAMPLES * 2).map(|i| (((i / 2) as f32 * 0.06).sin() * 10000.0) as i16).collect();
+        let pcm: Vec<i16> = (0..crate::FRAME_SAMPLES * 2)
+            .map(|i| (((i / 2) as f32 * 0.06).sin() * 10000.0) as i16)
+            .collect();
         let mut r = Receiver::default();
         r.map_ssrc(300, 1);
         for s in 0..8u16 {
-            let e2ee = alice.encrypt(Codec::Opus, &enc.encode(&pcm).unwrap()).unwrap();
+            let e2ee = alice
+                .encrypt(Codec::Opus, &enc.encode(&pcm).unwrap())
+                .unwrap();
             let p = unwrap_wire(&rxc, &wire(&mut tx, 300, s, &e2ee));
             r.deliver(1, p, &mut bob, &mut *sink, &etx);
         }
         let c = AudioControl::default();
         let mut m = mixer.lock().unwrap();
-        let e: f32 = (0..6).map(|_| m.mix_frame(&c).iter().map(|s| s * s).sum::<f32>()).sum();
+        let e: f32 = (0..6)
+            .map(|_| m.mix_frame(&c).iter().map(|s| s * s).sum::<f32>())
+            .sum();
         assert!(e > 1.0);
         let st = m.stats();
         assert_eq!(st[0].0, 1);

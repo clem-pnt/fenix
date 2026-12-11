@@ -244,8 +244,9 @@ fn title_input<H: AnnounceHost>(
         }
         return e;
     }
-    let e = cx
-        .new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("announce.title_placeholder")));
+    let e = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(phoenix_i18n::t!("announce.title_placeholder"))
+    });
     let sub = cx.subscribe_in(&e, window, |a, st, ev: &InputEvent, w, cx| match ev {
         InputEvent::Change => {
             let raw = st.read(cx).value().to_string();
@@ -302,7 +303,9 @@ fn hero_slot<H: AnnounceHost>(app: &H, channel: Id, cx: &mut Context<H>) -> AnyE
                             .justify_center()
                             .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
                             .cursor_pointer()
-                            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("announce.hero_remove")))
+                            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                                "announce.hero_remove"
+                            )))
                             .child(
                                 gpui::svg()
                                     .path(phoenix_theme::icons::path("chat/trash"))
@@ -330,7 +333,9 @@ fn hero_slot<H: AnnounceHost>(app: &H, channel: Id, cx: &mut Context<H>) -> AnyE
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("announce.hero_upload")))
+        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+            "announce.hero_upload"
+        )))
         .child(
             gpui::svg()
                 .path(phoenix_theme::icons::path("image-plus"))
@@ -610,18 +615,20 @@ pub fn render<H: AnnounceHost>(
                 .gap(z(8.))
                 .child(attach)
                 .child(
-                    phoenix_ui_kit::hover_buttons::composer_button("gif", Icon::Gif).on_click(cx.listener(
-                        |a, _, w, cx| a.toggle_gif_picker(w, cx),
-                    )),
+                    phoenix_ui_kit::hover_buttons::composer_button("gif", Icon::Gif)
+                        .on_click(cx.listener(|a, _, w, cx| a.toggle_gif_picker(w, cx))),
                 )
                 .child(
-                    phoenix_ui_kit::hover_buttons::composer_button_ext("emoji", Icon::Emoji, 18., true)
-                        .when(emoji_open, |d| {
-                            d.bg(c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED)))
-                        })
-                        .on_click(cx.listener(|a, _, _, cx| {
-                            a.open_composer_emoji(cx)
-                        })),
+                    phoenix_ui_kit::hover_buttons::composer_button_ext(
+                        "emoji",
+                        Icon::Emoji,
+                        18.,
+                        true,
+                    )
+                    .when(emoji_open, |d| {
+                        d.bg(c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED)))
+                    })
+                    .on_click(cx.listener(|a, _, _, cx| a.open_composer_emoji(cx))),
                 ),
         )
         .child(
@@ -678,10 +685,7 @@ pub fn render<H: AnnounceHost>(
                                 .flex_col()
                                 .child(header)
                                 .child(div().flex().child(textarea))
-                                .children(
-                                    app.upload_tray(cx)
-                                        .map(|t| div().ml(z(-16.)).child(t)),
-                                ),
+                                .children(app.upload_tray(cx).map(|t| div().ml(z(-16.)).child(t))),
                         )
                         .child(div().h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))))
                         .child(footer),

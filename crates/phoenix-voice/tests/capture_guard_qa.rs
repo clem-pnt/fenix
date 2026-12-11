@@ -1,4 +1,6 @@
-use phoenix_voice::capture_guard::{InputRoute, allow_qa_node_only, devices_allowed, forbid_devices, input_route};
+use phoenix_voice::capture_guard::{
+    InputRoute, allow_qa_node_only, devices_allowed, forbid_devices, input_route,
+};
 use phoenix_voice::media::camera::{Camera, Input};
 
 #[test]

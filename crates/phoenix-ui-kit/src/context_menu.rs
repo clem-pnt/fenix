@@ -3,8 +3,8 @@ use std::rc::Rc;
 
 use crate::tag::Tag as _;
 use gpui::{
-    AnyElement, App, ClickEvent, FontWeight, IntoElement, MouseButton, ParentElement, Pixels, Point,
-    SharedString, Styled, Window, anchored, div, prelude::*, svg,
+    AnyElement, App, ClickEvent, FontWeight, IntoElement, MouseButton, ParentElement, Pixels,
+    Point, SharedString, Styled, Window, anchored, div, prelude::*, svg,
 };
 
 use phoenix_theme::{c, generated::idx, tok};
@@ -14,11 +14,25 @@ pub type Dismiss = Rc<dyn Fn(&mut Window, &mut App)>;
 type ActiveMenu = (Rc<Vec<Nav>>, Point<Pixels>, Dismiss);
 
 pub enum MenuItem {
-    Action { label: SharedString, icon: Option<SharedString>, subtext: Option<SharedString>, danger: bool, trailing: Option<SharedString>, on_click: Handler },
+    Action {
+        label: SharedString,
+        icon: Option<SharedString>,
+        subtext: Option<SharedString>,
+        danger: bool,
+        trailing: Option<SharedString>,
+        on_click: Handler,
+    },
     Separator,
     Label(SharedString),
     Custom(AnyElement),
-    Submenu { label: SharedString, items: Vec<MenuItem>, icon: Option<SharedString>, subtext: Option<SharedString>, danger: bool, on_click: Option<Handler> },
+    Submenu {
+        label: SharedString,
+        items: Vec<MenuItem>,
+        icon: Option<SharedString>,
+        subtext: Option<SharedString>,
+        danger: bool,
+        on_click: Option<Handler>,
+    },
     Check {
         label: SharedString,
         checked: bool,
@@ -30,8 +44,16 @@ pub enum MenuItem {
         dot: Option<u32>,
         on_click: Handler,
     },
-    Disabled { label: SharedString, icon: Option<SharedString> },
-    Leading { label: SharedString, leading: AnyElement, subtext: Option<SharedString>, on_click: Option<Handler> },
+    Disabled {
+        label: SharedString,
+        icon: Option<SharedString>,
+    },
+    Leading {
+        label: SharedString,
+        leading: AnyElement,
+        subtext: Option<SharedString>,
+        on_click: Option<Handler>,
+    },
 }
 
 thread_local! {
@@ -63,7 +85,9 @@ pub fn on_key(ks: &gpui::Keystroke, w: &mut Window, cx: &mut App) -> bool {
     if ks.modifiers.modified() {
         return false;
     }
-    let Some((nav, pos, dismiss)) = ACTIVE.with(|a| a.borrow().clone()) else { return false };
+    let Some((nav, pos, dismiss)) = ACTIVE.with(|a| a.borrow().clone()) else {
+        return false;
+    };
     handle_key(&ks.key, &nav, pos, &dismiss, w, cx)
 }
 
@@ -101,13 +125,16 @@ fn hover_item(depth: u8, index: usize, submenu: bool, w: &mut Window, cx: &App) 
     };
     if OPEN_SUB.with(|open| open.get().is_some_and(|current| current != index)) {
         w.spawn(cx, async move |cx| {
-            cx.background_executor().timer(std::time::Duration::from_millis(180)).await;
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(180))
+                .await;
             let _ = cx.update(|w, _| {
                 if HOVER_TICKET.with(|latest| latest.get() == ticket) {
                     select(w);
                 }
             });
-        }).detach();
+        })
+        .detach();
     } else {
         select(w);
     }
@@ -137,9 +164,15 @@ fn nav_of(items: &[MenuItem]) -> Vec<Nav> {
         .iter()
         .map(|i| match i {
             MenuItem::Check { disabled: true, .. } => Nav::Skip,
-            MenuItem::Action { on_click, .. } | MenuItem::Check { on_click, .. } => Nav::Act(on_click.clone()),
-            MenuItem::Leading { on_click: Some(h), .. } => Nav::Act(h.clone()),
-            MenuItem::Submenu { items, on_click, .. } => Nav::Sub(
+            MenuItem::Action { on_click, .. } | MenuItem::Check { on_click, .. } => {
+                Nav::Act(on_click.clone())
+            }
+            MenuItem::Leading {
+                on_click: Some(h), ..
+            } => Nav::Act(h.clone()),
+            MenuItem::Submenu {
+                items, on_click, ..
+            } => Nav::Sub(
                 items
                     .iter()
                     .map(|i| match i {
@@ -184,7 +217,14 @@ fn keyboard_click(pos: Point<Pixels>) -> ClickEvent {
     })
 }
 
-fn handle_key(key: &str, nav: &[Nav], pos: Point<Pixels>, dismiss: &Dismiss, w: &mut Window, cx: &mut App) -> bool {
+fn handle_key(
+    key: &str,
+    nav: &[Nav],
+    pos: Point<Pixels>,
+    dismiss: &Dismiss,
+    w: &mut Window,
+    cx: &mut App,
+) -> bool {
     let root = HL_ROOT.with(|c| c.get());
     let sub = HL_SUB.with(|c| c.get());
     let open = OPEN_SUB.with(|c| c.get());
@@ -194,7 +234,10 @@ fn handle_key(key: &str, nav: &[Nav], pos: Point<Pixels>, dismiss: &Dismiss, w: 
     });
     let in_sub = sub.is_some() && sub_list.is_some();
     let root_ok: Vec<bool> = nav.iter().map(|n| !matches!(n, Nav::Skip)).collect();
-    if matches!(key, "down" | "up" | "tab" | "home" | "end" | "right" | "left" | "escape" | "enter" | "space") {
+    if matches!(
+        key,
+        "down" | "up" | "tab" | "home" | "end" | "right" | "left" | "escape" | "enter" | "space"
+    ) {
         cancel_hover_switch();
     }
     match key {
@@ -278,11 +321,21 @@ impl MenuItem {
         icon: Option<SharedString>,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        Self::Action { label: label.into(), icon, subtext: None, danger: false, trailing: None, on_click: Rc::new(on_click) }
+        Self::Action {
+            label: label.into(),
+            icon,
+            subtext: None,
+            danger: false,
+            trailing: None,
+            on_click: Rc::new(on_click),
+        }
     }
 
     pub fn disabled(label: impl Into<SharedString>, icon: Option<SharedString>) -> Self {
-        Self::Disabled { label: label.into(), icon }
+        Self::Disabled {
+            label: label.into(),
+            icon,
+        }
     }
 
     pub fn danger(
@@ -290,7 +343,14 @@ impl MenuItem {
         icon: Option<SharedString>,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        Self::Action { label: label.into(), icon, subtext: None, danger: true, trailing: None, on_click: Rc::new(on_click) }
+        Self::Action {
+            label: label.into(),
+            icon,
+            subtext: None,
+            danger: true,
+            trailing: None,
+            on_click: Rc::new(on_click),
+        }
     }
 
     pub fn check(
@@ -298,7 +358,17 @@ impl MenuItem {
         checked: bool,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        Self::Check { label: label.into(), checked, radio: false, subtext: None, icon: None, danger: false, disabled: false, dot: None, on_click: Rc::new(on_click) }
+        Self::Check {
+            label: label.into(),
+            checked,
+            radio: false,
+            subtext: None,
+            icon: None,
+            danger: false,
+            disabled: false,
+            dot: None,
+            on_click: Rc::new(on_click),
+        }
     }
 
     pub fn radio(
@@ -306,11 +376,24 @@ impl MenuItem {
         checked: bool,
         on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     ) -> Self {
-        Self::Check { label: label.into(), checked, radio: true, subtext: None, icon: None, danger: false, disabled: false, dot: None, on_click: Rc::new(on_click) }
+        Self::Check {
+            label: label.into(),
+            checked,
+            radio: true,
+            subtext: None,
+            icon: None,
+            danger: false,
+            disabled: false,
+            dot: None,
+            on_click: Rc::new(on_click),
+        }
     }
 
     pub fn as_danger(mut self) -> Self {
-        if let Self::Action { danger, .. } | Self::Submenu { danger, .. } | Self::Check { danger, .. } = &mut self {
+        if let Self::Action { danger, .. }
+        | Self::Submenu { danger, .. }
+        | Self::Check { danger, .. } = &mut self
+        {
             *danger = true;
         }
         self
@@ -331,14 +414,19 @@ impl MenuItem {
     }
 
     pub fn with_subtext(mut self, text: impl Into<SharedString>) -> Self {
-        if let Self::Action { subtext, .. } | Self::Submenu { subtext, .. } | Self::Check { subtext, .. } = &mut self {
+        if let Self::Action { subtext, .. }
+        | Self::Submenu { subtext, .. }
+        | Self::Check { subtext, .. } = &mut self
+        {
             *subtext = Some(text.into());
         }
         self
     }
 
     pub fn with_icon(mut self, name: &str) -> Self {
-        if let Self::Action { icon, .. } | Self::Submenu { icon, .. } | Self::Check { icon, .. } = &mut self {
+        if let Self::Action { icon, .. } | Self::Submenu { icon, .. } | Self::Check { icon, .. } =
+            &mut self
+        {
             *icon = Some(phoenix_theme::icons::path(name));
         }
         self
@@ -364,15 +452,38 @@ impl MenuItem {
         subtext: Option<SharedString>,
         on_click: Option<Handler>,
     ) -> Self {
-        Self::Leading { label: label.into(), leading, subtext, on_click }
+        Self::Leading {
+            label: label.into(),
+            leading,
+            subtext,
+            on_click,
+        }
     }
 
     pub fn submenu(label: impl Into<SharedString>, items: Vec<MenuItem>) -> Self {
-        Self::Submenu { label: label.into(), items, icon: None, subtext: None, danger: false, on_click: None }
+        Self::Submenu {
+            label: label.into(),
+            items,
+            icon: None,
+            subtext: None,
+            danger: false,
+            on_click: None,
+        }
     }
 
-    pub fn submenu_with_icon(label: impl Into<SharedString>, icon: &str, items: Vec<MenuItem>) -> Self {
-        Self::Submenu { label: label.into(), items, icon: Some(phoenix_theme::icons::path(icon)), subtext: None, danger: false, on_click: None }
+    pub fn submenu_with_icon(
+        label: impl Into<SharedString>,
+        icon: &str,
+        items: Vec<MenuItem>,
+    ) -> Self {
+        Self::Submenu {
+            label: label.into(),
+            items,
+            icon: Some(phoenix_theme::icons::path(icon)),
+            subtext: None,
+            danger: false,
+            on_click: None,
+        }
     }
 }
 
@@ -394,15 +505,27 @@ pub fn mana() -> bool {
 }
 
 fn min_w(depth: u8) -> f32 {
-    if depth == 0 && mana() { MANA_MIN_W } else { MENU_MIN_W }
+    if depth == 0 && mana() {
+        MANA_MIN_W
+    } else {
+        MENU_MIN_W
+    }
 }
 
 fn max_h_pad() -> f32 {
-    if mana() { MANA_VIEWPORT_PAD } else { VIEWPORT_MAX_PAD }
+    if mana() {
+        MANA_VIEWPORT_PAD
+    } else {
+        VIEWPORT_MAX_PAD
+    }
 }
 
 fn sub_overlap() -> f32 {
-    if mana() { SUB_OVERLAP } else { SUB_OVERLAP - MANA_SUB_SHIFT }
+    if mana() {
+        SUB_OVERLAP
+    } else {
+        SUB_OVERLAP - MANA_SUB_SHIFT
+    }
 }
 const MENU_MAX_W: f32 = 320.;
 const VIEWPORT_PAD: f32 = 8.;
@@ -455,7 +578,11 @@ fn take_flip_refresh(sub: Option<usize>) -> bool {
 }
 
 fn sub_flips(p: Placed) -> bool {
-    let w = if p.sub[2] > p.sub[0] { p.sub[2] - p.sub[0] } else { min_w(1) };
+    let w = if p.sub[2] > p.sub[0] {
+        p.sub[2] - p.sub[0]
+    } else {
+        min_w(1)
+    };
     let right = p.view_w - FLIP_PAD - (p.root[2] - sub_overlap());
     let left = p.root[0] + sub_overlap() - FLIP_PAD;
     p.view_w > 0. && w > right && left > right
@@ -483,9 +610,15 @@ fn measure(id: &'static str, depth: u8) -> impl IntoElement {
                 }
                 (before, *entry)
             });
-            let root_changed = depth == 0 && CURSOR_X.get().is_some_and(|x| root_flips(p, x) != root_flips(before, x));
-            let sub_changed = OPEN_SUB.with(std::cell::Cell::get).is_some() && sub_flips(p) != sub_flips(before);
-            if (root_changed || sub_changed) && take_flip_refresh(OPEN_SUB.with(std::cell::Cell::get)) {
+            let root_changed = depth == 0
+                && CURSOR_X
+                    .get()
+                    .is_some_and(|x| root_flips(p, x) != root_flips(before, x));
+            let sub_changed =
+                OPEN_SUB.with(std::cell::Cell::get).is_some() && sub_flips(p) != sub_flips(before);
+            if (root_changed || sub_changed)
+                && take_flip_refresh(OPEN_SUB.with(std::cell::Cell::get))
+            {
                 w.on_next_frame(|w, _| w.refresh());
             }
         },
@@ -496,14 +629,19 @@ fn measure(id: &'static str, depth: u8) -> impl IntoElement {
 }
 
 pub fn root_bounds() -> Option<[f32; 4]> {
-    is_open().then(|| PLACED.with(|m| m.borrow().get("context-menu").map(|p| p.root))).flatten()
+    is_open()
+        .then(|| PLACED.with(|m| m.borrow().get("context-menu").map(|p| p.root)))
+        .flatten()
 }
 
 #[doc(hidden)]
 pub fn debug_panels() -> ([f32; 4], [f32; 4], f32) {
     let p = PLACED.with(|m| {
         let map = m.borrow();
-        map.get("context-menu").or_else(|| map.values().next()).copied().unwrap_or_default()
+        map.get("context-menu")
+            .or_else(|| map.values().next())
+            .copied()
+            .unwrap_or_default()
     });
     (p.root, p.sub, p.view_w)
 }
@@ -512,27 +650,65 @@ fn row_h(item: &MenuItem) -> f32 {
     match item {
         MenuItem::Separator => 16. + crate::viewport::hairline_css(),
         MenuItem::Label(_) => 36.,
-        MenuItem::Disabled { icon, .. } => if icon.is_some() { 36. } else { 34. },
-        MenuItem::Leading { subtext, .. } => if subtext.is_some() { 52. } else { 36. },
+        MenuItem::Disabled { icon, .. } => {
+            if icon.is_some() {
+                36.
+            } else {
+                34.
+            }
+        }
+        MenuItem::Leading { subtext, .. } => {
+            if subtext.is_some() {
+                52.
+            } else {
+                36.
+            }
+        }
         MenuItem::Custom(_) => 60.,
         MenuItem::Action { icon, subtext, .. } => {
             let text: f32 = 18. + if subtext.is_some() { 18. } else { 0. };
-            16. + text.max(if icon.as_ref().is_some_and(|n| !n.starts_with(KBD)) { 20. } else { 0. })
+            16. + text.max(if icon.as_ref().is_some_and(|n| !n.starts_with(KBD)) {
+                20.
+            } else {
+                0.
+            })
         }
-        MenuItem::Submenu { subtext: Some(_), .. } | MenuItem::Check { subtext: Some(_), .. } => 52.,
+        MenuItem::Submenu {
+            subtext: Some(_), ..
+        }
+        | MenuItem::Check {
+            subtext: Some(_), ..
+        } => 52.,
         MenuItem::Submenu { .. } | MenuItem::Check { .. } => 36.,
     }
 }
 
-pub fn panel(id: &'static str, items: Vec<MenuItem>, dismiss: Dismiss) -> gpui::Stateful<gpui::Div> {
+pub fn panel(
+    id: &'static str,
+    items: Vec<MenuItem>,
+    dismiss: Dismiss,
+) -> gpui::Stateful<gpui::Div> {
     panel_at(id, id, 0, items, dismiss)
 }
 
-fn row(depth: u8, id: (&'static str, usize), label: Option<SharedString>, lit: bool, danger: bool) -> gpui::Stateful<gpui::Div> {
+fn row(
+    depth: u8,
+    id: (&'static str, usize),
+    label: Option<SharedString>,
+    lit: bool,
+    danger: bool,
+) -> gpui::Stateful<gpui::Div> {
     row_with(depth, id, label, lit, danger, true)
 }
 
-fn row_with(depth: u8, id: (&'static str, usize), label: Option<SharedString>, lit: bool, danger: bool, live: bool) -> gpui::Stateful<gpui::Div> {
+fn row_with(
+    depth: u8,
+    id: (&'static str, usize),
+    label: Option<SharedString>,
+    lit: bool,
+    danger: bool,
+    live: bool,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex_none()
@@ -545,30 +721,76 @@ fn row_with(depth: u8, id: (&'static str, usize), label: Option<SharedString>, l
         .text_size(z(14.))
         .line_height(z(18.))
         .font_weight(FontWeight::MEDIUM)
-        .text_color(c(tok(if danger { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_STRONG })))
+        .text_color(c(tok(if danger {
+            idx::TEXT_FEEDBACK_CRITICAL
+        } else {
+            idx::TEXT_STRONG
+        })))
         .when(lit, |d| {
-            d.bg(c(tok(if danger { idx::BACKGROUND_FEEDBACK_MOD_CRITICAL } else { idx::INTERACTIVE_BACKGROUND_HOVER })))
+            d.bg(c(tok(if danger {
+                idx::BACKGROUND_FEEDBACK_MOD_CRITICAL
+            } else {
+                idx::INTERACTIVE_BACKGROUND_HOVER
+            })))
         })
         .node("menuitem", move || {
-            let tag = if depth == 0 { format!("menu-item-{}-{}", id.0, id.1) } else { format!("menu-item-{}-{}-d{}", id.0, id.1, depth) };
+            let tag = if depth == 0 {
+                format!("menu-item-{}-{}", id.0, id.1)
+            } else {
+                format!("menu-item-{}-{}-d{}", id.0, id.1, depth)
+            };
             if let Some(l) = label {
                 crate::tag::note_text(&tag, &l);
             }
             tag
         })
-        .when(live && !lit, |d| d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))))
-        .when(live, |d| d.active(move |s| s.bg(c(tok(if danger { idx::BACKGROUND_FEEDBACK_MOD_CRITICAL } else { idx::BACKGROUND_MOD_SUBTLE })))))
+        .when(live && !lit, |d| {
+            d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
+        })
+        .when(live, |d| {
+            d.active(move |s| {
+                s.bg(c(tok(if danger {
+                    idx::BACKGROUND_FEEDBACK_MOD_CRITICAL
+                } else {
+                    idx::BACKGROUND_MOD_SUBTLE
+                })))
+            })
+        })
 }
 
 fn label_box(label: SharedString) -> gpui::Div {
-    div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(label)
+    div()
+        .flex_1()
+        .min_w_0()
+        .overflow_hidden()
+        .text_ellipsis()
+        .whitespace_nowrap()
+        .child(label)
 }
 
-fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuItem>, dismiss: Dismiss) -> gpui::Stateful<gpui::Div> {
-    let hl = if depth == 0 { HL_ROOT.with(|c| c.get()) } else { HL_SUB.with(|c| c.get()) };
-    let open_sub = if depth == 0 { OPEN_SUB.with(|c| c.get()) } else { None };
+fn panel_at(
+    id: &'static str,
+    root_id: &'static str,
+    depth: u8,
+    items: Vec<MenuItem>,
+    dismiss: Dismiss,
+) -> gpui::Stateful<gpui::Div> {
+    let hl = if depth == 0 {
+        HL_ROOT.with(|c| c.get())
+    } else {
+        HL_SUB.with(|c| c.get())
+    };
+    let open_sub = if depth == 0 {
+        OPEN_SUB.with(|c| c.get())
+    } else {
+        None
+    };
     let view_max = (VIEW_H.with(|v| v.get()) - 2. * max_h_pad()).max(160.);
-    let max_h = if depth == 0 { view_max } else { view_max.min(SUB_MAX_H) };
+    let max_h = if depth == 0 {
+        view_max
+    } else {
+        view_max.min(SUB_MAX_H)
+    };
     let scroll = crate::scrollbar::handle(id);
     let mut list = div()
         .id(SharedString::from(format!("{id}-scroller")))
@@ -586,16 +808,14 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
         let top = y;
         y += row_h(&item);
         list = list.child(match item {
-            MenuItem::Separator => {
-                div()
-                    .flex_none()
-                    .my(z(8.))
-                    .when(!mana(), |d| d.mx(z(8.)))
-                    .h(z(crate::viewport::hairline_css()))
-                    .bg(c(tok(idx::BORDER_SUBTLE)))
-                    .node("separator", || format!("menu-separator-{id}-{ix}"))
-                    .into_any_element()
-            }
+            MenuItem::Separator => div()
+                .flex_none()
+                .my(z(8.))
+                .when(!mana(), |d| d.mx(z(8.)))
+                .h(z(crate::viewport::hairline_css()))
+                .bg(c(tok(idx::BORDER_SUBTLE)))
+                .node("separator", || format!("menu-separator-{id}-{ix}"))
+                .into_any_element(),
             MenuItem::Label(label) => div()
                 .flex_none()
                 .min_h(z(32.))
@@ -610,84 +830,153 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                 .node("menu-label", move || format!("menu-label-{id}-{ix}"))
                 .into_any_element(),
             MenuItem::Custom(el) => el,
-            MenuItem::Submenu { label, items, icon, subtext, danger, on_click } => {
+            MenuItem::Submenu {
+                label,
+                items,
+                icon,
+                subtext,
+                danger,
+                on_click,
+            } => {
                 let open = open_sub == Some(ix);
                 if open {
-                    let flip = sub_flips(PLACED.with(|m| m.borrow().get(root_id).copied().unwrap_or_default()));
+                    let flip = sub_flips(
+                        PLACED.with(|m| m.borrow().get(root_id).copied().unwrap_or_default()),
+                    );
                     sub_panel = Some(
                         div()
                             .absolute()
                             .top(z(top) + scroll.offset().y)
-                            .map(|d| if flip { d.right(gpui::relative(1.)).mr(z(-sub_overlap())) } else { d.left_full().ml(z(-sub_overlap())) })
+                            .map(|d| {
+                                if flip {
+                                    d.right(gpui::relative(1.)).mr(z(-sub_overlap()))
+                                } else {
+                                    d.left_full().ml(z(-sub_overlap()))
+                                }
+                            })
                             .child(
                                 gpui::anchored()
-                                    .anchor(if flip { gpui::Anchor::TopRight } else { gpui::Anchor::TopLeft })
+                                    .anchor(if flip {
+                                        gpui::Anchor::TopRight
+                                    } else {
+                                        gpui::Anchor::TopLeft
+                                    })
                                     .snap_to_window_with_margin(z(VIEWPORT_PAD))
-                                    .child(panel_at("context-submenu", root_id, 1, items, dismiss.clone()).tag(|| "menu-sub".into())),
+                                    .child(
+                                        panel_at(
+                                            "context-submenu",
+                                            root_id,
+                                            1,
+                                            items,
+                                            dismiss.clone(),
+                                        )
+                                        .tag(|| "menu-sub".into()),
+                                    ),
                             ),
                     );
                 }
                 let dismiss_row = dismiss.clone();
-                row(depth, ("menu-sub", ix), Some(label.clone()), open || lit, danger)
-                    .on_click(move |ev, w, cx| {
-                        if let Some(action) = &on_click {
-                            action(ev, w, cx);
-                            dismiss_row(w, cx);
-                        } else {
-                            set_open_sub(Some(ix), w);
-                        }
-                    })
-                    .on_hover(move |h, w, cx| {
-                        if *h {
-                            hover_item(depth, ix, true, w, cx);
-                        }
-                    })
-                    .when_some(icon, |d, path| {
-                        let fg = if danger {
-                            idx::TEXT_FEEDBACK_CRITICAL
-                        } else if open || lit {
-                            idx::INTERACTIVE_TEXT_ACTIVE
-                        } else {
-                            idx::INTERACTIVE_TEXT_DEFAULT
-                        };
-                        d.child(svg().path(path).mr(z(8.)).size(z(20.)).flex_none().text_color(c(tok(fg))))
-                    })
-                    .child(div().flex_1().min_w_0().flex().flex_col().child(label_box(label)).when_some(subtext, |d, s| {
-                        d.child(
-                            div()
-                                .mt(z(2.))
-                                .text_size(z(12.))
-                                .line_height(z(16.))
-                                .font_weight(FontWeight::NORMAL)
-                                .text_color(c(tok(if open || lit { idx::TEXT_SUBTLE } else { idx::TEXT_MUTED })))
-                                .child(s),
-                        )
-                    }))
-                    .child(
+                row(
+                    depth,
+                    ("menu-sub", ix),
+                    Some(label.clone()),
+                    open || lit,
+                    danger,
+                )
+                .on_click(move |ev, w, cx| {
+                    if let Some(action) = &on_click {
+                        action(ev, w, cx);
+                        dismiss_row(w, cx);
+                    } else {
+                        set_open_sub(Some(ix), w);
+                    }
+                })
+                .on_hover(move |h, w, cx| {
+                    if *h {
+                        hover_item(depth, ix, true, w, cx);
+                    }
+                })
+                .when_some(icon, |d, path| {
+                    let fg = if danger {
+                        idx::TEXT_FEEDBACK_CRITICAL
+                    } else if open || lit {
+                        idx::INTERACTIVE_TEXT_ACTIVE
+                    } else {
+                        idx::INTERACTIVE_TEXT_DEFAULT
+                    };
+                    d.child(
                         svg()
-                            .path(phoenix_theme::icons::path(CHEVRON))
-                            .ml(z(8.))
+                            .path(path)
+                            .mr(z(8.))
                             .size(z(20.))
                             .flex_none()
-                            .text_color(if open || lit {
-                                gpui::white()
-                            } else if danger {
-                                c(tok(idx::TEXT_FEEDBACK_CRITICAL))
-                            } else {
-                                c(tok(idx::TEXT_MUTED))
-                            }),
+                            .text_color(c(tok(fg))),
                     )
-                    .into_any_element()
+                })
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(label_box(label))
+                        .when_some(subtext, |d, s| {
+                            d.child(
+                                div()
+                                    .mt(z(2.))
+                                    .text_size(z(12.))
+                                    .line_height(z(16.))
+                                    .font_weight(FontWeight::NORMAL)
+                                    .text_color(c(tok(if open || lit {
+                                        idx::TEXT_SUBTLE
+                                    } else {
+                                        idx::TEXT_MUTED
+                                    })))
+                                    .child(s),
+                            )
+                        }),
+                )
+                .child(
+                    svg()
+                        .path(phoenix_theme::icons::path(CHEVRON))
+                        .ml(z(8.))
+                        .size(z(20.))
+                        .flex_none()
+                        .text_color(if open || lit {
+                            gpui::white()
+                        } else if danger {
+                            c(tok(idx::TEXT_FEEDBACK_CRITICAL))
+                        } else {
+                            c(tok(idx::TEXT_MUTED))
+                        }),
+                )
+                .into_any_element()
             }
-            MenuItem::Check { label, checked, radio, subtext, icon, danger, disabled, dot, on_click } => {
+            MenuItem::Check {
+                label,
+                checked,
+                radio,
+                subtext,
+                icon,
+                danger,
+                disabled,
+                dot,
+                on_click,
+            } => {
                 let dismiss = dismiss.clone();
                 let mark = if radio {
                     crate::controls::radio_indicator(checked)
                 } else {
                     let (bg, border) = if checked {
-                        (idx::CHECKBOX_BACKGROUND_SELECTED_DEFAULT, idx::CHECKBOX_BORDER_SELECTED_DEFAULT)
+                        (
+                            idx::CHECKBOX_BACKGROUND_SELECTED_DEFAULT,
+                            idx::CHECKBOX_BORDER_SELECTED_DEFAULT,
+                        )
                     } else {
-                        (idx::CHECKBOX_BACKGROUND_DEFAULT, idx::CHECKBOX_BORDER_DEFAULT)
+                        (
+                            idx::CHECKBOX_BACKGROUND_DEFAULT,
+                            idx::CHECKBOX_BORDER_DEFAULT,
+                        )
                     };
                     div()
                         .size(z(20.))
@@ -700,62 +989,93 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                         .items_center()
                         .justify_center()
                         .when(checked, |d| {
-                            d.child(svg().path(phoenix_theme::icons::path(CHECK)).size(z(18.)).text_color(gpui::white()))
+                            d.child(
+                                svg()
+                                    .path(phoenix_theme::icons::path(CHECK))
+                                    .size(z(18.))
+                                    .text_color(gpui::white()),
+                            )
                         })
                 };
                 let lit = lit && !disabled;
-                row_with(depth, ("menu-check", ix), Some(label.clone()), lit, danger, !disabled)
-                    .when(disabled, |d| d.opacity(0.5).cursor_default())
-                    .on_hover(move |h, w, cx| {
-                        if *h && !disabled {
-                            hover_item(depth, ix, false, w, cx);
-                        }
-                    })
-                    .when_some(dot, |d, color| {
-                        d.child(
-                            div()
-                                .size(z(20.))
-                                .mr(z(8.))
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .child(div().size(z(12.)).rounded_full().bg(c(color))),
-                        )
-                    })
-                    .when_some(icon, |d, path| {
-                        let fg = if danger {
-                            idx::TEXT_FEEDBACK_CRITICAL
-                        } else if lit {
-                            idx::INTERACTIVE_TEXT_ACTIVE
-                        } else {
-                            idx::INTERACTIVE_TEXT_DEFAULT
-                        };
-                        d.child(svg().path(path).mr(z(8.)).size(z(20.)).flex_none().text_color(c(tok(fg))))
-                    })
-                    .child(div().flex_1().min_w_0().flex().flex_col().child(label_box(label)).when_some(subtext, |d, s| {
-                        d.child(
-                            div()
-                                .mt(z(2.))
-                                .text_size(z(12.))
-                                .line_height(z(16.))
-                                .text_color(c(tok(if lit { idx::TEXT_SUBTLE } else { idx::TEXT_MUTED })))
-                                .child(s),
-                        )
-                    }))
-                    .child(div().ml(z(8.)).child(mark))
-                    .on_click(move |ev, w, cx| {
-                        if disabled {
-                            return;
-                        }
-                        on_click(ev, w, cx);
-                        if radio {
-                            dismiss(w, cx);
-                        } else {
-                            w.refresh();
-                        }
-                    })
-                    .into_any_element()
+                row_with(
+                    depth,
+                    ("menu-check", ix),
+                    Some(label.clone()),
+                    lit,
+                    danger,
+                    !disabled,
+                )
+                .when(disabled, |d| d.opacity(0.5).cursor_default())
+                .on_hover(move |h, w, cx| {
+                    if *h && !disabled {
+                        hover_item(depth, ix, false, w, cx);
+                    }
+                })
+                .when_some(dot, |d, color| {
+                    d.child(
+                        div()
+                            .size(z(20.))
+                            .mr(z(8.))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(div().size(z(12.)).rounded_full().bg(c(color))),
+                    )
+                })
+                .when_some(icon, |d, path| {
+                    let fg = if danger {
+                        idx::TEXT_FEEDBACK_CRITICAL
+                    } else if lit {
+                        idx::INTERACTIVE_TEXT_ACTIVE
+                    } else {
+                        idx::INTERACTIVE_TEXT_DEFAULT
+                    };
+                    d.child(
+                        svg()
+                            .path(path)
+                            .mr(z(8.))
+                            .size(z(20.))
+                            .flex_none()
+                            .text_color(c(tok(fg))),
+                    )
+                })
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(label_box(label))
+                        .when_some(subtext, |d, s| {
+                            d.child(
+                                div()
+                                    .mt(z(2.))
+                                    .text_size(z(12.))
+                                    .line_height(z(16.))
+                                    .text_color(c(tok(if lit {
+                                        idx::TEXT_SUBTLE
+                                    } else {
+                                        idx::TEXT_MUTED
+                                    })))
+                                    .child(s),
+                            )
+                        }),
+                )
+                .child(div().ml(z(8.)).child(mark))
+                .on_click(move |ev, w, cx| {
+                    if disabled {
+                        return;
+                    }
+                    on_click(ev, w, cx);
+                    if radio {
+                        dismiss(w, cx);
+                    } else {
+                        w.refresh();
+                    }
+                })
+                .into_any_element()
             }
             MenuItem::Disabled { label, icon } => div()
                 .id(("menu-item", ix))
@@ -771,27 +1091,66 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(c(tok(idx::TEXT_STRONG)))
                 .when_some(icon, |d, name| {
-                    let path: SharedString = if name.ends_with(".svg") { name } else { phoenix_theme::icons::path(&name) };
-                    d.child(svg().path(path).mr(z(8.)).size(z(20.)).flex_none().text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                    let path: SharedString = if name.ends_with(".svg") {
+                        name
+                    } else {
+                        phoenix_theme::icons::path(&name)
+                    };
+                    d.child(
+                        svg()
+                            .path(path)
+                            .mr(z(8.))
+                            .size(z(20.))
+                            .flex_none()
+                            .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
+                    )
                 })
                 .child(label_box(label))
                 .into_any_element(),
-            MenuItem::Leading { label, leading, subtext, on_click } => {
+            MenuItem::Leading {
+                label,
+                leading,
+                subtext,
+                on_click,
+            } => {
                 let dismiss = dismiss.clone();
                 let enabled = on_click.is_some();
                 let tag_label = label.clone();
-                let body = div().flex_1().min_w_0().flex().flex_col().child(label_box(label)).when_some(subtext, |d, s| {
-                    d.child(
-                        div()
-                            .mt(z(2.))
-                            .text_size(z(12.))
-                            .line_height(z(16.))
-                            .font_weight(FontWeight::NORMAL)
-                            .text_color(c(tok(if lit && enabled { idx::TEXT_SUBTLE } else { idx::TEXT_MUTED })))
-                            .child(s),
+                let body = div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .child(label_box(label))
+                    .when_some(subtext, |d, s| {
+                        d.child(
+                            div()
+                                .mt(z(2.))
+                                .text_size(z(12.))
+                                .line_height(z(16.))
+                                .font_weight(FontWeight::NORMAL)
+                                .text_color(c(tok(if lit && enabled {
+                                    idx::TEXT_SUBTLE
+                                } else {
+                                    idx::TEXT_MUTED
+                                })))
+                                .child(s),
+                        )
+                    });
+                let el = if enabled {
+                    row(depth, ("menu-lead", ix), Some(tag_label), lit, false)
+                } else {
+                    row_with(
+                        depth,
+                        ("menu-lead", ix),
+                        Some(tag_label),
+                        false,
+                        false,
+                        false,
                     )
-                });
-                let el = if enabled { row(depth, ("menu-lead", ix), Some(tag_label), lit, false) } else { row_with(depth, ("menu-lead", ix), Some(tag_label), false, false, false).cursor_default().opacity(0.5) };
+                    .cursor_default()
+                    .opacity(0.5)
+                };
                 el.when(enabled, |d| {
                     d.on_hover(move |h, w, cx| {
                         if *h {
@@ -801,7 +1160,17 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                         }
                     })
                 })
-                .child(div().mr(z(8.)).min_w(z(20.)).h(z(20.)).flex_none().flex().items_center().justify_center().child(leading))
+                .child(
+                    div()
+                        .mr(z(8.))
+                        .min_w(z(20.))
+                        .h(z(20.))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(leading),
+                )
                 .child(body)
                 .when_some(on_click, |d, f| {
                     d.on_click(move |ev, w, cx| {
@@ -811,7 +1180,14 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                 })
                 .into_any_element()
             }
-            MenuItem::Action { label, icon, subtext, danger, trailing, on_click } => {
+            MenuItem::Action {
+                label,
+                icon,
+                subtext,
+                danger,
+                trailing,
+                on_click,
+            } => {
                 let dismiss = dismiss.clone();
                 let icon_fg = if danger {
                     c(tok(idx::TEXT_FEEDBACK_CRITICAL))
@@ -820,7 +1196,10 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                 } else {
                     c(tok(idx::INTERACTIVE_TEXT_DEFAULT))
                 };
-                let shortcut = icon.as_ref().and_then(|n| n.strip_prefix(KBD)).map(|k| SharedString::from(k.to_owned()));
+                let shortcut = icon
+                    .as_ref()
+                    .and_then(|n| n.strip_prefix(KBD))
+                    .map(|k| SharedString::from(k.to_owned()));
                 let icon = icon.filter(|n| !n.starts_with(KBD));
                 row(depth, ("menu-item", ix), Some(label.clone()), lit, danger)
                     .on_hover(move |h, w, cx| {
@@ -832,27 +1211,71 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                     })
                     .when_some(icon, |d, name| {
                         if let Some(token) = name.strip_prefix(EMOJI_ICON) {
-                            return d.child(div().mr(z(8.)).size(z(20.)).flex_none().child(phoenix_media::emoji::emoji_element(token, 20.)));
+                            return d.child(
+                                div()
+                                    .mr(z(8.))
+                                    .size(z(20.))
+                                    .flex_none()
+                                    .child(phoenix_media::emoji::emoji_element(token, 20.)),
+                            );
                         }
-                        let path: SharedString =
-                            if name.ends_with(".svg") { name } else { phoenix_theme::icons::path(&name) };
-                        d.child(svg().path(path).mr(z(8.)).size(z(20.)).flex_none().text_color(icon_fg))
+                        let path: SharedString = if name.ends_with(".svg") {
+                            name
+                        } else {
+                            phoenix_theme::icons::path(&name)
+                        };
+                        d.child(
+                            svg()
+                                .path(path)
+                                .mr(z(8.))
+                                .size(z(20.))
+                                .flex_none()
+                                .text_color(icon_fg),
+                        )
                     })
                     .child(
-                        div().flex_1().min_w_0().flex().flex_col().child(label_box(label)).when_some(subtext, |d, s| {
-                            d.child(
-                                div()
-                                    .mt(z(2.))
-                                    .text_size(z(12.))
-                                    .line_height(z(16.))
-                                    .font_weight(FontWeight::NORMAL)
-                                    .text_color(c(tok(if lit { idx::TEXT_SUBTLE } else { idx::TEXT_MUTED })))
-                                    .child(s),
-                            )
-                        }),
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .child(label_box(label))
+                            .when_some(subtext, |d, s| {
+                                d.child(
+                                    div()
+                                        .mt(z(2.))
+                                        .text_size(z(12.))
+                                        .line_height(z(16.))
+                                        .font_weight(FontWeight::NORMAL)
+                                        .text_color(c(tok(if lit {
+                                            idx::TEXT_SUBTLE
+                                        } else {
+                                            idx::TEXT_MUTED
+                                        })))
+                                        .child(s),
+                                )
+                            }),
                     )
-                    .when_some(shortcut, |d, k| d.child(div().flex_none().ml(z(8.)).max_h(z(18.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).child(k)))
-                    .when_some(trailing, |d, path| d.child(svg().path(path).ml(z(8.)).size(z(20.)).flex_none().text_color(icon_fg)))
+                    .when_some(shortcut, |d, k| {
+                        d.child(
+                            div()
+                                .flex_none()
+                                .ml(z(8.))
+                                .max_h(z(18.))
+                                .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
+                                .child(k),
+                        )
+                    })
+                    .when_some(trailing, |d, path| {
+                        d.child(
+                            svg()
+                                .path(path)
+                                .ml(z(8.))
+                                .size(z(20.))
+                                .flex_none()
+                                .text_color(icon_fg),
+                        )
+                    })
                     .on_click(move |ev, w, cx| {
                         on_click(ev, w, cx);
                         dismiss(w, cx);
@@ -892,30 +1315,62 @@ fn panel_at(id: &'static str, root_id: &'static str, depth: u8, items: Vec<MenuI
                 .children(crate::scrollbar::bar_for(id, crate::scrollbar::Bar::Thin)),
         )
         .child(measure(root_id, depth))
-        .child(div().absolute().top_0().left_0().size_full().rounded(z(8.)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .rounded(z(8.))
+                .border_1()
+                .border_color(c(tok(idx::BORDER_SUBTLE))),
+        )
         .children(sub_panel)
 }
 
 pub fn render(pos: Point<Pixels>, items: Vec<MenuItem>, dismiss: Dismiss) -> AnyElement {
     let x = f32::from(pos.x) / f32::from(z(1.)).max(0.01);
-    let flip = PLACED.with(|m| m.borrow().get("context-menu").copied()).is_some_and(|p| root_flips(p, x));
-    let corner = if flip { gpui::Anchor::TopRight } else { gpui::Anchor::TopLeft };
+    let flip = PLACED
+        .with(|m| m.borrow().get("context-menu").copied())
+        .is_some_and(|p| root_flips(p, x));
+    let corner = if flip {
+        gpui::Anchor::TopRight
+    } else {
+        gpui::Anchor::TopLeft
+    };
     let menu = place_at(pos, corner, items, dismiss, 10);
     CURSOR_X.set(Some(x));
     menu
 }
 
-pub fn render_anchored(pos: Point<Pixels>, corner: gpui::Anchor, items: Vec<MenuItem>, dismiss: Dismiss) -> AnyElement {
+pub fn render_anchored(
+    pos: Point<Pixels>,
+    corner: gpui::Anchor,
+    items: Vec<MenuItem>,
+    dismiss: Dismiss,
+) -> AnyElement {
     render_anchored_at(pos, corner, items, dismiss, 10)
 }
 
-pub fn render_anchored_at(pos: Point<Pixels>, corner: gpui::Anchor, items: Vec<MenuItem>, dismiss: Dismiss, priority: usize) -> AnyElement {
+pub fn render_anchored_at(
+    pos: Point<Pixels>,
+    corner: gpui::Anchor,
+    items: Vec<MenuItem>,
+    dismiss: Dismiss,
+    priority: usize,
+) -> AnyElement {
     let menu = place_at(pos, corner, items, dismiss, priority);
     CURSOR_X.set(None);
     menu
 }
 
-fn place_at(pos: Point<Pixels>, corner: gpui::Anchor, items: Vec<MenuItem>, dismiss: Dismiss, priority: usize) -> AnyElement {
+fn place_at(
+    pos: Point<Pixels>,
+    corner: gpui::Anchor,
+    items: Vec<MenuItem>,
+    dismiss: Dismiss,
+    priority: usize,
+) -> AnyElement {
     let inner = dismiss;
     let dismiss: Dismiss = Rc::new(move |w, cx| {
         reset_state();
@@ -957,10 +1412,15 @@ fn place_at(pos: Point<Pixels>, corner: gpui::Anchor, items: Vec<MenuItem>, dism
                 .child(panel("context-menu", items, dismiss).tag(|| "menu".into())),
         );
     let layer = match viewport {
-        Some(_) => anchored().position(gpui::point(Pixels::ZERO, Pixels::ZERO)).child(backdrop).into_any_element(),
+        Some(_) => anchored()
+            .position(gpui::point(Pixels::ZERO, Pixels::ZERO))
+            .child(backdrop)
+            .into_any_element(),
         None => backdrop.into_any_element(),
     };
-    phoenix_media::lru::deferred_full(layer).with_priority(priority).into_any_element()
+    phoenix_media::lru::deferred_full(layer)
+        .with_priority(priority)
+        .into_any_element()
 }
 
 #[cfg(test)]
@@ -971,10 +1431,16 @@ mod tests {
     fn the_mana_menu_experiment_switches_the_menu_metrics() {
         set_mana(true);
         assert!(mana());
-        assert_eq!((min_w(0), min_w(1), max_h_pad(), sub_overlap()), (144., 188., 48., 5.));
+        assert_eq!(
+            (min_w(0), min_w(1), max_h_pad(), sub_overlap()),
+            (144., 188., 48., 5.)
+        );
         set_mana(false);
         assert!(!mana());
-        assert_eq!((min_w(0), min_w(1), max_h_pad(), sub_overlap()), (188., 188., 16., -3.));
+        assert_eq!(
+            (min_w(0), min_w(1), max_h_pad(), sub_overlap()),
+            (188., 188., 16., -3.)
+        );
     }
 
     struct TestMenu;
@@ -988,22 +1454,38 @@ mod tests {
     #[gpui::test]
     fn escape_closes_a_hovered_submenu_before_its_menu(cx: &mut gpui::TestAppContext) {
         let window = cx.add_window(|_, _| TestMenu);
-        window.update(cx, |_, window, cx| {
-            reset_state();
-            let dismissed = Rc::new(std::cell::Cell::new(false));
-            let result = dismissed.clone();
-            let dismiss: Dismiss = Rc::new(move |_, _| result.set(true));
-            let nav = vec![Nav::Sub(vec![None], None)];
-            debug_open_submenu(0);
+        window
+            .update(cx, |_, window, cx| {
+                reset_state();
+                let dismissed = Rc::new(std::cell::Cell::new(false));
+                let result = dismissed.clone();
+                let dismiss: Dismiss = Rc::new(move |_, _| result.set(true));
+                let nav = vec![Nav::Sub(vec![None], None)];
+                debug_open_submenu(0);
 
-            assert!(handle_key("escape", &nav, Point::default(), &dismiss, window, cx));
-            assert!(OPEN_SUB.with(|open| open.get().is_none()));
-            assert!(!dismissed.get());
+                assert!(handle_key(
+                    "escape",
+                    &nav,
+                    Point::default(),
+                    &dismiss,
+                    window,
+                    cx
+                ));
+                assert!(OPEN_SUB.with(|open| open.get().is_none()));
+                assert!(!dismissed.get());
 
-            assert!(handle_key("escape", &nav, Point::default(), &dismiss, window, cx));
-            assert!(dismissed.get());
-            reset_state();
-        }).unwrap();
+                assert!(handle_key(
+                    "escape",
+                    &nav,
+                    Point::default(),
+                    &dismiss,
+                    window,
+                    cx
+                ));
+                assert!(dismissed.get());
+                reset_state();
+            })
+            .unwrap();
     }
 
     #[test]
@@ -1016,7 +1498,9 @@ mod tests {
         assert!(take_flip_refresh(Some(1)));
         assert!(!take_flip_refresh(Some(1)));
         assert!(!take_flip_refresh(Some(0)));
-        let granted = (2..200).map(|ix| (0..4).filter(|_| take_flip_refresh(Some(ix))).count()).sum::<usize>();
+        let granted = (2..200)
+            .map(|ix| (0..4).filter(|_| take_flip_refresh(Some(ix))).count())
+            .sum::<usize>();
         assert_eq!(granted + 4, FLIP_REFRESHES_PER_MENU);
         reset_state();
         assert!(take_flip_refresh(Some(0)));
@@ -1033,7 +1517,11 @@ mod tests {
                 MenuItem::action("Plain", None, |_, _, _| {}),
                 MenuItem::submenu("Second", vec![leaf(), leaf()]),
             ];
-            div().size_full().child(render(gpui::point(gpui::px(40.), gpui::px(40.)), items, Rc::new(|_, _| {})))
+            div().size_full().child(render(
+                gpui::point(gpui::px(40.), gpui::px(40.)),
+                items,
+                Rc::new(|_, _| {}),
+            ))
         }
     }
 
@@ -1046,19 +1534,26 @@ mod tests {
             crate::tag::clear();
             cx.update(|w, _| w.refresh());
             cx.run_until_parked();
-            crate::tag::nodes().into_iter().rev().find(|n| n.id == id).map(|n| n.bounds.center()).unwrap_or_else(|| panic!("no {id}"))
+            crate::tag::nodes()
+                .into_iter()
+                .rev()
+                .find(|n| n.id == id)
+                .map(|n| n.bounds.center())
+                .unwrap_or_else(|| panic!("no {id}"))
         };
         let first = center(cx, "menu-item-menu-sub-0");
         cx.simulate_mouse_move(first, None, gpui::Modifiers::default());
         assert_eq!(OPEN_SUB.with(std::cell::Cell::get), Some(0));
         let second = center(cx, "menu-item-menu-sub-2");
         cx.simulate_mouse_move(second, None, gpui::Modifiers::default());
-        cx.executor().advance_clock(std::time::Duration::from_millis(400));
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(400));
         cx.run_until_parked();
         assert_eq!(OPEN_SUB.with(std::cell::Cell::get), Some(2));
         let plain = center(cx, "menu-item-menu-item-1");
         cx.simulate_mouse_move(plain, None, gpui::Modifiers::default());
-        cx.executor().advance_clock(std::time::Duration::from_millis(400));
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(400));
         cx.run_until_parked();
         assert_eq!(OPEN_SUB.with(std::cell::Cell::get), None);
         reset_state();
@@ -1074,41 +1569,64 @@ mod tests {
         fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
             let items = vec![MenuItem::action("Plain", None, |_, _, _| {})];
             let dismiss: Dismiss = Rc::new(|_, _| NESTED_DISMISSED.with(|d| d.set(true)));
-            div().size_full().child(div().relative().w(gpui::px(60.)).h(gpui::px(40.)).child(render(gpui::point(gpui::px(40.), gpui::px(40.)), items, dismiss)))
+            div()
+                .size_full()
+                .child(
+                    div()
+                        .relative()
+                        .w(gpui::px(60.))
+                        .h(gpui::px(40.))
+                        .child(render(
+                            gpui::point(gpui::px(40.), gpui::px(40.)),
+                            items,
+                            dismiss,
+                        )),
+                )
         }
     }
 
     #[gpui::test]
-    fn a_menu_rendered_in_a_small_container_closes_on_a_click_anywhere_in_the_window(cx: &mut gpui::TestAppContext) {
+    fn a_menu_rendered_in_a_small_container_closes_on_a_click_anywhere_in_the_window(
+        cx: &mut gpui::TestAppContext,
+    ) {
         reset_state();
         NESTED_DISMISSED.with(|d| d.set(false));
         let (_, cx) = cx.add_window_view(|_, _| NestedMenu);
         cx.update(|w, _| w.refresh());
         cx.run_until_parked();
-        cx.simulate_click(gpui::point(gpui::px(300.), gpui::px(300.)), gpui::Modifiers::default());
+        cx.simulate_click(
+            gpui::point(gpui::px(300.), gpui::px(300.)),
+            gpui::Modifiers::default(),
+        );
         assert!(NESTED_DISMISSED.with(std::cell::Cell::get));
         reset_state();
     }
 
     #[gpui::test]
-    fn switching_submenus_back_and_forth_does_not_reset_the_flip_cap(cx: &mut gpui::TestAppContext) {
+    fn switching_submenus_back_and_forth_does_not_reset_the_flip_cap(
+        cx: &mut gpui::TestAppContext,
+    ) {
         let window = cx.add_window(|_, _| TestMenu);
-        window.update(cx, |_, window, _| {
-            reset_state();
-            set_open_sub(Some(0), window);
-            assert!(take_flip_refresh(Some(0)));
-            assert!(take_flip_refresh(Some(0)));
-            for _ in 0..50 {
-                set_open_sub(Some(1), window);
+        window
+            .update(cx, |_, window, _| {
+                reset_state();
                 set_open_sub(Some(0), window);
-                assert!(!take_flip_refresh(Some(0)));
-            }
-            let sub_one = (0..50).filter(|_| {
-                set_open_sub(Some(1), window);
-                take_flip_refresh(Some(1))
-            }).count();
-            assert_eq!(sub_one, usize::from(FLIP_REFRESHES_PER_SUB));
-            reset_state();
-        }).unwrap();
+                assert!(take_flip_refresh(Some(0)));
+                assert!(take_flip_refresh(Some(0)));
+                for _ in 0..50 {
+                    set_open_sub(Some(1), window);
+                    set_open_sub(Some(0), window);
+                    assert!(!take_flip_refresh(Some(0)));
+                }
+                let sub_one = (0..50)
+                    .filter(|_| {
+                        set_open_sub(Some(1), window);
+                        take_flip_refresh(Some(1))
+                    })
+                    .count();
+                assert_eq!(sub_one, usize::from(FLIP_REFRESHES_PER_SUB));
+                reset_state();
+            })
+            .unwrap();
     }
 }

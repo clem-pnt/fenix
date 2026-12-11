@@ -1,8 +1,9 @@
 use std::cell::{Cell, RefCell};
 
 use gpui::{
-    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId, InteractiveElement, Interactivity,
-    IntoElement, LayoutId, ParentElement, Pixels, Role, SharedString, Styled, Window, accesskit, div, prelude::*, px,
+    AnyElement, App, Bounds, Element, ElementId, GlobalElementId, InspectorElementId,
+    InteractiveElement, Interactivity, IntoElement, LayoutId, ParentElement, Pixels, Role,
+    SharedString, Styled, Window, accesskit, div, prelude::*, px,
 };
 
 use phoenix_model::ChannelKind;
@@ -20,8 +21,16 @@ pub fn on() -> bool {
     ACTIVE.with(Cell::get)
 }
 
-pub fn named<E: StatefulInteractiveElement>(el: E, role: Role, label: impl FnOnce() -> SharedString) -> E {
-    if on() { el.role(role).aria_label(label()) } else { el }
+pub fn named<E: StatefulInteractiveElement>(
+    el: E,
+    role: Role,
+    label: impl FnOnce() -> SharedString,
+) -> E {
+    if on() {
+        el.role(role).aria_label(label())
+    } else {
+        el
+    }
 }
 
 pub fn role<E: StatefulInteractiveElement>(el: E, role: Role) -> E {
@@ -29,11 +38,27 @@ pub fn role<E: StatefulInteractiveElement>(el: E, role: Role) -> E {
 }
 
 pub fn switch<E: StatefulInteractiveElement>(el: E, label: SharedString, on: bool) -> E {
-    if self::on() { el.role(Role::Switch).aria_label(label).aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False }) } else { el }
+    if self::on() {
+        el.role(Role::Switch).aria_label(label).aria_toggled(if on {
+            gpui::Toggled::True
+        } else {
+            gpui::Toggled::False
+        })
+    } else {
+        el
+    }
 }
 
 pub fn check<E: StatefulInteractiveElement>(el: E, role: Role, label: SharedString, on: bool) -> E {
-    if self::on() { el.role(role).aria_label(label).aria_toggled(if on { gpui::Toggled::True } else { gpui::Toggled::False }) } else { el }
+    if self::on() {
+        el.role(role).aria_label(label).aria_toggled(if on {
+            gpui::Toggled::True
+        } else {
+            gpui::Toggled::False
+        })
+    } else {
+        el
+    }
 }
 
 pub struct Live<E> {
@@ -90,7 +115,8 @@ impl<E: Element> Element for Live<E> {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
-        self.inner.prepaint(id, inspector, bounds, layout, window, cx)
+        self.inner
+            .prepaint(id, inspector, bounds, layout, window, cx)
     }
 
     fn paint(
@@ -103,7 +129,8 @@ impl<E: Element> Element for Live<E> {
         window: &mut Window,
         cx: &mut App,
     ) {
-        self.inner.paint(id, inspector, bounds, layout, prepaint, window, cx)
+        self.inner
+            .paint(id, inspector, bounds, layout, prepaint, window, cx)
     }
 
     fn a11y_role(&self) -> Option<Role> {
@@ -115,7 +142,11 @@ impl<E: Element> Element for Live<E> {
         node.set_live(self.live);
     }
 
-    fn a11y_synthetic_children(&mut self, prepaint: &mut Self::PrepaintState, builder: &mut gpui::A11ySubtreeBuilder) {
+    fn a11y_synthetic_children(
+        &mut self,
+        prepaint: &mut Self::PrepaintState,
+        builder: &mut gpui::A11ySubtreeBuilder,
+    ) {
         self.inner.a11y_synthetic_children(prepaint, builder);
     }
 }
@@ -147,14 +178,31 @@ pub fn announce(text: impl Into<SharedString>, assertive: bool) {
 pub fn announced() -> (Option<SharedString>, Option<SharedString>) {
     ANNOUNCE.with(|a| {
         let a = a.borrow();
-        (a.polite.as_ref().map(|p| p.1.clone()), a.assertive.as_ref().map(|p| p.1.clone()))
+        (
+            a.polite.as_ref().map(|p| p.1.clone()),
+            a.assertive.as_ref().map(|p| p.1.clone()),
+        )
     })
 }
 
-fn region(id: &'static str, entry: Option<(u64, SharedString)>, how: accesskit::Live) -> AnyElement {
-    let el = div().id(id).absolute().size(px(0.)).overflow_hidden().role(Role::Log);
+fn region(
+    id: &'static str,
+    entry: Option<(u64, SharedString)>,
+    how: accesskit::Live,
+) -> AnyElement {
+    let el = div()
+        .id(id)
+        .absolute()
+        .size(px(0.))
+        .overflow_hidden()
+        .role(Role::Log);
     let el = match entry {
-        Some((seq, t)) => el.child(div().id(("announcement", seq as usize)).role(Role::Label).aria_label(t)),
+        Some((seq, t)) => el.child(
+            div()
+                .id(("announcement", seq as usize))
+                .role(Role::Label)
+                .aria_label(t),
+        ),
         None => el,
     };
     live(el, how).into_any_element()
@@ -168,7 +216,11 @@ pub fn announcer() -> impl IntoElement {
     div()
         .absolute()
         .size(px(0.))
-        .child(region("a11y-assertive", assertive, accesskit::Live::Assertive))
+        .child(region(
+            "a11y-assertive",
+            assertive,
+            accesskit::Live::Assertive,
+        ))
         .child(region("a11y-polite", polite, accesskit::Live::Polite))
 }
 
@@ -217,7 +269,10 @@ pub struct ChannelInfo {
 
 fn triple(base: &str, mentions: u32, unread: bool, name: &str) -> String {
     let key = if mentions > 0 {
-        format!("a11y.ch_{base}_mentions_{}", if mentions == 1 { "one" } else { "other" })
+        format!(
+            "a11y.ch_{base}_mentions_{}",
+            if mentions == 1 { "one" } else { "other" }
+        )
     } else if unread {
         format!("a11y.ch_{base}_unread")
     } else {
@@ -236,34 +291,62 @@ pub fn channel(kind: Kind, name: &str, info: &ChannelInfo) -> SharedString {
         Kind::Dm => triple("dm", m, u, name),
         Kind::GroupDm => {
             let n = info.members.max(1);
-            let members = phoenix_i18n::t!(plural("a11y.members_one", "a11y.members_other", n), n = n);
+            let members =
+                phoenix_i18n::t!(plural("a11y.members_one", "a11y.members_other", n), n = n);
             format!("{}, {members}", triple("group", m, u, name))
         }
         Kind::Stage => phoenix_i18n::t!("a11y.ch_stage", name = name).to_string(),
         Kind::Voice => {
             let mut l = vec![phoenix_i18n::t!("a11y.ch_voice", name = name).to_string()];
             if m > 0 {
-                l.push(phoenix_i18n::t!(plural("a11y.mentions_one", "a11y.mentions_other", m), n = m).to_string());
+                l.push(
+                    phoenix_i18n::t!(plural("a11y.mentions_one", "a11y.mentions_other", m), n = m)
+                        .to_string(),
+                );
             }
             if u {
                 l.push(phoenix_i18n::t!("a11y.unread").to_string());
             }
             if !info.voice_users.is_empty() {
-                l.push(info.voice_users.iter().take(3).map(|s| &**s).collect::<Vec<&str>>().join(", "));
+                l.push(
+                    info.voice_users
+                        .iter()
+                        .take(3)
+                        .map(|s| &**s)
+                        .collect::<Vec<&str>>()
+                        .join(", "),
+                );
                 let more = info.voice_users.len().saturating_sub(3) as u32;
                 if more > 0 {
-                    l.push(phoenix_i18n::t!(plural("a11y.voice_overflow_one", "a11y.voice_overflow_other", more), n = more).to_string());
+                    l.push(
+                        phoenix_i18n::t!(
+                            plural("a11y.voice_overflow_one", "a11y.voice_overflow_other", more),
+                            n = more
+                        )
+                        .to_string(),
+                    );
                 }
                 if let Some(limit) = info.user_limit.filter(|l| *l > 0) {
-                    l.push(phoenix_i18n::t!("a11y.voice_limit", n = info.voice_users.len(), limit = limit).to_string());
+                    l.push(
+                        phoenix_i18n::t!(
+                            "a11y.voice_limit",
+                            n = info.voice_users.len(),
+                            limit = limit
+                        )
+                        .to_string(),
+                    );
                 }
             }
             if let Some(secs) = info.call_secs {
-                l.push(phoenix_i18n::t!("a11y.call_duration", duration = duration(secs)).to_string());
+                l.push(
+                    phoenix_i18n::t!("a11y.call_duration", duration = duration(secs)).to_string(),
+                );
             }
             if !info.activities.is_empty() {
                 let names: Vec<&str> = info.activities.iter().map(|s| &**s).collect();
-                l.push(phoenix_i18n::t!("a11y.voice_activities", names = names.join(", ")).to_string());
+                l.push(
+                    phoenix_i18n::t!("a11y.voice_activities", names = names.join(", ")).to_string(),
+                );
             }
             l.join(", ")
         }
@@ -306,7 +389,12 @@ pub fn message(p: &MessageParts) -> SharedString {
             out.push(')');
         }
     }
-    let acc: Vec<&str> = p.accessories.iter().map(|s| &**s).filter(|s| !s.is_empty()).collect();
+    let acc: Vec<&str> = p
+        .accessories
+        .iter()
+        .map(|s| &**s)
+        .filter(|s| !s.is_empty())
+        .collect();
     if !acc.is_empty() {
         out.push(' ');
         out.push_str(&acc.join(" "));
@@ -354,10 +442,20 @@ pub fn duration(secs: i64) -> String {
     let (h, m, sec) = (s / 3600, s / 60 % 60, s % 60);
     let mut parts = Vec::new();
     if h > 0 {
-        parts.push(phoenix_i18n::t!(plural("a11y.hours_one", "a11y.hours_other", h), n = h).to_string());
+        parts.push(
+            phoenix_i18n::t!(plural("a11y.hours_one", "a11y.hours_other", h), n = h).to_string(),
+        );
     }
-    parts.push(phoenix_i18n::t!(plural("a11y.minutes_one", "a11y.minutes_other", m), n = m).to_string());
-    parts.push(phoenix_i18n::t!(plural("a11y.seconds_one", "a11y.seconds_other", sec), n = sec).to_string());
+    parts.push(
+        phoenix_i18n::t!(plural("a11y.minutes_one", "a11y.minutes_other", m), n = m).to_string(),
+    );
+    parts.push(
+        phoenix_i18n::t!(
+            plural("a11y.seconds_one", "a11y.seconds_other", sec),
+            n = sec
+        )
+        .to_string(),
+    );
     parts.join(", ")
 }
 
@@ -369,11 +467,19 @@ pub fn member(name: &str, status: &str, activity: Option<&str>) -> SharedString 
 }
 
 pub fn member_group(name: &str, count: u32) -> SharedString {
-    phoenix_i18n::t!(plural("a11y.member_group_one", "a11y.member_group_other", count), name = name, n = count)
+    phoenix_i18n::t!(
+        plural("a11y.member_group_one", "a11y.member_group_other", count),
+        name = name,
+        n = count
+    )
 }
 
 pub fn attachment(a: &phoenix_model::Attachment) -> SharedString {
-    if a.is_image { phoenix_i18n::t!("a11y.image") } else { a.filename.clone() }
+    if a.is_image {
+        phoenix_i18n::t!("a11y.image")
+    } else {
+        a.filename.clone()
+    }
 }
 
 #[cfg(test)]
@@ -401,7 +507,10 @@ mod tests {
 
     #[test]
     fn live_regions_reach_accesskit() {
-        let node = node_of(live(div().id("x").role(Role::Log).aria_label("message deleted"), accesskit::Live::Polite));
+        let node = node_of(live(
+            div().id("x").role(Role::Log).aria_label("message deleted"),
+            accesskit::Live::Polite,
+        ));
         assert_eq!(node.role(), Role::Log);
         assert_eq!(node.live(), Some(accesskit::Live::Polite));
         assert_eq!(node.label(), Some("message deleted"));
@@ -410,22 +519,68 @@ mod tests {
     #[test]
     fn channel_labels_match_the_sidebar_links() {
         let plain = ChannelInfo::default();
-        assert_eq!(&*channel(Kind::Text, "general", &plain), "general (text channel)");
-        let unread = ChannelInfo { unread: true, ..Default::default() };
-        assert_eq!(&*channel(Kind::Text, "general", &unread), "unread, general (text channel)");
-        let pinged = ChannelInfo { unread: true, mentions: 2, ..Default::default() };
-        assert_eq!(&*channel(Kind::Announcement, "news", &pinged), "2 mentions, news (announcement channel)");
-        let locked = ChannelInfo { unread: true, locked: true, nsfw: true, ..Default::default() };
-        assert_eq!(&*channel(Kind::Text, "x", &locked), "unread, x (text channel), age-restricted, Private Channel (locked)");
-        let call = ChannelInfo {
-            voice_users: ["a", "b", "c", "d", "e"].iter().map(|s| SharedString::from(*s)).collect(),
+        assert_eq!(
+            &*channel(Kind::Text, "general", &plain),
+            "general (text channel)"
+        );
+        let unread = ChannelInfo {
+            unread: true,
             ..Default::default()
         };
-        assert_eq!(&*channel(Kind::Voice, "vc", &call), "vc (voice channel), a, b, c, and 2 others");
-        let group = ChannelInfo { members: 3, ..Default::default() };
-        assert_eq!(&*channel(Kind::GroupDm, "pals", &group), "pals (group message), 3 Members");
-        assert_eq!(&*channel(Kind::Dm, "bob", &ChannelInfo { mentions: 1, ..Default::default() }), "1 mention, bob (direct message)");
-                assert_eq!(Kind::of(ChannelKind::Text, true, true), Kind::GroupDm);
+        assert_eq!(
+            &*channel(Kind::Text, "general", &unread),
+            "unread, general (text channel)"
+        );
+        let pinged = ChannelInfo {
+            unread: true,
+            mentions: 2,
+            ..Default::default()
+        };
+        assert_eq!(
+            &*channel(Kind::Announcement, "news", &pinged),
+            "2 mentions, news (announcement channel)"
+        );
+        let locked = ChannelInfo {
+            unread: true,
+            locked: true,
+            nsfw: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            &*channel(Kind::Text, "x", &locked),
+            "unread, x (text channel), age-restricted, Private Channel (locked)"
+        );
+        let call = ChannelInfo {
+            voice_users: ["a", "b", "c", "d", "e"]
+                .iter()
+                .map(|s| SharedString::from(*s))
+                .collect(),
+            ..Default::default()
+        };
+        assert_eq!(
+            &*channel(Kind::Voice, "vc", &call),
+            "vc (voice channel), a, b, c, and 2 others"
+        );
+        let group = ChannelInfo {
+            members: 3,
+            ..Default::default()
+        };
+        assert_eq!(
+            &*channel(Kind::GroupDm, "pals", &group),
+            "pals (group message), 3 Members"
+        );
+        assert_eq!(
+            &*channel(
+                Kind::Dm,
+                "bob",
+                &ChannelInfo {
+                    mentions: 1,
+                    ..Default::default()
+                }
+            ),
+            "1 mention, bob (direct message)"
+        );
+        assert_eq!(Kind::of(ChannelKind::Text, true, true), Kind::GroupDm);
         assert_eq!(Kind::of(ChannelKind::Voice, false, false), Kind::Voice);
     }
 
@@ -447,28 +602,67 @@ mod tests {
 
     #[test]
     fn members_and_super_reactions_are_named() {
-        assert_eq!(&*member("Nelly", "Online", Some("Playing Triforce")), "Nelly, Online, Playing Triforce");
+        assert_eq!(
+            &*member("Nelly", "Online", Some("Playing Triforce")),
+            "Nelly, Online, Playing Triforce"
+        );
         assert_eq!(&*member("Nelly", "Idle", None), "Nelly, Idle");
         assert_eq!(&*member_group("Admins", 12), "Admins, 12 members");
-        assert_eq!(&*super_reaction("🔥", 1, false), "fire, 1 super reaction, press to super react");
-        assert_eq!(&*super_reaction("🔥", 2, true), "fire, 2 super reactions, press to remove your super reaction");
+        assert_eq!(
+            &*super_reaction("🔥", 1, false),
+            "fire, 1 super reaction, press to super react"
+        );
+        assert_eq!(
+            &*super_reaction("🔥", 2, true),
+            "fire, 2 super reactions, press to remove your super reaction"
+        );
     }
 
     #[test]
     fn message_labels_read_author_content_then_time() {
         let none: [SharedString; 0] = [];
-        let p = MessageParts { author: "Yohan", replied_author: None, content: "salut", edited: false, accessories: &none, time: "14:03" };
+        let p = MessageParts {
+            author: "Yohan",
+            replied_author: None,
+            content: "salut",
+            edited: false,
+            accessories: &none,
+            time: "14:03",
+        };
         assert_eq!(&*message(&p), "Yohan , salut , 14:03");
         let acc = [SharedString::from("Image")];
-        let p = MessageParts { author: "Yohan", replied_author: Some("Bob"), content: "", edited: false, accessories: &acc, time: "Today at 14:03" };
-        assert_eq!(&*message(&p), "Yohan replying to Bob , Image , Today at 14:03");
-        let p = MessageParts { author: "A", replied_author: None, content: "fixed", edited: true, accessories: &none, time: "" };
+        let p = MessageParts {
+            author: "Yohan",
+            replied_author: Some("Bob"),
+            content: "",
+            edited: false,
+            accessories: &acc,
+            time: "Today at 14:03",
+        };
+        assert_eq!(
+            &*message(&p),
+            "Yohan replying to Bob , Image , Today at 14:03"
+        );
+        let p = MessageParts {
+            author: "A",
+            replied_author: None,
+            content: "fixed",
+            edited: true,
+            accessories: &none,
+            time: "",
+        };
         assert_eq!(&*message(&p), "A , fixed (edited)");
     }
 
     #[test]
     fn reaction_buttons_name_the_emoji_and_count() {
-        assert_eq!(&*reaction("❤️", 10, false), "heart, 10 reactions, press to react");
-        assert_eq!(&*reaction("<:uwu_thumb_up:123>", 1, true), "uwu thumb up, 1 reaction, press to remove your reaction");
+        assert_eq!(
+            &*reaction("❤️", 10, false),
+            "heart, 10 reactions, press to react"
+        );
+        assert_eq!(
+            &*reaction("<:uwu_thumb_up:123>", 1, true),
+            "uwu thumb up, 1 reaction, press to remove your reaction"
+        );
     }
 }

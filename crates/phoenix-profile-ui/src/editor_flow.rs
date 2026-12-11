@@ -24,7 +24,10 @@ pub fn original<H: EditorFlowHost>(app: &H, scope: Option<Id>) -> Draft {
 
 pub fn on_escape<H: EditorFlowHost>(s: &mut SettingsState) -> bool {
     if let Some(e) = s.profile.as_mut()
-        && (e.switcher_open || e.palette.is_some() || e.picker.is_some() || crate::game_draft::close_picker())
+        && (e.switcher_open
+            || e.palette.is_some()
+            || e.picker.is_some()
+            || crate::game_draft::close_picker())
     {
         e.picker = None;
         e.switcher_open = false;
@@ -44,7 +47,10 @@ pub fn on_escape<H: EditorFlowHost>(s: &mut SettingsState) -> bool {
 
 fn original_for<H: EditorFlowHost>(app: &H, scope: Option<Id>, p: Option<&Profile>) -> Draft {
     let name = match scope {
-        Some(_) => p.and_then(|p| p.nick.clone()).unwrap_or_default().to_string(),
+        Some(_) => p
+            .and_then(|p| p.nick.clone())
+            .unwrap_or_default()
+            .to_string(),
         None => app.me().display_name.to_string(),
     };
     Draft {
@@ -56,7 +62,9 @@ fn original_for<H: EditorFlowHost>(app: &H, scope: Option<Id>, p: Option<&Profil
 }
 
 pub fn fetch<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(e) = app.settings().and_then(|s| s.profile.as_ref()) else { return };
+    let Some(e) = app.settings().and_then(|s| s.profile.as_ref()) else {
+        return;
+    };
     let (scope, generation) = (e.scope, e.generation);
     let fut = app.backend().user_profile(app.me().id, scope);
     let wfut = app.backend().profile_widgets(app.me().id);
@@ -130,13 +138,22 @@ pub fn open_scoped<H: EditorFlowHost>(app: &mut H, guild: Id, cx: &mut Context<H
     cx.notify();
 }
 
-pub fn open_modal<H: EditorFlowHost>(app: &mut H, guild: Option<Id>, tab: usize, cx: &mut Context<H>) {
+pub fn open_modal<H: EditorFlowHost>(
+    app: &mut H,
+    guild: Option<Id>,
+    tab: usize,
+    cx: &mut Context<H>,
+) {
     let orig = original_for(app, guild, None);
     let mut e = EditorState::new(guild);
     e.modal = true;
     e.tab = tab;
     e.original = orig;
-    app.set_settings(SettingsState { page: Page::Profiles, profile: Some(e), ..Default::default() });
+    app.set_settings(SettingsState {
+        page: Page::Profiles,
+        profile: Some(e),
+        ..Default::default()
+    });
     fetch(app, cx);
     cx.notify();
 }
@@ -161,7 +178,9 @@ fn data_uri(path: &std::path::Path) -> Option<String> {
 }
 
 pub fn save<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(e) = app.settings().and_then(|s| s.profile.as_ref()) else { return };
+    let Some(e) = app.settings().and_then(|s| s.profile.as_ref()) else {
+        return;
+    };
     if e.saving {
         return;
     }
@@ -175,10 +194,18 @@ pub fn save<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
             None => cleared.then_some(None),
         }
     }
-    let patch = diff(&e.original, &cur, pick(&avatar, e.avatar_cleared), pick(&banner, e.banner_cleared));
+    let patch = diff(
+        &e.original,
+        &cur,
+        pick(&avatar, e.avatar_cleared),
+        pick(&banner, e.banner_cleared),
+    );
     if e.game_drafts.iter().any(|d| !d.games.is_empty()) {
         let board = crate::board::get(app, app.me().id, cx);
-        let w = phoenix_backend::guard::GuardedWrite::put_profile_widgets(crate::game_draft::body(&e.game_drafts, &board));
+        let w = phoenix_backend::guard::GuardedWrite::put_profile_widgets(crate::game_draft::body(
+            &e.game_drafts,
+            &board,
+        ));
         app.put_profile_widgets(w, cx);
     }
     if let Some(e) = ed(app) {
@@ -222,4 +249,3 @@ pub fn save<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
     })
     .detach();
 }
-

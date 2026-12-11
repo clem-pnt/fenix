@@ -1,7 +1,10 @@
 use std::cell::{Cell, RefCell};
 
 use chrono::{DateTime, Utc};
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, linear_color_stop, linear_gradient, prelude::*, rgba};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img,
+    linear_color_stop, linear_gradient, prelude::*, rgba,
+};
 use serde_json::Value;
 
 use phoenix_backend::backend::Backend as _;
@@ -9,7 +12,7 @@ use phoenix_theme::{c, generated::idx, tok, z};
 
 use crate::host::QuestHost;
 use crate::quests::{self as quests_page, Quest, Task};
-pub use phoenix_backend::rest::quests::{DECISION_PATH};
+pub use phoenix_backend::rest::quests::DECISION_PATH;
 
 pub const QUEST_BAR_CONTENT: u64 = 2;
 pub const QUEST_BAR_V2: u8 = 10;
@@ -38,11 +41,16 @@ fn tk(i: usize) -> gpui::Hsla {
 }
 
 pub fn eligible(q: &Quest, now: DateTime<Utc>) -> bool {
-    !q.claimed && q.dismissed_content & QUEST_BAR_CONTENT == 0 && !q.expires.is_some_and(|e| e <= now)
+    !q.claimed
+        && q.dismissed_content & QUEST_BAR_CONTENT == 0
+        && !q.expires.is_some_and(|e| e <= now)
 }
 
 pub fn pick(list: &[Quest], now: DateTime<Utc>) -> Option<Quest> {
-    list.iter().filter(|q| q.enrolled && eligible(q, now)).max_by_key(|q| q.enrolled_at).cloned()
+    list.iter()
+        .filter(|q| q.enrolled && eligible(q, now))
+        .max_by_key(|q| q.enrolled_at)
+        .cloned()
 }
 
 pub fn parse_decision(v: &Value, now: DateTime<Utc>) -> Option<Quest> {
@@ -55,11 +63,21 @@ pub fn parse_decision(v: &Value, now: DateTime<Utc>) -> Option<Quest> {
     } else {
         v["quest"]["config"].clone()
     };
-    let id = config["id"].as_str().or_else(|| v["quest"]["id"].as_str())?.to_owned();
+    let id = config["id"]
+        .as_str()
+        .or_else(|| v["quest"]["id"].as_str())?
+        .to_owned();
     let status = v["user_status"].clone();
-    let status = if status["quest_id"].as_str().is_some_and(|q| q != id) { Value::Null } else { status };
-    let wrapped = serde_json::json!({"quests": [{"id": id, "config": config, "user_status": status}]});
-    quests_page::parse(&wrapped, now).into_iter().find(|q| eligible(q, now))
+    let status = if status["quest_id"].as_str().is_some_and(|q| q != id) {
+        Value::Null
+    } else {
+        status
+    };
+    let wrapped =
+        serde_json::json!({"quests": [{"id": id, "config": config, "user_status": status}]});
+    quests_page::parse(&wrapped, now)
+        .into_iter()
+        .find(|q| eligible(q, now))
 }
 
 pub fn percent(q: &Quest) -> u32 {
@@ -73,11 +91,20 @@ pub fn title(q: &Quest) -> SharedString {
     if q.enrolled && q.progress > 0. {
         return phoenix_i18n::t!("quests.bar_percent", n = percent(q));
     }
-    if matches!(q.task, Task::Play { .. }) { phoenix_i18n::t!("quests.bar_start") } else { phoenix_i18n::t!("quests.bar_ready") }
+    if matches!(q.task, Task::Play { .. }) {
+        phoenix_i18n::t!("quests.bar_start")
+    } else {
+        phoenix_i18n::t!("quests.bar_ready")
+    }
 }
 
 fn date(d: Option<DateTime<Utc>>) -> String {
-    d.map(|e| e.with_timezone(&chrono::Local).format("%d/%m/%Y").to_string()).unwrap_or_default()
+    d.map(|e| {
+        e.with_timezone(&chrono::Local)
+            .format("%d/%m/%Y")
+            .to_string()
+    })
+    .unwrap_or_default()
 }
 
 pub fn subtitle(q: &Quest, expanded: bool) -> SharedString {
@@ -90,7 +117,11 @@ pub fn subtitle(q: &Quest, expanded: bool) -> SharedString {
     if matches!(q.task, Task::Video { .. }) {
         return phoenix_i18n::t!("quests.bar_watch");
     }
-    if q.progress > 0. { phoenix_i18n::t!("quests.bar_start") } else { phoenix_i18n::t!("quests.bar_no_progress") }
+    if q.progress > 0. {
+        phoenix_i18n::t!("quests.bar_start")
+    } else {
+        phoenix_i18n::t!("quests.bar_no_progress")
+    }
 }
 
 fn reward_label(q: &Quest) -> SharedString {
@@ -101,11 +132,19 @@ fn reward_label(q: &Quest) -> SharedString {
 }
 
 fn reward_art(q: &Quest) -> &'static str {
-    if q.orbs.unwrap_or(0) >= 700 { quests_page::REWARD_ART_LARGE } else { quests_page::REWARD_ART_SMALL }
+    if q.orbs.unwrap_or(0) >= 700 {
+        quests_page::REWARD_ART_LARGE
+    } else {
+        quests_page::REWARD_ART_SMALL
+    }
 }
 
 pub fn collapsed_height(q: &Quest) -> f32 {
-    if q.completed { HEIGHT + COMPLETED_EXTRA } else { HEIGHT }
+    if q.completed {
+        HEIGHT + COMPLETED_EXTRA
+    } else {
+        HEIGHT
+    }
 }
 
 pub fn can_expand(q: &Quest) -> bool {
@@ -113,7 +152,13 @@ pub fn can_expand(q: &Quest) -> bool {
 }
 
 fn probe(slot: &'static std::thread::LocalKey<Cell<Option<f32>>>) -> AnyElement {
-    gpui::canvas(move |b, _, _| slot.with(|c| c.set(Some(f32::from(b.bottom())))), |_, _, _, _| {}).absolute().inset_0().into_any_element()
+    gpui::canvas(
+        move |b, _, _| slot.with(|c| c.set(Some(f32::from(b.bottom())))),
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
+    .into_any_element()
 }
 
 pub fn host_probe() -> AnyElement {
@@ -161,12 +206,18 @@ fn ensure_decision<H: QuestHost>(app: &H, cx: &mut Context<H>) {
             let moved = SHOWN.with(|s| s.replace(Some(shown))) != Some(shown);
             let changed = moved || DECISION.with(|d| d.borrow().as_ref() != Some(&decided));
             DECISION.with(|d| *d.borrow_mut() = Some(decided));
-            let alive = if changed { this.update(cx, |_, cx| cx.notify()).is_ok() } else { this.upgrade().is_some() };
+            let alive = if changed {
+                this.update(cx, |_, cx| cx.notify()).is_ok()
+            } else {
+                this.upgrade().is_some()
+            };
             if !alive {
                 return;
             }
             while std::time::Instant::now() < next {
-                cx.background_executor().timer(std::time::Duration::from_secs(REFRESH_SECS)).await;
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(REFRESH_SECS))
+                    .await;
             }
         }
     })
@@ -189,12 +240,16 @@ fn ring(q: &Quest) -> AnyElement {
             let s = f32::from(b.size.width);
             let w = STROKE * s / RING;
             let r = s / 2. - w / 2.;
-            let (cx, cy) = (f32::from(b.origin.x) + s / 2., f32::from(b.origin.y) + s / 2.);
+            let (cx, cy) = (
+                f32::from(b.origin.x) + s / 2.,
+                f32::from(b.origin.y) + s / 2.,
+            );
             let pts = |to: f32| -> Vec<gpui::Point<gpui::Pixels>> {
                 let n = (to * 96.).ceil().max(2.) as usize;
                 (0..=n)
                     .map(|i| {
-                        let a = to * i as f32 / n as f32 * std::f32::consts::TAU - std::f32::consts::FRAC_PI_2;
+                        let a = to * i as f32 / n as f32 * std::f32::consts::TAU
+                            - std::f32::consts::FRAC_PI_2;
                         gpui::point(gpui::px(cx + r * a.cos()), gpui::px(cy + r * a.sin()))
                     })
                     .collect()
@@ -233,14 +288,32 @@ fn ring(q: &Quest) -> AnyElement {
                 .rounded_full()
                 .overflow_hidden()
                 .bg(tk(idx::BACKGROUND_BASE_LOWEST))
-                .child(img(reward_art(q)).size_full().rounded_full().object_fit(gpui::ObjectFit::Cover)),
+                .child(
+                    img(reward_art(q))
+                        .size_full()
+                        .rounded_full()
+                        .object_fit(gpui::ObjectFit::Cover),
+                ),
         )
         .child(arc)
         .into_any_element()
 }
 
-fn line(size: f32, lh: f32, weight: FontWeight, color: usize, s: SharedString, wrap: bool) -> gpui::Div {
-    let d = div().min_w_0().text_size(z(size)).line_height(z(lh)).font_weight(weight).text_color(tk(color)).child(s);
+fn line(
+    size: f32,
+    lh: f32,
+    weight: FontWeight,
+    color: usize,
+    s: SharedString,
+    wrap: bool,
+) -> gpui::Div {
+    let d = div()
+        .min_w_0()
+        .text_size(z(size))
+        .line_height(z(lh))
+        .font_weight(weight)
+        .text_color(tk(color))
+        .child(s);
     if wrap { d } else { d.text_ellipsis() }
 }
 
@@ -256,8 +329,22 @@ fn progress_row(q: &Quest, expanded: bool) -> AnyElement {
                 .min_w_0()
                 .flex()
                 .flex_col()
-                .child(line(14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG, title(q), false))
-                .child(line(12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE, subtitle(q, expanded), expanded)),
+                .child(line(
+                    14.,
+                    18.,
+                    FontWeight::SEMIBOLD,
+                    idx::TEXT_STRONG,
+                    title(q),
+                    false,
+                ))
+                .child(line(
+                    12.,
+                    16.,
+                    FontWeight::NORMAL,
+                    idx::TEXT_SUBTLE,
+                    subtitle(q, expanded),
+                    expanded,
+                )),
         )
         .into_any_element()
 }
@@ -268,8 +355,20 @@ fn completed_glow() -> AnyElement {
         .absolute()
         .inset_0()
         .rounded_t(z(8.))
-        .bg(linear_gradient(180., linear_color_stop(rgba(0x2dc7711a), 1.), linear_color_stop(rgba(0x2dc7710d), 0.)))
-        .child(div().absolute().inset_0().rounded_t(z(8.)).border_t(z(2.)).border_l(z(2.)).border_color(green.opacity(0.25)))
+        .bg(linear_gradient(
+            180.,
+            linear_color_stop(rgba(0x2dc7711a), 1.),
+            linear_color_stop(rgba(0x2dc7710d), 0.),
+        ))
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded_t(z(8.))
+                .border_t(z(2.))
+                .border_l(z(2.))
+                .border_color(green.opacity(0.25)),
+        )
         .into_any_element()
 }
 
@@ -287,7 +386,12 @@ fn more_button<H: QuestHost>(q: &Quest) -> AnyElement {
             cx.stop_propagation();
             H::open_quest_bar_menu(target.clone(), ev.position(), w)
         })
-        .child(gpui::svg().path(phoenix_theme::icons::path("more-horizontal")).size(z(24.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("more-horizontal"))
+                .size(z(24.))
+                .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)),
+        )
         .into_any_element()
 }
 
@@ -299,10 +403,24 @@ fn accepted_content<H: QuestHost>(q: &Quest) -> AnyElement {
             div()
                 .flex()
                 .items_center()
-                .child(div().flex_1().min_w_0().opacity(0.7).child(line(12., 16., FontWeight::MEDIUM, idx::TEXT_DEFAULT, phoenix_i18n::t!("quests.bar_available_until", date = date(q.expires)), false)))
+                .child(div().flex_1().min_w_0().opacity(0.7).child(line(
+                    12.,
+                    16.,
+                    FontWeight::MEDIUM,
+                    idx::TEXT_DEFAULT,
+                    phoenix_i18n::t!("quests.bar_available_until", date = date(q.expires)),
+                    false,
+                )))
                 .child(more_button::<H>(q)),
         )
-        .child(div().h(z(1.)).w_full().mt(z(8.)).mb(z(12.)).bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
+        .child(
+            div()
+                .h(z(1.))
+                .w_full()
+                .mt(z(8.))
+                .mb(z(12.))
+                .bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)),
+        )
         .child(progress_row(q, true))
         .into_any_element()
 }
@@ -323,7 +441,11 @@ fn promo_content<H: QuestHost>(q: &Quest, cx: &mut Context<H>) -> AnyElement {
                 .overflow_hidden()
                 .rounded_t(z(8.))
                 .child(img(h).size_full().object_fit(gpui::ObjectFit::Cover))
-                .child(div().absolute().inset_0().bg(linear_gradient(180., linear_color_stop(gpui::transparent_black(), 0.), linear_color_stop(tk(idx::BACKGROUND_BASE_LOW), 1.))))
+                .child(div().absolute().inset_0().bg(linear_gradient(
+                    180.,
+                    linear_color_stop(gpui::transparent_black(), 0.),
+                    linear_color_stop(tk(idx::BACKGROUND_BASE_LOW), 1.),
+                )))
         }))
         .child(
             div()
@@ -339,15 +461,36 @@ fn promo_content<H: QuestHost>(q: &Quest, cx: &mut Context<H>) -> AnyElement {
             div()
                 .relative()
                 .mb(z(2.))
-                .child(line(14., 18., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!("quests.bar_quest_name", name = q.name.clone()), false).mb(z(2.)))
-                .child(line(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, quests_page::description(q, &reward_label(q)), true)),
+                .child(
+                    line(
+                        14.,
+                        18.,
+                        FontWeight::MEDIUM,
+                        idx::TEXT_STRONG,
+                        phoenix_i18n::t!("quests.bar_quest_name", name = q.name.clone()),
+                        false,
+                    )
+                    .mb(z(2.)),
+                )
+                .child(line(
+                    12.,
+                    16.,
+                    FontWeight::NORMAL,
+                    idx::TEXT_DEFAULT,
+                    quests_page::description(q, &reward_label(q)),
+                    true,
+                )),
         )
         .child(
-            phoenix_ui_kit::controls::button(("quest-bar-accept", id), phoenix_i18n::t!("quests.bar_accept"), phoenix_ui_kit::controls::BtnKind::Primary)
-                .relative()
-                .mt(z(8.))
-                .w_full()
-                .on_click(cx.listener(move |a, _, _, cx| a.quest_enroll(id, QUEST_BAR_V2, cx))),
+            phoenix_ui_kit::controls::button(
+                ("quest-bar-accept", id),
+                phoenix_i18n::t!("quests.bar_accept"),
+                phoenix_ui_kit::controls::BtnKind::Primary,
+            )
+            .relative()
+            .mt(z(8.))
+            .w_full()
+            .on_click(cx.listener(move |a, _, _, cx| a.quest_enroll(id, QUEST_BAR_V2, cx))),
         )
         .into_any_element()
 }
@@ -357,12 +500,16 @@ fn claim_footer<H: QuestHost>(q: &Quest, cx: &mut Context<H>) -> AnyElement {
     div()
         .mt(z(12.))
         .child(
-            phoenix_ui_kit::controls::button(("quest-bar-claim", id), phoenix_i18n::t!("quests.bar_claim"), phoenix_ui_kit::controls::BtnKind::Primary)
-                .w_full()
-                .on_click(cx.listener(move |a, _, _, cx| {
-                    cx.stop_propagation();
-                    a.quest_claim(id, QUEST_BAR_V2, cx)
-                })),
+            phoenix_ui_kit::controls::button(
+                ("quest-bar-claim", id),
+                phoenix_i18n::t!("quests.bar_claim"),
+                phoenix_ui_kit::controls::BtnKind::Primary,
+            )
+            .w_full()
+            .on_click(cx.listener(move |a, _, _, cx| {
+                cx.stop_propagation();
+                a.quest_claim(id, QUEST_BAR_V2, cx)
+            })),
         )
         .into_any_element()
 }
@@ -378,7 +525,9 @@ fn hover_bar<H: QuestHost>(on: bool, cx: &mut Context<H>) {
         return;
     }
     cx.spawn(async move |this, cx| {
-        cx.background_executor().timer(std::time::Duration::from_millis(EXPAND_DELAY_MS)).await;
+        cx.background_executor()
+            .timer(std::time::Duration::from_millis(EXPAND_DELAY_MS))
+            .await;
         if HOVER_GEN.with(Cell::get) == generation {
             let _ = this.update(cx, |_, cx| set_expanded(true, cx));
         }
@@ -388,7 +537,12 @@ fn hover_bar<H: QuestHost>(on: bool, cx: &mut Context<H>) {
 
 fn collapsed<H: QuestHost>(q: &Quest, cx: &mut Context<H>) -> AnyElement {
     let body = if q.completed {
-        div().flex().flex_col().child(accepted_content::<H>(q)).child(claim_footer(q, cx)).into_any_element()
+        div()
+            .flex()
+            .flex_col()
+            .child(accepted_content::<H>(q))
+            .child(claim_footer(q, cx))
+            .into_any_element()
     } else if q.enrolled {
         progress_row(q, false)
     } else {
@@ -396,15 +550,35 @@ fn collapsed<H: QuestHost>(q: &Quest, cx: &mut Context<H>) -> AnyElement {
             .flex()
             .items_center()
             .gap(z(8.))
-            .child(img(reward_art(q)).size(z(RING)).flex_none().rounded(z(4.)).object_fit(gpui::ObjectFit::Cover))
+            .child(
+                img(reward_art(q))
+                    .size(z(RING))
+                    .flex_none()
+                    .rounded(z(4.))
+                    .object_fit(gpui::ObjectFit::Cover),
+            )
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .child(line(14., 18., FontWeight::SEMIBOLD, idx::TEXT_STRONG, phoenix_i18n::t!("quests.bar_quest_name", name = q.name.clone()), false))
-                    .child(line(12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE, reward_label(q), false)),
+                    .child(line(
+                        14.,
+                        18.,
+                        FontWeight::SEMIBOLD,
+                        idx::TEXT_STRONG,
+                        phoenix_i18n::t!("quests.bar_quest_name", name = q.name.clone()),
+                        false,
+                    ))
+                    .child(line(
+                        12.,
+                        16.,
+                        FontWeight::NORMAL,
+                        idx::TEXT_SUBTLE,
+                        reward_label(q),
+                        false,
+                    )),
             )
             .into_any_element()
     };
@@ -425,19 +599,30 @@ fn collapsed<H: QuestHost>(q: &Quest, cx: &mut Context<H>) -> AnyElement {
                     .bg(tk(idx::HOME_BACKGROUND))
                     .border_t(z(2.))
                     .border_color(tk(idx::BACKGROUND_MOD_SUBTLE))
-                    .child(div().absolute().inset_0().bg(linear_gradient(90., linear_color_stop(gpui::transparent_black(), 0.), linear_color_stop(rgba(0xcdd8ff1a), 1.)))),
+                    .child(div().absolute().inset_0().bg(linear_gradient(
+                        90.,
+                        linear_color_stop(gpui::transparent_black(), 0.),
+                        linear_color_stop(rgba(0xcdd8ff1a), 1.),
+                    ))),
             )
         })
         .when(q.completed, |d| d.child(completed_glow()))
         .when(!q.enrolled, |d| {
             d.children(q.hero.clone().map(|h| {
-                div().absolute().inset_0().overflow_hidden().opacity(0.6).child(img(h).size_full().object_fit(gpui::ObjectFit::Cover))
+                div()
+                    .absolute()
+                    .inset_0()
+                    .overflow_hidden()
+                    .opacity(0.6)
+                    .child(img(h).size_full().object_fit(gpui::ObjectFit::Cover))
             }))
         })
         .flex()
         .flex_col()
         .when(!q.completed, |d| d.justify_center())
-        .when(can_expand(q), |d| d.on_hover(cx.listener(|_, h: &bool, _, cx| hover_bar(*h, cx))))
+        .when(can_expand(q), |d| {
+            d.on_hover(cx.listener(|_, h: &bool, _, cx| hover_bar(*h, cx)))
+        })
         .child(probe(&BAR_BOTTOM))
         .child(div().relative().child(body))
         .into_any_element()
@@ -448,7 +633,12 @@ pub fn render<H: QuestHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement> 
     Some(collapsed(&q, cx))
 }
 
-pub fn overlay<H: QuestHost>(app: &H, bottom: f32, inset: f32, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn overlay<H: QuestHost>(
+    app: &H,
+    bottom: f32,
+    inset: f32,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     if !expanded() {
         return None;
     }
@@ -457,7 +647,11 @@ pub fn overlay<H: QuestHost>(app: &H, bottom: f32, inset: f32, cx: &mut Context<
         return None;
     }
     let bottom = measured_bottom().map(gpui::px).unwrap_or_else(|| z(bottom));
-    let content = if q.enrolled { accepted_content::<H>(&q) } else { promo_content(&q, cx) };
+    let content = if q.enrolled {
+        accepted_content::<H>(&q)
+    } else {
+        promo_content(&q, cx)
+    };
     Some(
         div()
             .id("quest-bar-expanded")
@@ -472,8 +666,20 @@ pub fn overlay<H: QuestHost>(app: &H, bottom: f32, inset: f32, cx: &mut Context<
             .bg(tk(idx::HOME_BACKGROUND))
             .border_t(z(2.))
             .border_color(tk(idx::BACKGROUND_MOD_SUBTLE))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.3), offset: gpui::point(gpui::px(0.), z(-2.)), blur_radius: z(4.), spread_radius: gpui::px(0.), inset: false }])
-            .when(q.enrolled, |d| d.child(div().absolute().inset_0().bg(linear_gradient(90., linear_color_stop(gpui::transparent_black(), 0.), linear_color_stop(rgba(0xcdd8ff1a), 1.)))))
+            .shadow(vec![gpui::BoxShadow {
+                color: gpui::hsla(0., 0., 0., 0.3),
+                offset: gpui::point(gpui::px(0.), z(-2.)),
+                blur_radius: z(4.),
+                spread_radius: gpui::px(0.),
+                inset: false,
+            }])
+            .when(q.enrolled, |d| {
+                d.child(div().absolute().inset_0().bg(linear_gradient(
+                    90.,
+                    linear_color_stop(gpui::transparent_black(), 0.),
+                    linear_color_stop(rgba(0xcdd8ff1a), 1.),
+                )))
+            })
             .when(q.completed, |d| d.child(completed_glow()))
             .occlude()
             .on_hover(cx.listener(|_, h: &bool, _, cx| {
@@ -525,7 +731,10 @@ mod tests {
 
     #[test]
     fn decision_ttl_defaults_to_the_refresh_interval() {
-        assert_eq!(ttl(&serde_json::json!({"response_ttl_seconds": 300})).as_secs(), 300);
+        assert_eq!(
+            ttl(&serde_json::json!({"response_ttl_seconds": 300})).as_secs(),
+            300
+        );
         assert_eq!(ttl(&Value::Null).as_secs(), REFRESH_SECS);
     }
 
@@ -544,7 +753,8 @@ mod tests {
         let q = parse_decision(&v, Utc::now()).expect("quest");
         assert_eq!(q.id, 1);
         assert!(!q.enrolled);
-        let bounty = serde_json::json!({"creative": {"creative_type": 3, "creative_content": r["config"]}});
+        let bounty =
+            serde_json::json!({"creative": {"creative_type": 3, "creative_content": r["config"]}});
         assert!(parse_decision(&bounty, Utc::now()).is_none());
     }
 }

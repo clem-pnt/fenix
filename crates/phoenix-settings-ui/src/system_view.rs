@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use phoenix_backend::types::synced::SettingsPatch;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::{self, BtnKind};
@@ -44,8 +47,23 @@ pub fn hwaccel_banner<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElemen
         .border_1()
         .border_color(c(tok(idx::ICON_FEEDBACK_WARNING)))
         .bg(c(tok(idx::BACKGROUND_FEEDBACK_MOD_WARNING)))
-        .child(gpui::svg().path(phoenix_theme::icons::path("warning")).flex_none().size(z(20.)).mr(z(10.)).text_color(c(tok(idx::ICON_FEEDBACK_WARNING))))
-        .child(div().flex_1().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(tr("sp.sy.hwaccel_off")))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("warning"))
+                .flex_none()
+                .size(z(20.))
+                .mr(z(10.))
+                .text_color(c(tok(idx::ICON_FEEDBACK_WARNING))),
+        )
+        .child(
+            div()
+                .flex_1()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .child(tr("sp.sy.hwaccel_off")),
+        )
         .into_any_element()
 }
 
@@ -68,11 +86,38 @@ pub fn language_row<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement
         .hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
         .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
         .cursor_pointer()
-        .child(div().flex_1().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).child(active.native))
-        .child(div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_DEFAULT))).whitespace_nowrap().child(active.english))
         .child(
-            div().w(z(36.)).h_full().flex().items_center().justify_center().pr(z(4.))
-                .child(gpui::svg().path("icons/chevron.svg").size(z(20.)).text_color(c(tok(idx::TEXT_STRONG)))),
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(active.native),
+        )
+        .child(
+            div()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .whitespace_nowrap()
+                .child(active.english),
+        )
+        .child(
+            div()
+                .w(z(36.))
+                .h_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .pr(z(4.))
+                .child(
+                    gpui::svg()
+                        .path("icons/chevron.svg")
+                        .size(z(20.))
+                        .text_color(c(tok(idx::TEXT_STRONG))),
+                ),
         );
     let dd = dropdown_with(
         app,
@@ -122,8 +167,15 @@ pub fn connection_tiles<H: SettingsHost>(_: &H, cx: &mut Context<H>) -> AnyEleme
             .justify_center()
             .cursor_pointer()
             .hover(|d| d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-            .on_click(cx.listener(move |a, _, _, cx| a.connect_account(crate::platforms::platform_kind(name), cx)))
-            .child(gpui::img(SharedString::from(url)).size(z(logo)).when(app, |i| i.rounded_full()).object_fit(gpui::ObjectFit::Contain))
+            .on_click(cx.listener(move |a, _, _, cx| {
+                a.connect_account(crate::platforms::platform_kind(name), cx)
+            }))
+            .child(
+                gpui::img(SharedString::from(url))
+                    .size(z(logo))
+                    .when(app, |i| i.rounded_full())
+                    .object_fit(gpui::ObjectFit::Contain),
+            )
     };
     div()
         .flex()
@@ -132,29 +184,65 @@ pub fn connection_tiles<H: SettingsHost>(_: &H, cx: &mut Context<H>) -> AnyEleme
         .pb(z(29.))
         .gap(z(16.))
         .child(title_text(tr("sp.cn.add")))
-        .child(div().flex().flex_wrap().gap_x(z(8.)).gap_y(z(9.)).children(crate::art::connections().into_iter().map(tile)))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_x(z(8.))
+                .gap_y(z(9.))
+                .children(crate::art::connections().into_iter().map(tile)),
+        )
         .into_any_element()
 }
 
 pub fn a11y_preview<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElement {
     let me = app.me();
-    let name: SharedString = if me.display_name.is_empty() { me.name.clone() } else { me.display_name.clone() };
+    let name: SharedString = if me.display_name.is_empty() {
+        me.name.clone()
+    } else {
+        me.display_name.clone()
+    };
     let msg = |body: AnyElement, extra: Option<Div>| {
         div()
             .relative()
             .pl(z(80.))
             .pr(z(30.))
             .py(z(2.))
-            .child(div().absolute().left(z(20.)).top(z(4.)).child(phoenix_ui_kit::avatar::avatar(Some(me), 40.)))
+            .child(
+                div()
+                    .absolute()
+                    .left(z(20.))
+                    .top(z(4.))
+                    .child(phoenix_ui_kit::avatar::avatar(Some(me), 40.)),
+            )
             .child(
                 div()
                     .flex()
                     .gap(z(8.))
                     .items_baseline()
-                    .child(div().text_size(z(16.)).line_height(z(22.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(name.clone()))
-                    .child(div().text_size(z(12.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_MUTED))).child("11:11")),
+                    .child(
+                        div()
+                            .text_size(z(16.))
+                            .line_height(z(22.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(c(tok(idx::TEXT_STRONG)))
+                            .child(name.clone()),
+                    )
+                    .child(
+                        div()
+                            .text_size(z(12.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(c(tok(idx::TEXT_MUTED)))
+                            .child("11:11"),
+                    ),
             )
-            .child(div().text_size(z(16.)).line_height(z(22.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(body))
+            .child(
+                div()
+                    .text_size(z(16.))
+                    .line_height(z(22.))
+                    .text_color(c(tok(idx::TEXT_DEFAULT)))
+                    .child(body),
+            )
             .children(extra)
     };
     let reaction = |emoji: &'static str, n: &'static str, me_: bool| {
@@ -167,17 +255,32 @@ pub fn a11y_preview<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElement 
             .rounded(z(8.))
             .border_1()
             .when(me_, |d| {
-                d.bg(c(tok(idx::REACTION_BACKGROUND_REACTED_DEFAULT))).border_color(c(tok(idx::REACTION_BORDER_REACTED_DEFAULT)))
+                d.bg(c(tok(idx::REACTION_BACKGROUND_REACTED_DEFAULT)))
+                    .border_color(c(tok(idx::REACTION_BORDER_REACTED_DEFAULT)))
             })
-            .when(!me_, |d| d.bg(c(tok(idx::REACTION_BACKGROUND_DEFAULT))).border_color(gpui::transparent_black()))
+            .when(!me_, |d| {
+                d.bg(c(tok(idx::REACTION_BACKGROUND_DEFAULT)))
+                    .border_color(gpui::transparent_black())
+            })
             .child(div().text_size(z(16.)).line_height(z(20.)).child(emoji))
-            .child(div().text_size(z(16.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_DEFAULT))).child(n))
+            .child(
+                div()
+                    .text_size(z(16.))
+                    .line_height(z(16.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c(tok(idx::TEXT_DEFAULT)))
+                    .child(n),
+            )
     };
     let link_body = div()
         .flex()
         .gap(z(4.))
         .child(tr("sp.ac.sample2"))
-        .child(div().text_color(c(tok(idx::TEXT_LINK))).child("https://discord.com/accessibility"))
+        .child(
+            div()
+                .text_color(c(tok(idx::TEXT_LINK)))
+                .child("https://discord.com/accessibility"),
+        )
         .into_any_element();
     let left = div()
         .flex_1()
@@ -188,7 +291,14 @@ pub fn a11y_preview<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElement 
         .gap(z(16.))
         .child(msg(
             div().child(tr("sp.ac.sample1")).into_any_element(),
-            Some(div().flex().gap(z(4.)).py(z(4.)).child(reaction("👍", "3", true)).child(reaction("🎉", "1", false))),
+            Some(
+                div()
+                    .flex()
+                    .gap(z(4.))
+                    .py(z(4.))
+                    .child(reaction("👍", "3", true))
+                    .child(reaction("🎉", "1", false)),
+            ),
         ))
         .child(msg(link_body, None));
     let ring = c(tok(idx::BACKGROUND_BASE_LOW));
@@ -200,13 +310,20 @@ pub fn a11y_preview<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElement 
         .justify_between()
         .gap(z(20.))
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(z(6.))
-                .children([phoenix_model::Presence::Idle, phoenix_model::Presence::Dnd, phoenix_model::Presence::Online].map(|p| phoenix_ui_kit::avatar::avatar_with_status(Some(me), 32., p, ring))),
+            div().flex().flex_col().gap(z(6.)).children(
+                [
+                    phoenix_model::Presence::Idle,
+                    phoenix_model::Presence::Dnd,
+                    phoenix_model::Presence::Online,
+                ]
+                .map(|p| phoenix_ui_kit::avatar::avatar_with_status(Some(me), 32., p, ring)),
+            ),
         )
-        .child(controls::button_sm(eid("a11y-sample"), tr("sp.ac.sample_btn"), BtnKind::Primary));
+        .child(controls::button_sm(
+            eid("a11y-sample"),
+            tr("sp.ac.sample_btn"),
+            BtnKind::Primary,
+        ));
     div()
         .tag(|| "a11y-preview".into())
         .mb(z(48. - phoenix_theme::space::xs()))
@@ -236,4 +353,3 @@ pub fn a11y_preview<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElement 
         )
         .into_any_element()
 }
-

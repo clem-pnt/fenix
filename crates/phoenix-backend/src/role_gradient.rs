@@ -4,7 +4,6 @@ use std::sync::OnceLock;
 use parking_lot::RwLock;
 use phoenix_model::{Id, Role};
 
-
 pub type RoleGradient = [u32; 3];
 
 fn table() -> &'static RwLock<HashMap<Id, RoleGradient>> {
@@ -17,7 +16,9 @@ pub fn set(id: Id, primary: u32, secondary: Option<u32>, tertiary: Option<u32>) 
     let tertiary = tertiary.filter(|&t| t != 0);
     match secondary {
         Some(s) if primary != 0 => {
-            table().write().insert(id, [primary, s, tertiary.unwrap_or(primary)]);
+            table()
+                .write()
+                .insert(id, [primary, s, tertiary.unwrap_or(primary)]);
         }
         _ => {
             table().write().remove(&id);
@@ -137,11 +138,18 @@ mod role_style_tests {
 
     #[test]
     fn equal_position_ignores_cache_order() {
-        let roles = [role(1003, 4, Some(0x0000CC)), role(1001, 4, Some(0x00BB00)), role(1002, 4, Some(0xAA0000))];
+        let roles = [
+            role(1003, 4, Some(0x0000CC)),
+            role(1001, 4, Some(0x00BB00)),
+            role(1002, 4, Some(0xAA0000)),
+        ];
         let mut rev = roles.clone();
         rev.reverse();
         let ids = [Id(1003), Id(1002), Id(1001)];
         assert_eq!(style_for_roles(&roles, &ids), style_for_roles(&rev, &ids));
-        assert_eq!(style_for_roles(&roles, &ids).0, Some(phoenix_theme::user_color(0x00BB00)));
+        assert_eq!(
+            style_for_roles(&roles, &ids).0,
+            Some(phoenix_theme::user_color(0x00BB00))
+        );
     }
 }

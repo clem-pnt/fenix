@@ -1,11 +1,14 @@
-use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::{self, BtnKind};
 use phoenix_ui_kit::tag::Tag as _;
 
 use crate::blocks::{desc_text, eid, title_text, tr, update_local};
-use crate::state::Prefs;
 use crate::host::SettingsHost;
+use crate::state::Prefs;
 use phoenix_backend::backend::Backend;
 
 pub const LOCAL_THEME: &str = "theme-local";
@@ -34,9 +37,18 @@ pub fn client_preset(prefs: &Prefs) -> Option<&'static phoenix_theme::client_the
 
 pub fn effective_theme(prefs: &Prefs, os_dark: bool) -> phoenix_theme::AppTheme {
     if let Some(p) = client_preset(prefs) {
-        return if p.light { phoenix_theme::AppTheme::Light } else { phoenix_theme::AppTheme::Dark };
+        return if p.light {
+            phoenix_theme::AppTheme::Light
+        } else {
+            phoenix_theme::AppTheme::Dark
+        };
     }
-    let local = prefs.local.ui.get(LOCAL_THEME).and_then(|i| phoenix_theme::AppTheme::ALL.get(*i as usize)).copied();
+    let local = prefs
+        .local
+        .ui
+        .get(LOCAL_THEME)
+        .and_then(|i| phoenix_theme::AppTheme::ALL.get(*i as usize))
+        .copied();
     let base = match local {
         Some(t) if !prefs.local.flag("theme-devices", true) => t,
         _ => prefs.synced.theme,
@@ -66,7 +78,12 @@ pub fn limited_time_left(now_ms: i64, end_ms: i64) -> Option<TimeLeft> {
     if secs <= 0 {
         return None;
     }
-    let (mut d, mut h, mut m, sec) = (secs / 86_400, secs % 86_400 / 3600, secs % 3600 / 60, secs % 60);
+    let (mut d, mut h, mut m, sec) = (
+        secs / 86_400,
+        secs % 86_400 / 3600,
+        secs % 3600 / 60,
+        secs % 60,
+    );
     if sec > 0 {
         m += 1;
     }
@@ -82,7 +99,11 @@ pub fn limited_time_left(now_ms: i64, end_ms: i64) -> Option<TimeLeft> {
         TimeLeft::Days(d + i64::from(h > 0))
     } else if h > 0 {
         let h = h + i64::from(m > 45);
-        if h > 11 { TimeLeft::Days(1) } else { TimeLeft::Hours(h) }
+        if h > 11 {
+            TimeLeft::Days(1)
+        } else {
+            TimeLeft::Hours(h)
+        }
     } else if m > 45 {
         TimeLeft::Hours(1)
     } else {
@@ -108,12 +129,34 @@ pub fn nitro_app_icon<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement 
                 .flex()
                 .items_start()
                 .justify_between()
-                .child(div().flex().flex_col().gap(z(4.)).child(controls::section_title(tr("sp.ap.app_icon"))).child(desc_text(tr("sp.ap.app_icon_d"))))
-                .child(controls::button(eid("icon-preview"), tr("sp.ap.icon_preview"), BtnKind::Secondary)),
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(z(4.))
+                        .child(controls::section_title(tr("sp.ap.app_icon")))
+                        .child(desc_text(tr("sp.ap.app_icon_d"))),
+                )
+                .child(controls::button(
+                    eid("icon-preview"),
+                    tr("sp.ap.icon_preview"),
+                    BtnKind::Secondary,
+                )),
         )
-        .child(div().pt(z(20.)).flex().flex_wrap().gap(z(8.)).children(crate::art::app_icons().into_iter().enumerate().map(|(i, u)| app_icon_tile(i, u))))
+        .child(
+            div().pt(z(20.)).flex().flex_wrap().gap(z(8.)).children(
+                crate::art::app_icons()
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, u)| app_icon_tile(i, u)),
+            ),
+        )
         .child(div().pt(z(30.)).child(title_text(tr("sp.ap.limited_icon"))))
-        .child(div().pt(z(72.)).child(app_icon_tile(99, crate::art::limited_app_icon())))
+        .child(
+            div()
+                .pt(z(72.))
+                .child(app_icon_tile(99, crate::art::limited_app_icon())),
+        )
         .into_any_element()
 }
 
@@ -131,7 +174,11 @@ fn app_icon_tile(i: usize, url: String) -> gpui::Stateful<Div> {
             spread_radius: gpui::px(0.),
             inset: false,
         }])
-        .child(gpui::img(SharedString::from(url)).size_full().rounded(z(8.)))
+        .child(
+            gpui::img(SharedString::from(url))
+                .size_full()
+                .rounded(z(8.)),
+        )
 }
 
 pub fn theme_banner<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
@@ -145,7 +192,12 @@ pub fn theme_banner<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
         .px(z(25.))
         .rounded(z(8.))
         .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
-        .child(gpui::img(SharedString::from(crate::art::theme_banner())).w(z(117.)).h(z(69.)).flex_none())
+        .child(
+            gpui::img(SharedString::from(crate::art::theme_banner()))
+                .w(z(117.))
+                .h(z(69.))
+                .flex_none(),
+        )
         .child(
             div()
                 .w(z(378.))
@@ -153,16 +205,32 @@ pub fn theme_banner<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
                 .flex()
                 .flex_col()
                 .gap(z(4.))
-                .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(tr("sp.ap.banner")))
+                .child(
+                    div()
+                        .text_size(z(20.))
+                        .line_height(z(24.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .child(tr("sp.ap.banner")),
+                )
                 .child(desc_text(tr("sp.ap.banner_d")).text_color(c(tok(idx::TEXT_DEFAULT)))),
         )
-        .child(controls::button(eid("theme-banner-try"), tr("sp.ap.banner_try"), BtnKind::Primary))
+        .child(controls::button(
+            eid("theme-banner-try"),
+            tr("sp.ap.banner_try"),
+            BtnKind::Primary,
+        ))
         .into_any_element()
 }
 
 pub fn limited_theme<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
-    let selected = client_preset(app.prefs()).is_some_and(|p| p.id == phoenix_theme::client_theme::VICE_CITY.id);
-    let end = if app.backend().premium_tier2() { LIMITED_THEME_END_NITRO } else { LIMITED_THEME_END_ALL };
+    let selected = client_preset(app.prefs())
+        .is_some_and(|p| p.id == phoenix_theme::client_theme::VICE_CITY.id);
+    let end = if app.backend().premium_tier2() {
+        LIMITED_THEME_END_NITRO
+    } else {
+        LIMITED_THEME_END_ALL
+    };
     let left = limited_time_left(chrono::Utc::now().timestamp_millis(), end).map(time_left_label);
     div()
         .mt(z(phoenix_theme::space::md() + phoenix_theme::space::xs()))
@@ -188,7 +256,12 @@ pub fn limited_theme<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElemen
                         .line_height(z(16.))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(c(tok(idx::TEXT_DEFAULT)))
-                        .child(gpui::svg().path(phoenix_theme::icons::path("picker/clock")).size(z(12.)).text_color(c(tok(idx::TEXT_DEFAULT))))
+                        .child(
+                            gpui::svg()
+                                .path(phoenix_theme::icons::path("picker/clock"))
+                                .size(z(12.))
+                                .text_color(c(tok(idx::TEXT_DEFAULT))),
+                        )
                         .child(left)
                 })),
         )
@@ -202,7 +275,13 @@ pub fn limited_theme<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElemen
                     let start = note.len() + 1;
                     let text = format!("{note} {more}");
                     let end = text.len();
-                    gpui::StyledText::new(text).with_highlights([(start..end, gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() })])
+                    gpui::StyledText::new(text).with_highlights([(
+                        start..end,
+                        gpui::HighlightStyle {
+                            color: Some(c(tok(idx::TEXT_LINK))),
+                            ..Default::default()
+                        },
+                    )])
                 }),
         )
         .child(
@@ -213,20 +292,35 @@ pub fn limited_theme<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElemen
                     .size(z(48.))
                     .rounded(z(8.))
                     .cursor_pointer()
-                    .bg(gpui::linear_gradient(135., gpui::linear_color_stop(gpui::rgb(0x4645ff), 0.), gpui::linear_color_stop(gpui::rgb(0xf89a03), 1.)))
+                    .bg(gpui::linear_gradient(
+                        135.,
+                        gpui::linear_color_stop(gpui::rgb(0x4645ff), 0.),
+                        gpui::linear_color_stop(gpui::rgb(0xf89a03), 1.),
+                    ))
                     .child(
                         div()
                             .size_full()
                             .rounded(z(8.))
-                            .bg(gpui::linear_gradient(135., gpui::linear_color_stop(gpui::rgba(0xaf01f380), 0.33), gpui::linear_color_stop(gpui::rgba(0xff669880), 0.67)))
+                            .bg(gpui::linear_gradient(
+                                135.,
+                                gpui::linear_color_stop(gpui::rgba(0xaf01f380), 0.33),
+                                gpui::linear_color_stop(gpui::rgba(0xff669880), 0.67),
+                            ))
                             .child(div().size_full().rounded(z(8.)).bg(gpui::rgba(0x00000033))),
                     )
                     .when(selected, |d| d.child(selected_ring()))
                     .hover(|s| s.opacity(0.9))
                     .on_click(cx.listener(|a, _, _, cx| {
-                        update_local(a, |p| {
-                            p.ui.insert(LOCAL_CLIENT_THEME.into(), u64::from(phoenix_theme::client_theme::VICE_CITY.id) + 1);
-                        }, cx)
+                        update_local(
+                            a,
+                            |p| {
+                                p.ui.insert(
+                                    LOCAL_CLIENT_THEME.into(),
+                                    u64::from(phoenix_theme::client_theme::VICE_CITY.id) + 1,
+                                );
+                            },
+                            cx,
+                        )
                     })),
             ),
         )
@@ -235,14 +329,27 @@ pub fn limited_theme<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElemen
 
 pub fn theme_title<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
     let title = tr("sp.ap.t1");
-    let hid = phoenix_ui_kit::tag::id_for(|| format!("heading-{}", phoenix_ui_kit::tag::slug(&title)));
+    let hid =
+        phoenix_ui_kit::tag::id_for(|| format!("heading-{}", phoenix_ui_kit::tag::slug(&title)));
     div()
         .flex()
         .items_center()
         .justify_between()
         .pb(z(phoenix_theme::space::lg() - 9.))
-        .child(div().node_opt("heading", hid).text_size(z(24.)).line_height(z(32.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(title))
-        .child(controls::button(eid("theme-preview"), tr("sp.ap.theme_preview"), BtnKind::Secondary))
+        .child(
+            div()
+                .node_opt("heading", hid)
+                .text_size(z(24.))
+                .line_height(z(32.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(title),
+        )
+        .child(controls::button(
+            eid("theme-preview"),
+            tr("sp.ap.theme_preview"),
+            BtnKind::Secondary,
+        ))
         .into_any_element()
 }
 
@@ -272,19 +379,36 @@ const THEME_SWATCHES: [(f32, u32, f32, u32, f32); 22] = [
 ];
 
 fn selected_ring() -> gpui::Div {
-    div().absolute().top(z(-2.)).left(z(-2.)).size(z(52.)).child(div().size_full().rounded(z(8.)).border(z(4.)).border_color(c(tok(idx::BRAND_500)))).child(
-        div()
-            .absolute()
-            .top(z(-4.))
-            .right(z(-4.))
-            .size(z(20.))
-            .rounded_full()
-            .bg(c(tok(idx::BRAND_500)))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(14.)).text_color(gpui::white())),
-    )
+    div()
+        .absolute()
+        .top(z(-2.))
+        .left(z(-2.))
+        .size(z(52.))
+        .child(
+            div()
+                .size_full()
+                .rounded(z(8.))
+                .border(z(4.))
+                .border_color(c(tok(idx::BRAND_500))),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(z(-4.))
+                .right(z(-4.))
+                .size(z(20.))
+                .rounded_full()
+                .bg(c(tok(idx::BRAND_500)))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("check"))
+                        .size(z(14.))
+                        .text_color(gpui::white()),
+                ),
+        )
 }
 
 pub fn nitro_themes<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
@@ -308,9 +432,13 @@ pub fn nitro_themes<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement
             .hover(|s| s.opacity(0.9))
             .when_some(preset, |d, id| {
                 d.on_click(cx.listener(move |a, _, _, cx| {
-                    update_local(a, |p| {
-                        p.ui.insert(LOCAL_CLIENT_THEME.into(), u64::from(id) + 1);
-                    }, cx)
+                    update_local(
+                        a,
+                        |p| {
+                            p.ui.insert(LOCAL_CLIENT_THEME.into(), u64::from(id) + 1);
+                        },
+                        cx,
+                    )
                 }))
             })
     };
@@ -325,7 +453,12 @@ pub fn nitro_themes<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement
         .flex()
         .items_center()
         .justify_center()
-        .child(gpui::svg().path(phoenix_theme::icons::path("palette")).size(z(24.)).text_color(c(tok(idx::ICON_STRONG))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("palette"))
+                .size(z(24.))
+                .text_color(c(tok(idx::ICON_STRONG))),
+        )
         .child(
             div()
                 .absolute()
@@ -356,7 +489,12 @@ pub fn nitro_themes<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement
                 .items_center()
                 .gap(z(4.))
                 .child(title_text(tr("sp.ap.color_themes")).font_weight(FontWeight::SEMIBOLD))
-                .child(gpui::svg().path(phoenix_theme::icons::path("nitro")).size(z(16.)).text_color(c(tok(idx::TEXT_STRONG)))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("nitro"))
+                        .size(z(16.))
+                        .text_color(c(tok(idx::TEXT_STRONG))),
+                ),
         )
         .child(desc_text(tr("sp.ap.color_themes_d")))
         .child(
@@ -379,13 +517,31 @@ mod limited_tests {
     fn time_left_rounds_like_the_client_pill() {
         let h = 3_600_000;
         let now = 1_795_617_000_000;
-        assert_eq!(limited_time_left(now, LIMITED_THEME_END_NITRO), Some(TimeLeft::Days(88)));
-        assert_eq!(limited_time_left(now, LIMITED_THEME_END_ALL), Some(TimeLeft::Days(19)));
+        assert_eq!(
+            limited_time_left(now, LIMITED_THEME_END_NITRO),
+            Some(TimeLeft::Days(88))
+        );
+        assert_eq!(
+            limited_time_left(now, LIMITED_THEME_END_ALL),
+            Some(TimeLeft::Days(19))
+        );
         assert_eq!(limited_time_left(0, 2 * 24 * h), Some(TimeLeft::Days(2)));
-        assert_eq!(limited_time_left(0, 2 * 24 * h + 1000), Some(TimeLeft::Days(2)));
-        assert_eq!(limited_time_left(0, 2 * 24 * h + h), Some(TimeLeft::Days(3)));
-        assert_eq!(limited_time_left(0, 5 * h + 50 * 60_000), Some(TimeLeft::Hours(6)));
-        assert_eq!(limited_time_left(0, 11 * h + 50 * 60_000), Some(TimeLeft::Days(1)));
+        assert_eq!(
+            limited_time_left(0, 2 * 24 * h + 1000),
+            Some(TimeLeft::Days(2))
+        );
+        assert_eq!(
+            limited_time_left(0, 2 * 24 * h + h),
+            Some(TimeLeft::Days(3))
+        );
+        assert_eq!(
+            limited_time_left(0, 5 * h + 50 * 60_000),
+            Some(TimeLeft::Hours(6))
+        );
+        assert_eq!(
+            limited_time_left(0, 11 * h + 50 * 60_000),
+            Some(TimeLeft::Days(1))
+        );
         assert_eq!(limited_time_left(0, 50 * 60_000), Some(TimeLeft::Hours(1)));
         assert_eq!(limited_time_left(0, 10 * 60_000), Some(TimeLeft::UnderHour));
         assert_eq!(limited_time_left(10, 10), None);
@@ -395,13 +551,21 @@ mod limited_tests {
 #[cfg(test)]
 mod prefs_tests {
     use super::*;
-    use phoenix_backend::types::{local_prefs::LocalPrefs, synced::{SettingsPatch, SyncedSettings}};
+    use phoenix_backend::types::{
+        local_prefs::LocalPrefs,
+        synced::{SettingsPatch, SyncedSettings},
+    };
     use phoenix_theme::AppTheme;
     use serde_json::json;
 
     #[test]
     fn local_prefs_roundtrip_and_clamp() {
-        let p = LocalPrefs { font_size: 20., zoom: 125, desktop_notifications: false, ..Default::default() };
+        let p = LocalPrefs {
+            font_size: 20.,
+            zoom: 125,
+            desktop_notifications: false,
+            ..Default::default()
+        };
         assert_eq!(LocalPrefs::from_json(&p.to_json()), p);
         let c = LocalPrefs::from_json(&json!({"font_size": 99, "zoom": 10}));
         assert_eq!((c.font_size, c.zoom), (24., 50));

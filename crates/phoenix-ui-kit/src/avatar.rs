@@ -1,4 +1,6 @@
-use gpui::{AnyElement, Div, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{
+    AnyElement, Div, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px,
+};
 use phoenix_model::{ImageRef, Presence, User};
 use phoenix_theme::{DEFAULT_AVATAR, Palette, c};
 
@@ -6,20 +8,35 @@ use crate::tag::Tag as _;
 use crate::{blob_mask, deco, status_svg};
 
 pub fn avatar(user: Option<&User>, size: f32) -> AnyElement {
-    avatar_ref(user.map(|u| u.avatar.clone()).unwrap_or(ImageRef::Default(0)), size)
+    avatar_ref(
+        user.map(|u| u.avatar.clone())
+            .unwrap_or(ImageRef::Default(0)),
+        size,
+    )
 }
 
 pub fn avatar_cdn(user: Option<&User>, size: f32, cdn: u32) -> AnyElement {
     match user.map(|u| &u.avatar) {
-        Some(ImageRef::Url(url)) => phoenix_media::avatar_image(phoenix_media::with_cdn_size(url, cdn), size),
+        Some(ImageRef::Url(url)) => {
+            phoenix_media::avatar_image(phoenix_media::with_cdn_size(url, cdn), size)
+        }
         _ => avatar(user, size),
     }
 }
 
 pub fn avatar_hover(user: Option<&User>, size: f32, play: bool) -> AnyElement {
     match user.map(|u| &u.avatar) {
-        Some(ImageRef::Url(url)) if play && phoenix_media::emoji::window_focused() && phoenix_media::is_animated(url) => {
-            gpui::img(url.clone()).id(phoenix_media::anim_id(url)).size(px(size)).rounded_full().flex_none().into_any_element()
+        Some(ImageRef::Url(url))
+            if play
+                && phoenix_media::emoji::window_focused()
+                && phoenix_media::is_animated(url) =>
+        {
+            gpui::img(url.clone())
+                .id(phoenix_media::anim_id(url))
+                .size(px(size))
+                .rounded_full()
+                .flex_none()
+                .into_any_element()
         }
         _ => avatar(user, size),
     }
@@ -58,7 +75,13 @@ pub fn avatar_with_status(user: Option<&User>, size: f32, p: Presence, ring: Hsl
     avatar_with_status_overlay(user, size, p, ring, |d| d)
 }
 
-pub fn avatar_with_status_overlay(user: Option<&User>, size: f32, p: Presence, ring: Hsla, overlay: impl FnOnce(Div) -> Div) -> Div {
+pub fn avatar_with_status_overlay(
+    user: Option<&User>,
+    size: f32,
+    p: Presence,
+    ring: Hsla,
+    overlay: impl FnOnce(Div) -> Div,
+) -> Div {
     avatar_with_status_deco(user, size, p, ring, overlay, None)
 }
 
@@ -145,7 +168,14 @@ pub fn avatar_with_status_tagged(
                 .when_some(deco_id, |d, id| d.child(deco::marker(size, id))),
             [blob_mask::status_hole(size)],
         ))
-        .child(div().absolute().left(px(cx - s / 2.)).top(px(cx - s / 2.)).node_opt("badge", dot).child(status_dot(p, s, ring)))
+        .child(
+            div()
+                .absolute()
+                .left(px(cx - s / 2.))
+                .top(px(cx - s / 2.))
+                .node_opt("badge", dot)
+                .child(status_dot(p, s, ring)),
+        )
 }
 
 pub struct TypingGeometry {
@@ -155,7 +185,11 @@ pub struct TypingGeometry {
 }
 
 pub fn status_dot(p: Presence, size: f32, _ring: Hsla) -> gpui::Svg {
-    gpui::svg().path(status_svg::path(p, false)).size(px(size)).flex_none().text_color(presence_color(p))
+    gpui::svg()
+        .path(status_svg::path(p, false))
+        .size(px(size))
+        .flex_none()
+        .text_color(presence_color(p))
 }
 
 pub fn presence_color(p: Presence) -> Hsla {

@@ -30,20 +30,31 @@ fn ffmpeg_program() -> &'static std::ffi::OsStr {
 fn ffmpeg_program() -> &'static std::ffi::OsStr {
     static PROGRAM: std::sync::OnceLock<std::ffi::OsString> = std::sync::OnceLock::new();
     PROGRAM.get_or_init(|| {
-        let on_path = std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("ffmpeg").is_file()));
+        let on_path = std::env::var_os("PATH").is_some_and(|path| {
+            std::env::split_paths(&path).any(|dir| dir.join("ffmpeg").is_file())
+        });
         if on_path {
             return "ffmpeg".into();
         }
-        ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/opt/local/bin/ffmpeg"]
-            .into_iter()
-            .find(|p| std::path::Path::new(p).is_file())
-            .unwrap_or("ffmpeg")
-            .into()
+        [
+            "/opt/homebrew/bin/ffmpeg",
+            "/usr/local/bin/ffmpeg",
+            "/opt/local/bin/ffmpeg",
+        ]
+        .into_iter()
+        .find(|p| std::path::Path::new(p).is_file())
+        .unwrap_or("ffmpeg")
+        .into()
     })
 }
 
 pub fn available() -> bool {
-    ffmpeg_command().arg("-version").stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success())
+    ffmpeg_command()
+        .arg("-version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
 }
 
 pub fn split_access_units(buf: &mut Vec<u8>, out: &mut Vec<Vec<u8>>) {
@@ -95,7 +106,12 @@ impl AccessUnitQueue {
     pub fn next(&mut self, fallback_pts: u64) -> Option<EncodedVideo> {
         let data = self.units.pop_front()?;
         let pts_us = self.pts.pop_front().unwrap_or(fallback_pts);
-        Some(EncodedVideo { codec: Codec::H264, keyframe: h264::is_keyframe(&data), data, pts_us })
+        Some(EncodedVideo {
+            codec: Codec::H264,
+            keyframe: h264::is_keyframe(&data),
+            data,
+            pts_us,
+        })
     }
 
     pub fn drain(&mut self) -> Vec<EncodedVideo> {
@@ -108,28 +124,79 @@ impl AccessUnitQueue {
 }
 
 pub fn x264_threads(width: u32, height: u32, fps: u32) -> u32 {
-    if u64::from(width) * u64::from(height) * u64::from(fps) <= 1920 * 1080 * 60 { 1 } else { 2 }
+    if u64::from(width) * u64::from(height) * u64::from(fps) <= 1920 * 1080 * 60 {
+        1
+    } else {
+        2
+    }
 }
 
 pub fn x264_rate_args(config: &VideoEncoderConfig) -> Vec<String> {
     let max = (config.bitrate_bps / 1000).max(100);
     let min = (config.min_bitrate_bps / 1000).min(max);
-    vec!["-b:v".into(), format!("{max}k"), "-minrate".into(), format!("{min}k"), "-maxrate".into(), format!("{max}k"), "-bufsize".into(), format!("{}k", max * 2)]
+    vec![
+        "-b:v".into(),
+        format!("{max}k"),
+        "-minrate".into(),
+        format!("{min}k"),
+        "-maxrate".into(),
+        format!("{max}k"),
+        "-bufsize".into(),
+        format!("{}k", max * 2),
+    ]
 }
 
 impl FfmpegH264 {
     pub fn spawn(config: &VideoEncoderConfig) -> Result<Self> {
-        let profile = match config.h264_profile.unwrap_or(H264Profile::ConstrainedBaseline) {
+        let profile = match config
+            .h264_profile
+            .unwrap_or(H264Profile::ConstrainedBaseline)
+        {
             H264Profile::ConstrainedBaseline => "baseline",
             H264Profile::Main => "main",
         };
         let mut child = ffmpeg_command()
-            .args(["-hide_banner", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgba", "-s"])
+            .args([
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-f",
+                "rawvideo",
+                "-pix_fmt",
+                "rgba",
+                "-s",
+            ])
             .arg(format!("{}x{}", config.width, config.height))
-            .args(["-r", &config.fps.to_string(), "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", profile])
-            .args(["-pix_fmt", "yuv420p", "-bf", "0", "-g", &config.keyframe_interval.max(1).to_string()])
+            .args([
+                "-r",
+                &config.fps.to_string(),
+                "-i",
+                "-",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "ultrafast",
+                "-tune",
+                "zerolatency",
+                "-profile:v",
+                profile,
+            ])
+            .args([
+                "-pix_fmt",
+                "yuv420p",
+                "-bf",
+                "0",
+                "-g",
+                &config.keyframe_interval.max(1).to_string(),
+            ])
             .args(x264_rate_args(config))
-            .args(["-x264-params", &format!("aud=1:repeat-headers=1:sliced-threads=0:threads={}", x264_threads(config.width, config.height, config.fps))])
+            .args([
+                "-x264-params",
+                &format!(
+                    "aud=1:repeat-headers=1:sliced-threads=0:threads={}",
+                    x264_threads(config.width, config.height, config.fps)
+                ),
+            ])
             .args(["-f", "h264", "-"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -137,7 +204,10 @@ impl FfmpegH264 {
             .spawn()
             .map_err(|e| Error::Encoder(format!("ffmpeg: {e}")))?;
         let stdin = child.stdin.take();
-        let mut stdout = child.stdout.take().ok_or(Error::Encoder("ffmpeg stdout".into()))?;
+        let mut stdout = child
+            .stdout
+            .take()
+            .ok_or(Error::Encoder("ffmpeg stdout".into()))?;
         let (tx, rx) = mpsc::channel();
         std::thread::Builder::new()
             .name("phoenix-h264-out".into())
@@ -162,7 +232,14 @@ impl FfmpegH264 {
                 }
             })
             .map_err(Error::Io)?;
-        Ok(Self { child, stdin, rx, config: config.clone(), frames: 0, pending: AccessUnitQueue::default() })
+        Ok(Self {
+            child,
+            stdin,
+            rx,
+            config: config.clone(),
+            frames: 0,
+            pending: AccessUnitQueue::default(),
+        })
     }
 }
 
@@ -186,8 +263,13 @@ impl VideoEncoder for FfmpegH264 {
         if force_keyframe && self.frames > 0 {
             *self = Self::spawn(&self.config)?;
         }
-        let stdin = self.stdin.as_mut().ok_or(Error::Encoder("ffmpeg closed".into()))?;
-        stdin.write_all(&frame.data).map_err(|e| Error::Encoder(format!("ffmpeg write: {e}")))?;
+        let stdin = self
+            .stdin
+            .as_mut()
+            .ok_or(Error::Encoder("ffmpeg closed".into()))?;
+        stdin
+            .write_all(&frame.data)
+            .map_err(|e| Error::Encoder(format!("ffmpeg write: {e}")))?;
         self.frames += 1;
         self.pending.submitted(frame.pts_us);
         while let Ok(au) = self.rx.try_recv() {
@@ -246,7 +328,9 @@ pub fn parse_decoder_list(out: &str) -> DecoderSupport {
     let mut d = DecoderSupport::default();
     for line in out.lines() {
         let mut parts = line.split_whitespace();
-        let (Some(flags), Some(name)) = (parts.next(), parts.next()) else { continue };
+        let (Some(flags), Some(name)) = (parts.next(), parts.next()) else {
+            continue;
+        };
         if !flags.starts_with('V') {
             continue;
         }
@@ -324,15 +408,40 @@ pub fn ivf_frame(codec: Codec, frame: &[u8], pts: u64) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-pub fn decode_args(codec: Codec, max: (u32, u32), hwaccel: Option<&str>, dav1d: bool) -> Vec<String> {
-    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error"].map(String::from).to_vec();
+pub fn decode_args(
+    codec: Codec,
+    max: (u32, u32),
+    hwaccel: Option<&str>,
+    dav1d: bool,
+) -> Vec<String> {
+    let mut a: Vec<String> = ["-hide_banner", "-loglevel", "error"]
+        .map(String::from)
+        .to_vec();
     let software_av1 = codec == Codec::Av1 && hwaccel.is_none();
-    let max = if software_av1 { (max.0.min(1280), max.1.min(720)) } else { max };
+    let max = if software_av1 {
+        (max.0.min(1280), max.1.min(720))
+    } else {
+        max
+    };
     if let Some(h) = hwaccel {
         a.extend(["-hwaccel".into(), h.into()]);
     }
     let threads = if software_av1 { "6" } else { "2" };
-    a.extend(["-filter_threads", "1", "-threads", threads, "-probesize", "32", "-analyzeduration", "0", "-flags", "low_delay"].map(String::from));
+    a.extend(
+        [
+            "-filter_threads",
+            "1",
+            "-threads",
+            threads,
+            "-probesize",
+            "32",
+            "-analyzeduration",
+            "0",
+            "-flags",
+            "low_delay",
+        ]
+        .map(String::from),
+    );
     if codec == Codec::Av1 {
         if hwaccel.is_some() {
             a.extend(["-c:v", "av1"].map(String::from));
@@ -345,7 +454,24 @@ pub fn decode_args(codec: Codec, max: (u32, u32), hwaccel: Option<&str>, dav1d: 
         "scale=w='min(iw,{})':h='min(ih,{})':force_original_aspect_ratio=decrease:force_divisible_by=2:flags=fast_bilinear,format=bgra,vflip",
         max.0, max.1
     ));
-    a.extend(["-fps_mode", "passthrough", "-flush_packets", "1", "-f", "image2pipe", "-c:v", "bmp", "-threads", "1", "-pix_fmt", "bgra", "-"].map(String::from));
+    a.extend(
+        [
+            "-fps_mode",
+            "passthrough",
+            "-flush_packets",
+            "1",
+            "-f",
+            "image2pipe",
+            "-c:v",
+            "bmp",
+            "-threads",
+            "1",
+            "-pix_fmt",
+            "bgra",
+            "-",
+        ]
+        .map(String::from),
+    );
     a
 }
 
@@ -413,7 +539,9 @@ pub fn ivf_payloads(data: &[u8]) -> Vec<Vec<u8>> {
     let mut o = 32;
     while o + 12 <= data.len() {
         let n = u32::from_le_bytes([data[o], data[o + 1], data[o + 2], data[o + 3]]) as usize;
-        let Some(f) = data.get(o + 12..o + 12 + n) else { break };
+        let Some(f) = data.get(o + 12..o + 12 + n) else {
+            break;
+        };
         out.push(f.to_vec());
         o += 12 + n;
     }
@@ -425,16 +553,69 @@ pub fn synthetic_frames(codec: Codec, source: &str, frames: u32) -> Option<Vec<V
     let n = n.as_str();
     match codec {
         Codec::H264 => {
-            let mut buf = encode_lavfi(&[source, "-frames:v", n, "-c:v", "libx264", "-bf", "0", "-pix_fmt", "yuv420p", "-x264-params", "aud=1", "-f", "h264", "-"])?;
+            let mut buf = encode_lavfi(&[
+                source,
+                "-frames:v",
+                n,
+                "-c:v",
+                "libx264",
+                "-bf",
+                "0",
+                "-pix_fmt",
+                "yuv420p",
+                "-x264-params",
+                "aud=1",
+                "-f",
+                "h264",
+                "-",
+            ])?;
             buf.extend_from_slice(&[0, 0, 0, 1, 9, 0xf0]);
             let mut out = Vec::new();
             split_access_units(&mut buf, &mut out);
             Some(out)
         }
-        Codec::Vp8 => encode_lavfi(&[source, "-frames:v", n, "-c:v", "libvpx", "-deadline", "realtime", "-f", "ivf", "-"]).map(|d| ivf_payloads(&d)),
-        Codec::Av1 => encode_lavfi(&[source, "-frames:v", n, "-c:v", "libaom-av1", "-cpu-used", "8", "-usage", "realtime", "-f", "ivf", "-"])
-            .or_else(|| encode_lavfi(&[source, "-frames:v", n, "-c:v", "libsvtav1", "-preset", "12", "-f", "ivf", "-"]))
-            .map(|d| ivf_payloads(&d)),
+        Codec::Vp8 => encode_lavfi(&[
+            source,
+            "-frames:v",
+            n,
+            "-c:v",
+            "libvpx",
+            "-deadline",
+            "realtime",
+            "-f",
+            "ivf",
+            "-",
+        ])
+        .map(|d| ivf_payloads(&d)),
+        Codec::Av1 => encode_lavfi(&[
+            source,
+            "-frames:v",
+            n,
+            "-c:v",
+            "libaom-av1",
+            "-cpu-used",
+            "8",
+            "-usage",
+            "realtime",
+            "-f",
+            "ivf",
+            "-",
+        ])
+        .or_else(|| {
+            encode_lavfi(&[
+                source,
+                "-frames:v",
+                n,
+                "-c:v",
+                "libsvtav1",
+                "-preset",
+                "12",
+                "-f",
+                "ivf",
+                "-",
+            ])
+        })
+        .map(|d| ivf_payloads(&d)),
         _ => None,
     }
     .filter(|f| !f.is_empty())
@@ -461,7 +642,8 @@ impl FfmpegDecoder {
     }
 
     pub fn spawn_with(codec: Codec, max: (u32, u32), hwaccel: Option<&str>) -> Result<Self> {
-        let header = ivf_header(codec, max.0 as u16, max.1 as u16).ok_or_else(|| Error::Unsupported(format!("no {} decoder", codec.name())))?;
+        let header = ivf_header(codec, max.0 as u16, max.1 as u16)
+            .ok_or_else(|| Error::Unsupported(format!("no {} decoder", codec.name())))?;
         let mut child = ffmpeg_command()
             .args(decode_args(codec, max, hwaccel, decoder_support().dav1d))
             .stdin(Stdio::piped())
@@ -469,19 +651,27 @@ impl FfmpegDecoder {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| Error::Encoder(format!("ffmpeg decoder: {e}")))?;
-        let mut stdin = child.stdin.take().ok_or(Error::Encoder("ffmpeg decoder stdin".into()))?;
-        let stdout = child.stdout.take().ok_or(Error::Encoder("ffmpeg decoder stdout".into()))?;
+        let mut stdin = child
+            .stdin
+            .take()
+            .ok_or(Error::Encoder("ffmpeg decoder stdin".into()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or(Error::Encoder("ffmpeg decoder stdout".into()))?;
         let capacity = if codec == Codec::Av1 { 24 } else { 12 };
         let (input, pending) = mpsc::sync_channel::<Vec<u8>>(capacity);
-        let writer = std::thread::Builder::new().name("phoenix-video-out".into()).spawn(move || {
-            if stdin.write_all(&header).is_ok() {
-                for packet in pending {
-                    if stdin.write_all(&packet).is_err() {
-                        break;
+        let writer = std::thread::Builder::new()
+            .name("phoenix-video-out".into())
+            .spawn(move || {
+                if stdin.write_all(&header).is_ok() {
+                    for packet in pending {
+                        if stdin.write_all(&packet).is_err() {
+                            break;
+                        }
                     }
                 }
-            }
-        });
+            });
         if let Err(e) = writer {
             let _ = child.kill();
             let _ = child.wait();
@@ -500,11 +690,21 @@ impl FfmpegDecoder {
                     let hook = hook.lock().ok().and_then(|h| h.clone());
                     let frame = match hook {
                         Some(hook) => {
-                            let frame = VideoFrame { width: w, height: h, pts_us: serial, data: std::sync::Arc::from(buf.as_slice()) };
+                            let frame = VideoFrame {
+                                width: w,
+                                height: h,
+                                pts_us: serial,
+                                data: std::sync::Arc::from(buf.as_slice()),
+                            };
                             hook(&frame, buf);
                             frame
                         }
-                        None => VideoFrame { width: w, height: h, pts_us: serial, data: std::sync::Arc::from(buf) },
+                        None => VideoFrame {
+                            width: w,
+                            height: h,
+                            pts_us: serial,
+                            data: std::sync::Arc::from(buf),
+                        },
                     };
                     if let Ok(mut s) = slot.lock() {
                         let previous = s.replace(frame);
@@ -519,7 +719,16 @@ impl FfmpegDecoder {
             let _ = child.wait();
             return Err(Error::Io(e));
         }
-        Ok(Self { child, input, codec, pts: 0, hwaccel: hwaccel.is_some(), latest, decoded, sink })
+        Ok(Self {
+            child,
+            input,
+            codec,
+            pts: 0,
+            hwaccel: hwaccel.is_some(),
+            latest,
+            decoded,
+            sink,
+        })
     }
 
     pub fn codec(&self) -> Codec {
@@ -550,14 +759,18 @@ impl FfmpegDecoder {
 
     pub fn push(&mut self, frame: &[u8]) -> Result<()> {
         let packet = ivf_frame(self.codec, frame, self.pts)?;
-        self.input.send(packet).map_err(|_| Error::Encoder("ffmpeg decoder closed".into()))?;
+        self.input
+            .send(packet)
+            .map_err(|_| Error::Encoder("ffmpeg decoder closed".into()))?;
         self.pts += 1;
         Ok(())
     }
 
     pub fn try_push(&mut self, frame: &[u8]) -> Result<()> {
         let packet = ivf_frame(self.codec, frame, self.pts)?;
-        self.input.try_send(packet).map_err(|e| Error::Encoder(format!("ffmpeg decoder input: {e}")))?;
+        self.input
+            .try_send(packet)
+            .map_err(|e| Error::Encoder(format!("ffmpeg decoder input: {e}")))?;
         self.pts += 1;
         Ok(())
     }
@@ -576,10 +789,20 @@ mod tests {
 
     #[test]
     fn x264_gets_the_client_min_and_max_bitrates() {
-        let screen = VideoEncoderConfig::new(crate::codec::Codec::H264, 1920, 1080, 30, 9_000_000, true);
-        assert_eq!((screen.min_bitrate_bps, screen.target_bitrate_bps), (500_000, 600_000));
-        assert_eq!(x264_rate_args(&screen), ["-b:v", "9000k", "-minrate", "500k", "-maxrate", "9000k", "-bufsize", "18000k"]);
-        let cam = VideoEncoderConfig::new(crate::codec::Codec::H264, 1280, 720, 30, 2_500_000, false);
+        let screen =
+            VideoEncoderConfig::new(crate::codec::Codec::H264, 1920, 1080, 30, 9_000_000, true);
+        assert_eq!(
+            (screen.min_bitrate_bps, screen.target_bitrate_bps),
+            (500_000, 600_000)
+        );
+        assert_eq!(
+            x264_rate_args(&screen),
+            [
+                "-b:v", "9000k", "-minrate", "500k", "-maxrate", "9000k", "-bufsize", "18000k"
+            ]
+        );
+        let cam =
+            VideoEncoderConfig::new(crate::codec::Codec::H264, 1280, 720, 30, 2_500_000, false);
         assert_eq!(cam.min_bitrate_bps, 150_000);
         assert_eq!(x264_rate_args(&cam)[3], "150k");
     }
@@ -594,14 +817,26 @@ mod tests {
             q.received(vec![0, 0, 0, 1, 0x41]);
         }
         assert_eq!(q.next(0).map(|e| e.pts_us), Some(10));
-        assert_eq!(q.drain().iter().map(|e| e.pts_us).collect::<Vec<_>>(), vec![20, 30]);
+        assert_eq!(
+            q.drain().iter().map(|e| e.pts_us).collect::<Vec<_>>(),
+            vec![20, 30]
+        );
         assert!(q.drain().is_empty());
-        assert_eq!((x264_threads(1280, 720, 30), x264_threads(1920, 1080, 60), x264_threads(2560, 1440, 60)), (1, 1, 2));
+        assert_eq!(
+            (
+                x264_threads(1280, 720, 30),
+                x264_threads(1920, 1080, 60),
+                x264_threads(2560, 1440, 60)
+            ),
+            (1, 1, 2)
+        );
     }
 
     #[test]
     fn splits_on_access_unit_delimiters() {
-        let mut buf = vec![0, 0, 0, 1, 9, 0x10, 0, 0, 0, 1, 0x65, 1, 2, 0, 0, 0, 1, 9, 0x10, 0, 0, 0, 1, 0x41, 3];
+        let mut buf = vec![
+            0, 0, 0, 1, 9, 0x10, 0, 0, 0, 1, 0x65, 1, 2, 0, 0, 0, 1, 9, 0x10, 0, 0, 0, 1, 0x41, 3,
+        ];
         let mut out = Vec::new();
         split_access_units(&mut buf, &mut out);
         assert_eq!(out.len(), 1);
@@ -625,8 +860,15 @@ mod tests {
         assert!(software.windows(2).any(|pair| pair == ["-c:v", "libdav1d"]));
         assert!(software.windows(2).any(|pair| pair == ["-threads", "6"]));
         assert_eq!(a[pos("-f") + 1], "ivf");
-        assert!(a.iter().any(|x| x.contains("min(iw,1280)") && x.contains("force_original_aspect_ratio=decrease")));
-        assert!(!decode_args(Codec::Vp8, (640, 360), None, true).iter().any(|x| x == "-hwaccel" || x == "libdav1d"));
+        assert!(
+            a.iter().any(|x| x.contains("min(iw,1280)")
+                && x.contains("force_original_aspect_ratio=decrease"))
+        );
+        assert!(
+            !decode_args(Codec::Vp8, (640, 360), None, true)
+                .iter()
+                .any(|x| x == "-hwaccel" || x == "libdav1d")
+        );
     }
 
     #[test]
@@ -651,7 +893,9 @@ mod tests {
         if !available() || !decoder_support().dav1d {
             return;
         }
-        let Some(frames) = synthetic_frames(Codec::Av1, "testsrc2=s=1920x1080:r=60", 90) else { return };
+        let Some(frames) = synthetic_frames(Codec::Av1, "testsrc2=s=1920x1080:r=60", 90) else {
+            return;
+        };
         assert_eq!(frames.len(), 90);
         let mut decoder = FfmpegDecoder::spawn_with(Codec::Av1, STREAM_MAX, None).unwrap();
         let start = Instant::now();
@@ -664,17 +908,25 @@ mod tests {
         while decoder.decoded() < 85 && Instant::now() < deadline {
             std::thread::sleep(Duration::from_millis(10));
         }
-        assert!(decoder.decoded() >= 85, "only {} AV1 frames decoded", decoder.decoded());
+        assert!(
+            decoder.decoded() >= 85,
+            "only {} AV1 frames decoded",
+            decoder.decoded()
+        );
         let latest = decoder.latest.lock().unwrap().clone().unwrap();
         assert_eq!((latest.width, latest.height), CAMERA_MAX);
     }
 
     #[test]
     fn pam_frames_become_bgra() {
-        let mut data = b"P7\nWIDTH 2\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n".to_vec();
+        let mut data =
+            b"P7\nWIDTH 2\nHEIGHT 1\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n".to_vec();
         data.extend_from_slice(&[10, 20, 30, 255, 40, 50, 60, 255]);
         let mut r = std::io::Cursor::new(data);
-        assert_eq!(read_pam(&mut r), Some((2, 1, vec![30, 20, 10, 255, 60, 50, 40, 255])));
+        assert_eq!(
+            read_pam(&mut r),
+            Some((2, 1, vec![30, 20, 10, 255, 60, 50, 40, 255]))
+        );
         assert_eq!(read_pam(&mut r), None);
     }
 
@@ -682,11 +934,22 @@ mod tests {
         use crate::rtp::{Packetizer, RtpHeader};
         use crate::video_rx::{Layer, VideoReceiver};
         let mut rx = VideoReceiver::default();
-        rx.set_layers(1, vec![Layer { ssrc: 9, rtx_ssrc: 0, quality: 100 }]);
+        rx.set_layers(
+            1,
+            vec![Layer {
+                ssrc: 9,
+                rtx_ssrc: 0,
+                quality: 100,
+            }],
+        );
         let now = std::time::Instant::now();
         let mut seq = 0u16;
         let mut out = Vec::new();
-        rx.push(&RtpHeader::new(codec.payload_type(), seq, 0, 9, true), &[0x10, 0, 0, 0, 0x65], now);
+        rx.push(
+            &RtpHeader::new(codec.payload_type(), seq, 0, 9, true),
+            &[0x10, 0, 0, 0, 0x65],
+            now,
+        );
         for (i, f) in frames.iter().enumerate() {
             let pl = match codec {
                 Codec::H264 => crate::rtp::h264::H264Packetizer::new().packetize(f, 1100),
@@ -697,7 +960,13 @@ mod tests {
             let n = pl.len();
             for (k, p) in pl.into_iter().enumerate() {
                 seq = seq.wrapping_add(1);
-                let h = RtpHeader::new(codec.payload_type(), seq, (i as u32 + 1) * 9000, 9, k + 1 == n);
+                let h = RtpHeader::new(
+                    codec.payload_type(),
+                    seq,
+                    (i as u32 + 1) * 9000,
+                    9,
+                    k + 1 == n,
+                );
                 out.extend(rx.push(&h, &p, now));
             }
         }
@@ -725,11 +994,18 @@ mod tests {
             if !decoder_support().codecs.contains(&codec) {
                 continue;
             }
-            let Some(frames) = synthetic_frames(codec, "color=c=red:s=160x90:r=10", 3) else { continue };
-            let f = decode_through_rtp(codec, &frames, CAMERA_MAX).unwrap_or_else(|| panic!("{} did not decode", codec.name()));
+            let Some(frames) = synthetic_frames(codec, "color=c=red:s=160x90:r=10", 3) else {
+                continue;
+            };
+            let f = decode_through_rtp(codec, &frames, CAMERA_MAX)
+                .unwrap_or_else(|| panic!("{} did not decode", codec.name()));
             assert_eq!((f.width, f.height), (160, 90), "{}", codec.name());
             let px = &f.data[(45 * 160 + 80) * 4..][..4];
-            assert!(px[2] > 200 && px[1] < 60 && px[0] < 60, "{} centre pixel {px:?} is not red in BGRA", codec.name());
+            assert!(
+                px[2] > 200 && px[1] < 60 && px[0] < 60,
+                "{} centre pixel {px:?} is not red in BGRA",
+                codec.name()
+            );
         }
     }
 
@@ -738,7 +1014,9 @@ mod tests {
         if !available() || !decoder_support().codecs.contains(&Codec::Vp8) {
             return;
         }
-        let Some(frames) = synthetic_frames(Codec::Vp8, "color=c=red:s=360x640:r=10", 3) else { return };
+        let Some(frames) = synthetic_frames(Codec::Vp8, "color=c=red:s=360x640:r=10", 3) else {
+            return;
+        };
         let f = decode_through_rtp(Codec::Vp8, &frames, (320, 180)).expect("vp8 decode");
         assert_eq!(f.height, 180);
         assert!((100..=102).contains(&f.width), "{}x{}", f.width, f.height);
@@ -747,7 +1025,10 @@ mod tests {
     #[test]
     fn access_units_leave_one_at_a_time_with_their_own_timestamp() {
         let mut q = AccessUnitQueue::default();
-        let idr = vec![0, 0, 0, 1, 9, 0x10, 0, 0, 0, 1, 0x67, 0x42, 0, 0, 0, 1, 0x68, 0xce, 0, 0, 0, 1, 0x65, 0x88];
+        let idr = vec![
+            0, 0, 0, 1, 9, 0x10, 0, 0, 0, 1, 0x67, 0x42, 0, 0, 0, 1, 0x68, 0xce, 0, 0, 0, 1, 0x65,
+            0x88,
+        ];
         let p1 = vec![0, 0, 0, 1, 9, 0x30, 0, 0, 0, 1, 0x41, 0x9a];
         let p2 = vec![0, 0, 0, 1, 9, 0x30, 0, 0, 0, 1, 0x41, 0x9b];
         q.submitted(0);

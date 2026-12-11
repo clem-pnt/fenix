@@ -37,7 +37,9 @@ pub fn pick(list: &[Value], kind: u8, id: u32) -> Option<&Value> {
     if premium.is_empty() {
         return list.first();
     }
-    premium.get(id as usize).or_else(|| premium.get(id as usize % premium.len()))
+    premium
+        .get(id as usize)
+        .or_else(|| premium.get(id as usize % premium.len()))
 }
 
 pub fn with_image(anim: &Value, data_uri: &str) -> Value {
@@ -83,8 +85,14 @@ mod tests {
         let v = extract(js);
         assert_eq!(v.len(), 2);
         assert_eq!(v[1]["d"], "it's");
-        assert_eq!(pick(&v, BASIC, 7).and_then(|x| x["nm"].as_str()), Some("FrameEffect_10-1_Out"));
-        assert_eq!(pick(&v, PREMIUM, 0).and_then(|x| x["nm"].as_str()), Some("FrameEffect_01-1_Out"));
+        assert_eq!(
+            pick(&v, BASIC, 7).and_then(|x| x["nm"].as_str()),
+            Some("FrameEffect_10-1_Out")
+        );
+        assert_eq!(
+            pick(&v, PREMIUM, 0).and_then(|x| x["nm"].as_str()),
+            Some("FrameEffect_01-1_Out")
+        );
         let w = with_image(&v[0], "data:image/png;base64,AA");
         assert_eq!(w["assets"][0]["p"], "data:image/png;base64,AA");
         assert!((phoenix_media::lottie::duration(&v[0]).as_secs_f64() - 79. / 60.).abs() < 1e-6);

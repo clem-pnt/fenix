@@ -1,5 +1,6 @@
 use gpui::{
-    AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled, Window, div, prelude::*,
+    AnyElement, Context, Div, ElementId, FontWeight, IntoElement, ParentElement, SharedString,
+    Stateful, Styled, Window, div, prelude::*,
 };
 
 use phoenix_theme::{AppTheme, Palette, c, generated::idx, tok, z};
@@ -47,15 +48,33 @@ pub fn divider_gap() -> f32 {
 }
 
 pub fn note(t: impl Into<SharedString>) -> Div {
-    div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(t.into())
+    div()
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .text_color(c(tok(idx::TEXT_SUBTLE)))
+        .child(t.into())
 }
 
 pub fn divider() -> Div {
-    div().my(z(divider_gap())).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE)))
+    div()
+        .my(z(divider_gap()))
+        .h(z(1.))
+        .bg(c(tok(idx::BORDER_SUBTLE)))
 }
 
 pub fn category(title: impl Into<SharedString>, rows: Vec<AnyElement>) -> Div {
-    div().flex().flex_col().child(h1(title)).child(div().h(z(1.))).child(div().flex().flex_col().gap(z(phoenix_theme::space::xs())).children(rows))
+    div()
+        .flex()
+        .flex_col()
+        .child(h1(title))
+        .child(div().h(z(1.)))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(z(phoenix_theme::space::xs()))
+                .children(rows),
+        )
 }
 
 pub fn secondary(id: impl Into<String>, label: impl Into<SharedString>) -> Stateful<Div> {
@@ -71,7 +90,10 @@ pub fn slider<H: SettingsViewHost>(
     set: impl Fn(&mut H, f32, &mut Context<H>) + 'static,
     cx: &mut Context<H>,
 ) -> Div {
-    let labels = values.iter().map(|v| SharedString::from(format!("{v}{unit}"))).collect();
+    let labels = values
+        .iter()
+        .map(|v| SharedString::from(format!("{v}{unit}")))
+        .collect();
     let vals: Vec<f32> = values.to_vec();
     let ent = cx.entity();
     controls::marker_slider(
@@ -86,32 +108,61 @@ pub fn slider<H: SettingsViewHost>(
     )
 }
 
-pub fn field_row(label: impl Into<SharedString>, value: SharedString, action: Option<AnyElement>) -> AnyElement {
+pub fn field_row(
+    label: impl Into<SharedString>,
+    value: SharedString,
+    action: Option<AnyElement>,
+) -> AnyElement {
     let trailing = div()
         .flex()
         .items_center()
         .gap(z(phoenix_theme::space::md()))
-        .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(value))
+        .child(
+            div()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .child(value),
+        )
         .children(action);
     controls::control_item(label, None, Some(trailing.into_any_element())).into_any_element()
 }
 
-pub fn filtered(q: &str, title: Option<SharedString>, rows: Vec<(SharedString, AnyElement)>) -> Option<Div> {
+pub fn filtered(
+    q: &str,
+    title: Option<SharedString>,
+    rows: Vec<(SharedString, AnyElement)>,
+) -> Option<Div> {
     let whole = q.is_empty() || title.as_ref().is_some_and(|t| t.to_lowercase().contains(q));
-    let kept: Vec<AnyElement> = rows.into_iter().filter(|(t, _)| whole || t.to_lowercase().contains(q)).map(|(_, r)| r).collect();
+    let kept: Vec<AnyElement> = rows
+        .into_iter()
+        .filter(|(t, _)| whole || t.to_lowercase().contains(q))
+        .map(|(_, r)| r)
+        .collect();
     if kept.is_empty() {
         return None;
     }
     Some(match title {
         Some(t) => category(t, kept),
-        None => div().flex().flex_col().gap(z(phoenix_theme::space::xs())).children(kept),
+        None => div()
+            .flex()
+            .flex_col()
+            .gap(z(phoenix_theme::space::xs()))
+            .children(kept),
     })
 }
 
 pub fn profiles<H: SettingsViewHost>(app: &H) -> Div {
     let me = app.me();
     let label = |k: &str| {
-        div().pb(z(8.)).text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(phoenix_i18n::t!(k))
+        div()
+            .pb(z(8.))
+            .text_size(z(14.))
+            .line_height(z(18.))
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(c(tok(idx::TEXT_STRONG)))
+            .child(phoenix_i18n::t!(k))
     };
     let tile = |w: f32, h: f32| {
         div()
@@ -126,25 +177,68 @@ pub fn profiles<H: SettingsViewHost>(app: &H) -> Div {
             .items_center()
             .justify_center()
     };
-    let plus = || gpui::svg().path(phoenix_theme::icons::path("plus-circle")).size(z(24.)).text_color(c(tok(idx::ICON_DEFAULT)));
+    let plus = || {
+        gpui::svg()
+            .path(phoenix_theme::icons::path("plus-circle"))
+            .size(z(24.))
+            .text_color(c(tok(idx::ICON_DEFAULT)))
+    };
     let banner = Palette::BLURPLE;
-    let section = |k: &str, body: Div| div().pb(z(24.)).flex().flex_col().child(label(k)).child(body);
+    let section = |k: &str, body: Div| {
+        div()
+            .pb(z(24.))
+            .flex()
+            .flex_col()
+            .child(label(k))
+            .child(body)
+    };
     let styles = div()
         .w(z(208.))
         .flex_none()
         .flex()
         .flex_col()
-        .child(section("sp.pf.nameplate", tile(208., 48.).justify_between().px(z(8.)).child(avatar(Some(me), 32.)).child(plus())))
+        .child(section(
+            "sp.pf.nameplate",
+            tile(208., 48.)
+                .justify_between()
+                .px(z(8.))
+                .child(avatar(Some(me), 32.))
+                .child(plus()),
+        ))
         .child(section(
             "sp.pf.avatar",
-            div().flex().gap(z(8.)).child(tile(100., 100.).child(avatar(Some(me), 72.))).child(tile(100., 100.).child(plus())),
+            div()
+                .flex()
+                .gap(z(8.))
+                .child(tile(100., 100.).child(avatar(Some(me), 72.)))
+                .child(tile(100., 100.).child(plus())),
         ))
         .child(section(
             "sp.pf.name_style",
-            tile(208., 42.).child(div().text_size(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(me.display_name.clone())),
+            tile(208., 42.).child(
+                div()
+                    .text_size(z(20.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(c(tok(idx::TEXT_STRONG)))
+                    .child(me.display_name.clone()),
+            ),
         ))
-        .child(section("sp.pf.theme", div().flex().gap(z(8.)).child(tile(100., 100.).bg(c(banner))).child(tile(100., 100.).child(plus()))))
-        .child(section("sp.pf.effect", div().flex().gap(z(8.)).child(tile(100., 100.).child(plus())).child(tile(100., 100.).child(plus()))));
+        .child(section(
+            "sp.pf.theme",
+            div()
+                .flex()
+                .gap(z(8.))
+                .child(tile(100., 100.).bg(c(banner)))
+                .child(tile(100., 100.).child(plus())),
+        ))
+        .child(section(
+            "sp.pf.effect",
+            div()
+                .flex()
+                .gap(z(8.))
+                .child(tile(100., 100.).child(plus()))
+                .child(tile(100., 100.).child(plus())),
+        ));
     let card = div()
         .flex_1()
         .min_w_0()
@@ -159,15 +253,52 @@ pub fn profiles<H: SettingsViewHost>(app: &H) -> Div {
                 .relative()
                 .px(z(16.))
                 .pb(z(16.))
-                .child(div().mt(z(-48.)).size(z(96.)).rounded_full().border_4().border_color(c(tok(idx::BACKGROUND_SURFACE_HIGH))).child(avatar(Some(me), 88.)))
-                .child(div().pt(z(12.)).text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::BOLD).text_color(c(tok(idx::TEXT_STRONG))).child(me.display_name.clone()))
-                .child(div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(me.name.clone())),
+                .child(
+                    div()
+                        .mt(z(-48.))
+                        .size(z(96.))
+                        .rounded_full()
+                        .border_4()
+                        .border_color(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
+                        .child(avatar(Some(me), 88.)),
+                )
+                .child(
+                    div()
+                        .pt(z(12.))
+                        .text_size(z(20.))
+                        .line_height(z(24.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .child(me.display_name.clone()),
+                )
+                .child(
+                    div()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .text_color(c(tok(idx::TEXT_DEFAULT)))
+                        .child(me.name.clone()),
+                ),
         );
     div()
         .flex()
         .flex_col()
-        .child(div().pb(z(24.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(phoenix_i18n::t!("sp.pf.main")))
-        .child(div().flex().gap(z(32.)).items_start().child(styles).child(card))
+        .child(
+            div()
+                .pb(z(24.))
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(phoenix_i18n::t!("sp.pf.main")),
+        )
+        .child(
+            div()
+                .flex()
+                .gap(z(32.))
+                .items_start()
+                .child(styles)
+                .child(card),
+        )
 }
 
 pub fn devices() -> Div {
@@ -175,7 +306,12 @@ pub fn devices() -> Div {
         phoenix_i18n::t!("settings.page.devices"),
         vec![
             note(phoenix_i18n::t!("settings.devices.note")).into_any_element(),
-            controls::control_item("Linux · Fenix", Some(phoenix_i18n::t!("settings.devices.this")), None).into_any_element(),
+            controls::control_item(
+                "Linux · Fenix",
+                Some(phoenix_i18n::t!("settings.devices.this")),
+                None,
+            )
+            .into_any_element(),
         ],
     )
 }
@@ -228,7 +364,12 @@ pub fn theme_card(t: AppTheme, selected: bool) -> Stateful<Div> {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(14.)).text_color(gpui::white())),
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("check"))
+                            .size(z(14.))
+                            .text_color(gpui::white()),
+                    ),
             )
         })
         .hover(|s| s.opacity(0.9))
@@ -270,62 +411,87 @@ fn page_icon(p: Page) -> &'static str {
     }
 }
 
-fn nav_item(id: impl Into<String>, icon: &str, label: impl Into<SharedString>, selected: bool, destructive: bool) -> Stateful<Div> {
-    let fg = if selected { idx::TEXT_STRONG } else { idx::TEXT_MUTED };
-    let label_fg = if destructive { idx::TEXT_FEEDBACK_CRITICAL } else { fg };
+fn nav_item(
+    id: impl Into<String>,
+    icon: &str,
+    label: impl Into<SharedString>,
+    selected: bool,
+    destructive: bool,
+) -> Stateful<Div> {
+    let fg = if selected {
+        idx::TEXT_STRONG
+    } else {
+        idx::TEXT_MUTED
+    };
+    let label_fg = if destructive {
+        idx::TEXT_FEEDBACK_CRITICAL
+    } else {
+        fg
+    };
     let id: String = id.into();
     let group: SharedString = format!("nav-{id}").into();
     let fade_key = phoenix_ui_kit::hover::key(("settings-nav", id.as_str()));
     let label: SharedString = label.into();
     let spoken = label.clone();
-    phoenix_ui_kit::a11y::named(div().tag(|| format!("settings-nav-{id}")).id(eid(id)), gpui::Role::Link, move || spoken)
-        .when(phoenix_ui_kit::a11y::on(), |d| d.aria_selected(selected))
-        .group(group.clone())
-        .relative()
-        .when(selected, |d| {
-            d.child(phoenix_ui_kit::hover::fade_to(
-                fade_key,
-                true,
-                c(tok(idx::BACKGROUND_MOD_MUTED)),
-                c(tok(idx::BACKGROUND_MOD_NORMAL)),
-                300,
-                phoenix_ui_kit::hover::EASE,
-                8.,
-            ))
+    phoenix_ui_kit::a11y::named(
+        div().tag(|| format!("settings-nav-{id}")).id(eid(id)),
+        gpui::Role::Link,
+        move || spoken,
+    )
+    .when(phoenix_ui_kit::a11y::on(), |d| d.aria_selected(selected))
+    .group(group.clone())
+    .relative()
+    .when(selected, |d| {
+        d.child(phoenix_ui_kit::hover::fade_to(
+            fade_key,
+            true,
+            c(tok(idx::BACKGROUND_MOD_MUTED)),
+            c(tok(idx::BACKGROUND_MOD_NORMAL)),
+            300,
+            phoenix_ui_kit::hover::EASE,
+            8.,
+        ))
+    })
+    .when(!selected, |d| {
+        phoenix_ui_kit::hover::forget(fade_key);
+        d
+    })
+    .p(z(phoenix_theme::space::xs()))
+    .rounded(z(8.))
+    .flex()
+    .items_center()
+    .gap(z(phoenix_theme::space::xs()))
+    .cursor_pointer()
+    .text_color(c(tok(fg)))
+    .when(!selected && !destructive, |d| {
+        d.hover(|s| {
+            s.bg(c(tok(idx::BACKGROUND_MOD_MUTED)))
+                .text_color(c(tok(idx::TEXT_STRONG)))
         })
-        .when(!selected, |d| {
-            phoenix_ui_kit::hover::forget(fade_key);
-            d
-        })
-        .p(z(phoenix_theme::space::xs()))
-        .rounded(z(8.))
-        .flex()
-        .items_center()
-        .gap(z(phoenix_theme::space::xs()))
-        .cursor_pointer()
-        .text_color(c(tok(fg)))
-        .when(!selected && !destructive, |d| {
-            d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_MUTED))).text_color(c(tok(idx::TEXT_STRONG))))
-        })
-        .when(destructive, |d| d.hover(|s| s.bg(c(tok(idx::BACKGROUND_FEEDBACK_MOD_CRITICAL)))))
-        .child(
-            gpui::svg()
-                .path(phoenix_theme::icons::path(icon))
-                .size(z(20.))
-                .flex_none()
-                .text_color(c(tok(fg)))
-                .when(!destructive, |d| d.group_hover(group, |s| s.text_color(c(tok(idx::TEXT_STRONG))))),
-        )
-        .child(
-            phoenix_ui_kit::bidi::align(div(), &label)
-                .flex_1()
-                .min_w_0()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .when(destructive, |d| d.text_color(c(tok(label_fg))))
-                .child(label),
-        )
+    })
+    .when(destructive, |d| {
+        d.hover(|s| s.bg(c(tok(idx::BACKGROUND_FEEDBACK_MOD_CRITICAL))))
+    })
+    .child(
+        gpui::svg()
+            .path(phoenix_theme::icons::path(icon))
+            .size(z(20.))
+            .flex_none()
+            .text_color(c(tok(fg)))
+            .when(!destructive, |d| {
+                d.group_hover(group, |s| s.text_color(c(tok(idx::TEXT_STRONG))))
+            }),
+    )
+    .child(
+        phoenix_ui_kit::bidi::align(div(), &label)
+            .flex_1()
+            .min_w_0()
+            .text_size(z(16.))
+            .line_height(z(20.))
+            .font_weight(FontWeight::MEDIUM)
+            .when(destructive, |d| d.text_color(c(tok(label_fg))))
+            .child(label),
+    )
 }
 
 fn subnav<H: SettingsViewHost>(rows: Vec<SharedString>, active: usize, cx: &mut Context<H>) -> Div {
@@ -347,32 +513,53 @@ fn subnav<H: SettingsViewHost>(rows: Vec<SharedString>, active: usize, cx: &mut 
                 .h(z(20. * n + row_gap * (n - 1.)))
                 .rounded(z(1.))
                 .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-                .child(div().mt(z((20. + row_gap) * active as f32)).w_full().h(z(20.)).rounded_full().bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))),
+                .child(
+                    div()
+                        .mt(z((20. + row_gap) * active as f32))
+                        .w_full()
+                        .h(z(20.))
+                        .rounded_full()
+                        .bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))),
+                ),
         )
-        .child(div().flex_1().min_w_0().flex().flex_col().gap(z(row_gap)).children(rows.into_iter().enumerate().map(|(i, t)| {
-            phoenix_ui_kit::bidi::align(div(), &t)
-                .id(("settings-subnav", i))
-                .cursor_pointer()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .text_color(c(tok(if i == active { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::TEXT_MUTED })))
-                .when(i != active, |d| d.hover(|s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))))
-                .on_click(cx.listener(move |a, _, _, cx| {
-                    if let Some(s) = st(a) {
-                        s.active_section = i;
-                        s.nested = None;
-                        let y = if i == 0 || total <= 1 {
-                            gpui::px(0.)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap(z(row_gap))
+                .children(rows.into_iter().enumerate().map(|(i, t)| {
+                    phoenix_ui_kit::bidi::align(div(), &t)
+                        .id(("settings-subnav", i))
+                        .cursor_pointer()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .text_color(c(tok(if i == active {
+                            idx::INTERACTIVE_TEXT_ACTIVE
                         } else {
-                            let frac = i as f32 / (total - 1) as f32;
-                            -(s.scroll.max_offset().y * frac)
-                        };
-                        s.scroll.set_offset(gpui::point(gpui::px(0.), y));
-                    }
-                    cx.notify();
-                }))
-                .child(t)
-        })))
+                            idx::TEXT_MUTED
+                        })))
+                        .when(i != active, |d| {
+                            d.hover(|s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
+                        })
+                        .on_click(cx.listener(move |a, _, _, cx| {
+                            if let Some(s) = st(a) {
+                                s.active_section = i;
+                                s.nested = None;
+                                let y = if i == 0 || total <= 1 {
+                                    gpui::px(0.)
+                                } else {
+                                    let frac = i as f32 / (total - 1) as f32;
+                                    -(s.scroll.max_offset().y * frac)
+                                };
+                                s.scroll.set_offset(gpui::point(gpui::px(0.), y));
+                            }
+                            cx.notify();
+                        }))
+                        .child(t)
+                })),
+        )
 }
 
 fn scrolled_section(s: &SettingsState, total: usize) -> usize {
@@ -392,7 +579,9 @@ fn copy_debug_info<H: SettingsViewHost>(app: &mut H, window: &mut Window, cx: &m
     DEBUG_COPIED.store(true, std::sync::atomic::Ordering::Relaxed);
     cx.notify();
     cx.spawn(async move |this, cx| {
-        cx.background_executor().timer(std::time::Duration::from_secs(2)).await;
+        cx.background_executor()
+            .timer(std::time::Duration::from_secs(2))
+            .await;
         DEBUG_COPIED.store(false, std::sync::atomic::Ordering::Relaxed);
         let _ = this.update(cx, |_, cx| cx.notify());
     })
@@ -406,11 +595,25 @@ fn open_log_dir<H: SettingsViewHost>(cx: &mut gpui::App) {
 }
 
 fn footer<H: SettingsViewHost>(cx: &mut Context<H>) -> Div {
-    static INFO: std::sync::OnceLock<phoenix_api::build_info::BuildInfo> = std::sync::OnceLock::new();
+    static INFO: std::sync::OnceLock<phoenix_api::build_info::BuildInfo> =
+        std::sync::OnceLock::new();
     let b = INFO.get_or_init(phoenix_api::build_info::BuildInfo::detect_fast);
-    let arch = if cfg!(target_arch = "aarch64") { "arm64" } else { "x64" };
-    let line = format!("{} {} • {} {arch}", b.release_channel, b.build_number, b.client_version);
-    let note = |t: SharedString, col: usize| div().text_size(z(10.)).line_height(z(12.)).text_color(c(tok(col))).child(t);
+    let arch = if cfg!(target_arch = "aarch64") {
+        "arm64"
+    } else {
+        "x64"
+    };
+    let line = format!(
+        "{} {} • {} {arch}",
+        b.release_channel, b.build_number, b.client_version
+    );
+    let note = |t: SharedString, col: usize| {
+        div()
+            .text_size(z(10.))
+            .line_height(z(12.))
+            .text_color(c(tok(col)))
+            .child(t)
+    };
     let bullet = || note("•".into(), idx::TEXT_MUTED);
     let link = |id: &'static str, d: Div| d.id(id).cursor_pointer().hover(|s| s.underline());
     div()
@@ -432,14 +635,27 @@ fn footer<H: SettingsViewHost>(cx: &mut Context<H>) -> Div {
                     link(
                         "settings-copy-debug",
                         note(
-                            if DEBUG_COPIED.load(std::sync::atomic::Ordering::Relaxed) { phoenix_i18n::t!("settings.footer.debug_copied") } else { phoenix_i18n::t!("settings.footer.copy_debug") },
+                            if DEBUG_COPIED.load(std::sync::atomic::Ordering::Relaxed) {
+                                phoenix_i18n::t!("settings.footer.debug_copied")
+                            } else {
+                                phoenix_i18n::t!("settings.footer.copy_debug")
+                            },
                             idx::TEXT_LINK,
                         ),
                     )
                     .on_click(cx.listener(|a, _, window, cx| copy_debug_info(a, window, cx))),
                 )
                 .child(bullet())
-                .child(link("settings-open-logs", note(phoenix_i18n::t!("settings.footer.open_logs"), idx::TEXT_LINK)).on_click(|_, _, cx| open_log_dir::<H>(cx))),
+                .child(
+                    link(
+                        "settings-open-logs",
+                        note(
+                            phoenix_i18n::t!("settings.footer.open_logs"),
+                            idx::TEXT_LINK,
+                        ),
+                    )
+                    .on_click(|_, _, cx| open_log_dir::<H>(cx)),
+                ),
         )
         .child(
             div()
@@ -447,15 +663,29 @@ fn footer<H: SettingsViewHost>(cx: &mut Context<H>) -> Div {
                 .flex_wrap()
                 .items_center()
                 .gap(z(4.))
-                .child(link("settings-privacy", note(phoenix_i18n::t!("settings.footer.privacy"), idx::TEXT_LINK)).on_click(|_, _, cx| cx.open_url("https://discord.com/privacy")))
+                .child(
+                    link(
+                        "settings-privacy",
+                        note(phoenix_i18n::t!("settings.footer.privacy"), idx::TEXT_LINK),
+                    )
+                    .on_click(|_, _, cx| cx.open_url("https://discord.com/privacy")),
+                )
                 .child(bullet())
-                .child(link("settings-terms", note(phoenix_i18n::t!("settings.footer.terms"), idx::TEXT_LINK)).on_click(|_, _, cx| cx.open_url("https://discord.com/terms")))
+                .child(
+                    link(
+                        "settings-terms",
+                        note(phoenix_i18n::t!("settings.footer.terms"), idx::TEXT_LINK),
+                    )
+                    .on_click(|_, _, cx| cx.open_url("https://discord.com/terms")),
+                )
                 .child(bullet())
                 .child(
                     note(phoenix_i18n::t!("settings.footer.more"), idx::TEXT_MUTED)
                         .id("settings-more")
                         .cursor_pointer()
-                        .when(H::more_menu_open(), |d| d.text_color(c(tok(idx::TEXT_DEFAULT))))
+                        .when(H::more_menu_open(), |d| {
+                            d.text_color(c(tok(idx::TEXT_DEFAULT)))
+                        })
                         .hover(|s| s.underline().text_color(c(tok(idx::TEXT_DEFAULT))))
                         .on_click(|ev, w, _| {
                             let b = ev.position();
@@ -482,25 +712,81 @@ fn subnav_rows<H: SettingsViewHost>(p: Page) -> Vec<SharedString> {
 
 fn subnav_keys(p: Page) -> &'static [&'static str] {
     match p {
-        Page::DataPrivacy => &["settings.sub.data_use", "settings.sub.profile_privacy", "settings.sub.e2ee"],
-        Page::PrivacySafety => &["settings.sub.content_filters", "settings.sub.spam", "settings.sub.dms", "settings.sub.friend_requests", "settings.sub.connected_games", "settings.sub.ignore_block"],
-        Page::Notifications => &["settings.sub.overview", "settings.sub.sounds", "settings.sub.badges", "settings.sub.email", "settings.sub.advanced_n"],
+        Page::DataPrivacy => &[
+            "settings.sub.data_use",
+            "settings.sub.profile_privacy",
+            "settings.sub.e2ee",
+        ],
+        Page::PrivacySafety => &[
+            "settings.sub.content_filters",
+            "settings.sub.spam",
+            "settings.sub.dms",
+            "settings.sub.friend_requests",
+            "settings.sub.connected_games",
+            "settings.sub.ignore_block",
+        ],
+        Page::Notifications => &[
+            "settings.sub.overview",
+            "settings.sub.sounds",
+            "settings.sub.badges",
+            "settings.sub.email",
+            "settings.sub.advanced_n",
+        ],
         Page::Billing => &["settings.sub.payment", "settings.sub.transactions"],
-        Page::VoiceVideo => &["settings.sub.voice", "settings.sub.camera", "settings.sub.streaming", "settings.sub.sounds", "settings.sub.soundboard", "settings.sub.advanced"],
-        Page::Appearance => &["settings.sub.theme", "settings.sub.app_icon", "settings.sub.messages", "settings.sub.chat_box", "settings.sub.search", "settings.sub.streamer"],
-        Page::Accessibility => &["settings.sub.readability", "settings.sub.density", "settings.sub.contrast", "settings.sub.motion", "settings.sub.audio_sr"],
-        Page::System => &["settings.sub.general", "settings.sub.custom_keys", "settings.sub.default_keys", "settings.sub.advanced_n"],
+        Page::VoiceVideo => &[
+            "settings.sub.voice",
+            "settings.sub.camera",
+            "settings.sub.streaming",
+            "settings.sub.sounds",
+            "settings.sub.soundboard",
+            "settings.sub.advanced",
+        ],
+        Page::Appearance => &[
+            "settings.sub.theme",
+            "settings.sub.app_icon",
+            "settings.sub.messages",
+            "settings.sub.chat_box",
+            "settings.sub.search",
+            "settings.sub.streamer",
+        ],
+        Page::Accessibility => &[
+            "settings.sub.readability",
+            "settings.sub.density",
+            "settings.sub.contrast",
+            "settings.sub.motion",
+            "settings.sub.audio_sr",
+        ],
+        Page::System => &[
+            "settings.sub.general",
+            "settings.sub.custom_keys",
+            "settings.sub.default_keys",
+            "settings.sub.advanced_n",
+        ],
         Page::RegisteredGames => &["settings.sub.current_game", "settings.sub.added_games"],
-        Page::Clips => &["game.clips.capture", "game.clips.settings", "game.clips.storage"],
-        Page::GameOverlay => &["game.overlay.overview", "game.overlay.widgets", "game.overlay.voice", "game.overlay.notifications"],
-        Page::ActivityPrivacy => &["settings.sub.what_share", "settings.sub.where_share", "settings.sub.joining"],
+        Page::Clips => &[
+            "game.clips.capture",
+            "game.clips.settings",
+            "game.clips.storage",
+        ],
+        Page::GameOverlay => &[
+            "game.overlay.overview",
+            "game.overlay.widgets",
+            "game.overlay.voice",
+            "game.overlay.notifications",
+        ],
+        Page::ActivityPrivacy => &[
+            "settings.sub.what_share",
+            "settings.sub.where_share",
+            "settings.sub.joining",
+        ],
         Page::Connections => &["settings.sub.connections", "settings.sub.authorized"],
         _ => &[],
     }
 }
 
 fn list_is_empty<H: SettingsViewHost>(q: &str) -> bool {
-    !NAV.iter().any(|(_, pages)| pages.iter().any(|p| H::page_matches(*p, q)))
+    !NAV.iter()
+        .any(|(_, pages)| pages.iter().any(|p| H::page_matches(*p, q)))
 }
 
 thread_local! {
@@ -543,7 +829,10 @@ fn reveal_probe() -> impl IntoElement {
     .size_full()
 }
 
-pub fn select_page<H: SettingsViewHost>(p: Page, cx: &mut Context<H>) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
+pub fn select_page<H: SettingsViewHost>(
+    p: Page,
+    cx: &mut Context<H>,
+) -> impl Fn(&gpui::ClickEvent, &mut Window, &mut gpui::App) + 'static {
     cx.listener(move |a, _, _, cx| go_to_page(a, p, cx))
 }
 
@@ -574,8 +863,12 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
         .items_center()
         .gap(z(12.))
         .cursor_pointer()
-        .when(cur == Page::Profiles, |d| d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-        .when(cur != Page::Profiles, |d| d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_MUTED)))))
+        .when(cur == Page::Profiles, |d| {
+            d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL)))
+        })
+        .when(cur != Page::Profiles, |d| {
+            d.hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_MUTED))))
+        })
         .on_click(select_page(Page::Profiles, cx))
         .child(
             div()
@@ -583,7 +876,9 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
                 .size(gpui::px(48.))
                 .flex_none()
                 .child(avatar(Some(app.me()), 48.))
-                .when_some(app.me().decoration.clone(), |d, src| d.child(phoenix_ui_kit::deco::layer(src, 48.))),
+                .when_some(app.me().decoration.clone(), |d, src| {
+                    d.child(phoenix_ui_kit::deco::layer(src, 48.))
+                }),
         )
         .child(
             div()
@@ -611,7 +906,13 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
                         .line_height(z(18.))
                         .text_color(c(tok(idx::TEXT_MUTED)))
                         .child(phoenix_i18n::t!("settings.edit_profiles"))
-                        .child(gpui::svg().path(phoenix_theme::icons::path("pen")).size(z(12.)).flex_none().text_color(c(tok(idx::TEXT_MUTED)))),
+                        .child(
+                            gpui::svg()
+                                .path(phoenix_theme::icons::path("pen"))
+                                .size(z(12.))
+                                .flex_none()
+                                .text_color(c(tok(idx::TEXT_MUTED))),
+                        ),
                 ),
         );
     let query = query(app, cx);
@@ -621,7 +922,14 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
             .min_w_0()
             .text_size(z(16.))
             .text_color(c(tok(idx::TEXT_DEFAULT)))
-            .child(gpui_component::input::Input::new(&input).aria_label(phoenix_i18n::t!("settings.search")).appearance(false).bordered(false).px_0().text_size(z(16.)))
+            .child(
+                gpui_component::input::Input::new(&input)
+                    .aria_label(phoenix_i18n::t!("settings.search"))
+                    .appearance(false)
+                    .bordered(false)
+                    .px_0()
+                    .text_size(z(16.)),
+            )
             .into_any_element(),
         None => div()
             .flex_1()
@@ -639,12 +947,24 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
         .gap(z(4.))
         .rounded(z(8.))
         .border_1()
-        .border_color(c(tok(if query.is_empty() { idx::INPUT_BORDER_DEFAULT } else { idx::INPUT_BORDER_ACTIVE })))
+        .border_color(c(tok(if query.is_empty() {
+            idx::INPUT_BORDER_DEFAULT
+        } else {
+            idx::INPUT_BORDER_ACTIVE
+        })))
         .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
         .child(
-            div().size(z(30.)).flex().items_center().justify_center().child(
-                gpui::svg().path(phoenix_theme::icons::path("search")).size(z(16.)).text_color(c(tok(idx::INPUT_ICON_DEFAULT))),
-            ),
+            div()
+                .size(z(30.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("search"))
+                        .size(z(16.))
+                        .text_color(c(tok(idx::INPUT_ICON_DEFAULT))),
+                ),
         )
         .child(field)
         .when(!query.is_empty(), |d| {
@@ -662,7 +982,12 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
                         }
                         cx.notify();
                     }))
-                    .child(gpui::svg().path(phoenix_theme::icons::path("settings/circle-x")).size(z(16.)).text_color(c(tok(idx::TEXT_SUBTLE)))),
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("settings/circle-x"))
+                            .size(z(16.))
+                            .text_color(c(tok(idx::TEXT_SUBTLE))),
+                    ),
             )
         });
     let fixed = div()
@@ -676,12 +1001,25 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
     let mut list = div().flex().flex_col().gap(z(phoenix_theme::space::xs()));
     let sections: Vec<(&str, Vec<Page>)> = NAV
         .iter()
-        .map(|(t, pages)| (*t, pages.iter().copied().filter(|p| H::page_matches(*p, &query)).collect::<Vec<_>>()))
+        .map(|(t, pages)| {
+            (
+                *t,
+                pages
+                    .iter()
+                    .copied()
+                    .filter(|p| H::page_matches(*p, &query))
+                    .collect::<Vec<_>>(),
+            )
+        })
         .filter(|(_, v)| !v.is_empty() || !searching)
         .collect();
     let last = sections.len().saturating_sub(1);
     for (ix, (title, pages)) in sections.into_iter().enumerate() {
-        let mut sec = div().pb(z(phoenix_theme::space::xs())).flex().flex_col().gap(z(4.));
+        let mut sec = div()
+            .pb(z(phoenix_theme::space::xs()))
+            .flex()
+            .flex_col()
+            .gap(z(4.));
         if ix != last {
             sec = sec.border_b_1().border_color(c(tok(idx::BORDER_SUBTLE)));
         }
@@ -699,29 +1037,58 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
             );
         }
         for p in pages {
-            let item = nav_item(format!("nav-{}", p.label()), page_icon(p), p.label(), p == cur, false).on_click(select_page(p, cx));
-            sec = sec.child(if p == cur { item.child(reveal_probe()) } else { item });
+            let item = nav_item(
+                format!("nav-{}", p.label()),
+                page_icon(p),
+                p.label(),
+                p == cur,
+                false,
+            )
+            .on_click(select_page(p, cx));
+            sec = sec.child(if p == cur {
+                item.child(reveal_probe())
+            } else {
+                item
+            });
             if p == cur && !searching {
                 let rows = subnav_rows::<H>(p);
                 if rows.len() > 1 {
-                    let active = app.settings().map_or(0, |s| s.nested.map_or_else(|| scrolled_section(s, rows.len()), Nested::sub_index));
+                    let active = app.settings().map_or(0, |s| {
+                        s.nested
+                            .map_or_else(|| scrolled_section(s, rows.len()), Nested::sub_index)
+                    });
                     sec = sec.child(subnav(rows, active, cx));
                 }
             }
         }
         if ix == last && !searching {
-            sec = sec.child(nav_item("nav-logout", "door-exit", phoenix_i18n::t!("settings.logout"), false, true).on_click(cx.listener(|a, _, _, cx| {
-                if let Some(s) = st(a) {
-                    s.confirm_logout = true;
-                }
-                cx.notify();
-            })));
+            sec = sec.child(
+                nav_item(
+                    "nav-logout",
+                    "door-exit",
+                    phoenix_i18n::t!("settings.logout"),
+                    false,
+                    true,
+                )
+                .on_click(cx.listener(|a, _, _, cx| {
+                    if let Some(s) = st(a) {
+                        s.confirm_logout = true;
+                    }
+                    cx.notify();
+                })),
+            );
             sec = sec.child(footer(cx));
         }
         list = list.child(sec);
     }
     if searching && last == 0 && list_is_empty::<H>(&query) {
-        list = list.child(div().p(z(10.)).text_size(z(16.)).text_color(c(tok(idx::TEXT_MUTED))).child(phoenix_i18n::t!("settings.no_results")));
+        list = list.child(
+            div()
+                .p(z(10.))
+                .text_size(z(16.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(phoenix_i18n::t!("settings.no_results")),
+        );
     }
     div()
         .w(z(253.))
@@ -742,44 +1109,66 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
                 .min_h_0()
                 .mr(z(4.))
                 .child(
-                    phoenix_ui_kit::a11y::named(div().id("settings-nav").tag(|| "settings-sidebar".into()), gpui::Role::Navigation, || phoenix_i18n::t!("a11y.settings_pages"))
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .track_scroll(&scrollbar::handle("settings-nav"))
-                        .pt(z(12.))
-                        .pb(z(16.))
-                        .pl(z(4.))
-                        .pr(z(12.))
-                        .child(list),
-                )
-                .when(scrollbar::handle("settings-nav").offset().y < gpui::px(0.), |d| {
-                    d.child(
-                        div()
-                            .absolute()
-                            .top_0()
-                            .left_0()
-                            .right(z(12.))
-                            .h(z(40.))
-                            .when_some(inner, |d, r| d.rounded_tl(z(r)))
-                            .bg(gpui::linear_gradient(
-                                180.,
-                                gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWER)), 0.),
-                                gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWER)).opacity(0.), 1.),
-                            )),
+                    phoenix_ui_kit::a11y::named(
+                        div().id("settings-nav").tag(|| "settings-sidebar".into()),
+                        gpui::Role::Navigation,
+                        || phoenix_i18n::t!("a11y.settings_pages"),
                     )
-                })
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&scrollbar::handle("settings-nav"))
+                    .pt(z(12.))
+                    .pb(z(16.))
+                    .pl(z(4.))
+                    .pr(z(12.))
+                    .child(list),
+                )
+                .when(
+                    scrollbar::handle("settings-nav").offset().y < gpui::px(0.),
+                    |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .right(z(12.))
+                                .h(z(40.))
+                                .when_some(inner, |d, r| d.rounded_tl(z(r)))
+                                .bg(gpui::linear_gradient(
+                                    180.,
+                                    gpui::linear_color_stop(c(tok(idx::BACKGROUND_BASE_LOWER)), 0.),
+                                    gpui::linear_color_stop(
+                                        c(tok(idx::BACKGROUND_BASE_LOWER)).opacity(0.),
+                                        1.,
+                                    ),
+                                )),
+                        )
+                    },
+                )
                 .children(scrollbar::bar_for("settings-nav", scrollbar::Bar::ThinFade)),
         )
 }
 
-fn content_header<H: SettingsViewHost>(label: SharedString, nested: Option<Nested>, cx: &mut Context<H>) -> Div {
+fn content_header<H: SettingsViewHost>(
+    label: SharedString,
+    nested: Option<Nested>,
+    cx: &mut Context<H>,
+) -> Div {
     let crumb = |t: SharedString, current: bool| {
         div()
             .text_size(z(16.))
             .line_height(z(20.))
-            .font_weight(if current { FontWeight::MEDIUM } else { FontWeight::NORMAL })
-            .text_color(c(tok(if current { idx::TEXT_DEFAULT } else { idx::TEXT_SUBTLE })))
+            .font_weight(if current {
+                FontWeight::MEDIUM
+            } else {
+                FontWeight::NORMAL
+            })
+            .text_color(c(tok(if current {
+                idx::TEXT_DEFAULT
+            } else {
+                idx::TEXT_SUBTLE
+            })))
             .whitespace_nowrap()
             .child(t)
     };
@@ -790,16 +1179,23 @@ fn content_header<H: SettingsViewHost>(label: SharedString, nested: Option<Neste
             .items_center()
             .gap(z(8.))
             .child(
-                phoenix_ui_kit::a11y::named(div().id("settings-back"), gpui::Role::Button, || phoenix_i18n::t!("a11y.back"))
-                    .size(z(32.))
-                    .rounded(z(8.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
-                    .on_click(cx.listener(|a, _, _, cx| nested::close(a, cx)))
-                    .child(gpui::svg().path(phoenix_theme::icons::path("settings/arrow-left")).size(z(16.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+                phoenix_ui_kit::a11y::named(div().id("settings-back"), gpui::Role::Button, || {
+                    phoenix_i18n::t!("a11y.back")
+                })
+                .size(z(32.))
+                .rounded(z(8.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
+                .on_click(cx.listener(|a, _, _, cx| nested::close(a, cx)))
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("settings/arrow-left"))
+                        .size(z(16.))
+                        .text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                ),
             )
             .child(
                 div()
@@ -833,19 +1229,26 @@ fn content_header<H: SettingsViewHost>(label: SharedString, nested: Option<Neste
         .border_color(c(tok(idx::BORDER_MUTED)))
         .child(left)
         .child(
-            phoenix_ui_kit::a11y::named(div().id("settings-close"), gpui::Role::Button, || phoenix_i18n::t!("a11y.close"))
-                .size(z(32.))
-                .rounded(z(8.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
-                .on_click(cx.listener(|a, _, _, cx| {
-                    a.close_settings();
-                    cx.notify();
-                }))
-                .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(16.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+            phoenix_ui_kit::a11y::named(div().id("settings-close"), gpui::Role::Button, || {
+                phoenix_i18n::t!("a11y.close")
+            })
+            .size(z(32.))
+            .rounded(z(8.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
+            .on_click(cx.listener(|a, _, _, cx| {
+                a.close_settings();
+                cx.notify();
+            }))
+            .child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("close"))
+                    .size(z(16.))
+                    .text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+            ),
         )
 }
 
@@ -854,7 +1257,10 @@ fn hwaccel_modal<H: SettingsViewHost>(on: bool, cx: &mut Context<H>) -> AnyEleme
     let lines: Vec<SharedString> = if on {
         vec![phoenix_i18n::t!("sp.sy.hwaccel_on_body")]
     } else {
-        vec![phoenix_i18n::t!("sp.sy.hwaccel_off_body"), phoenix_i18n::t!("sp.sy.hwaccel_sure")]
+        vec![
+            phoenix_i18n::t!("sp.sy.hwaccel_off_body"),
+            phoenix_i18n::t!("sp.sy.hwaccel_sure"),
+        ]
     };
     phoenix_ui_kit::modal::confirm(phoenix_ui_kit::modal::Confirm {
         title: phoenix_i18n::t!("sp.sy.hwaccel_title"),
@@ -936,16 +1342,31 @@ fn changelog_inline(inline: &phoenix_text::markdown::Inline) -> AnyElement {
         }
         clean.push((r, h));
     }
-    div().w_full().min_w_0().child(gpui::StyledText::new(inline.text.clone()).with_highlights(clean)).into_any_element()
+    div()
+        .w_full()
+        .min_w_0()
+        .child(gpui::StyledText::new(inline.text.clone()).with_highlights(clean))
+        .into_any_element()
 }
 
 fn changelog_body(entries: &[phoenix_desktop::updater::ChangelogEntry]) -> Vec<AnyElement> {
     use phoenix_text::markdown::{Block, NoResolve, parse};
-    let body_text = |d: Div| d.text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_DEFAULT)));
+    let body_text = |d: Div| {
+        d.text_size(z(16.))
+            .line_height(z(20.))
+            .text_color(c(tok(idx::TEXT_DEFAULT)))
+    };
     let mut out = Vec::new();
     for (ix, e) in entries.iter().enumerate() {
         let date = chrono::DateTime::parse_from_rfc3339(&e.published_at)
-            .map(|d| phoenix_i18n::intl::format(phoenix_i18n::locale(), "LL", &phoenix_i18n::intl::Parts::of(&d.with_timezone(&chrono::Local)), None))
+            .map(|d| {
+                phoenix_i18n::intl::format(
+                    phoenix_i18n::locale(),
+                    "LL",
+                    &phoenix_i18n::intl::Parts::of(&d.with_timezone(&chrono::Local)),
+                    None,
+                )
+            })
             .unwrap_or_default();
         out.push(
             div()
@@ -956,22 +1377,73 @@ fn changelog_body(entries: &[phoenix_desktop::updater::ChangelogEntry]) -> Vec<A
                 .text_size(z(16.))
                 .line_height(z(20.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .text_color(c(tok(if e.prerelease { idx::TEXT_FEEDBACK_WARNING } else { idx::TEXT_BRAND })))
+                .text_color(c(tok(if e.prerelease {
+                    idx::TEXT_FEEDBACK_WARNING
+                } else {
+                    idx::TEXT_BRAND
+                })))
                 .child(SharedString::from(e.name.to_uppercase()))
-                .child(div().flex_1().h(z(1.)).opacity(0.6).bg(c(tok(if e.prerelease { idx::TEXT_FEEDBACK_WARNING } else { idx::TEXT_BRAND }))))
+                .child(
+                    div()
+                        .flex_1()
+                        .h(z(1.))
+                        .opacity(0.6)
+                        .bg(c(tok(if e.prerelease {
+                            idx::TEXT_FEEDBACK_WARNING
+                        } else {
+                            idx::TEXT_BRAND
+                        }))),
+                )
                 .into_any_element(),
         );
         if !date.is_empty() {
-            out.push(div().mt(z(4.)).text_size(z(12.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_MUTED))).child(SharedString::from(date)).into_any_element());
+            out.push(
+                div()
+                    .mt(z(4.))
+                    .text_size(z(12.))
+                    .line_height(z(16.))
+                    .text_color(c(tok(idx::TEXT_MUTED)))
+                    .child(SharedString::from(date))
+                    .into_any_element(),
+            );
         }
         for block in parse(&e.body, &NoResolve) {
             let el = match block {
-                Block::Heading(_, inline) => body_text(div().mt(z(16.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG)))).child(changelog_inline(&inline)),
-                Block::ListItem { depth, inline, ordered } => body_text(div().mt(z(4.)).mb(z(12.)).ml(z(20. + f32::from(depth) * 20.)).flex().gap(z(8.)))
-                    .child(div().flex_none().text_color(c(tok(idx::TEXT_MUTED))).child(SharedString::from(ordered.map_or("•".to_owned(), |n| format!("{n}.")))))
-                    .child(div().flex_1().min_w_0().child(changelog_inline(&inline))),
-                Block::Code { code, .. } => body_text(div().my(z(8.)).p(z(8.)).rounded(z(4.)).bg(c(tok(idx::BACKGROUND_BASE_LOWER))).text_size(z(14.))).child(SharedString::from(code)),
-                Block::Paragraph(inline) | Block::Quote(inline) | Block::Subtext(inline) => body_text(div().my(z(8.))).child(changelog_inline(&inline)),
+                Block::Heading(_, inline) => body_text(
+                    div()
+                        .mt(z(16.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(tok(idx::TEXT_STRONG))),
+                )
+                .child(changelog_inline(&inline)),
+                Block::ListItem {
+                    depth,
+                    inline,
+                    ordered,
+                } => body_text(
+                    div()
+                        .mt(z(4.))
+                        .mb(z(12.))
+                        .ml(z(20. + f32::from(depth) * 20.))
+                        .flex()
+                        .gap(z(8.)),
+                )
+                .child(div().flex_none().text_color(c(tok(idx::TEXT_MUTED))).child(
+                    SharedString::from(ordered.map_or("•".to_owned(), |n| format!("{n}."))),
+                ))
+                .child(div().flex_1().min_w_0().child(changelog_inline(&inline))),
+                Block::Code { code, .. } => body_text(
+                    div()
+                        .my(z(8.))
+                        .p(z(8.))
+                        .rounded(z(4.))
+                        .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+                        .text_size(z(14.)),
+                )
+                .child(SharedString::from(code)),
+                Block::Paragraph(inline) | Block::Quote(inline) | Block::Subtext(inline) => {
+                    body_text(div().my(z(8.))).child(changelog_inline(&inline))
+                }
             };
             out.push(el.into_any_element());
         }
@@ -991,8 +1463,19 @@ fn changelog_modal<H: SettingsViewHost>(cx: &mut Context<H>) -> AnyElement {
     });
     let state = phoenix_desktop::updater::changelog();
     let content: Vec<AnyElement> = match &state {
-        phoenix_desktop::updater::Changelog::Loaded(list) if !list.is_empty() => changelog_body(list),
-        phoenix_desktop::updater::Changelog::Loading => vec![div().py(z(40.)).flex().justify_center().text_size(z(14.)).text_color(c(tok(idx::TEXT_MUTED))).child(phoenix_i18n::t!("common.loading")).into_any_element()],
+        phoenix_desktop::updater::Changelog::Loaded(list) if !list.is_empty() => {
+            changelog_body(list)
+        }
+        phoenix_desktop::updater::Changelog::Loading => vec![
+            div()
+                .py(z(40.))
+                .flex()
+                .justify_center()
+                .text_size(z(14.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(phoenix_i18n::t!("common.loading"))
+                .into_any_element(),
+        ],
         _ => vec![
             div()
                 .py(z(8.))
@@ -1024,8 +1507,21 @@ fn changelog_modal<H: SettingsViewHost>(cx: &mut Context<H>) -> AnyElement {
                 .flex()
                 .flex_col()
                 .gap(z(4.))
-                .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(phoenix_i18n::t!("settings.more.changelog")))
-                .child(div().text_size(z(12.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_MUTED))).child(H::version_line())),
+                .child(
+                    div()
+                        .text_size(z(20.))
+                        .line_height(z(24.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .child(phoenix_i18n::t!("settings.more.changelog")),
+                )
+                .child(
+                    div()
+                        .text_size(z(12.))
+                        .line_height(z(16.))
+                        .text_color(c(tok(idx::TEXT_MUTED)))
+                        .child(H::version_line()),
+                ),
         )
         .child(
             div()
@@ -1041,9 +1537,25 @@ fn changelog_modal<H: SettingsViewHost>(cx: &mut Context<H>) -> AnyElement {
                 .cursor_pointer()
                 .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
                 .on_click(move |_, w, cx| close_btn(w, cx))
-                .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("close"))
+                        .size(z(20.))
+                        .text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                ),
         )
-        .child(div().id("changelog-body").flex_1().min_h_0().overflow_y_scroll().px(z(24.)).pb(z(20.)).flex().flex_col().children(content))
+        .child(
+            div()
+                .id("changelog-body")
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .px(z(24.))
+                .pb(z(20.))
+                .flex()
+                .flex_col()
+                .children(content),
+        )
         .child(
             div()
                 .flex_none()
@@ -1060,7 +1572,9 @@ fn changelog_modal<H: SettingsViewHost>(cx: &mut Context<H>) -> AnyElement {
                         .line_height(z(18.))
                         .text_color(c(tok(idx::TEXT_LINK)))
                         .hover(|s| s.underline())
-                        .on_click(|_, _, cx| cx.open_url(phoenix_desktop::updater::RELEASES_PAGE_URL))
+                        .on_click(|_, _, cx| {
+                            cx.open_url(phoenix_desktop::updater::RELEASES_PAGE_URL)
+                        })
                         .child(phoenix_i18n::t!("settings.changelog.all_releases")),
                 ),
         );
@@ -1083,7 +1597,11 @@ pub fn modal_inset(css_w: f32) -> Option<f32> {
     }
 }
 
-pub fn render<H: SettingsViewHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn render<H: SettingsViewHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     let s = app.settings()?;
     if s.page == Page::Profiles {
         let page = app.profile_editor(window, cx);
@@ -1094,7 +1612,10 @@ pub fn render<H: SettingsViewHost>(app: &H, window: &mut Window, cx: &mut Contex
     if s.search.is_none() {
         cx.defer_in(window, |a, window, cx| {
             if a.settings().is_some_and(|s| s.search.is_none()) {
-                let input = cx.new(|cx| gpui_component::input::InputState::new(window, cx).placeholder(phoenix_i18n::t!("settings.search")));
+                let input = cx.new(|cx| {
+                    gpui_component::input::InputState::new(window, cx)
+                        .placeholder(phoenix_i18n::t!("settings.search"))
+                });
                 let sub = cx.observe(&input, |_, _, cx| cx.notify());
                 if let Some(s) = a.settings_mut() {
                     s.search = Some(input);
@@ -1143,10 +1664,18 @@ pub fn render<H: SettingsViewHost>(app: &H, window: &mut Window, cx: &mut Contex
         );
     let inset = modal_inset(f32::from(window.viewport_size().width) / phoenix_theme::zoom());
     let inner = inner_radius(inset);
-    let card = phoenix_ui_kit::a11y::named(div().id("user-settings-card"), gpui::Role::Dialog, || phoenix_i18n::t!("a11y.user_settings"))
+    let card =
+        phoenix_ui_kit::a11y::named(div().id("user-settings-card"), gpui::Role::Dialog, || {
+            phoenix_i18n::t!("a11y.user_settings")
+        })
         .size_full()
         .max_w(z(1400.))
-        .when(inset.is_some(), |d| d.rounded(z(CARD_RADIUS)).border_1().border_color(c(tok(idx::BORDER_SUBTLE))).shadow(phoenix_ui_kit::shadow::shadow_high()))
+        .when(inset.is_some(), |d| {
+            d.rounded(z(CARD_RADIUS))
+                .border_1()
+                .border_color(c(tok(idx::BORDER_SUBTLE)))
+                .shadow(phoenix_ui_kit::shadow::shadow_high())
+        })
         .when(inset.is_none(), |d| d.pt(z(phoenix_theme::m::TITLE_BAR_H)))
         .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
         .overflow_hidden()
@@ -1163,7 +1692,13 @@ pub fn render<H: SettingsViewHost>(app: &H, window: &mut Window, cx: &mut Contex
                 .when_some(inner, |d, r| d.rounded_r(z(r)))
                 .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
                 .child(content_header(page_label, s.nested, cx))
-                .child(scrollbar::host(scrollbar::Bar::Auto).flex_1().min_h_0().child(body).children(scrollbar::auto_scrollbar_div(&s.scroll))),
+                .child(
+                    scrollbar::host(scrollbar::Bar::Auto)
+                        .flex_1()
+                        .min_h_0()
+                        .child(body)
+                        .children(scrollbar::auto_scrollbar_div(&s.scroll)),
+                ),
         );
     Some(
         div()
@@ -1171,11 +1706,17 @@ pub fn render<H: SettingsViewHost>(app: &H, window: &mut Window, cx: &mut Contex
             .absolute()
             .inset_0()
             .occlude()
-            .on_mouse_down(gpui::MouseButton::Left, cx.listener(|a, _, _, cx| {
-                a.close_settings();
-                cx.notify();
-            }))
-            .child(phoenix_ui_kit::popout_motion::modal_backdrop("user-settings", div().absolute().inset_0().bg(c(tok(idx::BACKGROUND_SCRIM)))))
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|a, _, _, cx| {
+                    a.close_settings();
+                    cx.notify();
+                }),
+            )
+            .child(phoenix_ui_kit::popout_motion::modal_backdrop(
+                "user-settings",
+                div().absolute().inset_0().bg(c(tok(idx::BACKGROUND_SCRIM))),
+            ))
             .child(phoenix_ui_kit::popout_motion::modal_card(
                 "user-settings",
                 div()
@@ -1183,7 +1724,11 @@ pub fn render<H: SettingsViewHost>(app: &H, window: &mut Window, cx: &mut Contex
                     .inset(z(inset.unwrap_or(0.)))
                     .flex()
                     .justify_center()
-                    .child(card.on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())),
+                    .child(
+                        card.on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
+                            cx.stop_propagation()
+                        }),
+                    ),
             ))
             .when(confirm, |d| d.child(logout_modal(cx)))
             .when(changelog, |d| d.child(changelog_modal(cx)))
@@ -1203,7 +1748,10 @@ mod tests {
         assert_eq!(modal_inset(1080.), None);
         assert_eq!(modal_inset(1081.), Some(40.));
         assert_eq!(modal_inset(1600.), Some(40.));
-        assert_eq!(modal_inset(1920.), Some(40. + phoenix_theme::m::TITLE_BAR_H));
+        assert_eq!(
+            modal_inset(1920.),
+            Some(40. + phoenix_theme::m::TITLE_BAR_H)
+        );
     }
 
     #[test]

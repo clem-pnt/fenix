@@ -32,22 +32,42 @@ struct ForwardWire {
     flags: u64,
 }
 
-fn forward_wire(channel: ChannelId, message: MessageId, guild: Option<GuildId>, nonce: u64) -> ForwardWire {
+fn forward_wire(
+    channel: ChannelId,
+    message: MessageId,
+    guild: Option<GuildId>,
+    nonce: u64,
+) -> ForwardWire {
     ForwardWire {
         mobile_network_type: MOBILE_NETWORK_TYPE,
         content: "",
         nonce: nonce.to_string(),
         tts: false,
-        message_reference: ForwardReference { guild_id: guild, channel_id: channel, message_id: message, kind: REFERENCE_FORWARD },
+        message_reference: ForwardReference {
+            guild_id: guild,
+            channel_id: channel,
+            message_id: message,
+            kind: REFERENCE_FORWARD,
+        },
         flags: 0,
     }
 }
 
-pub fn forward_body(channel: ChannelId, message: MessageId, guild: Option<GuildId>, nonce: u64) -> Value {
+pub fn forward_body(
+    channel: ChannelId,
+    message: MessageId,
+    guild: Option<GuildId>,
+    nonce: u64,
+) -> Value {
     serde_json::to_value(forward_wire(channel, message, guild, nonce)).unwrap_or_default()
 }
 
-pub fn greet_body(sticker: Snowflake, channel: ChannelId, message: MessageId, guild: Option<GuildId>) -> Value {
+pub fn greet_body(
+    sticker: Snowflake,
+    channel: ChannelId,
+    message: MessageId,
+    guild: Option<GuildId>,
+) -> Value {
     let mut r = json!({ "channel_id": channel, "message_id": message });
     if let Some(g) = guild {
         r["guild_id"] = json!(g);
@@ -93,9 +113,17 @@ pub fn parse_reminders(v: &Value) -> Vec<Reminder> {
                 continue;
             }
             let sd = e.get("save_data").unwrap_or(e);
-            let idf = |k: &str| e.get(k).or_else(|| sd.get(k)).and_then(Value::as_str).and_then(|s| s.parse().ok()).map(Snowflake);
+            let idf = |k: &str| {
+                e.get(k)
+                    .or_else(|| sd.get(k))
+                    .and_then(Value::as_str)
+                    .and_then(|s| s.parse().ok())
+                    .map(Snowflake)
+            };
             out.push(Reminder {
-                message: e.get("message").and_then(|m| serde_json::from_value(m.clone()).ok()),
+                message: e
+                    .get("message")
+                    .and_then(|m| serde_json::from_value(m.clone()).ok()),
                 channel_id: idf("channel_id"),
                 message_id: idf("message_id"),
                 due_at: due.unwrap_or_default(),
@@ -113,46 +141,115 @@ struct Created {
 }
 
 impl RestClient {
-    pub async fn forward_message(&self, to: ChannelId, from: ChannelId, message: MessageId, guild: Option<GuildId>) -> Result<Message> {
+    pub async fn forward_message(
+        &self,
+        to: ChannelId,
+        from: ChannelId,
+        message: MessageId,
+        guild: Option<GuildId>,
+    ) -> Result<Message> {
         let wire = forward_wire(from, message, guild, Snowflake::next_nonce().0);
         let body = Body::Ordered(serde_json::to_value(&wire)?, serde_json::to_vec(&wire)?);
         let extra = context::location(Some("forwarding"));
         let _queue = self.inner.send_queue.lock().await;
-        let (_, bytes) = self.raw_with(Method::POST, &format!("/channels/{to}/messages"), body, 0, &extra).await?;
+        let (_, bytes) = self
+            .raw_with(
+                Method::POST,
+                &format!("/channels/{to}/messages"),
+                body,
+                0,
+                &extra,
+            )
+            .await?;
         Ok(serde_json::from_slice(&bytes)?)
     }
 
-    pub async fn greet(&self, sticker: Snowflake, channel: ChannelId, message: MessageId, guild: Option<GuildId>) -> Result<Message> {
+    pub async fn greet(
+        &self,
+        sticker: Snowflake,
+        channel: ChannelId,
+        message: MessageId,
+        guild: Option<GuildId>,
+    ) -> Result<Message> {
         let extra = context::location(Some("greet"));
-        let (_, bytes) = self.raw_with(Method::POST, &format!("/channels/{channel}/greet"), Body::Json(greet_body(sticker, channel, message, guild)), 0, &extra).await?;
+        let (_, bytes) = self
+            .raw_with(
+                Method::POST,
+                &format!("/channels/{channel}/greet"),
+                Body::Json(greet_body(sticker, channel, message, guild)),
+                0,
+                &extra,
+            )
+            .await?;
         Ok(serde_json::from_slice(&bytes)?)
     }
 
     pub async fn greet_wave(&self, channel: ChannelId, sticker: Snowflake) -> Result<Message> {
         let extra = context::location(Some("send_wave"));
-        let (_, bytes) = self.raw_with(Method::POST, &format!("/channels/{channel}/greet"), Body::Json(wave_body(sticker)), 0, &extra).await?;
+        let (_, bytes) = self
+            .raw_with(
+                Method::POST,
+                &format!("/channels/{channel}/greet"),
+                Body::Json(wave_body(sticker)),
+                0,
+                &extra,
+            )
+            .await?;
         Ok(serde_json::from_slice(&bytes)?)
     }
 
-    pub async fn create_thread_from_message(&self, channel: ChannelId, message: MessageId, name: &str) -> Result<Channel> {
-        self.call(Method::POST, &format!("/channels/{channel}/messages/{message}/threads"), Body::Json(thread_body(name))).await
+    pub async fn create_thread_from_message(
+        &self,
+        channel: ChannelId,
+        message: MessageId,
+        name: &str,
+    ) -> Result<Channel> {
+        self.call(
+            Method::POST,
+            &format!("/channels/{channel}/messages/{message}/threads"),
+            Body::Json(thread_body(name)),
+        )
+        .await
     }
 
-    pub async fn set_reminder(&self, channel: ChannelId, message: MessageId, due_unix: u64) -> Result<()> {
-        self.call_empty(Method::PUT, &saved_message_path(channel, message), Body::Json(reminder_body(channel, message, due_unix))).await
+    pub async fn set_reminder(
+        &self,
+        channel: ChannelId,
+        message: MessageId,
+        due_unix: u64,
+    ) -> Result<()> {
+        self.call_empty(
+            Method::PUT,
+            &saved_message_path(channel, message),
+            Body::Json(reminder_body(channel, message, due_unix)),
+        )
+        .await
     }
 
     pub async fn get_reminders(&self) -> Result<Vec<Reminder>> {
-        let v: Value = self.call(Method::GET, "/users/@me/saved-messages", Body::None).await?;
+        let v: Value = self
+            .call(Method::GET, "/users/@me/saved-messages", Body::None)
+            .await?;
         Ok(parse_reminders(&v))
     }
 
     pub async fn get_emoji_source(&self, emoji: u64) -> Result<Value> {
-        self.call(Method::GET, &emoji_source_path(emoji), Body::None).await
+        self.call(Method::GET, &emoji_source_path(emoji), Body::None)
+            .await
     }
 
-    pub async fn remove_reactions(&self, channel: ChannelId, message: MessageId, emoji: Option<&ReactionEmoji>) -> Result<()> {
-        self.call_empty(Method::DELETE, &reactions_path(channel, message, emoji), Body::None).await
+    pub async fn remove_reactions(
+        &self,
+        channel: ChannelId,
+        message: MessageId,
+        emoji: Option<&ReactionEmoji>,
+    ) -> Result<()> {
+        self.call_empty(
+            Method::DELETE,
+            &reactions_path(channel, message, emoji),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn post_for_id(&self, path: &str, body: Value) -> Result<Snowflake> {
@@ -161,7 +258,11 @@ impl RestClient {
     }
 }
 
-pub fn reactions_path(channel: ChannelId, message: MessageId, emoji: Option<&ReactionEmoji>) -> String {
+pub fn reactions_path(
+    channel: ChannelId,
+    message: MessageId,
+    emoji: Option<&ReactionEmoji>,
+) -> String {
     let base = format!("/channels/{channel}/messages/{message}/reactions");
     match emoji {
         Some(e) => {
@@ -180,7 +281,10 @@ mod tests {
     fn greet_replies_to_the_welcome_message() {
         assert_eq!(wave_body(Snowflake(9)), json!({ "sticker_ids": ["9"] }));
         let v = greet_body(Snowflake(7), Snowflake(1), Snowflake(2), Some(Snowflake(3)));
-        assert_eq!(v, json!({ "sticker_ids": ["7"], "message_reference": { "channel_id": "1", "message_id": "2", "guild_id": "3" } }));
+        assert_eq!(
+            v,
+            json!({ "sticker_ids": ["7"], "message_reference": { "channel_id": "1", "message_id": "2", "guild_id": "3" } })
+        );
         assert!(v.get("allowed_mentions").is_none());
     }
 
@@ -195,8 +299,21 @@ mod tests {
         assert_eq!(v["nonce"], "42");
         assert_eq!(v["tts"], false);
         assert_eq!(v["flags"], 0);
-        assert!(forward_body(Snowflake(1), Snowflake(2), None, 1)["message_reference"].get("guild_id").is_none());
-        let wire = String::from_utf8(serde_json::to_vec(&forward_wire(Snowflake(1), Snowflake(2), Some(Snowflake(3)), 42)).unwrap()).unwrap();
+        assert!(
+            forward_body(Snowflake(1), Snowflake(2), None, 1)["message_reference"]
+                .get("guild_id")
+                .is_none()
+        );
+        let wire = String::from_utf8(
+            serde_json::to_vec(&forward_wire(
+                Snowflake(1),
+                Snowflake(2),
+                Some(Snowflake(3)),
+                42,
+            ))
+            .unwrap(),
+        )
+        .unwrap();
         assert_eq!(
             wire,
             r#"{"mobile_network_type":"unknown","content":"","nonce":"42","tts":false,"message_reference":{"guild_id":"3","channel_id":"1","message_id":"2","type":1},"flags":0}"#
@@ -219,7 +336,11 @@ mod tests {
                     let head = String::from_utf8_lossy(&buf[..h]).into_owned();
                     let len = head
                         .lines()
-                        .find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap()))
+                        .find_map(|l| {
+                            l.to_ascii_lowercase()
+                                .strip_prefix("content-length:")
+                                .map(|v| v.trim().parse::<usize>().unwrap())
+                        })
                         .unwrap_or(0);
                     if buf.len() >= h + 4 + len {
                         break (head, len);
@@ -229,32 +350,60 @@ mod tests {
             let start = buf.windows(4).position(|w| w == b"\r\n\r\n").unwrap() + 4;
             let body = buf[start..start + len].to_vec();
             let msg = r#"{"id":"99","channel_id":"7","content":"","author":{"id":"1","username":"me"},"timestamp":"2026-12-08T00:00:00+00:00","attachments":[]}"#;
-            let resp = format!("HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{msg}", msg.len());
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{msg}",
+                msg.len()
+            );
             sock.write_all(resp.as_bytes()).await.unwrap();
             (head, body)
         });
-        let rest = RestClient::with_base(Some("t".into()), crate::ClientProperties::linux_desktop(), format!("http://{addr}"));
-        let m = rest.forward_message(Snowflake(7), Snowflake(1), Snowflake(2), Some(Snowflake(3))).await.unwrap();
+        let rest = RestClient::with_base(
+            Some("t".into()),
+            crate::ClientProperties::linux_desktop(),
+            format!("http://{addr}"),
+        );
+        let m = rest
+            .forward_message(Snowflake(7), Snowflake(1), Snowflake(2), Some(Snowflake(3)))
+            .await
+            .unwrap();
         assert_eq!(m.id, Snowflake(99));
         let (head, body) = server.await.unwrap();
-        assert!(head.contains("eyJsb2NhdGlvbiI6ImZvcndhcmRpbmcifQ=="), "{head}");
+        assert!(
+            head.contains("eyJsb2NhdGlvbiI6ImZvcndhcmRpbmcifQ=="),
+            "{head}"
+        );
         let v: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(v["mobile_network_type"], "unknown");
         let n: u64 = v["nonce"].as_str().unwrap().parse().unwrap();
         let ms = Snowflake(n).timestamp_ms();
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
-        assert!(now.abs_diff(ms) < 5_000, "forward nonce timestamp drifted: {ms} vs {now}");
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
+        assert!(
+            now.abs_diff(ms) < 5_000,
+            "forward nonce timestamp drifted: {ms} vs {now}"
+        );
     }
 
     #[test]
     fn thread_and_reminder() {
         assert_eq!(thread_body("  hi ")["name"], "hi");
         assert_eq!(thread_body("")["name"], "New Thread");
-        assert_eq!(thread_body(&"x".repeat(300))["name"].as_str().unwrap().len(), 100);
+        assert_eq!(
+            thread_body(&"x".repeat(300))["name"]
+                .as_str()
+                .unwrap()
+                .len(),
+            100
+        );
         let r = reminder_body(Snowflake(1), Snowflake(2), 60);
         assert_eq!(r["due_at"], "1970-01-01T00:01:00Z");
         assert_eq!(r["message_id"], "2");
-        assert_eq!(saved_message_path(Snowflake(1), Snowflake(2)), "/users/@me/saved-messages/1/2");
+        assert_eq!(
+            saved_message_path(Snowflake(1), Snowflake(2)),
+            "/users/@me/saved-messages/1/2"
+        );
     }
 
     #[test]
@@ -273,8 +422,18 @@ mod tests {
 
     #[test]
     fn reaction_paths() {
-        assert_eq!(reactions_path(Snowflake(1), Snowflake(2), None), "/channels/1/messages/2/reactions");
-        let e = ReactionEmoji { id: Some(Snowflake(9)), name: Some("cat".into()), animated: false };
-        assert_eq!(reactions_path(Snowflake(1), Snowflake(2), Some(&e)), "/channels/1/messages/2/reactions/cat:9");
+        assert_eq!(
+            reactions_path(Snowflake(1), Snowflake(2), None),
+            "/channels/1/messages/2/reactions"
+        );
+        let e = ReactionEmoji {
+            id: Some(Snowflake(9)),
+            name: Some("cat".into()),
+            animated: false,
+        };
+        assert_eq!(
+            reactions_path(Snowflake(1), Snowflake(2), Some(&e)),
+            "/channels/1/messages/2/reactions/cat:9"
+        );
     }
 }

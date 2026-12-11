@@ -1,7 +1,10 @@
 use std::sync::OnceLock;
 use std::time::Instant;
 
-use gpui::{AnyElement, Bounds, Hsla, IntoElement, ParentElement, Pixels, Styled, TransformationMatrix, Window, canvas, div, point, radians, size};
+use gpui::{
+    AnyElement, Bounds, Hsla, IntoElement, ParentElement, Pixels, Styled, TransformationMatrix,
+    Window, canvas, div, point, radians, size,
+};
 
 use phoenix_theme::{c, generated::idx, tok, z};
 
@@ -15,7 +18,13 @@ const ELLIPSIS_STEP: f32 = 8.;
 
 const SQUARE: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>"#;
 
-const FRAMES: [(f32, f32, f32, f32); 5] = [(0., 0., 0., 1.), (22., 0., -90., 0.5), (22., 22., -180., 1.), (0., 22., -270., 0.5), (0., 0., -360., 1.)];
+const FRAMES: [(f32, f32, f32, f32); 5] = [
+    (0., 0., 0., 1.),
+    (22., 0., -90., 0.5),
+    (22., 22., -180., 1.),
+    (0., 22., -270., 0.5),
+    (0., 0., -360., 1.),
+];
 
 fn clock() -> f32 {
     static START: OnceLock<Instant> = OnceLock::new();
@@ -37,7 +46,11 @@ pub fn dot_opacity(t: f32, delay: f32) -> f32 {
     }
     let p = ((t - delay) / DOT_PERIOD).rem_euclid(1.);
     let ease = crate::hover::cubic_bezier(0.42, 0., 0.58, 1.);
-    if p < 0.5 { 1. - 0.4 * ease(p * 2.) } else { 0.6 + 0.4 * ease(p * 2. - 1.) }
+    if p < 0.5 {
+        1. - 0.4 * ease(p * 2.)
+    } else {
+        0.6 + 0.4 * ease(p * 2. - 1.)
+    }
 }
 
 pub fn ellipsis_dot(t: f32, delay: f32) -> (f32, f32) {
@@ -46,7 +59,11 @@ pub fn ellipsis_dot(t: f32, delay: f32) -> (f32, f32) {
     }
     let p = ((t - delay) / DOT_PERIOD).rem_euclid(1.);
     let ease = crate::hover::cubic_bezier(0.42, 0., 0.58, 1.);
-    let k = if p < 0.5 { ease(p * 2.) } else { 1. - ease(p * 2. - 1.) };
+    let k = if p < 0.5 {
+        ease(p * 2.)
+    } else {
+        1. - ease(p * 2. - 1.)
+    };
     (1. - 0.7 * k, 1. - 0.2 * k)
 }
 
@@ -59,11 +76,17 @@ pub fn pulsing_ellipsis(since: Instant, color: Hsla) -> AnyElement {
             let x0 = bounds.origin.x + (bounds.size.width - z(3. * ELLIPSIS_STEP)) / 2.;
             let cy = bounds.origin.y + bounds.size.height / 2.;
             for i in 0..3 {
-                let (o, s) = if animated { ellipsis_dot(t, 0.2 * i as f32) } else { (0.3, 1.) };
+                let (o, s) = if animated {
+                    ellipsis_dot(t, 0.2 * i as f32)
+                } else {
+                    (0.3, 1.)
+                };
                 let d = z(ELLIPSIS_DOT * s);
                 let cx = x0 + z(ELLIPSIS_STEP * i as f32 + ELLIPSIS_DOT / 2.);
                 let b = Bounds::new(point(cx - d / 2., cy - d / 2.), size(d, d));
-                window.paint_quad(gpui::fill(b, color.opacity(o)).corner_radii(z(ELLIPSIS_DOT / 2. * s)));
+                window.paint_quad(
+                    gpui::fill(b, color.opacity(o)).corner_radii(z(ELLIPSIS_DOT / 2. * s)),
+                );
             }
             if animated {
                 window.request_animation_frame();
@@ -76,12 +99,32 @@ pub fn pulsing_ellipsis(since: Instant, color: Hsla) -> AnyElement {
     .into_any_element()
 }
 
-fn paint_cube(origin: gpui::Point<Pixels>, (tx, ty, rot, scale): (f32, f32, f32, f32), color: Hsla, window: &mut Window, cx: &mut gpui::App) {
-    let b = Bounds::new(point(origin.x + z(tx), origin.y + z(ty)), size(z(CUBE), z(CUBE)));
+fn paint_cube(
+    origin: gpui::Point<Pixels>,
+    (tx, ty, rot, scale): (f32, f32, f32, f32),
+    color: Hsla,
+    window: &mut Window,
+    cx: &mut gpui::App,
+) {
+    let b = Bounds::new(
+        point(origin.x + z(tx), origin.y + z(ty)),
+        size(z(CUBE), z(CUBE)),
+    );
     let sf = window.scale_factor();
     let center = b.center();
-    let m = TransformationMatrix::unit().translate(center.scale(sf)).rotate(radians(rot.to_radians())).scale(size(scale, scale)).translate(center.scale(-sf));
-    let _ = window.paint_svg(b, "phoenix-spinner-cube".into(), Some(SQUARE.as_bytes()), m, color, cx);
+    let m = TransformationMatrix::unit()
+        .translate(center.scale(sf))
+        .rotate(radians(rot.to_radians()))
+        .scale(size(scale, scale))
+        .translate(center.scale(-sf));
+    let _ = window.paint_svg(
+        b,
+        "phoenix-spinner-cube".into(),
+        Some(SQUARE.as_bytes()),
+        m,
+        color,
+        cx,
+    );
 }
 
 pub fn wandering_cubes() -> AnyElement {
@@ -96,7 +139,13 @@ pub fn wandering_cubes() -> AnyElement {
                 move |bounds, _, window, cx| {
                     let t = clock();
                     paint_cube(bounds.origin, cube_at(t), color, window, cx);
-                    paint_cube(bounds.origin, cube_at(t + CUBE_PERIOD / 2.), color, window, cx);
+                    paint_cube(
+                        bounds.origin,
+                        cube_at(t + CUBE_PERIOD / 2.),
+                        color,
+                        window,
+                        cx,
+                    );
                     window.request_animation_frame();
                 },
             )
@@ -119,7 +168,11 @@ pub fn low_motion() -> AnyElement {
                     for i in 0..3 {
                         let x = bounds.origin.x + z(8. * i as f32);
                         let y = bounds.origin.y + (bounds.size.height - z(6.)) / 2.;
-                        let q = gpui::fill(Bounds::new(point(x, y), size(z(6.), z(6.))), color.opacity(dot_opacity(t, 0.2 * i as f32))).corner_radii(z(3.));
+                        let q = gpui::fill(
+                            Bounds::new(point(x, y), size(z(6.), z(6.))),
+                            color.opacity(dot_opacity(t, 0.2 * i as f32)),
+                        )
+                        .corner_radii(z(3.));
                         window.paint_quad(q);
                     }
                     window.request_animation_frame();
@@ -132,11 +185,21 @@ pub fn low_motion() -> AnyElement {
 }
 
 pub fn spinner() -> AnyElement {
-    if phoenix_base::prefs::reduced_motion() { low_motion() } else { wandering_cubes() }
+    if phoenix_base::prefs::reduced_motion() {
+        low_motion()
+    } else {
+        wandering_cubes()
+    }
 }
 
 pub fn centered(pad: f32) -> AnyElement {
-    div().w_full().flex().justify_center().py(z(pad)).child(spinner()).into_any_element()
+    div()
+        .w_full()
+        .flex()
+        .justify_center()
+        .py(z(pad))
+        .child(spinner())
+        .into_any_element()
 }
 
 #[cfg(test)]
@@ -147,7 +210,12 @@ mod tests {
     fn cubes_follow_the_keyframes() {
         assert_eq!(cube_at(0.), (0., 0., 0., 1.));
         let q = cube_at(CUBE_PERIOD / 4.);
-        assert!((q.0 - 22.).abs() < 1e-3 && q.1.abs() < 1e-3 && (q.2 + 90.).abs() < 1e-3 && (q.3 - 0.5).abs() < 1e-3);
+        assert!(
+            (q.0 - 22.).abs() < 1e-3
+                && q.1.abs() < 1e-3
+                && (q.2 + 90.).abs() < 1e-3
+                && (q.3 - 0.5).abs() < 1e-3
+        );
         let h = cube_at(CUBE_PERIOD / 2.);
         assert!((h.0 - 22.).abs() < 1e-3 && (h.1 - 22.).abs() < 1e-3);
         let mid = cube_at(CUBE_PERIOD / 8.);

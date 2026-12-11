@@ -26,7 +26,11 @@ pub fn get(banner: &str, w: f32, cx: &mut App) -> Option<(Arc<RenderImage>, f32)
     match hit {
         Some(Some(img)) => {
             let sz = img.size(0);
-            let h = if sz.width.0 > 0 { w * sz.height.0 as f32 / sz.width.0 as f32 } else { 0. };
+            let h = if sz.width.0 > 0 {
+                w * sz.height.0 as f32 / sz.width.0 as f32
+            } else {
+                0.
+            };
             return Some((img, h));
         }
         Some(None) => return None,
@@ -35,9 +39,17 @@ pub fn get(banner: &str, w: f32, cx: &mut App) -> Option<(Arc<RenderImage>, f32)
     CACHE.with(|c| c.borrow_mut().insert(key.clone(), None));
     let http = cx.http_client();
     cx.spawn(async move |cx| {
-        let Some(bytes) = crate::fetch_bytes(http, &url).await else { return };
+        let Some(bytes) = crate::fetch_bytes(http, &url).await else {
+            return;
+        };
         let w = key.1 as f32;
-        let Some(img) = cx.background_executor().spawn(async move { bake(&bytes, w) }).await else { return };
+        let Some(img) = cx
+            .background_executor()
+            .spawn(async move { bake(&bytes, w) })
+            .await
+        else {
+            return;
+        };
         cx.update(|cx| {
             CACHE.with(|c| c.borrow_mut().insert(key, Some(Arc::new(img))));
             cx.refresh_windows();
@@ -75,7 +87,12 @@ fn bake(bytes: &[u8], w_css: f32) -> Option<RenderImage> {
         let q = buf.get_pixel(x, y).0;
         let [r, g, b] = saturate([q[0] as f32, q[1] as f32, q[2] as f32], 0.5);
         let a = alpha_at((y as f32 + 0.5) * css_per_px) * q[3] as f32 / 255.;
-        *p = image::Rgba([b.clamp(0., 255.) as u8, g.clamp(0., 255.) as u8, r.clamp(0., 255.) as u8, (a * 255.).round() as u8]);
+        *p = image::Rgba([
+            b.clamp(0., 255.) as u8,
+            g.clamp(0., 255.) as u8,
+            r.clamp(0., 255.) as u8,
+            (a * 255.).round() as u8,
+        ]);
     }
     Some(RenderImage::new(vec![image::Frame::new(out)]))
 }
@@ -86,7 +103,10 @@ mod tests {
 
     #[test]
     fn still_png_url() {
-        assert_eq!(still_url("https://cdn.discordapp.com/banners/1/a_ab.gif?size=600"), "https://cdn.discordapp.com/banners/1/a_ab.png?size=480");
+        assert_eq!(
+            still_url("https://cdn.discordapp.com/banners/1/a_ab.gif?size=600"),
+            "https://cdn.discordapp.com/banners/1/a_ab.png?size=480"
+        );
     }
 
     #[test]
@@ -95,6 +115,9 @@ mod tests {
         assert_eq!(alpha_at(280.), 0.);
         let g = saturate([255., 0., 0.], 0.5);
         assert!(g[0] < 255. && g[1] > 0.);
-        assert_eq!(saturate([10., 10., 10.], 0.5).map(|v| v.round()), [10., 10., 10.]);
+        assert_eq!(
+            saturate([10., 10., 10.], 0.5).map(|v| v.round()),
+            [10., 10., 10.]
+        );
     }
 }

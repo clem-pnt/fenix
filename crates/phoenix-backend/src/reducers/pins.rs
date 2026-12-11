@@ -28,7 +28,12 @@ impl Pins {
             let v: Vec<String> = s.iter().map(u64::to_string).collect();
             format!("{k} {}\n", v.join(" "))
         };
-        format!("{}{}{}", line("pinned", &self.pinned), line("favorites", &self.favorites), line("show_all", &self.show_all))
+        format!(
+            "{}{}{}",
+            line("pinned", &self.pinned),
+            line("favorites", &self.favorites),
+            line("show_all", &self.show_all)
+        )
     }
 }
 

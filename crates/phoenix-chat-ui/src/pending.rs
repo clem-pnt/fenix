@@ -1,6 +1,9 @@
 use std::{cell::RefCell, collections::HashMap};
 
-use gpui::{AnyElement, Context, Entity, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div};
+use gpui::{
+    AnyElement, Context, Entity, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, div,
+};
 use phoenix_backend::backend::{BackendError, Upload, UploadProgress};
 use phoenix_i18n::t;
 use phoenix_model::{FLAG_EPHEMERAL, Id, ImageRef, Message, SendState, User};
@@ -42,7 +45,13 @@ pub fn is_local(m: &Message) -> bool {
     m.send_state != SendState::Sent || m.flags & FLAG_EPHEMERAL != 0
 }
 
-pub fn local_copy(me: Id, channel: Id, nonce: u64, content: &str, reply: Option<(Id, bool)>) -> Message {
+pub fn local_copy(
+    me: Id,
+    channel: Id,
+    nonce: u64,
+    content: &str,
+    reply: Option<(Id, bool)>,
+) -> Message {
     Message {
         id: Id(nonce),
         channel,
@@ -110,17 +119,31 @@ pub fn send_optimistic<H: PendingHost>(
         local.flags |= phoenix_model::SUPPRESS_NOTIFICATIONS;
         phoenix_backend::silent::mark(nonce);
     }
-    PAYLOADS.with(|p| p.borrow_mut().insert(nonce, Payload { content, reply, files, upload }));
+    PAYLOADS.with(|p| {
+        p.borrow_mut().insert(
+            nonce,
+            Payload {
+                content,
+                reply,
+                files,
+                upload,
+            },
+        )
+    });
     app.push_message(local, cx);
     post_pending(app, channel, nonce, cx);
     nonce
 }
 
 fn post_pending<H: PendingHost>(app: &mut H, channel: Id, nonce: u64, cx: &mut Context<H>) {
-    let Some(p) = PAYLOADS.with(|p| p.borrow().get(&nonce).cloned()) else { return };
+    let Some(p) = PAYLOADS.with(|p| p.borrow().get(&nonce).cloned()) else {
+        return;
+    };
     let upload = p.upload;
     let progress = upload.and_then(|k| app.upload_progress_for(k, cx));
-    let fut = app.history_backend().send_message_ex(channel, p.content, p.reply, p.files, nonce, progress);
+    let fut = app
+        .history_backend()
+        .send_message_ex(channel, p.content, p.reply, p.files, nonce, progress);
     cx.spawn(async move |this, cx| {
         let res = fut.await;
         let _ = this.update(cx, |this, cx| {
@@ -167,11 +190,17 @@ pub fn take_echo<H: PendingHost>(app: &mut H, m: &Message, cx: &mut Context<H>) 
         return true;
     }
     let ch = m.channel;
-    let Some(ix) = app.history(ch).and_then(|e| e.msgs.iter().rposition(|x| x.nonce == Some(nonce) && x.send_state != SendState::Sent)) else {
+    let Some(ix) = app.history(ch).and_then(|e| {
+        e.msgs
+            .iter()
+            .rposition(|x| x.nonce == Some(nonce) && x.send_state != SendState::Sent)
+    }) else {
         return false;
     };
     PAYLOADS.with(|p| p.borrow_mut().remove(&nonce));
-    let Some(mut entry) = take_entry(app, ch) else { return false };
+    let Some(mut entry) = take_entry(app, ch) else {
+        return false;
+    };
     entry.rendered[ix] = app.render_message(m, ix.checked_sub(1).map(|p| &entry.msgs[p]));
     entry.msgs[ix] = m.clone();
     put_entry(app, ch, entry);
@@ -183,12 +212,19 @@ pub fn take_echo<H: PendingHost>(app: &mut H, m: &Message, cx: &mut Context<H>) 
     true
 }
 
-fn set_send_state<H: PendingHost>(app: &mut H, ch: Id, id: Id, state: SendState, cx: &mut Context<H>) -> Option<usize> {
+fn set_send_state<H: PendingHost>(
+    app: &mut H,
+    ch: Id,
+    id: Id,
+    state: SendState,
+    cx: &mut Context<H>,
+) -> Option<usize> {
     let mut entry = take_entry(app, ch)?;
     let ix = entry.index_of(id);
     if let Some(ix) = ix {
         entry.msgs[ix].send_state = state;
-        entry.rendered[ix] = app.render_message(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
+        entry.rendered[ix] =
+            app.render_message(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
         if app.selected_channel() == Some(ch) {
             rows::refresh(app.message_list(), ix + 1);
         }
@@ -198,14 +234,28 @@ fn set_send_state<H: PendingHost>(app: &mut H, ch: Id, id: Id, state: SendState,
     ix
 }
 
-fn mark_send_failed<H: PendingHost>(app: &mut H, ch: Id, nonce: u64, e: &BackendError, cx: &mut Context<H>) {
-    let Some(ix) = set_send_state(app, ch, Id(nonce), SendState::Failed, cx) else { return };
+fn mark_send_failed<H: PendingHost>(
+    app: &mut H,
+    ch: Id,
+    nonce: u64,
+    e: &BackendError,
+    cx: &mut Context<H>,
+) {
+    let Some(ix) = set_send_state(app, ch, Id(nonce), SendState::Failed, cx) else {
+        return;
+    };
     if e.is_rejected() {
         insert_system_notice(app, ch, ix + 1, nonce, cx);
     }
 }
 
-fn insert_system_notice<H: PendingHost>(app: &mut H, ch: Id, at: usize, nonce: u64, cx: &mut Context<H>) {
+fn insert_system_notice<H: PendingHost>(
+    app: &mut H,
+    ch: Id,
+    at: usize,
+    nonce: u64,
+    cx: &mut Context<H>,
+) {
     app.ensure_user(User {
         id: SYSTEM_BOT,
         name: "clyde".into(),
@@ -225,11 +275,18 @@ fn insert_system_notice<H: PendingHost>(app: &mut H, ch: Id, at: usize, nonce: u
         channel: ch,
         author: SYSTEM_BOT,
         timestamp: chrono_now(),
-        content: format!("{}\n\n{}", t!("chat.send_failed"), t!("chat.send_failed_reasons")).into(),
+        content: format!(
+            "{}\n\n{}",
+            t!("chat.send_failed"),
+            t!("chat.send_failed_reasons")
+        )
+        .into(),
         flags: FLAG_EPHEMERAL,
         ..Default::default()
     };
-    let Some(mut entry) = take_entry(app, ch) else { return };
+    let Some(mut entry) = take_entry(app, ch) else {
+        return;
+    };
     let at = at.min(entry.msgs.len());
     let r = app.render_message(&notice, at.checked_sub(1).map(|p| &entry.msgs[p]));
     entry.msgs.insert(at, notice);
@@ -250,11 +307,15 @@ pub fn retry_send<H: PendingHost>(app: &mut H, ch: Id, id: Id, cx: &mut Context<
 }
 
 pub fn discard_local<H: PendingHost>(app: &mut H, ch: Id, id: Id, cx: &mut Context<H>) {
-    let found = app.history(ch).and_then(|e| e.index_of(id).map(|i| &e.msgs[i]));
+    let found = app
+        .history(ch)
+        .and_then(|e| e.index_of(id).map(|i| &e.msgs[i]));
     if !found.is_some_and(is_local) {
         return;
     }
-    let sending = found.filter(|m| m.send_state == SendState::Sending).and_then(|m| m.nonce);
+    let sending = found
+        .filter(|m| m.send_state == SendState::Sending)
+        .and_then(|m| m.nonce);
     if let Some(nonce) = sending
         && PAYLOADS.with(|p| p.borrow().contains_key(&nonce))
     {
@@ -265,7 +326,10 @@ pub fn discard_local<H: PendingHost>(app: &mut H, ch: Id, id: Id, cx: &mut Conte
 }
 
 fn chrono_now() -> i64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
 }
 
 #[cfg(test)]

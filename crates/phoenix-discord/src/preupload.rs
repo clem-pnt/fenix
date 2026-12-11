@@ -48,7 +48,10 @@ fn cancelled() -> phoenix_api::Error {
     phoenix_api::Error::Protocol(UPLOAD_CANCELLED.into())
 }
 
-async fn finished(p: &mut Pre, report: &(dyn Fn(u64) -> bool + Send + Sync)) -> Result<Option<CloudUpload>, phoenix_api::Error> {
+async fn finished(
+    p: &mut Pre,
+    report: &(dyn Fn(u64) -> bool + Send + Sync),
+) -> Result<Option<CloudUpload>, phoenix_api::Error> {
     loop {
         if !report(p.sent.load(Ordering::Relaxed)) {
             p.abort.abort();
@@ -74,7 +77,11 @@ pub async fn resolve(
 ) -> phoenix_api::Result<Vec<CloudUpload>> {
     let total: u64 = files.iter().map(|f| f.bytes.len() as u64).sum();
     let done = AtomicU64::new(0);
-    let report = |cur: u64| progress.as_ref().is_none_or(|p| p((done.load(Ordering::Relaxed) + cur).min(total), total));
+    let report = |cur: u64| {
+        progress
+            .as_ref()
+            .is_none_or(|p| p((done.load(Ordering::Relaxed) + cur).min(total), total))
+    };
     if !report(0) {
         return Err(cancelled());
     }

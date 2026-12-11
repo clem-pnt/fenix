@@ -8,7 +8,9 @@ use crate::history::HistoryHost;
 const PAGE: u32 = 50;
 
 pub fn is_detached<H: HistoryHost>(app: &H) -> bool {
-    app.selected_channel().and_then(|c| app.history(c)).is_some_and(|e| e.detached)
+    app.selected_channel()
+        .and_then(|c| app.history(c))
+        .is_some_and(|e| e.detached)
 }
 
 pub fn persist<H: HistoryHost>(app: &mut H) {
@@ -19,34 +21,60 @@ pub fn persist<H: HistoryHost>(app: &mut H) {
 }
 
 pub fn remember<H: HistoryHost>(app: &mut H) {
-    let Some(channel) = app.selected_channel() else { return };
-    if app.history_channel_guild(channel).is_some_and(|g| app.lurking(g)) {
+    let Some(channel) = app.selected_channel() else {
+        return;
+    };
+    if app
+        .history_channel_guild(channel)
+        .is_some_and(|g| app.lurking(g))
+    {
         return;
     }
-    let Some(entry) = app.history(channel).filter(|e| e.loaded_once && !e.msgs.is_empty()) else { return };
+    let Some(entry) = app
+        .history(channel)
+        .filter(|e| e.loaded_once && !e.msgs.is_empty())
+    else {
+        return;
+    };
     let list = app.message_list();
     if list.viewport_bounds().size.height <= px(0.) {
         return;
     }
     let top = list.logical_scroll_top();
-    if !entry.detached && (top.item_ix >= list.item_count() || list.is_scrolled_to_end() == Some(true)) {
+    if !entry.detached
+        && (top.item_ix >= list.item_count() || list.is_scrolled_to_end() == Some(true))
+    {
         app.scroll_positions().remove(&channel);
         return;
     }
-    let Some(message) = entry.msgs.get(top.item_ix.saturating_sub(1)).map(|m| m.id) else { return };
-    let offset = if top.item_ix == 0 { 0 } else { f32::from(top.offset_in_item).round().max(0.) as u32 };
-    app.scroll_positions().insert(channel, ScrollPosition { message, offset });
+    let Some(message) = entry.msgs.get(top.item_ix.saturating_sub(1)).map(|m| m.id) else {
+        return;
+    };
+    let offset = if top.item_ix == 0 {
+        0
+    } else {
+        f32::from(top.offset_in_item).round().max(0.) as u32
+    };
+    app.scroll_positions()
+        .insert(channel, ScrollPosition { message, offset });
 }
 
 pub fn restore<H: HistoryHost>(app: &mut H, channel: Id, cx: &mut Context<H>) {
     if app.selected_channel() != Some(channel) {
         return;
     }
-    let Some(position) = app.scroll_positions().get(&channel).copied() else { return };
-    let Some(entry) = app.history(channel) else { return };
+    let Some(position) = app.scroll_positions().get(&channel).copied() else {
+        return;
+    };
+    let Some(entry) = app.history(channel) else {
+        return;
+    };
     let row = entry.index_of(position.message).map(|i| i + 1);
     if let Some(item_ix) = row {
-        app.message_list().scroll_to(ListOffset { item_ix, offset_in_item: px(position.offset as f32) });
+        app.message_list().scroll_to(ListOffset {
+            item_ix,
+            offset_in_item: px(position.offset as f32),
+        });
         app.set_chat_at_bottom(false);
     } else if !entry.reached_start {
         request_around(app, channel, position.message, Some(position.offset), cx);
@@ -57,13 +85,23 @@ pub fn jump_around<H: HistoryHost>(app: &mut H, channel: Id, id: Id, cx: &mut Co
     request_around(app, channel, id, None, cx);
 }
 
-fn request_around<H: HistoryHost>(app: &mut H, channel: Id, id: Id, offset: Option<u32>, cx: &mut Context<H>) {
-    let Some(e) = app.history(channel) else { return };
+fn request_around<H: HistoryHost>(
+    app: &mut H,
+    channel: Id,
+    id: Id,
+    offset: Option<u32>,
+    cx: &mut Context<H>,
+) {
+    let Some(e) = app.history(channel) else {
+        return;
+    };
     if e.loading {
         return;
     }
     app.history_entry(channel).loading = true;
-    let fut = app.history_backend().load_messages_at(channel, HistoryAt::Around(id), PAGE);
+    let fut = app
+        .history_backend()
+        .load_messages_at(channel, HistoryAt::Around(id), PAGE);
     cx.spawn(async move |this, cx| {
         let page = fut.await.unwrap_or_default();
         let _ = this.update(cx, |a, cx| {
@@ -80,7 +118,10 @@ fn request_around<H: HistoryHost>(app: &mut H, channel: Id, id: Id, offset: Opti
             set_detached_page(a, channel, page);
             if let Some(ix) = found {
                 if let Some(offset) = offset {
-                    a.message_list().scroll_to(ListOffset { item_ix: ix + 1, offset_in_item: px(offset as f32) });
+                    a.message_list().scroll_to(ListOffset {
+                        item_ix: ix + 1,
+                        offset_in_item: px(offset as f32),
+                    });
                 } else {
                     a.message_list().scroll_to_reveal_item(ix + 1);
                     a.flash(id, cx);
@@ -93,7 +134,9 @@ fn request_around<H: HistoryHost>(app: &mut H, channel: Id, id: Id, offset: Opti
 }
 
 fn set_detached_page<H: HistoryHost>(app: &mut H, channel: Id, page: Vec<Message>) {
-    let rendered = (0..page.len()).map(|i| app.render_row(&page[i], i.checked_sub(1).map(|p| &page[p]))).collect();
+    let rendered = (0..page.len())
+        .map(|i| app.render_row(&page[i], i.checked_sub(1).map(|p| &page[p])))
+        .collect();
     let mut e = app.take_history(channel).unwrap_or_default();
     e.loaded_once = true;
     e.reached_start = false;
@@ -108,8 +151,12 @@ fn set_detached_page<H: HistoryHost>(app: &mut H, channel: Id, page: Vec<Message
 }
 
 pub fn leave<H: HistoryHost>(app: &mut H, cx: &mut Context<H>) -> bool {
-    let Some(ch) = app.selected_channel() else { return false };
-    let Some(entry) = app.history(ch).filter(|entry| entry.detached) else { return false };
+    let Some(ch) = app.selected_channel() else {
+        return false;
+    };
+    let Some(entry) = app.history(ch).filter(|entry| entry.detached) else {
+        return false;
+    };
     if entry.loading {
         return true;
     }
@@ -148,14 +195,20 @@ pub fn leave<H: HistoryHost>(app: &mut H, cx: &mut Context<H>) -> bool {
 }
 
 pub fn on_scroll<H: HistoryHost>(app: &mut H, ev: &ListScrollEvent, cx: &mut Context<H>) {
-    let Some(ch) = app.selected_channel() else { return };
+    let Some(ch) = app.selected_channel() else {
+        return;
+    };
     let Some(e) = app.history(ch) else { return };
     if !e.detached || e.loading || ev.visible_range.end < ev.count {
         return;
     }
-    let Some(last) = e.msgs.last().map(|m| m.id) else { return };
+    let Some(last) = e.msgs.last().map(|m| m.id) else {
+        return;
+    };
     app.history_entry(ch).loading = true;
-    let fut = app.history_backend().load_messages_at(ch, HistoryAt::After(last), PAGE);
+    let fut = app
+        .history_backend()
+        .load_messages_at(ch, HistoryAt::After(last), PAGE);
     cx.spawn(async move |this, cx| {
         let result = fut.await;
         let _ = this.update(cx, |app, cx| match result {
@@ -174,7 +227,9 @@ pub fn on_scroll<H: HistoryHost>(app: &mut H, ev: &ListScrollEvent, cx: &mut Con
 }
 
 fn append_newer<H: HistoryHost>(app: &mut H, ch: Id, page: Vec<Message>, cx: &mut Context<H>) {
-    let Some(mut e) = app.take_history(ch) else { return };
+    let Some(mut e) = app.take_history(ch) else {
+        return;
+    };
     e.loading = false;
     let caught_up = (page.len() as u32) < PAGE;
     let start = e.msgs.len();

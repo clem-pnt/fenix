@@ -1,8 +1,8 @@
 use std::cell::Cell;
 
 use gpui::{
-    AnyElement, Context, FontWeight, Hsla, MouseButton, MouseMoveEvent, MouseUpEvent, ParentElement, SharedString,
-    Styled, Window, div, prelude::*,
+    AnyElement, Context, FontWeight, Hsla, MouseButton, MouseMoveEvent, MouseUpEvent,
+    ParentElement, SharedString, Styled, Window, div, prelude::*,
 };
 use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::voice::VoiceControl;
@@ -57,7 +57,9 @@ fn controls_activity<H: PipHost>(active: bool, cx: &mut Context<H>) {
         if now - c.timer_at > 200 {
             c.timer_at = now;
             cx.spawn(async move |this, cx| {
-                cx.background_executor().timer(std::time::Duration::from_millis(IDLE_MS as u64 + 20)).await;
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(IDLE_MS as u64 + 20))
+                    .await;
                 let _ = this.update(cx, |_, cx| cx.notify());
             })
             .detach();
@@ -74,7 +76,9 @@ pub fn controls_visible(hovered: bool, idle_for_ms: i64) -> bool {
 pub fn fade_at(from: f32, shown: bool, elapsed_ms: i64) -> Option<f32> {
     let to = if shown { 1. } else { 0. };
     let t = elapsed_ms as f32 / FADE_MS;
-    (t < 1.).then(|| from + (to - from) * phoenix_ui_kit::hover::cubic_bezier(0.42, 0., 0.58, 1.)(t.max(0.)))
+    (t < 1.).then(|| {
+        from + (to - from) * phoenix_ui_kit::hover::cubic_bezier(0.42, 0., 0.58, 1.)(t.max(0.))
+    })
 }
 
 fn controls_fade(window: &mut Window) -> f32 {
@@ -179,10 +183,12 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
     let me = user_id == app.me().id;
     let flags = flags(user_id);
     let speaking = !is_stream && app.voice().is_speaking(user_id);
-        let name = crate::stage_view::voice_user_name(app, user_id);
+    let name = crate::stage_view::voice_user_name(app, user_id);
     let video = if is_stream {
         let skey = app.stream_key(user_id);
-        let watching = skey.as_ref().is_some_and(|k| app.voice().watching.contains(k));
+        let watching = skey
+            .as_ref()
+            .is_some_and(|k| app.voice().watching.contains(k));
         if me || watching {
             H::stream_image(user_id, me)
         } else {
@@ -228,9 +234,19 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
             app.pip_tile_color(user_id)
         })
         .border_1()
-        .border_color(if speaking { t(idx::STATUS_POSITIVE) } else { t(idx::BORDER_SUBTLE) })
+        .border_color(if speaking {
+            t(idx::STATUS_POSITIVE)
+        } else {
+            t(idx::BORDER_SUBTLE)
+        })
         .shadow(phoenix_ui_kit::shadow::popout_shadow())
-        .map(|d| if dragging { d.cursor_grabbing() } else { d.cursor_grab() })
+        .map(|d| {
+            if dragging {
+                d.cursor_grabbing()
+            } else {
+                d.cursor_grab()
+            }
+        })
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |_, ev: &gpui::MouseDownEvent, _, cx| {
@@ -252,8 +268,19 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
         .items_center()
         .justify_center()
         .map(|d| match video {
-            Some(img) => d.child(gpui::img(img).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Contain)),
-            None if is_stream => d.child(gpui::svg().path("icons/voice/screen.svg").size(z(36.)).text_color(white)),
+            Some(img) => d.child(
+                gpui::img(img)
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .object_fit(gpui::ObjectFit::Contain),
+            ),
+            None if is_stream => d.child(
+                gpui::svg()
+                    .path("icons/voice/screen.svg")
+                    .size(z(36.))
+                    .text_color(white),
+            ),
             None => d.child(app.speaking_avatar(user_id, 64. * k, speaking)),
         })
         .when(is_stream, |d| {
@@ -283,16 +310,32 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
                 .absolute()
                 .inset_0()
                 .opacity(fade)
-                .child(div().absolute().top_0().left_0().right_0().h(gpui::relative(0.3)).bg(gpui::linear_gradient(
-                    180.,
-                    gpui::linear_color_stop(black, 0.),
-                    gpui::linear_color_stop(black.opacity(0.), 1.),
-                )))
-                .child(div().absolute().bottom_0().left_0().right_0().h(gpui::relative(0.4)).bg(gpui::linear_gradient(
-                    180.,
-                    gpui::linear_color_stop(black.opacity(0.), 0.),
-                    gpui::linear_color_stop(black, 1.),
-                )))
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(gpui::relative(0.3))
+                        .bg(gpui::linear_gradient(
+                            180.,
+                            gpui::linear_color_stop(black, 0.),
+                            gpui::linear_color_stop(black.opacity(0.), 1.),
+                        )),
+                )
+                .child(
+                    div()
+                        .absolute()
+                        .bottom_0()
+                        .left_0()
+                        .right_0()
+                        .h(gpui::relative(0.4))
+                        .bg(gpui::linear_gradient(
+                            180.,
+                            gpui::linear_color_stop(black.opacity(0.), 0.),
+                            gpui::linear_color_stop(black, 1.),
+                        )),
+                )
                 .child(
                     div()
                         .absolute()
@@ -302,41 +345,49 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
                         .flex_col()
                         .justify_between()
                         .child(
-                            div().pt(z(4.)).mt(z(-8. * (1. - fade))).flex().justify_between().gap(z(4.)).overflow_hidden().child(
-                                div()
-                                    .id("pip-title")
-                                    .flex()
-                                    .items_center()
-                                    .min_w_0()
-                                    .border_b_1()
-                                    .border_color(gpui::transparent_black())
-                                    .hover(move |s| s.border_color(white).cursor_pointer())
-                                    .child(
-                                        div()
-                                            .flex_shrink_0()
-                                            .mr(z(2.))
-                                            .child(
+                            div()
+                                .pt(z(4.))
+                                .mt(z(-8. * (1. - fade)))
+                                .flex()
+                                .justify_between()
+                                .gap(z(4.))
+                                .overflow_hidden()
+                                .child(
+                                    div()
+                                        .id("pip-title")
+                                        .flex()
+                                        .items_center()
+                                        .min_w_0()
+                                        .border_b_1()
+                                        .border_color(gpui::transparent_black())
+                                        .hover(move |s| s.border_color(white).cursor_pointer())
+                                        .child(
+                                            div().flex_shrink_0().mr(z(2.)).child(
                                                 gpui::svg()
                                                     .path(phoenix_theme::icons::path("title/back"))
                                                     .size(z(20.))
                                                     .text_color(t(idx::PRIMARY_300))
-                                                    .group_hover("pip-title-row", move |s| s.text_color(white)),
+                                                    .group_hover("pip-title-row", move |s| {
+                                                        s.text_color(white)
+                                                    }),
                                             ),
-                                    )
-                                    .group("pip-title-row")
-                                    .child(
-                                        div()
-                                            .min_w_0()
-                                            .text_size(z(16.))
-                                            .line_height(z(20.))
-                                            .font_weight(FontWeight::MEDIUM)
-                                            .text_color(white)
-                                            .text_ellipsis()
-                                            .child(channel_name),
-                                    )
-                                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                    .on_click(cx.listener(|a, _, _, cx| a.jump_to_call(cx))),
-                            )
+                                        )
+                                        .group("pip-title-row")
+                                        .child(
+                                            div()
+                                                .min_w_0()
+                                                .text_size(z(16.))
+                                                .line_height(z(20.))
+                                                .font_weight(FontWeight::MEDIUM)
+                                                .text_color(white)
+                                                .text_ellipsis()
+                                                .child(channel_name),
+                                        )
+                                        .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                            cx.stop_propagation()
+                                        })
+                                        .on_click(cx.listener(|a, _, _, cx| a.jump_to_call(cx))),
+                                )
                                 .when(watched_streams(app, ch_id).len() >= 2, |d| {
                                     d.child(
                                         div()
@@ -346,11 +397,24 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
                                             .flex()
                                             .items_center()
                                             .justify_center()
-                                            .bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
-                                            .hover(|s| s.bg(t(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER)))
+                                            .bg(t(
+                                                idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT,
+                                            ))
+                                            .hover(|s| {
+                                                s.bg(t(
+                                                    idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER,
+                                                ))
+                                            })
                                             .cursor_pointer()
-                                            .child(gpui::svg().path("icons/more-vertical.svg").size(z(20.)).text_color(white))
-                                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                            .child(
+                                                gpui::svg()
+                                                    .path("icons/more-vertical.svg")
+                                                    .size(z(20.))
+                                                    .text_color(white),
+                                            )
+                                            .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                                                cx.stop_propagation()
+                                            })
                                             .on_click(move |ev, w, _| {
                                                 H::open_pip_switch(ch_id, user_id, ev.position(), w)
                                             }),
@@ -390,25 +454,54 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
                                         .items_center()
                                         .justify_end()
                                         .when(is_stream && !me, |d| {
-                                            d.child(tray_icon("pip-popout", phoenix_theme::icons::path("call/popout"), phoenix_i18n::t!("call.popout")).on_click(cx.listener(|a, _, _, cx| a.open_call_popout(cx))))
+                                            d.child(
+                                                tray_icon(
+                                                    "pip-popout",
+                                                    phoenix_theme::icons::path("call/popout"),
+                                                    phoenix_i18n::t!("call.popout"),
+                                                )
+                                                .on_click(cx.listener(|a, _, _, cx| {
+                                                    a.open_call_popout(cx)
+                                                })),
+                                            )
                                         })
                                         .when(is_stream, |d| {
-                                            let label = if me { phoenix_i18n::t!("call.stop_streaming") } else { phoenix_i18n::t!("voice.stop_watching") };
+                                            let label = if me {
+                                                phoenix_i18n::t!("call.stop_streaming")
+                                            } else {
+                                                phoenix_i18n::t!("voice.stop_watching")
+                                            };
                                             let key = app.stream_key(user_id);
-                                            d.child(tray_icon("pip-stop-stream", phoenix_theme::icons::path("voice/screen-x"), label).on_click(cx.listener(move |a, _, _, cx| {
-                                                let c = if me {
-                                                    Some(VoiceControl::StopStream)
-                                                } else {
-                                                    key.clone().map(VoiceControl::StopWatching)
-                                                };
-                                                if let Some(c) = c {
-                                                    drop(a.backend().voice_control(c));
-                                                }
-                                                cx.notify();
-                                            })))
+                                            d.child(
+                                                tray_icon(
+                                                    "pip-stop-stream",
+                                                    phoenix_theme::icons::path("voice/screen-x"),
+                                                    label,
+                                                )
+                                                .on_click(cx.listener(move |a, _, _, cx| {
+                                                    let c = if me {
+                                                        Some(VoiceControl::StopStream)
+                                                    } else {
+                                                        key.clone().map(VoiceControl::StopWatching)
+                                                    };
+                                                    if let Some(c) = c {
+                                                        drop(a.backend().voice_control(c));
+                                                    }
+                                                    cx.notify();
+                                                })),
+                                            )
                                         })
                                         .when(!is_stream, |d| {
-                                            d.child(tray_icon("pip-hangup", phoenix_theme::icons::path("phone-hangup"), phoenix_i18n::t!("voice.disconnect")).on_click(cx.listener(|a, _, _, cx| a.join_voice(None, cx))))
+                                            d.child(
+                                                tray_icon(
+                                                    "pip-hangup",
+                                                    phoenix_theme::icons::path("phone-hangup"),
+                                                    phoenix_i18n::t!("voice.disconnect"),
+                                                )
+                                                .on_click(cx.listener(|a, _, _, cx| {
+                                                    a.join_voice(None, cx)
+                                                })),
+                                            )
                                         }),
                                 ),
                         ),
@@ -465,8 +558,16 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
                     let mx = f32::from(ev.position.x) / k;
                     let my = f32::from(ev.position.y) / k;
                     if let Some((start, start_w, _)) = st.resizing {
-                        let dx = if cur_corner.grows_left() { start - mx } else { mx - start };
-                        st.resizing = Some((start, start_w, (start_w + dx).clamp(MIN_W, MAX_W + RESIZE_SLACK)));
+                        let dx = if cur_corner.grows_left() {
+                            start - mx
+                        } else {
+                            mx - start
+                        };
+                        st.resizing = Some((
+                            start,
+                            start_w,
+                            (start_w + dx).clamp(MIN_W, MAX_W + RESIZE_SLACK),
+                        ));
                         MOTION.with(|m| m.set(st));
                         cx.notify();
                         return;
@@ -491,7 +592,10 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
                         st.y.animate_to(f64::from(y), FOLLOW, now);
                         let dt = now - st.last_move_ms;
                         if dt != 0 {
-                            st.velocity = ((mx - st.last_move.0) / dt as f32, (my - st.last_move.1) / dt as f32);
+                            st.velocity = (
+                                (mx - st.last_move.0) / dt as f32,
+                                (my - st.last_move.1) / dt as f32,
+                            );
                             st.last_move = (mx, my);
                             st.last_move_ms = now;
                         }
@@ -513,7 +617,8 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
                         st.pressed = false;
                         if st.dragging {
                             st.dragging = false;
-                            let mouse = (f32::from(ev.position.x) / k, f32::from(ev.position.y) / k);
+                            let mouse =
+                                (f32::from(ev.position.x) / k, f32::from(ev.position.y) / k);
                             let corner = release_corner(mouse, st.velocity, vw, vh);
                             set_corner(corner);
                             let (x, y) = corner_position(corner, vw, vh, size);
@@ -542,8 +647,9 @@ pub fn render<H: PipHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> 
 mod tests {
     use super::{controls_visible, fade_at};
     use crate::pip::{
-        Corner, EDGE_BOTTOM, EDGE_LEFT, EDGE_RIGHT, EDGE_TOP, FOLLOW, PIP_H, PIP_W, SETTLE, Spring, corner_position, height_for, parse_saved,
-        release_corner, saved_json, snap_width, translate, width_at,
+        Corner, EDGE_BOTTOM, EDGE_LEFT, EDGE_RIGHT, EDGE_TOP, FOLLOW, PIP_H, PIP_W, SETTLE, Spring,
+        corner_position, height_for, parse_saved, release_corner, saved_json, snap_width,
+        translate, width_at,
     };
 
     fn run(origami: (f64, f64), samples: &[i64]) -> Vec<f64> {
@@ -564,7 +670,17 @@ mod tests {
     #[test]
     fn settle_spring_matches_client_integrator() {
         let got = run(SETTLE, &[16, 48, 96, 160, 240, 320, 480, 640, 960]);
-        let want = [2.59977872001, 18.4409859835, 50.5006026014, 83.8317732577, 101.368366466, 103.535348338, 100.348850833, 99.8830818878, 100.003668043];
+        let want = [
+            2.59977872001,
+            18.4409859835,
+            50.5006026014,
+            83.8317732577,
+            101.368366466,
+            103.535348338,
+            100.348850833,
+            99.8830818878,
+            100.003668043,
+        ];
         for (g, w) in got.iter().zip(want) {
             assert!((g - w).abs() < 1e-8, "{g} vs {w}");
         }
@@ -573,7 +689,17 @@ mod tests {
     #[test]
     fn follow_spring_matches_client_integrator() {
         let got = run(FOLLOW, &[16, 48, 96, 160, 240, 320, 480, 640, 960]);
-        let want = [4.16209564415, 28.1731551584, 70.4452962788, 101.798881165, 106.253902272, 101.478920730, 99.6792224200, 100.035389364, 99.9995515070];
+        let want = [
+            4.16209564415,
+            28.1731551584,
+            70.4452962788,
+            101.798881165,
+            106.253902272,
+            101.478920730,
+            99.6792224200,
+            100.035389364,
+            99.9995515070,
+        ];
         for (g, w) in got.iter().zip(want) {
             assert!((g - w).abs() < 1e-8, "{g} vs {w}");
         }
@@ -616,13 +742,34 @@ mod tests {
     #[test]
     fn release_corner_uses_cursor_and_throw() {
         let (vw, vh) = (1280., 800.);
-        assert_eq!(release_corner((100., 100.), (0., 0.), vw, vh), Corner::TopLeft);
-        assert_eq!(release_corner((1100., 100.), (0., 0.), vw, vh), Corner::TopRight);
-        assert_eq!(release_corner((100., 700.), (0., 0.), vw, vh), Corner::BottomLeft);
-        assert_eq!(release_corner((1100., 700.), (0., 0.), vw, vh), Corner::BottomRight);
-        assert_eq!(release_corner((640., 400.), (0., 0.), vw, vh), Corner::TopLeft);
-        assert_eq!(release_corner((500., 300.), (1., 0.6), vw, vh), Corner::BottomRight);
-        assert_eq!(release_corner((1000., 600.), (-2., -1.5), vw, vh), Corner::TopLeft);
+        assert_eq!(
+            release_corner((100., 100.), (0., 0.), vw, vh),
+            Corner::TopLeft
+        );
+        assert_eq!(
+            release_corner((1100., 100.), (0., 0.), vw, vh),
+            Corner::TopRight
+        );
+        assert_eq!(
+            release_corner((100., 700.), (0., 0.), vw, vh),
+            Corner::BottomLeft
+        );
+        assert_eq!(
+            release_corner((1100., 700.), (0., 0.), vw, vh),
+            Corner::BottomRight
+        );
+        assert_eq!(
+            release_corner((640., 400.), (0., 0.), vw, vh),
+            Corner::TopLeft
+        );
+        assert_eq!(
+            release_corner((500., 300.), (1., 0.6), vw, vh),
+            Corner::BottomRight
+        );
+        assert_eq!(
+            release_corner((1000., 600.), (-2., -1.5), vw, vh),
+            Corner::TopLeft
+        );
     }
 
     const SIZE: (f32, f32) = (PIP_W, PIP_H);
@@ -630,17 +777,35 @@ mod tests {
     #[test]
     fn corner_positions_use_client_edge_offsets() {
         let (vw, vh) = (1280., 800.);
-        assert_eq!(corner_position(Corner::TopLeft, vw, vh, SIZE), (EDGE_LEFT, EDGE_TOP));
-        assert_eq!(corner_position(Corner::TopRight, vw, vh, SIZE), (vw - EDGE_RIGHT - PIP_W, EDGE_TOP));
-        assert_eq!(corner_position(Corner::BottomLeft, vw, vh, SIZE), (EDGE_LEFT, vh - EDGE_BOTTOM - PIP_H));
-        assert_eq!(corner_position(Corner::BottomRight, vw, vh, SIZE), (vw - EDGE_RIGHT - PIP_W, vh - EDGE_BOTTOM - PIP_H));
-        assert_eq!(corner_position(Corner::BottomRight, vw, vh, (480., 270.)), (1280. - 80. - 480., 800. - 132. - 270.));
+        assert_eq!(
+            corner_position(Corner::TopLeft, vw, vh, SIZE),
+            (EDGE_LEFT, EDGE_TOP)
+        );
+        assert_eq!(
+            corner_position(Corner::TopRight, vw, vh, SIZE),
+            (vw - EDGE_RIGHT - PIP_W, EDGE_TOP)
+        );
+        assert_eq!(
+            corner_position(Corner::BottomLeft, vw, vh, SIZE),
+            (EDGE_LEFT, vh - EDGE_BOTTOM - PIP_H)
+        );
+        assert_eq!(
+            corner_position(Corner::BottomRight, vw, vh, SIZE),
+            (vw - EDGE_RIGHT - PIP_W, vh - EDGE_BOTTOM - PIP_H)
+        );
+        assert_eq!(
+            corner_position(Corner::BottomRight, vw, vh, (480., 270.)),
+            (1280. - 80. - 480., 800. - 132. - 270.)
+        );
     }
 
     #[test]
     fn drag_is_clamped_to_the_window() {
         assert_eq!(translate(-50., -10., 1280., 800., SIZE), (0., 0.));
-        assert_eq!(translate(2000., 2000., 1280., 800., SIZE), (1280. - PIP_W, 800. - PIP_H));
+        assert_eq!(
+            translate(2000., 2000., 1280., 800., SIZE),
+            (1280. - PIP_W, 800. - PIP_H)
+        );
     }
 
     #[test]
@@ -677,7 +842,8 @@ mod tests {
 
     #[test]
     fn saved_state_uses_the_client_store_shape() {
-        let v = serde_json::json!({ "openPosition": "topLeft", "pipWidths": { "0": 520, "1": 160 } });
+        let v =
+            serde_json::json!({ "openPosition": "topLeft", "pipWidths": { "0": 520, "1": 160 } });
         let s = parse_saved(&v);
         assert_eq!((s.corner, s.width), (Corner::TopLeft, 520.));
         assert_eq!(parse_saved(&saved_json(s)), s);

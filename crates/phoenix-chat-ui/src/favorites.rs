@@ -34,8 +34,12 @@ thread_local! {
 }
 
 pub fn unicode_fav_key(glyph: &str) -> Option<SharedString> {
-    let base: String = glyph.chars().filter(|c| !('\u{1F3FB}'..='\u{1F3FF}').contains(c)).collect();
-    let ix = emoji::index_of(&base).or_else(|| emoji::index_of(base.trim_end_matches('\u{FE0F}')))?;
+    let base: String = glyph
+        .chars()
+        .filter(|c| !('\u{1F3FB}'..='\u{1F3FF}').contains(c))
+        .collect();
+    let ix =
+        emoji::index_of(&base).or_else(|| emoji::index_of(base.trim_end_matches('\u{FE0F}')))?;
     Some(emoji::shortcode(ix).into())
 }
 
@@ -62,13 +66,27 @@ pub fn apply(f: &mut Frecency, req: &ActionRequest, undo: bool, removed: &mut Op
         }
         ActionRequest::FavoriteGif { url, add } => {
             let key = phoenix_api::rest::frecency::favorite_gif_key(url);
-            let gone: Vec<GifItem> = f.favorite_gifs.iter().filter(|g| &*g.url == url.as_str() || &*g.url == key.as_str()).cloned().collect();
-            f.favorite_gifs.retain(|g| &*g.url != url.as_str() && &*g.url != key.as_str());
+            let gone: Vec<GifItem> = f
+                .favorite_gifs
+                .iter()
+                .filter(|g| &*g.url == url.as_str() || &*g.url == key.as_str())
+                .cloned()
+                .collect();
+            f.favorite_gifs
+                .retain(|g| &*g.url != url.as_str() && &*g.url != key.as_str());
             match (add, undo) {
                 (Some(g), false) => {
                     let entry = phoenix_api::rest::frecency::favorite_gif_entry(g, 0);
                     let preview = phoenix_api::rest::frecency::favorite_gif_preview(&entry.src);
-                    f.favorite_gifs.insert(0, GifItem { url: key.into(), preview: preview.into(), width: g.width, height: g.height });
+                    f.favorite_gifs.insert(
+                        0,
+                        GifItem {
+                            url: key.into(),
+                            preview: preview.into(),
+                            width: g.width,
+                            height: g.height,
+                        },
+                    );
                 }
                 (None, true) => {
                     if let Some(prev) = removed.take() {
@@ -84,19 +102,41 @@ pub fn apply(f: &mut Frecency, req: &ActionRequest, undo: bool, removed: &mut Op
 }
 
 pub fn apply_favorite<H: FavoritesHost>(req: &ActionRequest, undo: bool, cx: &mut App) {
-    let Some(f) = H::favorites_mut(cx) else { return };
+    let Some(f) = H::favorites_mut(cx) else {
+        return;
+    };
     REMOVED_GIF.with(|r| apply(f, req, undo, &mut r.borrow_mut()));
 }
 
-pub fn favorite_item<H: FavoritesHost + MenuHost>(e: &Entity<H>, t: &MenuItemTarget, cx: &App) -> Option<MenuItem> {
+pub fn favorite_item<H: FavoritesHost + MenuHost>(
+    e: &Entity<H>,
+    t: &MenuItemTarget,
+    cx: &App,
+) -> Option<MenuItem> {
     let f = H::favorites(cx)?;
     let (on, label_on, label_off, req) = if t.sticker {
         let on = f.favorite_stickers.contains(&t.id);
-        (on, "msg.sticker_unfavorite", "msg.sticker_favorite", ActionRequest::FavoriteSticker { id: t.id, on: !on })
+        (
+            on,
+            "msg.sticker_unfavorite",
+            "msg.sticker_favorite",
+            ActionRequest::FavoriteSticker { id: t.id, on: !on },
+        )
     } else {
-        let key: SharedString = t.fav.clone().or_else(|| (t.id != 0).then(|| t.id.to_string().into()))?;
+        let key: SharedString = t
+            .fav
+            .clone()
+            .or_else(|| (t.id != 0).then(|| t.id.to_string().into()))?;
         let on = f.favorite_emojis.contains(&key);
-        (on, "msg.emoji_unfavorite", "msg.emoji_favorite", ActionRequest::FavoriteEmoji { key: key.to_string(), on: !on })
+        (
+            on,
+            "msg.emoji_unfavorite",
+            "msg.emoji_favorite",
+            ActionRequest::FavoriteEmoji {
+                key: key.to_string(),
+                on: !on,
+            },
+        )
     };
     let ee = e.clone();
     let label = if on { t!(label_on) } else { t!(label_off) };
@@ -110,7 +150,12 @@ pub fn favorite_item<H: FavoritesHost + MenuHost>(e: &Entity<H>, t: &MenuItemTar
     }))
 }
 
-pub fn reaction_items<H: ReactionPickerHost>(app: &H, ch: Id, id: Id, cx: &mut Context<H>) -> Vec<MenuItem> {
+pub fn reaction_items<H: ReactionPickerHost>(
+    app: &H,
+    ch: Id,
+    id: Id,
+    cx: &mut Context<H>,
+) -> Vec<MenuItem> {
     let e = cx.entity();
     app.reaction_choices(cx)
         .into_iter()
@@ -155,10 +200,21 @@ mod tests {
 
     #[test]
     fn removed_gif_comes_back_on_undo() {
-        let gif = GifItem { url: "https://x/a.gif".into(), preview: "p".into(), width: 1, height: 1 };
-        let mut f = Frecency { favorite_gifs: vec![gif.clone()], ..Default::default() };
+        let gif = GifItem {
+            url: "https://x/a.gif".into(),
+            preview: "p".into(),
+            width: 1,
+            height: 1,
+        };
+        let mut f = Frecency {
+            favorite_gifs: vec![gif.clone()],
+            ..Default::default()
+        };
         let mut gone = None;
-        let req = ActionRequest::FavoriteGif { url: "https://x/a.gif".into(), add: None };
+        let req = ActionRequest::FavoriteGif {
+            url: "https://x/a.gif".into(),
+            add: None,
+        };
         apply(&mut f, &req, false, &mut gone);
         assert!(f.favorite_gifs.is_empty());
         apply(&mut f, &req, true, &mut gone);
@@ -182,7 +238,10 @@ mod tests {
         };
         apply(&mut f, &req, false, &mut gone);
         assert_eq!(f.favorite_gifs.len(), 1);
-        assert_eq!(f.favorite_gifs[0].preview.as_ref(), "https://media.tenor.com/abcdefAAAAM/cat.gif");
+        assert_eq!(
+            f.favorite_gifs[0].preview.as_ref(),
+            "https://media.tenor.com/abcdefAAAAM/cat.gif"
+        );
         apply(&mut f, &req, true, &mut gone);
         assert!(f.favorite_gifs.is_empty());
     }

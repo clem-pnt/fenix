@@ -36,7 +36,13 @@ pub trait SharedHost: AppHost {
     fn relationship_action(&mut self, user: Id, action: RelAction, cx: &mut Context<Self>);
     fn accept_friend_request(&mut self, user: Id, cx: &mut Context<Self>);
     fn confirm_delete_thread(&mut self, thread: Id, post: bool, cx: &mut Context<Self>);
-    fn toggle_reaction(&mut self, channel: Id, msg: Id, reaction: &Reaction, cx: &mut Context<Self>);
+    fn toggle_reaction(
+        &mut self,
+        channel: Id,
+        msg: Id,
+        reaction: &Reaction,
+        cx: &mut Context<Self>,
+    );
     fn open_thread(&mut self, thread: ThreadRef, window: &mut Window, cx: &mut Context<Self>);
     fn insert_mention(&mut self, raw: String, window: &mut Window, cx: &mut Context<Self>);
 }

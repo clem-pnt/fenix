@@ -115,7 +115,9 @@ impl Favorites {
     }
 
     pub fn guild_enabled(&self) -> bool {
-        self.guild_visible.as_ref().map_or(!self.favorite_channels.is_empty(), |v| v.value)
+        self.guild_visible
+            .as_ref()
+            .map_or(!self.favorite_channels.is_empty(), |v| v.value)
     }
 
     pub fn is_favorite(&self, id: u64) -> bool {
@@ -127,15 +129,25 @@ impl Favorites {
     }
 
     pub fn nickname(&self, id: u64) -> Option<&str> {
-        self.get(id).map(|f| f.nickname.as_str()).filter(|n| !n.is_empty())
+        self.get(id)
+            .map(|f| f.nickname.as_str())
+            .filter(|n| !n.is_empty())
     }
 
     pub fn next_position(&self) -> u32 {
-        self.favorite_channels.values().map(|f| f.position).max().unwrap_or(0) + 1
+        self.favorite_channels
+            .values()
+            .map(|f| f.position)
+            .max()
+            .unwrap_or(0)
+            + 1
     }
 
     pub fn count_against_limit(&self) -> usize {
-        self.favorite_channels.values().filter(|f| !f.is_category()).count()
+        self.favorite_channels
+            .values()
+            .filter(|f| !f.is_category())
+            .count()
     }
 
     pub fn limit(nitro: bool) -> usize {
@@ -143,15 +155,22 @@ impl Favorites {
     }
 
     pub fn categories(&self) -> Vec<(u64, &str)> {
-        let mut v: Vec<(u32, u64, &str)> =
-            self.favorite_channels.iter().filter(|(_, f)| f.is_category()).map(|(id, f)| (f.position, *id, f.nickname.as_str())).collect();
+        let mut v: Vec<(u32, u64, &str)> = self
+            .favorite_channels
+            .iter()
+            .filter(|(_, f)| f.is_category())
+            .map(|(id, f)| (f.position, *id, f.nickname.as_str()))
+            .collect();
         v.sort();
         v.into_iter().map(|(_, id, n)| (id, n)).collect()
     }
 
     pub fn category_named(&self, name: &str) -> Option<u64> {
         let n = name.trim().to_lowercase();
-        self.favorite_channels.iter().find(|(_, f)| f.is_category() && f.nickname.trim().to_lowercase() == n).map(|(id, _)| *id)
+        self.favorite_channels
+            .iter()
+            .find(|(_, f)| f.is_category() && f.nickname.trim().to_lowercase() == n)
+            .map(|(id, _)| *id)
     }
 
     pub fn prune(&mut self, known: impl Fn(u64) -> Known) {
@@ -160,11 +179,16 @@ impl Favorites {
                 return true;
             }
             match known(*id) {
-                Known::Missing => f.channel_type.as_ref().is_some_and(|t| THREAD_TYPES.contains(&t.value)),
+                Known::Missing => f
+                    .channel_type
+                    .as_ref()
+                    .is_some_and(|t| THREAD_TYPES.contains(&t.value)),
                 Known::Hidden => false,
                 Known::Visible { channel_type } => {
                     if f.channel_type.is_none() {
-                        f.channel_type = Some(UInt32Value { value: channel_type });
+                        f.channel_type = Some(UInt32Value {
+                            value: channel_type,
+                        });
                     }
                     true
                 }
@@ -181,9 +205,14 @@ impl Favorites {
     }
 
     fn fix_parent(&mut self, id: u64) {
-        let Some(parent) = self.favorite_channels.get(&id).map(|f| f.parent_id) else { return };
+        let Some(parent) = self.favorite_channels.get(&id).map(|f| f.parent_id) else {
+            return;
+        };
         if parent != 0
-            && !self.favorite_channels.get(&parent).is_some_and(FavoriteChannel::is_category)
+            && !self
+                .favorite_channels
+                .get(&parent)
+                .is_some_and(FavoriteChannel::is_category)
             && let Some(f) = self.favorite_channels.get_mut(&id)
         {
             f.parent_id = 0;
@@ -192,11 +221,26 @@ impl Favorites {
 
     pub fn create_category(&mut self, name: &str, id: u64) -> u64 {
         let position = self.next_position();
-        self.favorite_channels.insert(id, FavoriteChannel { nickname: name.to_owned(), kind: CATEGORY, position, parent_id: 0, channel_type: None, collapsed: false });
+        self.favorite_channels.insert(
+            id,
+            FavoriteChannel {
+                nickname: name.to_owned(),
+                kind: CATEGORY,
+                position,
+                parent_id: 0,
+                channel_type: None,
+                collapsed: false,
+            },
+        );
         id
     }
 
-    pub fn add(&mut self, channels: &[(u64, Option<u32>)], parent: Option<u64>, nitro: bool) -> std::result::Result<bool, usize> {
+    pub fn add(
+        &mut self,
+        channels: &[(u64, Option<u32>)],
+        parent: Option<u64>,
+        nitro: bool,
+    ) -> std::result::Result<bool, usize> {
         let was_enabled = self.guild_enabled();
         let mut added = false;
         for &(id, channel_type) in channels {
@@ -230,7 +274,13 @@ impl Favorites {
         Ok(added)
     }
 
-    pub fn add_to_category(&mut self, channels: &[(u64, Option<u32>)], name: &str, new_id: u64, nitro: bool) -> std::result::Result<bool, usize> {
+    pub fn add_to_category(
+        &mut self,
+        channels: &[(u64, Option<u32>)],
+        name: &str,
+        new_id: u64,
+        nitro: bool,
+    ) -> std::result::Result<bool, usize> {
         if channels.iter().all(|(id, _)| self.is_favorite(*id)) {
             return Ok(false);
         }
@@ -248,7 +298,9 @@ impl Favorites {
     }
 
     pub fn remove(&mut self, id: u64) -> bool {
-        let Some(old) = self.favorite_channels.remove(&id) else { return false };
+        let Some(old) = self.favorite_channels.remove(&id) else {
+            return false;
+        };
         if old.is_category() {
             for f in self.favorite_channels.values_mut() {
                 if f.parent_id == id {
@@ -260,7 +312,9 @@ impl Favorites {
     }
 
     pub fn rename(&mut self, id: u64, nickname: Option<&str>) -> bool {
-        let Some(f) = self.favorite_channels.get_mut(&id) else { return false };
+        let Some(f) = self.favorite_channels.get_mut(&id) else {
+            return false;
+        };
         f.nickname = nickname.unwrap_or_default().to_owned();
         true
     }
@@ -279,7 +333,9 @@ impl Favorites {
 
     pub fn apply_moves(&mut self, moves: &[Move]) {
         for m in moves {
-            let Some(f) = self.favorite_channels.get_mut(&m.id) else { continue };
+            let Some(f) = self.favorite_channels.get_mut(&m.id) else {
+                continue;
+            };
             if let Some(p) = m.position {
                 f.position = p;
             }
@@ -303,14 +359,22 @@ impl Favorites {
             }
             let Some(t) = channel_type(id) else { continue };
             let key = (u8::from(is_vocal(t)), f.position, id);
-            if f.parent_id != 0 && self.favorite_channels.get(&f.parent_id).is_some_and(FavoriteChannel::is_category) {
+            if f.parent_id != 0
+                && self
+                    .favorite_channels
+                    .get(&f.parent_id)
+                    .is_some_and(FavoriteChannel::is_category)
+            {
                 by_cat.entry(f.parent_id).or_default().push(key);
             } else {
                 uncategorized.push(key);
             }
         }
         uncategorized.sort();
-        let mut out: Vec<Row> = uncategorized.into_iter().map(|k| Row::Channel(k.2)).collect();
+        let mut out: Vec<Row> = uncategorized
+            .into_iter()
+            .map(|k| Row::Channel(k.2))
+            .collect();
         for (cat, _) in self.categories() {
             out.push(Row::Category(cat));
             let mut kids = by_cat.remove(&cat).unwrap_or_default();
@@ -324,7 +388,10 @@ impl Favorites {
 impl RestClient {
     pub async fn patch_favorites(&self, favorites: &Favorites) -> Result<Vec<u8>> {
         let body = prost::Message::encode_to_vec(favorites);
-        self.edit_settings_proto(move |raw| super::settings::replace_field(&raw, SETTINGS_TAG, &body)).await
+        self.edit_settings_proto(move |raw| {
+            super::settings::replace_field(&raw, SETTINGS_TAG, &body)
+        })
+        .await
     }
 }
 
@@ -333,7 +400,14 @@ mod tests {
     use super::*;
 
     fn fav(kind: i32, position: u32, parent_id: u64) -> FavoriteChannel {
-        FavoriteChannel { nickname: String::new(), kind, position, parent_id, channel_type: Some(UInt32Value { value: 0 }), collapsed: false }
+        FavoriteChannel {
+            nickname: String::new(),
+            kind,
+            position,
+            parent_id,
+            channel_type: Some(UInt32Value { value: 0 }),
+            collapsed: false,
+        }
     }
 
     #[test]
@@ -341,7 +415,14 @@ mod tests {
         let mut f = Favorites::default();
         f.favorite_channels.insert(
             0x0102_0304_0506_0708,
-            FavoriteChannel { nickname: "a".into(), kind: REFERENCE_ORIGINAL, position: 3, parent_id: 9, channel_type: Some(UInt32Value { value: 2 }), collapsed: true },
+            FavoriteChannel {
+                nickname: "a".into(),
+                kind: REFERENCE_ORIGINAL,
+                position: 3,
+                parent_id: 9,
+                channel_type: Some(UInt32Value { value: 2 }),
+                collapsed: true,
+            },
         );
         f.guild_visible = Some(BoolValue { value: true });
         let bytes = prost::Message::encode_to_vec(&f);
@@ -360,7 +441,10 @@ mod tests {
         expect.extend(entry);
         expect.extend([0x1a, 0x02, 0x08, 0x01]);
         assert_eq!(bytes, expect);
-        assert_eq!(<Favorites as prost::Message>::decode(bytes.as_slice()).unwrap(), f);
+        assert_eq!(
+            <Favorites as prost::Message>::decode(bytes.as_slice()).unwrap(),
+            f
+        );
     }
 
     #[test]
@@ -399,14 +483,23 @@ mod tests {
     fn add_follows_the_client() {
         let mut f = Favorites::default();
         assert!(!f.guild_enabled());
-        assert_eq!(f.add(&[(10, Some(0)), (11, Some(2))], None, false), Ok(true));
+        assert_eq!(
+            f.add(&[(10, Some(0)), (11, Some(2))], None, false),
+            Ok(true)
+        );
         assert!(f.guild_enabled());
         assert_eq!(f.guild_visible, Some(BoolValue { value: true }));
         assert_eq!(f.get(10).unwrap().position, 1);
         assert_eq!(f.get(11).unwrap().position, 2);
-        assert_eq!(f.get(11).unwrap().channel_type, Some(UInt32Value { value: 2 }));
+        assert_eq!(
+            f.get(11).unwrap().channel_type,
+            Some(UInt32Value { value: 2 })
+        );
         assert_eq!(f.add(&[(10, Some(0))], None, false), Ok(false));
-        assert_eq!(f.add(&[(12, Some(0)), (13, Some(0))], None, false), Ok(true));
+        assert_eq!(
+            f.add(&[(12, Some(0)), (13, Some(0))], None, false),
+            Ok(true)
+        );
         assert!(!f.is_favorite(13));
         assert_eq!(f.add(&[(13, Some(0))], None, false), Err(FREE_LIMIT));
         assert_eq!(f.add(&[(13, Some(0))], None, true), Ok(true));
@@ -414,7 +507,10 @@ mod tests {
 
     #[test]
     fn add_shows_a_hidden_favorites_server_again() {
-        let mut f = Favorites { guild_visible: Some(BoolValue { value: false }), ..Default::default() };
+        let mut f = Favorites {
+            guild_visible: Some(BoolValue { value: false }),
+            ..Default::default()
+        };
         f.favorite_channels.insert(1, fav(REFERENCE_ORIGINAL, 1, 0));
         assert!(!f.guild_enabled());
         f.add(&[(2, None)], None, true).unwrap();
@@ -434,10 +530,16 @@ mod tests {
         assert_eq!(f.add(&[(2, Some(0))], Some(999), true), Ok(true));
         assert_eq!(f.get(2).unwrap().parent_id, 0);
         assert_eq!(f.category_named("  jeux "), Some(cat));
-        assert_eq!(f.add_to_category(&[(3, Some(0))], "JEUX", 777, true), Ok(true));
+        assert_eq!(
+            f.add_to_category(&[(3, Some(0))], "JEUX", 777, true),
+            Ok(true)
+        );
         assert_eq!(f.get(3).unwrap().parent_id, cat);
         assert!(f.get(777).is_none());
-        assert_eq!(f.add_to_category(&[(4, Some(0))], "Autres", 778, true), Ok(true));
+        assert_eq!(
+            f.add_to_category(&[(4, Some(0))], "Autres", 778, true),
+            Ok(true)
+        );
         assert!(f.get(778).unwrap().is_category());
         assert_eq!(f.get(4).unwrap().parent_id, 778);
         assert_eq!(f.count_against_limit(), 4);
@@ -450,7 +552,8 @@ mod tests {
     #[test]
     fn categories_do_not_count_against_the_limit() {
         let mut f = Favorites::default();
-        f.add(&[(1, None), (2, None), (3, None)], None, false).unwrap();
+        f.add(&[(1, None), (2, None), (3, None)], None, false)
+            .unwrap();
         assert_eq!(f.limit_reached(CATEGORY, false), None);
         assert_eq!(f.limit_reached(REFERENCE_ORIGINAL, false), Some(FREE_LIMIT));
         for i in 0..197 {
@@ -462,9 +565,21 @@ mod tests {
     #[test]
     fn prune_drops_unknown_and_hidden_but_keeps_threads() {
         let mut f = Favorites::default();
-        f.favorite_channels.insert(1, FavoriteChannel { channel_type: None, ..fav(REFERENCE_ORIGINAL, 1, 0) });
+        f.favorite_channels.insert(
+            1,
+            FavoriteChannel {
+                channel_type: None,
+                ..fav(REFERENCE_ORIGINAL, 1, 0)
+            },
+        );
         f.favorite_channels.insert(2, fav(REFERENCE_ORIGINAL, 2, 0));
-        f.favorite_channels.insert(3, FavoriteChannel { channel_type: Some(UInt32Value { value: 11 }), ..fav(REFERENCE_ORIGINAL, 3, 0) });
+        f.favorite_channels.insert(
+            3,
+            FavoriteChannel {
+                channel_type: Some(UInt32Value { value: 11 }),
+                ..fav(REFERENCE_ORIGINAL, 3, 0)
+            },
+        );
         f.favorite_channels.insert(4, fav(REFERENCE_ORIGINAL, 4, 0));
         f.create_category("x", 9);
         f.prune(|id| match id {
@@ -472,7 +587,10 @@ mod tests {
             4 => Known::Hidden,
             _ => Known::Missing,
         });
-        assert_eq!(f.get(1).unwrap().channel_type, Some(UInt32Value { value: 5 }));
+        assert_eq!(
+            f.get(1).unwrap().channel_type,
+            Some(UInt32Value { value: 5 })
+        );
         assert!(f.get(2).is_none());
         assert!(f.get(3).is_some());
         assert!(f.get(4).is_none());
@@ -482,14 +600,30 @@ mod tests {
     #[test]
     fn rows_put_uncategorized_first_then_categories_text_before_voice() {
         let mut f = Favorites::default();
-        f.favorite_channels.insert(100, FavoriteChannel { nickname: "B".into(), ..fav(CATEGORY, 5, 0) });
-        f.favorite_channels.insert(101, FavoriteChannel { nickname: "A".into(), ..fav(CATEGORY, 2, 0) });
+        f.favorite_channels.insert(
+            100,
+            FavoriteChannel {
+                nickname: "B".into(),
+                ..fav(CATEGORY, 5, 0)
+            },
+        );
+        f.favorite_channels.insert(
+            101,
+            FavoriteChannel {
+                nickname: "A".into(),
+                ..fav(CATEGORY, 2, 0)
+            },
+        );
         f.favorite_channels.insert(1, fav(REFERENCE_ORIGINAL, 9, 0));
         f.favorite_channels.insert(2, fav(REFERENCE_ORIGINAL, 1, 0));
-        f.favorite_channels.insert(3, fav(REFERENCE_ORIGINAL, 1, 100));
-        f.favorite_channels.insert(4, fav(REFERENCE_ORIGINAL, 3, 101));
-        f.favorite_channels.insert(5, fav(REFERENCE_ORIGINAL, 2, 101));
-        f.favorite_channels.insert(6, fav(REFERENCE_ORIGINAL, 7, 555));
+        f.favorite_channels
+            .insert(3, fav(REFERENCE_ORIGINAL, 1, 100));
+        f.favorite_channels
+            .insert(4, fav(REFERENCE_ORIGINAL, 3, 101));
+        f.favorite_channels
+            .insert(5, fav(REFERENCE_ORIGINAL, 2, 101));
+        f.favorite_channels
+            .insert(6, fav(REFERENCE_ORIGINAL, 7, 555));
         f.favorite_channels.insert(7, fav(REFERENCE_ORIGINAL, 4, 0));
         let ty = |id: u64| match id {
             5 => Some(2),
@@ -498,7 +632,16 @@ mod tests {
         };
         assert_eq!(
             f.rows(ty),
-            vec![Row::Channel(2), Row::Channel(6), Row::Channel(1), Row::Category(101), Row::Channel(4), Row::Channel(5), Row::Category(100), Row::Channel(3)]
+            vec![
+                Row::Channel(2),
+                Row::Channel(6),
+                Row::Channel(1),
+                Row::Category(101),
+                Row::Channel(4),
+                Row::Channel(5),
+                Row::Category(100),
+                Row::Channel(3)
+            ]
         );
     }
 
@@ -507,7 +650,18 @@ mod tests {
         let mut f = Favorites::default();
         let cat = f.create_category("c", 50);
         f.add(&[(1, None), (2, None)], None, true).unwrap();
-        f.apply_moves(&[Move { id: 1, position: Some(20), parent: Some(Some(cat)) }, Move { id: 2, position: None, parent: Some(Some(404)) }]);
+        f.apply_moves(&[
+            Move {
+                id: 1,
+                position: Some(20),
+                parent: Some(Some(cat)),
+            },
+            Move {
+                id: 2,
+                position: None,
+                parent: Some(Some(404)),
+            },
+        ]);
         assert_eq!(f.get(1).unwrap().position, 20);
         assert_eq!(f.get(1).unwrap().parent_id, cat);
         assert_eq!(f.get(2).unwrap().parent_id, 0);

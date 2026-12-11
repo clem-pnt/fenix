@@ -40,7 +40,10 @@ fn murmur3_32(data: &[u8], seed: u32) -> u32 {
         h = h.rotate_left(13).wrapping_mul(5).wrapping_add(0xe654_6b64);
     }
     if !tail.is_empty() {
-        let k = tail.iter().rev().fold(0u32, |k, b| (k << 8) | u32::from(*b));
+        let k = tail
+            .iter()
+            .rev()
+            .fold(0u32, |k, b| (k << 8) | u32::from(*b));
         h ^= mix(k);
     }
     h ^= data.len() as u32;
@@ -54,7 +57,7 @@ fn murmur3_32(data: &[u8], seed: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use phoenix_api::models::{OverwriteType, Permissions, PermissionOverwrite, Snowflake};
+    use phoenix_api::models::{OverwriteType, PermissionOverwrite, Permissions, Snowflake};
 
     fn ow(id: u64, allow: u64, deny: u64) -> PermissionOverwrite {
         PermissionOverwrite {
@@ -69,17 +72,30 @@ mod tests {
     fn murmur_reference_values() {
         assert_eq!(murmur3_32(b"", 0), 0);
         assert_eq!(murmur3_32(b"hello", 0), 0x248b_fa47);
-        assert_eq!(murmur3_32(b"The quick brown fox jumps over the lazy dog", 0), 0x2e4f_f723);
+        assert_eq!(
+            murmur3_32(b"The quick brown fox jumps over the lazy dog", 0),
+            0x2e4f_f723
+        );
     }
 
     #[test]
     fn ids_measured_on_the_gateway() {
         let ids = |a: &[PermissionOverwrite]| from_overwrites(a);
         let (everyone, member) = (1_366_311_080_011_501_578, 1_422_967_078_482_350_161);
-        assert_eq!(ids(&[ow(member, 137_439_333_376, 0), ow(everyone, 3072, 0)]), "1093928432");
+        assert_eq!(
+            ids(&[ow(member, 137_439_333_376, 0), ow(everyone, 3072, 0)]),
+            "1093928432"
+        );
         assert_eq!(ids(&[ow(everyone, 0, 1024)]), "2860088392");
-        let (g2, r1, r2) = (1_369_382_919_948_210_248, 1_475_278_046_331_408_384, 1_369_413_809_151_934_648);
-        assert_eq!(ids(&[ow(g2, 0, 1024), ow(r1, 1024, 0), ow(r2, 1024, 0)]), "1037889033");
+        let (g2, r1, r2) = (
+            1_369_382_919_948_210_248,
+            1_475_278_046_331_408_384,
+            1_369_413_809_151_934_648,
+        );
+        assert_eq!(
+            ids(&[ow(g2, 0, 1024), ow(r1, 1024, 0), ow(r2, 1024, 0)]),
+            "1037889033"
+        );
         assert_eq!(ids(&[ow(member, 2048, 0)]), "everyone");
         assert_eq!(ids(&[]), "everyone");
     }

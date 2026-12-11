@@ -107,13 +107,26 @@ impl Marker {
 
 pub fn markers(v: &Value) -> HashMap<&str, Marker> {
     let mut out = HashMap::new();
-    for m in v.get("markers").and_then(Value::as_array).into_iter().flatten() {
-        let (Some(name), Some(tm), Some(dr)) =
-            (m.get("cm").and_then(Value::as_str), m.get("tm").and_then(Value::as_f64), m.get("dr").and_then(Value::as_f64))
-        else {
+    for m in v
+        .get("markers")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        let (Some(name), Some(tm), Some(dr)) = (
+            m.get("cm").and_then(Value::as_str),
+            m.get("tm").and_then(Value::as_f64),
+            m.get("dr").and_then(Value::as_f64),
+        ) else {
             continue;
         };
-        out.insert(name, Marker { start: tm, duration: dr });
+        out.insert(
+            name,
+            Marker {
+                start: tm,
+                duration: dr,
+            },
+        );
     }
     out
 }
@@ -129,10 +142,24 @@ pub struct Anim {
 
 impl Anim {
     pub fn new(root: Value) -> Self {
-        let fps = root.get("fr").and_then(Value::as_f64).filter(|f| *f > 0.).unwrap_or(60.);
-        let markers = markers(&root).into_iter().map(|(k, m)| (k.to_owned(), m)).collect();
-        let json = serde_json::to_vec(&root).unwrap_or_default().into_boxed_slice();
-        Anim { json, tree: Mutex::new(Some((Arc::new(root), Instant::now()))), fps, markers }
+        let fps = root
+            .get("fr")
+            .and_then(Value::as_f64)
+            .filter(|f| *f > 0.)
+            .unwrap_or(60.);
+        let markers = markers(&root)
+            .into_iter()
+            .map(|(k, m)| (k.to_owned(), m))
+            .collect();
+        let json = serde_json::to_vec(&root)
+            .unwrap_or_default()
+            .into_boxed_slice();
+        Anim {
+            json,
+            tree: Mutex::new(Some((Arc::new(root), Instant::now()))),
+            fps,
+            markers,
+        }
     }
 
     pub fn root(&self) -> Option<Arc<Value>> {
@@ -148,7 +175,10 @@ impl Anim {
 
     fn release_idle(&self, now: Instant) {
         let mut tree = self.tree.lock();
-        if tree.as_ref().is_some_and(|(_, used)| now.saturating_duration_since(*used) >= TREE_IDLE) {
+        if tree
+            .as_ref()
+            .is_some_and(|(_, used)| now.saturating_duration_since(*used) >= TREE_IDLE)
+        {
             *tree = None;
         }
     }
@@ -200,7 +230,9 @@ pub fn extract(js: &str) -> Vec<(Lottie, Value)> {
 
 fn load_dir(dir: &Path) {
     for k in Lottie::ALL {
-        if let Some(v) = std::fs::read(dir.join(format!("{}.json", k.file()))).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+        if let Some(v) = std::fs::read(dir.join(format!("{}.json", k.file())))
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
             && Lottie::identify(&v) == Some(k)
         {
             install(k, v);
@@ -236,7 +268,9 @@ pub(super) fn init(icons: &Path) {
         if found.len() == Lottie::ALL.len() {
             break;
         }
-        let Some(js) = cache::read_body(p) else { continue };
+        let Some(js) = cache::read_body(p) else {
+            continue;
+        };
         if !js.contains("\"markers\":[") {
             continue;
         }
@@ -269,7 +303,9 @@ mod tests {
 
     #[test]
     fn an_idle_tree_is_parsed_again_from_its_json() {
-        let a = Anim::new(serde_json::json!({"fr": 30, "w": 24, "markers": [{"cm": "all", "tm": 0, "dr": 10}]}));
+        let a = Anim::new(
+            serde_json::json!({"fr": 30, "w": 24, "markers": [{"cm": "all", "tm": 0, "dr": 10}]}),
+        );
         let first = a.root().unwrap();
         a.release_idle(Instant::now());
         assert!(parsed(&a));
@@ -284,10 +320,19 @@ mod tests {
     fn finds_icons_in_a_chunk() {
         let js = r#"(this.webpackChunkdiscord_app=this.webpackChunkdiscord_app||[]).push([[29597],{29597(e){e.exports=JSON.parse('{"v":"5.9.0","fr":60,"ip":0,"op":66,"w":24,"h":24,"nm":"L","layers":[],"markers":[{"cm":"all","tm":0,"dr":66}]}')},1(e){e.exports=JSON.parse('{"v":"5.9.0","fr":60,"ip":0,"op":300,"w":24,"h":24,"nm":"Lottie_HoverOnOff_Microphone","layers":[],"markers":[{"tm":0,"cm":"mute","dr":70},{"tm":180,"cm":"hover_unmuted","dr":40}]}')},2(e){e.exports=JSON.parse('{"v":"5.9.0","nm":"Other","markers":[{"tm":0,"cm":"all","dr":1}]}')}}]);"#;
         let got = extract(js);
-        assert_eq!(got.iter().map(|(k, _)| *k).collect::<Vec<_>>(), vec![Lottie::Settings, Lottie::Mute]);
+        assert_eq!(
+            got.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
+            vec![Lottie::Settings, Lottie::Mute]
+        );
         let a = Anim::new(got[1].1.clone());
         assert_eq!(a.fps, 60.);
-        assert_eq!(a.marker("hover_unmuted"), Some(Marker { start: 180., duration: 40. }));
+        assert_eq!(
+            a.marker("hover_unmuted"),
+            Some(Marker {
+                start: 180.,
+                duration: 40.
+            })
+        );
         assert_eq!(a.marker("hover_unmuted").map(Marker::end), Some(220.));
     }
 
@@ -300,7 +345,8 @@ mod tests {
     #[test]
     fn no_lottie_json_in_repo() {
         let mut bad = Vec::new();
-        let mut stack = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../phoenix-app")];
+        let mut stack =
+            vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../phoenix-app")];
         while let Some(d) = stack.pop() {
             for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
                 let p = e.path();
@@ -310,12 +356,19 @@ mod tests {
                 if p.is_dir() {
                     stack.push(p);
                 } else if p.extension().is_some_and(|x| x == "json")
-                    && std::fs::read_to_string(&p).is_ok_and(|s| Lottie::ALL.iter().any(|k| s.contains(&format!("\"nm\":\"{}\"", k.name())) && k.name().len() > 1))
+                    && std::fs::read_to_string(&p).is_ok_and(|s| {
+                        Lottie::ALL.iter().any(|k| {
+                            s.contains(&format!("\"nm\":\"{}\"", k.name())) && k.name().len() > 1
+                        })
+                    })
                 {
                     bad.push(p);
                 }
             }
         }
-        assert!(bad.is_empty(), "client Lottie icons must not be committed: {bad:?}");
+        assert!(
+            bad.is_empty(),
+            "client Lottie icons must not be committed: {bad:?}"
+        );
     }
 }

@@ -12,11 +12,21 @@ pub struct GuildEmoji {
 
 impl GuildEmoji {
     pub fn token(&self) -> String {
-        format!("<{}:{}:{}>", if self.animated { "a" } else { "" }, self.name, self.id.0)
+        format!(
+            "<{}:{}:{}>",
+            if self.animated { "a" } else { "" },
+            self.name,
+            self.id.0
+        )
     }
 
     pub fn url(&self, size: u32) -> SharedString {
-        phoenix_text::emoji::CustomEmoji { name: self.name.clone(), id: self.id.0, animated: self.animated }.url(size)
+        phoenix_text::emoji::CustomEmoji {
+            name: self.name.clone(),
+            id: self.id.0,
+            animated: self.animated,
+        }
+        .url(size)
     }
 }
 

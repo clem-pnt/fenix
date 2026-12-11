@@ -55,7 +55,10 @@ impl H264Packetizer {
 
     pub fn prepare_nals<'a>(&mut self, au: &'a [u8]) -> Vec<std::borrow::Cow<'a, [u8]>> {
         use std::borrow::Cow;
-        let nals: Vec<&[u8]> = split_annex_b(au).into_iter().filter(|n| nal_type(n) != NAL_AUD).collect();
+        let nals: Vec<&[u8]> = split_annex_b(au)
+            .into_iter()
+            .filter(|n| nal_type(n) != NAL_AUD)
+            .collect();
         let mut has_sps = false;
         let mut has_pps = false;
         for n in &nals {
@@ -97,8 +100,10 @@ impl H264Packetizer {
     }
 
     pub fn packetize_prepared(&self, au: &[u8], max_payload: usize) -> Result<Vec<Vec<u8>>> {
-        let nals: Vec<std::borrow::Cow<'_, [u8]>> =
-            split_annex_b(au).into_iter().map(std::borrow::Cow::Borrowed).collect();
+        let nals: Vec<std::borrow::Cow<'_, [u8]>> = split_annex_b(au)
+            .into_iter()
+            .map(std::borrow::Cow::Borrowed)
+            .collect();
         packetize_nals(&nals, max_payload)
     }
 }
@@ -248,7 +253,9 @@ mod tests {
     fn stap_and_fu_roundtrip() {
         let sps = vec![0x67, 0x42, 0xe0, 0x1f, 0xaa];
         let pps = vec![0x68, 0xce, 0x3c, 0x80];
-        let idr: Vec<u8> = std::iter::once(0x65).chain((0..5000).map(|i| (i % 251) as u8 | 1)).collect();
+        let idr: Vec<u8> = std::iter::once(0x65)
+            .chain((0..5000).map(|i| (i % 251) as u8 | 1))
+            .collect();
         let input = au(&[sps.clone(), pps.clone(), idr.clone()]);
         let mut pk = H264Packetizer::new();
         let out = roundtrip(&input, &mut pk, 1100);

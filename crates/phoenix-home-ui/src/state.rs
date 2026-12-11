@@ -1,7 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
 use gpui::SharedString;
-use phoenix_backend::types::home::{ChannelExtra, GuildFolder, InvitePreview, NavEvent, Relationship, RelationshipKind};
+use phoenix_backend::types::home::{
+    ChannelExtra, GuildFolder, InvitePreview, NavEvent, Relationship, RelationshipKind,
+};
 use phoenix_model::{Channel, Id};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -103,16 +105,26 @@ impl NavState {
     }
 
     pub fn is_blocked(&self, user: Id) -> bool {
-        self.relationship(user).is_some_and(|r| r.kind == RelationshipKind::Blocked)
+        self.relationship(user)
+            .is_some_and(|r| r.kind == RelationshipKind::Blocked)
     }
 
     pub fn is_ignored(&self, user: Id) -> bool {
-        self.relationship(user).is_some_and(|r| r.ignored && r.kind != RelationshipKind::Blocked)
+        self.relationship(user)
+            .is_some_and(|r| r.ignored && r.kind != RelationshipKind::Blocked)
     }
 
     pub fn pending_requests(&self) -> u32 {
-        let skipped = |u: Id| self.relationships.iter().any(|r| r.user == u && (r.spam || r.ignored));
-        let games = self.game_requests.iter().filter(|(u, _)| !skipped(*u)).count();
+        let skipped = |u: Id| {
+            self.relationships
+                .iter()
+                .any(|r| r.user == u && (r.spam || r.ignored))
+        };
+        let games = self
+            .game_requests
+            .iter()
+            .filter(|(u, _)| !skipped(*u))
+            .count();
         (pending_badge(&self.relationships) + games) as u32
     }
 
@@ -121,11 +133,19 @@ impl NavState {
     }
 
     pub fn thread_parent(&self, id: Id) -> Option<Id> {
-        self.threads.iter().chain(self.other_threads.iter()).find(|(_, v)| v.iter().any(|t| t.id == id)).map(|(p, _)| *p)
+        self.threads
+            .iter()
+            .chain(self.other_threads.iter())
+            .find(|(_, v)| v.iter().any(|t| t.id == id))
+            .map(|(p, _)| *p)
     }
 
     pub fn find_thread(&self, id: Id) -> Option<&Channel> {
-        self.threads.values().chain(self.other_threads.values()).flatten().find(|t| t.id == id)
+        self.threads
+            .values()
+            .chain(self.other_threads.values())
+            .flatten()
+            .find(|t| t.id == id)
     }
 
     pub fn replace_relationships(&mut self, relationships: Vec<Relationship>) {
@@ -135,7 +155,14 @@ impl NavState {
 
     pub fn apply(&mut self, ev: NavEvent) {
         match ev {
-            NavEvent::Snapshot { relationships, folders, threads, extras, message_requests, spam_requests } => {
+            NavEvent::Snapshot {
+                relationships,
+                folders,
+                threads,
+                extras,
+                message_requests,
+                spam_requests,
+            } => {
                 self.spam_requests = spam_requests;
                 self.replace_relationships(relationships);
                 self.folders = folders;
@@ -161,7 +188,11 @@ impl NavState {
                 self.relationship_revision = self.relationship_revision.wrapping_add(1);
             }
             NavEvent::GameRequests(g) => self.game_requests = g,
-            NavEvent::GameRequest { user, app, incoming } => {
+            NavEvent::GameRequest {
+                user,
+                app,
+                incoming,
+            } => {
                 self.game_requests.retain(|k| *k != (user, app));
                 if incoming {
                     self.game_requests.push((user, app));
@@ -181,7 +212,11 @@ impl NavState {
             NavEvent::SoundsSeen(s) => self.sounds_seen.extend(s),
             NavEvent::QuestOnboardingDismissed(d) => self.quest_onboarding_dismissed = d,
             NavEvent::ThreadDelete(id) => {
-                for v in self.threads.values_mut().chain(self.other_threads.values_mut()) {
+                for v in self
+                    .threads
+                    .values_mut()
+                    .chain(self.other_threads.values_mut())
+                {
                     v.retain(|t| t.id != id);
                 }
             }
@@ -214,7 +249,11 @@ impl NavState {
     }
 
     fn upsert_thread(&mut self, t: Channel) {
-        for v in self.threads.values_mut().chain(self.other_threads.values_mut()) {
+        for v in self
+            .threads
+            .values_mut()
+            .chain(self.other_threads.values_mut())
+        {
             v.retain(|x| x.id != t.id);
         }
         if let Some(p) = t.parent {
@@ -243,5 +282,7 @@ pub fn initial_tab(rels: &[Relationship]) -> FriendsTab {
 }
 
 pub fn pending_badge(rels: &[Relationship]) -> usize {
-    rels.iter().filter(|r| r.kind == RelationshipKind::Incoming && !r.spam && !r.ignored).count()
+    rels.iter()
+        .filter(|r| r.kind == RelationshipKind::Incoming && !r.spam && !r.ignored)
+        .count()
 }

@@ -1,6 +1,3 @@
-use std::future::Future;
-use std::pin::Pin;
-use std::sync::Arc;
 use phoenix_model::Channel;
 use phoenix_model::Guild;
 use phoenix_model::Id;
@@ -10,6 +7,9 @@ use phoenix_model::Presence;
 use phoenix_model::Reaction;
 use phoenix_model::Role;
 use phoenix_model::User;
+use std::future::Future;
+use std::pin::Pin;
+use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HistoryAt {
@@ -84,8 +84,14 @@ impl Violation {
 }
 
 pub fn flagged_media(filename: &str) -> bool {
-    let ext = filename.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
-    matches!(ext.as_str(), "jpg" | "jpeg" | "png" | "gif" | "webp" | "avif" | "mp4" | "webm" | "mov")
+    let ext = filename
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    matches!(
+        ext.as_str(),
+        "jpg" | "jpeg" | "png" | "gif" | "webp" | "avif" | "mp4" | "webm" | "mov"
+    )
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -103,7 +109,9 @@ impl SuspendedHub {
     pub fn split(&self, now: chrono::DateTime<chrono::Utc>) -> (Vec<Violation>, Vec<Violation>) {
         let mut sorted = self.violations.clone();
         sorted.sort_by_key(|v| std::cmp::Reverse(v.id >> 22));
-        sorted.into_iter().partition(|v| v.expires.is_some_and(|e| e > now))
+        sorted
+            .into_iter()
+            .partition(|v| v.expires.is_some_and(|e| e > now))
     }
 }
 
@@ -113,7 +121,11 @@ pub const SUSPENDED_EXPIRED: &str = "\u{3}suspended-expired\u{3}";
 
 impl BackendError {
     pub fn fields(login: Option<String>, password: Option<String>) -> Self {
-        Self(format!("{FIELDS}{}\u{1f}{}", login.unwrap_or_default(), password.unwrap_or_default()))
+        Self(format!(
+            "{FIELDS}{}\u{1f}{}",
+            login.unwrap_or_default(),
+            password.unwrap_or_default()
+        ))
     }
     pub fn field_errors(msg: &str) -> Option<(Option<&str>, Option<&str>)> {
         let rest = msg.strip_prefix(FIELDS)?;
@@ -125,9 +137,14 @@ impl BackendError {
     }
     pub fn account_status(&self) -> Option<AccountStatus> {
         let key = self.0.strip_prefix(ACCOUNT)?;
-        [AccountStatus::Disabled, AccountStatus::ScheduledForDeletion, AccountStatus::PhoneAuthorization, AccountStatus::Suspended]
-            .into_iter()
-            .find(|s| s.key() == key)
+        [
+            AccountStatus::Disabled,
+            AccountStatus::ScheduledForDeletion,
+            AccountStatus::PhoneAuthorization,
+            AccountStatus::Suspended,
+        ]
+        .into_iter()
+        .find(|s| s.key() == key)
     }
     pub fn rejected(msg: impl std::fmt::Display) -> Self {
         Self(format!("{REJECTED}{msg}"))
@@ -160,16 +177,22 @@ impl std::fmt::Display for BackendError {
 
 pub enum Credentials {
     Token(String),
-    Password { login: String, password: String, undelete: bool },
+    Password {
+        login: String,
+        password: String,
+        undelete: bool,
+    },
 }
 
 impl std::fmt::Debug for Credentials {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Token(_) => f.write_str("Token(<redacted>)"),
-            Self::Password { login, .. } => {
-                f.debug_struct("Password").field("login", login).field("password", &"<redacted>").finish()
-            }
+            Self::Password { login, .. } => f
+                .debug_struct("Password")
+                .field("login", login)
+                .field("password", &"<redacted>")
+                .finish(),
         }
     }
 }
@@ -189,23 +212,71 @@ pub enum AppEvent {
     Ready,
     MessageCreate(Message),
     MessageUpdate(Message),
-    BurstReaction { channel: Id, msg: Id, emoji: gpui::SharedString, emoji_id: Option<Id>, colors: Vec<gpui::SharedString> },
-    MessageDelete { channel: Id, id: Id },
-    TypingStart { channel: Id, user: Id, nick: Option<gpui::SharedString> },
-    PresenceUpdate { user: Id, presence: Presence },
-    GuildMembers { guild: Id, members: Vec<Member> },
-    ChannelUnread { channel: Id, unread: bool, mentions: u32 },
-    VoiceStateUpdate { guild: Option<Id>, channel: Option<Id>, user: Id, own: bool },
+    BurstReaction {
+        channel: Id,
+        msg: Id,
+        emoji: gpui::SharedString,
+        emoji_id: Option<Id>,
+        colors: Vec<gpui::SharedString>,
+    },
+    MessageDelete {
+        channel: Id,
+        id: Id,
+    },
+    TypingStart {
+        channel: Id,
+        user: Id,
+        nick: Option<gpui::SharedString>,
+    },
+    PresenceUpdate {
+        user: Id,
+        presence: Presence,
+    },
+    GuildMembers {
+        guild: Id,
+        members: Vec<Member>,
+    },
+    ChannelUnread {
+        channel: Id,
+        unread: bool,
+        mentions: u32,
+    },
+    VoiceStateUpdate {
+        guild: Option<Id>,
+        channel: Option<Id>,
+        user: Id,
+        own: bool,
+    },
     GuildVoiceReset(Id),
-    VoiceFlags { user: Id, flags: phoenix_model::VoiceFlags },
+    VoiceFlags {
+        user: Id,
+        flags: phoenix_model::VoiceFlags,
+    },
     Voice(crate::types::voice::VoiceUiEvent),
     Users(Vec<User>),
-    HistoryRefresh { channel: Id, messages: Vec<Message> },
-    GuildChannels { guild: Id, channels: Vec<Channel> },
-    GuildRoles { guild: Id, roles: Vec<Role> },
-    GuildUnread { guild: Id, unread: bool, mentions: u32 },
+    HistoryRefresh {
+        channel: Id,
+        messages: Vec<Message>,
+    },
+    GuildChannels {
+        guild: Id,
+        channels: Vec<Channel>,
+    },
+    GuildRoles {
+        guild: Id,
+        roles: Vec<Role>,
+    },
+    GuildUnread {
+        guild: Id,
+        unread: bool,
+        mentions: u32,
+    },
     GuildMutes(Id),
-    GuildCreate { guild: Guild, channels: Vec<Channel>, roles: Vec<Role> },
+    GuildCreate {
+        guild: Guild,
+        channels: Vec<Channel>,
+        roles: Vec<Role>,
+    },
     GuildDelete(Id),
     DmUpsert(Channel),
     DmDelete(Id),
@@ -214,12 +285,27 @@ pub enum AppEvent {
     Nav(crate::types::home::NavEvent),
     SettingsChanged,
     FrecencyChanged,
-    SoundboardSounds { guild: Id, sounds: Vec<phoenix_model::SoundboardSound> },
-    SoundboardSoundUpsert { guild: Id, sound: phoenix_model::SoundboardSound },
-    SoundboardSoundDelete { guild: Id, sound: Id },
+    SoundboardSounds {
+        guild: Id,
+        sounds: Vec<phoenix_model::SoundboardSound>,
+    },
+    SoundboardSoundUpsert {
+        guild: Id,
+        sound: phoenix_model::SoundboardSound,
+    },
+    SoundboardSoundDelete {
+        guild: Id,
+        sound: Id,
+    },
     VoiceEffect(crate::types::soundboard::Effect),
-    MemberListRows { guild: Id, rows: Vec<crate::types::presence::ListEntry> },
-    Activities { user: Id, activities: Vec<crate::types::presence::Activity> },
+    MemberListRows {
+        guild: Id,
+        rows: Vec<crate::types::presence::ListEntry>,
+    },
+    Activities {
+        user: Id,
+        activities: Vec<crate::types::presence::Activity>,
+    },
     PresenceReset,
     RemoteAuth(crate::types::auth::RemoteAuthUpdate),
     Resync(crate::types::commands::Resync),
@@ -245,13 +331,19 @@ pub struct VoiceUpload {
 
 impl std::fmt::Debug for VoiceUpload {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("VoiceUpload").field("len", &self.ogg.len()).field("duration_secs", &self.duration_secs).finish()
+        f.debug_struct("VoiceUpload")
+            .field("len", &self.ogg.len())
+            .field("duration_secs", &self.duration_secs)
+            .finish()
     }
 }
 
 impl std::fmt::Debug for Upload {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Upload").field("filename", &self.filename).field("len", &self.bytes.len()).finish()
+        f.debug_struct("Upload")
+            .field("filename", &self.filename)
+            .field("len", &self.bytes.len())
+            .finish()
     }
 }
 
@@ -267,17 +359,41 @@ pub trait Backend: Send + Sync + 'static {
     fn mark_channel_read(&self, channel: Id) -> BoxFuture<()> {
         self.select_channel(channel)
     }
-    fn load_messages(&self, channel: Id, before: Option<Id>, limit: u32) -> BoxFuture<Vec<Message>>;
-    fn load_messages_at(&self, _channel: Id, _at: HistoryAt, _limit: u32) -> BoxFuture<Vec<Message>> {
+    fn load_messages(&self, channel: Id, before: Option<Id>, limit: u32)
+    -> BoxFuture<Vec<Message>>;
+    fn load_messages_at(
+        &self,
+        _channel: Id,
+        _at: HistoryAt,
+        _limit: u32,
+    ) -> BoxFuture<Vec<Message>> {
         Box::pin(async { Ok(Vec::new()) })
     }
-    fn send_message(&self, channel: Id, content: String, reply_to: Option<Id>) -> BoxFuture<Message>;
+    fn send_message(
+        &self,
+        channel: Id,
+        content: String,
+        reply_to: Option<Id>,
+    ) -> BoxFuture<Message>;
     fn edit_message(&self, channel: Id, id: Id, content: String) -> BoxFuture<Message>;
-    fn patch_attachments(&self, _channel: Id, _id: Id, _attachments: Vec<AttachmentPatch>) -> BoxFuture<Message> {
-        Box::pin(async { Err(BackendError("attachment edits are not supported by this backend".into())) })
+    fn patch_attachments(
+        &self,
+        _channel: Id,
+        _id: Id,
+        _attachments: Vec<AttachmentPatch>,
+    ) -> BoxFuture<Message> {
+        Box::pin(async {
+            Err(BackendError(
+                "attachment edits are not supported by this backend".into(),
+            ))
+        })
     }
     fn set_message_flags(&self, _channel: Id, _id: Id, _flags: u64) -> BoxFuture<Message> {
-        Box::pin(async { Err(BackendError("message flag edits are not supported by this backend".into())) })
+        Box::pin(async {
+            Err(BackendError(
+                "message flag edits are not supported by this backend".into(),
+            ))
+        })
     }
     fn send_tts_message(&self, channel: Id, content: String) -> BoxFuture<Message> {
         let fut = self.send_message(channel, content, None);
@@ -315,9 +431,19 @@ pub trait Backend: Send + Sync + 'static {
     fn set_route(&self, route: &str) {
         let _ = route;
     }
-    fn send_voice_message(&self, channel: Id, voice: VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {
+    fn send_voice_message(
+        &self,
+        channel: Id,
+        voice: VoiceUpload,
+        reply: Option<(Id, bool)>,
+        nonce: u64,
+    ) -> BoxFuture<Message> {
         let _ = (channel, voice, reply, nonce);
-        Box::pin(async { Err(BackendError("voice messages are not supported by this backend".into())) })
+        Box::pin(async {
+            Err(BackendError(
+                "voice messages are not supported by this backend".into(),
+            ))
+        })
     }
     fn max_upload_size(&self, channel: Id) -> u64 {
         let _ = channel;
@@ -380,16 +506,32 @@ pub trait Backend: Send + Sync + 'static {
         Box::pin(async { Ok(()) })
     }
     fn send_sticker(&self, _channel: Id, _sticker: Id) -> BoxFuture<()> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.stickers_unavailable").to_string())) })
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.stickers_unavailable").to_string(),
+            ))
+        })
     }
     fn greet(&self, _channel: Id, _guild: Option<Id>, _msg: Id, _sticker: Id) -> BoxFuture<()> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.stickers_unavailable").to_string())) })
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.stickers_unavailable").to_string(),
+            ))
+        })
     }
     fn greet_wave(&self, _channel: Id, _sticker: Id) -> BoxFuture<()> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.stickers_unavailable").to_string())) })
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.stickers_unavailable").to_string(),
+            ))
+        })
     }
     fn gif_trending(&self) -> BoxFuture<crate::types::pickers::GifHome> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.gifs_unavailable").to_string())) })
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.gifs_unavailable").to_string(),
+            ))
+        })
     }
     fn gif_trending_gifs(&self) -> BoxFuture<Vec<crate::types::pickers::GifItem>> {
         Box::pin(async { Ok(Vec::new()) })
@@ -400,18 +542,40 @@ pub trait Backend: Send + Sync + 'static {
     fn gif_search(&self, _query: String) -> BoxFuture<Vec<crate::types::pickers::GifItem>> {
         Box::pin(async { Ok(Vec::new()) })
     }
-    fn search_messages(&self, _req: crate::types::search::SearchRequest) -> BoxFuture<crate::types::search::SearchPage> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.search_unavailable").to_string())) })
+    fn search_messages(
+        &self,
+        _req: crate::types::search::SearchRequest,
+    ) -> BoxFuture<crate::types::search::SearchPage> {
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.search_unavailable").to_string(),
+            ))
+        })
     }
     fn mfa_options(&self) -> crate::types::auth::MfaOptions {
-        crate::types::auth::MfaOptions { totp: true, ..Default::default() }
+        crate::types::auth::MfaOptions {
+            totp: true,
+            ..Default::default()
+        }
     }
-    fn login_mfa(&self, _method: crate::types::auth::MfaMethod, _code: String) -> BoxFuture<ReadyData> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("login_mfa.error_generic").to_string())) })
+    fn login_mfa(
+        &self,
+        _method: crate::types::auth::MfaMethod,
+        _code: String,
+    ) -> BoxFuture<ReadyData> {
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("login_mfa.error_generic").to_string(),
+            ))
+        })
     }
     fn reset_mfa(&self) {}
     fn send_mfa_sms(&self) -> BoxFuture<String> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.sms_unavailable").to_string())) })
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.sms_unavailable").to_string(),
+            ))
+        })
     }
     fn remote_auth(&self) -> Option<BoxFuture<ReadyData>> {
         None
@@ -419,8 +583,15 @@ pub trait Backend: Send + Sync + 'static {
     fn location_metadata(&self) -> BoxFuture<crate::types::auth::LocationMetadata> {
         Box::pin(async { Ok(crate::types::auth::LocationMetadata::default()) })
     }
-    fn register(&self, _req: crate::types::auth::RegisterRequest) -> BoxFuture<Result<ReadyData, crate::types::auth::RegisterFailure>> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.register_unavailable").to_string())) })
+    fn register(
+        &self,
+        _req: crate::types::auth::RegisterRequest,
+    ) -> BoxFuture<Result<ReadyData, crate::types::auth::RegisterFailure>> {
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.register_unavailable").to_string(),
+            ))
+        })
     }
     fn cancel_remote_auth(&self) {}
     fn authorize_ip(&self, _login: String, _code: String) -> BoxFuture<()> {
@@ -439,10 +610,22 @@ pub trait Backend: Send + Sync + 'static {
     fn request_review(&self, _violation: u64, _signal: Option<u8>, _note: String) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError(String::new())) })
     }
-    fn request_stream(&self, _channel: Id, _target: Id, _application_id: Option<String>, _party: Option<String>, _session: Option<String>) -> BoxFuture<()> {
+    fn request_stream(
+        &self,
+        _channel: Id,
+        _target: Id,
+        _application_id: Option<String>,
+        _party: Option<String>,
+        _session: Option<String>,
+    ) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError(String::new())) })
     }
-    fn request_suspended_review(&self, _violation: u64, _signal: Option<u8>, _note: String) -> BoxFuture<()> {
+    fn request_suspended_review(
+        &self,
+        _violation: u64,
+        _signal: Option<u8>,
+        _note: String,
+    ) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError(String::new())) })
     }
     fn shutdown(&self) {}
@@ -480,10 +663,17 @@ pub trait Backend: Send + Sync + 'static {
     fn premium_tier2(&self) -> bool {
         false
     }
+    /// Whether Discord's paid surfaces (Nitro, Shop, Quests, boosts) exist on this backend.
+    fn commerce(&self) -> bool {
+        true
+    }
     fn load_settings(&self) -> BoxFuture<crate::types::synced::SyncedSettings> {
         Box::pin(async { Ok(Default::default()) })
     }
-    fn save_settings(&self, patch: crate::types::synced::SettingsPatch) -> BoxFuture<crate::types::synced::SyncedSettings> {
+    fn save_settings(
+        &self,
+        patch: crate::types::synced::SettingsPatch,
+    ) -> BoxFuture<crate::types::synced::SyncedSettings> {
         Box::pin(async move {
             let mut s = crate::types::synced::SyncedSettings::default();
             s.apply(&patch);
@@ -500,15 +690,28 @@ pub trait Backend: Send + Sync + 'static {
         self.restore_session()
     }
     fn switch_account(&self, _id: u64) -> BoxFuture<ReadyData> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.offline").to_string())) })
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.offline").to_string(),
+            ))
+        })
     }
     fn forget_account(&self, _id: u64) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
     }
     fn nav(&self, _req: crate::types::home::NavRequest) -> BoxFuture<crate::types::home::NavReply> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.offline").to_string())) })
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.offline").to_string(),
+            ))
+        })
     }
-    fn subscribe_member_ranges(&self, _guild: Id, _channel: Id, _ranges: Vec<[u32; 2]>) -> BoxFuture<()> {
+    fn subscribe_member_ranges(
+        &self,
+        _guild: Id,
+        _channel: Id,
+        _ranges: Vec<[u32; 2]>,
+    ) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
     }
     fn thread_members(&self, _thread: Id) -> BoxFuture<Vec<phoenix_model::Member>> {
@@ -517,26 +720,55 @@ pub trait Backend: Send + Sync + 'static {
     fn set_activity(&self, _foregrounded: bool, _rtc_connected: bool) {}
     fn set_chat_at_bottom(&self, _at_bottom: bool) {}
     fn set_members_shown(&self, _shown: bool) {}
-    fn user_profile(&self, _user: Id, _guild: Option<Id>) -> BoxFuture<crate::types::presence::Profile> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.profiles_unavailable").to_string())) })
+    fn user_profile(
+        &self,
+        _user: Id,
+        _guild: Option<Id>,
+    ) -> BoxFuture<crate::types::presence::Profile> {
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.profiles_unavailable").to_string(),
+            ))
+        })
     }
-    fn user_profile_without_note(&self, user: Id, guild: Option<Id>) -> BoxFuture<crate::types::presence::Profile> {
+    fn user_profile_without_note(
+        &self,
+        user: Id,
+        guild: Option<Id>,
+    ) -> BoxFuture<crate::types::presence::Profile> {
         self.user_profile(user, guild)
     }
     fn guild_profile(&self, _guild: Id) -> BoxFuture<crate::types::guide::GuildProfile> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.profiles_unavailable").to_string())) })
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.profiles_unavailable").to_string(),
+            ))
+        })
     }
     fn join_guild(&self, guild: Id) -> BoxFuture<()> {
-        let err = phoenix_api::rest::guard::GuardedWrite::join_guild(guild.0).refusal().to_string();
+        let err = phoenix_api::rest::guard::GuardedWrite::join_guild(guild.0)
+            .refusal()
+            .to_string();
         Box::pin(async move { Err(BackendError(err)) })
     }
     fn set_note(&self, _user: Id, _note: String) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
     }
-    fn update_profile(&self, _guild: Option<Id>, _patch: crate::types::profile_editor::ProfilePatch) -> BoxFuture<()> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.profile_edit_unavailable").to_string())) })
+    fn update_profile(
+        &self,
+        _guild: Option<Id>,
+        _patch: crate::types::profile_editor::ProfilePatch,
+    ) -> BoxFuture<()> {
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.profile_edit_unavailable").to_string(),
+            ))
+        })
     }
-    fn profile_widgets(&self, _user: Id) -> BoxFuture<Vec<crate::types::profile_widgets::AppWidget>> {
+    fn profile_widgets(
+        &self,
+        _user: Id,
+    ) -> BoxFuture<Vec<crate::types::profile_widgets::AppWidget>> {
         Box::pin(async { Ok(Vec::new()) })
     }
     fn wishlist(&self, _user: Id) -> BoxFuture<Vec<crate::types::wishlist::WishItem>> {
@@ -551,13 +783,21 @@ pub trait Backend: Send + Sync + 'static {
     fn games(&self, _ids: Vec<u64>) -> BoxFuture<Vec<crate::types::profile_games::Game>> {
         Box::pin(async { Ok(Vec::new()) })
     }
-    fn games_autocomplete(&self, _query: String) -> BoxFuture<Vec<crate::types::game_mention::GameHit>> {
+    fn games_autocomplete(
+        &self,
+        _query: String,
+    ) -> BoxFuture<Vec<crate::types::game_mention::GameHit>> {
         Box::pin(async { Ok(Vec::new()) })
     }
-    fn recent_activity(&self, _user: Id) -> BoxFuture<Vec<crate::types::profile_activity::RecentGame>> {
+    fn recent_activity(
+        &self,
+        _user: Id,
+    ) -> BoxFuture<Vec<crate::types::profile_activity::RecentGame>> {
         Box::pin(async { Ok(Vec::new()) })
     }
-    fn authorized_apps(&self) -> BoxFuture<Option<Vec<crate::types::authorized_apps::AuthorizedApp>>> {
+    fn authorized_apps(
+        &self,
+    ) -> BoxFuture<Option<Vec<crate::types::authorized_apps::AuthorizedApp>>> {
         Box::pin(async { Ok(None) })
     }
     fn user_connections(&self) -> BoxFuture<Option<Vec<crate::types::connections::LinkedAccount>>> {
@@ -572,7 +812,11 @@ pub trait Backend: Send + Sync + 'static {
     fn activity_test_mode(&self, _app: Id) -> BoxFuture<Option<String>> {
         Box::pin(async { Ok(None) })
     }
-    fn billing_history(&self, _before: Option<String>, _limit: u32) -> BoxFuture<Option<crate::types::billing::History>> {
+    fn billing_history(
+        &self,
+        _before: Option<String>,
+        _limit: u32,
+    ) -> BoxFuture<Option<crate::types::billing::History>> {
         Box::pin(async { Ok(None) })
     }
     fn subscriptions(&self) -> BoxFuture<Option<crate::types::subscriptions::Subs>> {
@@ -623,7 +867,11 @@ pub trait Backend: Send + Sync + 'static {
     fn quest_home_hero(&self) -> BoxFuture<serde_json::Value> {
         Box::pin(async { Ok(serde_json::Value::Null) })
     }
-    fn discoverable_guilds(&self, _category: Option<u32>, _offset: u32) -> BoxFuture<serde_json::Value> {
+    fn discoverable_guilds(
+        &self,
+        _category: Option<u32>,
+        _offset: u32,
+    ) -> BoxFuture<serde_json::Value> {
         Box::pin(async { Ok(serde_json::Value::Null) })
     }
     fn discovery_categories(&self, _locale: String) -> BoxFuture<serde_json::Value> {
@@ -659,10 +907,16 @@ pub trait Backend: Send + Sync + 'static {
     fn lurk_guild(&self, _guild: Id) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError("lurking is not available".into())) })
     }
-    fn collectible_product(&self, _sku: u64) -> BoxFuture<Option<crate::types::collectibles::Collectible>> {
+    fn collectible_product(
+        &self,
+        _sku: u64,
+    ) -> BoxFuture<Option<crate::types::collectibles::Collectible>> {
         Box::pin(async { Ok(None) })
     }
-    fn storefront_skus(&self, _skus: Vec<u64>) -> BoxFuture<Vec<phoenix_api::rest::collectibles::LookSku>> {
+    fn storefront_skus(
+        &self,
+        _skus: Vec<u64>,
+    ) -> BoxFuture<Vec<phoenix_api::rest::collectibles::LookSku>> {
         Box::pin(async { Ok(Vec::new()) })
     }
     fn storefront_pricing(&self, _skus: Vec<u64>) -> BoxFuture<serde_json::Value> {
@@ -686,11 +940,22 @@ pub trait Backend: Send + Sync + 'static {
     fn set_status(&self, _status: Presence, _custom: Option<String>) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
     }
-    fn save_custom_status(&self, _status: Presence, _draft: Option<crate::types::status::StatusDraft>) -> BoxFuture<()> {
+    fn save_custom_status(
+        &self,
+        _status: Presence,
+        _draft: Option<crate::types::status::StatusDraft>,
+    ) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
     }
-    fn parity(&self, _req: crate::types::commands::ParityRequest) -> BoxFuture<crate::types::commands::ParityReply> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.offline").to_string())) })
+    fn parity(
+        &self,
+        _req: crate::types::commands::ParityRequest,
+    ) -> BoxFuture<crate::types::commands::ParityReply> {
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.offline").to_string(),
+            ))
+        })
     }
     fn guild_permissions(&self, _guild: Id) -> u64 {
         0
@@ -713,8 +978,15 @@ pub trait Backend: Send + Sync + 'static {
     fn forum_tags(&self, _forum: Id) -> Vec<crate::types::commands::ForumTag> {
         Vec::new()
     }
-    fn action(&self, _req: crate::types::actions::ActionRequest) -> BoxFuture<crate::types::actions::ActionReply> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.offline").to_string())) })
+    fn action(
+        &self,
+        _req: crate::types::actions::ActionRequest,
+    ) -> BoxFuture<crate::types::actions::ActionReply> {
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.offline").to_string(),
+            ))
+        })
     }
     fn guild_features(&self, _guild: Id) -> Vec<String> {
         Vec::new()
@@ -757,7 +1029,11 @@ pub trait Backend: Send + Sync + 'static {
         None
     }
     fn open_dm(&self, _user: Id) -> BoxFuture<Id> {
-        Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.dm_unavailable").to_string())) })
+        Box::pin(async {
+            Err(BackendError(
+                phoenix_i18n::t!("backend.dm_unavailable").to_string(),
+            ))
+        })
     }
     fn soundboard_default_sounds(&self) -> BoxFuture<Vec<phoenix_model::SoundboardSound>> {
         Box::pin(async { Ok(Vec::new()) })
@@ -772,7 +1048,11 @@ pub trait Backend: Send + Sync + 'static {
     fn user_experiments(&self) -> BoxFuture<Vec<(u32, i64)>> {
         Box::pin(async { Ok(Vec::new()) })
     }
-    fn send_soundboard_sound(&self, _channel: Id, _sound: phoenix_model::SoundboardSound) -> BoxFuture<()> {
+    fn send_soundboard_sound(
+        &self,
+        _channel: Id,
+        _sound: phoenix_model::SoundboardSound,
+    ) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError("soundboard unavailable".into())) })
     }
     fn play_entrance_sound(&self, _channel: Id) -> BoxFuture<()> {

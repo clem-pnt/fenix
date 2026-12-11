@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Channel, ChannelId, EmojiId, GuildId, Member, MessageId, RoleId, Snowflake, User, null_default};
+use super::{
+    Channel, ChannelId, EmojiId, GuildId, Member, MessageId, RoleId, Snowflake, User, null_default,
+};
 
 int_enum! {
     pub enum MessageType: u8 {
@@ -46,7 +48,11 @@ impl MessageType {
     pub fn is_regular(self) -> bool {
         matches!(
             self,
-            Self::Default | Self::Reply | Self::ChatInputCommand | Self::ContextMenuCommand | Self::ThreadStarterMessage
+            Self::Default
+                | Self::Reply
+                | Self::ChatInputCommand
+                | Self::ContextMenuCommand
+                | Self::ThreadStarterMessage
         )
     }
 }
@@ -179,7 +185,9 @@ pub struct Attachment {
 
 impl Attachment {
     pub fn is_image(&self) -> bool {
-        self.content_type.as_deref().is_some_and(|c| c.starts_with("image/"))
+        self.content_type
+            .as_deref()
+            .is_some_and(|c| c.starts_with("image/"))
     }
 }
 
@@ -218,7 +226,10 @@ mod soundboard_tests {
 
     #[test]
     fn message_soundboard_list_accepts_null() {
-        let message: Message = serde_json::from_str(r#"{"id":"1","channel_id":"2","author":{"id":"3"},"soundboard_sounds":null}"#).unwrap();
+        let message: Message = serde_json::from_str(
+            r#"{"id":"1","channel_id":"2","author":{"id":"3"},"soundboard_sounds":null}"#,
+        )
+        .unwrap();
         assert!(message.soundboard_sounds.is_empty());
     }
 }
@@ -235,7 +246,11 @@ pub struct ReactionEmoji {
 
 impl ReactionEmoji {
     pub fn unicode(s: impl Into<String>) -> Self {
-        Self { id: None, name: Some(s.into()), animated: false }
+        Self {
+            id: None,
+            name: Some(s.into()),
+            animated: false,
+        }
     }
 
     pub fn route_form(&self) -> String {
@@ -399,11 +414,19 @@ pub struct Message {
     pub sticker_items: Vec<StickerItem>,
     #[serde(default, deserialize_with = "null_default")]
     pub soundboard_sounds: Vec<MessageSoundboardSound>,
-    #[serde(default, deserialize_with = "null_default", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "null_default",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub mention_games: Vec<MentionGame>,
     #[serde(default)]
     pub thread: Option<Box<Channel>>,
-    #[serde(default, deserialize_with = "null_default", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "null_default",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub components: Vec<super::Component>,
     #[serde(default)]
     pub poll: Option<serde_json::Value>,
@@ -481,8 +504,18 @@ impl Message {
         if let Some(m) = &self.interaction_metadata
             && let Some(u) = &m.user
         {
-            let name = m.name.clone().or_else(|| self.interaction.as_ref().map(|i| i.name.clone())).unwrap_or_default();
-            return Some((m.id, u, name, m.command_type.unwrap_or(1), m.target_user.as_ref()));
+            let name = m
+                .name
+                .clone()
+                .or_else(|| self.interaction.as_ref().map(|i| i.name.clone()))
+                .unwrap_or_default();
+            return Some((
+                m.id,
+                u,
+                name,
+                m.command_type.unwrap_or(1),
+                m.target_user.as_ref(),
+            ));
         }
         let i = self.interaction.as_ref()?;
         Some((i.id, i.user.as_ref()?, i.name.clone(), 1, None))
@@ -502,12 +535,25 @@ impl Message {
             (Some(i), true) => {
                 let r = &mut self.reactions[i];
                 r.count += 1;
-                if burst { r.count_details.burst += 1 } else { r.count_details.normal += 1 }
-                if me { if burst { r.me_burst = true } else { r.me = true } }
+                if burst {
+                    r.count_details.burst += 1
+                } else {
+                    r.count_details.normal += 1
+                }
+                if me {
+                    if burst {
+                        r.me_burst = true
+                    } else {
+                        r.me = true
+                    }
+                }
             }
             (None, true) => self.reactions.push(Reaction {
                 count: 1,
-                count_details: ReactionCountDetails { burst: burst as u32, normal: (!burst) as u32 },
+                count_details: ReactionCountDetails {
+                    burst: burst as u32,
+                    normal: (!burst) as u32,
+                },
                 me: me && !burst,
                 me_burst: me && burst,
                 emoji: emoji.clone(),
@@ -521,7 +567,13 @@ impl Message {
                 } else {
                     r.count_details.normal = r.count_details.normal.saturating_sub(1);
                 }
-                if me { if burst { r.me_burst = false } else { r.me = false } }
+                if me {
+                    if burst {
+                        r.me_burst = false
+                    } else {
+                        r.me = false
+                    }
+                }
                 if r.count == 0 {
                     self.reactions.remove(i);
                 }

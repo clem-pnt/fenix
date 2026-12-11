@@ -15,21 +15,35 @@ pub struct FormBody {
 }
 
 fn escape(s: &str) -> String {
-    s.replace('"', "%22").replace('\r', "%0D").replace('\n', "%0A")
+    s.replace('"', "%22")
+        .replace('\r', "%0D")
+        .replace('\n', "%0A")
 }
 
 fn crlf(s: &str) -> String {
-    s.replace("\r\n", "\n").replace('\r', "\n").replace('\n', "\r\n")
+    s.replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .replace('\n', "\r\n")
 }
 
 impl FormBody {
     pub fn text(mut self, name: &str, value: &str) -> Self {
-        self.parts.push(FormPart { name: name.to_owned(), filename: None, content_type: None, data: crlf(value).into_bytes() });
+        self.parts.push(FormPart {
+            name: name.to_owned(),
+            filename: None,
+            content_type: None,
+            data: crlf(value).into_bytes(),
+        });
         self
     }
 
     pub fn file(mut self, name: &str, filename: &str, content_type: &str, data: Vec<u8>) -> Self {
-        self.parts.push(FormPart { name: name.to_owned(), filename: Some(filename.to_owned()), content_type: Some(content_type.to_owned()), data });
+        self.parts.push(FormPart {
+            name: name.to_owned(),
+            filename: Some(filename.to_owned()),
+            content_type: Some(content_type.to_owned()),
+            data,
+        });
         self
     }
 
@@ -40,7 +54,9 @@ impl FormBody {
 
     pub fn boundary() -> String {
         const ALPHA: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-        let tail: String = (0..16).map(|_| ALPHA[rand::random_range(0..ALPHA.len())] as char).collect();
+        let tail: String = (0..16)
+            .map(|_| ALPHA[rand::random_range(0..ALPHA.len())] as char)
+            .collect();
         format!("----WebKitFormBoundary{tail}")
     }
 
@@ -51,7 +67,13 @@ impl FormBody {
     pub fn encode(&self, boundary: &str) -> Vec<u8> {
         let mut out = Vec::new();
         for p in &self.parts {
-            out.extend_from_slice(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{}\"", escape(&p.name)).as_bytes());
+            out.extend_from_slice(
+                format!(
+                    "--{boundary}\r\nContent-Disposition: form-data; name=\"{}\"",
+                    escape(&p.name)
+                )
+                .as_bytes(),
+            );
             if let Some(f) = &p.filename {
                 out.extend_from_slice(format!("; filename=\"{}\"", escape(f)).as_bytes());
             }
@@ -70,11 +92,19 @@ impl FormBody {
 
 pub fn md5_hex(bytes: &[u8]) -> String {
     use md5::Digest;
-    md5::Md5::digest(bytes).iter().map(|b| format!("{b:02x}")).collect()
+    md5::Md5::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 pub fn original_md5_header(md5: Option<&str>) -> Option<String> {
-    md5.filter(|m| m.len() == 32 && m.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))).map(str::to_owned)
+    md5.filter(|m| {
+        m.len() == 32
+            && m.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })
+    .map(str::to_owned)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -90,7 +120,16 @@ pub struct StickerUpload {
 
 impl StickerUpload {
     pub fn form(&self) -> FormBody {
-        let mut f = FormBody::default().text("name", &self.name).text("tags", &self.tags).text("description", &self.description).file("file", &self.filename, &self.content_type, self.file.clone());
+        let mut f = FormBody::default()
+            .text("name", &self.name)
+            .text("tags", &self.tags)
+            .text("description", &self.description)
+            .file(
+                "file",
+                &self.filename,
+                &self.content_type,
+                self.file.clone(),
+            );
         if let Some(h) = original_md5_header(self.original_md5.as_deref()) {
             f = f.header("X-Discord-Original-MD5", h);
         }
@@ -113,7 +152,14 @@ impl SoundUpload {
         b.insert("name".into(), json!(self.name));
         b.insert("sound".into(), json!(self.sound));
         let v = (self.volume * 100.).round() / 100.;
-        b.insert("volume".into(), if v.fract() == 0. { json!(v as i64) } else { json!(v) });
+        b.insert(
+            "volume".into(),
+            if v.fract() == 0. {
+                json!(v as i64)
+            } else {
+                json!(v)
+            },
+        );
         if let Some(id) = &self.emoji_id {
             b.insert("emoji_id".into(), json!(id));
         }
@@ -141,7 +187,13 @@ pub(crate) mod tests {
     }
 
     pub fn sound() -> SoundUpload {
-        SoundUpload { name: "ding".into(), sound: "data:audio/ogg;base64,AA==".into(), volume: 0.85, emoji_id: None, emoji_name: Some("🔔".into()) }
+        SoundUpload {
+            name: "ding".into(),
+            sound: "data:audio/ogg;base64,AA==".into(),
+            volume: 0.85,
+            emoji_id: None,
+            emoji_name: Some("🔔".into()),
+        }
     }
 
     #[test]
@@ -149,21 +201,44 @@ pub(crate) mod tests {
         let f = sticker().form();
         let b = "----WebKitFormBoundaryAbCdEfGhIjKlMnOp";
         let mut want = Vec::new();
-        want.extend_from_slice(format!("--{b}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\ncat hug\r\n").as_bytes());
-        want.extend_from_slice(format!("--{b}\r\nContent-Disposition: form-data; name=\"tags\"\r\n\r\n😺\r\n").as_bytes());
-        want.extend_from_slice(format!("--{b}\r\nContent-Disposition: form-data; name=\"description\"\r\n\r\ntwo cats\r\n").as_bytes());
+        want.extend_from_slice(
+            format!("--{b}\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\ncat hug\r\n")
+                .as_bytes(),
+        );
+        want.extend_from_slice(
+            format!("--{b}\r\nContent-Disposition: form-data; name=\"tags\"\r\n\r\n😺\r\n")
+                .as_bytes(),
+        );
+        want.extend_from_slice(
+            format!(
+                "--{b}\r\nContent-Disposition: form-data; name=\"description\"\r\n\r\ntwo cats\r\n"
+            )
+            .as_bytes(),
+        );
         want.extend_from_slice(format!("--{b}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"cat.png\"\r\nContent-Type: image/png\r\n\r\n").as_bytes());
         want.extend_from_slice(&[0x89, b'P', b'N', b'G']);
         want.extend_from_slice(format!("\r\n--{b}--\r\n").as_bytes());
-        assert_eq!(String::from_utf8_lossy(&f.encode(b)), String::from_utf8_lossy(&want));
+        assert_eq!(
+            String::from_utf8_lossy(&f.encode(b)),
+            String::from_utf8_lossy(&want)
+        );
         assert_eq!(f.encode(b), want);
-        assert_eq!(f.headers, vec![("X-Discord-Original-MD5".to_owned(), md5_hex(b"original"))]);
-        assert_eq!(FormBody::content_type(b), format!("multipart/form-data; boundary={b}"));
+        assert_eq!(
+            f.headers,
+            vec![("X-Discord-Original-MD5".to_owned(), md5_hex(b"original"))]
+        );
+        assert_eq!(
+            FormBody::content_type(b),
+            format!("multipart/form-data; boundary={b}")
+        );
     }
 
     #[test]
     fn form_escapes_like_chromium() {
-        let f = FormBody::default().text("a\"b", "x\ny").file("f", "a\"\n.png", "image/png", vec![]);
+        let f =
+            FormBody::default()
+                .text("a\"b", "x\ny")
+                .file("f", "a\"\n.png", "image/png", vec![]);
         let s = String::from_utf8(f.encode("B")).unwrap();
         assert!(s.contains("name=\"a%22b\"\r\n\r\nx\r\ny\r\n"));
         assert!(s.contains("filename=\"a%22%0A.png\""));
@@ -183,10 +258,21 @@ pub(crate) mod tests {
 
     #[test]
     fn sound_body_matches_the_client() {
-        assert_eq!(sound().body(), json!({ "name": "ding", "sound": "data:audio/ogg;base64,AA==", "volume": 0.85, "emoji_name": "🔔" }));
-        let custom = SoundUpload { volume: 1.0, emoji_id: Some("42".into()), emoji_name: None, ..sound() };
+        assert_eq!(
+            sound().body(),
+            json!({ "name": "ding", "sound": "data:audio/ogg;base64,AA==", "volume": 0.85, "emoji_name": "🔔" })
+        );
+        let custom = SoundUpload {
+            volume: 1.0,
+            emoji_id: Some("42".into()),
+            emoji_name: None,
+            ..sound()
+        };
         let b = custom.body();
-        assert_eq!(b, json!({ "name": "ding", "sound": "data:audio/ogg;base64,AA==", "volume": 1, "emoji_id": "42" }));
+        assert_eq!(
+            b,
+            json!({ "name": "ding", "sound": "data:audio/ogg;base64,AA==", "volume": 1, "emoji_id": "42" })
+        );
         assert!(b["volume"].is_i64());
         assert!(b.get("emoji_name").is_none());
     }

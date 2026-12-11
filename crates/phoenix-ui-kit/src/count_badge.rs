@@ -2,7 +2,11 @@ use gpui::{FontWeight, ParentElement, SharedString, Styled, div};
 use phoenix_theme::{Palette, c, z};
 
 pub fn badge(n: u32) -> gpui::Div {
-    let label: SharedString = if n > 99 { "99+".into() } else { n.to_string().into() };
+    let label: SharedString = if n > 99 {
+        "99+".into()
+    } else {
+        n.to_string().into()
+    };
     div()
         .h(z(16.))
         .min_w(z(16.))

@@ -1,13 +1,24 @@
-use gpui::{AnyElement, App, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{
+    AnyElement, App, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*, px,
+};
 use phoenix_model::Message;
-use phoenix_theme::{c, generated::{global, idx}, tok};
+use phoenix_theme::{
+    c,
+    generated::{global, idx},
+    tok,
+};
 use phoenix_ui_kit::controls::{BtnKind, button_sm};
 use phoenix_ui_kit::message_controls::{checkbox, radio, voted_check};
 
 pub use crate::components_view::ComponentsHost;
 use crate::message_components::{answer_style, percent, time_left, votes_text};
 
-pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message) -> Option<AnyElement> {
+pub fn render_poll<H: ComponentsHost>(
+    app: &H,
+    entity: &Entity<H>,
+    msg: &Message,
+) -> Option<AnyElement> {
     let poll = H::poll_of(msg.id)?;
     let now = chrono::Utc::now().timestamp();
     let expired = poll.ended(now);
@@ -30,7 +41,11 @@ pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message
         let aid = a.id;
         let multi = poll.multi;
         let gid: SharedString = format!("poll-answer-{}-{}", id.0, a.id).into();
-        let outline = if !results && ticked { Some(idx::CONTROL_BRAND_FOREGROUND) } else { style_border };
+        let outline = if !results && ticked {
+            Some(idx::CONTROL_BRAND_FOREGROUND)
+        } else {
+            style_border
+        };
         let mut inner = div()
             .relative()
             .min_h(px(50.))
@@ -58,7 +73,14 @@ pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message
             );
         }
         inner = inner
-            .when_some(a.emoji.as_ref(), |d, em| d.child(div().mr(px(2.)).flex_none().child(phoenix_media::emoji::emoji_element(&em.token(), 24.))))
+            .when_some(a.emoji.as_ref(), |d, em| {
+                d.child(
+                    div()
+                        .mr(px(2.))
+                        .flex_none()
+                        .child(phoenix_media::emoji::emoji_element(&em.token(), 24.)),
+                )
+            })
             .child(
                 div()
                     .relative()
@@ -67,7 +89,13 @@ pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message
                     .text_size(px(14.))
                     .line_height(px(18.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(app.inline_markdown(&a.text, c(tok(idx::TEXT_DEFAULT)), FontWeight::SEMIBOLD, 14., false)),
+                    .child(app.inline_markdown(
+                        &a.text,
+                        c(tok(idx::TEXT_DEFAULT)),
+                        FontWeight::SEMIBOLD,
+                        14.,
+                        false,
+                    )),
             )
             .when(results, |d| {
                 d.child(
@@ -85,23 +113,48 @@ pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message
                                 .text_color(c(tok(idx::TEXT_STRONG)))
                                 .child(votes_text(a.count)),
                         )
-                        .child(div().text_size(px(16.)).line_height(px(20.)).font_weight(FontWeight::SEMIBOLD).child(format!("{pct}%"))),
+                        .child(
+                            div()
+                                .text_size(px(16.))
+                                .line_height(px(20.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(format!("{pct}%")),
+                        ),
                 )
             })
-            .when(results && self_vote, |d| d.child(voted_check(24., leader && expired, expired)))
-            .when(!results, |d| d.child(if poll.multi { checkbox(ticked) } else { radio(ticked) }));
-        let mut row = div().id(gpui::ElementId::Name(gid.clone())).group(gid.clone()).relative().child(inner).child(
-            div()
-                .absolute()
-                .top(px(-1.))
-                .left(px(-1.))
-                .right(px(-1.))
-                .bottom(px(-1.))
-                .rounded(px(global::RADIUS_SM + 1.))
-                .border_1()
-                .border_color(outline.map(|o| c(tok(o))).unwrap_or_else(gpui::transparent_black))
-                .when(!results && !ticked, |d| d.group_hover(gid.clone(), |s| s.border_color(c(tok(idx::BORDER_STRONG))))),
-        );
+            .when(results && self_vote, |d| {
+                d.child(voted_check(24., leader && expired, expired))
+            })
+            .when(!results, |d| {
+                d.child(if poll.multi {
+                    checkbox(ticked)
+                } else {
+                    radio(ticked)
+                })
+            });
+        let mut row = div()
+            .id(gpui::ElementId::Name(gid.clone()))
+            .group(gid.clone())
+            .relative()
+            .child(inner)
+            .child(
+                div()
+                    .absolute()
+                    .top(px(-1.))
+                    .left(px(-1.))
+                    .right(px(-1.))
+                    .bottom(px(-1.))
+                    .rounded(px(global::RADIUS_SM + 1.))
+                    .border_1()
+                    .border_color(
+                        outline
+                            .map(|o| c(tok(o)))
+                            .unwrap_or_else(gpui::transparent_black),
+                    )
+                    .when(!results && !ticked, |d| {
+                        d.group_hover(gid.clone(), |s| s.border_color(c(tok(idx::BORDER_STRONG))))
+                    }),
+            );
         if !results {
             row = row.cursor_pointer().on_click(move |_, _, cx: &mut App| {
                 e.update(cx, |a, cx| a.tick_poll_answer(id, aid, multi, cx));
@@ -111,15 +164,27 @@ pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message
     }
 
     let muted = c(tok(idx::TEXT_MUTED));
-    let label = if expired { phoenix_i18n::t!("poll.closed").to_string() } else { poll.expiry.map(|e| time_left(e - now)).unwrap_or_default() };
+    let label = if expired {
+        phoenix_i18n::t!("poll.closed").to_string()
+    } else {
+        poll.expiry.map(|e| time_left(e - now)).unwrap_or_default()
+    };
     let details = div()
         .mr_auto()
         .flex()
         .whitespace_nowrap()
         .text_size(px(14.))
         .line_height(px(18.))
-        .child(div().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(votes_text(total)))
-        .when(!label.is_empty(), |d| d.child(div().mx(px(8.)).text_color(muted).child("\u{2219}")).child(div().text_color(muted).child(label)));
+        .child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(votes_text(total)),
+        )
+        .when(!label.is_empty(), |d| {
+            d.child(div().mx(px(8.)).text_color(muted).child("\u{2219}"))
+                .child(div().text_color(muted).child(label))
+        });
     let tertiary = (!expired && !voted && !show_votes).then(|| {
         let e = entity.clone();
         div()
@@ -131,42 +196,66 @@ pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message
             .text_color(c(tok(idx::TEXT_STRONG)))
             .hover(|s| s.underline())
             .child(phoenix_i18n::t!("poll.show_results"))
-            .on_click(move |_, _, cx: &mut App| e.update(cx, |a, cx| a.poll_show_results(ch, id, true, cx)))
+            .on_click(move |_, _, cx: &mut App| {
+                e.update(cx, |a, cx| a.poll_show_results(ch, id, true, cx))
+            })
     });
     let e = entity.clone();
     let primary: Option<AnyElement> = if expired {
         None
     } else if voted {
         Some(
-            button_sm(("poll-remove", id.0), phoenix_i18n::t!("poll.remove_vote"), BtnKind::Secondary)
-                .on_click(move |_, _, cx: &mut App| e.update(cx, |a, cx| a.vote_poll(ch, id, Vec::new(), cx)))
-                .into_any_element(),
+            button_sm(
+                ("poll-remove", id.0),
+                phoenix_i18n::t!("poll.remove_vote"),
+                BtnKind::Secondary,
+            )
+            .on_click(move |_, _, cx: &mut App| {
+                e.update(cx, |a, cx| a.vote_poll(ch, id, Vec::new(), cx))
+            })
+            .into_any_element(),
         )
     } else if show_votes {
         Some(
-            button_sm(("poll-back", id.0), phoenix_i18n::t!("poll.back_to_vote"), BtnKind::Secondary)
-                .on_click(move |_, _, cx: &mut App| e.update(cx, |a, cx| a.poll_show_results(ch, id, false, cx)))
-                .into_any_element(),
+            button_sm(
+                ("poll-back", id.0),
+                phoenix_i18n::t!("poll.back_to_vote"),
+                BtnKind::Secondary,
+            )
+            .on_click(move |_, _, cx: &mut App| {
+                e.update(cx, |a, cx| a.poll_show_results(ch, id, false, cx))
+            })
+            .into_any_element(),
         )
     } else {
         let can_vote = !choice.is_empty();
         Some(
-            button_sm(("poll-vote", id.0), phoenix_i18n::t!("poll.vote"), BtnKind::Primary)
-                .when(!can_vote, |b| b.opacity(0.5).cursor_not_allowed())
-                .when(can_vote, |b| {
-                    b.on_click(move |_, _, cx: &mut App| {
-                        e.update(cx, |a, cx| {
-                            let mut picks: Vec<u32> = a.poll_choice(id).into_iter().collect();
-                            picks.sort_unstable();
-                            a.vote_poll(ch, id, picks, cx)
-                        })
+            button_sm(
+                ("poll-vote", id.0),
+                phoenix_i18n::t!("poll.vote"),
+                BtnKind::Primary,
+            )
+            .when(!can_vote, |b| b.opacity(0.5).cursor_not_allowed())
+            .when(can_vote, |b| {
+                b.on_click(move |_, _, cx: &mut App| {
+                    e.update(cx, |a, cx| {
+                        let mut picks: Vec<u32> = a.poll_choice(id).into_iter().collect();
+                        picks.sort_unstable();
+                        a.vote_poll(ch, id, picks, cx)
                     })
                 })
-                .into_any_element(),
+            })
+            .into_any_element(),
         )
     };
 
-    let prompt = (!expired).then(|| if poll.multi { phoenix_i18n::t!("poll.multi") } else { phoenix_i18n::t!("poll.single") });
+    let prompt = (!expired).then(|| {
+        if poll.multi {
+            phoenix_i18n::t!("poll.multi")
+        } else {
+            phoenix_i18n::t!("poll.single")
+        }
+    });
     Some(
         div()
             .my(px(4.))
@@ -191,9 +280,24 @@ pub fn render_poll<H: ComponentsHost>(app: &H, entity: &Entity<H>, msg: &Message
                             .line_height(px(20.))
                             .font_weight(FontWeight::MEDIUM)
                             .text_color(c(tok(idx::TEXT_STRONG)))
-                            .child(app.inline_markdown(&poll.question, c(tok(idx::TEXT_STRONG)), FontWeight::MEDIUM, 16., false)),
+                            .child(app.inline_markdown(
+                                &poll.question,
+                                c(tok(idx::TEXT_STRONG)),
+                                FontWeight::MEDIUM,
+                                16.,
+                                false,
+                            )),
                     )
-                    .when_some(prompt, |d, p| d.child(div().mt(px(4.)).text_size(px(14.)).line_height(px(18.)).text_color(muted).child(p))),
+                    .when_some(prompt, |d, p| {
+                        d.child(
+                            div()
+                                .mt(px(4.))
+                                .text_size(px(14.))
+                                .line_height(px(18.))
+                                .text_color(muted)
+                                .child(p),
+                        )
+                    }),
             )
             .child(answers)
             .child(

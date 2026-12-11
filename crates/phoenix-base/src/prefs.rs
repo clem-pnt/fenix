@@ -57,7 +57,11 @@ pub fn scan_pending_in(mask: u8, harm: u8, unscanned: u8) -> bool {
     if mask == 0 || harm & mask != 0 {
         return false;
     }
-    let need = if mask & HARM_GORE != 0 { HARM_GORE } else { HARM_EXPLICIT };
+    let need = if mask & HARM_GORE != 0 {
+        HARM_GORE
+    } else {
+        HARM_EXPLICIT
+    };
     unscanned & need != 0
 }
 
@@ -134,8 +138,20 @@ mod tests {
         assert!(scan_pending_in(HARM_EXPLICIT, 0, none));
         assert!(!scan_pending_in(0, 0, none));
         assert!(!scan_pending_in(HARM_EXPLICIT, HARM_EXPLICIT, none));
-        assert!(!scan_pending_in(HARM_EXPLICIT, 0, unscanned_from_version(Some(2))));
-        assert!(scan_pending_in(HARM_EXPLICIT | HARM_GORE, 0, unscanned_from_version(Some(2))));
-        assert!(!scan_pending_in(HARM_GORE, 0, unscanned_from_version(Some(5))));
+        assert!(!scan_pending_in(
+            HARM_EXPLICIT,
+            0,
+            unscanned_from_version(Some(2))
+        ));
+        assert!(scan_pending_in(
+            HARM_EXPLICIT | HARM_GORE,
+            0,
+            unscanned_from_version(Some(2))
+        ));
+        assert!(!scan_pending_in(
+            HARM_GORE,
+            0,
+            unscanned_from_version(Some(5))
+        ));
     }
 }

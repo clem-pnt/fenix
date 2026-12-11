@@ -1,10 +1,12 @@
 use gpui::{AnyElement, App, Context, Div, ElementId, Entity, Pixels, Point, SharedString, Window};
-use phoenix_backend::{role_gradient::RoleGradient, types::{commands::InventoryEntry, presence::ListEntry}};
+use phoenix_backend::{
+    role_gradient::RoleGradient,
+    types::{commands::InventoryEntry, presence::ListEntry},
+};
 use phoenix_host::AppHost;
 use phoenix_model::{Id, Member, User};
 
 pub trait MembersHost: AppHost + phoenix_host::SharedHost {
-
     fn member_in(&self, guild: Id, user: Id) -> Option<&Member>;
     fn member_role_style(&self, guild: Id, member: &Member) -> (Option<u32>, Option<RoleGradient>);
     fn list_entries(&self, guild: Id) -> Option<&[ListEntry]>;
@@ -25,11 +27,36 @@ pub trait MembersHost: AppHost + phoenix_host::SharedHost {
     fn deco_source(user: Option<&User>, key: Option<u64>) -> Option<SharedString>;
     fn deco_plays(key: u64) -> bool;
     fn deco_hovered(key: u64) -> bool;
-    fn tag_chip(chip: Div, id: ElementId, guild: Option<Id>, tag: &(SharedString, Option<SharedString>), entity: Entity<Self>) -> AnyElement;
-    fn role_name_text(name: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<RoleGradient>, moving: bool) -> AnyElement;
-    fn name_text(name: SharedString, user: Option<&User>, size: f32, gradient: Option<RoleGradient>) -> AnyElement;
+    fn tag_chip(
+        chip: Div,
+        id: ElementId,
+        guild: Option<Id>,
+        tag: &(SharedString, Option<SharedString>),
+        entity: Entity<Self>,
+    ) -> AnyElement;
+    fn role_name_text(
+        name: SharedString,
+        user: Option<&User>,
+        size: f32,
+        in_guild: bool,
+        gradient: Option<RoleGradient>,
+        moving: bool,
+    ) -> AnyElement;
+    fn name_text(
+        name: SharedString,
+        user: Option<&User>,
+        size: f32,
+        gradient: Option<RoleGradient>,
+    ) -> AnyElement;
 
-    fn open_member_profile(&mut self, user: Id, guild: Option<Id>, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>);
+    fn open_member_profile(
+        &mut self,
+        user: Id,
+        guild: Option<Id>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    );
     fn insert_member_mention(&mut self, user: Id, window: &mut Window, cx: &mut Context<Self>);
     fn open_user_menu(user: Id, guild: Option<Id>, at: Point<Pixels>, window: &mut Window);
     fn open_activity_menu(at: Point<Pixels>, window: &mut Window);

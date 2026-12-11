@@ -81,7 +81,10 @@ pub fn learned_json(words: &HashSet<String>) -> Vec<u8> {
 }
 
 fn load_learned() -> HashSet<String> {
-    learned_path().and_then(|p| std::fs::read(p).ok()).map(|b| parse_learned(&b)).unwrap_or_default()
+    learned_path()
+        .and_then(|p| std::fs::read(p).ok())
+        .map(|b| parse_learned(&b))
+        .unwrap_or_default()
 }
 
 fn save_learned(words: &HashSet<String>) {
@@ -104,7 +107,10 @@ impl Engine {
         let mut w = self.wanted.lock();
         if w.0 != locale || w.0.is_empty() {
             let candidates = dicts::candidates(locale, &dicts::system_languages());
-            w.1 = dicts::resolve(&candidates, &self.available).into_iter().map(|a| a.code.clone()).collect();
+            w.1 = dicts::resolve(&candidates, &self.available)
+                .into_iter()
+                .map(|a| a.code.clone())
+                .collect();
             w.0 = locale.to_owned();
         }
         w.1.clone()
@@ -130,10 +136,17 @@ impl Engine {
             return l.dicts.clone();
         }
         let t0 = std::time::Instant::now();
-        let list: Vec<Dictionary> = key.iter().filter_map(|c| self.available.iter().find(|a| &a.code == c)).filter_map(dicts::load).collect();
+        let list: Vec<Dictionary> = key
+            .iter()
+            .filter_map(|c| self.available.iter().find(|a| &a.code == c))
+            .filter_map(dicts::load)
+            .collect();
         tracing::info!("spellcheck: loaded {key:?} in {:?}", t0.elapsed());
         let dicts = Arc::new(list);
-        *loaded = Some(Loaded { key: key.to_vec(), dicts: dicts.clone() });
+        *loaded = Some(Loaded {
+            key: key.to_vec(),
+            dicts: dicts.clone(),
+        });
         dicts
     }
 }
@@ -167,10 +180,15 @@ pub fn check_word(dicts: &[Dictionary], word: &str) -> bool {
             return true;
         }
     }
-    let Some(i) = word.rfind(['\'', '’']) else { return false };
+    let Some(i) = word.rfind(['\'', '’']) else {
+        return false;
+    };
     let mark = word[i..].chars().next().map_or(1, char::len_utf8);
     let (head, tail) = (&word[..i], &word[i + mark..]);
-    !tail.is_empty() && head.chars().count() <= MAX_ELIDED_HEAD && head.chars().all(char::is_alphabetic) && ok(tail)
+    !tail.is_empty()
+        && head.chars().count() <= MAX_ELIDED_HEAD
+        && head.chars().all(char::is_alphabetic)
+        && ok(tail)
 }
 
 pub fn suggest_word(dicts: &[Dictionary], word: &str) -> Vec<String> {
@@ -189,7 +207,11 @@ pub fn suggest_word(dicts: &[Dictionary], word: &str) -> Vec<String> {
     out
 }
 
-pub fn classify(text: &str, caret: Option<usize>, lookup: impl Fn(&str) -> Option<bool>) -> (Vec<Range<usize>>, Vec<String>) {
+pub fn classify(
+    text: &str,
+    caret: Option<usize>,
+    lookup: impl Fn(&str) -> Option<bool>,
+) -> (Vec<Range<usize>>, Vec<String>) {
     let mut bad = Vec::new();
     let mut missing: Vec<String> = Vec::new();
     for r in words::words(text, caret) {
@@ -219,7 +241,13 @@ pub fn misspelled(text: &str, caret: Option<usize>, cx: &App) -> Vec<Range<usize
     let (bad, missing) = {
         let cache = eng.cache.lock();
         let learned = eng.learned.lock();
-        classify(text, caret, |w| if learned.contains(&w.to_lowercase()) { Some(true) } else { cache.get(w).copied() })
+        classify(text, caret, |w| {
+            if learned.contains(&w.to_lowercase()) {
+                Some(true)
+            } else {
+                cache.get(w).copied()
+            }
+        })
     };
     if !missing.is_empty() {
         request(key, missing, cx);
@@ -231,7 +259,10 @@ fn request(key: Vec<String>, words: Vec<String>, cx: &App) {
     let eng = engine();
     let words: Vec<String> = {
         let mut pending = eng.pending.lock();
-        words.into_iter().filter(|w| pending.insert(w.clone())).collect()
+        words
+            .into_iter()
+            .filter(|w| pending.insert(w.clone()))
+            .collect()
     };
     if words.is_empty() {
         return;
@@ -242,7 +273,10 @@ fn request(key: Vec<String>, words: Vec<String>, cx: &App) {
         let results = bg
             .spawn(async move {
                 let dicts = engine().dictionaries(&job_key);
-                words.into_iter().map(|w| (check_word(&dicts, &w), w)).collect::<Vec<_>>()
+                words
+                    .into_iter()
+                    .map(|w| (check_word(&dicts, &w), w))
+                    .collect::<Vec<_>>()
             })
             .await;
         let eng = engine();
@@ -271,7 +305,11 @@ pub fn is_misspelled(word: &str) -> bool {
 pub fn suggestions(word: &str) -> Option<Vec<String>> {
     let eng = engine();
     let key = eng.cache_key.lock().clone();
-    eng.suggest.lock().as_ref().filter(|s| s.word == word && s.key == key).and_then(|s| s.list.clone())
+    eng.suggest
+        .lock()
+        .as_ref()
+        .filter(|s| s.word == word && s.key == key)
+        .and_then(|s| s.list.clone())
 }
 
 pub fn request_suggestions(word: &str, cx: &App) {
@@ -282,13 +320,19 @@ pub fn request_suggestions(word: &str, cx: &App) {
         if s.as_ref().is_some_and(|s| s.word == word && s.key == key) {
             return;
         }
-        *s = Some(Suggest { word: word.to_owned(), key: key.clone(), list: None });
+        *s = Some(Suggest {
+            word: word.to_owned(),
+            key: key.clone(),
+            list: None,
+        });
     }
     let bg = cx.background_executor().clone();
     let word = word.to_owned();
     cx.spawn(async move |cx| {
         let (job_key, job_word) = (key.clone(), word.clone());
-        let list = bg.spawn(async move { suggest_word(&engine().dictionaries(&job_key), &job_word) }).await;
+        let list = bg
+            .spawn(async move { suggest_word(&engine().dictionaries(&job_key), &job_word) })
+            .await;
         {
             let mut s = engine().suggest.lock();
             match s.as_mut() {
@@ -323,5 +367,7 @@ pub fn learned_in(text: &str) -> Option<String> {
     let learned = engine().learned.lock();
     let mut list: Vec<&String> = learned.iter().collect();
     list.sort();
-    list.into_iter().find(|w| words::contains_word(text, w)).cloned()
+    list.into_iter()
+        .find(|w| words::contains_word(text, w))
+        .cloned()
 }

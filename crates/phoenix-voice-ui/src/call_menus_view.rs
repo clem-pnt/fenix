@@ -6,10 +6,10 @@ use phoenix_backend::backend::Backend as _;
 use phoenix_backend::guard::GuardedWrite;
 use phoenix_backend::perms::has_perm;
 use phoenix_backend::types::commands_state::CallRegion;
-use phoenix_i18n::t;
-use phoenix_model::{ChannelKind, Id};
 use phoenix_host::AppHost;
+use phoenix_i18n::t;
 use phoenix_modals_ui::host::ModalsHost;
+use phoenix_model::{ChannelKind, Id};
 use phoenix_settings_ui::state::Page;
 use phoenix_theme::{icons, z};
 use phoenix_ui_kit::context_menu::{Dismiss, MenuItem, render_anchored};
@@ -17,8 +17,8 @@ use phoenix_voice_session::stream::{self, Preset, Quality};
 
 use crate::call::{Focus, focus, set_focus};
 use crate::call_menus::*;
-use crate::go_live_modal::{group_label, resolution_label};
 use crate::go_live;
+use crate::go_live_modal::{group_label, resolution_label};
 use phoenix_backend::voice_flags::flags;
 
 pub trait CallMenusHost: ModalsHost {
@@ -42,10 +42,16 @@ fn ensure_regions<H: CallMenusHost>(app: &H, cx: &mut Context<H>) {
     .detach();
 }
 
-pub fn selected_region(call: Option<&CallRegion>, regions: &[(gpui::SharedString, gpui::SharedString)]) -> (Option<gpui::SharedString>, gpui::SharedString) {
+pub fn selected_region(
+    call: Option<&CallRegion>,
+    regions: &[(gpui::SharedString, gpui::SharedString)],
+) -> (Option<gpui::SharedString>, gpui::SharedString) {
     match call.filter(|c| c.updated).and_then(|c| c.id.clone()) {
         Some(id) => {
-            let name = regions.iter().find(|(r, _)| **r == *id).map_or_else(|| id.clone().into(), |(_, n)| n.clone());
+            let name = regions
+                .iter()
+                .find(|(r, _)| **r == *id)
+                .map_or_else(|| id.clone().into(), |(_, n)| n.clone());
             (Some(id.into()), name)
         }
         None => (None, t!("call.region_auto")),
@@ -178,10 +184,14 @@ fn more_items<H: CallMenusHost>(app: &H, channel: Id, cx: &mut Context<H>) -> Ve
 }
 
 fn report_item<H: CallMenusHost>(e: gpui::Entity<H>) -> MenuItem {
-    MenuItem::danger(t!("call.report_problem"), Some(icons::path("settings/circle-error")), move |_, _, cx: &mut App| {
-        H::open_stream_feedback();
-        refresh(&e, cx);
-    })
+    MenuItem::danger(
+        t!("call.report_problem"),
+        Some(icons::path("settings/circle-error")),
+        move |_, _, cx: &mut App| {
+            H::open_stream_feedback();
+            refresh(&e, cx);
+        },
+    )
 }
 
 fn set_quality<H: CallMenusHost>(e: &gpui::Entity<H>, cx: &mut App, q: Quality) {
@@ -207,31 +217,86 @@ fn streams_items<H: CallMenusHost>(app: &H, cx: &mut Context<H>) -> Vec<MenuItem
         .map(|entry| {
             let e = e.clone();
             match entry {
-                S::StopStreaming => MenuItem::danger(t!("call.stop_streaming"), Some(icons::path("voice/screen-x")), move |_, _, cx: &mut App| {
-                    e.update(cx, |a, cx| {
-                        go_live::stop(a);
-                        cx.notify();
-                    })
-                }),
+                S::StopStreaming => MenuItem::danger(
+                    t!("call.stop_streaming"),
+                    Some(icons::path("voice/screen-x")),
+                    move |_, _, cx: &mut App| {
+                        e.update(cx, |a, cx| {
+                            go_live::stop(a);
+                            cx.notify();
+                        })
+                    },
+                ),
                 S::Quality => {
                     let mut items = vec![MenuItem::Custom(group_label(t!("golive.fps")))];
                     for f in stream::FRAME_RATES {
                         let (e, ok) = (e.clone(), stream::allowed(perks, res, f, false));
-                        items.push(MenuItem::radio(t!("golive.fps_n", value = f), f == fps, move |_, _, cx: &mut App| {
-                            if ok { set_quality(&e, cx, Quality { preset: Preset::Custom, resolution: res, fps: f, ..q }) } else { nitro_upsell(&e, cx) }
-                        }));
+                        items.push(MenuItem::radio(
+                            t!("golive.fps_n", value = f),
+                            f == fps,
+                            move |_, _, cx: &mut App| {
+                                if ok {
+                                    set_quality(
+                                        &e,
+                                        cx,
+                                        Quality {
+                                            preset: Preset::Custom,
+                                            resolution: res,
+                                            fps: f,
+                                            ..q
+                                        },
+                                    )
+                                } else {
+                                    nitro_upsell(&e, cx)
+                                }
+                            },
+                        ));
                     }
                     items.push(MenuItem::Custom(group_label(t!("call.resolution"))));
-                    let fps_for_res = if q.preset == Preset::Documents { 30 } else { fps };
+                    let fps_for_res = if q.preset == Preset::Documents {
+                        30
+                    } else {
+                        fps
+                    };
                     for r in QUALITY_RESOLUTIONS {
                         let (e, ok) = (e.clone(), stream::allowed(perks, r, fps_for_res, false));
-                        items.push(MenuItem::radio(resolution_label(r), r == res, move |_, _, cx: &mut App| {
-                            if ok { set_quality(&e, cx, Quality { preset: Preset::Custom, resolution: r, fps: fps_for_res, ..q }) } else { nitro_upsell(&e, cx) }
-                        }));
+                        items.push(MenuItem::radio(
+                            resolution_label(r),
+                            r == res,
+                            move |_, _, cx: &mut App| {
+                                if ok {
+                                    set_quality(
+                                        &e,
+                                        cx,
+                                        Quality {
+                                            preset: Preset::Custom,
+                                            resolution: r,
+                                            fps: fps_for_res,
+                                            ..q
+                                        },
+                                    )
+                                } else {
+                                    nitro_upsell(&e, cx)
+                                }
+                            },
+                        ));
                     }
                     MenuItem::submenu(t!("call.stream_quality"), items)
                 }
-                S::ShareAudio => MenuItem::check(t!("call.share_stream_audio"), q.sound, move |_, _, cx: &mut App| set_quality(&e, cx, Quality { sound: !q.sound, ..q })),
+                S::ShareAudio => MenuItem::check(
+                    t!("call.share_stream_audio"),
+                    q.sound,
+                    move |_, _, cx: &mut App| {
+                        set_quality(
+                            &e,
+                            cx,
+                            Quality {
+                                sound: !q.sound,
+                                ..q
+                            },
+                        )
+                    },
+                ),
                 S::ReportProblem => report_item(e),
                 S::Separator => MenuItem::Separator,
             }
@@ -253,7 +318,11 @@ pub fn render<H: CallMenusHost>(app: &H, channel: Id, cx: &mut Context<H>) -> Op
     let (items, at, corner) = match menu {
         TrayMenu::More => {
             let b = MORE_AT.with(Cell::get)?;
-            (more_items(app, channel, cx), point(b.right(), b.top() - z(SPACING)), gpui::Anchor::BottomRight)
+            (
+                more_items(app, channel, cx),
+                point(b.right(), b.top() - z(SPACING)),
+                gpui::Anchor::BottomRight,
+            )
         }
         TrayMenu::Streams => {
             let b = SCREEN_AT.with(Cell::get)?;
@@ -261,7 +330,11 @@ pub fn render<H: CallMenusHost>(app: &H, channel: Id, cx: &mut Context<H>) -> Op
             if items.is_empty() {
                 return None;
             }
-            (items, point(b.center().x, b.top() - z(SPACING)), gpui::Anchor::BottomCenter)
+            (
+                items,
+                point(b.center().x, b.top() - z(SPACING)),
+                gpui::Anchor::BottomCenter,
+            )
         }
     };
     Some(render_anchored(at, corner, items, dismiss))
@@ -274,41 +347,119 @@ mod tests {
     #[test]
     fn more_menu_follows_the_client_groups() {
         use MoreEntry as M;
-        let voice = MoreCtx { guild_voice: true, can_invite: true, ..Default::default() };
+        let voice = MoreCtx {
+            guild_voice: true,
+            can_invite: true,
+            ..Default::default()
+        };
         assert_eq!(
             more_layout(voice),
-            vec![M::InviteFriends, M::Separator, M::GridView, M::ShowMyCamera, M::ShowNoVideo, M::ChatToasts, M::Separator, M::VoiceSettings]
+            vec![
+                M::InviteFriends,
+                M::Separator,
+                M::GridView,
+                M::ShowMyCamera,
+                M::ShowNoVideo,
+                M::ChatToasts,
+                M::Separator,
+                M::VoiceSettings
+            ]
         );
-        let streaming = MoreCtx { stream_selected: true, ..voice };
+        let streaming = MoreCtx {
+            stream_selected: true,
+            ..voice
+        };
         assert_eq!(more_layout(streaming).last(), Some(&M::ReportStream));
-        let no_invite = MoreCtx { can_invite: false, ..voice };
+        let no_invite = MoreCtx {
+            can_invite: false,
+            ..voice
+        };
         assert_eq!(more_layout(no_invite)[0], M::GridView);
-        let stage = MoreCtx { stage: true, can_invite: true, ..Default::default() };
-        assert_eq!(more_layout(stage), vec![M::ShowMyCamera, M::ChatToasts, M::Separator, M::VoiceSettings]);
-        let dm = MoreCtx { private: true, ..Default::default() };
-        assert_eq!(more_layout(dm), vec![M::GridView, M::ShowMyCamera, M::ShowNoVideo, M::Separator, M::VoiceSettings, M::Region]);
-        let live = MoreCtx { self_streaming: true, ..dm };
-        assert_eq!(more_layout(live)[..3], [M::GridView, M::ShowMyCamera, M::ShowMyStream]);
+        let stage = MoreCtx {
+            stage: true,
+            can_invite: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            more_layout(stage),
+            vec![
+                M::ShowMyCamera,
+                M::ChatToasts,
+                M::Separator,
+                M::VoiceSettings
+            ]
+        );
+        let dm = MoreCtx {
+            private: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            more_layout(dm),
+            vec![
+                M::GridView,
+                M::ShowMyCamera,
+                M::ShowNoVideo,
+                M::Separator,
+                M::VoiceSettings,
+                M::Region
+            ]
+        );
+        let live = MoreCtx {
+            self_streaming: true,
+            ..dm
+        };
+        assert_eq!(
+            more_layout(live)[..3],
+            [M::GridView, M::ShowMyCamera, M::ShowMyStream]
+        );
     }
 
     #[test]
     fn region_subtext_follows_the_call_store() {
-                let list: Vec<(gpui::SharedString, gpui::SharedString)> = vec![("rotterdam".into(), "Rotterdam".into())];
+        let list: Vec<(gpui::SharedString, gpui::SharedString)> =
+            vec![("rotterdam".into(), "Rotterdam".into())];
         assert_eq!(selected_region(None, &list), (None, t!("call.region_auto")));
-        let fresh = CallRegion { id: Some("rotterdam".into()), updated: false };
+        let fresh = CallRegion {
+            id: Some("rotterdam".into()),
+            updated: false,
+        };
         assert_eq!(selected_region(Some(&fresh), &list).0, None);
-        let moved = CallRegion { id: Some("rotterdam".into()), updated: true };
-        assert_eq!(selected_region(Some(&moved), &list), (Some("rotterdam".into()), "Rotterdam".into()));
-        let unknown = CallRegion { id: Some("mars".into()), updated: true };
-        assert_eq!(selected_region(Some(&unknown), &list).1, gpui::SharedString::from("mars"));
+        let moved = CallRegion {
+            id: Some("rotterdam".into()),
+            updated: true,
+        };
+        assert_eq!(
+            selected_region(Some(&moved), &list),
+            (Some("rotterdam".into()), "Rotterdam".into())
+        );
+        let unknown = CallRegion {
+            id: Some("mars".into()),
+            updated: true,
+        };
+        assert_eq!(
+            selected_region(Some(&unknown), &list).1,
+            gpui::SharedString::from("mars")
+        );
     }
 
     #[test]
     fn manage_streams_lists_the_own_stream_options() {
         use StreamEntry as S;
         assert!(streams_layout(false, true).is_empty());
-        assert_eq!(streams_layout(true, true), vec![S::StopStreaming, S::Quality, S::ShareAudio, S::Separator, S::ReportProblem]);
-        assert_eq!(streams_layout(true, false), vec![S::StopStreaming, S::Quality, S::Separator, S::ReportProblem]);
+        assert_eq!(
+            streams_layout(true, true),
+            vec![
+                S::StopStreaming,
+                S::Quality,
+                S::ShareAudio,
+                S::Separator,
+                S::ReportProblem
+            ]
+        );
+        assert_eq!(
+            streams_layout(true, false),
+            vec![S::StopStreaming, S::Quality, S::Separator, S::ReportProblem]
+        );
     }
 
     #[test]

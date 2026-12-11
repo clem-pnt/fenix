@@ -1,5 +1,7 @@
+use gpui::{
+    AnyElement, CubicBezier, ElementId, IntoElement, PresentTransitionExt, Transition, point, px,
+};
 use phoenix_theme::z;
-use gpui::{AnyElement, CubicBezier, ElementId, IntoElement, PresentTransitionExt, Transition, point, px};
 use std::time::{Duration, Instant};
 
 pub const EASE_OUT: CubicBezier = CubicBezier(0.0, 0.0, 0.58, 1.0);
@@ -23,7 +25,11 @@ pub enum Kind {
 }
 
 pub fn kind_for(kind: Kind, reduced: bool) -> Kind {
-    if reduced && kind != Kind::None { Kind::Fade } else { kind }
+    if reduced && kind != Kind::None {
+        Kind::Fade
+    } else {
+        kind
+    }
 }
 
 pub fn translate_from(side: Side) -> (f32, f32) {
@@ -47,25 +53,48 @@ pub fn scale_origin(side: Side) -> (f32, f32) {
 pub fn transition(kind: Kind, side: Side, reduced: bool) -> Option<Transition> {
     match kind_for(kind, reduced) {
         Kind::None => None,
-        Kind::Fade => Some(Transition::ease(Duration::from_millis(80), EASE_OUT).delay(RENDER_DELAY).opacity(0., 1.)),
+        Kind::Fade => Some(
+            Transition::ease(Duration::from_millis(80), EASE_OUT)
+                .delay(RENDER_DELAY)
+                .opacity(0., 1.),
+        ),
         Kind::Translate => {
             let (x, y) = translate_from(side);
-            Some(Transition::ease(Duration::from_millis(200), EASE_OUT).delay(RENDER_DELAY).translate(point(z(x), z(y)), point(px(0.), px(0.))))
+            Some(
+                Transition::ease(Duration::from_millis(200), EASE_OUT)
+                    .delay(RENDER_DELAY)
+                    .translate(point(z(x), z(y)), point(px(0.), px(0.))),
+            )
         }
         Kind::Scale => {
             let (ox, oy) = scale_origin(side);
-            Some(Transition::ease(Duration::from_millis(120), EASE_OUT).delay(RENDER_DELAY).origin(ox, oy).scale(0.01, 1.).opacity(0., 1.))
+            Some(
+                Transition::ease(Duration::from_millis(120), EASE_OUT)
+                    .delay(RENDER_DELAY)
+                    .origin(ox, oy)
+                    .scale(0.01, 1.)
+                    .opacity(0., 1.),
+            )
         }
     }
 }
 
-pub fn popout(id: impl Into<ElementId>, kind: Kind, side: Side, el: impl IntoElement + 'static) -> AnyElement {
+pub fn popout(
+    id: impl Into<ElementId>,
+    kind: Kind,
+    side: Side,
+    el: impl IntoElement + 'static,
+) -> AnyElement {
     let t = transition(kind, side, phoenix_base::prefs::reduced_motion());
     el.present_transition(id, t).into_any_element()
 }
 
 pub fn side_of(anchor: f32, popout_start: f32) -> Side {
-    if popout_start < anchor { Side::Left } else { Side::Right }
+    if popout_start < anchor {
+        Side::Left
+    } else {
+        Side::Right
+    }
 }
 
 pub const MODAL_ENTER: gpui::SpringConfig = gpui::SpringConfig::new(1000., 48., 1.);
@@ -73,7 +102,9 @@ pub const MODAL_EXIT: gpui::SpringConfig = gpui::SpringConfig::new(1200., 80., 1
 pub const MODAL_DELAY: Duration = Duration::from_millis(64);
 
 pub fn modal_enter(reduced: bool) -> Transition {
-    let t = Transition::spring(MODAL_ENTER).delay(MODAL_DELAY).opacity(0., 1.);
+    let t = Transition::spring(MODAL_ENTER)
+        .delay(MODAL_DELAY)
+        .opacity(0., 1.);
     if reduced { t } else { t.scale(0.9, 1.) }
 }
 
@@ -92,21 +123,34 @@ pub fn backdrop_exit() -> Transition {
 
 pub fn modal_card(id: &'static str, el: impl IntoElement + 'static) -> AnyElement {
     let reduced = phoenix_base::prefs::reduced_motion();
-    el.present_transition(ElementId::NamedInteger("modal-card-pt".into(), crate::hover::key((id, "card"))), Some(modal_enter(reduced)))
-        .on_exit(crate::hover::key((id, "card")), modal_exit(reduced))
-        .into_any_element()
+    el.present_transition(
+        ElementId::NamedInteger("modal-card-pt".into(), crate::hover::key((id, "card"))),
+        Some(modal_enter(reduced)),
+    )
+    .on_exit(crate::hover::key((id, "card")), modal_exit(reduced))
+    .into_any_element()
 }
 
 pub fn modal_backdrop(id: &'static str, el: impl IntoElement + 'static) -> AnyElement {
-    el.present_transition(ElementId::NamedInteger("modal-backdrop-pt".into(), crate::hover::key((id, "backdrop"))), Some(backdrop_enter()))
-        .on_exit(crate::hover::key((id, "backdrop")), backdrop_exit())
-        .into_any_element()
+    el.present_transition(
+        ElementId::NamedInteger(
+            "modal-backdrop-pt".into(),
+            crate::hover::key((id, "backdrop")),
+        ),
+        Some(backdrop_enter()),
+    )
+    .on_exit(crate::hover::key((id, "backdrop")), backdrop_exit())
+    .into_any_element()
 }
 
 pub const LAYER_SPRING: gpui::SpringConfig = gpui::SpringConfig::new(447.4, 31., 1.);
 
 pub fn origami(tension: f32, friction: f32) -> gpui::SpringConfig {
-    gpui::SpringConfig::new((tension - 30.) * 3.62 + 194., (friction - 8.) * 3. + 25., 1.)
+    gpui::SpringConfig::new(
+        (tension - 30.) * 3.62 + 194.,
+        (friction - 8.) * 3. + 25.,
+        1.,
+    )
 }
 
 pub fn layer_enter(reduced: bool) -> Transition {
@@ -147,18 +191,31 @@ pub fn layer_change(open: bool) -> (bool, Instant) {
 
 pub fn base(el: impl IntoElement + 'static) -> AnyElement {
     let (open, at) = layer_change(full_layer_open());
-    el.present_transition("base-layer", base_layer(open, at, phoenix_base::prefs::reduced_motion())).into_any_element()
+    el.present_transition(
+        "base-layer",
+        base_layer(open, at, phoenix_base::prefs::reduced_motion()),
+    )
+    .into_any_element()
 }
 
 pub fn layer(id: &'static str, el: impl IntoElement + 'static) -> AnyElement {
     let reduced = phoenix_base::prefs::reduced_motion();
     let key = crate::hover::key((id, "layer"));
-    el.present_transition(ElementId::NamedInteger("layer-pt".into(), key), Some(layer_enter(reduced))).on_exit(key, layer_exit(reduced)).into_any_element()
+    el.present_transition(
+        ElementId::NamedInteger("layer-pt".into(), key),
+        Some(layer_enter(reduced)),
+    )
+    .on_exit(key, layer_exit(reduced))
+    .into_any_element()
 }
 
 pub fn base_layer(open: bool, at: Instant, reduced: bool) -> Option<Transition> {
     let t = Transition::spring(LAYER_SPRING).start(at);
-    let (s, o) = if open { ((1., 0.93), (1., 0.)) } else { ((0.93, 1.), (0., 1.)) };
+    let (s, o) = if open {
+        ((1., 0.93), (1., 0.))
+    } else {
+        ((0.93, 1.), (0., 1.))
+    };
     let t = t.opacity(o.0, o.1);
     let t = if reduced { t } else { t.scale(s.0, s.1) };
     let settled = at.elapsed().as_secs_f32() > gpui::spring_settle_time(LAYER_SPRING);
@@ -178,14 +235,26 @@ mod tests {
         assert_eq!(translate_from(Side::Center), (0., -10.));
         let t = transition(Kind::Translate, Side::Bottom, false).unwrap();
         assert_eq!(t.delay, RENDER_DELAY);
-        assert_eq!(t.timing, gpui::TransitionTiming::Ease { duration: Duration::from_millis(200), easing: EASE_OUT });
+        assert_eq!(
+            t.timing,
+            gpui::TransitionTiming::Ease {
+                duration: Duration::from_millis(200),
+                easing: EASE_OUT
+            }
+        );
         assert_eq!(t.opacity, (1., 1.));
     }
 
     #[test]
     fn reduced_motion_fades_in_80ms_and_none_stays_still() {
         let t = transition(Kind::Translate, Side::Top, true).unwrap();
-        assert_eq!(t.timing, gpui::TransitionTiming::Ease { duration: Duration::from_millis(80), easing: EASE_OUT });
+        assert_eq!(
+            t.timing,
+            gpui::TransitionTiming::Ease {
+                duration: Duration::from_millis(80),
+                easing: EASE_OUT
+            }
+        );
         assert_eq!(t.opacity, (0., 1.));
         assert_eq!(t.translate.0, point(px(0.), px(0.)));
         assert!(transition(Kind::None, Side::Top, false).is_none());
@@ -205,7 +274,10 @@ mod tests {
     #[test]
     fn modals_spring_in_after_64ms_and_spring_out_like_the_client_modal_root() {
         let enter = modal_enter(false);
-        assert_eq!((enter.scale, enter.opacity, enter.delay), ((0.9, 1.), (0., 1.), MODAL_DELAY));
+        assert_eq!(
+            (enter.scale, enter.opacity, enter.delay),
+            ((0.9, 1.), (0., 1.), MODAL_DELAY)
+        );
         assert_eq!(enter.timing, gpui::TransitionTiming::Spring(MODAL_ENTER));
         let exit = modal_exit(false);
         assert_eq!((exit.scale, exit.opacity), ((1., 0.9), (1., 0.)));
@@ -215,7 +287,10 @@ mod tests {
     #[test]
     fn the_settings_layer_uses_the_origami_spring_of_the_client_layers() {
         let o = origami(100., 10.);
-        assert!((o.stiffness - LAYER_SPRING.stiffness).abs() < 1e-3 && o.damping == LAYER_SPRING.damping);
+        assert!(
+            (o.stiffness - LAYER_SPRING.stiffness).abs() < 1e-3
+                && o.damping == LAYER_SPRING.damping
+        );
         assert_eq!(layer_enter(false).scale, (1.1, 1.));
         assert_eq!(layer_exit(false).scale, (1., 1.1));
         let at = Instant::now();

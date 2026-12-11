@@ -58,7 +58,10 @@ pub struct Billing {
 pub const FIRST_PAGE: u32 = 30;
 
 pub fn s(v: &Value, k: &str) -> String {
-    v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned()
+    v.get(k)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
 }
 
 pub fn parse_sources(v: &Value) -> Vec<Source> {
@@ -76,15 +79,28 @@ pub fn parse_sources(v: &Value) -> Vec<Source> {
                 }
                 (b, format!("•••• {}", s(p, "last_4")))
             };
-            Source { brand, sub, default: p.get("default").and_then(Value::as_bool).unwrap_or(false) }
+            Source {
+                brand,
+                sub,
+                default: p.get("default").and_then(Value::as_bool).unwrap_or(false),
+            }
         })
         .collect()
 }
 
 pub fn source_country(v: &Value, fallback: Option<String>) -> Option<String> {
     let arr = v.as_array()?;
-    let pick = arr.iter().find(|p| p.get("default").and_then(Value::as_bool) == Some(true)).or(arr.first());
-    pick.and_then(|p| p.get("billing_address")?.get("country")?.as_str().map(str::to_owned)).or(fallback)
+    let pick = arr
+        .iter()
+        .find(|p| p.get("default").and_then(Value::as_bool) == Some(true))
+        .or(arr.first());
+    pick.and_then(|p| {
+        p.get("billing_address")?
+            .get("country")?
+            .as_str()
+            .map(str::to_owned)
+    })
+    .or(fallback)
 }
 
 pub fn mark_default(mut v: Vec<Source>) -> Vec<Source> {
@@ -95,7 +111,14 @@ pub fn mark_default(mut v: Vec<Source>) -> Vec<Source> {
 }
 
 pub fn parse_history(v: &Value) -> History {
-    let receipts = v.get("receipts").and_then(Value::as_array).or_else(|| v.as_array()).into_iter().flatten().map(parse_receipt).collect();
+    let receipts = v
+        .get("receipts")
+        .and_then(Value::as_array)
+        .or_else(|| v.as_array())
+        .into_iter()
+        .flatten()
+        .map(parse_receipt)
+        .collect();
     let cursor = v.get("cursor").and_then(Value::as_str).map(str::to_owned);
     History { receipts, cursor }
 }
@@ -109,7 +132,11 @@ pub fn history_path(before: Option<&str>, limit: u32) -> String {
 
 pub fn money(amount: i64, cur: &str) -> String {
     if cur.len() != 3 {
-        return if amount < 0 { format!("-{}", group(amount.unsigned_abs())) } else { group(amount as u64) };
+        return if amount < 0 {
+            format!("-{}", group(amount.unsigned_abs()))
+        } else {
+            group(amount as u64)
+        };
     }
     let sign = if amount < 0 { "-" } else { "" };
     let a = amount.unsigned_abs();
@@ -137,11 +164,19 @@ pub fn source_label(p: &Value) -> Option<String> {
 }
 
 pub fn parse_receipt(p: &Value) -> Payment {
-    let date = chrono::DateTime::parse_from_rfc3339(&s(p, "created_at")).map(|d| d.format("%m/%d/%Y").to_string()).unwrap_or_default();
+    let date = chrono::DateTime::parse_from_rfc3339(&s(p, "created_at"))
+        .map(|d| d.format("%m/%d/%Y").to_string())
+        .unwrap_or_default();
     let cur = s(p, "currency").to_lowercase();
     let orbs = cur.len() != 3;
-    let net = p.get("net").map(|_| int(p, "net")).unwrap_or_else(|| int(p, "amount") - int(p, "amount_refunded"));
-    let total = p.get("total").map(|_| int(p, "total")).unwrap_or_else(|| int(p, "amount"));
+    let net = p
+        .get("net")
+        .map(|_| int(p, "net"))
+        .unwrap_or_else(|| int(p, "amount") - int(p, "amount_refunded"));
+    let total = p
+        .get("total")
+        .map(|_| int(p, "total"))
+        .unwrap_or_else(|| int(p, "amount"));
     let refunded = int(p, "amount_refunded");
     let icon = match p.get("icon").and_then(Value::as_u64) {
         Some(1) => ReceiptIcon::Nitro,
@@ -149,16 +184,36 @@ pub fn parse_receipt(p: &Value) -> Payment {
         Some(4 | 5) => ReceiptIcon::Application,
         _ => ReceiptIcon::Shop,
     };
-    let description = if p.get("guild_product").and_then(|g| g.get("delisted")).and_then(Value::as_bool) == Some(true) {
+    let description = if p
+        .get("guild_product")
+        .and_then(|g| g.get("delisted"))
+        .and_then(Value::as_bool)
+        == Some(true)
+    {
         phoenix_i18n::t!("sp.bl.delisted").to_string()
     } else {
         let d = s(p, "description");
-        if d.is_empty() { p.get("sku").and_then(|k| k.get("name")).and_then(Value::as_str).unwrap_or_default().to_owned() } else { d }
+        if d.is_empty() {
+            p.get("sku")
+                .and_then(|k| k.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        } else {
+            d
+        }
     };
     let id = s(p, "id");
-    let source = p.get("payments").and_then(Value::as_array).and_then(|l| l.iter().find(|x| s(x, "id") == id).or(l.first())).and_then(source_label);
+    let source = p
+        .get("payments")
+        .and_then(Value::as_array)
+        .and_then(|l| l.iter().find(|x| s(x, "id") == id).or(l.first()))
+        .and_then(source_label);
     let gift = p.get("is_gift").and_then(Value::as_bool) == Some(true)
-        || p.get("subscription").and_then(|x| x.get("type")).and_then(Value::as_u64) == Some(2);
+        || p.get("subscription")
+            .and_then(|x| x.get("type"))
+            .and_then(Value::as_u64)
+            == Some(2);
     Payment {
         date,
         description,
@@ -166,7 +221,10 @@ pub fn parse_receipt(p: &Value) -> Payment {
         orbs,
         icon,
         gift,
-        subtotal: p.get("subtotal").and_then(Value::as_i64).map(|v| money(v, &cur)),
+        subtotal: p
+            .get("subtotal")
+            .and_then(Value::as_i64)
+            .map(|v| money(v, &cur)),
         tax: money(int(p, "tax"), &cur),
         total: money(total, &cur),
         refunded: (refunded > 0).then(|| money(-refunded, &cur)),
@@ -191,7 +249,16 @@ pub fn group(n: u64) -> String {
 pub fn parse_refund(v: &Value) -> Option<Refund> {
     let r = v.get("refund").filter(|r| r.is_object())?;
     let window = r.get("window").filter(|w| w.is_object()).map(|w| {
-        (w.get("days").and_then(Value::as_u64).unwrap_or(0), w.get("days_since_purchase").and_then(Value::as_u64).unwrap_or(0))
+        (
+            w.get("days").and_then(Value::as_u64).unwrap_or(0),
+            w.get("days_since_purchase")
+                .and_then(Value::as_u64)
+                .unwrap_or(0),
+        )
     });
-    Some(Refund { policy: r.get("policy").and_then(Value::as_u64).unwrap_or(0), eligible: r.get("eligible").and_then(Value::as_bool) == Some(true), window })
+    Some(Refund {
+        policy: r.get("policy").and_then(Value::as_u64).unwrap_or(0),
+        eligible: r.get("eligible").and_then(Value::as_bool) == Some(true),
+        window,
+    })
 }

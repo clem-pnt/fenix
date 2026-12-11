@@ -4,9 +4,22 @@ pub const GROUP_DM_MAX: usize = 9;
 
 pub fn picker_texts(existing: bool, group: bool, picked: usize) -> (SharedString, SharedString) {
     match (existing, group) {
-        (false, _) => (phoenix_i18n::t!("groupdm.title_new"), if picked > 1 { phoenix_i18n::t!("groupdm.create_group") } else { phoenix_i18n::t!("groupdm.create") }),
-        (true, false) => (phoenix_i18n::t!("groupdm.title_dm"), phoenix_i18n::t!("groupdm.create_group")),
-        (true, true) => (phoenix_i18n::t!("groupdm.title_group"), phoenix_i18n::t!("groupdm.add")),
+        (false, _) => (
+            phoenix_i18n::t!("groupdm.title_new"),
+            if picked > 1 {
+                phoenix_i18n::t!("groupdm.create_group")
+            } else {
+                phoenix_i18n::t!("groupdm.create")
+            },
+        ),
+        (true, false) => (
+            phoenix_i18n::t!("groupdm.title_dm"),
+            phoenix_i18n::t!("groupdm.create_group"),
+        ),
+        (true, true) => (
+            phoenix_i18n::t!("groupdm.title_group"),
+            phoenix_i18n::t!("groupdm.add"),
+        ),
     }
 }
 
@@ -38,15 +51,24 @@ mod tests {
     #[test]
     fn add_to_dm_popout_follows_the_client_titles_and_actions() {
         let _ = picker_texts(false, false, 1);
-        assert_eq!(t_in("en-US", "groupdm.title_new", &[]).as_ref(), "New Message");
+        assert_eq!(
+            t_in("en-US", "groupdm.title_new", &[]).as_ref(),
+            "New Message"
+        );
         assert_eq!(t_in("en-US", "groupdm.title_dm", &[]).as_ref(), "Add to DM");
-        assert_eq!(t_in("en-US", "groupdm.title_group", &[]).as_ref(), "Invite to Group DM");
+        assert_eq!(
+            t_in("en-US", "groupdm.title_group", &[]).as_ref(),
+            "Invite to Group DM"
+        );
         assert_eq!(t_in("fr", "groupdm.add", &[]).as_ref(), "Ajouter");
     }
 
     #[test]
     fn thread_search_is_case_insensitive() {
-        assert!(thread_name_matches("[Test Phoenix] Fil autonome", "  fil AUTO "));
+        assert!(thread_name_matches(
+            "[Test Phoenix] Fil autonome",
+            "  fil AUTO "
+        ));
         assert!(thread_name_matches("x", ""));
         assert!(!thread_name_matches("abc", "z"));
     }

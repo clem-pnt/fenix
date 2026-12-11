@@ -11,11 +11,11 @@ use phoenix_model::{Guild, Id, ImageRef, SoundboardSound};
 use phoenix_theme::{generated::idx, z};
 use phoenix_ui_kit::{hover as states, hover_icon, tag::Tag as _, tooltip::Tipped as _};
 
-use phoenix_backend::backend::Backend as _;
 use crate::host::{PickersHost, with_host};
 use crate::parts::{empty_state, search_box, tk};
 use crate::sound::*;
 use crate::state::{Kind, Pickers, Row, Section, SoundboardState};
+use phoenix_backend::backend::Backend as _;
 
 thread_local! {
     static ANCHOR: Cell<Option<Bounds<Pixels>>> = const { Cell::new(None) };
@@ -25,15 +25,27 @@ thread_local! {
 }
 
 pub fn anchor_probe() -> impl IntoElement {
-    gpui::canvas(|b, _, _| ANCHOR.set(Some(b)), |_, _, _, _| {}).absolute().top_0().left_0().size_full()
+    gpui::canvas(|b, _, _| ANCHOR.set(Some(b)), |_, _, _, _| {})
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
 }
 
 pub fn panel_anchor_probe() -> impl IntoElement {
-    gpui::canvas(|b, _, _| PANEL_ANCHOR.set(Some(b)), |_, _, _, _| {}).absolute().top_0().left_0().size_full()
+    gpui::canvas(|b, _, _| PANEL_ANCHOR.set(Some(b)), |_, _, _, _| {})
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
 }
 
 fn current_anchor() -> Option<Bounds<Pixels>> {
-    if FROM_PANEL.get() { PANEL_ANCHOR.get().or(ANCHOR.get()) } else { ANCHOR.get().or(PANEL_ANCHOR.get()) }
+    if FROM_PANEL.get() {
+        PANEL_ANCHOR.get().or(ANCHOR.get())
+    } else {
+        ANCHOR.get().or(PANEL_ANCHOR.get())
+    }
 }
 
 pub fn toggle_from_panel<H: PickersHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
@@ -75,20 +87,45 @@ pub fn toggle<H: PickersHost>(app: &mut H, window: &mut Window, cx: &mut Context
     cx.notify();
 }
 
-pub fn on_sounds<H: PickersHost>(app: &H, guild: Id, sounds: Vec<SoundboardSound>, cx: &mut Context<H>) {
-    cx.global_mut::<Pickers>().soundboard.guild_sounds.insert(guild, sounds);
+pub fn on_sounds<H: PickersHost>(
+    app: &H,
+    guild: Id,
+    sounds: Vec<SoundboardSound>,
+    cx: &mut Context<H>,
+) {
+    cx.global_mut::<Pickers>()
+        .soundboard
+        .guild_sounds
+        .insert(guild, sounds);
     refresh(app, cx);
     cx.notify();
 }
 
-pub fn on_sound_upsert<H: PickersHost>(app: &H, guild: Id, sound: SoundboardSound, cx: &mut Context<H>) {
-    upsert_sound(cx.global_mut::<Pickers>().soundboard.guild_sounds.entry(guild).or_default(), sound);
+pub fn on_sound_upsert<H: PickersHost>(
+    app: &H,
+    guild: Id,
+    sound: SoundboardSound,
+    cx: &mut Context<H>,
+) {
+    upsert_sound(
+        cx.global_mut::<Pickers>()
+            .soundboard
+            .guild_sounds
+            .entry(guild)
+            .or_default(),
+        sound,
+    );
     refresh(app, cx);
     cx.notify();
 }
 
 pub fn on_sound_delete<H: PickersHost>(app: &H, guild: Id, sound: Id, cx: &mut Context<H>) {
-    if let Some(list) = cx.global_mut::<Pickers>().soundboard.guild_sounds.get_mut(&guild) {
+    if let Some(list) = cx
+        .global_mut::<Pickers>()
+        .soundboard
+        .guild_sounds
+        .get_mut(&guild)
+    {
         list.retain(|s| s.id != sound);
     }
     refresh(app, cx);
@@ -102,7 +139,15 @@ pub fn refresh<H: PickersHost>(app: &H, cx: &mut Context<H>) {
 }
 
 pub fn build_sections(guilds: &[Guild], vg: Option<Id>, i: &Inputs) -> Vec<Section> {
-    let Inputs { guild_sounds, defaults, top, favorites, played, nitro, query } = *i;
+    let Inputs {
+        guild_sounds,
+        defaults,
+        top,
+        favorites,
+        played,
+        nitro,
+        query,
+    } = *i;
 
     let mut known: HashMap<Id, SoundboardSound> = HashMap::new();
     for g in guilds {
@@ -117,39 +162,91 @@ pub fn build_sections(guilds: &[Guild], vg: Option<Id>, i: &Inputs) -> Vec<Secti
     if !q.is_empty() {
         let mut hits: Vec<SoundboardSound> = Vec::new();
         let mut seen = HashSet::new();
-        let order = guilds.iter().flat_map(|g| guild_sounds.get(&g.id).into_iter().flatten()).chain(defaults.iter());
+        let order = guilds
+            .iter()
+            .flat_map(|g| guild_sounds.get(&g.id).into_iter().flatten())
+            .chain(defaults.iter());
         for s in order {
-            if s.name.as_ref().is_some_and(|n| n.to_lowercase().contains(&q)) && seen.insert(s.id) {
+            if s.name
+                .as_ref()
+                .is_some_and(|n| n.to_lowercase().contains(&q))
+                && seen.insert(s.id)
+            {
                 hits.push(s.clone());
             }
         }
-        return vec![Section { kind: Kind::Search, key: "search".into(), sounds: hits, locked: false }];
+        return vec![Section {
+            kind: Kind::Search,
+            key: "search".into(),
+            sounds: hits,
+            locked: false,
+        }];
     }
     let mut out = Vec::new();
     if let Some(g) = vg {
         let mine = guild_sounds.get(&g).cloned().unwrap_or_default();
-        let picks: Vec<SoundboardSound> = top.iter().take(3).filter_map(|id| mine.iter().find(|s| s.id == *id).cloned()).collect();
+        let picks: Vec<SoundboardSound> = top
+            .iter()
+            .take(3)
+            .filter_map(|id| mine.iter().find(|s| s.id == *id).cloned())
+            .collect();
         if !picks.is_empty() {
-            let name = guilds.iter().find(|x| x.id == g).map(|x| x.name.clone()).unwrap_or_default();
-            out.push(Section { kind: Kind::Top(name), key: "top".into(), sounds: picks, locked: false });
+            let name = guilds
+                .iter()
+                .find(|x| x.id == g)
+                .map(|x| x.name.clone())
+                .unwrap_or_default();
+            out.push(Section {
+                kind: Kind::Top(name),
+                key: "top".into(),
+                sounds: picks,
+                locked: false,
+            });
         }
     }
-    let favs: Vec<SoundboardSound> = favorites.iter().filter_map(|id| known.get(&Id(*id)).cloned()).collect();
+    let favs: Vec<SoundboardSound> = favorites
+        .iter()
+        .filter_map(|id| known.get(&Id(*id)).cloned())
+        .collect();
     if !favs.is_empty() {
-        out.push(Section { kind: Kind::Favorites, key: "favorites".into(), sounds: favs, locked: false });
+        out.push(Section {
+            kind: Kind::Favorites,
+            key: "favorites".into(),
+            sounds: favs,
+            locked: false,
+        });
     }
     let fav_set: HashSet<u64> = favorites.iter().copied().collect();
-    let freq: Vec<SoundboardSound> =
-        played.iter().filter(|id| !fav_set.contains(id)).take(3).filter_map(|id| known.get(&Id(*id)).cloned()).collect();
+    let freq: Vec<SoundboardSound> = played
+        .iter()
+        .filter(|id| !fav_set.contains(id))
+        .take(3)
+        .filter_map(|id| known.get(&Id(*id)).cloned())
+        .collect();
     if !freq.is_empty() {
-        out.push(Section { kind: Kind::Frequent, key: "frequent".into(), sounds: freq, locked: false });
+        out.push(Section {
+            kind: Kind::Frequent,
+            key: "frequent".into(),
+            sounds: freq,
+            locked: false,
+        });
     }
     if let Some(g) = vg
         && let Some(list) = guild_sounds.get(&g).filter(|l| !l.is_empty())
     {
-        out.push(Section { kind: Kind::Guild(g), key: g.0.to_string(), sounds: list.clone(), locked: false });
+        out.push(Section {
+            kind: Kind::Guild(g),
+            key: g.0.to_string(),
+            sounds: list.clone(),
+            locked: false,
+        });
     }
-    let default_section = (!defaults.is_empty()).then(|| Section { kind: Kind::Defaults, key: "0".into(), sounds: defaults.to_vec(), locked: false });
+    let default_section = (!defaults.is_empty()).then(|| Section {
+        kind: Kind::Defaults,
+        key: "0".into(),
+        sounds: defaults.to_vec(),
+        locked: false,
+    });
     if !nitro && let Some(d) = default_section.clone() {
         out.push(d);
     }
@@ -158,7 +255,12 @@ pub fn build_sections(guilds: &[Guild], vg: Option<Id>, i: &Inputs) -> Vec<Secti
             continue;
         }
         if let Some(list) = guild_sounds.get(&g.id).filter(|l| !l.is_empty()) {
-            out.push(Section { kind: Kind::Guild(g.id), key: g.id.0.to_string(), sounds: list.clone(), locked: !nitro });
+            out.push(Section {
+                kind: Kind::Guild(g.id),
+                key: g.id.0.to_string(),
+                sounds: list.clone(),
+                locked: !nitro,
+            });
         }
     }
     if nitro && let Some(d) = default_section {
@@ -167,7 +269,10 @@ pub fn build_sections(guilds: &[Guild], vg: Option<Id>, i: &Inputs) -> Vec<Secti
     if !nitro {
         for s in &mut out {
             if matches!(s.kind, Kind::Favorites | Kind::Frequent) {
-                s.locked = s.sounds.iter().any(|x| x.guild.is_some_and(|g| g.0 != 0 && Some(g) != vg));
+                s.locked = s
+                    .sounds
+                    .iter()
+                    .any(|x| x.guild.is_some_and(|g| g.0 != 0 && Some(g) != vg));
             }
         }
     }
@@ -182,14 +287,31 @@ pub fn rebuild<H: PickersHost>(app: &H, cx: &mut Context<H>) {
         .as_ref()
         .map(|f| (f.favorite_sounds.clone(), f.played_sounds.clone()))
         .unwrap_or_default();
-    let query = cx.global::<Pickers>().soundboard.input.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_default();
+    let query = cx
+        .global::<Pickers>()
+        .soundboard
+        .input
+        .as_ref()
+        .map(|i| i.read(cx).value().to_string())
+        .unwrap_or_default();
     let st = &cx.global::<Pickers>().soundboard;
-    let top = app.sb_voice_guild().and_then(|g| st.top.get(&g).cloned()).unwrap_or_default();
+    let top = app
+        .sb_voice_guild()
+        .and_then(|g| st.top.get(&g).cloned())
+        .unwrap_or_default();
     let defaults = st.defaults.clone().unwrap_or_default();
     let sections = build_sections(
         app.guilds(),
         app.sb_voice_guild(),
-        &Inputs { guild_sounds: &st.guild_sounds, defaults: &defaults, top: &top, favorites: &favorites, played: &played, nitro, query: &query },
+        &Inputs {
+            guild_sounds: &st.guild_sounds,
+            defaults: &defaults,
+            top: &top,
+            favorites: &favorites,
+            played: &played,
+            nitro,
+            query: &query,
+        },
     );
     let rows = build_rows(&sections, &st.collapsed);
     let st = &mut cx.global_mut::<Pickers>().soundboard;
@@ -209,7 +331,10 @@ fn guild_of<H: PickersHost>(app: &H, g: Id) -> Option<&Guild> {
 fn guild_icon<H: PickersHost>(app: &H, g: Id, size: f32) -> AnyElement {
     match guild_of(app, g) {
         Some(guild) => match &guild.icon {
-            ImageRef::Url(u) => img(u.clone()).size(px(size)).rounded(px(size / 4.)).into_any_element(),
+            ImageRef::Url(u) => img(u.clone())
+                .size(px(size))
+                .rounded(px(size / 4.))
+                .into_any_element(),
             _ => div()
                 .size(px(size))
                 .rounded(px(size / 4.))
@@ -232,7 +357,9 @@ fn section_title<H: PickersHost>(app: &H, kind: &Kind) -> SharedString {
         Kind::Top(name) => t!("soundboard.top", guild = name),
         Kind::Favorites => t!("soundboard.favorites"),
         Kind::Frequent => t!("soundboard.frequent"),
-        Kind::Guild(g) => guild_of(app, *g).map(|g| g.name.clone()).unwrap_or_default(),
+        Kind::Guild(g) => guild_of(app, *g)
+            .map(|g| g.name.clone())
+            .unwrap_or_default(),
         Kind::Defaults => t!("soundboard.defaults"),
         Kind::Search => t!("soundboard.results"),
     }
@@ -281,7 +408,15 @@ fn header_row<H: PickersHost>(app: &H, si: usize, s: &Section, collapsed: bool) 
                         .font_weight(FontWeight::SEMIBOLD)
                         .child(section_title(app, &s.kind)),
                 )
-                .child(named(if collapsed { "chevron-right" } else { "chevron" }, 16., fg))
+                .child(named(
+                    if collapsed {
+                        "chevron-right"
+                    } else {
+                        "chevron"
+                    },
+                    16.,
+                    fg,
+                ))
                 .on_click(move |_, w, cx| {
                     let key = key.clone();
                     with_host::<H>(cx, w, move |app, _, cx| {
@@ -299,7 +434,12 @@ fn header_row<H: PickersHost>(app: &H, si: usize, s: &Section, collapsed: bool) 
 
 const OVERLAY_FADE_MS: u64 = 200;
 
-pub fn sound_button<H: PickersHost>(app: &H, s: &SoundboardSound, locked: bool, key: (usize, usize)) -> AnyElement {
+pub fn sound_button<H: PickersHost>(
+    app: &H,
+    s: &SoundboardSound,
+    locked: bool,
+    key: (usize, usize),
+) -> AnyElement {
     let playing = H::sb_is_playing(s.id);
     let label = s.name.clone().unwrap_or_default();
     let emoji = emoji_of(s);
@@ -331,7 +471,13 @@ pub fn sound_button<H: PickersHost>(app: &H, s: &SoundboardSound, locked: bool, 
                 .when(!has_emoji, |d| d.text_center())
                 .child(label.clone()),
         );
-    let overlay_bg = || div().absolute().inset_0().bg(tk(idx::BACKGROUND_SURFACE_HIGHEST)).opacity(0.8);
+    let overlay_bg = || {
+        div()
+            .absolute()
+            .inset_0()
+            .bg(tk(idx::BACKGROUND_SURFACE_HIGHEST))
+            .opacity(0.8)
+    };
     let secondary = |id: &'static str, icon: &str, tip: SharedString| {
         div()
             .id(SharedString::from(format!("{id}-{}-{}", key.0, key.1)))
@@ -342,12 +488,16 @@ pub fn sound_button<H: PickersHost>(app: &H, s: &SoundboardSound, locked: bool, 
             .tip(tip)
             .child(named(icon, 16., tk(idx::INTERACTIVE_TEXT_DEFAULT)))
     };
-    let preview_btn = secondary("sb-preview", "speaker", t!("soundboard.preview", name = label))
-        .on_click(move |_, w, cx| {
-            cx.stop_propagation();
-            let p = preview.clone();
-            with_host::<H>(cx, w, move |app, _, cx| app.sb_preview(&p, cx));
-        });
+    let preview_btn = secondary(
+        "sb-preview",
+        "speaker",
+        t!("soundboard.preview", name = label),
+    )
+    .on_click(move |_, w, cx| {
+        cx.stop_propagation();
+        let p = preview.clone();
+        with_host::<H>(cx, w, move |app, _, cx| app.sb_preview(&p, cx));
+    });
     let fav = cx_favorite(s.id);
     let fav_btn = div()
         .id(SharedString::from(format!("sb-fav-{}-{}", key.0, key.1)))
@@ -375,7 +525,13 @@ pub fn sound_button<H: PickersHost>(app: &H, s: &SoundboardSound, locked: bool, 
         .items_center()
         .justify_between()
         .child(preview_btn)
-        .when(!locked, |d| d.child(div().flex_1().flex().justify_center().child(named("play", 20., tk(idx::INTERACTIVE_TEXT_ACTIVE)))))
+        .when(!locked, |d| {
+            d.child(div().flex_1().flex().justify_center().child(named(
+                "play",
+                20.,
+                tk(idx::INTERACTIVE_TEXT_ACTIVE),
+            )))
+        })
         .child(fav_btn);
     let hk = states::key(("sb-sound", s.id.0, key));
     let hover_layer = div()
@@ -389,7 +545,8 @@ pub fn sound_button<H: PickersHost>(app: &H, s: &SoundboardSound, locked: bool, 
             hover_layer
                 .with_animation(
                     gpui::ElementId::Name(format!("sb-overlay-{hk}-{at:?}").into()),
-                    gpui::Animation::new(std::time::Duration::from_millis(OVERLAY_FADE_MS)).with_easing(states::cubic_bezier(0.25, 0.1, 0.25, 1.)),
+                    gpui::Animation::new(std::time::Duration::from_millis(OVERLAY_FADE_MS))
+                        .with_easing(states::cubic_bezier(0.25, 0.1, 0.25, 1.)),
                     |d, t| d.opacity(t),
                 )
                 .into_any_element()
@@ -397,49 +554,73 @@ pub fn sound_button<H: PickersHost>(app: &H, s: &SoundboardSound, locked: bool, 
         Some((true, _)) => hover_layer.into_any_element(),
         _ => hover_layer.invisible().into_any_element(),
     };
-    let button = states::track(div().id(SharedString::from(format!("sb-sound-{}-{}", key.0, key.1))), hk)
-        .node("sound", || format!("sb-sound-{}-{}", key.0, key.1))
-        .relative()
+    let button = states::track(
+        div().id(SharedString::from(format!("sb-sound-{}-{}", key.0, key.1))),
+        hk,
+    )
+    .node("sound", || format!("sb-sound-{}-{}", key.0, key.1))
+    .relative()
+    .w(px(BUTTON_W))
+    .h(px(BUTTON_H))
+    .flex_none()
+    .rounded(px(8.))
+    .overflow_hidden()
+    .bg(tk(idx::BACKGROUND_MOD_SUBTLE))
+    .border_1()
+    .border_color(if playing {
+        tk(idx::BRAND_500)
+    } else if phoenix_theme::high_contrast() {
+        tk(idx::BORDER_MUTED)
+    } else {
+        gpui::transparent_black()
+    })
+    .when(!playing, |d| {
+        d.hover(|d| d.border_color(tk(idx::BORDER_SUBTLE)))
+    })
+    .when(can, |d| d.cursor_pointer())
+    .flex()
+    .child(info)
+    .when(locked, |d| {
+        d.child(overlay_bg()).child(
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(named("lock", 20., tk(idx::INTERACTIVE_TEXT_ACTIVE))),
+        )
+    })
+    .child(hover_layer)
+    .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
+        cx.stop_propagation();
+        H::sb_sound_menu(sid, sguild, ev.position, w);
+    })
+    .on_click(move |_, w, cx| {
+        let s = sound.clone();
+        with_host::<H>(cx, w, move |app, _, cx| {
+            app.sb_play(s, cx);
+            cx.notify();
+        });
+    });
+    div()
         .w(px(BUTTON_W))
         .h(px(BUTTON_H))
         .flex_none()
         .rounded(px(8.))
-        .overflow_hidden()
-        .bg(tk(idx::BACKGROUND_MOD_SUBTLE))
-        .border_1()
-        .border_color(if playing {
-            tk(idx::BRAND_500)
-        } else if phoenix_theme::high_contrast() {
-            tk(idx::BORDER_MUTED)
-        } else {
-            gpui::transparent_black()
-        })
-        .when(!playing, |d| d.hover(|d| d.border_color(tk(idx::BORDER_SUBTLE))))
-        .when(can, |d| d.cursor_pointer())
-        .flex()
-        .child(info)
-        .when(locked, |d| {
-            d.child(overlay_bg())
-                .child(div().absolute().inset_0().flex().items_center().justify_center().child(named("lock", 20., tk(idx::INTERACTIVE_TEXT_ACTIVE))))
-        })
-        .child(hover_layer)
-        .on_mouse_down(gpui::MouseButton::Right, move |ev, w, cx| {
-            cx.stop_propagation();
-            H::sb_sound_menu(sid, sguild, ev.position, w);
-        })
-        .on_click(move |_, w, cx| {
-            let s = sound.clone();
-            with_host::<H>(cx, w, move |app, _, cx| {
-                app.sb_play(s, cx);
-                cx.notify();
-            });
-        });
-    div().w(px(BUTTON_W)).h(px(BUTTON_H)).flex_none().rounded(px(8.)).bg(tk(idx::BACKGROUND_BASE_LOWER)).child(button).into_any_element()
+        .bg(tk(idx::BACKGROUND_BASE_LOWER))
+        .child(button)
+        .into_any_element()
 }
 
 pub fn toggle_favorite<H: PickersHost>(app: &mut H, id: Id, cx: &mut Context<H>) {
     use phoenix_api::rest::frecency::FAVORITE_SOUNDS_MAX;
-    let favs = cx.global::<Pickers>().frecency.as_ref().map(|f| f.favorite_sounds.clone()).unwrap_or_default();
+    let favs = cx
+        .global::<Pickers>()
+        .frecency
+        .as_ref()
+        .map(|f| f.favorite_sounds.clone())
+        .unwrap_or_default();
     let on = !favs.contains(&id.0);
     if on && favs.len() >= FAVORITE_SOUNDS_MAX {
         app.sb_toast(t!("fav.limit", count = FAVORITE_SOUNDS_MAX), cx);
@@ -462,10 +643,18 @@ fn cx_favorite(id: Id) -> bool {
 }
 
 fn render_row<H: PickersHost>(ix: usize, cx: &mut App) -> AnyElement {
-    let Some(app) = cx.try_global::<Pickers>().and_then(|p| p.app.upgrade()).and_then(|a| a.downcast::<H>().ok()) else { return div().into_any_element() };
+    let Some(app) = cx
+        .try_global::<Pickers>()
+        .and_then(|p| p.app.upgrade())
+        .and_then(|a| a.downcast::<H>().ok())
+    else {
+        return div().into_any_element();
+    };
     let p = cx.global::<Pickers>();
     let st = &p.soundboard;
-    let Some(row) = st.rows.get(ix).copied() else { return div().into_any_element() };
+    let Some(row) = st.rows.get(ix).copied() else {
+        return div().into_any_element();
+    };
     let app = app.read(cx);
     match row {
         Row::Header(si) => {
@@ -480,7 +669,9 @@ fn render_row<H: PickersHost>(ix: usize, cx: &mut App) -> AnyElement {
                 .gap(px(8.))
                 .pl(px(8.))
                 .pb(px(8.))
-                .children(s.sounds[start..end].iter().enumerate().map(|(i, x)| sound_button(app, x, s.locked || !x.available, (section, start + i))))
+                .children(s.sounds[start..end].iter().enumerate().map(|(i, x)| {
+                    sound_button(app, x, s.locked || !x.available, (section, start + i))
+                }))
                 .into_any_element()
         }
     }
@@ -488,16 +679,32 @@ fn render_row<H: PickersHost>(ix: usize, cx: &mut App) -> AnyElement {
 
 fn rail<H: PickersHost>(app: &H, st: &SoundboardState) -> AnyElement {
     let active = active_section(st);
-    let mut col = div().id("sb-rail").flex_1().min_h_0().overflow_y_scroll().flex().flex_col().items_center().pt(px(8.));
+    let mut col = div()
+        .id("sb-rail")
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .flex()
+        .flex_col()
+        .items_center()
+        .pt(px(8.));
     for (si, s) in st.sections.iter().enumerate() {
         if matches!(s.kind, Kind::Search) {
             continue;
         }
         let is_active = si == active;
         let guild = matches!(s.kind, Kind::Guild(_));
-        let first = st.rows.iter().position(|r| *r == Row::Header(si)).unwrap_or(0);
+        let first = st
+            .rows
+            .iter()
+            .position(|r| *r == Row::Header(si))
+            .unwrap_or(0);
         let ls = st.list.clone();
-        let color = tk(if is_active { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::INTERACTIVE_TEXT_DEFAULT });
+        let color = tk(if is_active {
+            idx::INTERACTIVE_TEXT_ACTIVE
+        } else {
+            idx::INTERACTIVE_TEXT_DEFAULT
+        });
         let content = match &s.kind {
             Kind::Guild(g) => guild_icon(app, *g, 32.),
             k => section_icon(app, k, 24., color),
@@ -507,7 +714,10 @@ fn rail<H: PickersHost>(app: &H, st: &SoundboardState) -> AnyElement {
                 .tip(section_title(app, &s.kind))
                 .child(content)
                 .on_click(move |_, w, cx| {
-                    ls.scroll_to(ListOffset { item_ix: first, offset_in_item: px(0.) });
+                    ls.scroll_to(ListOffset {
+                        item_ix: first,
+                        offset_in_item: px(0.),
+                    });
                     with_host::<H>(cx, w, |_, _, cx| cx.notify());
                 }),
         );
@@ -518,14 +728,20 @@ fn rail<H: PickersHost>(app: &H, st: &SoundboardState) -> AnyElement {
         .h_full()
         .rounded_bl(px(8.))
         .bg(tk(idx::BACKGROUND_BASE_LOWER))
-        .when(phoenix_theme::high_contrast(), |d| d.border_r_1().border_color(tk(idx::BORDER_SUBTLE)))
+        .when(phoenix_theme::high_contrast(), |d| {
+            d.border_r_1().border_color(tk(idx::BORDER_SUBTLE))
+        })
         .flex()
         .flex_col()
         .child(col)
         .into_any_element()
 }
 
-pub fn render<H: PickersHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn render<H: PickersHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     if !is_open(cx) {
         return None;
     }
@@ -545,13 +761,20 @@ pub fn render<H: PickersHost>(app: &H, window: &mut Window, cx: &mut Context<H>)
     let empty = st.rows.is_empty();
     let loading = st.loading;
     let list_el: AnyElement = if empty {
-        empty_state(if loading { t!("soundboard.loading") } else { t!("soundboard.empty") })
+        empty_state(if loading {
+            t!("soundboard.loading")
+        } else {
+            t!("soundboard.empty")
+        })
     } else {
         div()
             .relative()
             .size_full()
             .child(list(st.list.clone(), |ix, _w, cx| render_row::<H>(ix, cx)).size_full())
-            .children(phoenix_ui_kit::scrollbar::thin_list_scrollbar("soundboard", &st.list))
+            .children(phoenix_ui_kit::scrollbar::thin_list_scrollbar(
+                "soundboard",
+                &st.list,
+            ))
             .into_any_element()
     };
     let volume_guild = app.sb_voice_guild();
@@ -562,9 +785,27 @@ pub fn render<H: PickersHost>(app: &H, window: &mut Window, cx: &mut Context<H>)
         .flex()
         .items_center()
         .shadow(vec![
-            gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.2), offset: gpui::point(px(0.), px(1.)), blur_radius: px(0.), spread_radius: px(0.), inset: false },
-            gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.04), offset: gpui::point(px(0.), px(1.5)), blur_radius: px(0.), spread_radius: px(0.), inset: false },
-            gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.04), offset: gpui::point(px(0.), px(2.)), blur_radius: px(0.), spread_radius: px(0.), inset: false },
+            gpui::BoxShadow {
+                color: gpui::hsla(0., 0., 0., 0.2),
+                offset: gpui::point(px(0.), px(1.)),
+                blur_radius: px(0.),
+                spread_radius: px(0.),
+                inset: false,
+            },
+            gpui::BoxShadow {
+                color: gpui::hsla(0., 0., 0., 0.04),
+                offset: gpui::point(px(0.), px(1.5)),
+                blur_radius: px(0.),
+                spread_radius: px(0.),
+                inset: false,
+            },
+            gpui::BoxShadow {
+                color: gpui::hsla(0., 0., 0., 0.04),
+                offset: gpui::point(px(0.), px(2.)),
+                blur_radius: px(0.),
+                spread_radius: px(0.),
+                inset: false,
+            },
         ])
         .child(search_box(&input))
         .child(
@@ -596,7 +837,14 @@ pub fn render<H: PickersHost>(app: &H, window: &mut Window, cx: &mut Context<H>)
         .flex_col()
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(header)
-        .child(div().flex_1().min_h_0().flex().child(rail_el).child(div().flex_1().min_w_0().h_full().child(list_el)));
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .child(rail_el)
+                .child(div().flex_1().min_w_0().h_full().child(list_el)),
+        );
     Some(
         div()
             .id("soundboard-layer")
@@ -631,10 +879,25 @@ pub fn call_button<H: PickersHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         .when(open && !off, |d| d.bg(hover))
         .when(!off, |d| d.hover(move |s| s.bg(hover)).cursor_pointer())
         .when(off, |d| d.opacity(0.5).cursor_not_allowed())
-        .tip(app.sb_disabled_reason().unwrap_or_else(|| t!("voice.soundboard")))
-        .child(hover_icon::icon(hk, phoenix_theme::icons::lottie_icons::Lottie::Soundboard, false, 20. * phoenix_theme::zoom(), (tk(idx::WHITE), tk(idx::WHITE)), || {
-            gpui::svg().path("icons/voice/soundboard.svg").size(z(20.)).flex_none().text_color(tk(idx::WHITE)).into_any_element()
-        }))
+        .tip(
+            app.sb_disabled_reason()
+                .unwrap_or_else(|| t!("voice.soundboard")),
+        )
+        .child(hover_icon::icon(
+            hk,
+            phoenix_theme::icons::lottie_icons::Lottie::Soundboard,
+            false,
+            20. * phoenix_theme::zoom(),
+            (tk(idx::WHITE), tk(idx::WHITE)),
+            || {
+                gpui::svg()
+                    .path("icons/voice/soundboard.svg")
+                    .size(z(20.))
+                    .flex_none()
+                    .text_color(tk(idx::WHITE))
+                    .into_any_element()
+            },
+        ))
         .child(anchor_probe())
         .on_click(cx.listener(move |app, _, window, cx| {
             if !off {
@@ -650,7 +913,11 @@ pub fn panel_button<H: PickersHost>(app: &H, cx: &mut Context<H>) -> AnyElement 
     let hk = states::key("voice-soundboard");
     let fg = tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT);
     let dot = !off && app.sb_has_new_sounds(cx);
-    let cut = tk(if states::hovered(hk) { idx::CONTROL_SECONDARY_BACKGROUND_HOVER } else { idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT });
+    let cut = tk(if states::hovered(hk) {
+        idx::CONTROL_SECONDARY_BACKGROUND_HOVER
+    } else {
+        idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT
+    });
     states::track(div().id("voice-soundboard"), hk)
         .node("button", || "voice-soundboard".into())
         .relative()
@@ -661,23 +928,57 @@ pub fn panel_button<H: PickersHost>(app: &H, cx: &mut Context<H>) -> AnyElement 
         .border_1()
         .border_color(tk(idx::BORDER_MUTED))
         .bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
-        .when(!off, |d| d.hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))).cursor_pointer())
+        .when(!off, |d| {
+            d.hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
+                .cursor_pointer()
+        })
         .when(off, |d| d.opacity(0.3).cursor_not_allowed())
         .flex()
         .items_center()
         .justify_center()
-        .tip(app.sb_disabled_reason().unwrap_or_else(|| t!("voice.soundboard")))
+        .tip(
+            app.sb_disabled_reason()
+                .unwrap_or_else(|| t!("voice.soundboard")),
+        )
         .child(
             div()
                 .relative()
                 .flex_none()
                 .size(z(20.))
-                .child(hover_icon::icon(hk, phoenix_theme::icons::lottie_icons::Lottie::Soundboard, false, 20. * phoenix_theme::zoom(), (fg, fg), || {
-                    gpui::svg().path("icons/voice/soundboard.svg").size(z(20.)).flex_none().text_color(fg).into_any_element()
-                }))
+                .child(hover_icon::icon(
+                    hk,
+                    phoenix_theme::icons::lottie_icons::Lottie::Soundboard,
+                    false,
+                    20. * phoenix_theme::zoom(),
+                    (fg, fg),
+                    || {
+                        gpui::svg()
+                            .path("icons/voice/soundboard.svg")
+                            .size(z(20.))
+                            .flex_none()
+                            .text_color(fg)
+                            .into_any_element()
+                    },
+                ))
                 .when(dot, |d| {
-                    d.child(div().absolute().left(z(12.)).top(z(12.)).size(z(10.)).rounded_full().bg(cut))
-                        .child(div().absolute().right_0().bottom_0().size(z(6.)).rounded_full().bg(tk(idx::BLURPLE_50)))
+                    d.child(
+                        div()
+                            .absolute()
+                            .left(z(12.))
+                            .top(z(12.))
+                            .size(z(10.))
+                            .rounded_full()
+                            .bg(cut),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .right_0()
+                            .bottom_0()
+                            .size(z(6.))
+                            .rounded_full()
+                            .bg(tk(idx::BLURPLE_50)),
+                    )
                 }),
         )
         .child(panel_anchor_probe())
@@ -695,7 +996,14 @@ mod tests {
     use super::*;
 
     fn s(id: u64, g: u64) -> SoundboardSound {
-        SoundboardSound { id: Id(id), guild: Some(Id(g)), name: Some(format!("s{id}").into()), volume: 1., available: true, ..Default::default() }
+        SoundboardSound {
+            id: Id(id),
+            guild: Some(Id(g)),
+            name: Some(format!("s{id}").into()),
+            volume: 1.,
+            available: true,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -706,27 +1014,55 @@ mod tests {
         assert!(!is_new_sound(&a, 50, me));
         a.user = Some(me);
         assert!(!is_new_sound(&a, 40, me));
-        let b = SoundboardSound { available: false, ..s(60, 1) };
+        let b = SoundboardSound {
+            available: false,
+            ..s(60, 1)
+        };
         assert!(!is_new_sound(&b, 40, me));
     }
 
     #[test]
     fn rows_group_by_three_and_collapse() {
         let sections = vec![
-            Section { kind: Kind::Favorites, key: "favorites".into(), sounds: vec![s(1, 1)], locked: false },
-            Section { kind: Kind::Defaults, key: "0".into(), sounds: (0..7).map(|i| s(10 + i, 0)).collect(), locked: false },
+            Section {
+                kind: Kind::Favorites,
+                key: "favorites".into(),
+                sounds: vec![s(1, 1)],
+                locked: false,
+            },
+            Section {
+                kind: Kind::Defaults,
+                key: "0".into(),
+                sounds: (0..7).map(|i| s(10 + i, 0)).collect(),
+                locked: false,
+            },
         ];
         let rows = build_rows(&sections, &HashSet::new());
         assert_eq!(rows.len(), 1 + 1 + 1 + 3);
-        assert_eq!(rows[3], Row::Sounds { section: 1, start: 0 });
-        assert_eq!(rows[5], Row::Sounds { section: 1, start: 6 });
+        assert_eq!(
+            rows[3],
+            Row::Sounds {
+                section: 1,
+                start: 0
+            }
+        );
+        assert_eq!(
+            rows[5],
+            Row::Sounds {
+                section: 1,
+                start: 6
+            }
+        );
         let collapsed: HashSet<String> = ["0".to_string()].into_iter().collect();
         assert_eq!(build_rows(&sections, &collapsed).len(), 3);
     }
 
     #[test]
     fn popout_sits_above_the_button() {
-        let b = Bounds { origin: gpui::point(px(1017.3), px(775.2)), size: gpui::size(px(40.), px(40.)) };
+        let b = Bounds {
+            origin: gpui::point(px(1017.3), px(775.2)),
+            size: gpui::size(px(40.), px(40.)),
+        };
         let (left, top, h) = geometry(1536., 840., Some(b));
         assert!((left - 771.8).abs() < 0.5, "{left}");
         assert!((top - 239.2).abs() < 0.5, "{top}");
@@ -741,7 +1077,10 @@ thread_local! {
 }
 
 pub fn set_badge_experiment(list: &[(u32, i64)]) {
-    let on = phoenix_api::rest::experiments::bucket(list, phoenix_api::rest::experiments::SOUNDBOARD_NEW_SOUNDS_BADGE) == 1;
+    let on = phoenix_api::rest::experiments::bucket(
+        list,
+        phoenix_api::rest::experiments::SOUNDBOARD_NEW_SOUNDS_BADGE,
+    ) == 1;
     BADGE_EXP.with(|e| e.set(Some(on)));
 }
 
@@ -766,15 +1105,24 @@ fn badge_experiment<H: PickersHost + phoenix_host::AppHost>(app: &H, cx: &mut Co
     false
 }
 
-pub fn has_new_sounds<H: PickersHost + phoenix_host::AppHost>(app: &H, cx: &mut Context<H>) -> bool {
-    let Some(g) = app.sb_voice_guild() else { return false };
+pub fn has_new_sounds<H: PickersHost + phoenix_host::AppHost>(
+    app: &H,
+    cx: &mut Context<H>,
+) -> bool {
+    let Some(g) = app.sb_voice_guild() else {
+        return false;
+    };
     if !badge_experiment(app, cx) {
         return false;
     }
-    let Some(seen) = app.sb_sounds_seen(g) else { return false };
+    let Some(seen) = app.sb_sounds_seen(g) else {
+        return false;
+    };
     let me = app.me().id;
     match cx.global::<Pickers>().soundboard.guild_sounds.get(&g) {
-        Some(sounds) => sounds.iter().any(|s| crate::sound::is_new_sound(s, seen, me)),
+        Some(sounds) => sounds
+            .iter()
+            .any(|s| crate::sound::is_new_sound(s, seen, me)),
         None => {
             if BADGE_REQUESTED.with(|r| r.borrow_mut().insert(g)) {
                 app.backend().request_soundboard_sounds(vec![g]);

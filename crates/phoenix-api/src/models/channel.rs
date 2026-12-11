@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::{ChannelId, EmojiId, GuildId, MessageId, Permissions, Snowflake, User, UserId, null_default};
+use super::{
+    ChannelId, EmojiId, GuildId, MessageId, Permissions, Snowflake, User, UserId, null_default,
+};
 
 int_enum! {
     pub enum ChannelType: u8 {
@@ -29,7 +31,10 @@ impl Default for ChannelType {
 
 impl ChannelType {
     pub fn is_thread(self) -> bool {
-        matches!(self, Self::AnnouncementThread | Self::PublicThread | Self::PrivateThread)
+        matches!(
+            self,
+            Self::AnnouncementThread | Self::PublicThread | Self::PrivateThread
+        )
     }
     pub fn is_private(self) -> bool {
         matches!(self, Self::Dm | Self::GroupDm)

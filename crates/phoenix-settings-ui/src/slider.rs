@@ -3,8 +3,9 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gpui::{
-    Bounds, Context, DispatchPhase, Div, ElementId, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, SharedString, Stateful, Styled, canvas, div, prelude::*, relative,
+    Bounds, Context, DispatchPhase, Div, ElementId, FontWeight, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, SharedString, Stateful, Styled, canvas,
+    div, prelude::*, relative,
 };
 use phoenix_theme::{Palette, c, generated::idx, tok, z};
 
@@ -109,36 +110,50 @@ pub fn slider<H: 'static>(
                 .child(div().h_full().w(relative(frac)).rounded(z(4.)).bg(c(lo))),
         )
         .child(
-            div().absolute().top(z(4.)).left(relative(frac)).w(z(0.)).flex().justify_center().child(
-                div()
-                    .id(eid(format!("slider-{id}-grab")))
-                    .relative()
-                    .flex_none()
-                    .size(z(16.))
-                    .rounded_full()
-                    .bg(gpui::white())
-                    .border_1()
-                    .border_color(c(tok(idx::BORDER_NORMAL)))
-                    .shadow_sm()
-                    .hover(|d| d.size(z(20.)).m(z(-2.)))
-                    .when(dragging, |d| d.size(z(20.)).m(z(-2.)))
-                    .when(dragging, |d| {
-                        d.child(
-                            div().absolute().bottom(z(30.)).left(z(-27.)).w(z(64.)).flex().justify_center().child(
+            div()
+                .absolute()
+                .top(z(4.))
+                .left(relative(frac))
+                .w(z(0.))
+                .flex()
+                .justify_center()
+                .child(
+                    div()
+                        .id(eid(format!("slider-{id}-grab")))
+                        .relative()
+                        .flex_none()
+                        .size(z(16.))
+                        .rounded_full()
+                        .bg(gpui::white())
+                        .border_1()
+                        .border_color(c(tok(idx::BORDER_NORMAL)))
+                        .shadow_sm()
+                        .hover(|d| d.size(z(20.)).m(z(-2.)))
+                        .when(dragging, |d| d.size(z(20.)).m(z(-2.)))
+                        .when(dragging, |d| {
+                            d.child(
                                 div()
-                                    .px(z(8.))
-                                    .py(z(4.))
-                                    .rounded(z(4.))
-                                    .bg(c(Palette::BG_FLOATING))
-                                    .text_size(z(14.))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .text_color(c(Palette::TEXT_NORMAL))
-                                    .whitespace_nowrap()
-                                    .child(bubble),
-                            ),
-                        )
-                    }),
-            ),
+                                    .absolute()
+                                    .bottom(z(30.))
+                                    .left(z(-27.))
+                                    .w(z(64.))
+                                    .flex()
+                                    .justify_center()
+                                    .child(
+                                        div()
+                                            .px(z(8.))
+                                            .py(z(4.))
+                                            .rounded(z(4.))
+                                            .bg(c(Palette::BG_FLOATING))
+                                            .text_size(z(14.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(c(Palette::TEXT_NORMAL))
+                                            .whitespace_nowrap()
+                                            .child(bubble),
+                                    ),
+                            )
+                        }),
+                ),
         )
         .on_mouse_down(
             MouseButton::Left,
@@ -154,7 +169,11 @@ pub fn slider<H: 'static>(
 }
 
 pub fn meter_bar(level_db: f32, active: bool, height: f32, frame: usize) -> Div {
-    let frac = if active { ((level_db - DB_MIN) / -DB_MIN).clamp(0., 1.) } else { 0. };
+    let frac = if active {
+        ((level_db - DB_MIN) / -DB_MIN).clamp(0., 1.)
+    } else {
+        0.
+    };
     div().flex_1().h(z(height)).child(
         gpui::canvas(
             |_, _, _| {},
@@ -167,18 +186,41 @@ pub fn meter_bar(level_db: f32, active: bool, height: f32, frame: usize) -> Div 
                 }
                 let width = n as f32 * cell;
                 let lit = n - ((n as f32 * (1. - frac)).round() as usize).min(n);
-                window.paint_quad(gpui::fill(gpui::Bounds::new(b.origin, gpui::size(gpui::px(width), b.size.height)), c(tok(frame))));
-                let (from, to) = (gpui::Rgba::from(c(tok(idx::YELLOW_260))), gpui::Rgba::from(c(tok(idx::GREEN_360))));
+                window.paint_quad(gpui::fill(
+                    gpui::Bounds::new(b.origin, gpui::size(gpui::px(width), b.size.height)),
+                    c(tok(frame)),
+                ));
+                let (from, to) = (
+                    gpui::Rgba::from(c(tok(idx::YELLOW_260))),
+                    gpui::Rgba::from(c(tok(idx::GREEN_360))),
+                );
                 let inset = f32::from(z(2.));
                 for i in 0..n {
                     let color = if i < lit {
                         let t = (i as f32 + 0.5) * cell / width;
-                        gpui::Hsla::from(gpui::Rgba { r: from.r + (to.r - from.r) * t, g: from.g + (to.g - from.g) * t, b: from.b + (to.b - from.b) * t, a: 1. })
+                        gpui::Hsla::from(gpui::Rgba {
+                            r: from.r + (to.r - from.r) * t,
+                            g: from.g + (to.g - from.g) * t,
+                            b: from.b + (to.b - from.b) * t,
+                            a: 1.,
+                        })
                     } else {
                         c(tok(idx::GRADIENT_PROGRESS_PILL_BACKGROUND))
                     };
-                    let o = gpui::point(b.origin.x + gpui::px(i as f32 * cell + inset), b.origin.y + gpui::px(inset));
-                    window.paint_quad(gpui::fill(gpui::Bounds::new(o, gpui::size(gpui::px(cell - 2. * inset), gpui::px(h - 2. * inset))), color).corner_radii(z(2.)));
+                    let o = gpui::point(
+                        b.origin.x + gpui::px(i as f32 * cell + inset),
+                        b.origin.y + gpui::px(inset),
+                    );
+                    window.paint_quad(
+                        gpui::fill(
+                            gpui::Bounds::new(
+                                o,
+                                gpui::size(gpui::px(cell - 2. * inset), gpui::px(h - 2. * inset)),
+                            ),
+                            color,
+                        )
+                        .corner_radii(z(2.)),
+                    );
                 }
             },
         )

@@ -11,12 +11,22 @@ pub fn parse(text: &str) -> Option<TextCommand> {
     let (from, rest) = segment(text.strip_prefix("s/")?)?;
     let (to, flags) = segment(rest?)?;
     let flags = flags.unwrap_or_default();
-    flags.chars().all(|c| c == 'g').then_some(TextCommand::Replace { from, to, all: !flags.is_empty() })
+    flags
+        .chars()
+        .all(|c| c == 'g')
+        .then_some(TextCommand::Replace {
+            from,
+            to,
+            all: !flags.is_empty(),
+        })
 }
 
 fn quick_react(text: &str) -> Option<String> {
     let t = text.trim();
-    let name = t.strip_prefix("+:")?.trim_end_matches(' ').strip_suffix(':')?;
+    let name = t
+        .strip_prefix("+:")?
+        .trim_end_matches(' ')
+        .strip_suffix(':')?;
     (!name.is_empty()).then(|| name.to_owned())
 }
 
@@ -34,7 +44,11 @@ fn segment(s: &str) -> Option<(String, Option<&str>)> {
 }
 
 pub fn replace(content: &str, from: &str, to: &str, all: bool) -> String {
-    if all { content.replace(from, to) } else { content.replacen(from, to, 1) }
+    if all {
+        content.replace(from, to)
+    } else {
+        content.replacen(from, to, 1)
+    }
 }
 
 #[cfg(test)]
@@ -42,12 +56,19 @@ mod tests {
     use super::*;
 
     fn rep(from: &str, to: &str, all: bool) -> Option<TextCommand> {
-        Some(TextCommand::Replace { from: from.into(), to: to.into(), all })
+        Some(TextCommand::Replace {
+            from: from.into(),
+            to: to.into(),
+            all,
+        })
     }
 
     #[test]
     fn quick_reactions_need_the_whole_shortcode() {
-        assert_eq!(parse("+:thumbsup:"), Some(TextCommand::React("thumbsup".into())));
+        assert_eq!(
+            parse("+:thumbsup:"),
+            Some(TextCommand::React("thumbsup".into()))
+        );
         assert_eq!(parse("+:fire:  "), Some(TextCommand::React("fire".into())));
         assert_eq!(parse("+:fire"), None);
         assert_eq!(parse("+::"), None);

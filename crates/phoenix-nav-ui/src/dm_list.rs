@@ -1,4 +1,6 @@
-use gpui::{App, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    App, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
+};
 use phoenix_home_ui::state::HomeView;
 use phoenix_theme::{Palette, c, generated::idx, space, z};
 use phoenix_ui_kit::{
@@ -32,13 +34,22 @@ pub fn top<H: RailHost>(entity: &Entity<H>, cx: &App) -> impl IntoElement {
     let requests = app.message_request_count();
     let pending = app.pending_friend_requests();
     let nitro_tier2 = app.premium_tier2();
+    let commerce = app.commerce();
     let entry = app.quest_row();
     let dm_more_open = H::dm_more_open();
-    let nav = |id: &'static str, i: Icon, label: SharedString, view: Option<HomeView>, count: u32| {
+    let nav = |id: &'static str,
+               i: Icon,
+               label: SharedString,
+               view: Option<HomeView>,
+               count: u32| {
         let selected = view.is_some_and(|v| v == home);
         let e = entity.clone();
         let stub = label.clone();
-        let quest = if id == "quests" { entry.clone() } else { Default::default() };
+        let quest = if id == "quests" {
+            entry.clone()
+        } else {
+            Default::default()
+        };
         let strong = quest.onboarding;
         let hero = quest.hero.clone();
         div().w_full().pl(z(8.)).pr(z(8.)).py(z(1.)).child(
@@ -69,13 +80,15 @@ pub fn top<H: RailHost>(entity: &Entity<H>, cx: &App) -> impl IntoElement {
                     )
                 })
                 .when_some(hero.as_ref().and_then(|h| h.image.clone()), |d, src| {
-                    d.child(
-                        div().absolute().top_0().bottom_0().right_0().child(hover::opacity_fade(
+                    d.child(div().absolute().top_0().bottom_0().right_0().child(
+                        hover::opacity_fade(
                             hover::key("quests-hero-hover"),
                             125,
-                            div().h_full().flex().justify_end().child(gpui::img(src).h_full().object_fit(gpui::ObjectFit::Contain)),
-                        )),
-                    )
+                            div().h_full().flex().justify_end().child(
+                                gpui::img(src).h_full().object_fit(gpui::ObjectFit::Contain),
+                            ),
+                        ),
+                    ))
                 })
                 .h(z(38.))
                 .pl(z(10.))
@@ -88,13 +101,26 @@ pub fn top<H: RailHost>(entity: &Entity<H>, cx: &App) -> impl IntoElement {
                 .text_size(z(16.))
                 .line_height(z(20.))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(t(if selected { idx::TEXT_DEFAULT } else if strong { idx::TEXT_STRONG } else { idx::TEXT_MUTED }))
+                .text_color(t(if selected {
+                    idx::TEXT_DEFAULT
+                } else if strong {
+                    idx::TEXT_STRONG
+                } else {
+                    idx::TEXT_MUTED
+                }))
                 .when(selected, |d| d.bg(t(idx::INTERACTIVE_BACKGROUND_SELECTED)))
                 .node("tab", move || format!("dm-nav-{id}"))
                 .when(!selected, |d| {
-                    let hover_fg = if id == "quests" { idx::TEXT_STRONG } else { idx::INTERACTIVE_TEXT_HOVER };
-                    d.hover(move |s| s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER)).text_color(t(hover_fg)))
-                        .active(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
+                    let hover_fg = if id == "quests" {
+                        idx::TEXT_STRONG
+                    } else {
+                        idx::INTERACTIVE_TEXT_HOVER
+                    };
+                    d.hover(move |s| {
+                        s.bg(t(idx::INTERACTIVE_BACKGROUND_HOVER))
+                            .text_color(t(hover_fg))
+                    })
+                    .active(|s| s.bg(t(idx::INTERACTIVE_BACKGROUND_ACTIVE)))
                 })
                 .on_click(move |_, _, cx| {
                     if id == "quests" {
@@ -106,15 +132,41 @@ pub fn top<H: RailHost>(entity: &Entity<H>, cx: &App) -> impl IntoElement {
                     })
                 })
                 .child({
-                    let base = if selected || strong { idx::ICON_STRONG } else { idx::ICON_MUTED };
+                    let base = if selected || strong {
+                        idx::ICON_STRONG
+                    } else {
+                        idx::ICON_MUTED
+                    };
                     let hover = hero.is_some() && !selected;
-                    icon(i, 20. * phoenix_theme::zoom(), t(base)).when(hover, |s| s.group_hover("quests-row", |s| s.text_color(t(idx::ICON_STRONG))))
+                    icon(i, 20. * phoenix_theme::zoom(), t(base)).when(hover, |s| {
+                        s.group_hover("quests-row", |s| s.text_color(t(idx::ICON_STRONG)))
+                    })
                 })
-                .child(phoenix_ui_kit::bidi::align(div().flex_1().min_w_0().text_ellipsis(), &label).child(label))
-                .when(quest.onboarding, |d| d.child(text_badge(phoenix_i18n::t!("dm.quests_new"), idx::BADGE_PRIMARY_BACKGROUND, idx::BADGE_PRIMARY_TEXT)))
-                .when(quest.hero_badge, |d| d.child(text_badge(phoenix_i18n::t!("dm.quests_new"), idx::BADGE_EXPRESSIVE_BACKGROUND, idx::BADGE_EXPRESSIVE_TEXT)))
-                .when(count > 0, |d| d.child(badge(count).bg(c(Palette::NOTIFICATION))))
-                .when_some(hero.as_ref().and_then(|h| h.tooltip.clone()), |d, (title, note)| d.tip_rich(title, note, phoenix_ui_kit::tooltip::Side::Top)),
+                .child(
+                    phoenix_ui_kit::bidi::align(div().flex_1().min_w_0().text_ellipsis(), &label)
+                        .child(label),
+                )
+                .when(quest.onboarding, |d| {
+                    d.child(text_badge(
+                        phoenix_i18n::t!("dm.quests_new"),
+                        idx::BADGE_PRIMARY_BACKGROUND,
+                        idx::BADGE_PRIMARY_TEXT,
+                    ))
+                })
+                .when(quest.hero_badge, |d| {
+                    d.child(text_badge(
+                        phoenix_i18n::t!("dm.quests_new"),
+                        idx::BADGE_EXPRESSIVE_BACKGROUND,
+                        idx::BADGE_EXPRESSIVE_TEXT,
+                    ))
+                })
+                .when(count > 0, |d| {
+                    d.child(badge(count).bg(c(Palette::NOTIFICATION)))
+                })
+                .when_some(
+                    hero.as_ref().and_then(|h| h.tooltip.clone()),
+                    |d, (title, note)| d.tip_rich(title, note, phoenix_ui_kit::tooltip::Side::Top),
+                ),
         )
     };
     let e = entity.clone();
@@ -123,14 +175,56 @@ pub fn top<H: RailHost>(entity: &Entity<H>, cx: &App) -> impl IntoElement {
         .w_full()
         .flex()
         .flex_col()
-        .child(nav("friends", Icon::Friends, phoenix_i18n::t!("friends.title"), Some(HomeView::Friends), pending))
+        .child(nav(
+            "friends",
+            Icon::Friends,
+            phoenix_i18n::t!("friends.title"),
+            Some(HomeView::Friends),
+            pending,
+        ))
         .when(requests > 0, |d| {
-            d.child(nav("msg-requests", Icon::Envelope, phoenix_i18n::t!("friends.message_requests"), Some(HomeView::MessageRequests), requests))
+            d.child(nav(
+                "msg-requests",
+                Icon::Envelope,
+                phoenix_i18n::t!("friends.message_requests"),
+                Some(HomeView::MessageRequests),
+                requests,
+            ))
         })
-        .child(nav("nitro", Icon::Nitro, if nitro_tier2 { phoenix_i18n::t!("dm.nitro") } else { phoenix_i18n::t!("dm.nitro_tab") }, Some(HomeView::Nitro), 0))
-        .child(nav("shop", Icon::Shop, phoenix_i18n::t!("dm.shop"), Some(HomeView::Shop), 0))
-        .child(nav("quests", Icon::Quests, phoenix_i18n::t!("dm.quests"), Some(HomeView::Quests), 0))
-        .child(div().mx(z(8.)).my(z(12.)).h(z(1.)).bg(t(idx::BORDER_SUBTLE)))
+        .when(commerce, |d| {
+            d.child(nav(
+                "nitro",
+                Icon::Nitro,
+                if nitro_tier2 {
+                    phoenix_i18n::t!("dm.nitro")
+                } else {
+                    phoenix_i18n::t!("dm.nitro_tab")
+                },
+                Some(HomeView::Nitro),
+                0,
+            ))
+            .child(nav(
+                "shop",
+                Icon::Shop,
+                phoenix_i18n::t!("dm.shop"),
+                Some(HomeView::Shop),
+                0,
+            ))
+            .child(nav(
+                "quests",
+                Icon::Quests,
+                phoenix_i18n::t!("dm.quests"),
+                Some(HomeView::Quests),
+                0,
+            ))
+        })
+        .child(
+            div()
+                .mx(z(8.))
+                .my(z(12.))
+                .h(z(1.))
+                .bg(t(idx::BORDER_SUBTLE)),
+        )
         .child(
             div()
                 .id("dm-header")
@@ -151,7 +245,11 @@ pub fn top<H: RailHost>(entity: &Entity<H>, cx: &App) -> impl IntoElement {
                 .hover(|s| s.text_color(t(idx::INTERACTIVE_TEXT_HOVER)))
                 .child({
                     let h = phoenix_i18n::t!("dm.header");
-                    phoenix_ui_kit::bidi::align(div().flex_1().min_w_0().mr(z(space::xs())).text_ellipsis(), &h).child(h)
+                    phoenix_ui_kit::bidi::align(
+                        div().flex_1().min_w_0().mr(z(space::xs())).text_ellipsis(),
+                        &h,
+                    )
+                    .child(h)
                 })
                 .child({
                     let btn = |id: &'static str, glyph: gpui::Svg| {
@@ -162,28 +260,44 @@ pub fn top<H: RailHost>(entity: &Entity<H>, cx: &App) -> impl IntoElement {
                             .p(z(4.))
                             .flex()
                             .cursor_pointer()
-                            .child(glyph.size(z(16.)).text_color(t(idx::ICON_MUTED)).group_hover(id, |s| s.text_color(t(idx::ICON_SUBTLE))))
+                            .child(
+                                glyph
+                                    .size(z(16.))
+                                    .text_color(t(idx::ICON_MUTED))
+                                    .group_hover(id, |s| s.text_color(t(idx::ICON_SUBTLE))),
+                            )
                     };
                     let e2 = e.clone();
                     div()
                         .flex()
                         .gap(z(4.))
                         .child(
-                            btn("dm-more", gpui::svg().path(phoenix_theme::icons::path("more-horizontal")))
-                                .when(!dm_more_open, |d| d.opacity(0.))
-                                .group_hover("dm-header", |s| s.opacity(1.))
-                                .tip(phoenix_i18n::t!("header.more"))
-                                .on_click(move |ev, w, cx| {
-                                    let p = ev.position();
-                                    H::open_dm_more(gpui::point(p.x - gpui::px(12.), p.y + gpui::px(20.)), w);
-                                    e2.update(cx, |_, cx| cx.notify());
-                                }),
+                            btn(
+                                "dm-more",
+                                gpui::svg().path(phoenix_theme::icons::path("more-horizontal")),
+                            )
+                            .when(!dm_more_open, |d| d.opacity(0.))
+                            .group_hover("dm-header", |s| s.opacity(1.))
+                            .tip(phoenix_i18n::t!("header.more"))
+                            .on_click(move |ev, w, cx| {
+                                let p = ev.position();
+                                H::open_dm_more(
+                                    gpui::point(p.x - gpui::px(12.), p.y + gpui::px(20.)),
+                                    w,
+                                );
+                                e2.update(cx, |_, cx| cx.notify());
+                            }),
                         )
                         .child(
-                            btn("new-dm", gpui::svg().path(phoenix_theme::icons::path("plus-medium")))
-                                .node("button", || "dm-new".into())
-                                .tip(phoenix_i18n::t!("groupdm.create"))
-                                .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_group_dm_picker(cx))),
+                            btn(
+                                "new-dm",
+                                gpui::svg().path(phoenix_theme::icons::path("plus-medium")),
+                            )
+                            .node("button", || "dm-new".into())
+                            .tip(phoenix_i18n::t!("groupdm.create"))
+                            .on_click(move |_, _, cx| {
+                                e.update(cx, |a, cx| a.open_group_dm_picker(cx))
+                            }),
                         )
                 }),
         )

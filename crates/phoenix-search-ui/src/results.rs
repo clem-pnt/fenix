@@ -1,5 +1,8 @@
 use chrono::NaiveDate;
-use gpui::{AnyElement, App, Context, Entity, FontWeight, ParentElement, SharedString, Styled, Subscription, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, Context, Entity, FontWeight, ParentElement, SharedString, Styled,
+    Subscription, Window, div, prelude::*,
+};
 use gpui_component::input::{Input, InputState};
 use phoenix_backend::{
     backend::Backend as _,
@@ -17,8 +20,8 @@ use phoenix_ui_kit::{
 };
 
 use crate::parts::{
-    INDEX_RETRIES, OnDmScope, dm_popover, empty_state, group_digits, header_name, icon_secondary, indexing_text, pager_with, results_width,
-    sm_secondary, sort_popover,
+    INDEX_RETRIES, OnDmScope, dm_popover, empty_state, group_digits, header_name, icon_secondary,
+    indexing_text, pager_with, results_width, sm_secondary, sort_popover,
 };
 
 pub struct SearchState {
@@ -48,7 +51,9 @@ pub struct Search(pub Option<SearchState>);
 impl gpui::Global for Search {}
 
 pub fn results_shown(cx: &App) -> bool {
-    cx.try_global::<Search>().and_then(|s| s.0.as_ref()).is_some_and(|s| s.page.is_some() && s.request.is_some())
+    cx.try_global::<Search>()
+        .and_then(|s| s.0.as_ref())
+        .is_some_and(|s| s.page.is_some() && s.request.is_some())
 }
 
 pub fn is_open(cx: &App) -> bool {
@@ -76,7 +81,9 @@ pub fn run<H: AppHost>(app: &mut H, req: SearchRequest, cx: &mut Context<H>) {
 }
 
 fn run_attempt<H: AppHost>(app: &mut H, req: SearchRequest, attempts: u32, cx: &mut Context<H>) {
-    let Some(s) = cx.global_mut::<Search>().0.as_mut() else { return };
+    let Some(s) = cx.global_mut::<Search>().0.as_mut() else {
+        return;
+    };
     s.seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     let seq = s.seq;
     s.loading = attempts == 0;
@@ -91,8 +98,16 @@ fn run_attempt<H: AppHost>(app: &mut H, req: SearchRequest, attempts: u32, cx: &
                 if let Ok(p) = &res {
                     app.adopt_search_threads(p, cx);
                 }
-                let live = cx.global::<Search>().0.as_ref().is_some_and(|s| s.seq == seq);
-                let s = if live { cx.global_mut::<Search>().0.as_mut()? } else { crate::scope::kept_state_mut(cx, seq)? };
+                let live = cx
+                    .global::<Search>()
+                    .0
+                    .as_ref()
+                    .is_some_and(|s| s.seq == seq);
+                let s = if live {
+                    cx.global_mut::<Search>().0.as_mut()?
+                } else {
+                    crate::scope::kept_state_mut(cx, seq)?
+                };
                 s.loading = false;
                 let mut retry = None;
                 match res {
@@ -113,10 +128,18 @@ fn run_attempt<H: AppHost>(app: &mut H, req: SearchRequest, attempts: u32, cx: &
             })
             .ok()
             .flatten();
-        let Some((wait, attempts)) = retry else { return };
-        cx.background_executor().timer(std::time::Duration::from_secs_f64(wait)).await;
+        let Some((wait, attempts)) = retry else {
+            return;
+        };
+        cx.background_executor()
+            .timer(std::time::Duration::from_secs_f64(wait))
+            .await;
         let _ = this.update(cx, |app, cx| {
-            if cx.try_global::<Search>().and_then(|s| s.0.as_ref()).is_some_and(|s| s.seq == seq) {
+            if cx
+                .try_global::<Search>()
+                .and_then(|s| s.0.as_ref())
+                .is_some_and(|s| s.seq == seq)
+            {
                 run_attempt(app, req, attempts, cx);
             }
         });
@@ -126,18 +149,37 @@ fn run_attempt<H: AppHost>(app: &mut H, req: SearchRequest, attempts: u32, cx: &
 }
 
 pub fn rerun<H: AppHost>(app: &mut H, f: impl FnOnce(&mut SearchRequest), cx: &mut Context<H>) {
-    let Some(mut req) = cx.global::<Search>().0.as_ref().and_then(|s| s.request.clone()) else { return };
+    let Some(mut req) = cx
+        .global::<Search>()
+        .0
+        .as_ref()
+        .and_then(|s| s.request.clone())
+    else {
+        return;
+    };
     f(&mut req);
     run(app, req, cx);
 }
 
 pub fn set_query<H: AppHost>(q: &str, window: &mut Window, cx: &mut Context<H>) {
-    let Some(input) = cx.try_global::<Search>().and_then(|s| s.0.as_ref()).map(|s| s.input.clone()) else { return };
+    let Some(input) = cx
+        .try_global::<Search>()
+        .and_then(|s| s.0.as_ref())
+        .map(|s| s.input.clone())
+    else {
+        return;
+    };
     let q = q.to_string();
     input.update(cx, |s, cx| s.set_value(q, window, cx));
 }
 
-fn result_card<H: AppHost>(app: &H, ix: usize, m: &Message, query: &str, cx: &mut Context<H>) -> AnyElement {
+fn result_card<H: AppHost>(
+    app: &H,
+    ix: usize,
+    m: &Message,
+    query: &str,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let guild = app.channel_guild(m.channel).or(app.selected_guild());
     let author_cow = app.member_user(guild, m.author);
     let author = author_cow.as_deref();
@@ -154,7 +196,8 @@ fn result_card<H: AppHost>(app: &H, ix: usize, m: &Message, query: &str, cx: &mu
         .unwrap_or_else(|| phoenix_i18n::t!("common.unknown"));
     let (role_color, role_gradient) = app.author_role_style_in(guild, m.author);
     let reply = m.reply_to.is_some().then(|| reply_line(app, m, cx));
-    let text: Option<AnyElement> = rich.then(|| app.markdown_highlighted(&content, m.id, query, cx));
+    let text: Option<AnyElement> =
+        rich.then(|| app.markdown_highlighted(&content, m.id, query, cx));
     let open_author = app.open_user_click(m.author, m.channel, cx);
     let badges = app.author_badges(guild, m.author, author);
     let deco = app.avatar_deco(author, 40. * phoenix_theme::zoom());
@@ -213,7 +256,13 @@ fn result_card<H: AppHost>(app: &H, ix: usize, m: &Message, query: &str, cx: &mu
                     .cursor_pointer()
                     .hover(|s| s.underline())
                     .on_click(open_author)
-                    .child(app.role_name_label(shown, author, 16., guild.is_some(), role_gradient)),
+                    .child(app.role_name_label(
+                        shown,
+                        author,
+                        16.,
+                        guild.is_some(),
+                        role_gradient,
+                    )),
                 )
                 .children(badges)
                 .child(
@@ -227,30 +276,44 @@ fn result_card<H: AppHost>(app: &H, ix: usize, m: &Message, query: &str, cx: &mu
                         .child(time),
                 ),
         )
-        .when_some(text, |d, t| d.child(div().text_size(z(16.)).line_height(z(22.)).text_color(tk(idx::TEXT_DEFAULT)).child(t)))
+        .when_some(text, |d, t| {
+            d.child(
+                div()
+                    .text_size(z(16.))
+                    .line_height(z(22.))
+                    .text_color(tk(idx::TEXT_DEFAULT))
+                    .child(t),
+            )
+        })
         .children(extras)
         .child(
-            div().absolute().top(z(8.)).right(z(8.)).invisible().group_hover("search-hit", |s| s.visible()).child(
-                div()
-                    .id(("search-jump", ix))
-                    .h(z(24.))
-                    .p(z(4.))
-                    .rounded(z(3.))
-                    .flex()
-                    .items_center()
-                    .bg(tk(idx::BACKGROUND_BASE_LOWEST))
-                    .text_size(z(12.))
-                    .line_height(z(16.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(tk(idx::TEXT_DEFAULT))
-                    .hover(|s| s.text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
-                    .active(|s| s.text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)).mt(z(1.)))
-                    .on_click(cx.listener(move |a, _, _, cx| {
-                        cx.stop_propagation();
-                        a.jump_to_message(channel, id, cx)
-                    }))
-                    .child(phoenix_i18n::t!("pins.jump")),
-            ),
+            div()
+                .absolute()
+                .top(z(8.))
+                .right(z(8.))
+                .invisible()
+                .group_hover("search-hit", |s| s.visible())
+                .child(
+                    div()
+                        .id(("search-jump", ix))
+                        .h(z(24.))
+                        .p(z(4.))
+                        .rounded(z(3.))
+                        .flex()
+                        .items_center()
+                        .bg(tk(idx::BACKGROUND_BASE_LOWEST))
+                        .text_size(z(12.))
+                        .line_height(z(16.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(tk(idx::TEXT_DEFAULT))
+                        .hover(|s| s.text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
+                        .active(|s| s.text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)).mt(z(1.)))
+                        .on_click(cx.listener(move |a, _, _, cx| {
+                            cx.stop_propagation();
+                            a.jump_to_message(channel, id, cx)
+                        }))
+                        .child(phoenix_i18n::t!("pins.jump")),
+                ),
         )
         .into_any_element()
 }
@@ -266,21 +329,43 @@ fn reply_line<H: AppHost>(app: &H, m: &Message, cx: &mut Context<H>) -> gpui::Di
         .border_t_2()
         .rounded_tl(z(6.))
         .border_color(tk(idx::SPINE_DEFAULT));
-    let row = div().relative().h(z(18.)).mb(z(4.)).flex().items_center().gap(z(4.)).text_size(z(14.)).line_height(z(18.)).text_color(tk(idx::TEXT_DEFAULT)).child(spine);
+    let row = div()
+        .relative()
+        .h(z(18.))
+        .mb(z(4.))
+        .flex()
+        .items_center()
+        .gap(z(4.))
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .text_color(tk(idx::TEXT_DEFAULT))
+        .child(spine);
     match &m.reply_preview {
         Some((a, nick, text)) => {
             let guild = app.channel_guild(m.channel).or(app.selected_guild());
             let ru_cow = app.member_user(guild, *a);
             let ru = ru_cow.as_deref();
-            let name: SharedString = nick.clone().or_else(|| app.guild_nick(guild, *a)).or_else(|| ru.map(|u| u.display_name.clone())).unwrap_or_else(|| phoenix_i18n::t!("common.unknown"));
+            let name: SharedString = nick
+                .clone()
+                .or_else(|| app.guild_nick(guild, *a))
+                .or_else(|| ru.map(|u| u.display_name.clone()))
+                .unwrap_or_else(|| phoenix_i18n::t!("common.unknown"));
             let (reply_color, reply_gradient) = app.author_role_style_in(guild, *a);
-            let preview: String = text.chars().take(200).collect::<String>().replace('\n', " ");
+            let preview: String = text
+                .chars()
+                .take(200)
+                .collect::<String>()
+                .replace('\n', " ");
             let open_author = app.open_user_click(*a, m.channel, cx);
             let (placeholder, trailing) = app.reply_placeholder(m, preview.trim().is_empty());
             row.child(avatar(ru, 16.))
                 .child(
                     phoenix_text::fonts::styled_name(
-                        div().flex_none().font_weight(FontWeight::MEDIUM).opacity(0.64).text_color(reply_color.map(c).unwrap_or_else(|| tk(idx::TEXT_STRONG))),
+                        div()
+                            .flex_none()
+                            .font_weight(FontWeight::MEDIUM)
+                            .opacity(0.64)
+                            .text_color(reply_color.map(c).unwrap_or_else(|| tk(idx::TEXT_STRONG))),
                         ru,
                         false,
                     )
@@ -288,21 +373,53 @@ fn reply_line<H: AppHost>(app: &H, m: &Message, cx: &mut Context<H>) -> gpui::Di
                     .cursor_pointer()
                     .hover(|s| s.underline())
                     .on_click(open_author)
-                    .child(app.role_name_label(name, ru, 14., guild.is_some(), reply_gradient)),
+                    .child(app.role_name_label(
+                        name,
+                        ru,
+                        14.,
+                        guild.is_some(),
+                        reply_gradient,
+                    )),
                 )
                 .map(|r| match placeholder {
-                    Some(k) => r.child(div().flex_initial().min_w_0().truncate().italic().pr(z(2.)).child(phoenix_i18n::t!(k))).children(trailing),
-                    None => r.child(div().flex_initial().min_w_0().truncate().child(preview)).children(trailing),
+                    Some(k) => r
+                        .child(
+                            div()
+                                .flex_initial()
+                                .min_w_0()
+                                .truncate()
+                                .italic()
+                                .pr(z(2.))
+                                .child(phoenix_i18n::t!(k)),
+                        )
+                        .children(trailing),
+                    None => r
+                        .child(div().flex_initial().min_w_0().truncate().child(preview))
+                        .children(trailing),
                 })
         }
         None => row
-            .child(div().size(z(16.)).flex().items_center().justify_center().child(named("reply", 12., tk(idx::TEXT_DEFAULT))))
-            .child(div().italic().truncate().child(phoenix_i18n::t!("search.reply_unloaded"))),
+            .child(
+                div()
+                    .size(z(16.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(named("reply", 12., tk(idx::TEXT_DEFAULT))),
+            )
+            .child(
+                div()
+                    .italic()
+                    .truncate()
+                    .child(phoenix_i18n::t!("search.reply_unloaded")),
+            ),
     }
 }
 
 pub fn close_dm_menu(cx: &mut App) -> bool {
-    let Some(s) = cx.try_global::<Search>().and_then(|s| s.0.as_ref()) else { return false };
+    let Some(s) = cx.try_global::<Search>().and_then(|s| s.0.as_ref()) else {
+        return false;
+    };
     if !s.dm_menu {
         return false;
     }
@@ -314,7 +431,10 @@ pub fn close_dm_menu(cx: &mut App) -> bool {
 }
 
 pub fn close_sort_menu(cx: &mut App) -> bool {
-    let open = cx.try_global::<Search>().and_then(|s| s.0.as_ref()).is_some_and(|s| s.sort_menu);
+    let open = cx
+        .try_global::<Search>()
+        .and_then(|s| s.0.as_ref())
+        .is_some_and(|s| s.sort_menu);
     if open {
         if let Some(s) = cx.global_mut::<Search>().0.as_mut() {
             s.sort_menu = false;
@@ -324,7 +444,11 @@ pub fn close_sort_menu(cx: &mut App) -> bool {
     open
 }
 
-pub fn live_bar<H: AppHost>(input: &Entity<InputState>, active: bool, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
+pub fn live_bar<H: AppHost>(
+    input: &Entity<InputState>,
+    active: bool,
+    cx: &mut Context<H>,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id("search-bar-live")
         .absolute()
@@ -335,12 +459,24 @@ pub fn live_bar<H: AppHost>(input: &Entity<InputState>, active: bool, cx: &mut C
         .rounded(z(8.))
         .bg(c(Palette::BG_PRIMARY))
         .border_1()
-        .border_color(tk(if active { idx::INPUT_BORDER_ACTIVE } else { idx::INPUT_BORDER_DEFAULT }))
+        .border_color(tk(if active {
+            idx::INPUT_BORDER_ACTIVE
+        } else {
+            idx::INPUT_BORDER_DEFAULT
+        }))
         .node("searchbox", || "search-bar".into())
         .occlude()
         .flex()
         .items_center()
-        .child(div().flex_1().min_w_0().px(z(6.)).text_size(z(14.)).font_weight(FontWeight::MEDIUM).child(Input::new(input).appearance(false).bordered(false)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .px(z(6.))
+                .text_size(z(14.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(Input::new(input).appearance(false).bordered(false)),
+        )
         .child(
             div()
                 .id("search-bar-close")
@@ -370,7 +506,10 @@ pub fn results_panel<H: AppHost>(
 ) -> AnyElement {
     let total = page.total;
     let dm_scope = req.all_dms || (req.guild.is_none() && req.channel.is_some());
-    let dm_menu = cx.try_global::<Search>().and_then(|s| s.0.as_ref()).is_some_and(|s| s.dm_menu);
+    let dm_menu = cx
+        .try_global::<Search>()
+        .and_then(|s| s.0.as_ref())
+        .is_some_and(|s| s.dm_menu);
     let title: SharedString = if loading || page.indexing.is_some() {
         phoenix_i18n::t!("search.searching")
     } else if total == 0 {
@@ -390,38 +529,64 @@ pub fn results_panel<H: AppHost>(
         .justify_between()
         .gap(z(8.))
         .node("header", || "search-results-header".into())
-        .child(div().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_STRONG)).node("heading", || "search-results-title".into()).child(title))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(tk(idx::TEXT_STRONG))
+                .node("heading", || "search-results-title".into())
+                .child(title),
+        )
         .child(
             div()
                 .flex_none()
                 .flex()
                 .gap(z(8.))
-                .child(sm_secondary("search-results-filters", "inbox/filter", phoenix_i18n::t!("search.filters")).on_click(cx.listener(|a, _, w, cx| {
-                    a.open_search_filters(w, cx);
-                })))
-                .child(sm_secondary("search-results-sort", "sort", phoenix_i18n::t!("search.sort")).on_mouse_down(
-                    gpui::MouseButton::Left,
-                    cx.listener(|_, _, _, cx| {
-                        cx.stop_propagation();
-                        if let Some(s) = cx.global_mut::<Search>().0.as_mut() {
-                            s.sort_menu = !s.sort_menu;
-                            s.dm_menu = false;
-                        }
-                        cx.notify();
-                    }),
-                ))
-                .when(dm_scope, |d| {
-                    d.child(icon_secondary("search-results-dm-settings", "gear").on_mouse_down(
+                .child(
+                    sm_secondary(
+                        "search-results-filters",
+                        "inbox/filter",
+                        phoenix_i18n::t!("search.filters"),
+                    )
+                    .on_click(cx.listener(|a, _, w, cx| {
+                        a.open_search_filters(w, cx);
+                    })),
+                )
+                .child(
+                    sm_secondary(
+                        "search-results-sort",
+                        "sort",
+                        phoenix_i18n::t!("search.sort"),
+                    )
+                    .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(|_, _, _, cx| {
                             cx.stop_propagation();
                             if let Some(s) = cx.global_mut::<Search>().0.as_mut() {
-                                s.dm_menu = !s.dm_menu;
-                                s.sort_menu = false;
+                                s.sort_menu = !s.sort_menu;
+                                s.dm_menu = false;
                             }
                             cx.notify();
                         }),
-                    ))
+                    ),
+                )
+                .when(dm_scope, |d| {
+                    d.child(
+                        icon_secondary("search-results-dm-settings", "gear").on_mouse_down(
+                            gpui::MouseButton::Left,
+                            cx.listener(|_, _, _, cx| {
+                                cx.stop_propagation();
+                                if let Some(s) = cx.global_mut::<Search>().0.as_mut() {
+                                    s.dm_menu = !s.dm_menu;
+                                    s.sort_menu = false;
+                                }
+                                cx.notify();
+                            }),
+                        ),
+                    )
                 }),
         );
     let results_scroll = phoenix_ui_kit::scrollbar::handle("search-results");
@@ -438,7 +603,11 @@ pub fn results_panel<H: AppHost>(
         let mut i = 0;
         while i < page.messages.len() {
             let ch = page.messages[i].channel;
-            let mut group = div().mb(z(24.)).flex().flex_col().child(channel_group_header(app, ch, &hl));
+            let mut group = div()
+                .mb(z(24.))
+                .flex()
+                .flex_col()
+                .child(channel_group_header(app, ch, &hl));
             while i < page.messages.len() && page.messages[i].channel == ch {
                 group = group.child(result_card(app, i, &page.messages[i], &query, cx));
                 i += 1;
@@ -461,10 +630,13 @@ pub fn results_panel<H: AppHost>(
         .border_color(tk(idx::APP_FRAME_BORDER))
         .tag(|| "search-results".into())
         .occlude()
-        .on_mouse_down(gpui::MouseButton::Left, cx.listener(|_, _, _, cx| {
-            close_sort_menu(cx);
-            close_dm_menu(cx);
-        }))
+        .on_mouse_down(
+            gpui::MouseButton::Left,
+            cx.listener(|_, _, _, cx| {
+                close_sort_menu(cx);
+                close_dm_menu(cx);
+            }),
+        )
         .flex()
         .flex_col()
         .child(header)
@@ -475,24 +647,37 @@ pub fn results_panel<H: AppHost>(
                 .min_h_0()
                 .flex()
                 .flex_col()
-                .child(div().id("search-scroll").flex_1().min_h_0().overflow_y_scroll().track_scroll(&results_scroll).node("list", || "search-results-list".into()).child(body))
-                .children(phoenix_ui_kit::scrollbar::thin_scrollbar_div(&results_scroll)),
+                .child(
+                    div()
+                        .id("search-scroll")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .track_scroll(&results_scroll)
+                        .node("list", || "search-results-list".into())
+                        .child(body),
+                )
+                .children(phoenix_ui_kit::scrollbar::thin_scrollbar_div(
+                    &results_scroll,
+                )),
         )
         .children(pager);
     if sort_menu {
         panel = panel.child(sort_popover(
             req.sort,
-            std::rc::Rc::new(|a: &mut H, o: SortOrder, _: &mut Window, cx: &mut Context<H>| {
-                close_sort_menu(cx);
-                rerun(
-                    a,
-                    |r| {
-                        r.sort = o;
-                        r.offset = 0
-                    },
-                    cx,
-                )
-            }),
+            std::rc::Rc::new(
+                |a: &mut H, o: SortOrder, _: &mut Window, cx: &mut Context<H>| {
+                    close_sort_menu(cx);
+                    rerun(
+                        a,
+                        |r| {
+                            r.sort = o;
+                            r.offset = 0
+                        },
+                        cx,
+                    )
+                },
+            ),
             cx,
         ));
     }
@@ -500,16 +685,33 @@ pub fn results_panel<H: AppHost>(
         panel = panel.child(dm_popover(req.all_dms, on_dm_scope, cx));
     }
     let modal = app.search_filters_modal(window, cx);
-    div().absolute().top_0().left_0().right_0().bottom_0().child(live_bar(&input, false, cx)).child(panel).children(modal).into_any_element()
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .right_0()
+        .bottom_0()
+        .child(live_bar(&input, false, cx))
+        .child(panel)
+        .children(modal)
+        .into_any_element()
 }
 
-pub fn grouped_results<H: AppHost>(app: &H, messages: &[Message], cx: &mut Context<H>) -> gpui::Div {
+pub fn grouped_results<H: AppHost>(
+    app: &H,
+    messages: &[Message],
+    cx: &mut Context<H>,
+) -> gpui::Div {
     let hl = Highlighter::new("", false);
     let mut out = div().flex().flex_col();
     let mut i = 0;
     while i < messages.len() {
         let ch = messages[i].channel;
-        let mut group = div().mb(z(24.)).flex().flex_col().child(channel_group_header(app, ch, &hl));
+        let mut group = div()
+            .mb(z(24.))
+            .flex()
+            .flex_col()
+            .child(channel_group_header(app, ch, &hl));
         while i < messages.len() && messages[i].channel == ch {
             group = group.child(result_card(app, i, &messages[i], "", cx));
             i += 1;
@@ -532,15 +734,35 @@ fn channel_group_header<H: AppHost>(app: &H, ch: Id, hl: &Highlighter) -> gpui::
         Some(c) => app.channel_kind_svg(c.kind),
         None => phoenix_ui_kit::icon::Icon::Hash.path(),
     };
-    let parent = channel.and_then(|c| c.parent).and_then(|p| app.channel(p)).map(|p| p.name.clone());
+    let parent = channel
+        .and_then(|c| c.parent)
+        .and_then(|p| app.channel(p))
+        .map(|p| p.name.clone());
     div()
         .h(z(22.))
         .mb(z(8.))
         .flex()
         .items_center()
         .node("heading", move || format!("search-result-channel-{}", ch.0))
-        .child(div().w(z(20.)).flex_none().pr(z(4.)).child(gpui::svg().path(glyph).size(z(16.)).text_color(tk(idx::TEXT_STRONG))))
-        .child(div().flex_1().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_STRONG)).child(header_name(name, hl)))
+        .child(
+            div().w(z(20.)).flex_none().pr(z(4.)).child(
+                gpui::svg()
+                    .path(glyph)
+                    .size(z(16.))
+                    .text_color(tk(idx::TEXT_STRONG)),
+            ),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(tk(idx::TEXT_STRONG))
+                .child(header_name(name, hl)),
+        )
         .when_some(parent, |d, p| {
             d.child(
                 div()
@@ -548,8 +770,21 @@ fn channel_group_header<H: AppHost>(app: &H, ch: Id, hl: &Highlighter) -> gpui::
                     .min_w_0()
                     .flex()
                     .items_center()
-                    .child(named("folder", 14., tk(idx::TEXT_DEFAULT)).ml(z(4.)).mr(z(4.)))
-                    .child(div().min_w_0().truncate().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_DEFAULT)).child(p)),
+                    .child(
+                        named("folder", 14., tk(idx::TEXT_DEFAULT))
+                            .ml(z(4.))
+                            .mr(z(4.)),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(z(12.))
+                            .line_height(z(16.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(tk(idx::TEXT_DEFAULT))
+                            .child(p),
+                    ),
             )
         })
 }
@@ -559,6 +794,7 @@ fn pager<H: AppHost>(cur: u32, pages: u32, cx: &mut Context<H>) -> gpui::Div {
 }
 
 fn go_page<H: AppHost>(app: &mut H, p: u32, cx: &mut Context<H>) {
-    phoenix_ui_kit::scrollbar::handle("search-results").set_offset(gpui::point(gpui::px(0.), gpui::px(0.)));
+    phoenix_ui_kit::scrollbar::handle("search-results")
+        .set_offset(gpui::point(gpui::px(0.), gpui::px(0.)));
     rerun(app, |r| r.offset = p.saturating_sub(1) * PAGE, cx);
 }

@@ -8,8 +8,8 @@ use std::time::{Duration, SystemTime};
 
 use futures_util::{SinkExt, StreamExt};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
 use serde_json::value::RawValue;
+use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, sleep_until, timeout};
 use tokio_tungstenite::tungstenite::Message as WsMessage;
@@ -120,7 +120,11 @@ impl QosPayload {
         if rtc_connected {
             reasons.push("rtc_connected".to_owned());
         }
-        Self { active: !reasons.is_empty(), ver: QOS_VERSION, reasons }
+        Self {
+            active: !reasons.is_empty(),
+            ver: QOS_VERSION,
+            reasons,
+        }
     }
 }
 
@@ -147,7 +151,10 @@ impl QosState {
     }
 
     fn is_active(&self) -> bool {
-        self.upcoming.as_ref().or(self.current.as_ref()).is_some_and(|q| q.active)
+        self.upcoming
+            .as_ref()
+            .or(self.current.as_ref())
+            .is_some_and(|q| q.active)
     }
 
     fn consume(&mut self) -> Option<QosPayload> {
@@ -169,7 +176,12 @@ pub struct Backoff {
 
 impl Backoff {
     pub fn new(min: Duration, max: Duration) -> Self {
-        Self { min, max, current: min, fails: 0 }
+        Self {
+            min,
+            max,
+            current: min,
+            fails: 0,
+        }
     }
 
     pub fn fails(&self) -> u32 {
@@ -222,7 +234,10 @@ impl RawPayload {
     pub fn new(text: impl Into<String>) -> Self {
         let text: String = text.into();
         let range = 0..text.len();
-        Self { text: std::sync::Arc::new(text), range }
+        Self {
+            text: std::sync::Arc::new(text),
+            range,
+        }
     }
 
     pub fn as_str(&self) -> &str {
@@ -271,7 +286,11 @@ impl GatewayConfig {
         let base = base.trim_end_matches('/');
         let mut u = format!("{base}/?encoding=json&v=9");
         if self.compress {
-            u.push_str(if zlib_only { "&compress=zlib-stream" } else { "&compress=zstd-stream" });
+            u.push_str(if zlib_only {
+                "&compress=zlib-stream"
+            } else {
+                "&compress=zstd-stream"
+            });
         }
         u
     }
@@ -285,9 +304,18 @@ pub enum GatewayCommand {
     RequestSoundboardSounds(RequestSoundboardSounds),
     LazyRequest(LazyGuildRequest),
     GuildSubscriptionsBulk(std::collections::BTreeMap<GuildId, GuildSubscription>),
-    Raw { op: u8, d: Value },
-    Activity { foregrounded: bool, rtc_connected: bool },
-    ExpeditedHeartbeat { timeout: Duration, reconnect: bool },
+    Raw {
+        op: u8,
+        d: Value,
+    },
+    Activity {
+        foregrounded: bool,
+        rtc_connected: bool,
+    },
+    ExpeditedHeartbeat {
+        timeout: Duration,
+        reconnect: bool,
+    },
     Shutdown,
     Suspend,
 }
@@ -326,7 +354,10 @@ impl GatewayHandle {
     ) -> crate::Result<()> {
         if !voice_allowed(crate::rest::guard::automation_session(), channel) {
             tracing::warn!(channel = ?channel, "automation session: voice join refused");
-            return Err(crate::rest::guard::blocked(&reqwest::Method::POST, "gateway voice state (outside the test voice channel)"));
+            return Err(crate::rest::guard::blocked(
+                &reqwest::Method::POST,
+                "gateway voice state (outside the test voice channel)",
+            ));
         }
         self.send(GatewayCommand::UpdateVoiceState(UpdateVoiceState {
             guild_id: guild,
@@ -361,15 +392,32 @@ impl GatewayHandle {
     }
 
     pub fn request_soundboard_sounds(&self, guild_ids: Vec<GuildId>) -> crate::Result<()> {
-        self.send(GatewayCommand::RequestSoundboardSounds(RequestSoundboardSounds { guild_ids }))
+        self.send(GatewayCommand::RequestSoundboardSounds(
+            RequestSoundboardSounds { guild_ids },
+        ))
     }
 
-    pub fn request_forum_unreads(&self, guild: GuildId, channel: ChannelId, threads: &[(ChannelId, Option<MessageId>)]) -> crate::Result<()> {
-        let threads: Vec<Value> = threads.iter().map(|(t, ack)| json!({ "thread_id": t, "ack_message_id": ack })).collect();
-        self.send(GatewayCommand::Raw { op: op::REQUEST_FORUM_UNREADS, d: json!({ "guild_id": guild, "channel_id": channel, "threads": threads }) })
+    pub fn request_forum_unreads(
+        &self,
+        guild: GuildId,
+        channel: ChannelId,
+        threads: &[(ChannelId, Option<MessageId>)],
+    ) -> crate::Result<()> {
+        let threads: Vec<Value> = threads
+            .iter()
+            .map(|(t, ack)| json!({ "thread_id": t, "ack_message_id": ack }))
+            .collect();
+        self.send(GatewayCommand::Raw {
+            op: op::REQUEST_FORUM_UNREADS,
+            d: json!({ "guild_id": guild, "channel_id": channel, "threads": threads }),
+        })
     }
 
-    pub fn get_deleted_entity_ids(&self, guild: GuildId, hashes: &EntityHashes) -> crate::Result<()> {
+    pub fn get_deleted_entity_ids(
+        &self,
+        guild: GuildId,
+        hashes: &EntityHashes,
+    ) -> crate::Result<()> {
         self.send(GatewayCommand::Raw {
             op: op::GET_DELETED_ENTITY_IDS_NOT_MATCHING_HASH,
             d: json!({
@@ -382,30 +430,64 @@ impl GatewayHandle {
         })
     }
 
-    pub fn request_last_messages(&self, guild: GuildId, channels: &[ChannelId]) -> crate::Result<()> {
-        self.send(GatewayCommand::Raw { op: op::REQUEST_LAST_MESSAGES, d: json!({ "guild_id": guild, "channel_ids": channels }) })
+    pub fn request_last_messages(
+        &self,
+        guild: GuildId,
+        channels: &[ChannelId],
+    ) -> crate::Result<()> {
+        self.send(GatewayCommand::Raw {
+            op: op::REQUEST_LAST_MESSAGES,
+            d: json!({ "guild_id": guild, "channel_ids": channels }),
+        })
     }
 
-    pub fn search_recent_members(&self, guild: GuildId, query: &str, continuation_token: Option<&str>) -> crate::Result<()> {
+    pub fn search_recent_members(
+        &self,
+        guild: GuildId,
+        query: &str,
+        continuation_token: Option<&str>,
+    ) -> crate::Result<()> {
         self.send(GatewayCommand::Raw {
             op: op::SEARCH_RECENT_MEMBERS,
             d: json!({ "guild_id": guild, "query": query, "continuation_token": continuation_token }),
         })
     }
 
-    pub fn guild_channels_resync(&self, guild: GuildId, obfuscated_channel_ids: &[ChannelId]) -> crate::Result<()> {
-        self.send(GatewayCommand::Raw { op: op::GUILD_CHANNELS_RESYNC, d: json!({ "guild_id": guild, "obfuscated_channel_ids": obfuscated_channel_ids }) })
+    pub fn guild_channels_resync(
+        &self,
+        guild: GuildId,
+        obfuscated_channel_ids: &[ChannelId],
+    ) -> crate::Result<()> {
+        self.send(GatewayCommand::Raw {
+            op: op::GUILD_CHANNELS_RESYNC,
+            d: json!({ "guild_id": guild, "obfuscated_channel_ids": obfuscated_channel_ids }),
+        })
     }
 
-    pub fn request_channel_member_count(&self, guild: GuildId, channel: ChannelId) -> crate::Result<()> {
-        self.send(GatewayCommand::Raw { op: op::REQUEST_CHANNEL_MEMBER_COUNT, d: json!({ "guild_id": guild, "channel_id": channel }) })
+    pub fn request_channel_member_count(
+        &self,
+        guild: GuildId,
+        channel: ChannelId,
+    ) -> crate::Result<()> {
+        self.send(GatewayCommand::Raw {
+            op: op::REQUEST_CHANNEL_MEMBER_COUNT,
+            d: json!({ "guild_id": guild, "channel_id": channel }),
+        })
     }
 
     pub fn request_channel_info(&self, guild: GuildId, fields: &[&str]) -> crate::Result<()> {
-        self.send(GatewayCommand::Raw { op: op::REQUEST_CHANNEL_INFO, d: json!({ "guild_id": guild, "fields": fields }) })
+        self.send(GatewayCommand::Raw {
+            op: op::REQUEST_CHANNEL_INFO,
+            d: json!({ "guild_id": guild, "fields": fields }),
+        })
     }
 
-    pub fn stream_create(&self, guild: GuildId, channel: ChannelId, region: Option<&str>) -> crate::Result<()> {
+    pub fn stream_create(
+        &self,
+        guild: GuildId,
+        channel: ChannelId,
+        region: Option<&str>,
+    ) -> crate::Result<()> {
         self.send(GatewayCommand::Raw {
             op: 18,
             d: json!({ "type": "guild", "guild_id": guild.0.to_string(), "channel_id": channel.0.to_string(), "preferred_region": region }),
@@ -413,36 +495,64 @@ impl GatewayHandle {
     }
 
     pub fn stream_watch(&self, stream_key: &str) -> crate::Result<()> {
-        self.send(GatewayCommand::Raw { op: 20, d: json!({ "stream_key": stream_key }) })
+        self.send(GatewayCommand::Raw {
+            op: 20,
+            d: json!({ "stream_key": stream_key }),
+        })
     }
 
     pub fn voice_server_ping(&self) -> crate::Result<()> {
-        self.send(GatewayCommand::Raw { op: 5, d: serde_json::Value::Null })
+        self.send(GatewayCommand::Raw {
+            op: 5,
+            d: serde_json::Value::Null,
+        })
     }
 
     pub fn stream_ping(&self, stream_key: &str) -> crate::Result<()> {
-        self.send(GatewayCommand::Raw { op: 21, d: json!({ "stream_key": stream_key }) })
+        self.send(GatewayCommand::Raw {
+            op: 21,
+            d: json!({ "stream_key": stream_key }),
+        })
     }
 
     pub fn stream_delete(&self, stream_key: &str) -> crate::Result<()> {
-        self.send(GatewayCommand::Raw { op: 19, d: json!({ "stream_key": stream_key }) })
+        self.send(GatewayCommand::Raw {
+            op: 19,
+            d: json!({ "stream_key": stream_key }),
+        })
     }
 
     pub fn stream_set_paused(&self, stream_key: &str, paused: bool) -> crate::Result<()> {
-        self.send(GatewayCommand::Raw { op: 22, d: json!({ "stream_key": stream_key, "paused": paused }) })
+        self.send(GatewayCommand::Raw {
+            op: 22,
+            d: json!({ "stream_key": stream_key, "paused": paused }),
+        })
     }
 
     pub fn set_activity(&self, foregrounded: bool, rtc_connected: bool) -> crate::Result<()> {
-        self.send(GatewayCommand::Activity { foregrounded, rtc_connected })
+        self.send(GatewayCommand::Activity {
+            foregrounded,
+            rtc_connected,
+        })
     }
 
     pub fn expedited_heartbeat(&self, timeout: Duration) -> crate::Result<()> {
-        self.send(GatewayCommand::ExpeditedHeartbeat { timeout, reconnect: true })
+        self.send(GatewayCommand::ExpeditedHeartbeat {
+            timeout,
+            reconnect: true,
+        })
     }
 
     pub fn network_changed(&self, online: bool) -> crate::Result<()> {
-        let timeout = if online { EXPEDITED_HEARTBEAT } else { OFFLINE_HEARTBEAT };
-        self.send(GatewayCommand::ExpeditedHeartbeat { timeout, reconnect: online })
+        let timeout = if online {
+            EXPEDITED_HEARTBEAT
+        } else {
+            OFFLINE_HEARTBEAT
+        };
+        self.send(GatewayCommand::ExpeditedHeartbeat {
+            timeout,
+            reconnect: online,
+        })
     }
 
     pub fn shutdown(&self) {
@@ -496,7 +606,8 @@ fn jitter() -> f64 {
 }
 
 pub fn should_resume(has_session: bool, last_ack: Option<SystemTime>, now: SystemTime) -> bool {
-    has_session && last_ack.is_none_or(|t| now.duration_since(t).unwrap_or_default() <= RESUME_WINDOW)
+    has_session
+        && last_ack.is_none_or(|t| now.duration_since(t).unwrap_or_default() <= RESUME_WINDOW)
 }
 
 fn wake_ticker() -> tokio::time::Interval {
@@ -512,11 +623,16 @@ struct WakeWatch {
 
 impl WakeWatch {
     fn new() -> Self {
-        Self { wall: SystemTime::now(), mono: Instant::now() }
+        Self {
+            wall: SystemTime::now(),
+            mono: Instant::now(),
+        }
     }
 
     fn woke(&mut self) -> bool {
-        let wall = SystemTime::now().duration_since(self.wall).unwrap_or_default();
+        let wall = SystemTime::now()
+            .duration_since(self.wall)
+            .unwrap_or_default();
         let mono = self.mono.elapsed();
         *self = Self::new();
         wall > mono + WAKE_DRIFT
@@ -562,7 +678,12 @@ async fn run(
         if crate::offline::active() {
             return;
         }
-        let base = r.session.resume_url.clone().filter(|_| r.session.resumable()).unwrap_or_else(|| r.config.url.clone());
+        let base = r
+            .session
+            .resume_url
+            .clone()
+            .filter(|_| r.session.resumable())
+            .unwrap_or_else(|| r.config.url.clone());
         let url = r.config.connect_url(&base, r.zlib_only);
         tracing::info!(%url, resume = r.session.resumable(), "gateway connecting");
         let delay = match r.connection(&url).await {
@@ -571,18 +692,30 @@ async fn run(
                 let _ = r.ev_tx.send(GatewayEvent::Fatal { code, reason });
                 return;
             }
-            Outcome::Reconnect { immediate: true, .. } => Duration::ZERO,
-            Outcome::Reconnect { immediate: false, closed } => {
+            Outcome::Reconnect {
+                immediate: true, ..
+            } => Duration::ZERO,
+            Outcome::Reconnect {
+                immediate: false,
+                closed,
+            } => {
                 let d = r.backoff.fail();
                 if closed && r.backoff.fails() > RESET_AFTER_FAILS {
-                    tracing::warn!(fails = r.backoff.fails(), "gateway session reset after repeated failures");
+                    tracing::warn!(
+                        fails = r.backoff.fails(),
+                        "gateway session reset after repeated failures"
+                    );
                     r.session.clear();
                     let _ = r.ev_tx.send(GatewayEvent::SessionReset);
                 }
                 d
             }
         };
-        let _ = r.ev_tx.send(GatewayEvent::Reconnecting { attempt: r.backoff.fails(), delay, resume: r.session.resumable() });
+        let _ = r.ev_tx.send(GatewayEvent::Reconnecting {
+            attempt: r.backoff.fails(),
+            delay,
+            resume: r.session.resumable(),
+        });
         if !r.wait(delay).await {
             return;
         }
@@ -598,7 +731,11 @@ impl Runner {
         let session = config
             .resume
             .as_ref()
-            .map(|r| Session { session_id: Some(r.session_id.clone()), resume_url: r.resume_url.clone(), seq: Some(r.seq) })
+            .map(|r| Session {
+                session_id: Some(r.session_id.clone()),
+                resume_url: r.resume_url.clone(),
+                seq: Some(r.seq),
+            })
             .unwrap_or_default();
         let backoff = Backoff::new(config.initial_backoff, config.max_backoff);
         let mut qos = QosState::default();
@@ -693,14 +830,22 @@ impl Runner {
     }
 
     async fn send_json(ws: &mut Ws, v: &Value) -> Result<(), String> {
-        ws.send(WsMessage::Text(v.to_string().into())).await.map_err(|e| e.to_string())
+        ws.send(WsMessage::Text(v.to_string().into()))
+            .await
+            .map_err(|e| e.to_string())
     }
 
     fn identify(&self) -> Value {
-        let mut properties = self.config.properties.to_value(crate::props::client_app_state());
+        let mut properties = self
+            .config
+            .properties
+            .to_value(crate::props::client_app_state());
         if let Some(m) = properties.as_object_mut() {
             m.insert("is_fast_connect".into(), false.into());
-            m.insert("gateway_connect_reasons".into(), crate::props::gateway_connect_reasons().into());
+            m.insert(
+                "gateway_connect_reasons".into(),
+                crate::props::gateway_connect_reasons().into(),
+            );
         }
         json!({
             "op": op::IDENTIFY,
@@ -727,9 +872,15 @@ impl Runner {
 
     fn command_payload(cmd: &GatewayCommand) -> Option<Value> {
         let (o, d) = match cmd {
-            GatewayCommand::UpdateVoiceState(v) => (op::VOICE_STATE_UPDATE, serde_json::to_value(v).ok()?),
-            GatewayCommand::UpdatePresence(v) => (op::PRESENCE_UPDATE, serde_json::to_value(v).ok()?),
-            GatewayCommand::RequestGuildMembers(v) => (op::REQUEST_GUILD_MEMBERS, serde_json::to_value(v).ok()?),
+            GatewayCommand::UpdateVoiceState(v) => {
+                (op::VOICE_STATE_UPDATE, serde_json::to_value(v).ok()?)
+            }
+            GatewayCommand::UpdatePresence(v) => {
+                (op::PRESENCE_UPDATE, serde_json::to_value(v).ok()?)
+            }
+            GatewayCommand::RequestGuildMembers(v) => {
+                (op::REQUEST_GUILD_MEMBERS, serde_json::to_value(v).ok()?)
+            }
             GatewayCommand::RequestSoundboardSounds(v) => {
                 (op::REQUEST_SOUNDBOARD_SOUNDS, serde_json::to_value(v).ok()?)
             }
@@ -738,7 +889,10 @@ impl Runner {
                 (op::GUILD_SUBSCRIPTIONS_BULK, json!({ "subscriptions": m }))
             }
             GatewayCommand::Raw { op, d } => (*op, d.clone()),
-            GatewayCommand::Activity { .. } | GatewayCommand::ExpeditedHeartbeat { .. } | GatewayCommand::Shutdown | GatewayCommand::Suspend => {
+            GatewayCommand::Activity { .. }
+            | GatewayCommand::ExpeditedHeartbeat { .. }
+            | GatewayCommand::Shutdown
+            | GatewayCommand::Suspend => {
                 return None;
             }
         };
@@ -746,7 +900,10 @@ impl Runner {
     }
 
     async fn close(ws: &mut Ws, code: u16, reason: &str) {
-        let frame = CloseFrame { code: CloseCode::from(code), reason: reason.to_owned().into() };
+        let frame = CloseFrame {
+            code: CloseCode::from(code),
+            reason: reason.to_owned().into(),
+        };
         let _ = timeout(Duration::from_secs(2), ws.close(Some(frame))).await;
     }
 
@@ -769,8 +926,14 @@ impl Runner {
     async fn heartbeat_timeout(&self, ws: &mut Ws) -> Outcome {
         tracing::warn!("heartbeat ACK missed; zombie connection, reconnecting");
         Self::close(ws, 4000, "heartbeat ack missed").await;
-        self.emit(GatewayEvent::Disconnected { code: None, reason: "heartbeat ACK missed".into() });
-        Outcome::Reconnect { immediate: false, closed: false }
+        self.emit(GatewayEvent::Disconnected {
+            code: None,
+            reason: "heartbeat ACK missed".into(),
+        });
+        Outcome::Reconnect {
+            immediate: false,
+            closed: false,
+        }
     }
 
     async fn connection(&mut self, url: &str) -> Outcome {
@@ -778,17 +941,29 @@ impl Runner {
         let client = WS_CLIENT.get_or_init(crate::rest::net::client);
         let lang = crate::props::os_discord_locale();
         let deflate = WS_DEFLATE.load(std::sync::atomic::Ordering::Relaxed);
-        let connect = crate::rest::net::ws_connect(client, url, self.config.properties.user_agent(), &lang, deflate);
+        let connect = crate::rest::net::ws_connect(
+            client,
+            url,
+            self.config.properties.user_agent(),
+            &lang,
+            deflate,
+        );
         let mut ws = match timeout_at(deadline, connect).await {
             Some(Ok(ws)) => ws,
             Some(Err(crate::rest::net::WsConnectError::Deflate)) => {
                 WS_DEFLATE.store(false, std::sync::atomic::Ordering::Relaxed);
-                return self.errored("gateway accepted permessage-deflate, reconnecting without it".into());
+                return self.errored(
+                    "gateway accepted permessage-deflate, reconnecting without it".into(),
+                );
             }
             Some(Err(e)) => return self.errored(e.to_string()),
             None => return self.errored("connect timed out before HELLO".into()),
         };
-        let mut z = if self.zlib_only { Inflater::Zlib(ZlibStream::new()) } else { Inflater::Zstd(ZstdStream::new()) };
+        let mut z = if self.zlib_only {
+            Inflater::Zlib(ZlibStream::new())
+        } else {
+            Inflater::Zstd(ZstdStream::new())
+        };
 
         let interval = loop {
             let msg = match timeout_at(deadline, ws.next()).await {
@@ -802,14 +977,18 @@ impl Runner {
             };
             match Self::decode(&mut z, msg) {
                 Ok(Frame::Text(t)) => {
-                    let Ok(p) = serde_json::from_str::<Incoming>(&t) else { continue };
+                    let Ok(p) = serde_json::from_str::<Incoming>(&t) else {
+                        continue;
+                    };
                     if p.op == op::HELLO {
                         #[derive(Deserialize)]
                         struct Hello {
                             heartbeat_interval: u64,
                         }
                         match p.d.map(|d| serde_json::from_str::<Hello>(d.get())) {
-                            Some(Ok(h)) => break Duration::from_millis(h.heartbeat_interval.max(1)),
+                            Some(Ok(h)) => {
+                                break Duration::from_millis(h.heartbeat_interval.max(1));
+                            }
                             _ => return self.disconnected(None, "bad HELLO".into()),
                         }
                     }
@@ -822,7 +1001,9 @@ impl Runner {
                 }
             }
         };
-        self.emit(GatewayEvent::Connected { heartbeat_interval: interval });
+        self.emit(GatewayEvent::Connected {
+            heartbeat_interval: interval,
+        });
 
         let first = self.resume_or_identify();
         if let Err(e) = Self::send_json(&mut ws, &first).await {
@@ -1010,7 +1191,10 @@ impl Runner {
     fn disconnected(&self, code: Option<u16>, reason: String) -> Outcome {
         tracing::warn!(?code, %reason, "gateway disconnected");
         self.emit(GatewayEvent::Disconnected { code, reason });
-        Outcome::Reconnect { immediate: false, closed: true }
+        Outcome::Reconnect {
+            immediate: false,
+            closed: true,
+        }
     }
 
     fn errored(&mut self, reason: String) -> Outcome {
@@ -1051,8 +1235,14 @@ mod tests {
         let voice = Some(crate::models::Snowflake(crate::rest::agent_scope::VOICE));
         assert!(voice_allowed(true, voice));
         assert!(voice_allowed(true, None));
-        assert!(!voice_allowed(true, Some(crate::models::Snowflake(1403447573389381652))));
-        assert!(voice_allowed(false, Some(crate::models::Snowflake(1403447573389381652))));
+        assert!(!voice_allowed(
+            true,
+            Some(crate::models::Snowflake(1403447573389381652))
+        ));
+        assert!(voice_allowed(
+            false,
+            Some(crate::models::Snowflake(1403447573389381652))
+        ));
     }
 
     #[test]
@@ -1073,19 +1263,31 @@ mod tests {
             | PASSIVE_GUILD_UPDATE_V2
             | CHANNEL_OBFUSCATION;
         assert_eq!(DEFAULT, named | (1 << 17) | (1 << 19) | (1 << 20));
-        assert_eq!(DEFAULT & (NO_AFFINE_USER_IDS | PASSIVE_GUILD_UPDATE | AUTO_LOBBY_CONNECT), 0);
+        assert_eq!(
+            DEFAULT & (NO_AFFINE_USER_IDS | PASSIVE_GUILD_UPDATE | AUTO_LOBBY_CONNECT),
+            0
+        );
     }
 
     #[test]
     fn default_capabilities_request_ready_supplemental() {
-        assert_ne!(capabilities::DEFAULT & capabilities::PRIORITIZED_READY_PAYLOAD, 0);
+        assert_ne!(
+            capabilities::DEFAULT & capabilities::PRIORITIZED_READY_PAYLOAD,
+            0
+        );
     }
 
     #[test]
     fn url_building() {
         let c = GatewayConfig::new("t");
-        assert_eq!(c.connect_url("wss://gateway.discord.gg/", false), "wss://gateway.discord.gg/?encoding=json&v=9&compress=zstd-stream");
-        assert_eq!(c.connect_url("wss://gateway.discord.gg/", true), "wss://gateway.discord.gg/?encoding=json&v=9&compress=zlib-stream");
+        assert_eq!(
+            c.connect_url("wss://gateway.discord.gg/", false),
+            "wss://gateway.discord.gg/?encoding=json&v=9&compress=zstd-stream"
+        );
+        assert_eq!(
+            c.connect_url("wss://gateway.discord.gg/", true),
+            "wss://gateway.discord.gg/?encoding=json&v=9&compress=zlib-stream"
+        );
     }
 
     #[test]
@@ -1099,7 +1301,10 @@ mod tests {
         assert_eq!(v["d"]["capabilities"], capabilities::DEFAULT);
         assert_eq!(v["d"]["properties"]["browser"], "Discord Client");
         assert_eq!(v["d"]["properties"]["is_fast_connect"], false);
-        assert_eq!(v["d"]["properties"]["gateway_connect_reasons"], "COLD_START");
+        assert_eq!(
+            v["d"]["properties"]["gateway_connect_reasons"],
+            "COLD_START"
+        );
         assert!(v["d"]["properties"]["client_app_state"].is_string());
         assert_eq!(v["d"]["qos_token"], "CgIIAQ==");
         assert!(v["d"].get("intents").is_none());
@@ -1119,8 +1324,16 @@ mod tests {
         let (etx, _erx) = mpsc::unbounded_channel();
         let mut r = Runner::new(GatewayConfig::new("tok"), rx, etx);
         assert_eq!(r.identify()["d"]["presence"]["status"], "unknown");
-        r.queue(GatewayCommand::UpdatePresence(UpdatePresence { since: 0, activities: vec![], status: "dnd".into(), afk: false }));
-        assert_eq!(r.identify()["d"]["presence"], json!({ "since": 0, "activities": [], "status": "dnd", "afk": false }));
+        r.queue(GatewayCommand::UpdatePresence(UpdatePresence {
+            since: 0,
+            activities: vec![],
+            status: "dnd".into(),
+            afk: false,
+        }));
+        assert_eq!(
+            r.identify()["d"]["presence"],
+            json!({ "since": 0, "activities": [], "status": "dnd", "afk": false })
+        );
         assert_eq!(r.pending.len(), 1);
     }
 
@@ -1152,29 +1365,45 @@ mod tests {
         assert_eq!(q.consume().unwrap(), QosPayload::new(false, true));
         assert!(!q.consume().unwrap().active);
         let p = serde_json::to_value(QosPayload::new(true, false)).unwrap();
-        assert_eq!(p, json!({ "active": true, "ver": 31, "reasons": ["foregrounded"] }));
+        assert_eq!(
+            p,
+            json!({ "active": true, "ver": 31, "reasons": ["foregrounded"] })
+        );
     }
 
     #[test]
     fn resume_only_within_three_minutes_of_the_last_ack() {
         let now = SystemTime::now();
         assert!(should_resume(true, None, now));
-        assert!(should_resume(true, Some(now - Duration::from_secs(179)), now));
-        assert!(!should_resume(true, Some(now - Duration::from_secs(181)), now));
+        assert!(should_resume(
+            true,
+            Some(now - Duration::from_secs(179)),
+            now
+        ));
+        assert!(!should_resume(
+            true,
+            Some(now - Duration::from_secs(181)),
+            now
+        ));
         assert!(!should_resume(false, None, now));
     }
 
     #[test]
     fn only_auth_failure_is_fatal() {
         assert!(fatal_close(4004));
-        for c in [4000, 4001, 4002, 4003, 4005, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4014] {
+        for c in [
+            4000, 4001, 4002, 4003, 4005, 4007, 4008, 4009, 4010, 4011, 4012, 4013, 4014,
+        ] {
             assert!(!fatal_close(c), "{c}");
         }
     }
 
     #[test]
     fn wake_watch_sees_a_wall_clock_jump() {
-        let mut w = WakeWatch { wall: SystemTime::now() - Duration::from_secs(600), mono: Instant::now() };
+        let mut w = WakeWatch {
+            wall: SystemTime::now() - Duration::from_secs(600),
+            mono: Instant::now(),
+        };
         assert!(w.woke());
         assert!(!w.woke());
     }
@@ -1184,7 +1413,10 @@ mod tests {
         let (_tx, rx) = mpsc::unbounded_channel();
         let (etx, _erx) = mpsc::unbounded_channel();
         let mut r = Runner::new(GatewayConfig::new("tok"), rx, etx);
-        assert_eq!(r.heartbeat_payload(), json!({ "op": 40, "d": { "seq": 0, "qos": { "active": true, "ver": 31, "reasons": ["foregrounded"] } } }));
+        assert_eq!(
+            r.heartbeat_payload(),
+            json!({ "op": 40, "d": { "seq": 0, "qos": { "active": true, "ver": 31, "reasons": ["foregrounded"] } } })
+        );
         r.session.seq = Some(7);
         assert_eq!(r.heartbeat_payload()["d"]["seq"], 7);
     }
@@ -1194,7 +1426,11 @@ mod tests {
         let (_tx, rx) = mpsc::unbounded_channel();
         let (etx, _erx) = mpsc::unbounded_channel();
         let mut cfg = GatewayConfig::new("tok");
-        cfg.resume = Some(ResumeState { session_id: "s".into(), resume_url: None, seq: 4 });
+        cfg.resume = Some(ResumeState {
+            session_id: "s".into(),
+            resume_url: None,
+            seq: 4,
+        });
         let mut r = Runner::new(cfg, rx, etx);
         assert_eq!(r.resume_or_identify()["op"], 6);
         r.last_ack = Some(SystemTime::now() - Duration::from_secs(3600));
@@ -1205,10 +1441,16 @@ mod tests {
     #[test]
     fn op37_payload() {
         let mut m = std::collections::BTreeMap::new();
-        m.insert(crate::models::Snowflake(1), GuildSubscription::focused(Some(crate::models::Snowflake(2))));
+        m.insert(
+            crate::models::Snowflake(1),
+            GuildSubscription::focused(Some(crate::models::Snowflake(2))),
+        );
         let p = Runner::command_payload(&GatewayCommand::GuildSubscriptionsBulk(m)).unwrap();
         assert_eq!(p["op"], 37);
-        assert_eq!(p["d"]["subscriptions"]["1"]["channels"]["2"], json!([[0, 99]]));
+        assert_eq!(
+            p["d"]["subscriptions"]["1"]["channels"]["2"],
+            json!([[0, 99]])
+        );
         assert_eq!(p["d"]["subscriptions"]["1"]["typing"], true);
     }
 }

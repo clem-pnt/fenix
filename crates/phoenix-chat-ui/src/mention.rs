@@ -18,9 +18,15 @@ thread_local! {
     static ANCHOR: std::cell::RefCell<Option<Anchor>> = const { std::cell::RefCell::new(None) };
 }
 
-pub fn anchor_at(ranges: &[Range<usize>], targets: &[ClickTarget], ix: usize) -> Option<(Range<usize>, gpui::SharedString)> {
+pub fn anchor_at(
+    ranges: &[Range<usize>],
+    targets: &[ClickTarget],
+    ix: usize,
+) -> Option<(Range<usize>, gpui::SharedString)> {
     let k = ranges.iter().position(|r| r.contains(&ix))?;
-    let ClickTarget::Link(url) = &targets[k] else { return None };
+    let ClickTarget::Link(url) = &targets[k] else {
+        return None;
+    };
     let same = |j: usize| matches!(&targets[j], ClickTarget::Link(u) if u == url);
     let (mut a, mut b) = (k, k);
     while a > 0 && same(a - 1) && ranges[a - 1].end == ranges[a].start {
@@ -32,7 +38,13 @@ pub fn anchor_at(ranges: &[Range<usize>], targets: &[ClickTarget], ix: usize) ->
     Some((ranges[a].start..ranges[b].end, url.clone()))
 }
 
-pub fn set_anchor(msg: Id, bi: usize, scope: Range<usize>, r: Option<Range<usize>>, window: &mut Window) {
+pub fn set_anchor(
+    msg: Id,
+    bi: usize,
+    scope: Range<usize>,
+    r: Option<Range<usize>>,
+    window: &mut Window,
+) {
     if apply_anchor(msg, bi, scope, r) {
         window.refresh();
     }
@@ -41,7 +53,9 @@ pub fn set_anchor(msg: Id, bi: usize, scope: Range<usize>, r: Option<Range<usize
 fn apply_anchor(msg: Id, bi: usize, scope: Range<usize>, r: Option<Range<usize>>) -> bool {
     ANCHOR.with(|a| {
         let mut a = a.borrow_mut();
-        let mine = a.as_ref().is_some_and(|(m, b, cur, _)| *m == msg.0 && *b == bi && cur.start < scope.end && scope.start < cur.end);
+        let mine = a.as_ref().is_some_and(|(m, b, cur, _)| {
+            *m == msg.0 && *b == bi && cur.start < scope.end && scope.start < cur.end
+        });
         let new = r.map(|r| (msg.0, bi, r, scope.start));
         let moved = a.as_ref().map(|x| (x.0, x.1, &x.2)) != new.as_ref().map(|x| (x.0, x.1, &x.2));
         let apply = new.is_some() || mine;
@@ -55,7 +69,9 @@ fn apply_anchor(msg: Id, bi: usize, scope: Range<usize>, r: Option<Range<usize>>
 fn drop_anchor(msg: Id, bi: usize, scope: &Range<usize>) -> bool {
     ANCHOR.with(|a| {
         let mut a = a.borrow_mut();
-        let owned = a.as_ref().is_some_and(|(m, b, _, owner)| *m == msg.0 && *b == bi && *owner == scope.start);
+        let owned = a
+            .as_ref()
+            .is_some_and(|(m, b, _, owner)| *m == msg.0 && *b == bi && *owner == scope.start);
         if owned {
             *a = None;
         }
@@ -64,13 +80,22 @@ fn drop_anchor(msg: Id, bi: usize, scope: &Range<usize>) -> bool {
 }
 
 pub fn anchor_runs(msg: Id, bi: usize, offset: usize, runs: &[TextRun]) -> Option<Vec<TextRun>> {
-    let r = ANCHOR.with(|a| a.borrow().as_ref().filter(|(m, b, _, _)| *m == msg.0 && *b == bi).map(|(_, _, r, _)| r.clone()))?;
+    let r = ANCHOR.with(|a| {
+        a.borrow()
+            .as_ref()
+            .filter(|(m, b, _, _)| *m == msg.0 && *b == bi)
+            .map(|(_, _, r, _)| r.clone())
+    })?;
     let mut out = runs.to_vec();
     let mut at = offset;
     for run in &mut out {
         let span = at..at + run.len;
         if span.start < r.end && r.start < span.end {
-            run.underline = Some(gpui::UnderlineStyle { thickness: gpui::px(1.), color: Some(run.color), wavy: false });
+            run.underline = Some(gpui::UnderlineStyle {
+                thickness: gpui::px(1.),
+                color: Some(run.color),
+                wavy: false,
+            });
         }
         at = span.end;
     }
@@ -78,7 +103,8 @@ pub fn anchor_runs(msg: Id, bi: usize, offset: usize, runs: &[TextRun]) -> Optio
 }
 
 pub fn link_title(label: &str, url: &str, stranger: bool) -> gpui::SharedString {
-    let mut title = phoenix_text::markdown::link_title_attr(label, url).unwrap_or_else(|| label.to_owned());
+    let mut title =
+        phoenix_text::markdown::link_title_attr(label, url).unwrap_or_else(|| label.to_owned());
     if title == url && !stranger {
         return title.into();
     }
@@ -86,13 +112,21 @@ pub fn link_title(label: &str, url: &str, stranger: bool) -> gpui::SharedString 
     if title.chars().count() + suffix.chars().count() > 1024 {
         suffix = format!("...{suffix}");
         let keep = 1024usize.saturating_sub(suffix.chars().count());
-        title = title.chars().take(keep).collect::<String>().trim_end().to_owned();
+        title = title
+            .chars()
+            .take(keep)
+            .collect::<String>()
+            .trim_end()
+            .to_owned();
     }
     format!("{title}{suffix}").into()
 }
 
 pub fn hovered_pill(msg: Id, bi: usize) -> Option<usize> {
-    HOVER_PILL.with(Cell::get).filter(|(m, b, _, _)| *m == msg.0 && *b == bi).map(|(_, _, s, _)| s)
+    HOVER_PILL
+        .with(Cell::get)
+        .filter(|(m, b, _, _)| *m == msg.0 && *b == bi)
+        .map(|(_, _, s, _)| s)
 }
 
 pub fn hover_pill(msg: Id, bi: usize, start: usize, part: u64, hovered: bool, window: &mut Window) {
@@ -117,7 +151,9 @@ pub fn pill_runs(runs: &[TextRun], r: &Range<usize>, role: bool) -> Vec<TextRun>
         let span = at..at + run.len;
         if span.start < r.end && r.start < span.end {
             match run.background_color {
-                Some(bg) if role && is_role_tint(bg, run.color) => run.background_color = Some(gpui::Hsla { a: 0.3, ..bg }),
+                Some(bg) if role && is_role_tint(bg, run.color) => {
+                    run.background_color = Some(gpui::Hsla { a: 0.3, ..bg })
+                }
                 _ => {
                     run.background_color = Some(c(tok(idx::BRAND_500)));
                     run.color = c(tok(idx::WHITE));
@@ -130,21 +166,37 @@ pub fn pill_runs(runs: &[TextRun], r: &Range<usize>, role: bool) -> Vec<TextRun>
 }
 
 pub fn hovered_link(msg: Id, bi: usize, seed: u64) -> Option<gpui::SharedString> {
-    HOVER_LINK.with(|h| h.borrow().as_ref().filter(|(m, b, s, _)| *m == msg.0 && *b == bi && *s == seed).map(|(_, _, _, u)| u.clone()))
+    HOVER_LINK.with(|h| {
+        h.borrow()
+            .as_ref()
+            .filter(|(m, b, s, _)| *m == msg.0 && *b == bi && *s == seed)
+            .map(|(_, _, _, u)| u.clone())
+    })
 }
 
 pub fn any_hovered_link(msg: Id) -> Option<gpui::SharedString> {
-    HOVER_LINK.with(|h| h.borrow().as_ref().filter(|(m, _, _, _)| *m == msg.0).map(|(_, _, _, u)| u.clone()))
+    HOVER_LINK.with(|h| {
+        h.borrow()
+            .as_ref()
+            .filter(|(m, _, _, _)| *m == msg.0)
+            .map(|(_, _, _, u)| u.clone())
+    })
 }
 
 pub fn hovered_user(msg: Id, bi: usize, seed: u64) -> Option<u64> {
-    HOVER_USER.with(Cell::get).filter(|(m, b, s, _)| *m == msg.0 && *b == bi && *s == seed).map(|(_, _, _, u)| u)
+    HOVER_USER
+        .with(Cell::get)
+        .filter(|(m, b, s, _)| *m == msg.0 && *b == bi && *s == seed)
+        .map(|(_, _, _, u)| u)
 }
 
 type TagHover = (u64, usize, u64, bool, u64);
 
 pub fn hovered_tag(msg: Id, bi: usize, seed: u64) -> Option<(bool, u64)> {
-    HOVER_TAG.with(Cell::get).filter(|(m, b, s, _, _)| *m == msg.0 && *b == bi && *s == seed).map(|(_, _, _, role, id)| (role, id))
+    HOVER_TAG
+        .with(Cell::get)
+        .filter(|(m, b, s, _, _)| *m == msg.0 && *b == bi && *s == seed)
+        .map(|(_, _, _, role, id)| (role, id))
 }
 
 pub fn on_hover(
@@ -161,19 +213,36 @@ pub fn on_hover(
         let mut h = h.borrow_mut();
         match at.map(|k| &targets[k]) {
             Some(ClickTarget::Link(url)) => *h = Some((msg.0, bi, seed, url.clone())),
-            _ if h.as_ref().is_some_and(|(m, b, s, _)| *m == msg.0 && *b == bi && *s == seed) => *h = None,
+            _ if h
+                .as_ref()
+                .is_some_and(|(m, b, s, _)| *m == msg.0 && *b == bi && *s == seed) =>
+            {
+                *h = None
+            }
             _ => {}
         }
     });
     HOVER_USER.with(|h| match at.map(|k| &targets[k]) {
         Some(ClickTarget::Mention(Mention::User(u))) => h.set(Some((msg.0, bi, seed, *u))),
-        _ if h.get().is_some_and(|(m, b, s, _)| m == msg.0 && b == bi && s == seed) => h.set(None),
+        _ if h
+            .get()
+            .is_some_and(|(m, b, s, _)| m == msg.0 && b == bi && s == seed) =>
+        {
+            h.set(None)
+        }
         _ => {}
     });
     HOVER_TAG.with(|h| match at.map(|k| &targets[k]) {
-        Some(ClickTarget::Mention(Mention::Channel(c))) => h.set(Some((msg.0, bi, seed, false, *c))),
+        Some(ClickTarget::Mention(Mention::Channel(c))) => {
+            h.set(Some((msg.0, bi, seed, false, *c)))
+        }
         Some(ClickTarget::Mention(Mention::Role(r))) => h.set(Some((msg.0, bi, seed, true, *r))),
-        _ if h.get().is_some_and(|(m, b, s, _, _)| m == msg.0 && b == bi && s == seed) => h.set(None),
+        _ if h
+            .get()
+            .is_some_and(|(m, b, s, _, _)| m == msg.0 && b == bi && s == seed) =>
+        {
+            h.set(None)
+        }
         _ => {}
     });
     let hit = at.filter(|&k| matches!(targets[k], ClickTarget::Mention(_)));
@@ -232,7 +301,10 @@ pub fn hovered_runs(
 }
 
 fn is_role_tint(bg: gpui::Hsla, fg: gpui::Hsla) -> bool {
-    (bg.a - 0.1).abs() < 0.01 && (bg.h - fg.h).abs() < 1e-3 && (bg.s - fg.s).abs() < 1e-3 && (bg.l - fg.l).abs() < 1e-3
+    (bg.a - 0.1).abs() < 0.01
+        && (bg.h - fg.h).abs() < 1e-3
+        && (bg.s - fg.s).abs() < 1e-3
+        && (bg.l - fg.l).abs() < 1e-3
 }
 
 #[cfg(test)]
@@ -241,8 +313,14 @@ mod tests {
 
     #[test]
     fn link_underline_drops_when_the_pointer_leaves() {
-        let (msg, run) = (Id(77), |len| TextRun { len, ..Default::default() });
-        let underlined = || anchor_runs(msg, 0, 0, &[run(4), run(6)]).map(|r| r.iter().map(|r| r.underline.is_some()).collect::<Vec<_>>());
+        let (msg, run) = (Id(77), |len| TextRun {
+            len,
+            ..Default::default()
+        });
+        let underlined = || {
+            anchor_runs(msg, 0, 0, &[run(4), run(6)])
+                .map(|r| r.iter().map(|r| r.underline.is_some()).collect::<Vec<_>>())
+        };
         assert!(apply_anchor(msg, 0, 0..10, Some(4..10)));
         assert_eq!(underlined(), Some(vec![false, true]));
         assert!(!drop_anchor(msg, 0, &(4..10)));
@@ -259,7 +337,12 @@ mod tests {
     fn anchor_spans_the_whole_masked_link() {
         let l = |u: &str| ClickTarget::Link(u.to_owned().into());
         let ranges = vec![0..4, 4..9, 10..15, 15..20];
-        let targets = vec![l("https://a.b"), l("https://a.b"), l("https://a.b"), l("https://c.d")];
+        let targets = vec![
+            l("https://a.b"),
+            l("https://a.b"),
+            l("https://a.b"),
+            l("https://c.d"),
+        ];
         assert_eq!(anchor_at(&ranges, &targets, 6).map(|a| a.0), Some(0..9));
         assert_eq!(anchor_at(&ranges, &targets, 12).map(|a| a.0), Some(10..15));
         assert_eq!(anchor_at(&ranges, &targets, 9), None);
@@ -269,16 +352,42 @@ mod tests {
 
     #[test]
     fn link_title_follows_the_client() {
-        assert_eq!(link_title("https://a.b", "https://a.b", false).as_ref(), "https://a.b");
-        assert_eq!(link_title("https://a.b", "https://a.b", true).as_ref(), "https://a.b\n\n(https://a.b)");
-        assert_eq!(link_title("docs", "https://a.b", false).as_ref(), "docs\n\n(https://a.b)");
+        assert_eq!(
+            link_title("https://a.b", "https://a.b", false).as_ref(),
+            "https://a.b"
+        );
+        assert_eq!(
+            link_title("https://a.b", "https://a.b", true).as_ref(),
+            "https://a.b\n\n(https://a.b)"
+        );
+        assert_eq!(
+            link_title("docs", "https://a.b", false).as_ref(),
+            "docs\n\n(https://a.b)"
+        );
         let mut n = 0;
-        let parsed = phoenix_text::markdown::parse_inline("[voir](https://t.example/p \"Page du projet\")", &phoenix_text::markdown::NoResolve, &mut n);
+        let parsed = phoenix_text::markdown::parse_inline(
+            "[voir](https://t.example/p \"Page du projet\")",
+            &phoenix_text::markdown::NoResolve,
+            &mut n,
+        );
         assert_eq!(parsed.text, "voir");
-        assert_eq!(link_title("voir", "https://t.example/p", false).as_ref(), "Page du projet\n\n(https://t.example/p)");
-        phoenix_text::markdown::parse_inline("[x](https://t.example/q \"https://t.example/q\")", &phoenix_text::markdown::NoResolve, &mut n);
-        assert_eq!(link_title("x", "https://t.example/q", false).as_ref(), "https://t.example/q");
-        assert_eq!(link_title("x", "https://t.example/q", true).as_ref(), "https://t.example/q\n\n(https://t.example/q)");
+        assert_eq!(
+            link_title("voir", "https://t.example/p", false).as_ref(),
+            "Page du projet\n\n(https://t.example/p)"
+        );
+        phoenix_text::markdown::parse_inline(
+            "[x](https://t.example/q \"https://t.example/q\")",
+            &phoenix_text::markdown::NoResolve,
+            &mut n,
+        );
+        assert_eq!(
+            link_title("x", "https://t.example/q", false).as_ref(),
+            "https://t.example/q"
+        );
+        assert_eq!(
+            link_title("x", "https://t.example/q", true).as_ref(),
+            "https://t.example/q\n\n(https://t.example/q)"
+        );
         let long = "x".repeat(2000);
         let t = link_title(&long, "https://a.b", false);
         assert_eq!(t.chars().count(), 1024);
@@ -312,7 +421,10 @@ mod tests {
     #[test]
     fn coloured_role_hover_raises_the_tint() {
         let ranges = vec![0..4, 4..8];
-        let targets = vec![ClickTarget::Mention(Mention::Role(1)), ClickTarget::Mention(Mention::Role(2))];
+        let targets = vec![
+            ClickTarget::Mention(Mention::Role(1)),
+            ClickTarget::Mention(Mention::Role(2)),
+        ];
         let orange: gpui::Hsla = gpui::rgb(0xe67e22).into();
         let mut tinted = run(4);
         tinted.color = orange;

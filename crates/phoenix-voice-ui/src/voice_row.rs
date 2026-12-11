@@ -2,7 +2,10 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use gpui::prelude::{FluentBuilder as _, StyledImage as _};
-use gpui::{AnyElement, Bounds, InteractiveElement, IntoElement, ParentElement, Pixels, Point, SharedString, StatefulInteractiveElement, Styled, div, point, px, svg};
+use gpui::{
+    AnyElement, Bounds, InteractiveElement, IntoElement, ParentElement, Pixels, Point,
+    SharedString, StatefulInteractiveElement, Styled, div, point, px, svg,
+};
 
 use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::voice::VoiceControl;
@@ -41,7 +44,11 @@ fn with_hidden<R>(f: impl FnOnce(&mut std::collections::BTreeSet<u64>) -> R) -> 
         let set = h.get_or_insert_with(|| {
             hidden_path()
                 .and_then(|p| std::fs::read_to_string(p).ok())
-                .map(|s| s.split_whitespace().filter_map(|x| x.parse().ok()).collect())
+                .map(|s| {
+                    s.split_whitespace()
+                        .filter_map(|x| x.parse().ok())
+                        .collect()
+                })
                 .unwrap_or_default()
         });
         f(set)
@@ -85,7 +92,11 @@ pub fn collapsed_list<H: VoiceRowHost>(app: &H, users: &[Id]) -> AnyElement {
                 .ml(z(8.))
                 .flex()
                 .items_center()
-                .child(crate::panel_view::speaking_ring(app.speaking_avatar(*u, 24., speaking), 24., speaking))
+                .child(crate::panel_view::speaking_ring(
+                    app.speaking_avatar(*u, 24., speaking),
+                    24.,
+                    speaking,
+                ))
         }))
         .into_any_element()
 }
@@ -127,11 +138,7 @@ pub fn options_button<H: VoiceRowHost>(user: Id, guild: Option<Id>, _in_call: bo
 }
 
 fn stream_preview_progress(t: f32, reduced: bool) -> f32 {
-    if reduced {
-        1.
-    } else {
-        t
-    }
+    if reduced { 1. } else { t }
 }
 
 #[cfg(test)]
@@ -147,7 +154,10 @@ mod tests {
 
     #[test]
     fn anchor_is_right_of_row() {
-        record(Id(5), Bounds::new(point(px(118.), px(290.)), size(px(289.), px(32.))));
+        record(
+            Id(5),
+            Bounds::new(point(px(118.), px(290.)), size(px(289.), px(32.))),
+        );
         let a = popout_anchor(Id(5), point(px(0.), px(0.)));
         assert_eq!(a.x - px(316.), px(415.));
         assert_eq!(a.y - px(60.), px(290.));
@@ -169,7 +179,13 @@ pub fn stage_audience<H: AppHost>(app: &H, channel: Id) -> AnyElement {
     use phoenix_theme::generated::global::SPACE_XS;
     let audience: Vec<Id> = app
         .channel(channel)
-        .map(|c| c.voice_users.iter().copied().filter(|u| flags(*u).suppress).collect())
+        .map(|c| {
+            c.voice_users
+                .iter()
+                .copied()
+                .filter(|u| flags(*u).suppress)
+                .collect()
+        })
         .unwrap_or_default();
     let shown = audience.len().min(3);
     let more = audience.len() - shown;
@@ -203,14 +219,23 @@ pub fn stage_audience<H: AppHost>(app: &H, channel: Id) -> AnyElement {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(phoenix_ui_kit::icon::icon(phoenix_ui_kit::icon::Icon::Headphones, 16. * phoenix_theme::zoom(), c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
+                        .child(phoenix_ui_kit::icon::icon(
+                            phoenix_ui_kit::icon::Icon::Headphones,
+                            16. * phoenix_theme::zoom(),
+                            c(tok(idx::INTERACTIVE_TEXT_DEFAULT)),
+                        )),
                 )
                 .child(
                     div()
                         .flex()
                         .items_center()
                         .pl(z(8.))
-                        .children(audience.iter().take(shown).map(|u| ring(phoenix_ui_kit::avatar::avatar(app.user(*u), 24.))))
+                        .children(
+                            audience
+                                .iter()
+                                .take(shown)
+                                .map(|u| ring(phoenix_ui_kit::avatar::avatar(app.user(*u), 24.))),
+                        )
                         .children((more > 0).then(|| {
                             div()
                                 .ml(z(-8.))
@@ -256,7 +281,9 @@ pub struct PreviewEntry {
 
 impl PreviewEntry {
     pub fn should_fetch(&self, now: std::time::Instant) -> bool {
-        !self.loading && self.expires.is_none_or(|e| now > e) && (self.expires.is_some() || self.tries < 5)
+        !self.loading
+            && self.expires.is_none_or(|e| now > e)
+            && (self.expires.is_some() || self.tries < 5)
     }
 
     pub fn start(&mut self) {
@@ -289,9 +316,14 @@ pub fn can_fetch_preview(in_channel: bool, perms: Option<u64>) -> bool {
 }
 
 pub fn preview_allowed<H: AppHost>(app: &H, key: &str) -> bool {
-    let Some(k) = phoenix_backend::types::stream::parse_key(key) else { return false };
+    let Some(k) = phoenix_backend::types::stream::parse_key(key) else {
+        return false;
+    };
     let ch = Id(k.channel);
-    can_fetch_preview(app.voice_channel() == Some(ch), app.backend().channel_permissions(ch))
+    can_fetch_preview(
+        app.voice_channel() == Some(ch),
+        app.backend().channel_permissions(ch),
+    )
 }
 
 pub fn fetch_preview<H: AppHost>(app: &H, key: String, cx: &mut gpui::App) {
@@ -315,7 +347,12 @@ pub fn fetch_preview<H: AppHost>(app: &H, key: String, cx: &mut gpui::App) {
     cx.spawn(async move |cx| {
         let res = fut.await.map(|u| u.map(SharedString::from)).map_err(|_| ());
         cx.update(|cx| {
-            PREVIEWS.with(|p| p.borrow_mut().entry(key).or_default().finish(res, std::time::Instant::now()));
+            PREVIEWS.with(|p| {
+                p.borrow_mut()
+                    .entry(key)
+                    .or_default()
+                    .finish(res, std::time::Instant::now())
+            });
             cx.refresh_windows();
         });
     })
@@ -330,7 +367,11 @@ pub fn preview_loading(key: &str) -> bool {
     PREVIEWS.with(|p| p.borrow().get(key).is_some_and(|e| e.loading))
 }
 
-pub fn stream_preview<H: VoiceRowHost>(app: &H, user: Id, entity: gpui::Entity<H>) -> Option<AnyElement> {
+pub fn stream_preview<H: VoiceRowHost>(
+    app: &H,
+    user: Id,
+    entity: gpui::Entity<H>,
+) -> Option<AnyElement> {
     use gpui::{AnimationExt, FontWeight};
     if STREAM_HOVER.with(|h| h.get()) != Some(user.0) || !flags(user).stream {
         return None;
@@ -371,7 +412,14 @@ pub fn stream_preview<H: VoiceRowHost>(app: &H, user: Id, entity: gpui::Entity<H
                 .flex()
                 .justify_between()
                 .items_center()
-                .child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_MUTED))).child(phoenix_i18n::t!("voice.streaming")))
+                .child(
+                    div()
+                        .text_size(z(12.))
+                        .line_height(z(16.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(c(tok(idx::TEXT_MUTED)))
+                        .child(phoenix_i18n::t!("voice.streaming")),
+                )
                 .child(badge),
         )
         .child(
@@ -386,7 +434,13 @@ pub fn stream_preview<H: VoiceRowHost>(app: &H, user: Id, entity: gpui::Entity<H
                 .bg(c(tok(idx::BACKGROUND_SECONDARY_ALT)))
                 .shadow(phoenix_ui_kit::shadow::popout_shadow())
                 .map(|d| match url {
-                    Some(u) => d.child(gpui::img(u).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover)),
+                    Some(u) => d.child(
+                        gpui::img(u)
+                            .absolute()
+                            .inset_0()
+                            .size_full()
+                            .object_fit(gpui::ObjectFit::Cover),
+                    ),
                     None => d.child(
                         div()
                             .absolute()
@@ -440,7 +494,12 @@ pub fn stream_preview<H: VoiceRowHost>(app: &H, user: Id, entity: gpui::Entity<H
                     .line_height(z(18.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(c(tok(idx::CONTROL_CONNECTED_TEXT_DEFAULT)))
-                    .child(svg().path(phoenix_theme::icons::path("voice/screen")).size(z(16.)).text_color(c(tok(idx::CONTROL_CONNECTED_TEXT_DEFAULT))))
+                    .child(
+                        svg()
+                            .path(phoenix_theme::icons::path("voice/screen"))
+                            .size(z(16.))
+                            .text_color(c(tok(idx::CONTROL_CONNECTED_TEXT_DEFAULT))),
+                    )
                     .child(phoenix_i18n::t!("voice.watch_stream"))
                     .on_click(move |_, _, cx| {
                         let k = watch_key.clone();
@@ -457,18 +516,27 @@ pub fn stream_preview<H: VoiceRowHost>(app: &H, user: Id, entity: gpui::Entity<H
             },
         );
     Some(
-        phoenix_media::lru::deferred(gpui::anchored().position(point(b.right() + z(17.), b.top() - z(12.))).child(card))
-            .with_priority(1)
-            .into_any_element(),
+        phoenix_media::lru::deferred(
+            gpui::anchored()
+                .position(point(b.right() + z(17.), b.top() - z(12.)))
+                .child(card),
+        )
+        .with_priority(1)
+        .into_any_element(),
     )
 }
 
 pub fn watch_from_sidebar<H: AppHost>(app: &mut H, key: String, cx: &mut gpui::Context<H>) {
-    let Some(k) = phoenix_backend::types::stream::parse_key(&key) else { return };
+    let Some(k) = phoenix_backend::types::stream::parse_key(&key) else {
+        return;
+    };
     set_stream_hover(Id(k.owner), false);
     set_focus(Focus::Tile(Id(k.owner), true));
     if app.voice_channel() != Some(Id(k.channel)) {
-        drop(app.backend().voice_control(VoiceControl::WatchAfterJoin(key)));
+        drop(
+            app.backend()
+                .voice_control(VoiceControl::WatchAfterJoin(key)),
+        );
         app.join_voice(Some(Id(k.channel)), cx);
     } else {
         drop(app.backend().voice_control(VoiceControl::WatchStream(key)));
@@ -487,15 +555,20 @@ pub fn open_activity_menu(pos: gpui::Point<gpui::Pixels>, user: Id, window: &mut
 
 pub fn stream_menu<H: AppHost>(entity: gpui::Entity<H>) -> Option<AnyElement> {
     let (pos, user) = STREAM_MENU.with(|m| m.get())?;
-    let close: phoenix_ui_kit::context_menu::Dismiss = std::rc::Rc::new(|w: &mut gpui::Window, _: &mut gpui::App| {
-        STREAM_MENU.with(|m| m.set(None));
-        w.refresh();
-    });
+    let close: phoenix_ui_kit::context_menu::Dismiss =
+        std::rc::Rc::new(|w: &mut gpui::Window, _: &mut gpui::App| {
+            STREAM_MENU.with(|m| m.set(None));
+            w.refresh();
+        });
     let c2 = close.clone();
-    let items = vec![phoenix_ui_kit::context_menu::MenuItem::action(phoenix_i18n::t!("profile.view_all_activity"), None, move |_, w, cx| {
-        c2(w, cx);
-        entity.update(cx, |a, cx| a.open_profile_modal_at(user, 0, cx));
-    })];
+    let items = vec![phoenix_ui_kit::context_menu::MenuItem::action(
+        phoenix_i18n::t!("profile.view_all_activity"),
+        None,
+        move |_, w, cx| {
+            c2(w, cx);
+            entity.update(cx, |a, cx| a.open_profile_modal_at(user, 0, cx));
+        },
+    )];
     Some(phoenix_ui_kit::context_menu::render(pos, items, close))
 }
 
@@ -516,7 +589,11 @@ pub fn stream_card_with_header<H: VoiceRowHost>(
     cx: &mut gpui::App,
 ) -> Option<AnyElement> {
     use gpui::FontWeight;
-    let (header_px, header_fg) = if sidebar { (14., idx::TEXT_STRONG) } else { (12., idx::TEXT_DEFAULT) };
+    let (header_px, header_fg) = if sidebar {
+        (14., idx::TEXT_STRONG)
+    } else {
+        (12., idx::TEXT_DEFAULT)
+    };
     if !flags(user).stream {
         return None;
     }
@@ -525,7 +602,9 @@ pub fn stream_card_with_header<H: VoiceRowHost>(
     let key = app.stream_key_in(user)?;
     fetch_preview(app, key.clone(), cx);
     let url = preview_url(&key);
-    let g = ch.guild.and_then(|g| app.guilds().iter().find(|x| x.id == g));
+    let g = ch
+        .guild
+        .and_then(|g| app.guilds().iter().find(|x| x.id == g));
     let acronym = g.map(|g| g.acronym.clone()).unwrap_or_default();
     let icon = g.and_then(|g| match &g.icon {
         ImageRef::Url(u) => Some(u.clone()),
@@ -564,7 +643,12 @@ pub fn stream_card_with_header<H: VoiceRowHost>(
                 .line_height(z(header_px + 4.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(c(tok(header_fg)))
-                .child(div().min_w_0().text_ellipsis().child(phoenix_i18n::t!("profile.live_card")))
+                .child(
+                    div()
+                        .min_w_0()
+                        .text_ellipsis()
+                        .child(phoenix_i18n::t!("profile.live_card")),
+                )
                 .child(badge),
         )
         .child(
@@ -573,13 +657,20 @@ pub fn stream_card_with_header<H: VoiceRowHost>(
                 .flex()
                 .mr(z(4.))
                 .cursor_pointer()
-                .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("profile.more")))
+                .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                    "profile.more"
+                )))
                 .on_click(move |ev: &gpui::ClickEvent, window, cx| {
                     cx.stop_propagation();
                     STREAM_MENU.with(|m| m.set(Some((ev.position(), user))));
                     window.refresh();
                 })
-                .child(svg().path(phoenix_theme::icons::path("more-horizontal")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))),
+                .child(
+                    svg()
+                        .path(phoenix_theme::icons::path("more-horizontal"))
+                        .size(z(16.))
+                        .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
+                ),
         );
     let watch_key = key.clone();
     let watch_entity = entity.clone();
@@ -597,7 +688,14 @@ pub fn stream_card_with_header<H: VoiceRowHost>(
         .overflow_hidden()
         .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
         .map(|d| match url {
-            Some(u) => d.child(gpui::img(u).absolute().inset_0().size_full().rounded(z(8.)).object_fit(gpui::ObjectFit::Contain)),
+            Some(u) => d.child(
+                gpui::img(u)
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .rounded(z(8.))
+                    .object_fit(gpui::ObjectFit::Contain),
+            ),
             None => d.child(
                 div()
                     .absolute()
@@ -651,52 +749,72 @@ pub fn stream_card_with_header<H: VoiceRowHost>(
             None => d.child(acronym),
         });
     let open_entity = entity.clone();
-    let channel_row = div()
-        .flex()
-        .items_center()
-        .gap(z(4.))
-        .h(z(16.))
-        .child(guild_icon)
-        .child(svg().path(phoenix_theme::icons::path("chevron-right")).size(z(12.)).flex_none().text_color(subtle))
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .items_center()
-                .gap(z(2.))
-                .child(svg().path(phoenix_theme::icons::path(voice_icon)).size(z(12.)).flex_none().text_color(subtle))
-                .child(
+    let channel_row =
+        div()
+            .flex()
+            .items_center()
+            .gap(z(4.))
+            .h(z(16.))
+            .child(guild_icon)
+            .child(
+                svg()
+                    .path(phoenix_theme::icons::path("chevron-right"))
+                    .size(z(12.))
+                    .flex_none()
+                    .text_color(subtle),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .items_center()
+                    .gap(z(2.))
+                    .child(
+                        svg()
+                            .path(phoenix_theme::icons::path(voice_icon))
+                            .size(z(12.))
+                            .flex_none()
+                            .text_color(subtle),
+                    )
+                    .child(
+                        div()
+                            .id(("profile-stream-channel", user.0))
+                            .min_w_0()
+                            .cursor_pointer()
+                            .text_size(z(12.))
+                            .line_height(z(16.))
+                            .text_color(subtle)
+                            .text_ellipsis()
+                            .hover(|s| s.underline())
+                            .child(cname)
+                            .on_click(move |_, _, cx| {
+                                open_entity.update(cx, |a, cx| {
+                                    a.close_profile_popout();
+                                    a.open_channel_chat_from_card(cid, cx);
+                                })
+                            }),
+                    ),
+            )
+            .child(div().flex().flex_none().items_center().children(
+                people.iter().enumerate().map(|(n, u)| {
                     div()
-                        .id(("profile-stream-channel", user.0))
-                        .min_w_0()
-                        .cursor_pointer()
-                        .text_size(z(12.))
-                        .line_height(z(16.))
-                        .text_color(subtle)
-                        .text_ellipsis()
-                        .hover(|s| s.underline())
-                        .child(cname)
-                        .on_click(move |_, _, cx| {
-                            open_entity.update(cx, |a, cx| {
-                                a.close_profile_popout();
-                                a.open_channel_chat_from_card(cid, cx);
-                            })
-                        }),
-                ),
-        )
-        .child(div().flex().flex_none().items_center().children(people.iter().enumerate().map(|(n, u)| {
-            div().when(n + 1 < shown, |d| d.mr(z(-3.))).child(phoenix_ui_kit::avatar::avatar(app.user(*u), 16.))
-        })));
-    let join = H::join_voice_button(("profile-stream-join", user.0).into(), phoenix_i18n::t!("profile.join_voice"))
-        .w_full()
-        .line_height(z(18.))
-        .on_click(move |_, _, cx| {
-            entity.update(cx, |a, cx| {
-                a.close_profile_popout();
-                a.join_voice(Some(cid), cx);
-            })
-        });
+                        .when(n + 1 < shown, |d| d.mr(z(-3.)))
+                        .child(phoenix_ui_kit::avatar::avatar(app.user(*u), 16.))
+                }),
+            ));
+    let join = H::join_voice_button(
+        ("profile-stream-join", user.0).into(),
+        phoenix_i18n::t!("profile.join_voice"),
+    )
+    .w_full()
+    .line_height(z(18.))
+    .on_click(move |_, _, cx| {
+        entity.update(cx, |a, cx| {
+            a.close_profile_popout();
+            a.join_voice(Some(cid), cx);
+        })
+    });
     Some(
         div()
             .pb(z(8.))
@@ -744,7 +862,10 @@ mod preview_cache_tests {
     #[test]
     fn a_failed_preview_retries_after_ten_seconds_per_attempt_and_keeps_the_old_image() {
         let t = std::time::Instant::now();
-        let mut e = PreviewEntry { url: Some("old".into()), ..Default::default() };
+        let mut e = PreviewEntry {
+            url: Some("old".into()),
+            ..Default::default()
+        };
         e.start();
         e.finish(Err(()), t);
         assert_eq!(e.url.as_deref(), Some("old"));

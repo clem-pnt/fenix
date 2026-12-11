@@ -1,6 +1,5 @@
 use parking_lot::RwLock;
 
-
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AccountInfo {
     pub email: Option<String>,

@@ -45,7 +45,15 @@ pub fn from_origami(tension: f64, friction: f64) -> (f64, f64) {
 
 impl Spring {
     pub const fn at(pos: f64) -> Self {
-        Self { pos, vel: 0., to: pos, tension: 0., friction: 0., last_ms: 0, active: false }
+        Self {
+            pos,
+            vel: 0.,
+            to: pos,
+            tension: 0.,
+            friction: 0.,
+            last_ms: 0,
+            active: false,
+        }
     }
 
     pub fn set(&mut self, pos: f64) {
@@ -166,7 +174,9 @@ pub fn freeze_clock(ms: Option<i64>) {
 }
 
 pub fn now_ms() -> i64 {
-    CLOCK.with(Cell::get).unwrap_or_else(|| EPOCH.with(|e| e.elapsed().as_millis() as i64))
+    CLOCK
+        .with(Cell::get)
+        .unwrap_or_else(|| EPOCH.with(|e| e.elapsed().as_millis() as i64))
 }
 
 impl Corner {
@@ -199,7 +209,11 @@ pub fn store_path() -> Option<std::path::PathBuf> {
 }
 
 pub fn parse_saved(v: &serde_json::Value) -> Saved {
-    let corner = v.get("openPosition").and_then(|c| c.as_str()).and_then(Corner::from_key).unwrap_or(Corner::BottomRight);
+    let corner = v
+        .get("openPosition")
+        .and_then(|c| c.as_str())
+        .and_then(Corner::from_key)
+        .unwrap_or(Corner::BottomRight);
     let width = v
         .get("pipWidths")
         .and_then(|w| w.get("0"))
@@ -219,7 +233,13 @@ pub fn saved() -> Saved {
     let s = store_path()
         .and_then(|p| std::fs::read(p).ok())
         .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-        .map_or(Saved { corner: Corner::BottomRight, width: PIP_W }, |v| parse_saved(&v));
+        .map_or(
+            Saved {
+                corner: Corner::BottomRight,
+                width: PIP_W,
+            },
+            |v| parse_saved(&v),
+        );
     SAVED.with(|c| c.set(Some(s)));
     s
 }
@@ -257,7 +277,9 @@ pub fn height_for(width: f32) -> f32 {
 
 pub fn width_at(from: f32, to: f32, elapsed_ms: i64) -> Option<f32> {
     let t = elapsed_ms as f32 / WIDTH_MS;
-    (t < 1.).then(|| from + (to - from) * phoenix_ui_kit::hover::cubic_bezier(0.42, 0., 0.58, 1.)(t.max(0.)))
+    (t < 1.).then(|| {
+        from + (to - from) * phoenix_ui_kit::hover::cubic_bezier(0.42, 0., 0.58, 1.)(t.max(0.))
+    })
 }
 
 pub fn snap_width(width: f32, max_x: f32) -> f32 {
@@ -278,8 +300,20 @@ pub fn set_width(width: f32) {
 }
 
 pub fn translate(x: f32, y: f32, vw: f32, vh: f32, (w, h): (f32, f32)) -> (f32, f32) {
-    let x = if x < 0. { 0. } else if x > vw - w { vw - w } else { x };
-    let y = if y < 0. { 0. } else if y > vh - h { vh - h } else { y };
+    let x = if x < 0. {
+        0.
+    } else if x > vw - w {
+        vw - w
+    } else {
+        x
+    };
+    let y = if y < 0. {
+        0.
+    } else if y > vh - h {
+        vh - h
+    } else {
+        y
+    };
     (x, y)
 }
 
@@ -312,21 +346,25 @@ pub fn has_watched_stream<H: AppHost>(app: &H, ch_id: Id) -> bool {
     app.channel(ch_id).is_some_and(|ch| {
         ch.voice_users.iter().any(|&u| {
             let f = flags(u);
-            f.stream && app.stream_key(u).is_some_and(|k| app.voice().watching.contains(&k))
+            f.stream
+                && app
+                    .stream_key(u)
+                    .is_some_and(|k| app.voice().watching.contains(&k))
         })
     })
 }
 
 pub fn has_active_video<H: AppHost>(app: &H, ch_id: Id) -> bool {
     app.channel(ch_id).is_some_and(|ch| {
-        ch.voice_users.iter().any(|&u| {
-            flags(u).video && !app.user_video_disabled(u)
-        })
+        ch.voice_users
+            .iter()
+            .any(|&u| flags(u).video && !app.user_video_disabled(u))
     })
 }
 
 pub fn active<H: AppHost>(app: &H) -> bool {
-    app.voice_channel().is_some_and(|ch| has_watched_stream(app, ch) || has_active_video(app, ch))
+    app.voice_channel()
+        .is_some_and(|ch| has_watched_stream(app, ch) || has_active_video(app, ch))
         && !app.call_view_active()
         && !app.call_popout_open()
 }
@@ -336,11 +374,19 @@ thread_local! {
 }
 
 pub fn watched_streams<H: AppHost>(app: &H, ch_id: Id) -> Vec<Id> {
-    let Some(ch) = app.channel(ch_id) else { return Vec::new() };
+    let Some(ch) = app.channel(ch_id) else {
+        return Vec::new();
+    };
     ch.voice_users
         .iter()
         .copied()
-        .filter(|&u| u != app.me().id && flags(u).stream && app.stream_key(u).is_some_and(|k| app.voice().watching.contains(&k)))
+        .filter(|&u| {
+            u != app.me().id
+                && flags(u).stream
+                && app
+                    .stream_key(u)
+                    .is_some_and(|k| app.voice().watching.contains(&k))
+        })
         .collect()
 }
 
@@ -354,10 +400,18 @@ pub fn select_subject<H: AppHost>(app: &H, ch_id: Id) -> Option<(Id, bool)> {
     if users.is_empty() {
         return Some((app.me().id, false));
     }
-    if let Some(u) = PREFERRED.with(std::cell::Cell::get).filter(|u| watched_streams(app, ch_id).contains(u)) {
+    if let Some(u) = PREFERRED
+        .with(std::cell::Cell::get)
+        .filter(|u| watched_streams(app, ch_id).contains(u))
+    {
         return Some((u, true));
     }
-    if let Some(&u) = users.iter().find(|&&u| flags(u).stream && app.stream_key(u).is_some_and(|k| app.voice().watching.contains(&k))) {
+    if let Some(&u) = users.iter().find(|&&u| {
+        flags(u).stream
+            && app
+                .stream_key(u)
+                .is_some_and(|k| app.voice().watching.contains(&k))
+    }) {
         return Some((u, true));
     }
     if let Some(&u) = users.iter().find(|&&u| flags(u).video) {

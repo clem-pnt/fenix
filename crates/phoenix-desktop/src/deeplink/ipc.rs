@@ -22,20 +22,31 @@ pub fn endpoint() -> Option<PathBuf> {
         return Some(p);
     }
     let dir = phoenix_base::paths::config_dir()?;
-    let path = dir.join(if cfg!(unix) { "instance.sock" } else { "instance.port" });
+    let path = dir.join(if cfg!(unix) {
+        "instance.sock"
+    } else {
+        "instance.port"
+    });
     if !cfg!(unix) || path.as_os_str().len() < MAX_SOCKET_PATH {
         return Some(path);
     }
-    Some(std::env::temp_dir().join(format!("fenix-{:016x}.sock", fnv(path.as_os_str().as_encoded_bytes()))))
+    Some(std::env::temp_dir().join(format!(
+        "fenix-{:016x}.sock",
+        fnv(path.as_os_str().as_encoded_bytes())
+    )))
 }
 
 pub fn fnv(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3))
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3)
+    })
 }
 
 fn read_message(stream: impl std::io::Read) -> Option<Message> {
     let mut line = String::new();
-    BufReader::new(std::io::Read::take(stream, MAX_LINE)).read_line(&mut line).ok()?;
+    BufReader::new(std::io::Read::take(stream, MAX_LINE))
+        .read_line(&mut line)
+        .ok()?;
     Message::decode(&line)
 }
 
@@ -43,9 +54,13 @@ fn read_message(stream: impl std::io::Read) -> Option<Message> {
 pub fn forward(msg: &Message) -> bool {
     use std::os::unix::net::UnixStream;
     let Some(path) = endpoint() else { return false };
-    let Ok(mut s) = UnixStream::connect(&path) else { return false };
+    let Ok(mut s) = UnixStream::connect(&path) else {
+        return false;
+    };
     let _ = s.set_write_timeout(Some(TIMEOUT));
-    s.write_all(msg.encode().as_bytes()).and_then(|_| s.flush()).is_ok()
+    s.write_all(msg.encode().as_bytes())
+        .and_then(|_| s.flush())
+        .is_ok()
 }
 
 #[cfg(unix)]
@@ -88,19 +103,32 @@ pub fn listen(tx: UnboundedSender<Message>) -> bool {
 pub fn forward(msg: &Message) -> bool {
     use std::net::{Ipv4Addr, SocketAddr, TcpStream};
     let Some(path) = endpoint() else { return false };
-    let Some(port) = std::fs::read_to_string(&path).ok().and_then(|s| s.trim().parse::<u16>().ok()) else { return false };
+    let Some(port) = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|s| s.trim().parse::<u16>().ok())
+    else {
+        return false;
+    };
     let addr = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
-    let Ok(mut s) = TcpStream::connect_timeout(&addr, TIMEOUT) else { return false };
+    let Ok(mut s) = TcpStream::connect_timeout(&addr, TIMEOUT) else {
+        return false;
+    };
     let _ = s.set_write_timeout(Some(TIMEOUT));
-    s.write_all(msg.encode().as_bytes()).and_then(|_| s.flush()).is_ok()
+    s.write_all(msg.encode().as_bytes())
+        .and_then(|_| s.flush())
+        .is_ok()
 }
 
 #[cfg(not(unix))]
 pub fn listen(tx: UnboundedSender<Message>) -> bool {
     use std::net::{Ipv4Addr, TcpListener};
     let Some(path) = endpoint() else { return false };
-    let Ok(listener) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else { return false };
-    let Ok(port) = listener.local_addr().map(|a| a.port()) else { return false };
+    let Ok(listener) = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)) else {
+        return false;
+    };
+    let Ok(port) = listener.local_addr().map(|a| a.port()) else {
+        return false;
+    };
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -141,7 +169,10 @@ mod tests {
         let (tx, rx) = super::super::channel();
         assert!(!forward(&Message::default()));
         assert!(listen(tx));
-        let msg = Message { token: None, url: Some("discord://-/channels/1/2".into()) };
+        let msg = Message {
+            token: None,
+            url: Some("discord://-/channels/1/2".into()),
+        };
         assert!(forward(&msg));
         let got = futures::executor::block_on(futures::StreamExt::into_future(rx)).0;
         assert_eq!(got, Some(msg));

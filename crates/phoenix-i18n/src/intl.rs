@@ -33,11 +33,22 @@ fn parse(src: &'static str) -> HashMap<&'static str, LocaleData> {
             if let Some((c, d)) = cur.take() {
                 out.insert(c, d);
             }
-            cur = Some((code.trim(), LocaleData { first_day: 1, min_group: 1, group: ",", decimal: ".", ..Default::default() }));
+            cur = Some((
+                code.trim(),
+                LocaleData {
+                    first_day: 1,
+                    min_group: 1,
+                    group: ",",
+                    decimal: ".",
+                    ..Default::default()
+                },
+            ));
             continue;
         }
         let Some((_, d)) = cur.as_mut() else { continue };
-        let Some((k, v)) = line.split_once('\t') else { continue };
+        let Some((k, v)) = line.split_once('\t') else {
+            continue;
+        };
         match k {
             "hc" => d.hc12 = v == "h12",
             "first" => d.first_day = v.parse().unwrap_or(1),
@@ -72,14 +83,20 @@ fn parse(src: &'static str) -> HashMap<&'static str, LocaleData> {
 
 pub fn data(code: &str) -> &'static LocaleData {
     let t = all();
-    t.get(code).or_else(|| t.get("en-US")).expect("intl.txt has en-US")
+    t.get(code)
+        .or_else(|| t.get("en-US"))
+        .expect("intl.txt has en-US")
 }
 
 pub fn plural(code: &str, n: f64) -> &'static str {
     let d = data(code);
     if n.fract() != 0.0 || !n.is_finite() {
         let lang = code.split('-').next().unwrap_or("");
-        return if matches!(lang, "cs" | "lt") { "many" } else { "other" };
+        return if matches!(lang, "cs" | "lt") {
+            "many"
+        } else {
+            "other"
+        };
     }
     let i = n.abs() as u64;
     if i != 0 && i.is_multiple_of(1_000_000) && d.plural.get(1) == Some(&b'o') {
@@ -88,7 +105,11 @@ pub fn plural(code: &str, n: f64) -> &'static str {
             return "many";
         }
     }
-    let ix = if (i as usize) < d.plural.len() { i as usize } else { 100 + (i % 100) as usize };
+    let ix = if (i as usize) < d.plural.len() {
+        i as usize
+    } else {
+        100 + (i % 100) as usize
+    };
     match d.plural.get(ix) {
         Some(b'z') => "zero",
         Some(b'o') => "one",
@@ -189,8 +210,16 @@ pub fn format(code: &str, style: &str, p: &Parts, hour24: Option<bool>) -> Strin
     .unwrap_or("");
     let twelve = pat.contains("{a}");
     let periods = {
-        let (a, b) = if hour24 == Some(false) { (&d.periods_h12, &d.periods_auto) } else { (&d.periods_auto, &d.periods_h12) };
-        if a.get(p.hour as usize).is_some_and(|s| !s.is_empty()) { a } else { b }
+        let (a, b) = if hour24 == Some(false) {
+            (&d.periods_h12, &d.periods_auto)
+        } else {
+            (&d.periods_auto, &d.periods_h12)
+        };
+        if a.get(p.hour as usize).is_some_and(|s| !s.is_empty()) {
+            a
+        } else {
+            b
+        }
     };
     let months = d.months.get(months_for(style));
     let mut out = String::with_capacity(pat.len() + 8);
@@ -216,7 +245,12 @@ pub fn format(code: &str, style: &str, p: &Parts, hour24: Option<bool>) -> Strin
             "byy" => out.push_str(&format!("{:02}", (p.year + 543).rem_euclid(100))),
             "M" => out.push_str(&p.month.to_string()),
             "MM" => out.push_str(&format!("{:02}", p.month)),
-            "MMM" => out.push_str(months.and_then(|m| m.get(p.month as usize - 1)).copied().unwrap_or("")),
+            "MMM" => out.push_str(
+                months
+                    .and_then(|m| m.get(p.month as usize - 1))
+                    .copied()
+                    .unwrap_or(""),
+            ),
             "d" => out.push_str(&p.day.to_string()),
             "dd" => out.push_str(&format!("{:02}", p.day)),
             "E" => out.push_str(d.weekdays.get(p.weekday as usize).copied().unwrap_or("")),
@@ -237,7 +271,12 @@ pub fn format(code: &str, style: &str, p: &Parts, hour24: Option<bool>) -> Strin
 pub fn month_name(code: &str, month: u32, short: bool) -> &'static str {
     let d = data(code);
     let key = if short { "ll" } else { "LL" };
-    let pick = |k: &str| d.months.get(k).and_then(|m| m.get(month.wrapping_sub(1) as usize)).copied();
+    let pick = |k: &str| {
+        d.months
+            .get(k)
+            .and_then(|m| m.get(month.wrapping_sub(1) as usize))
+            .copied()
+    };
     match pick(key) {
         Some(s) if !s.chars().all(|c| c.is_ascii_digit()) => s,
         _ => pick("LL").unwrap_or(""),
@@ -245,7 +284,11 @@ pub fn month_name(code: &str, month: u32, short: bool) -> &'static str {
 }
 
 pub fn weekday_name(code: &str, from_monday: u32) -> &'static str {
-    data(code).weekdays.get(from_monday as usize).copied().unwrap_or("")
+    data(code)
+        .weekdays
+        .get(from_monday as usize)
+        .copied()
+        .unwrap_or("")
 }
 
 #[cfg(test)]
@@ -253,15 +296,31 @@ mod tests {
     use super::*;
 
     fn p(y: i32, mo: u32, d: u32, h: u32, mi: u32) -> Parts {
-        let dt = chrono::NaiveDate::from_ymd_opt(y, mo, d).unwrap().and_hms_opt(h, mi, 6).unwrap();
+        let dt = chrono::NaiveDate::from_ymd_opt(y, mo, d)
+            .unwrap()
+            .and_hms_opt(h, mi, 6)
+            .unwrap();
         Parts::of(&dt)
     }
 
     #[test]
     fn every_client_locale_has_data() {
         for l in super::super::languages::LANGUAGES {
-            assert!(all().contains_key(l.code), "{} missing from intl.txt", l.code);
-            assert!(!data(l.code).fmts.get("LT").copied().unwrap_or("").is_empty(), "{} has no LT", l.code);
+            assert!(
+                all().contains_key(l.code),
+                "{} missing from intl.txt",
+                l.code
+            );
+            assert!(
+                !data(l.code)
+                    .fmts
+                    .get("LT")
+                    .copied()
+                    .unwrap_or("")
+                    .is_empty(),
+                "{} has no LT",
+                l.code
+            );
         }
     }
 
@@ -275,7 +334,10 @@ mod tests {
         assert_eq!(format("pt-BR", "L", &d, None), "25/11/2009");
         assert_eq!(format("de", "L", &d, None), "25.11.09");
         assert_eq!(format("th", "LL", &d, None), "25 พฤศจิกายน 2552");
-        assert_eq!(format("zh-TW", "LT", &p(2009, 2, 5, 3, 4), None), "凌晨3:04");
+        assert_eq!(
+            format("zh-TW", "LT", &p(2009, 2, 5, 3, 4), None),
+            "凌晨3:04"
+        );
         assert_eq!(format("ru", "LL", &d, None), "25 ноября 2009 г.");
     }
 

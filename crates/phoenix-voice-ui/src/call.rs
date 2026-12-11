@@ -39,7 +39,10 @@ pub fn video_fit(in_strip: bool, aspect: Option<f32>) -> gpui::ObjectFit {
 }
 
 pub fn device_pixels(w: f32, h: f32, scale: f32) -> (u32, u32) {
-    ((w * scale).round().max(0.) as u32, (h * scale).round().max(0.) as u32)
+    (
+        (w * scale).round().max(0.) as u32,
+        (h * scale).round().max(0.) as u32,
+    )
 }
 
 pub const SPLIT_MIN_H: f32 = 230.;
@@ -56,7 +59,9 @@ fn split_path() -> Option<std::path::PathBuf> {
 
 pub fn stored_split_height() -> Option<f32> {
     if !SPLIT_LOADED.with(|l| l.replace(true)) {
-        let v = split_path().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|s| s.trim().parse::<f32>().ok());
+        let v = split_path()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|s| s.trim().parse::<f32>().ok());
         SPLIT_H.with(|h| h.set(v));
     }
     SPLIT_H.with(Cell::get)
@@ -84,7 +89,11 @@ pub fn split_height(stored: Option<f32>, column_h: f32, video: bool) -> f32 {
 }
 
 pub fn voice_avatar_size(n: usize, width: f32) -> f32 {
-    if (80. + 16.) * n as f32 > width { 40. } else { 80. }
+    if (80. + 16.) * n as f32 > width {
+        40.
+    } else {
+        80.
+    }
 }
 
 pub fn set_strip_open(open: bool) {
@@ -105,14 +114,19 @@ fn ease_in_out(x: f32) -> f32 {
 }
 
 pub fn overlay_opacity() -> (f32, bool) {
-    let Some(last) = LAST_MOVE.with(|c| c.get()) else { return (0., false) };
+    let Some(last) = LAST_MOVE.with(|c| c.get()) else {
+        return (0., false);
+    };
     let since = last.elapsed();
     if since >= IDLE_TIMEOUT {
         let p = (since - IDLE_TIMEOUT).as_secs_f32() / FADE.as_secs_f32();
         return (1. - ease_in_out(p), p < 1.);
     }
     match WAKE.with(|c| c.get()) {
-        Some(w) if w.elapsed() < FADE => (ease_in_out(w.elapsed().as_secs_f32() / FADE.as_secs_f32()), true),
+        Some(w) if w.elapsed() < FADE => (
+            ease_in_out(w.elapsed().as_secs_f32() / FADE.as_secs_f32()),
+            true,
+        ),
         _ => (1., false),
     }
 }
@@ -152,7 +166,9 @@ pub fn focus() -> Focus {
 pub const IDLE_TIMEOUT: Duration = Duration::from_millis(2000);
 
 pub fn idle() -> bool {
-    LAST_MOVE.with(|c| c.get()).is_none_or(|t| t.elapsed() >= IDLE_TIMEOUT)
+    LAST_MOVE
+        .with(|c| c.get())
+        .is_none_or(|t| t.elapsed() >= IDLE_TIMEOUT)
 }
 
 pub fn touch() {
@@ -164,7 +180,13 @@ pub fn show(ch: Id) {
 }
 
 pub fn set_chat_open(channel: Id, open: bool) {
-    CHAT_OPEN.with_borrow_mut(|c| if open { c.insert(channel) } else { c.remove(&channel) });
+    CHAT_OPEN.with_borrow_mut(|c| {
+        if open {
+            c.insert(channel)
+        } else {
+            c.remove(&channel)
+        }
+    });
 }
 
 pub fn chat_open(channel: Id) -> bool {
@@ -223,7 +245,14 @@ pub fn sort_key(stream: bool, video: bool, streaming: bool, name: &str, user: Id
 const MAX_VISIBLE_VIEWERS: usize = 5;
 
 pub fn visible_viewers(viewers: usize) -> (usize, Option<usize>) {
-    if viewers > MAX_VISIBLE_VIEWERS { (MAX_VISIBLE_VIEWERS - 1, Some(viewers - MAX_VISIBLE_VIEWERS + 1)) } else { (viewers, None) }
+    if viewers > MAX_VISIBLE_VIEWERS {
+        (
+            MAX_VISIBLE_VIEWERS - 1,
+            Some(viewers - MAX_VISIBLE_VIEWERS + 1),
+        )
+    } else {
+        (viewers, None)
+    }
 }
 
 pub const CHAT_W: f32 = 480.;
@@ -255,7 +284,11 @@ pub fn solo_veil_alpha(x: f32, y: f32) -> f32 {
 }
 
 pub fn rotated_aspect(width: u32, height: u32, rotation: u16) -> f32 {
-    if rotation % 180 == 90 { height as f32 / width as f32 } else { width as f32 / height as f32 }
+    if rotation % 180 == 90 {
+        height as f32 / width as f32
+    } else {
+        width as f32 / height as f32
+    }
 }
 
 pub fn stream_mute_shown(own: bool, has_video: bool, width: f32, muted: bool) -> bool {
@@ -263,10 +296,17 @@ pub fn stream_mute_shown(own: bool, has_video: bool, width: f32, muted: bool) ->
 }
 
 pub fn stream_empty_preview(light: bool) -> &'static str {
-    if light { "https://discord.com/assets/bc689a4cf705a445.svg" } else { "https://discord.com/assets/6b1a461f35c05c7a.svg" }
+    if light {
+        "https://discord.com/assets/bc689a4cf705a445.svg"
+    } else {
+        "https://discord.com/assets/6b1a461f35c05c7a.svg"
+    }
 }
 
-pub fn voice_status_icon(f: phoenix_model::VoiceFlags, local_muted: bool) -> Option<(&'static str, bool)> {
+pub fn voice_status_icon(
+    f: phoenix_model::VoiceFlags,
+    local_muted: bool,
+) -> Option<(&'static str, bool)> {
     if f.server_deaf {
         Some(("headphones-deny", true))
     } else if f.server_mute || local_muted {
@@ -288,11 +328,53 @@ mod tests {
     fn voice_status_icon_follows_client_priority() {
         use phoenix_model::VoiceFlags;
         assert_eq!(super::voice_status_icon(VoiceFlags::default(), false), None);
-        assert_eq!(super::voice_status_icon(VoiceFlags { self_mute: true, ..Default::default() }, false), Some(("mic-off", false)));
-        assert_eq!(super::voice_status_icon(VoiceFlags { self_deaf: true, self_mute: true, ..Default::default() }, false), Some(("headphones-off", false)));
-        assert_eq!(super::voice_status_icon(VoiceFlags { server_mute: true, self_deaf: true, ..Default::default() }, false), Some(("mic-deny", true)));
-        assert_eq!(super::voice_status_icon(VoiceFlags { server_deaf: true, server_mute: true, ..Default::default() }, false), Some(("headphones-deny", true)));
-        assert_eq!(super::voice_status_icon(VoiceFlags::default(), true), Some(("mic-deny", true)));
+        assert_eq!(
+            super::voice_status_icon(
+                VoiceFlags {
+                    self_mute: true,
+                    ..Default::default()
+                },
+                false
+            ),
+            Some(("mic-off", false))
+        );
+        assert_eq!(
+            super::voice_status_icon(
+                VoiceFlags {
+                    self_deaf: true,
+                    self_mute: true,
+                    ..Default::default()
+                },
+                false
+            ),
+            Some(("headphones-off", false))
+        );
+        assert_eq!(
+            super::voice_status_icon(
+                VoiceFlags {
+                    server_mute: true,
+                    self_deaf: true,
+                    ..Default::default()
+                },
+                false
+            ),
+            Some(("mic-deny", true))
+        );
+        assert_eq!(
+            super::voice_status_icon(
+                VoiceFlags {
+                    server_deaf: true,
+                    server_mute: true,
+                    ..Default::default()
+                },
+                false
+            ),
+            Some(("headphones-deny", true))
+        );
+        assert_eq!(
+            super::voice_status_icon(VoiceFlags::default(), true),
+            Some(("mic-deny", true))
+        );
     }
 
     #[test]
@@ -322,7 +404,10 @@ mod tests {
     #[test]
     fn tile_background_prefers_the_profile_theme() {
         let d = gpui::hsla(0.5, 0.5, 0.5, 1.);
-        assert_eq!(tile_fill(Some((0x0B_3D_4F, 0x22_C7_D8)), Some(d)), TileFill::Theme(0x0B_3D_4F, 0x22_C7_D8));
+        assert_eq!(
+            tile_fill(Some((0x0B_3D_4F, 0x22_C7_D8)), Some(d)),
+            TileFill::Theme(0x0B_3D_4F, 0x22_C7_D8)
+        );
         assert_eq!(tile_fill(Some((1, 2)), None), TileFill::Theme(1, 2));
         assert_eq!(tile_fill(None, Some(d)), TileFill::Avatar(d));
         assert_eq!(tile_fill(None, None), TileFill::Loading);
@@ -363,7 +448,13 @@ mod tests {
             sort_key(false, true, false, "bob", a),
             sort_key(true, true, true, "Carl", b),
         ];
-        let expect = [keys[4].clone(), keys[3].clone(), keys[2].clone(), keys[1].clone(), keys[0].clone()];
+        let expect = [
+            keys[4].clone(),
+            keys[3].clone(),
+            keys[2].clone(),
+            keys[1].clone(),
+            keys[0].clone(),
+        ];
         keys.sort();
         assert_eq!(keys, expect);
         assert!(sort_key(false, true, false, "Bob", a) < sort_key(true, false, true, "Bob", a));

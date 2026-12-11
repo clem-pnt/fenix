@@ -1,6 +1,9 @@
 use std::time::Duration;
 
-use gpui::{App, ClipboardItem, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*, svg};
+use gpui::{
+    App, ClipboardItem, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div,
+    prelude::*, svg,
+};
 
 use phoenix_theme::z;
 
@@ -24,7 +27,11 @@ impl RenderOnce for CodeCopy {
         self.text.hash(&mut h);
         let key = ("code-copy", h.finish() as usize);
         let copied = window.use_keyed_state(key, cx, |_, _| false);
-        let icon = if *copied.read(cx) { "check" } else { "chat/copy" };
+        let icon = if *copied.read(cx) {
+            "check"
+        } else {
+            "chat/copy"
+        };
         let text = self.text;
         div()
             .id(key)
@@ -34,7 +41,14 @@ impl RenderOnce for CodeCopy {
             .invisible()
             .group_hover(GROUP, |s| s.visible())
             .cursor_pointer()
-            .child(svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).text_color(phoenix_theme::c(phoenix_theme::tok(phoenix_theme::generated::idx::TEXT_CODE))))
+            .child(
+                svg()
+                    .path(phoenix_theme::icons::path(icon))
+                    .size(z(16.))
+                    .text_color(phoenix_theme::c(phoenix_theme::tok(
+                        phoenix_theme::generated::idx::TEXT_CODE,
+                    ))),
+            )
             .on_click(move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
                 copied.update(cx, |c, cx| {

@@ -10,10 +10,15 @@ pub struct MfaOptions {
 
 impl MfaOptions {
     pub fn methods(self) -> Vec<MfaMethod> {
-        [(self.webauthn, MfaMethod::Webauthn), (self.totp, MfaMethod::Totp), (self.backup, MfaMethod::Backup), (self.sms, MfaMethod::Sms)]
-            .into_iter()
-            .filter_map(|(on, m)| on.then_some(m))
-            .collect()
+        [
+            (self.webauthn, MfaMethod::Webauthn),
+            (self.totp, MfaMethod::Totp),
+            (self.backup, MfaMethod::Backup),
+            (self.sms, MfaMethod::Sms),
+        ]
+        .into_iter()
+        .filter_map(|(on, m)| on.then_some(m))
+        .collect()
     }
 }
 
@@ -155,6 +160,10 @@ pub struct LocationMetadata {
 
 impl Default for LocationMetadata {
     fn default() -> Self {
-        Self { consent_required: true, minimum_age: None, promo_email: None }
+        Self {
+            consent_required: true,
+            minimum_age: None,
+            promo_email: None,
+        }
     }
 }

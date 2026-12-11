@@ -26,15 +26,35 @@ pub fn toggle_ignore<H: ActionHost>(h: &mut H, user: Id, cx: &mut Context<H>) {
             true
         }
     });
-    let ok = if ignored { t!("ignore.done") } else { t!("ignore.undone") };
+    let ok = if ignored {
+        t!("ignore.done")
+    } else {
+        t!("ignore.undone")
+    };
     h.send_action(ActionRequest::Ignore { user, ignored }, Some(ok), cx);
 }
 
-pub fn set_member_role<H: ActionHost>(h: &mut H, guild: Id, user: Id, role: Id, add: bool, cx: &mut Context<H>) {
+pub fn set_member_role<H: ActionHost>(
+    h: &mut H,
+    guild: Id,
+    user: Id,
+    role: Id,
+    add: bool,
+    cx: &mut Context<H>,
+) {
     if let Some(roles) = h.member_roles_mut(guild, user) {
         members::toggle_role(roles, role, add);
     }
-    h.send_action(ActionRequest::SetRole { guild, user, role, add }, None, cx);
+    h.send_action(
+        ActionRequest::SetRole {
+            guild,
+            user,
+            role,
+            add,
+        },
+        None,
+        cx,
+    );
     cx.notify();
 }
 
@@ -47,6 +67,12 @@ pub fn set_local_role<H: ActionHost>(h: &mut H, guild: Id, user: Id, role: Id, o
     }
 }
 
-pub fn voice_moderate<H: ActionHost>(h: &mut H, guild: Id, user: Id, op: VoiceMod, cx: &mut Context<H>) {
+pub fn voice_moderate<H: ActionHost>(
+    h: &mut H,
+    guild: Id,
+    user: Id,
+    op: VoiceMod,
+    cx: &mut Context<H>,
+) {
     h.send_action(ActionRequest::VoiceMod { guild, user, op }, None, cx);
 }

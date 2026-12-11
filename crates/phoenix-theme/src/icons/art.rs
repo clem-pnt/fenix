@@ -49,11 +49,19 @@ fn avatar_source<'a>(js: &'a str, name: &str) -> Option<AvatarSource<'a>> {
     let head = &js[..at];
     let av = head.rfind("avatar:")? + "avatar:".len();
     let value = head[av..].trim_end_matches(',');
-    if let Some(b64) = value.strip_prefix('"').and_then(|v| v.strip_suffix('"')).and_then(|v| v.strip_prefix(DATA_PNG)) {
+    if let Some(b64) = value
+        .strip_prefix('"')
+        .and_then(|v| v.strip_suffix('"'))
+        .and_then(|v| v.strip_prefix(DATA_PNG))
+    {
         return Some(AvatarSource::Inline(b64));
     }
     let var = value.strip_suffix(".A")?;
-    if var.is_empty() || !var.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') {
+    if var.is_empty()
+        || !var
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+    {
         return None;
     }
     let mut end = at;
@@ -65,7 +73,10 @@ fn avatar_source<'a>(js: &'a str, name: &str) -> Option<AvatarSource<'a>> {
         }
         let rest = &js[i + var.len() + 1..];
         let open = rest.find('(')?;
-        if !rest[..open].chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$') {
+        if !rest[..open]
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+        {
             continue;
         }
         let digits = &rest[open + 1..];
@@ -99,15 +110,24 @@ fn load_tag_adopt(out: &Path) -> Option<[PathBuf; 4]> {
     if files.iter().all(|p| p.is_file()) {
         return Some(files);
     }
-    let entries: Vec<_> = super::discord_caches().iter().flat_map(|c| cache::asset_entries(c, ".js")).collect();
+    let entries: Vec<_> = super::discord_caches()
+        .iter()
+        .flat_map(|c| cache::asset_entries(c, ".js"))
+        .collect();
     let marker = format!("username:\"{}\"", TAG_ADOPT_NAMES[0]);
-    let js = entries.iter().find_map(|(_, p)| cache::read_body(p).filter(|b| b.contains(&marker)))?;
-    let sources: Vec<AvatarSource> = TAG_ADOPT_NAMES.iter().map(|n| avatar_source(&js, n)).collect::<Option<_>>()?;
+    let js = entries
+        .iter()
+        .find_map(|(_, p)| cache::read_body(p).filter(|b| b.contains(&marker)))?;
+    let sources: Vec<AvatarSource> = TAG_ADOPT_NAMES
+        .iter()
+        .map(|n| avatar_source(&js, n))
+        .collect::<Option<_>>()?;
     let mut pngs: Vec<Option<Vec<u8>>> = sources
         .iter()
         .map(|s| match s {
             AvatarSource::Inline(b) => base64::engine::general_purpose::STANDARD.decode(b).ok(),
-            AvatarSource::Module(id) => module_png(&js, id).and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok()),
+            AvatarSource::Module(id) => module_png(&js, id)
+                .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok()),
         })
         .collect();
     if pngs.iter().any(Option::is_none) {
@@ -115,12 +135,15 @@ fn load_tag_adopt(out: &Path) -> Option<[PathBuf; 4]> {
             if pngs.iter().all(Option::is_some) {
                 break;
             }
-            let Some(body) = cache::read_body(p) else { continue };
+            let Some(body) = cache::read_body(p) else {
+                continue;
+            };
             for (slot, src) in pngs.iter_mut().zip(&sources) {
                 if slot.is_none()
                     && let AvatarSource::Module(id) = src
                 {
-                    *slot = module_png(&body, id).and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok());
+                    *slot = module_png(&body, id)
+                        .and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok());
                 }
             }
         }
@@ -143,18 +166,25 @@ pub fn guild_upload() -> Option<&'static GuildUpload> {
     GUILD_UPLOAD.get().and_then(|o| o.as_ref())
 }
 
-const GUILD_UPLOAD_MARK: &str = "viewBox:\"0 0 80 80\",fill:\"none\",\"aria-hidden\":\"true\",children:[(0,";
+const GUILD_UPLOAD_MARK: &str =
+    "viewBox:\"0 0 80 80\",fill:\"none\",\"aria-hidden\":\"true\",children:[(0,";
 
 fn load_guild_upload(out: &Path) -> Option<GuildUpload> {
-    let art = GuildUpload { ring: out.join("guild-upload-ring.svg"), plus: out.join("guild-upload-plus.svg") };
+    let art = GuildUpload {
+        ring: out.join("guild-upload-ring.svg"),
+        plus: out.join("guild-upload-plus.svg"),
+    };
     if art.ring.is_file() && art.plus.is_file() {
         return Some(art);
     }
     let caches = super::discord_caches();
-    let js = caches.iter().flat_map(|c| cache::asset_entries(c, ".js")).find_map(|(_, p)| {
-        let body = cache::read_body(&p)?;
-        (body.contains(GUILD_UPLOAD_MARK) && body.contains("M54.8694")).then_some(body)
-    })?;
+    let js = caches
+        .iter()
+        .flat_map(|c| cache::asset_entries(c, ".js"))
+        .find_map(|(_, p)| {
+            let body = cache::read_body(&p)?;
+            (body.contains(GUILD_UPLOAD_MARK) && body.contains("M54.8694")).then_some(body)
+        })?;
     let (ring, plus) = upload_svgs(&js)?;
     std::fs::create_dir_all(out).ok()?;
     std::fs::write(&art.ring, ring).ok()?;
@@ -166,7 +196,10 @@ fn jsx_attrs(src: &str) -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut rest = src;
     while let Some(colon) = rest.find(":\"") {
-        let key = rest[..colon].trim_start_matches(',').trim_matches('"').to_owned();
+        let key = rest[..colon]
+            .trim_start_matches(',')
+            .trim_matches('"')
+            .to_owned();
         let after = &rest[colon + 2..];
         let Some(end) = after.find('"') else { break };
         let name = match key.as_str() {
@@ -185,19 +218,35 @@ fn upload_svgs(js: &str) -> Option<(String, String)> {
     let body = &js[start..];
     let body = &body[..body.find("]})")?];
     let (mut ring, mut plus) = (String::new(), String::new());
-    for el in body.split("(0,").skip(1).chain(std::iter::once(body.split("(0,").next().unwrap_or_default())) {
-        let Some(tag_start) = el.find("(\"") else { continue };
+    for el in body.split("(0,").skip(1).chain(std::iter::once(
+        body.split("(0,").next().unwrap_or_default(),
+    )) {
+        let Some(tag_start) = el.find("(\"") else {
+            continue;
+        };
         let tail = &el[tag_start + 2..];
-        let Some(tag_end) = tail.find('"') else { continue };
+        let Some(tag_end) = tail.find('"') else {
+            continue;
+        };
         let tag = &tail[..tag_end];
         if tag != "path" && tag != "circle" {
             continue;
         }
         let Some(open) = tail.find('{') else { continue };
-        let Some(close) = tail.rfind('}') else { continue };
+        let Some(close) = tail.rfind('}') else {
+            continue;
+        };
         let attrs = jsx_attrs(&tail[open + 1..close]);
-        let fill = attrs.iter().find(|(k, _)| k == "fill").map(|(_, v)| v.as_str()).unwrap_or("currentColor");
-        let el: String = attrs.iter().filter(|(k, _)| k != "fill").map(|(k, v)| format!(" {k}=\"{v}\"")).collect();
+        let fill = attrs
+            .iter()
+            .find(|(k, _)| k == "fill")
+            .map(|(_, v)| v.as_str())
+            .unwrap_or("currentColor");
+        let el: String = attrs
+            .iter()
+            .filter(|(k, _)| k != "fill")
+            .map(|(k, v)| format!(" {k}=\"{v}\""))
+            .collect();
         match (tag, fill) {
             ("path", "currentColor") => ring.push_str(&format!("<path{el} fill=\"#fff\"/>")),
             ("path", "white") => plus.push_str(&format!("<path{el} fill=\"#fff\"/>")),
@@ -207,26 +256,56 @@ fn upload_svgs(js: &str) -> Option<(String, String)> {
     if ring.is_empty() || plus.is_empty() {
         return None;
     }
-    let wrap = |inner: &str| format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"0 0 80 80\" fill=\"none\">{inner}</svg>");
+    let wrap = |inner: &str| {
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\" viewBox=\"0 0 80 80\" fill=\"none\">{inner}</svg>"
+        )
+    };
     Some((wrap(&ring), wrap(&plus)))
 }
 
 fn upload(out: &Path) -> Option<UploadArt> {
-    let side = |n: &str| (0..=UPLOAD_MAX_TILT).map(|d| out.join(format!("upload-{n}-r{d}.svg"))).collect::<Vec<_>>();
-    let art = UploadArt { one: side("one"), two: out.join("upload-two-glow.svg"), three: side("three") };
-    let all = || art.one.iter().chain(&art.three).chain(std::iter::once(&art.two));
+    let side = |n: &str| {
+        (0..=UPLOAD_MAX_TILT)
+            .map(|d| out.join(format!("upload-{n}-r{d}.svg")))
+            .collect::<Vec<_>>()
+    };
+    let art = UploadArt {
+        one: side("one"),
+        two: out.join("upload-two-glow.svg"),
+        three: side("three"),
+    };
+    let all = || {
+        art.one
+            .iter()
+            .chain(&art.three)
+            .chain(std::iter::once(&art.two))
+    };
     if all().all(|p| p.is_file()) {
         return Some(art);
     }
     let caches = super::discord_caches();
-    let css = caches.iter().flat_map(|c| cache::asset_entries(c, ".css")).find_map(|(_, p)| {
-        let body = cache::read_body(&p)?;
-        body.contains(".uploadDropModal_").then_some(body)
-    })?;
+    let css = caches
+        .iter()
+        .flat_map(|c| cache::asset_entries(c, ".css"))
+        .find_map(|(_, p)| {
+            let body = cache::read_body(&p)?;
+            body.contains(".uploadDropModal_").then_some(body)
+        })?;
     let hash = module_hash(&css, ".uploadDropModal_")?;
-    let names: Vec<String> = UPLOAD.iter().map(|class| art_url(&css, &format!(".{class}_{hash}"))).collect::<Option<_>>()?;
-    let svgs = caches.iter().flat_map(|c| cache::asset_entries(c, ".svg")).collect::<Vec<_>>();
-    let body = |name: &String| svgs.iter().find(|(k, _)| k == name).and_then(|e| cache::read_body(&e.1));
+    let names: Vec<String> = UPLOAD
+        .iter()
+        .map(|class| art_url(&css, &format!(".{class}_{hash}")))
+        .collect::<Option<_>>()?;
+    let svgs = caches
+        .iter()
+        .flat_map(|c| cache::asset_entries(c, ".svg"))
+        .collect::<Vec<_>>();
+    let body = |name: &String| {
+        svgs.iter()
+            .find(|(k, _)| k == name)
+            .and_then(|e| cache::read_body(&e.1))
+    };
     let [doc, image, code] = [body(&names[0])?, body(&names[1])?, body(&names[2])?];
     std::fs::create_dir_all(out).ok()?;
     for d in 0..=UPLOAD_MAX_TILT {
@@ -292,7 +371,10 @@ mod tests {
         let css = ".x_a{}.uploadDropModal_TLg-1o{display:flex}.document_TLg-1o{background-image:url(\"/assets/ab12.svg\")}";
         let hash = module_hash(css, ".uploadDropModal_").unwrap();
         assert_eq!(hash, "TLg-1o");
-        assert_eq!(art_url(css, &format!(".document_{hash}")).as_deref(), Some("ab12.svg"));
+        assert_eq!(
+            art_url(css, &format!(".document_{hash}")).as_deref(),
+            Some("ab12.svg")
+        );
         assert_eq!(art_url(css, ".code_TLg-1o"), None);
     }
 
@@ -303,17 +385,33 @@ mod tests {
         );
         let (ring, plus) = upload_svgs(&js).unwrap();
         assert!(ring.contains("<path fill-rule=\"evenodd\" clip-rule=\"evenodd\" d=\"M54.8694 2Z\" fill=\"#fff\"/>"), "{ring}");
-        assert!(!ring.contains("circle") && !ring.contains("M68 6Z"), "{ring}");
+        assert!(
+            !ring.contains("circle") && !ring.contains("M68 6Z"),
+            "{ring}"
+        );
         assert!(plus.contains("d=\"M68 6Z\""), "{plus}");
-        assert!(plus.starts_with("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\""));
+        assert!(
+            plus.starts_with(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"80\" height=\"80\""
+            )
+        );
     }
 
     #[test]
     fn finds_the_tag_adopt_avatars() {
         let js = r#"191663(h,v,A){var l=A(477900),Z=A(328006),t=A(857909),a=A(334840);function n(h){}let d=function(h){return[(0,l.jsx)(n,{avatar:Z.A,username:"Roka"}),(0,l.jsx)(n,{avatar:t.A,username:"hongo"}),(0,l.jsx)(n,{avatar:a.A,username:"Lily"}),(0,l.jsx)(n,{avatar:"data:image/png;base64,iVBOR==",username:"sharon"})]}},328006(A,B,g){g.d(B,{},{A:"data:image/png;base64,QUJD"})}"#;
-        assert_eq!(avatar_source(js, "Roka"), Some(AvatarSource::Module("328006")));
-        assert_eq!(avatar_source(js, "Lily"), Some(AvatarSource::Module("334840")));
-        assert_eq!(avatar_source(js, "sharon"), Some(AvatarSource::Inline("iVBOR==")));
+        assert_eq!(
+            avatar_source(js, "Roka"),
+            Some(AvatarSource::Module("328006"))
+        );
+        assert_eq!(
+            avatar_source(js, "Lily"),
+            Some(AvatarSource::Module("334840"))
+        );
+        assert_eq!(
+            avatar_source(js, "sharon"),
+            Some(AvatarSource::Inline("iVBOR=="))
+        );
         assert_eq!(module_png(js, "328006"), Some("QUJD"));
         assert_eq!(module_png(js, "857909"), None);
     }

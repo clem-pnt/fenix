@@ -1,4 +1,7 @@
-use gpui::{AnyElement, App, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*, svg};
+use gpui::{
+    AnyElement, App, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img,
+    prelude::*, svg,
+};
 
 use gpui::{Context, Entity};
 use phoenix_media as media;
@@ -17,7 +20,11 @@ pub trait AttachHost: ChatHost {
 }
 
 fn named_icon(name: &str, size: f32, color: gpui::Hsla) -> gpui::Svg {
-    svg().path(phoenix_theme::icons::path(name)).flex_none().size(z(size)).text_color(color)
+    svg()
+        .path(phoenix_theme::icons::path(name))
+        .flex_none()
+        .size(z(size))
+        .text_color(color)
 }
 
 pub fn file_card<H: ChatHost>(a: &Attachment) -> AnyElement {
@@ -46,7 +53,15 @@ pub fn file_card_tagged<H: ChatHost>(a: &Attachment, node_id: Option<String>) ->
                 .node_opt("attachment", node_id)
                 .flex()
                 .items_center()
-                .child(img(SharedString::new_static(file_icon_url(file_class(&a.filename)))).flex_none().w(z(30.)).h(z(40.)).mr(z(8.)))
+                .child(
+                    img(SharedString::new_static(file_icon_url(file_class(
+                        &a.filename,
+                    ))))
+                    .flex_none()
+                    .w(z(30.))
+                    .h(z(40.))
+                    .mr(z(8.)),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -64,10 +79,18 @@ pub fn file_card_tagged<H: ChatHost>(a: &Attachment, node_id: Option<String>) ->
                                 .child(a.filename.clone())
                                 .when(remote, |d| d.on_click(move |_, _, cx| cx.open_url(&link))),
                         )
-                        .child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_MUTED)).child(human_size(a.size))),
+                        .child(
+                            div()
+                                .text_size(z(12.))
+                                .line_height(z(16.))
+                                .text_color(tk(idx::TEXT_MUTED))
+                                .child(human_size(a.size)),
+                        ),
                 ),
         )
-        .when(remote, |d| d.children(H::media_bar(a, group.clone(), 432., false, false)))
+        .when(remote, |d| {
+            d.children(H::media_bar(a, group.clone(), 432., false, false))
+        })
         .into_any_element()
 }
 
@@ -81,7 +104,10 @@ fn control_icon(id: String, name: &str) -> gpui::Stateful<gpui::Div> {
         .p(z(4.))
         .cursor_pointer()
         .active(|s| s.mt(z(1.)).mb(z(-1.)))
-        .child(named_icon(name, 16., tk(idx::INTERACTIVE_TEXT_ACTIVE)).group_hover(group, |s| s.text_color(gpui::white())))
+        .child(
+            named_icon(name, 16., tk(idx::INTERACTIVE_TEXT_ACTIVE))
+                .group_hover(group, |s| s.text_color(gpui::white())),
+        )
 }
 
 fn track(progress: f32) -> gpui::Div {
@@ -98,7 +124,15 @@ fn track(progress: f32) -> gpui::Div {
                 .h(z(6.))
                 .rounded(z(3.))
                 .bg(tk(idx::PRIMARY_300).opacity(0.3))
-                .child(div().absolute().top_0().left_0().h_full().w(gpui::relative(progress)).bg(tk(idx::BRAND_500))),
+                .child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .h_full()
+                        .w(gpui::relative(progress))
+                        .bg(tk(idx::BRAND_500)),
+                ),
         )
 }
 
@@ -120,7 +154,11 @@ fn duration_label<H: ChatHost>() -> gpui::Div {
 
 pub fn audio_card(a: &Attachment, cx: &App) -> AnyElement {
     let url = a.url.clone();
-    let open = if a.original.is_empty() { a.url.clone() } else { a.original.clone() };
+    let open = if a.original.is_empty() {
+        a.url.clone()
+    } else {
+        a.original.clone()
+    };
     let dl = url.clone();
     let probe = url.clone();
     div()
@@ -138,7 +176,13 @@ pub fn audio_card(a: &Attachment, cx: &App) -> AnyElement {
         .child(
             div()
                 .flex()
-                .child(div().flex_none().w(z(24.)).h(z(40.)).opacity(0.6).child(img(SharedString::new_static(file_icon_url("audio"))).w(z(24.)).h(z(32.))))
+                .child(
+                    div().flex_none().w(z(24.)).h(z(40.)).opacity(0.6).child(
+                        img(SharedString::new_static(file_icon_url("audio")))
+                            .w(z(24.))
+                            .h(z(32.)),
+                    ),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -157,7 +201,14 @@ pub fn audio_card(a: &Attachment, cx: &App) -> AnyElement {
                                 .child(a.filename.clone())
                                 .on_click(move |_, _, cx| cx.open_url(&open)),
                         )
-                        .child(div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_MUTED)).opacity(0.7).child(human_size(a.size))),
+                        .child(
+                            div()
+                                .text_size(z(12.))
+                                .line_height(z(16.))
+                                .text_color(tk(idx::TEXT_MUTED))
+                                .opacity(0.7)
+                                .child(human_size(a.size)),
+                        ),
                 )
                 .child(
                     div()
@@ -165,7 +216,11 @@ pub fn audio_card(a: &Attachment, cx: &App) -> AnyElement {
                         .flex_none()
                         .h(z(24.))
                         .cursor_pointer()
-                        .child(named_icon("download", 24., tk(idx::INTERACTIVE_TEXT_DEFAULT)))
+                        .child(named_icon(
+                            "download",
+                            24.,
+                            tk(idx::INTERACTIVE_TEXT_DEFAULT),
+                        ))
                         .on_click(move |_, _, cx| cx.open_url(&dl)),
                 ),
         )
@@ -184,7 +239,11 @@ pub fn video_group(url: &str) -> SharedString {
 
 pub fn video_card<H: ChatHost>(a: &Attachment, (w, h): (f32, f32), cx: &App) -> AnyElement {
     let poster = media::video_poster(&a.url, media::device_px(w), media::device_px(h));
-    let original = if a.original.is_empty() { a.url.clone() } else { a.original.clone() };
+    let original = if a.original.is_empty() {
+        a.url.clone()
+    } else {
+        a.original.clone()
+    };
     let group = video_group(&a.url);
     if video_player::supported() && loadable(&original) {
         let spec = video_player::Spec {
@@ -196,7 +255,10 @@ pub fn video_card<H: ChatHost>(a: &Attachment, (w, h): (f32, f32), cx: &App) -> 
             width: w,
             radius: 8.,
             viewer: Some(media::ViewerImage {
-                url: { let (vw, vh) = media::viewer_size(a.width, a.height); media::resized(&a.url, vw, vh) },
+                url: {
+                    let (vw, vh) = media::viewer_size(a.width, a.height);
+                    media::resized(&a.url, vw, vh)
+                },
                 original: a.original.clone(),
                 filename: a.filename.clone(),
                 width: a.width,
@@ -228,13 +290,19 @@ pub fn video_card<H: ChatHost>(a: &Attachment, (w, h): (f32, f32), cx: &App) -> 
         .cursor_pointer()
         .child(img(poster).size_full().object_fit(gpui::ObjectFit::Cover))
         .child(
-            div().absolute().inset_0().flex().items_center().justify_center().child(
-                div()
-                    .p(z(12.))
-                    .rounded_full()
-                    .bg(tk(idx::OPACITY_BLACK_60))
-                    .child(named_icon("play", 24., gpui::white())),
-            ),
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    div()
+                        .p(z(12.))
+                        .rounded_full()
+                        .bg(tk(idx::OPACITY_BLACK_60))
+                        .child(named_icon("play", 24., gpui::white())),
+                ),
         )
         .child(
             div()
@@ -325,7 +393,9 @@ pub fn stream_open_button(url: SharedString) -> AnyElement {
         .group_hover(EMBED_STREAM_GROUP, |s| s.opacity(0.6))
         .hover(|s| s.opacity(1.))
         .cursor_pointer()
-        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("msg.open_link")))
+        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+            "msg.open_link"
+        )))
         .child(named_icon("call/popout", 20., gpui::white()))
         .on_click(move |_, _, cx| {
             cx.stop_propagation();
@@ -336,7 +406,11 @@ pub fn stream_open_button(url: SharedString) -> AnyElement {
 
 pub use crate::embed::EMBED_STREAM_GROUP;
 
-pub fn upload_progress_card<H: AttachHost>(app: &H, entity: &Entity<H>, msg: &Message) -> Option<AnyElement> {
+pub fn upload_progress_card<H: AttachHost>(
+    app: &H,
+    entity: &Entity<H>,
+    msg: &Message,
+) -> Option<AnyElement> {
     if msg.send_state != SendState::Sending {
         return None;
     }
@@ -347,7 +421,12 @@ pub fn upload_progress_card<H: AttachHost>(app: &H, entity: &Entity<H>, msg: &Me
     let key = s.key;
     let e = entity.clone();
     let row = if done {
-        div().text_size(z(12.)).line_height(z(16.)).text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("chat.upload_processing")).into_any_element()
+        div()
+            .text_size(z(12.))
+            .line_height(z(16.))
+            .text_color(tk(idx::TEXT_MUTED))
+            .child(phoenix_i18n::t!("chat.upload_processing"))
+            .into_any_element()
     } else {
         div()
             .w_full()
@@ -355,7 +434,14 @@ pub fn upload_progress_card<H: AttachHost>(app: &H, entity: &Entity<H>, msg: &Me
             .rounded(z(3.))
             .bg(tk(idx::BACKGROUND_MOD_NORMAL))
             .overflow_hidden()
-            .child(div().h_full().rounded(z(3.)).bg(tk(idx::CONTROL_BRAND_FOREGROUND)).min_w(z(10.)).w(gpui::relative(frac)))
+            .child(
+                div()
+                    .h_full()
+                    .rounded(z(3.))
+                    .bg(tk(idx::CONTROL_BRAND_FOREGROUND))
+                    .min_w(z(10.))
+                    .w(gpui::relative(frac)),
+            )
             .into_any_element()
     };
     Some(
@@ -371,7 +457,13 @@ pub fn upload_progress_card<H: AttachHost>(app: &H, entity: &Entity<H>, msg: &Me
             .shadow(phoenix_ui_kit::shadow::low_shadow())
             .flex()
             .items_center()
-            .child(img(SharedString::new_static(file_icon_url(s.icon_class))).flex_none().w(z(30.)).h(z(40.)).mr(z(8.)))
+            .child(
+                img(SharedString::new_static(file_icon_url(s.icon_class)))
+                    .flex_none()
+                    .w(z(30.))
+                    .h(z(40.))
+                    .mr(z(8.)),
+            )
             .child(
                 div()
                     .flex_1()
@@ -399,7 +491,10 @@ pub fn upload_progress_card<H: AttachHost>(app: &H, entity: &Entity<H>, msg: &Me
                                         .text_size(z(16.))
                                         .line_height(z(20.))
                                         .text_color(tk(idx::TEXT_MUTED))
-                                        .child(SharedString::from(format!("\u{2014} {}", human_size(s.size)))),
+                                        .child(SharedString::from(format!(
+                                            "\u{2014} {}",
+                                            human_size(s.size)
+                                        ))),
                                 )
                             }),
                     )
@@ -414,8 +509,15 @@ pub fn upload_progress_card<H: AttachHost>(app: &H, entity: &Entity<H>, msg: &Me
                         .cursor_pointer()
                         .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
                         .hover(|s| s.text_color(tk(idx::INTERACTIVE_TEXT_HOVER)))
-                        .child(svg().path(phoenix_theme::icons::path("close")).flex_none().size(z(24.)))
-                        .on_click(move |_, window, cx| e.update(cx, |a, cx| a.cancel_sending(key, window, cx))),
+                        .child(
+                            svg()
+                                .path(phoenix_theme::icons::path("close"))
+                                .flex_none()
+                                .size(z(24.)),
+                        )
+                        .on_click(move |_, window, cx| {
+                            e.update(cx, |a, cx| a.cancel_sending(key, window, cx))
+                        }),
                 )
             })
             .into_any_element(),
@@ -432,7 +534,11 @@ mod embed_click_tests {
     struct Scene(Rc<Cell<u32>>);
 
     impl gpui::Render for Scene {
-        fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+        fn render(
+            &mut self,
+            _: &mut gpui::Window,
+            _: &mut gpui::Context<Self>,
+        ) -> impl IntoElement {
             let hits = self.0.clone();
             div().size(px(600.)).child(
                 div()
@@ -454,9 +560,15 @@ mod embed_click_tests {
         cx.run_until_parked();
         let center = cx.debug_bounds("thumb").unwrap().center();
         let zoom = phoenix_theme::zoom();
-        cx.simulate_click(point(center.x - px(15. * zoom), center.y), Modifiers::none());
+        cx.simulate_click(
+            point(center.x - px(15. * zoom), center.y),
+            Modifiers::none(),
+        );
         assert_eq!(hits.get(), 0);
-        cx.simulate_click(point(center.x + px(12. * zoom), center.y), Modifiers::none());
+        cx.simulate_click(
+            point(center.x + px(12. * zoom), center.y),
+            Modifiers::none(),
+        );
         assert_eq!(hits.get(), 0);
         cx.simulate_click(point(center.x, center.y + px(150.)), Modifiers::none());
         assert_eq!(hits.get(), 1);

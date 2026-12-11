@@ -23,7 +23,12 @@ pub struct Quality {
 
 impl Default for Quality {
     fn default() -> Self {
-        Self { preset: Preset::Video, resolution: 720, fps: 30, sound: true }
+        Self {
+            preset: Preset::Video,
+            resolution: 720,
+            fps: 30,
+            sound: true,
+        }
     }
 }
 
@@ -86,7 +91,10 @@ pub fn preset_choices(preset: Preset) -> &'static [(u32, u32)] {
 
 pub fn resolve(q: Quality, perks: Perks) -> (u32, u32) {
     let documents = q.preset == Preset::Documents;
-    if let Some(&(r, f)) = preset_choices(q.preset).iter().find(|&&(r, f)| allowed(perks, r, f, documents)) {
+    if let Some(&(r, f)) = preset_choices(q.preset)
+        .iter()
+        .find(|&&(r, f)| allowed(perks, r, f, documents))
+    {
         return (r, f);
     }
     let fps = if documents { 30 } else { q.fps };
@@ -101,15 +109,25 @@ pub fn resolve(q: Quality, perks: Perks) -> (u32, u32) {
 
 pub fn for_camera(q: Quality) -> Quality {
     Quality {
-        preset: if q.preset == Preset::Documents { Preset::Video } else { q.preset },
+        preset: if q.preset == Preset::Documents {
+            Preset::Video
+        } else {
+            q.preset
+        },
         resolution: if q.resolution == 0 { 720 } else { q.resolution },
         ..q
     }
 }
 
 pub fn frame_size(resolution: u32, source: Option<(u32, u32)>) -> (u32, u32) {
-    let (sw, sh) = source.filter(|&(w, h)| w > 0 && h > 0).unwrap_or((1920, 1080));
-    let h = if resolution == 0 { sh } else { resolution.min(sh) };
+    let (sw, sh) = source
+        .filter(|&(w, h)| w > 0 && h > 0)
+        .unwrap_or((1920, 1080));
+    let h = if resolution == 0 {
+        sh
+    } else {
+        resolution.min(sh)
+    };
     let w = ((u64::from(h) * u64::from(sw) / u64::from(sh.max(1))) as u32).max(2);
     (w & !1, h & !1)
 }
@@ -118,7 +136,11 @@ pub const BITRATE_HIGH: u32 = 9_000_000;
 pub const BITRATE_DEFAULT: u32 = 3_500_000;
 
 pub fn bitrate(resolution: u32, fps: u32) -> u32 {
-    if (resolution == 0 && fps >= 10) || resolution > 720 || fps > 30 { BITRATE_HIGH } else { BITRATE_DEFAULT }
+    if (resolution == 0 && fps >= 10) || resolution > 720 || fps > 30 {
+        BITRATE_HIGH
+    } else {
+        BITRATE_DEFAULT
+    }
 }
 
 pub fn key(guild: Option<u64>, channel: u64, owner: u64) -> String {
@@ -138,8 +160,16 @@ pub struct Key {
 pub fn parse_key(k: &str) -> Option<Key> {
     let p: Vec<&str> = k.split(':').collect();
     match p.as_slice() {
-        ["guild", g, c, o] => Some(Key { guild: Some(g.parse().ok()?), channel: c.parse().ok()?, owner: o.parse().ok()? }),
-        ["call", c, o] => Some(Key { guild: None, channel: c.parse().ok()?, owner: o.parse().ok()? }),
+        ["guild", g, c, o] => Some(Key {
+            guild: Some(g.parse().ok()?),
+            channel: c.parse().ok()?,
+            owner: o.parse().ok()?,
+        }),
+        ["call", c, o] => Some(Key {
+            guild: None,
+            channel: c.parse().ok()?,
+            owner: o.parse().ok()?,
+        }),
         _ => None,
     }
 }
@@ -167,7 +197,10 @@ pub fn notify_option_shown(guild: bool, members: Option<u32>) -> bool {
 pub const PREVIEW_RETRY_MS: u64 = 60_000;
 
 pub fn is_black(rgba: &[u8]) -> bool {
-    rgba.as_chunks::<4>().0.iter().all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
+    rgba.as_chunks::<4>()
+        .0
+        .iter()
+        .all(|p| p[0] == 0 && p[1] == 0 && p[2] == 0)
 }
 
 #[cfg(test)]
@@ -187,23 +220,100 @@ mod tests {
     #[test]
     fn presets_follow_the_client_table() {
         let free = Perks::default();
-        let nitro = Perks { nitro: true, guild_tier: 0 };
+        let nitro = Perks {
+            nitro: true,
+            guild_tier: 0,
+        };
         assert_eq!(resolve(Quality::default(), free), (720, 30));
         assert_eq!(resolve(Quality::default(), nitro), (1440, 60));
-        assert_eq!(resolve(Quality { preset: Preset::Video, ..Default::default() }, Perks { nitro: false, guild_tier: 1 }), (720, 60));
-        assert_eq!(resolve(Quality { preset: Preset::Documents, ..Default::default() }, nitro), (0, 15));
-        assert_eq!(resolve(Quality { preset: Preset::Documents, ..Default::default() }, free), (0, 5));
-        assert_eq!(resolve(Quality { preset: Preset::Custom, resolution: 1080, fps: 60, sound: true }, nitro), (1080, 60));
-        assert_eq!(resolve(Quality { preset: Preset::Custom, resolution: 1080, fps: 60, sound: true }, free), (720, 30));
+        assert_eq!(
+            resolve(
+                Quality {
+                    preset: Preset::Video,
+                    ..Default::default()
+                },
+                Perks {
+                    nitro: false,
+                    guild_tier: 1
+                }
+            ),
+            (720, 60)
+        );
+        assert_eq!(
+            resolve(
+                Quality {
+                    preset: Preset::Documents,
+                    ..Default::default()
+                },
+                nitro
+            ),
+            (0, 15)
+        );
+        assert_eq!(
+            resolve(
+                Quality {
+                    preset: Preset::Documents,
+                    ..Default::default()
+                },
+                free
+            ),
+            (0, 5)
+        );
+        assert_eq!(
+            resolve(
+                Quality {
+                    preset: Preset::Custom,
+                    resolution: 1080,
+                    fps: 60,
+                    sound: true
+                },
+                nitro
+            ),
+            (1080, 60)
+        );
+        assert_eq!(
+            resolve(
+                Quality {
+                    preset: Preset::Custom,
+                    resolution: 1080,
+                    fps: 60,
+                    sound: true
+                },
+                free
+            ),
+            (720, 30)
+        );
         assert!(!allowed(free, 1080, 30, false));
-        assert!(allowed(Perks { nitro: false, guild_tier: 2 }, 1080, 30, false));
+        assert!(allowed(
+            Perks {
+                nitro: false,
+                guild_tier: 2
+            },
+            1080,
+            30,
+            false
+        ));
     }
 
     #[test]
     fn stream_keys_round_trip() {
         assert_eq!(key(Some(1), 2, 3), "guild:1:2:3");
-        assert_eq!(parse_key("guild:1:2:3"), Some(Key { guild: Some(1), channel: 2, owner: 3 }));
-        assert_eq!(parse_key("call:2:3"), Some(Key { guild: None, channel: 2, owner: 3 }));
+        assert_eq!(
+            parse_key("guild:1:2:3"),
+            Some(Key {
+                guild: Some(1),
+                channel: 2,
+                owner: 3
+            })
+        );
+        assert_eq!(
+            parse_key("call:2:3"),
+            Some(Key {
+                guild: None,
+                channel: 2,
+                owner: 3
+            })
+        );
         assert_eq!(parse_key("nope"), None);
     }
 
@@ -216,9 +326,19 @@ mod tests {
 
     #[test]
     fn camera_sources_drop_screen_share_and_source_resolution() {
-        let q = for_camera(Quality { preset: Preset::Documents, resolution: 0, fps: 15, sound: true });
+        let q = for_camera(Quality {
+            preset: Preset::Documents,
+            resolution: 0,
+            fps: 15,
+            sound: true,
+        });
         assert_eq!((q.preset, q.resolution, q.fps), (Preset::Video, 720, 15));
-        let custom = Quality { preset: Preset::Custom, resolution: 1080, fps: 60, sound: false };
+        let custom = Quality {
+            preset: Preset::Custom,
+            resolution: 1080,
+            fps: 60,
+            sound: false,
+        };
         assert_eq!(for_camera(custom), custom);
     }
 

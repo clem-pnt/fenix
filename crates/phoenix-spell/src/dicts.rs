@@ -36,7 +36,13 @@ pub fn search_dirs() -> Vec<PathBuf> {
         if let Some(h) = &home {
             out.push(h.join(".local/share/hunspell"));
         }
-        for d in ["/usr/share/hunspell", "/usr/share/myspell", "/usr/share/myspell/dicts", "/usr/local/share/hunspell", "/app/share/hunspell"] {
+        for d in [
+            "/usr/share/hunspell",
+            "/usr/share/myspell",
+            "/usr/share/myspell/dicts",
+            "/usr/local/share/hunspell",
+            "/app/share/hunspell",
+        ] {
             out.push(PathBuf::from(d));
         }
     }
@@ -46,7 +52,9 @@ pub fn search_dirs() -> Vec<PathBuf> {
 pub fn scan(dirs: &[PathBuf]) -> Vec<Available> {
     let mut out: Vec<Available> = Vec::new();
     for dir in dirs {
-        let Ok(rd) = std::fs::read_dir(dir) else { continue };
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            continue;
+        };
         let mut names: Vec<PathBuf> = rd.filter_map(|e| e.ok().map(|e| e.path())).collect();
         names.sort();
         for dic in names {
@@ -54,11 +62,17 @@ pub fn scan(dirs: &[PathBuf]) -> Vec<Available> {
                 continue;
             }
             let aff = dic.with_extension("aff");
-            let Some(code) = dic.file_stem().and_then(|s| s.to_str()) else { continue };
+            let Some(code) = dic.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
             if !aff.is_file() || code.starts_with("hyph") || out.iter().any(|a| a.code == code) {
                 continue;
             }
-            out.push(Available { code: code.to_owned(), aff, dic });
+            out.push(Available {
+                code: code.to_owned(),
+                aff,
+                dic,
+            });
         }
     }
     out
@@ -119,15 +133,21 @@ pub fn resolve<'a>(wanted: &[String], available: &'a [Available]) -> Vec<&'a Ava
         let lang = w.split('_').next().unwrap_or(w);
         let exact = available.iter().find(|a| normalize(&a.code) == *w);
         let fallback = || {
-            available.iter().find(|a| normalize(&a.code) == lang).or_else(|| {
-                let mut same: Vec<&Available> = available.iter().filter(|a| normalize(&a.code).split('_').next() == Some(lang)).collect();
-                same.sort_by_key(|a| {
-                    let n = normalize(&a.code);
-                    let region = n.split('_').nth(1).unwrap_or("").to_lowercase();
-                    (region != lang, n)
-                });
-                same.first().copied()
-            })
+            available
+                .iter()
+                .find(|a| normalize(&a.code) == lang)
+                .or_else(|| {
+                    let mut same: Vec<&Available> = available
+                        .iter()
+                        .filter(|a| normalize(&a.code).split('_').next() == Some(lang))
+                        .collect();
+                    same.sort_by_key(|a| {
+                        let n = normalize(&a.code);
+                        let region = n.split('_').nth(1).unwrap_or("").to_lowercase();
+                        (region != lang, n)
+                    });
+                    same.first().copied()
+                })
         };
         if let Some(a) = exact.or_else(fallback) {
             push(a, &mut out);
@@ -136,8 +156,16 @@ pub fn resolve<'a>(wanted: &[String], available: &'a [Available]) -> Vec<&'a Ava
     out
 }
 
-const LATIN9: [(u8, char); 8] =
-    [(0xA4, '€'), (0xA6, 'Š'), (0xA8, 'š'), (0xB4, 'Ž'), (0xB8, 'ž'), (0xBC, 'Œ'), (0xBD, 'œ'), (0xBE, 'Ÿ')];
+const LATIN9: [(u8, char); 8] = [
+    (0xA4, '€'),
+    (0xA6, 'Š'),
+    (0xA8, 'š'),
+    (0xB4, 'Ž'),
+    (0xB8, 'ž'),
+    (0xBC, 'Œ'),
+    (0xBD, 'œ'),
+    (0xBE, 'Ÿ'),
+];
 
 pub fn encoding(aff: &[u8]) -> String {
     let head = String::from_utf8_lossy(&aff[..aff.len().min(64 * 1024)]);
@@ -149,11 +177,23 @@ pub fn encoding(aff: &[u8]) -> String {
 
 pub fn decode(bytes: &[u8], enc: &str) -> Option<String> {
     match enc {
-        "UTF-8" | "UTF8" => Some(String::from_utf8_lossy(bytes).trim_start_matches('\u{feff}').to_owned()),
+        "UTF-8" | "UTF8" => Some(
+            String::from_utf8_lossy(bytes)
+                .trim_start_matches('\u{feff}')
+                .to_owned(),
+        ),
         "ISO8859-1" | "ISO-8859-1" => Some(bytes.iter().map(|&b| b as char).collect()),
-        "ISO8859-15" | "ISO-8859-15" => {
-            Some(bytes.iter().map(|&b| LATIN9.iter().find(|(k, _)| *k == b).map_or(b as char, |(_, c)| *c)).collect())
-        }
+        "ISO8859-15" | "ISO-8859-15" => Some(
+            bytes
+                .iter()
+                .map(|&b| {
+                    LATIN9
+                        .iter()
+                        .find(|(k, _)| *k == b)
+                        .map_or(b as char, |(_, c)| *c)
+                })
+                .collect(),
+        ),
         _ => None,
     }
 }

@@ -26,12 +26,29 @@ enum Head {
 
 fn head_name(head: &[u8]) -> Head {
     if head.len() < 24 || head[..8] != MAGIC {
-        return if head.len() >= 8 && head[..8] != MAGIC { Head::Other } else { Head::Unknown };
+        return if head.len() >= 8 && head[..8] != MAGIC {
+            Head::Other
+        } else {
+            Head::Unknown
+        };
     }
-    let Some(kl) = head[12..16].try_into().ok().map(u32::from_le_bytes).map(|k| k as usize) else { return Head::Unknown };
-    let Some(raw) = head.get(24..24 + kl) else { return Head::Unknown };
-    let Ok(key) = std::str::from_utf8(raw) else { return Head::Other };
-    let Some((_, name)) = key.rsplit_once("/assets/") else { return Head::Other };
+    let Some(kl) = head[12..16]
+        .try_into()
+        .ok()
+        .map(u32::from_le_bytes)
+        .map(|k| k as usize)
+    else {
+        return Head::Unknown;
+    };
+    let Some(raw) = head.get(24..24 + kl) else {
+        return Head::Unknown;
+    };
+    let Ok(key) = std::str::from_utf8(raw) else {
+        return Head::Other;
+    };
+    let Some((_, name)) = key.rsplit_once("/assets/") else {
+        return Head::Other;
+    };
     let name = name.split_once('?').map_or(name, |(n, _)| n);
     Head::Asset(name.to_owned())
 }
@@ -47,11 +64,17 @@ fn index_file(cache: &Path) -> Option<PathBuf> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     cache.hash(&mut h);
-    Some(crate::paths::cache_dir()?.join("discord-cache-keys").join(format!("{:016x}", h.finish())))
+    Some(
+        crate::paths::cache_dir()?
+            .join("discord-cache-keys")
+            .join(format!("{:016x}", h.finish())),
+    )
 }
 
 fn load_index(file: &Path) -> HashMap<String, Option<String>> {
-    let Ok(text) = std::fs::read_to_string(file) else { return HashMap::new() };
+    let Ok(text) = std::fs::read_to_string(file) else {
+        return HashMap::new();
+    };
     text.lines()
         .map(|l| match l.split_once('\t') {
             Some((f, n)) => (f.to_owned(), Some(n.to_owned())),
@@ -81,7 +104,9 @@ fn save_index(file: &Path, keys: &[(String, Option<String>)]) {
 }
 
 fn scan(cache: &Path) -> Vec<(String, PathBuf)> {
-    let Ok(rd) = std::fs::read_dir(cache) else { return Vec::new() };
+    let Ok(rd) = std::fs::read_dir(cache) else {
+        return Vec::new();
+    };
     let file = index_file(cache);
     let known = file.as_deref().map(load_index).unwrap_or_default();
     let mut keys = Vec::with_capacity(known.len());
@@ -142,7 +167,10 @@ pub fn asset_files(cache: &Path) -> Vec<(String, PathBuf)> {
 }
 
 pub fn asset_entries(cache: &Path, ext: &str) -> Vec<(String, PathBuf)> {
-    scan(cache).into_iter().filter(|(n, _)| n.ends_with(ext) && !n.contains('/')).collect()
+    scan(cache)
+        .into_iter()
+        .filter(|(n, _)| n.ends_with(ext) && !n.contains('/'))
+        .collect()
 }
 
 pub fn js_entries(cache: &Path) -> Vec<(String, PathBuf)> {
@@ -177,13 +205,17 @@ pub fn read_body(entry: &Path) -> Option<String> {
         return Some(s.to_owned());
     }
     let mut out = Vec::with_capacity(body.len() * 5);
-    if brotli_decompressor::Decompressor::new(body, 4096).read_to_end(&mut out).is_ok()
+    if brotli_decompressor::Decompressor::new(body, 4096)
+        .read_to_end(&mut out)
+        .is_ok()
         && let Ok(s) = String::from_utf8(out)
     {
         return Some(s);
     }
     let mut out = String::new();
-    flate2::read::GzDecoder::new(body).read_to_string(&mut out).ok()?;
+    flate2::read::GzDecoder::new(body)
+        .read_to_string(&mut out)
+        .ok()?;
     Some(out)
 }
 
@@ -270,7 +302,11 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         entry(&dir, "aa_0", "1/0/https://discord.com/assets/web.a.js?x=1");
         entry(&dir, "bb_0", "1/0/https://discord.com/assets/b.css");
-        entry(&dir, "cc_0", "1/0/https://cdn.discordapp.com/avatars/1/a.png");
+        entry(
+            &dir,
+            "cc_0",
+            "1/0/https://cdn.discordapp.com/avatars/1/a.png",
+        );
         entry(&dir, "dd_0", "1/0/https://discord.com/assets/sounds/d.mp3");
         std::fs::write(dir.join("ee_0"), &MAGIC[..6]).unwrap();
         let sorted = |mut v: Vec<(String, PathBuf)>| {
@@ -278,18 +314,35 @@ mod tests {
             v
         };
         for _ in 0..2 {
-            assert_eq!(js_entries(&dir), vec![("web.a.js".to_owned(), dir.join("aa_0"))]);
-            assert_eq!(asset_entries(&dir, ".css"), vec![("b.css".to_owned(), dir.join("bb_0"))]);
+            assert_eq!(
+                js_entries(&dir),
+                vec![("web.a.js".to_owned(), dir.join("aa_0"))]
+            );
+            assert_eq!(
+                asset_entries(&dir, ".css"),
+                vec![("b.css".to_owned(), dir.join("bb_0"))]
+            );
             assert!(asset_entries(&dir, ".mp3").is_empty());
             assert_eq!(sorted(asset_files(&dir)).len(), 3);
         }
         let index = std::fs::read_to_string(index_file(&dir).unwrap()).unwrap();
         let mut lines: Vec<&str> = index.lines().collect();
         lines.sort();
-        assert_eq!(lines, ["aa_0\tweb.a.js", "bb_0\tb.css", "cc_0", "dd_0\tsounds/d.mp3"]);
+        assert_eq!(
+            lines,
+            [
+                "aa_0\tweb.a.js",
+                "bb_0\tb.css",
+                "cc_0",
+                "dd_0\tsounds/d.mp3"
+            ]
+        );
         entry(&dir, "ee_0", "1/0/https://discord.com/assets/e.js");
         std::fs::remove_file(dir.join("aa_0")).unwrap();
-        assert_eq!(js_entries(&dir), vec![("e.js".to_owned(), dir.join("ee_0"))]);
+        assert_eq!(
+            js_entries(&dir),
+            vec![("e.js".to_owned(), dir.join("ee_0"))]
+        );
         let index = std::fs::read_to_string(index_file(&dir).unwrap()).unwrap();
         assert!(index.contains("ee_0\te.js") && !index.contains("aa_0"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -297,9 +350,18 @@ mod tests {
 
     #[test]
     fn js_key_accepts_query_and_rejects_other_assets() {
-        assert_eq!(js_key(&head("1/0/https://discord.com/assets/web.abc.js?cdt=1")).as_deref(), Some("web.abc.js"));
-        assert_eq!(js_key(&head("1/0/https://discord.com/assets/0a1b.js")).as_deref(), Some("0a1b.js"));
+        assert_eq!(
+            js_key(&head("1/0/https://discord.com/assets/web.abc.js?cdt=1")).as_deref(),
+            Some("web.abc.js")
+        );
+        assert_eq!(
+            js_key(&head("1/0/https://discord.com/assets/0a1b.js")).as_deref(),
+            Some("0a1b.js")
+        );
         assert_eq!(js_key(&head("1/0/https://discord.com/assets/x.css")), None);
-        assert_eq!(js_key(&head("1/0/https://cdn.discordapp.com/avatars/1/a.png")), None);
+        assert_eq!(
+            js_key(&head("1/0/https://cdn.discordapp.com/avatars/1/a.png")),
+            None
+        );
     }
 }

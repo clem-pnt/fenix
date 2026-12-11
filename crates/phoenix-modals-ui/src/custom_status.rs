@@ -1,8 +1,14 @@
 use chrono::{Duration, Local};
-use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, prelude::*,
+};
 use gpui_component::input::{Input, InputState};
 
-pub use phoenix_backend::types::status::{CHOICES, ClearAfter, EXPIRES_KEY, MAX_LEN, STEPS, StatusDraft, StatusEmoji, default_clear_after, draft};
+pub use phoenix_backend::types::status::{
+    CHOICES, ClearAfter, EXPIRES_KEY, MAX_LEN, STEPS, StatusDraft, StatusEmoji,
+    default_clear_after, draft,
+};
 use phoenix_host::AppHost;
 use phoenix_i18n::{clock, t};
 use phoenix_media::emoji::emoji_element;
@@ -39,7 +45,11 @@ fn when_label(d: Duration, tomorrow_key: &str, today_key: &str) -> SharedString 
     let now = Local::now();
     let at = now + d;
     let time = clock(at);
-    if at.date_naive() == now.date_naive() { t!(today_key, time = time) } else { t!(tomorrow_key, time = time) }
+    if at.date_naive() == now.date_naive() {
+        t!(today_key, time = time)
+    } else {
+        t!(tomorrow_key, time = time)
+    }
 }
 
 pub fn selected_label(c: ClearAfter) -> SharedString {
@@ -57,11 +67,17 @@ pub fn option_label(c: ClearAfter) -> SharedString {
         ClearAfter::Minutes30 => t!("cstatus.minutes", n = 30),
         ClearAfter::Never => return t!("cstatus.dont_clear"),
     };
-    let when = c.duration().map(|d| when_label(d, "cstatus.tomorrow_at", "cstatus.at")).unwrap_or_default();
+    let when = c
+        .duration()
+        .map(|d| when_label(d, "cstatus.tomorrow_at", "cstatus.at"))
+        .unwrap_or_default();
     format!("{span} ({when})").into()
 }
 
-pub fn prepare(s: &mut CustomStatus, mk: &mut dyn FnMut(SharedString, &str, bool) -> Entity<InputState>) {
+pub fn prepare(
+    s: &mut CustomStatus,
+    mk: &mut dyn FnMut(SharedString, &str, bool) -> Entity<InputState>,
+) {
     if s.input.is_none() {
         let initial = s.initial.clone();
         s.input = Some(mk(t!("cstatus.placeholder"), &initial, true));
@@ -86,19 +102,31 @@ pub fn bubble(text: &str, emoji: Option<&StatusEmoji>) -> gpui::Div {
         .whitespace_nowrap()
         .text_size(z(14.))
         .line_height(z(18.))
-        .text_color(tk(if text.is_empty() && emoji.is_none() { idx::TEXT_MUTED } else { idx::TEXT_STRONG }))
+        .text_color(tk(if text.is_empty() && emoji.is_none() {
+            idx::TEXT_MUTED
+        } else {
+            idx::TEXT_STRONG
+        }))
         .child(match (emoji, text.is_empty()) {
             (None, true) => t!("cstatus.placeholder").into_any_element(),
             (None, false) => SharedString::from(text.to_owned()).into_any_element(),
             (Some(e), _) => {
-                let line = if text.is_empty() { e.token() } else { format!("{} {text}", e.token()) };
+                let line = if text.is_empty() {
+                    e.token()
+                } else {
+                    format!("{} {text}", e.token())
+                };
                 status_label(line.into(), 14.)
             }
         })
 }
 
 pub fn render<H: CustomStatusHost>(app: &H, s: &CustomStatus, cx: &mut Context<H>) -> AnyElement {
-    let text = s.input.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_default();
+    let text = s
+        .input
+        .as_ref()
+        .map(|i| i.read(cx).value().to_string())
+        .unwrap_or_default();
     let has = !text.is_empty() || s.emoji.is_some();
     let field = div()
         .mt(z(4.))
@@ -114,7 +142,12 @@ pub fn render<H: CustomStatusHost>(app: &H, s: &CustomStatus, cx: &mut Context<H
         .pr(z(36.))
         .text_size(z(16.))
         .text_color(tk(idx::TEXT_DEFAULT))
-        .children(s.input.as_ref().map(|i| div().flex_1().min_w_0().child(Input::new(i).appearance(false).bordered(false))))
+        .children(s.input.as_ref().map(|i| {
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(Input::new(i).appearance(false).bordered(false))
+        }))
         .child(
             div()
                 .id("cstatus-emoji")
@@ -133,7 +166,11 @@ pub fn render<H: CustomStatusHost>(app: &H, s: &CustomStatus, cx: &mut Context<H
                 .child(H::status_anchor_probe())
                 .child(match &s.emoji {
                     Some(e) => emoji_element(&e.token(), 24. * zoom()),
-                    None => gpui::svg().path(icons::path("emoji")).size(z(24.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)).into_any_element(),
+                    None => gpui::svg()
+                        .path(icons::path("emoji"))
+                        .size(z(24.))
+                        .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
+                        .into_any_element(),
                 }),
         )
         .when(has, |d| {
@@ -161,18 +198,40 @@ pub fn render<H: CustomStatusHost>(app: &H, s: &CustomStatus, cx: &mut Context<H
                         });
                         cx.notify();
                     }))
-                    .child(gpui::svg().path(icons::path("settings/circle-x")).size(z(16.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))),
+                    .child(
+                        gpui::svg()
+                            .path(icons::path("settings/circle-x"))
+                            .size(z(16.))
+                            .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)),
+                    ),
             )
         });
     let body = div()
         .flex()
         .flex_col()
-        .child(div().mt(z(8.)).mb(z(36.)).w_full().flex().items_center().justify_center().child(app.custom_status_preview(&text, s.emoji.as_ref())))
+        .child(
+            div()
+                .mt(z(8.))
+                .mb(z(36.))
+                .w_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(app.custom_status_preview(&text, s.emoji.as_ref())),
+        )
         .child(
             div()
                 .mb(z(20.))
                 .relative()
-                .child(div().w_full().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(t!("cstatus.label")))
+                .child(
+                    div()
+                        .w_full()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(tk(idx::TEXT_STRONG))
+                        .child(t!("cstatus.label")),
+                )
                 .child(field),
         );
     let select = div()
@@ -197,11 +256,33 @@ pub fn render<H: CustomStatusHost>(app: &H, s: &CustomStatus, cx: &mut Context<H
             cx.notify();
         }))
         .child(selected_label(s.clear_after))
-        .child(gpui::svg().path(icons::path("chevron")).size(z(16.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)))
-        .when(s.select_open, |d| d.child(clear_after_menu(s.clear_after, cx)));
-    let save = button("cstatus-save", t!("cstatus.save"), BtnKind::Primary).node("button", || "modal-primary-btn".into()).on_click(cx.listener(|a, _, _, cx| a.save_custom_status(cx)));
-    let footer = div().w_full().flex().items_center().justify_between().child(select).child(save);
-    card(480., t!("cstatus.title"), None, body.into_any_element(), Some(footer.into_any_element()), cx)
+        .child(
+            gpui::svg()
+                .path(icons::path("chevron"))
+                .size(z(16.))
+                .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)),
+        )
+        .when(s.select_open, |d| {
+            d.child(clear_after_menu(s.clear_after, cx))
+        });
+    let save = button("cstatus-save", t!("cstatus.save"), BtnKind::Primary)
+        .node("button", || "modal-primary-btn".into())
+        .on_click(cx.listener(|a, _, _, cx| a.save_custom_status(cx)));
+    let footer = div()
+        .w_full()
+        .flex()
+        .items_center()
+        .justify_between()
+        .child(select)
+        .child(save);
+    card(
+        480.,
+        t!("cstatus.title"),
+        None,
+        body.into_any_element(),
+        Some(footer.into_any_element()),
+        cx,
+    )
 }
 
 fn clear_after_menu<H: CustomStatusHost>(current: ClearAfter, cx: &mut Context<H>) -> AnyElement {
@@ -219,7 +300,17 @@ fn clear_after_menu<H: CustomStatusHost>(current: ClearAfter, cx: &mut Context<H
         .shadow_lg()
         .flex()
         .flex_col()
-        .child(div().min_w(z(200.)).px(z(8.)).py(z(8.)).text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_MUTED)).child(t!("cstatus.clear_after")));
+        .child(
+            div()
+                .min_w(z(200.))
+                .px(z(8.))
+                .py(z(8.))
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(tk(idx::TEXT_MUTED))
+                .child(t!("cstatus.clear_after")),
+        );
     for (n, ch) in CHOICES.into_iter().enumerate() {
         let sel = ch == current;
         menu = menu.child(
@@ -246,7 +337,14 @@ fn clear_after_menu<H: CustomStatusHost>(current: ClearAfter, cx: &mut Context<H
                     cx.notify();
                 }))
                 .child(option_label(ch))
-                .when(sel, |d| d.child(gpui::svg().path(icons::path("check")).size(z(18.)).text_color(tk(idx::BRAND_500)))),
+                .when(sel, |d| {
+                    d.child(
+                        gpui::svg()
+                            .path(icons::path("check"))
+                            .size(z(18.))
+                            .text_color(tk(idx::BRAND_500)),
+                    )
+                }),
         );
     }
     gpui::deferred(menu).with_priority(30).into_any_element()

@@ -40,7 +40,8 @@ impl CdnHttpClient {
         Self {
             client,
             rt,
-            user_agent: HeaderValue::from_str(user_agent).unwrap_or(HeaderValue::from_static("fenix")),
+            user_agent: HeaderValue::from_str(user_agent)
+                .unwrap_or(HeaderValue::from_static("fenix")),
         }
     }
 }
@@ -54,7 +55,10 @@ impl HttpClient for CdnHttpClient {
         None
     }
 
-    fn send(&self, req: Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
+    fn send(
+        &self,
+        req: Request<AsyncBody>,
+    ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
         let url = req.uri().to_string();
         if !host_allowed(&url) {
             return async move { Err(anyhow::anyhow!("blocked non-Discord media host")) }.boxed();
@@ -76,8 +80,11 @@ impl HttpClient for CdnHttpClient {
                 }
                 let resp = rb.send().await?;
                 let status = resp.status().as_u16();
-                let headers: Vec<(String, Vec<u8>)> =
-                    resp.headers().iter().map(|(k, v)| (k.as_str().to_owned(), v.as_bytes().to_vec())).collect();
+                let headers: Vec<(String, Vec<u8>)> = resp
+                    .headers()
+                    .iter()
+                    .map(|(k, v)| (k.as_str().to_owned(), v.as_bytes().to_vec()))
+                    .collect();
                 let body = resp.bytes().await?;
                 Ok::<_, reqwest::Error>((status, headers, body))
             });
@@ -98,12 +105,20 @@ mod tests {
 
     #[test]
     fn only_discord_media_hosts() {
-        assert!(host_allowed("https://cdn.discordapp.com/avatars/1/a.png?size=128"));
-        assert!(host_allowed("https://media.discordapp.net/attachments/1/2/x.png?width=10&height=10"));
+        assert!(host_allowed(
+            "https://cdn.discordapp.com/avatars/1/a.png?size=128"
+        ));
+        assert!(host_allowed(
+            "https://media.discordapp.net/attachments/1/2/x.png?width=10&height=10"
+        ));
         assert!(!host_allowed("http://cdn.discordapp.com/x.png"));
         assert!(!host_allowed("https://evil.example/x.png"));
         assert!(host_allowed("https://static.klipy.com/ii/abc/80/03/X.gif"));
-        assert!(!host_allowed("https://cdn.discordapp.com.evil.example/x.png"));
-        assert!(host_allowed("https://i.scdn.co/image/ab67616d0000b2739e1cfc756886ac782e363d79"));
+        assert!(!host_allowed(
+            "https://cdn.discordapp.com.evil.example/x.png"
+        ));
+        assert!(host_allowed(
+            "https://i.scdn.co/image/ab67616d0000b2739e1cfc756886ac782e363d79"
+        ));
     }
 }

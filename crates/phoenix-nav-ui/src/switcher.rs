@@ -141,15 +141,30 @@ pub struct Tok {
 
 impl Tok {
     pub fn new(q: &str) -> Self {
-        Self { lower: q.to_lowercase(), dashed: None, full: false }
+        Self {
+            lower: q.to_lowercase(),
+            dashed: None,
+            full: false,
+        }
     }
 }
 
 pub fn tokens(q: &str, allow_empty: bool) -> Vec<Tok> {
-    let mut out: Vec<Tok> = q.split(' ').filter(|w| !w.is_empty() || allow_empty).map(Tok::new).collect();
+    let mut out: Vec<Tok> = q
+        .split(' ')
+        .filter(|w| !w.is_empty() || allow_empty)
+        .map(Tok::new)
+        .collect();
     if q.contains(' ') {
         let lower = q.to_lowercase();
-        out.insert(0, Tok { dashed: Some(lower.replacen(' ', "-", 1)), lower, full: true });
+        out.insert(
+            0,
+            Tok {
+                dashed: Some(lower.replacen(' ', "-", 1)),
+                lower,
+                full: true,
+            },
+        );
     }
     out
 }

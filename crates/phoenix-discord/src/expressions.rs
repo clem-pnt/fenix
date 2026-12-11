@@ -7,8 +7,6 @@ use phoenix_api::rest::search::{
 use super::{Inner, Session, api_err, convert, sf};
 use phoenix_backend::backend::AppEvent;
 use phoenix_backend::backend::BackendError;
-use phoenix_media::StickerFormat;
-use phoenix_model::Id;
 use phoenix_backend::types::pickers::GifCategoryTile;
 use phoenix_backend::types::pickers::GifHome;
 use phoenix_backend::types::pickers::GifItem;
@@ -18,10 +16,18 @@ use phoenix_backend::types::pickers::StickerPackData;
 use phoenix_backend::types::search::SearchPage;
 use phoenix_backend::types::search::SearchRequest;
 use phoenix_backend::types::search::SortOrder;
+use phoenix_media::StickerFormat;
+use phoenix_model::Id;
 
 pub(super) fn guild_emojis(s: &Session, guild: Id) -> Vec<GuildEmoji> {
-    let Some(g) = s.cache.guild(sf(guild)) else { return Vec::new() };
-    let my_roles = s.cache.current_user().and_then(|u| s.cache.member(sf(guild), u.id)).map(|m| m.roles.clone());
+    let Some(g) = s.cache.guild(sf(guild)) else {
+        return Vec::new();
+    };
+    let my_roles = s
+        .cache
+        .current_user()
+        .and_then(|u| s.cache.member(sf(guild), u.id))
+        .map(|m| m.roles.clone());
     g.emojis
         .iter()
         .filter(|e| usable(&e.roles, my_roles.as_deref()))
@@ -62,7 +68,9 @@ fn sticker(st: &Sticker) -> StickerData {
 }
 
 pub(super) fn guild_stickers(s: &Session, guild: Id) -> Vec<StickerData> {
-    let Some(g) = s.cache.guild(sf(guild)) else { return Vec::new() };
+    let Some(g) = s.cache.guild(sf(guild)) else {
+        return Vec::new();
+    };
     g.stickers
         .iter()
         .filter_map(|v| serde_json::from_value::<Sticker>(v.clone()).ok())
@@ -92,37 +100,76 @@ fn gif(g: &Gif) -> GifItem {
     } else {
         phoenix_media::gifv_animated(&g.src, 200.).unwrap_or_else(|| g.src.clone().into())
     };
-    GifItem { url: g.url.clone().into(), preview, width: g.width, height: g.height }
+    GifItem {
+        url: g.url.clone().into(),
+        preview,
+        width: g.width,
+        height: g.height,
+    }
 }
 
 const PREVIEW: GifFormat = GifFormat::TinyGif;
 
 pub(super) async fn gif_trending(s: Arc<Session>) -> Result<GifHome, BackendError> {
     let locale = s.rest.properties().system_locale.clone();
-    let t = s.rest.gif_trending(&locale, PREVIEW).await.map_err(api_err)?;
+    let t = s
+        .rest
+        .gif_trending(&locale, PREVIEW)
+        .await
+        .map_err(api_err)?;
     Ok(GifHome {
         trending_preview: t.gifs.first().map(|g| gif(g).preview),
         categories: t
             .categories
             .iter()
-            .map(|c| GifCategoryTile { name: c.name.clone().into(), preview: c.src.clone().into() })
+            .map(|c| GifCategoryTile {
+                name: c.name.clone().into(),
+                preview: c.src.clone().into(),
+            })
             .collect(),
     })
 }
 
-pub(super) async fn frecency(s: Arc<Session>) -> Result<phoenix_backend::types::pickers::Frecency, BackendError> {
-    let (f, order) = s.rest.get_frecency_settings_ordered().await.map_err(api_err)?;
+pub(super) async fn frecency(
+    s: Arc<Session>,
+) -> Result<phoenix_backend::types::pickers::Frecency, BackendError> {
+    let (f, order) = s
+        .rest
+        .get_frecency_settings_ordered()
+        .await
+        .map_err(api_err)?;
     let now = chrono::Utc::now().timestamp_millis();
     Ok(phoenix_backend::types::pickers::Frecency {
-        emojis: f.emojis_ranked_at(&order, now).into_iter().map(Into::into).collect(),
-        reactions: f.reactions_ranked_at(&order, now).into_iter().map(Into::into).collect(),
-        favorite_emojis: f.favorite_emoji_keys().into_iter().map(Into::into).collect(),
+        emojis: f
+            .emojis_ranked_at(&order, now)
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+        reactions: f
+            .reactions_ranked_at(&order, now)
+            .into_iter()
+            .map(Into::into)
+            .collect(),
+        favorite_emojis: f
+            .favorite_emoji_keys()
+            .into_iter()
+            .map(Into::into)
+            .collect(),
         favorite_stickers: f.favorite_sticker_ids(),
-        stickers: f.stickers_ranked_at(&order, now).into_iter().map(Id).collect(),
+        stickers: f
+            .stickers_ranked_at(&order, now)
+            .into_iter()
+            .map(Id)
+            .collect(),
         favorite_gifs: f
             .favorite_gifs()
             .into_iter()
-            .map(|(url, g)| GifItem { url: url.into(), preview: phoenix_api::rest::frecency::favorite_gif_preview(&g.src).into(), width: g.width, height: g.height })
+            .map(|(url, g)| GifItem {
+                url: url.into(),
+                preview: phoenix_api::rest::frecency::favorite_gif_preview(&g.src).into(),
+                width: g.width,
+                height: g.height,
+            })
             .collect(),
         applications: f.applications_ranked(),
         favorite_sounds: f.favorite_sounds(),
@@ -134,30 +181,68 @@ pub(super) async fn frecency(s: Arc<Session>) -> Result<phoenix_backend::types::
 
 pub(super) async fn gif_trending_gifs(s: Arc<Session>) -> Result<Vec<GifItem>, BackendError> {
     let locale = s.rest.properties().system_locale.clone();
-    Ok(s.rest.gif_trending_gifs(&locale, PREVIEW).await.map_err(api_err)?.iter().map(gif).collect())
+    Ok(s.rest
+        .gif_trending_gifs(&locale, PREVIEW)
+        .await
+        .map_err(api_err)?
+        .iter()
+        .map(gif)
+        .collect())
 }
 
 pub(super) async fn gif_search(s: Arc<Session>, q: String) -> Result<Vec<GifItem>, BackendError> {
     let locale = s.rest.properties().system_locale.clone();
-    Ok(s.rest.gif_search(&q, &locale, PREVIEW).await.map_err(api_err)?.iter().map(gif).collect())
+    Ok(s.rest
+        .gif_search(&q, &locale, PREVIEW)
+        .await
+        .map_err(api_err)?
+        .iter()
+        .map(gif)
+        .collect())
 }
 
-pub(super) async fn send_sticker(s: Arc<Session>, channel: Id, sticker: Id) -> Result<(), BackendError> {
-    let msg = phoenix_api::rest::CreateMessage { sticker_ids: vec![sf(sticker)], ..Default::default() };
-    s.rest.send_message(sf(channel), msg).await.map_err(api_err)?;
+pub(super) async fn send_sticker(
+    s: Arc<Session>,
+    channel: Id,
+    sticker: Id,
+) -> Result<(), BackendError> {
+    let msg = phoenix_api::rest::CreateMessage {
+        sticker_ids: vec![sf(sticker)],
+        ..Default::default()
+    };
+    s.rest
+        .send_message(sf(channel), msg)
+        .await
+        .map_err(api_err)?;
     Ok(())
 }
 
-pub(super) async fn greet(s: Arc<Session>, channel: Id, guild: Option<Id>, msg: Id, sticker: Id) -> Result<(), BackendError> {
-    s.rest.greet(sf(sticker), sf(channel), sf(msg), guild.map(sf)).await.map_err(api_err)?;
+pub(super) async fn greet(
+    s: Arc<Session>,
+    channel: Id,
+    guild: Option<Id>,
+    msg: Id,
+    sticker: Id,
+) -> Result<(), BackendError> {
+    s.rest
+        .greet(sf(sticker), sf(channel), sf(msg), guild.map(sf))
+        .await
+        .map_err(api_err)?;
     Ok(())
 }
 
-pub(super) async fn greet_wave(s: Arc<Session>, channel: Id, sticker: Id) -> Result<(), BackendError> {
-    s.rest.greet_wave(sf(channel), sf(sticker)).await.map_err(|e| match e {
-        phoenix_api::Error::RateLimited { .. } => BackendError::rate_limited(e),
-        e => api_err(e),
-    })?;
+pub(super) async fn greet_wave(
+    s: Arc<Session>,
+    channel: Id,
+    sticker: Id,
+) -> Result<(), BackendError> {
+    s.rest
+        .greet_wave(sf(channel), sf(sticker))
+        .await
+        .map_err(|e| match e {
+            phoenix_api::Error::RateLimited { .. } => BackendError::rate_limited(e),
+            e => api_err(e),
+        })?;
     Ok(())
 }
 
@@ -185,14 +270,24 @@ pub(super) fn query_of(req: &SearchRequest) -> SearchQuery {
     }
 }
 
-pub(super) async fn search(inner: Arc<Inner>, s: Arc<Session>, req: SearchRequest) -> Result<SearchPage, BackendError> {
+pub(super) async fn search(
+    inner: Arc<Inner>,
+    s: Arc<Session>,
+    req: SearchRequest,
+) -> Result<SearchPage, BackendError> {
     let q = query_of(&req);
     for _ in 0..4 {
         let out = match (req.guild, req.channel) {
-            _ if req.all_dms => s.rest.search_dms_tabs(&q, phoenix_backend::rest::search::PAGE).await,
+            _ if req.all_dms => {
+                s.rest
+                    .search_dms_tabs(&q, phoenix_backend::rest::search::PAGE)
+                    .await
+            }
             (Some(g), _) => s.rest.search_guild_messages(sf(g), &q).await,
             (None, Some(c)) => s.rest.search_channel_messages(sf(c), &q).await,
-            (None, None) => return Err(BackendError(phoenix_i18n::t!("search.nothing").to_string())),
+            (None, None) => {
+                return Err(BackendError(phoenix_i18n::t!("search.nothing").to_string()));
+            }
         }
         .map_err(api_err)?;
         match out {
@@ -205,13 +300,27 @@ pub(super) async fn search(inner: Arc<Inner>, s: Arc<Session>, req: SearchReques
                 inner.emit(AppEvent::Users(users));
                 super::ensure_message_authors(&inner, &s, &hits);
                 let threads = r.threads.iter().filter_map(search_thread).collect();
-                return Ok(SearchPage { total: r.total_results, messages: hits.iter().map(convert::message).collect(), indexing: None, threads });
+                return Ok(SearchPage {
+                    total: r.total_results,
+                    messages: hits.iter().map(convert::message).collect(),
+                    indexing: None,
+                    threads,
+                });
             }
-            SearchOutcome::Indexing { retry_after } if req.report_indexing => return Ok(SearchPage { indexing: Some(retry_after), ..Default::default() }),
-            SearchOutcome::Indexing { retry_after } => tokio::time::sleep(Duration::from_secs_f64(retry_after)).await,
+            SearchOutcome::Indexing { retry_after } if req.report_indexing => {
+                return Ok(SearchPage {
+                    indexing: Some(retry_after),
+                    ..Default::default()
+                });
+            }
+            SearchOutcome::Indexing { retry_after } => {
+                tokio::time::sleep(Duration::from_secs_f64(retry_after)).await
+            }
         }
     }
-    Err(BackendError(phoenix_i18n::t!("search.indexing").to_string()))
+    Err(BackendError(
+        phoenix_i18n::t!("search.indexing").to_string(),
+    ))
 }
 
 fn search_thread(c: &phoenix_api::models::Channel) -> Option<phoenix_model::Channel> {

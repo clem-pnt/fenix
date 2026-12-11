@@ -6,11 +6,23 @@ fn a(f: &str) -> String {
 }
 
 pub fn connections() -> Vec<(&'static str, String, bool)> {
-    let app = |n, u: &str| (n, format!("https://cdn.discordapp.com/app-icons/{u}.png?size=240"), true);
+    let app = |n, u: &str| {
+        (
+            n,
+            format!("https://cdn.discordapp.com/app-icons/{u}.png?size=240"),
+            true,
+        )
+    };
     let svg = |n, f: &str| (n, a(&format!("{f}.svg")), false);
     vec![
-        app("Riot Games", "1443033465766281327/b69039088ad141a9c036f7f4f247f6ba"),
-        app("Battle.net", "1356665549089800303/e9cb3d82f173c6a131fd08bbfaab9a65"),
+        app(
+            "Riot Games",
+            "1443033465766281327/b69039088ad141a9c036f7f4f247f6ba",
+        ),
+        app(
+            "Battle.net",
+            "1356665549089800303/e9cb3d82f173c6a131fd08bbfaab9a65",
+        ),
         svg("Bluesky", "2709f058378a099d"),
         svg("Letterboxd", "6b6632ec799ccf64"),
         ("PayPal", paypal(), false),
@@ -40,15 +52,37 @@ pub fn paypal() -> String {
 
 pub fn connection_icon(kind: &str) -> Option<(String, bool)> {
     let label = crate::platforms::platform_label(kind);
-    connections().into_iter().find(|(n, _, _)| *n == label).map(|(_, u, app)| (u, app))
+    connections()
+        .into_iter()
+        .find(|(n, _, _)| *n == label)
+        .map(|(_, u, app)| (u, app))
 }
 
 pub fn app_icons() -> Vec<String> {
     [
-        "5926a37cee0904ce", "e8396e79419904ca", "2d62663c4b493f8e", "28f89b5f78dd6f80", "96f9a2942150ba17", "22bb7108ad1c466f",
-        "9af4b996c897420f", "9ad8ec824f71bd05", "5bf3279039efa66c", "3a2d57c0bde9b218", "181e40b5ea872cdb", "1e208c512641758d",
-        "e14578cc054054c0", "5e5cc9b058e63987", "82c7a89d15622af4", "441d164362b711b1", "e5f2a55421a6dc7e", "9b50f7ba00ee941f",
-        "a629a2a3fe1ccbcc", "685b2900a9423534", "10cd104567438715", "7ebbc1790864207a", "7ce5a942a5cc7cba",
+        "5926a37cee0904ce",
+        "e8396e79419904ca",
+        "2d62663c4b493f8e",
+        "28f89b5f78dd6f80",
+        "96f9a2942150ba17",
+        "22bb7108ad1c466f",
+        "9af4b996c897420f",
+        "9ad8ec824f71bd05",
+        "5bf3279039efa66c",
+        "3a2d57c0bde9b218",
+        "181e40b5ea872cdb",
+        "1e208c512641758d",
+        "e14578cc054054c0",
+        "5e5cc9b058e63987",
+        "82c7a89d15622af4",
+        "441d164362b711b1",
+        "e5f2a55421a6dc7e",
+        "9b50f7ba00ee941f",
+        "a629a2a3fe1ccbcc",
+        "685b2900a9423534",
+        "10cd104567438715",
+        "7ebbc1790864207a",
+        "7ce5a942a5cc7cba",
     ]
     .iter()
     .map(|h| a(&format!("{h}.webp")))

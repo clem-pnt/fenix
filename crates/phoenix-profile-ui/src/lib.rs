@@ -17,9 +17,8 @@ pub mod games;
 pub mod header;
 pub mod note;
 pub mod parts;
-pub mod profile_view;
-pub mod widgets;
 pub mod profile_bg;
+pub mod profile_view;
 pub mod role_picker;
 pub mod roles;
 pub mod sections;
@@ -27,12 +26,16 @@ pub mod status_picker;
 pub mod status_view;
 pub mod toolbar;
 pub mod voice;
+pub mod widgets;
 
 pub fn tk(i: usize) -> gpui::Hsla {
     phoenix_theme::c(phoenix_theme::tok(i))
 }
 
-pub async fn fetch_bytes(http: std::sync::Arc<dyn gpui::http_client::HttpClient>, url: &str) -> Option<Vec<u8>> {
+pub async fn fetch_bytes(
+    http: std::sync::Arc<dyn gpui::http_client::HttpClient>,
+    url: &str,
+) -> Option<Vec<u8>> {
     use futures::AsyncReadExt;
     let mut resp = http.get(url, Default::default(), true).await.ok()?;
     let mut bytes = Vec::new();

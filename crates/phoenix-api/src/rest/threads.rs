@@ -12,10 +12,17 @@ pub enum ArchiveKind {
     JoinedPrivate,
 }
 
-pub(crate) fn archived_threads_path(channel: ChannelId, kind: ArchiveKind, before: Option<&str>, limit: u32) -> String {
+pub(crate) fn archived_threads_path(
+    channel: ChannelId,
+    kind: ArchiveKind,
+    before: Option<&str>,
+    limit: u32,
+) -> String {
     let base = match kind {
         ArchiveKind::Public => format!("/channels/{channel}/threads/archived/public"),
-        ArchiveKind::JoinedPrivate => format!("/channels/{channel}/users/@me/threads/archived/private"),
+        ArchiveKind::JoinedPrivate => {
+            format!("/channels/{channel}/users/@me/threads/archived/private")
+        }
     };
     let mut s = format!("{base}?limit={limit}");
     if let Some(b) = before {
@@ -41,7 +48,10 @@ pub struct ArchivedThreads {
 
 impl ArchivedThreads {
     pub fn cursor(&self) -> Option<&str> {
-        self.threads.iter().filter_map(|t| t.thread_metadata.as_ref()?.archive_timestamp.as_deref()).min()
+        self.threads
+            .iter()
+            .filter_map(|t| t.thread_metadata.as_ref()?.archive_timestamp.as_deref())
+            .min()
     }
 }
 
@@ -51,14 +61,29 @@ pub fn merge_archived(mut a: Vec<Channel>, b: Vec<Channel>) -> Vec<Channel> {
             a.push(t);
         }
     }
-    let ts = |c: &Channel| c.thread_metadata.as_ref().and_then(|m| m.archive_timestamp.clone()).unwrap_or_default();
+    let ts = |c: &Channel| {
+        c.thread_metadata
+            .as_ref()
+            .and_then(|m| m.archive_timestamp.clone())
+            .unwrap_or_default()
+    };
     a.sort_by_key(|c| std::cmp::Reverse(ts(c)));
     a
 }
 
 impl RestClient {
-    pub async fn archived_threads(&self, channel: ChannelId, kind: ArchiveKind, before: Option<&str>) -> Result<ArchivedThreads> {
-        self.call(Method::GET, &archived_threads_path(channel, kind, before, 25), Body::None).await
+    pub async fn archived_threads(
+        &self,
+        channel: ChannelId,
+        kind: ArchiveKind,
+        before: Option<&str>,
+    ) -> Result<ArchivedThreads> {
+        self.call(
+            Method::GET,
+            &archived_threads_path(channel, kind, before, 25),
+            Body::None,
+        )
+        .await
     }
 }
 
@@ -75,15 +100,26 @@ mod tests {
         )
         .unwrap();
         assert_eq!(a.threads[0].member_count, Some(5));
-        assert_eq!(a.threads[0].member_ids_preview, vec![Snowflake(1), Snowflake(2), Snowflake(3)]);
+        assert_eq!(
+            a.threads[0].member_ids_preview,
+            vec![Snowflake(1), Snowflake(2), Snowflake(3)]
+        );
         assert!(a.threads[1].member_ids_preview.is_empty());
     }
 
     #[test]
     fn paths() {
-        assert_eq!(archived_threads_path(Snowflake(5), ArchiveKind::Public, None, 25), "/channels/5/threads/archived/public?limit=25");
         assert_eq!(
-            archived_threads_path(Snowflake(5), ArchiveKind::JoinedPrivate, Some("2025-06-28T10:00:00+00:00"), 25),
+            archived_threads_path(Snowflake(5), ArchiveKind::Public, None, 25),
+            "/channels/5/threads/archived/public?limit=25"
+        );
+        assert_eq!(
+            archived_threads_path(
+                Snowflake(5),
+                ArchiveKind::JoinedPrivate,
+                Some("2025-06-28T10:00:00+00:00"),
+                25
+            ),
             "/channels/5/users/@me/threads/archived/private?limit=25&before=2025-06-28T10%3A00%3A00%2B00%3A00"
         );
     }

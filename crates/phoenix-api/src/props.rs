@@ -42,7 +42,11 @@ pub fn set_app_focused(focused: bool) {
 }
 
 pub fn client_app_state() -> &'static str {
-    if APP_FOCUSED.load(Ordering::Relaxed) { "focused" } else { "unfocused" }
+    if APP_FOCUSED.load(Ordering::Relaxed) {
+        "focused"
+    } else {
+        "unfocused"
+    }
 }
 
 static COLD_START: AtomicBool = AtomicBool::new(true);
@@ -65,10 +69,24 @@ pub fn connect_reasons(cold_start: bool, app_skeleton: bool) -> &'static str {
 }
 
 pub fn gateway_connect_reasons() -> &'static str {
-    connect_reasons(COLD_START.load(Ordering::Relaxed), APP_SKELETON.load(Ordering::Relaxed))
+    connect_reasons(
+        COLD_START.load(Ordering::Relaxed),
+        APP_SKELETON.load(Ordering::Relaxed),
+    )
 }
 
-pub const LAUNCH_SIGNATURE_MASK: u128 = (1 << 119) | (1 << 108) | (1 << 100) | (1 << 91) | (1 << 84) | (1 << 75) | (1 << 61) | (1 << 55) | (1 << 48) | (1 << 38) | (1 << 24) | (1 << 11);
+pub const LAUNCH_SIGNATURE_MASK: u128 = (1 << 119)
+    | (1 << 108)
+    | (1 << 100)
+    | (1 << 91)
+    | (1 << 84)
+    | (1 << 75)
+    | (1 << 61)
+    | (1 << 55)
+    | (1 << 48)
+    | (1 << 38)
+    | (1 << 24)
+    | (1 << 11);
 
 pub fn launch_signature(seed: uuid::Uuid) -> uuid::Uuid {
     uuid::Uuid::from_u128(seed.as_u128() & !LAUNCH_SIGNATURE_MASK)
@@ -84,13 +102,17 @@ fn env_or(key: &str, fallback: &str) -> String {
 }
 
 pub fn os_release() -> String {
-    std::fs::read_to_string("/proc/sys/kernel/osrelease").map(|s| s.trim().to_owned()).unwrap_or_default()
+    std::fs::read_to_string("/proc/sys/kernel/osrelease")
+        .map(|s| s.trim().to_owned())
+        .unwrap_or_default()
 }
 
 pub fn pretty_name(os_release: &str) -> Option<String> {
     let mut name = None;
     for line in os_release.trim_start_matches('\u{feff}').lines() {
-        let Some(v) = line.trim().strip_prefix("PRETTY_NAME=") else { continue };
+        let Some(v) = line.trim().strip_prefix("PRETTY_NAME=") else {
+            continue;
+        };
         let v = v.trim();
         let unquoted = match v.as_bytes().first() {
             Some(b'"') | Some(b'\'') if v.len() >= 2 && v.ends_with(&v[..1]) => &v[1..v.len() - 1],
@@ -102,17 +124,24 @@ pub fn pretty_name(os_release: &str) -> Option<String> {
 }
 
 fn linux_distro() -> Option<String> {
-    let flatpak = std::env::var_os("FLATPAK_ID").is_some() || std::path::Path::new("/.flatpak-info").exists();
+    let flatpak =
+        std::env::var_os("FLATPAK_ID").is_some() || std::path::Path::new("/.flatpak-info").exists();
     let snap = std::env::var_os("SNAP").is_some() || std::env::var_os("SNAP_NAME").is_some();
     let mut files: Vec<&str> = Vec::new();
     if flatpak {
         files.push("/run/host/os-release");
     }
     if snap {
-        files.extend(["/var/lib/snapd/hostfs/etc/os-release", "/var/lib/snapd/hostfs/usr/lib/os-release"]);
+        files.extend([
+            "/var/lib/snapd/hostfs/etc/os-release",
+            "/var/lib/snapd/hostfs/usr/lib/os-release",
+        ]);
     }
     files.extend(["/etc/os-release", "/usr/lib/os-release"]);
-    files.into_iter().find_map(|f| std::fs::read_to_string(f).ok()).and_then(|t| pretty_name(&t))
+    files
+        .into_iter()
+        .find_map(|f| std::fs::read_to_string(f).ok())
+        .and_then(|t| pretty_name(&t))
 }
 
 fn runtime_environment() -> &'static str {
@@ -164,7 +193,11 @@ impl ClientProperties {
             client_launch_id: uuid::Uuid::new_v4().to_string(),
             browser_user_agent: ua,
             browser_version: electron.into(),
-            window_manager: format!("{},{}", env_or("XDG_CURRENT_DESKTOP", "unknown"), env_or("GDMSESSION", "unknown")),
+            window_manager: format!(
+                "{},{}",
+                env_or("XDG_CURRENT_DESKTOP", "unknown"),
+                env_or("GDMSESSION", "unknown")
+            ),
             distro: linux_distro().unwrap_or_default(),
             runtime_environment: runtime_environment().into(),
             display_server: env_or("XDG_SESSION_TYPE", "unknown"),
@@ -219,7 +252,9 @@ pub fn os_discord_locale() -> String {
 }
 
 pub fn discord_locale_for(tag: &str) -> String {
-    const REGIONAL: [&str; 8] = ["en-US", "en-GB", "es-ES", "es-419", "pt-BR", "sv-SE", "zh-CN", "zh-TW"];
+    const REGIONAL: [&str; 8] = [
+        "en-US", "en-GB", "es-ES", "es-419", "pt-BR", "sv-SE", "zh-CN", "zh-TW",
+    ];
     if REGIONAL.contains(&tag) {
         return tag.into();
     }
@@ -279,23 +314,49 @@ mod tests {
     #[test]
     fn header_roundtrip() {
         let p = ClientProperties::default();
-        let raw = base64::engine::general_purpose::STANDARD.decode(p.to_header_with("focused")).unwrap();
+        let raw = base64::engine::general_purpose::STANDARD
+            .decode(p.to_header_with("focused"))
+            .unwrap();
         let v: serde_json::Value = serde_json::from_slice(&raw).unwrap();
         assert_eq!(v["browser"], "Discord Client");
         assert_eq!(v["os"], "Linux");
         assert!(v["client_build_number"].is_u64());
         assert_eq!(v["os_version_is_release"], true);
         assert_eq!(v["client_app_state"], "focused");
-        let raw = base64::engine::general_purpose::STANDARD.decode(p.to_header_with("unfocused")).unwrap();
+        let raw = base64::engine::general_purpose::STANDARD
+            .decode(p.to_header_with("unfocused"))
+            .unwrap();
         let text = String::from_utf8(raw).unwrap();
-        let keys: Vec<&str> = text.split(",\"").map(|k| k.trim_start_matches("{\"").split('"').next().unwrap()).collect();
+        let keys: Vec<&str> = text
+            .split(",\"")
+            .map(|k| k.trim_start_matches("{\"").split('"').next().unwrap())
+            .collect();
         assert_eq!(
             keys,
             [
-                "os", "browser", "release_channel", "client_version", "os_version", "os_version_is_release", "os_arch",
-                "app_arch", "system_locale", "has_client_mods", "client_launch_id", "browser_user_agent", "browser_version",
-                "window_manager", "distro", "runtime_environment", "display_server", "client_build_number",
-                "native_build_number", "client_event_source", "launch_signature", "client_heartbeat_session_id", "client_app_state",
+                "os",
+                "browser",
+                "release_channel",
+                "client_version",
+                "os_version",
+                "os_version_is_release",
+                "os_arch",
+                "app_arch",
+                "system_locale",
+                "has_client_mods",
+                "client_launch_id",
+                "browser_user_agent",
+                "browser_version",
+                "window_manager",
+                "distro",
+                "runtime_environment",
+                "display_server",
+                "client_build_number",
+                "native_build_number",
+                "client_event_source",
+                "launch_signature",
+                "client_heartbeat_session_id",
+                "client_app_state",
             ]
         );
     }
@@ -314,12 +375,19 @@ mod tests {
 
     #[test]
     fn client_hints_follow_chromium() {
-        assert_eq!(sec_ch_ua("152.0.7977.169"), "\"Not?A_Brand\";v=\"24\", \"Chromium\";v=\"152\"");
+        assert_eq!(
+            sec_ch_ua("152.0.7977.169"),
+            "\"Not?A_Brand\";v=\"24\", \"Chromium\";v=\"152\""
+        );
     }
 
     #[test]
     fn distro_is_the_os_release_pretty_name() {
-        assert_eq!(pretty_name("NAME=\"Debian GNU/Linux\"\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\n").as_deref(), Some("Debian GNU/Linux forky/sid"));
+        assert_eq!(
+            pretty_name("NAME=\"Debian GNU/Linux\"\nPRETTY_NAME=\"Debian GNU/Linux forky/sid\"\n")
+                .as_deref(),
+            Some("Debian GNU/Linux forky/sid")
+        );
         assert_eq!(pretty_name("PRETTY_NAME=Arch\n").as_deref(), Some("Arch"));
         assert_eq!(pretty_name("PRETTY_NAME=\"\"\n"), None);
         assert_eq!(pretty_name("ID=x\n"), None);

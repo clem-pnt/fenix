@@ -65,8 +65,12 @@ pub fn native_link_items<H: AppHost>(e: &Entity<H>, url: SharedString) -> Vec<Me
         }
     }
     items.push(
-        open_url(phoenix_i18n::t!(open_key), Some(icons::path("menu/browser")), url.to_string())
-            .with_trailing("menu/open-link"),
+        open_url(
+            phoenix_i18n::t!(open_key),
+            Some(icons::path("menu/browser")),
+            url.to_string(),
+        )
+        .with_trailing("menu/open-link"),
     );
     items
 }

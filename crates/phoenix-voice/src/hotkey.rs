@@ -76,7 +76,12 @@ fn xkb_name(key: &str) -> &str {
 
 pub fn eligible(keystroke: &str) -> bool {
     let (mods, key) = crate::keystroke::split(keystroke);
-    !key.is_empty() && !crate::keystroke::is_modifier(key) && mods.split('-').filter(|p| !p.is_empty()).all(crate::keystroke::is_modifier)
+    !key.is_empty()
+        && !crate::keystroke::is_modifier(key)
+        && mods
+            .split('-')
+            .filter(|p| !p.is_empty())
+            .all(crate::keystroke::is_modifier)
 }
 
 pub fn start(
@@ -87,25 +92,30 @@ pub fn start(
 ) -> GlobalPtt {
     let (tx, rx) = oneshot::channel();
     let (ctx, crx) = tokio::sync::mpsc::unbounded_channel();
-    let spawned = std::thread::Builder::new().name("phoenix-shortcuts-portal".into()).spawn(move || {
-        futures_executor::block_on(async move {
-            let handler = |id: &str, down: bool| {
-                if id == SHORTCUT_ID {
-                    control.set_ptt_pressed(down);
-                } else {
-                    on_event(id, down);
+    let spawned = std::thread::Builder::new()
+        .name("phoenix-shortcuts-portal".into())
+        .spawn(move || {
+            futures_executor::block_on(async move {
+                let handler = |id: &str, down: bool| {
+                    if id == SHORTCUT_ID {
+                        control.set_ptt_pressed(down);
+                    } else {
+                        on_event(id, down);
+                    }
+                };
+                if let Err(e) = run(&bindings, &handler, &status, rx, crx).await {
+                    status(PortalStatus::Unavailable(e.to_string()));
                 }
-            };
-            if let Err(e) = run(&bindings, &handler, &status, rx, crx).await {
-                status(PortalStatus::Unavailable(e.to_string()));
-            }
-            control.set_ptt_pressed(false);
-        })
-    });
+                control.set_ptt_pressed(false);
+            })
+        });
     if let Err(e) = spawned {
         tracing::warn!(error = %e, "global shortcuts portal thread");
     }
-    GlobalPtt { stop: Some(tx), configure: ctx }
+    GlobalPtt {
+        stop: Some(tx),
+        configure: ctx,
+    }
 }
 
 async fn run(
@@ -126,10 +136,22 @@ async fn run(
     let wanted: Vec<NewShortcut> = bindings
         .iter()
         .filter(|b| eligible(&b.keystroke))
-        .map(|b| NewShortcut::new(b.id.as_str(), b.description.as_str()).preferred_trigger(Some(xdg_trigger(&b.keystroke).as_str())))
+        .map(|b| {
+            NewShortcut::new(b.id.as_str(), b.description.as_str())
+                .preferred_trigger(Some(xdg_trigger(&b.keystroke).as_str()))
+        })
         .collect();
-    let bound = gs.bind_shortcuts(&session, &wanted, None, Default::default()).await?.response()?;
-    status(PortalStatus::Bound(bound.shortcuts().iter().map(|s| (s.id().to_string(), s.trigger_description().to_string())).collect()));
+    let bound = gs
+        .bind_shortcuts(&session, &wanted, None, Default::default())
+        .await?
+        .response()?;
+    status(PortalStatus::Bound(
+        bound
+            .shortcuts()
+            .iter()
+            .map(|s| (s.id().to_string(), s.trigger_description().to_string()))
+            .collect(),
+    ));
     let mut down = gs.receive_activated().await?;
     let mut up = gs.receive_deactivated().await?;
     loop {

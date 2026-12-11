@@ -3,7 +3,12 @@ use std::{future::Future, sync::OnceLock, time::Duration};
 pub fn runtime() -> &'static tokio::runtime::Runtime {
     static RT: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
     RT.get_or_init(|| {
-        tokio::runtime::Builder::new_multi_thread().worker_threads(2).thread_name("phoenix-net").enable_all().build().expect("tokio runtime")
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("phoenix-net")
+            .enable_all()
+            .build()
+            .expect("tokio runtime")
     })
 }
 
@@ -20,7 +25,11 @@ pub fn client() -> &'static reqwest::Client {
     CLIENT.get_or_init(reqwest::Client::new)
 }
 
-pub async fn fetch(url: &str, timeout: Option<Duration>, user_agent: Option<&str>) -> Option<Vec<u8>> {
+pub async fn fetch(
+    url: &str,
+    timeout: Option<Duration>,
+    user_agent: Option<&str>,
+) -> Option<Vec<u8>> {
     let mut req = client().get(url);
     if let Some(t) = timeout {
         req = req.timeout(t);

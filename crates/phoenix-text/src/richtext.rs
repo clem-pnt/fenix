@@ -3,8 +3,8 @@ use std::ops::Range;
 pub mod highlight;
 
 use gpui::{
-    Font, FontStyle, FontWeight, HighlightStyle, Hsla, SharedString, StrikethroughStyle, TextRun, UnderlineStyle,
-    font, px,
+    Font, FontStyle, FontWeight, HighlightStyle, Hsla, SharedString, StrikethroughStyle, TextRun,
+    UnderlineStyle, font, px,
 };
 
 use phoenix_model::Id;
@@ -16,7 +16,11 @@ pub const CHANNEL_ICON_TOKEN: &str = "\u{1}channel-icon";
 pub const LINK_TOKEN: &str = "\u{1}link:";
 
 pub fn channel_icon_token(name: &str) -> String {
-    if name == "hash" { CHANNEL_ICON_TOKEN.to_owned() } else { format!("{CHANNEL_ICON_TOKEN}:{name}") }
+    if name == "hash" {
+        CHANNEL_ICON_TOKEN.to_owned()
+    } else {
+        format!("{CHANNEL_ICON_TOKEN}:{name}")
+    }
 }
 
 pub fn channel_icon_name(token: &str) -> Option<&'static str> {
@@ -52,11 +56,24 @@ pub fn parse_link_token(token: &str) -> Option<markdown::LinkIcon> {
     if let Some(u) = t.strip_prefix("guild:") {
         return Some(markdown::LinkIcon::Guild(u.to_owned()));
     }
-    t.strip_prefix("text:").map(|a| markdown::LinkIcon::GuildText(a.to_owned()))
+    t.strip_prefix("text:")
+        .map(|a| markdown::LinkIcon::GuildText(a.to_owned()))
 }
 
 fn link_icon_name(name: &str) -> &'static str {
-    ["hash", "speaker", "megaphone", "forum", "stage", "threads", "chat", "lock"].into_iter().find(|n| *n == name).unwrap_or("hash")
+    [
+        "hash",
+        "speaker",
+        "megaphone",
+        "forum",
+        "stage",
+        "threads",
+        "chat",
+        "lock",
+    ]
+    .into_iter()
+    .find(|n| *n == name)
+    .unwrap_or("hash")
 }
 
 #[derive(Clone, Debug)]
@@ -88,7 +105,9 @@ impl RichText {
     }
 
     pub fn has_mention(&self) -> bool {
-        self.click_targets.iter().any(|t| matches!(t, ClickTarget::Mention(_)))
+        self.click_targets
+            .iter()
+            .any(|t| matches!(t, ClickTarget::Mention(_)))
     }
 }
 
@@ -96,16 +115,26 @@ impl RichText {
 pub enum RBlock {
     Text(RichText),
     Quote(RichText),
-    Code { lang: Option<SharedString>, code: SharedString, runs: Vec<TextRun> },
+    Code {
+        lang: Option<SharedString>,
+        code: SharedString,
+        runs: Vec<TextRun>,
+    },
     Heading(u8, RichText),
     Subtext(RichText),
-    ListItem { ordered: Option<u32>, depth: u8, text: RichText },
+    ListItem {
+        ordered: Option<u32>,
+        depth: u8,
+        text: RichText,
+    },
 }
 
 impl RBlock {
     pub fn text(&self) -> Option<&RichText> {
         match self {
-            RBlock::Text(t) | RBlock::Quote(t) | RBlock::Heading(_, t) | RBlock::Subtext(t) => Some(t),
+            RBlock::Text(t) | RBlock::Quote(t) | RBlock::Heading(_, t) | RBlock::Subtext(t) => {
+                Some(t)
+            }
             RBlock::ListItem { text, .. } => Some(text),
             RBlock::Code { .. } => None,
         }
@@ -127,7 +156,10 @@ pub fn code_runs(code: &str, lang: Option<&str>) -> Vec<TextRun> {
 }
 
 pub fn ui_font() -> Font {
-    Font { fallbacks: Some(crate::fonts::ui_fallbacks()), ..font(crate::fonts::ui_family()) }
+    Font {
+        fallbacks: Some(crate::fonts::ui_fallbacks()),
+        ..font(crate::fonts::ui_family())
+    }
 }
 
 pub fn highlight_for(style: Style, revealed: bool) -> HighlightStyle {
@@ -149,11 +181,20 @@ pub fn highlight_for(style: Style, revealed: bool) -> HighlightStyle {
     if style.has(Style::LINK) {
         h.color = Some(c(tok(idx::TEXT_LINK)));
     }
-    if style.has(Style::UNDERLINE) || (style.has(Style::LINK) && phoenix_base::prefs::underline_links()) {
-        h.underline = Some(UnderlineStyle { thickness: px(1.), color: h.color, wavy: false });
+    if style.has(Style::UNDERLINE)
+        || (style.has(Style::LINK) && phoenix_base::prefs::underline_links())
+    {
+        h.underline = Some(UnderlineStyle {
+            thickness: px(1.),
+            color: h.color,
+            wavy: false,
+        });
     }
     if style.has(Style::STRIKE) {
-        h.strikethrough = Some(StrikethroughStyle { thickness: px(1.), color: h.color });
+        h.strikethrough = Some(StrikethroughStyle {
+            thickness: px(1.),
+            color: h.color,
+        });
     }
     if style.has(Style::SPOILER) {
         if revealed {
@@ -167,7 +208,11 @@ pub fn highlight_for(style: Style, revealed: bool) -> HighlightStyle {
 }
 
 fn run_for(len: usize, style: Style, revealed: bool, base: Hsla, ui: &Font) -> TextRun {
-    let mut f = if style.has(Style::CODE) { font(crate::fonts::mono_family()) } else { ui.clone() };
+    let mut f = if style.has(Style::CODE) {
+        font(crate::fonts::mono_family())
+    } else {
+        ui.clone()
+    };
     if style.has(Style::BOLD) {
         f.weight = FontWeight::BOLD;
     }
@@ -228,7 +273,9 @@ pub fn rich_inline(inline: &Inline, revealed: &dyn Fn(usize) -> bool, base: Hsla
     let mut click_targets = Vec::new();
     let ui = ui_font();
     for s in &inline.spans {
-        let rev = s.spoiler.is_some_and(|i| phoenix_base::prefs::spoilers_always() || revealed(i));
+        let rev = s
+            .spoiler
+            .is_some_and(|i| phoenix_base::prefs::spoilers_always() || revealed(i));
         runs.push(run_for(s.range.len(), s.style, rev, base, &ui));
         if let Some(sp) = s.spoiler
             && !rev
@@ -244,23 +291,52 @@ pub fn rich_inline(inline: &Inline, revealed: &dyn Fn(usize) -> bool, base: Hsla
         }
     }
     let in_code = |r: &Range<usize>| {
-        inline.spans.iter().any(|s| s.style.has(Style::CODE) && s.range.start <= r.start && r.end <= s.range.end)
+        inline
+            .spans
+            .iter()
+            .any(|s| s.style.has(Style::CODE) && s.range.start <= r.start && r.end <= s.range.end)
     };
-    let in_mention =
-        |r: &Range<usize>| inline.spans.iter().any(|s| s.mention.is_some() && s.range.start <= r.start && r.end <= s.range.end);
-    let mut emoji: Vec<(Range<usize>, SharedString)> =
-        emoji_ranges(&inline.text).into_iter().filter(|(r, _)| !in_code(r) && !in_mention(r)).collect();
+    let in_mention = |r: &Range<usize>| {
+        inline
+            .spans
+            .iter()
+            .any(|s| s.mention.is_some() && s.range.start <= r.start && r.end <= s.range.end)
+    };
+    let mut emoji: Vec<(Range<usize>, SharedString)> = emoji_ranges(&inline.text)
+        .into_iter()
+        .filter(|(r, _)| !in_code(r) && !in_mention(r))
+        .collect();
     for s in &inline.spans {
-        if matches!(s.mention, Some(Mention::Channel(_))) && inline.text[s.range.clone()].starts_with('#') {
-            let name = inline.channel_icons.iter().find(|(at, _)| *at == s.range.start).map_or("hash", |(_, n)| *n);
-            emoji.push((s.range.start..s.range.start + 1, channel_icon_token(name).into()));
+        if matches!(s.mention, Some(Mention::Channel(_)))
+            && inline.text[s.range.clone()].starts_with('#')
+        {
+            let name = inline
+                .channel_icons
+                .iter()
+                .find(|(at, _)| *at == s.range.start)
+                .map_or("hash", |(_, n)| *n);
+            emoji.push((
+                s.range.start..s.range.start + 1,
+                channel_icon_token(name).into(),
+            ));
         }
-        if s.link.is_some() && inline.channel_icons.iter().any(|(at, n)| *at == s.range.start && *n == markdown::ATTACHMENT_ICON) {
-            emoji.push((s.range.start..s.range.start + markdown::ATTACHMENT_SLOT.len(), link_token(&markdown::LinkIcon::Attachment).into()));
+        if s.link.is_some()
+            && inline
+                .channel_icons
+                .iter()
+                .any(|(at, n)| *at == s.range.start && *n == markdown::ATTACHMENT_ICON)
+        {
+            emoji.push((
+                s.range.start..s.range.start + markdown::ATTACHMENT_SLOT.len(),
+                link_token(&markdown::LinkIcon::Attachment).into(),
+            ));
         }
         if let Some(Mention::Link(l)) = &s.mention {
             for (r, icon) in &l.icons {
-                emoji.push((s.range.start + r.start..s.range.start + r.end, link_token(icon).into()));
+                emoji.push((
+                    s.range.start + r.start..s.range.start + r.end,
+                    link_token(icon).into(),
+                ));
             }
         }
     }
@@ -296,8 +372,14 @@ pub fn render_blocks(
                 }
                 RBlock::Heading(*l, t)
             }
-            Block::Subtext(i) => RBlock::Subtext(rich_inline(i, revealed, c(tok(idx::TEXT_SUBTLE)))),
-            Block::ListItem { ordered, depth, inline } => RBlock::ListItem {
+            Block::Subtext(i) => {
+                RBlock::Subtext(rich_inline(i, revealed, c(tok(idx::TEXT_SUBTLE))))
+            }
+            Block::ListItem {
+                ordered,
+                depth,
+                inline,
+            } => RBlock::ListItem {
                 ordered: *ordered,
                 depth: *depth,
                 text: rich_inline(inline, revealed, base),
@@ -324,7 +406,13 @@ pub fn build(
     resolver: &dyn MentionResolver,
     me: Id,
     revealed: &dyn Fn(usize) -> bool,
-) -> (Vec<Block>, Vec<RBlock>, bool, SharedString, Vec<PreviewSpan>) {
+) -> (
+    Vec<Block>,
+    Vec<RBlock>,
+    bool,
+    SharedString,
+    Vec<PreviewSpan>,
+) {
     let parsed = markdown::parse(content, resolver);
     let mentions_me = parsed.iter().filter_map(Block::inline).any(|i| {
         i.spans.iter().any(|s| {
@@ -336,7 +424,13 @@ pub fn build(
     let (preview, preview_mentions) = preview_with_mentions(&parsed);
     let mut blocks = render_blocks(&parsed, revealed, c(Palette::TEXT_NORMAL));
     color_role_mentions(&parsed, &mut blocks, resolver);
-    (parsed, blocks, mentions_me, preview.into(), preview_mentions)
+    (
+        parsed,
+        blocks,
+        mentions_me,
+        preview.into(),
+        preview_mentions,
+    )
 }
 
 pub fn plain_text(parsed: &[Block]) -> String {
@@ -390,7 +484,10 @@ pub fn preview_with_mentions(parsed: &[Block]) -> (String, Vec<PreviewSpan>) {
                         } else {
                             return None;
                         };
-                        Some(PreviewSpan { range: s.range.start + at..s.range.end + at, kind })
+                        Some(PreviewSpan {
+                            range: s.range.start + at..s.range.end + at,
+                            kind,
+                        })
                     }));
                 }
             }
@@ -401,14 +498,19 @@ pub fn preview_with_mentions(parsed: &[Block]) -> (String, Vec<PreviewSpan>) {
     let mentions = mentions
         .into_iter()
         .filter(|s| s.range.start < cut)
-        .map(|s| PreviewSpan { range: s.range.start..s.range.end.min(cut), kind: s.kind })
+        .map(|s| PreviewSpan {
+            range: s.range.start..s.range.end.min(cut),
+            kind: s.kind,
+        })
         .collect();
     (text[..cut].to_string(), mentions)
 }
 
 fn color_role_mentions(parsed: &[Block], blocks: &mut [RBlock], r: &dyn MentionResolver) {
     for (b, rb) in parsed.iter().zip(blocks.iter_mut()) {
-        let (Some(inl), Some(t)) = (b.inline(), rich_text_mut(rb)) else { continue };
+        let (Some(inl), Some(t)) = (b.inline(), rich_text_mut(rb)) else {
+            continue;
+        };
         for (s, run) in inl.spans.iter().zip(t.runs.iter_mut()) {
             if let Some(Mention::Role(id)) = s.mention
                 && let Some(rgb) = r.role_color(id).filter(|&v| v != 0)
@@ -429,13 +531,19 @@ fn rich_text_mut(b: &mut RBlock) -> Option<&mut RichText> {
     }
 }
 
-pub fn apply_highlights(parsed: &[Block], blocks: &mut [RBlock], hl: &crate::search_highlight::Highlighter) {
+pub fn apply_highlights(
+    parsed: &[Block],
+    blocks: &mut [RBlock],
+    hl: &crate::search_highlight::Highlighter,
+) {
     if hl.is_empty() {
         return;
     }
     let bg = ca(crate::search_highlight::HIGHLIGHT_RGBA);
     for (b, rb) in parsed.iter().zip(blocks.iter_mut()) {
-        let (Some(inl), Some(t)) = (b.inline(), rich_text_mut(rb)) else { continue };
+        let (Some(inl), Some(t)) = (b.inline(), rich_text_mut(rb)) else {
+            continue;
+        };
         let skip: Vec<Range<usize>> = inl
             .spans
             .iter()
@@ -454,7 +562,13 @@ pub fn apply_highlights(parsed: &[Block], blocks: &mut [RBlock], hl: &crate::sea
     }
 }
 
-pub fn highlighted_inline(segments: &[(String, bool)], r: &dyn MentionResolver, revealed: &dyn Fn(usize) -> bool, base: Hsla, bg: Hsla) -> RichText {
+pub fn highlighted_inline(
+    segments: &[(String, bool)],
+    r: &dyn MentionResolver,
+    revealed: &dyn Fn(usize) -> bool,
+    base: Hsla,
+    bg: Hsla,
+) -> RichText {
     let mut inline = Inline::default();
     let mut spoilers = 0usize;
     let mut marks: Vec<Range<usize>> = Vec::new();
@@ -463,11 +577,19 @@ pub fn highlighted_inline(segments: &[(String, bool)], r: &dyn MentionResolver, 
         if *hl {
             inline.text.push_str(text);
             let range = at..inline.text.len();
-            inline.spans.push(markdown::Span { range: range.clone(), style: Style::PLAIN, link: None, mention: None, spoiler: None });
+            inline.spans.push(markdown::Span {
+                range: range.clone(),
+                style: Style::PLAIN,
+                link: None,
+                mention: None,
+                spoiler: None,
+            });
             marks.push(range);
         } else {
             let part = markdown::parse_inline_without_links(text, r, &mut spoilers);
-            inline.channel_icons.extend(part.channel_icons.iter().map(|(p, n)| (p + at, *n)));
+            inline
+                .channel_icons
+                .extend(part.channel_icons.iter().map(|(p, n)| (p + at, *n)));
             inline.text.push_str(&part.text);
             inline.spans.extend(part.spans.into_iter().map(|mut s| {
                 s.range = s.range.start + at..s.range.end + at;
@@ -479,9 +601,16 @@ pub fn highlighted_inline(segments: &[(String, bool)], r: &dyn MentionResolver, 
     let mut blocks = render_blocks(&parsed, revealed, base);
     color_role_mentions(&parsed, &mut blocks, r);
     let Some(RBlock::Text(mut t)) = blocks.pop() else {
-        return RichText { text: SharedString::default(), runs: Vec::new(), click_ranges: Vec::new(), click_targets: Vec::new(), emoji: Vec::new() };
+        return RichText {
+            text: SharedString::default(),
+            runs: Vec::new(),
+            click_ranges: Vec::new(),
+            click_targets: Vec::new(),
+            emoji: Vec::new(),
+        };
     };
-    t.emoji.retain(|(e, _)| !marks.iter().any(|m| m.start < e.end && e.start < m.end));
+    t.emoji
+        .retain(|(e, _)| !marks.iter().any(|m| m.start < e.end && e.start < m.end));
     if !marks.is_empty() {
         t.runs = split_runs(&t.runs, &marks, bg);
     }
@@ -601,7 +730,12 @@ mod emoji_tests {
             }
         }
         let hl = crate::search_highlight::Highlighter::new("serveur", false);
-        let (parsed, mut blocks, _, _, _) = build("le **serveur** <@1> [serveur](https://x.y) `serveur` <:serveur:12>\n```\nserveur\n```", &R, Id(9), &|_| true);
+        let (parsed, mut blocks, _, _, _) = build(
+            "le **serveur** <@1> [serveur](https://x.y) `serveur` <:serveur:12>\n```\nserveur\n```",
+            &R,
+            Id(9),
+            &|_| true,
+        );
         apply_highlights(&parsed, &mut blocks, &hl);
         let lit = |b: &RBlock| -> Vec<String> {
             let t = b.text().unwrap();
@@ -616,7 +750,10 @@ mod emoji_tests {
             assert_eq!(at, t.text.len());
             out
         };
-        assert_eq!(lit(&blocks[0]), ["serveur", "Serveur", "serveur", "serveur"]);
+        assert_eq!(
+            lit(&blocks[0]),
+            ["serveur", "Serveur", "serveur", "serveur"]
+        );
         assert!(matches!(blocks.last(), Some(RBlock::Code { .. })));
     }
     #[test]
@@ -630,12 +767,27 @@ mod emoji_tests {
                 None
             }
         }
-        let bg = Hsla { h: 0.1, s: 1., l: 0.5, a: 0.3 };
-        let segs = vec![("**gros** <@1> https://x.y ".to_string(), false), ("<:nul:5>".to_string(), true), (" [a](https://b.c) 👍".to_string(), false)];
+        let bg = Hsla {
+            h: 0.1,
+            s: 1.,
+            l: 0.5,
+            a: 0.3,
+        };
+        let segs = vec![
+            ("**gros** <@1> https://x.y ".to_string(), false),
+            ("<:nul:5>".to_string(), true),
+            (" [a](https://b.c) 👍".to_string(), false),
+        ];
         let t = highlighted_inline(&segs, &R, &|_| true, Hsla::default(), bg);
-        assert_eq!(t.text.as_ref(), "gros @Alex https://x.y <:nul:5> [a](https://b.c) 👍");
+        assert_eq!(
+            t.text.as_ref(),
+            "gros @Alex https://x.y <:nul:5> [a](https://b.c) 👍"
+        );
         assert_eq!(t.runs[0].font.weight, FontWeight::BOLD);
-        assert!(matches!(t.click_targets.as_slice(), [ClickTarget::Mention(Mention::User(1))]));
+        assert!(matches!(
+            t.click_targets.as_slice(),
+            [ClickTarget::Mention(Mention::User(1))]
+        ));
         let mut at = 0;
         let mut lit = Vec::new();
         for run in &t.runs {
@@ -645,12 +797,26 @@ mod emoji_tests {
             at += run.len;
         }
         assert_eq!(lit, ["<:nul:5>"]);
-        assert_eq!(t.emoji.iter().map(|(_, e)| e.to_string()).collect::<Vec<_>>(), ["👍"]);
+        assert_eq!(
+            t.emoji
+                .iter()
+                .map(|(_, e)| e.to_string())
+                .collect::<Vec<_>>(),
+            ["👍"]
+        );
     }
 
     #[test]
     fn jumbo_up_to_thirty_emoji() {
-        let block = |s: String| RBlock::Text(RichText { emoji: emoji_ranges(&s), text: s.into(), runs: vec![], click_ranges: vec![], click_targets: vec![] });
+        let block = |s: String| {
+            RBlock::Text(RichText {
+                emoji: emoji_ranges(&s),
+                text: s.into(),
+                runs: vec![],
+                click_ranges: vec![],
+                click_targets: vec![],
+            })
+        };
         assert!(is_jumbo(&[block("👍 <a:d:9>".into())]));
         assert!(is_jumbo(&[block("👍".repeat(30))]));
         assert!(!is_jumbo(&[block("👍".repeat(31))]));
@@ -660,11 +826,27 @@ mod emoji_tests {
     #[test]
     fn finds_unicode_and_custom() {
         let t = "hi 👍🏽 <:blob:12> 👨\u{200D}👩\u{200D}👧 🇫🇷 ok 1";
-        let e: Vec<String> = emoji_ranges(t).into_iter().map(|(_, s)| s.to_string()).collect();
+        let e: Vec<String> = emoji_ranges(t)
+            .into_iter()
+            .map(|(_, s)| s.to_string())
+            .collect();
         assert_eq!(e, vec!["👍🏽", "<:blob:12>", "👨\u{200D}👩\u{200D}👧", "🇫🇷"]);
         assert_eq!(emoji_ranges("a → b ★ ∞ ✓ ■ ♡ ↗ x").len(), 1);
-        let e: Vec<String> = emoji_ranges("\u{1FAE9} ☺ 1\u{20E3} 🙂\u{200D}↔\u{FE0F} ❤\u{FE0F}\u{200D}🔥").into_iter().map(|(_, s)| s.to_string()).collect();
-        assert_eq!(e, vec!["\u{1FAE9}", "☺", "1\u{20E3}", "🙂\u{200D}↔\u{FE0F}", "❤\u{FE0F}\u{200D}🔥"]);
+        let e: Vec<String> =
+            emoji_ranges("\u{1FAE9} ☺ 1\u{20E3} 🙂\u{200D}↔\u{FE0F} ❤\u{FE0F}\u{200D}🔥")
+                .into_iter()
+                .map(|(_, s)| s.to_string())
+                .collect();
+        assert_eq!(
+            e,
+            vec![
+                "\u{1FAE9}",
+                "☺",
+                "1\u{20E3}",
+                "🙂\u{200D}↔\u{FE0F}",
+                "❤\u{FE0F}\u{200D}🔥"
+            ]
+        );
     }
 
     #[test]
@@ -680,7 +862,8 @@ mod emoji_tests {
         let mut total_blocks = 0usize;
         for i in 0..5000 {
             let src = SAMPLES[i % SAMPLES.len()];
-            let (_, blocks, _, preview, _) = build(src, &crate::markdown::NoResolve, Id(1), &|_| false);
+            let (_, blocks, _, preview, _) =
+                build(src, &crate::markdown::NoResolve, Id(1), &|_| false);
             assert!(!preview.is_empty());
             total_blocks += blocks.len();
         }

@@ -14,23 +14,37 @@ pub const METADATA_RANGE: &str = "bytes=0-262143";
 pub const MAX_BYTES: usize = 128 * 1024 * 1024;
 
 fn extension(name: &str) -> String {
-    name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default()
+    name.rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default()
 }
 
 fn open(bytes: &[u8], name: &str) -> Option<Box<dyn FormatReader>> {
-    let mss = MediaSourceStream::new(Box::new(std::io::Cursor::new(bytes.to_vec())), Default::default());
+    let mss = MediaSourceStream::new(
+        Box::new(std::io::Cursor::new(bytes.to_vec())),
+        Default::default(),
+    );
     let mut hint = Hint::new();
     let ext = extension(name);
     if !ext.is_empty() {
         hint.with_extension(&ext);
     }
-    let opts = FormatOptions { enable_gapless: true, ..Default::default() };
-    symphonia::default::get_probe().format(&hint, mss, &opts, &MetadataOptions::default()).ok().map(|p| p.format)
+    let opts = FormatOptions {
+        enable_gapless: true,
+        ..Default::default()
+    };
+    symphonia::default::get_probe()
+        .format(&hint, mss, &opts, &MetadataOptions::default())
+        .ok()
+        .map(|p| p.format)
 }
 
 pub fn probe_duration(bytes: &[u8], name: &str) -> Option<f64> {
     let format = open(bytes, name)?;
-    let track = format.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL)?;
+    let track = format
+        .tracks()
+        .iter()
+        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)?;
     let p = &track.codec_params;
     let frames = p.n_frames?;
     if let Some(tb) = p.time_base {
@@ -51,9 +65,14 @@ pub fn decode(bytes: &[u8], name: &str) -> Option<Pcm> {
 
 fn decode_symphonia(bytes: &[u8], name: &str) -> Option<Pcm> {
     let mut format = open(bytes, name)?;
-    let track = format.tracks().iter().find(|t| t.codec_params.codec != CODEC_TYPE_NULL)?;
+    let track = format
+        .tracks()
+        .iter()
+        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)?;
     let tid = track.id;
-    let mut dec = symphonia::default::get_codecs().make(&track.codec_params, &DecoderOptions::default()).ok()?;
+    let mut dec = symphonia::default::get_codecs()
+        .make(&track.codec_params, &DecoderOptions::default())
+        .ok()?;
     let (mut samples, mut rate, mut channels) = (Vec::new(), 0u32, 0u16);
     while let Ok(pkt) = format.next_packet() {
         if pkt.track_id() != tid {
@@ -72,11 +91,19 @@ fn decode_symphonia(bytes: &[u8], name: &str) -> Option<Pcm> {
             Err(_) => break,
         }
     }
-    (rate > 0 && channels > 0 && !samples.is_empty()).then_some(Pcm { rate, channels, samples })
+    (rate > 0 && channels > 0 && !samples.is_empty()).then_some(Pcm {
+        rate,
+        channels,
+        samples,
+    })
 }
 
 pub fn format_time(secs: f64) -> String {
-    let t = if secs.is_finite() && secs > 0. { secs as u64 } else { 0 };
+    let t = if secs.is_finite() && secs > 0. {
+        secs as u64
+    } else {
+        0
+    };
     format!("{}:{:02}", t / 60, t % 60)
 }
 
@@ -123,7 +150,10 @@ mod tests {
         assert!((d - 3.5).abs() < 1e-6, "{d}");
         let head = &w[..4096];
         let d = probe_duration(head, "tonalite.wav").unwrap();
-        assert!((d - 3.5).abs() < 1e-6, "partial file still knows its length: {d}");
+        assert!(
+            (d - 3.5).abs() < 1e-6,
+            "partial file still knows its length: {d}"
+        );
     }
 
     #[test]
@@ -144,8 +174,17 @@ mod tests {
     #[test]
     fn duration_text_matches_the_client() {
         assert_eq!(duration_text(None, None), ("-:--".into(), "-:--".into()));
-        assert_eq!(duration_text(Some(0.), Some(7.4)), ("0:00".into(), "0:07".into()));
-        assert_eq!(duration_text(Some(5.), Some(754.)), ("00:05".into(), "12:34".into()));
-        assert_eq!(duration_text(Some(61.9), Some(3600.)), ("01:01".into(), "60:00".into()));
+        assert_eq!(
+            duration_text(Some(0.), Some(7.4)),
+            ("0:00".into(), "0:07".into())
+        );
+        assert_eq!(
+            duration_text(Some(5.), Some(754.)),
+            ("00:05".into(), "12:34".into())
+        );
+        assert_eq!(
+            duration_text(Some(61.9), Some(3600.)),
+            ("01:01".into(), "60:00".into())
+        );
     }
 }

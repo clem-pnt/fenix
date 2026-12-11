@@ -4,14 +4,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    AnyElement, App, Bounds, DispatchPhase, ElementId, FontWeight, Hitbox, HitboxBehavior, Hsla, InteractiveElement, IntoElement, KeyDownEvent,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, RenderImage, SharedString, StatefulInteractiveElement,
+    AnyElement, App, Bounds, DispatchPhase, ElementId, FontWeight, Hitbox, HitboxBehavior, Hsla,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, RenderImage, SharedString, StatefulInteractiveElement,
     Styled, Window, div, img, prelude::*, px, svg,
 };
 
-use phoenix_media::video_file::{self, Probe, Session, SessionSpec};
-use crate::tk;
 use crate::frac_in;
+use crate::tk;
+use phoenix_media::video_file::{self, Probe, Session, SessionSpec};
 use phoenix_theme::{generated::global, generated::idx, z};
 
 pub struct VolumeHooks {
@@ -135,15 +136,27 @@ pub fn format_time(secs: f64) -> String {
     let n = secs.abs() as u64;
     let (h, m, s) = (n / 3600, n % 3600 / 60, n % 60);
     let sign = if neg { "-" } else { "" };
-    if h > 0 { format!("{sign}{h}:{m:02}:{s:02}") } else { format!("{sign}{m}:{s:02}") }
+    if h > 0 {
+        format!("{sign}{h}:{m:02}:{s:02}")
+    } else {
+        format!("{sign}{m}:{s:02}")
+    }
 }
 
 pub fn time_width(duration: f64, font_px: f32, compact: bool) -> f32 {
     let i = duration.max(0.).floor() as u64;
     let (h, m) = (i / 3600, i % 3600 / 60);
-    let digits = if h > 0 { h.to_string().len() + 4 } else { m.to_string().len() + 2 };
+    let digits = if h > 0 {
+        h.to_string().len() + 4
+    } else {
+        m.to_string().len() + 2
+    };
     let s = 0.562 * digits as f32 + (if h > 0 { 2. } else { 1. }) * 0.278;
-    if compact { (0.389 + s) * font_px } else { (0.389 + 2. * s + 0.333) * font_px + 8. }
+    if compact {
+        (0.389 + s) * font_px
+    } else {
+        (0.389 + 2. * s + 0.333) * font_px + 8.
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -160,8 +173,18 @@ pub fn min_width(cfg: &Config, s: &Shown, duration: f64) -> f32 {
     let i = cfg.icon.max(24.);
     let a = cfg.gap;
     let start = i + if s.skip { 2. * (a + i) } else { 0. };
-    let vol = if s.inline_volume { cfg.volume_ms + 2. * cfg.volume_px + cfg.volume_w + cfg.volume_me } else { 0. };
-    let mid = a + i + vol + cfg.mid_gap + cfg.duration_margin + time_width(duration, cfg.time_px, s.compact_time) + 8.;
+    let vol = if s.inline_volume {
+        cfg.volume_ms + 2. * cfg.volume_px + cfg.volume_w + cfg.volume_me
+    } else {
+        0.
+    };
+    let mid = a
+        + i
+        + vol
+        + cfg.mid_gap
+        + cfg.duration_margin
+        + time_width(duration, cfg.time_px, s.compact_time)
+        + 8.;
     let u = (s.trailing + usize::from(s.speed) + usize::from(s.fullscreen)) as f32;
     let end = if u > 0. { u * i + (u - 1.) * a } else { 0. };
     (2. * cfg.pad_x + start + mid + end).ceil()
@@ -185,9 +208,30 @@ pub fn plan(layout: Layout, portrait: bool, width: f32, duration: f64, fullscree
     let e3 = single && portrait;
     let hide_skip = !single || portrait;
     if fullscreen {
-        let base = Shown { skip: !hide_skip, inline_volume: true, compact_time: false, trailing: 0, speed: true, fullscreen: true };
-        let stages = [base, Shown { inline_volume: false, ..base }, Shown { inline_volume: false, compact_time: true, ..base }];
-        let n1 = stages.iter().position(|s| width >= min_width(&FULLSCREEN, s, duration)).unwrap_or(stages.len());
+        let base = Shown {
+            skip: !hide_skip,
+            inline_volume: true,
+            compact_time: false,
+            trailing: 0,
+            speed: true,
+            fullscreen: true,
+        };
+        let stages = [
+            base,
+            Shown {
+                inline_volume: false,
+                ..base
+            },
+            Shown {
+                inline_volume: false,
+                compact_time: true,
+                ..base
+            },
+        ];
+        let n1 = stages
+            .iter()
+            .position(|s| width >= min_width(&FULLSCREEN, s, duration))
+            .unwrap_or(stages.len());
         return Plan {
             skip: !hide_skip && n1 < 3,
             floating_volume: n1 >= 1,
@@ -201,8 +245,21 @@ pub fn plan(layout: Layout, portrait: bool, width: f32, duration: f64, fullscree
     let floating = e3 || t7;
     let skip = !(hide_skip || t9);
     let speed = !(e3 || t9);
-    let shown = Shown { skip, inline_volume: !floating, compact_time: false, trailing: 0, speed, fullscreen: true };
-    Plan { skip, floating_volume: floating, autohide_volume: !single || portrait || floating, compact_time: width < min_width(&ATTACHMENT, &shown, duration), speed }
+    let shown = Shown {
+        skip,
+        inline_volume: !floating,
+        compact_time: false,
+        trailing: 0,
+        speed,
+        fullscreen: true,
+    };
+    Plan {
+        skip,
+        floating_volume: floating,
+        autohide_volume: !single || portrait || floating,
+        compact_time: width < min_width(&ATTACHMENT, &shown, duration),
+        speed,
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -217,11 +274,21 @@ pub struct Spring {
 
 impl Spring {
     pub const fn new(v: f32, tension: f32, friction: f32) -> Self {
-        Self { from: v, to: v, at: None, tension, friction, clamp: true }
+        Self {
+            from: v,
+            to: v,
+            at: None,
+            tension,
+            friction,
+            clamp: true,
+        }
     }
 
     pub const fn unclamped(self) -> Self {
-        Self { clamp: false, ..self }
+        Self {
+            clamp: false,
+            ..self
+        }
     }
 
     pub fn free(tension: f32, friction: f32, t: f32) -> f32 {
@@ -260,13 +327,21 @@ impl Spring {
     pub fn value(&self, now: Instant) -> f32 {
         let Some(at) = self.at else { return self.to };
         let t = now.saturating_duration_since(at).as_secs_f32();
-        let p = if self.clamp { Self::progress(self.tension, self.friction, t) } else { Self::free(self.tension, self.friction, t) };
+        let p = if self.clamp {
+            Self::progress(self.tension, self.friction, t)
+        } else {
+            Self::free(self.tension, self.friction, t)
+        };
         self.from + (self.to - self.from) * p
     }
 
     pub fn moving(&self, now: Instant) -> bool {
         let Some(at) = self.at else { return false };
-        if self.clamp { (self.value(now) - self.to).abs() > 1e-4 } else { now.saturating_duration_since(at) < Duration::from_millis(1200) }
+        if self.clamp {
+            (self.value(now) - self.to).abs() > 1e-4
+        } else {
+            now.saturating_duration_since(at) < Duration::from_millis(1200)
+        }
     }
 
     pub fn set(&mut self, to: f32, now: Instant, immediate: bool) {
@@ -374,7 +449,11 @@ impl Player {
     }
 
     fn current(&self) -> f64 {
-        let pos = self.session.as_ref().filter(|_| self.started).map_or(self.position, Session::position);
+        let pos = self
+            .session
+            .as_ref()
+            .filter(|_| self.started)
+            .map_or(self.position, Session::position);
         match self.duration() {
             Some(d) if self.looped && d > 0. => pos % d,
             Some(d) => pos.min(d),
@@ -384,7 +463,10 @@ impl Player {
 
     fn controls_target(&self, now: Instant) -> bool {
         let idle = self.state == State::Playing && now.duration_since(self.moved) >= IDLE_HIDE;
-        self.seek.is_some() || self.speed_open || self.volume_drag.is_some() || ((self.hovered || self.state == State::Ended) && !idle)
+        self.seek.is_some()
+            || self.speed_open
+            || self.volume_drag.is_some()
+            || ((self.hovered || self.state == State::Ended) && !idle)
     }
 
     fn loading(&self) -> bool {
@@ -415,12 +497,16 @@ fn store(cx: &mut App) -> &mut Store {
 }
 
 fn volume(cx: &App) -> f32 {
-    cx.try_global::<Store>().and_then(|s| s.volume).unwrap_or_else(|| (hooks().volume)(cx))
+    cx.try_global::<Store>()
+        .and_then(|s| s.volume)
+        .unwrap_or_else(|| (hooks().volume)(cx))
 }
 
 fn effective_volume(cx: &App, key: &SharedString) -> f32 {
     let st = cx.try_global::<Store>();
-    let looped = st.and_then(|s| s.players.get(key)).is_some_and(|p| p.looped);
+    let looped = st
+        .and_then(|s| s.players.get(key))
+        .is_some_and(|p| p.looped);
     if looped || st.is_some_and(|s| s.silent) {
         0.
     } else if !dvp_enabled() {
@@ -463,11 +549,16 @@ fn release(window: &mut Window, cx: &mut App) {
 }
 
 fn ensure(cx: &mut App, key: &SharedString, src: &SharedString, looped: bool) {
-    store(cx).players.entry(key.clone()).or_insert_with(|| Player::new(src.clone(), looped));
+    store(cx)
+        .players
+        .entry(key.clone())
+        .or_insert_with(|| Player::new(src.clone(), looped));
 }
 
 fn fetch(cx: &mut App, key: &SharedString) {
-    let Some(p) = store(cx).players.get_mut(key) else { return };
+    let Some(p) = store(cx).players.get_mut(key) else {
+        return;
+    };
     if !matches!(p.load, Load::Idle) {
         return;
     }
@@ -482,12 +573,20 @@ fn fetch(cx: &mut App, key: &SharedString) {
         let stream = phoenix_media::ytdlp::page(&src).map(str::to_owned);
         let path = match (local, stream) {
             (Some(p), _) => Some(p),
-            (None, Some(page)) => cx.background_spawn(async move { phoenix_media::ytdlp::stream_source(&page) }).await,
+            (None, Some(page)) => {
+                cx.background_spawn(async move { phoenix_media::ytdlp::stream_source(&page) })
+                    .await
+            }
             (None, None) => {
                 use futures::AsyncReadExt;
                 let mut bytes = Vec::new();
                 let ok = match http.get(&src, Default::default(), true).await {
-                    Ok(mut r) if r.status().is_success() => r.body_mut().take(video_file::MAX_DOWNLOAD as u64 + 1).read_to_end(&mut bytes).await.is_ok(),
+                    Ok(mut r) if r.status().is_success() => r
+                        .body_mut()
+                        .take(video_file::MAX_DOWNLOAD as u64 + 1)
+                        .read_to_end(&mut bytes)
+                        .await
+                        .is_ok(),
                     _ => false,
                 };
                 if ok && bytes.len() <= video_file::MAX_DOWNLOAD {
@@ -504,7 +603,10 @@ fn fetch(cx: &mut App, key: &SharedString) {
             }
         };
         let probed = match path {
-            Some(p) => cx.background_spawn(async move { video_file::probe(&p).map(|pr| (p, pr)) }).await,
+            Some(p) => {
+                cx.background_spawn(async move { video_file::probe(&p).map(|pr| (p, pr)) })
+                    .await
+            }
             None => None,
         };
         cx.update(|cx| {
@@ -534,11 +636,18 @@ fn evict(cx: &mut App, now: Instant) {
     let stale: Vec<SharedString> = store(cx)
         .players
         .iter()
-        .filter(|(_, p)| p.state != State::Playing && !matches!(p.load, Load::Fetching) && p.painted.is_none_or(|t| now.duration_since(t) > EVICT_AFTER))
+        .filter(|(_, p)| {
+            p.state != State::Playing
+                && !matches!(p.load, Load::Fetching)
+                && p.painted
+                    .is_none_or(|t| now.duration_since(t) > EVICT_AFTER)
+        })
         .map(|(k, _)| k.clone())
         .collect();
     for k in stale {
-        let Some(p) = store(cx).players.remove(&k) else { continue };
+        let Some(p) = store(cx).players.remove(&k) else {
+            continue;
+        };
         if let Load::Ready(path, _) = &p.load
             && path.starts_with(video_file::temp_dir())
         {
@@ -550,7 +659,9 @@ fn evict(cx: &mut App, now: Instant) {
 
 fn set_state(cx: &mut App, key: &SharedString, state: State, user: bool) {
     let now = Instant::now();
-    let Some(p) = store(cx).players.get_mut(key) else { return };
+    let Some(p) = store(cx).players.get_mut(key) else {
+        return;
+    };
     if p.state == state {
         return;
     }
@@ -587,24 +698,36 @@ fn restart_session(cx: &mut App, key: &SharedString) {
 }
 
 pub fn has_player(cx: &App, key: &SharedString) -> bool {
-    cx.try_global::<Store>().is_some_and(|s| s.players.contains_key(key))
+    cx.try_global::<Store>()
+        .is_some_and(|s| s.players.contains_key(key))
 }
 
 pub fn play_stream(cx: &mut App, key: &SharedString) {
-    let others: Vec<SharedString> = store(cx).players.iter().filter(|(k, p)| *k != key && p.state == State::Playing).map(|(k, _)| k.clone()).collect();
+    let others: Vec<SharedString> = store(cx)
+        .players
+        .iter()
+        .filter(|(k, p)| *k != key && p.state == State::Playing)
+        .map(|(k, _)| k.clone())
+        .collect();
     for k in others {
         set_state(cx, &k, State::Paused, false);
         restart_session(cx, &k);
     }
     ensure(cx, key, key, false);
-    if store(cx).players.get(key).is_some_and(|p| p.state != State::Playing) {
+    if store(cx)
+        .players
+        .get(key)
+        .is_some_and(|p| p.state != State::Playing)
+    {
         toggle(cx, key);
     }
     cx.refresh_windows();
 }
 
 pub fn toggle(cx: &mut App, key: &SharedString) {
-    let Some(p) = store(cx).players.get_mut(key) else { return };
+    let Some(p) = store(cx).players.get_mut(key) else {
+        return;
+    };
     p.active = true;
     let pop = dvp_enabled() || p.clicked;
     p.clicked = true;
@@ -623,7 +746,9 @@ pub fn toggle(cx: &mut App, key: &SharedString) {
 }
 
 fn seek_to(cx: &mut App, key: &SharedString, secs: f64) {
-    let Some(p) = store(cx).players.get_mut(key) else { return };
+    let Some(p) = store(cx).players.get_mut(key) else {
+        return;
+    };
     let d = p.duration().unwrap_or(0.);
     p.position = secs.clamp(0., d.max(0.));
     p.session = None;
@@ -635,7 +760,9 @@ fn seek_to(cx: &mut App, key: &SharedString, secs: f64) {
 }
 
 fn skip(cx: &mut App, key: &SharedString, delta: f64) {
-    let Some(p) = cx.try_global::<Store>().and_then(|s| s.players.get(key)) else { return };
+    let Some(p) = cx.try_global::<Store>().and_then(|s| s.players.get(key)) else {
+        return;
+    };
     let (cur, d, state) = (p.current(), p.duration().unwrap_or(0.), p.state);
     let next = (cur + delta).clamp(0., d);
     seek_to(cx, key, next);
@@ -689,7 +816,11 @@ fn toggle_mute(cx: &mut App) {
 }
 
 fn shown_volume(cx: &App) -> f32 {
-    if cx.try_global::<Store>().is_some_and(|s| s.muted) { 0. } else { volume(cx) }
+    if cx.try_global::<Store>().is_some_and(|s| s.muted) {
+        0.
+    } else {
+        volume(cx)
+    }
 }
 
 fn set_fullscreen(cx: &mut App, window: &mut Window, key: Option<SharedString>) {
@@ -729,7 +860,9 @@ fn ensure_ticker(cx: &mut App) {
     st.ticking = true;
     cx.spawn(async move |cx| {
         loop {
-            cx.background_executor().timer(Duration::from_millis(16)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(16))
+                .await;
             if !cx.update(tick) {
                 break;
             }
@@ -741,8 +874,12 @@ fn ensure_ticker(cx: &mut App) {
 fn spawn_session(cx: &mut App, key: &SharedString) {
     let vol = effective_volume(cx, key);
     let silent = store(cx).silent;
-    let Some(p) = store(cx).players.get_mut(key) else { return };
-    let Load::Ready(path, probe) = &p.load else { return };
+    let Some(p) = store(cx).players.get_mut(key) else {
+        return;
+    };
+    let Load::Ready(path, probe) = &p.load else {
+        return;
+    };
     let (path, probe) = (path.clone(), *probe);
     p.spawning = true;
     let (start, rate, max, looped) = (p.position, p.rate, p.want_max, p.looped);
@@ -766,7 +903,9 @@ fn spawn_session(cx: &mut App, key: &SharedString) {
             let mut failed = false;
             if let Some(p) = store(cx).players.get_mut(&k) {
                 p.spawning = false;
-                let current = p.state == State::Playing && (p.position - start).abs() < 1e-6 && (p.rate - rate).abs() < 1e-9;
+                let current = p.state == State::Playing
+                    && (p.position - start).abs() < 1e-6
+                    && (p.rate - rate).abs() < 1e-9;
                 match session {
                     Some(s) if current => {
                         p.session = Some(s);
@@ -798,7 +937,9 @@ fn tick(cx: &mut App) -> bool {
     let mut busy = fullscreen.is_some();
     let mut dirty = false;
     for key in keys {
-        let offscreen = store(cx).players.get(&key).is_some_and(|p| p.state == State::Playing && p.painted.is_none_or(|t| now.duration_since(t) > OFFSCREEN));
+        let offscreen = store(cx).players.get(&key).is_some_and(|p| {
+            p.state == State::Playing && p.painted.is_none_or(|t| now.duration_since(t) > OFFSCREEN)
+        });
         if offscreen && fullscreen.as_ref() != Some(&key) {
             set_state(cx, &key, State::Paused, false);
             restart_session(cx, &key);
@@ -806,12 +947,24 @@ fn tick(cx: &mut App) -> bool {
             continue;
         }
         let vol = effective_volume(cx, &key);
-        let Some(p) = store(cx).players.get_mut(&key) else { continue };
+        let Some(p) = store(cx).players.get_mut(&key) else {
+            continue;
+        };
         let target = p.controls_target(now);
         p.controls.set(if target { 1. } else { 0. }, now, reduced);
-        let idle = if fullscreen.as_ref() == Some(&key) { LEGACY_IDLE_FULLSCREEN } else { IDLE_HIDE };
-        let hide = p.state == State::Playing && p.seek.is_none() && (!p.hovered || now.duration_since(p.moved) > idle);
-        p.legacy_bar.set(if hide { 1. } else { 0. }, now, p.state != State::Playing || reduced);
+        let idle = if fullscreen.as_ref() == Some(&key) {
+            LEGACY_IDLE_FULLSCREEN
+        } else {
+            IDLE_HIDE
+        };
+        let hide = p.state == State::Playing
+            && p.seek.is_none()
+            && (!p.hovered || now.duration_since(p.moved) > idle);
+        p.legacy_bar.set(
+            if hide { 1. } else { 0. },
+            now,
+            p.state != State::Playing || reduced,
+        );
         if p.legacy_bar.moving(now) || (p.state == State::Playing && p.hovered) {
             busy = true;
             dirty = dirty || p.legacy_bar.moving(now);
@@ -821,12 +974,15 @@ fn tick(cx: &mut App) -> bool {
             p.volume_hover = false;
         }
         let vol_target = p.volume_hover || p.volume_drag.is_some();
-        p.volume_open.set(if vol_target { 1. } else { 0. }, now, reduced);
+        p.volume_open
+            .set(if vol_target { 1. } else { 0. }, now, reduced);
         if p.controls.moving(now) || p.volume_open.moving(now) || p.volume_hide_at.is_some() {
             busy = true;
             dirty = true;
         }
-        if p.pop.is_some_and(|(t, _)| now.duration_since(t).as_secs_f32() * 1000. < POP_MS) {
+        if p.pop
+            .is_some_and(|(t, _)| now.duration_since(t).as_secs_f32() * 1000. < POP_MS)
+        {
             busy = true;
             dirty = true;
         } else if p.pop.take().is_some() {
@@ -846,11 +1002,16 @@ fn tick(cx: &mut App) -> bool {
         if !matches!(p.load, Load::Ready(..)) {
             continue;
         }
-        let too_small = p.started && p.session.as_ref().is_some_and(|s| s.size.0 < p.want_max.0 || s.size.1 < p.want_max.1);
+        let too_small = p.started
+            && p.session
+                .as_ref()
+                .is_some_and(|s| s.size.0 < p.want_max.0 || s.size.1 < p.want_max.1);
         if too_small {
             restart_session(cx, &key);
         }
-        let Some(p) = store(cx).players.get_mut(&key) else { continue };
+        let Some(p) = store(cx).players.get_mut(&key) else {
+            continue;
+        };
         let looped = p.looped;
         let Some(s) = p.session.as_mut() else {
             if !p.spawning {
@@ -904,10 +1065,19 @@ fn time_font(cx: &App) -> SharedString {
     static F: std::sync::OnceLock<SharedString> = std::sync::OnceLock::new();
     F.get_or_init(|| {
         let names = cx.text_system().all_font_names();
-        ["Roboto", "Helvetica Neue", "Arial", "Arimo", "Liberation Sans"]
-            .into_iter()
-            .find(|f| names.iter().any(|n| n.as_str() == *f))
-            .map_or_else(|| SharedString::from(phoenix_text::fonts::ui_family()), SharedString::new_static)
+        [
+            "Roboto",
+            "Helvetica Neue",
+            "Arial",
+            "Arimo",
+            "Liberation Sans",
+        ]
+        .into_iter()
+        .find(|f| names.iter().any(|n| n.as_str() == *f))
+        .map_or_else(
+            || SharedString::from(phoenix_text::fonts::ui_family()),
+            SharedString::new_static,
+        )
     })
     .clone()
 }
@@ -918,7 +1088,14 @@ fn quant(v: f32) -> u8 {
 
 pub fn volume_icon_path(volume: f32) -> SharedString {
     let w = |k: f32| quant((3. * volume - k).clamp(0., 1.));
-    format!("icons/dvp/volume-{}-{}-{}-{}.svg", w(0.), w(1.), w(2.), u8::from(volume == 0.)).into()
+    format!(
+        "icons/dvp/volume-{}-{}-{}-{}.svg",
+        w(0.),
+        w(1.),
+        w(2.),
+        u8::from(volume == 0.)
+    )
+    .into()
 }
 
 const SEEK_DIGITS: &str = "M169.545 229.312v7.919l14.838-10.253v46.348h7.669v-55.434h-6.169l-16.338 11.42ZM225.979 274.576c13.087 0 21.34-11.003 21.34-28.842 0-17.756-8.253-29.093-21.34-29.093-13.004 0-21.173 11.254-21.173 29.009 0 17.923 8.169 28.926 21.173 28.926Zm0-7.335c-8.419 0-13.004-8.336-13.004-21.591 0-13.087 4.585-21.673 13.004-21.673 8.503 0 13.171 8.669 13.171 21.757 0 13.171-4.668 21.507-13.171 21.507Z";
@@ -930,16 +1107,30 @@ pub fn icon_svg(path: &str) -> Option<String> {
     if name == "seek-back" || name == "seek-forward" {
         let back = name == "seek-back";
         let (dx, arc, head) = if back {
-            ("-25.102", "-.0886 .03775 .03775 .0886 17.716 -4.317", "-.0222 .01458 .04451 .06777 3.48 -8.53")
+            (
+                "-25.102",
+                "-.0886 .03775 .03775 .0886 17.716 -4.317",
+                "-.0222 .01458 .04451 .06777 3.48 -8.53",
+            )
         } else {
-            ("-24.102", ".0886 .03775 -.03775 .0886 14.284 -4.317", ".0222 .01458 -.04451 .06777 28.52 -8.53")
+            (
+                "-24.102",
+                ".0886 .03775 -.03775 .0886 14.284 -4.317",
+                ".0222 .01458 -.04451 .06777 28.52 -8.53",
+            )
         };
         return Some(format!(
             r#"<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none"><path fill="white" d="{SEEK_DIGITS}" transform="translate({dx} -30.774) scale(.19361)"/><path fill="white" d="{SEEK_ARC}" transform="matrix({arc})"/><path fill="white" d="{SEEK_HEAD}" transform="matrix({head})"/></svg>"#
         ));
     }
-    let parts: Vec<u8> = name.strip_prefix("volume-")?.split('-').map(|p| p.parse().ok()).collect::<Option<Vec<u8>>>()?;
-    let [a, b, cc, m] = parts.as_slice() else { return None };
+    let parts: Vec<u8> = name
+        .strip_prefix("volume-")?
+        .split('-')
+        .map(|p| p.parse().ok())
+        .collect::<Option<Vec<u8>>>()?;
+    let [a, b, cc, m] = parts.as_slice() else {
+        return None;
+    };
     let o = |v: &u8| f32::from(*v) / 10.;
     Some(format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path fill="white" d="M10 4.5a.75.75 0 0 1 1.25.56v13.88a.75.75 0 0 1-1.25.56L5.5 16H3a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h2.5L10 4.5Z"/><g stroke="white" stroke-width="1.8" stroke-linecap="round"><path stroke-opacity="{}" d="M14 12Q14 10.2 12.5 9"/><path stroke-opacity="{}" d="M14 12Q14 13.8 12.5 15"/><path stroke-opacity="{}" d="M17.5 12Q17.5 8.5 15 6.5"/><path stroke-opacity="{}" d="M17.5 12Q17.5 15.5 15 17.5"/><path stroke-opacity="{}" d="M21 12Q21 7 17.5 4"/><path stroke-opacity="{}" d="M21 12Q21 17 17.5 20"/><path stroke-opacity="{}" d="m15 9 6 6m-6 0 6-6"/></g></svg>"#,
@@ -954,10 +1145,19 @@ pub fn icon_svg(path: &str) -> Option<String> {
 }
 
 fn icon(path: SharedString, size: f32) -> gpui::Svg {
-    svg().path(path).flex_none().size(z(size)).text_color(gpui::white())
+    svg()
+        .path(path)
+        .flex_none()
+        .size(z(size))
+        .text_color(gpui::white())
 }
 
-fn button(id: String, icon_path: SharedString, cfg: &Config, tip: SharedString) -> gpui::Stateful<gpui::Div> {
+fn button(
+    id: String,
+    icon_path: SharedString,
+    cfg: &Config,
+    tip: SharedString,
+) -> gpui::Stateful<gpui::Div> {
     let hover_bg = tk(idx::OPACITY_BLURPLE_16);
     div()
         .id(ElementId::Name(id.into()))
@@ -969,7 +1169,14 @@ fn button(id: String, icon_path: SharedString, cfg: &Config, tip: SharedString) 
         .justify_center()
         .rounded(z(global::RADIUS_SM))
         .cursor_pointer()
-        .hover(move |s| s.bg(Hsla { a: hover_bg.a * 0.55, ..hover_bg }).mt(z(-1.)).mb(z(1.)))
+        .hover(move |s| {
+            s.bg(Hsla {
+                a: hover_bg.a * 0.55,
+                ..hover_bg
+            })
+            .mt(z(-1.))
+            .mb(z(1.))
+        })
         .active(|s| s.mt(z(0.)).mb(z(0.)))
         .tooltip(phoenix_ui_kit::tooltip::tip(tip))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
@@ -995,26 +1202,59 @@ fn paint_legacy_track(window: &mut Window, b: Bounds<Pixels>, t: &Track) {
     let y = f32::from(b.origin.y) + (f32::from(b.size.height) - h6) / 2.;
     let x0 = f32::from(b.origin.x);
     let base = tk(idx::PRIMARY_300);
-    let bar = Bounds::new(gpui::point(px(x0 - edge), px(y)), gpui::size(px(w + 2. * edge), px(h6)));
+    let bar = Bounds::new(
+        gpui::point(px(x0 - edge), px(y)),
+        gpui::size(px(w + 2. * edge), px(h6)),
+    );
     let lit = t.hover.is_some() || t.dragging;
     if lit {
         let sh = Bounds::new(gpui::point(bar.origin.x, bar.origin.y + z(1.)), bar.size);
         window.paint_quad(gpui::fill(sh, tk(idx::OPACITY_BLACK_28)).corner_radii(px(edge)));
     }
-    window.paint_quad(gpui::fill(bar, Hsla { a: base.a * 0.3, ..base }).corner_radii(px(edge)));
+    window.paint_quad(
+        gpui::fill(
+            bar,
+            Hsla {
+                a: base.a * 0.3,
+                ..base
+            },
+        )
+        .corner_radii(px(edge)),
+    );
     if t.duration.is_some() {
-        window.paint_quad(gpui::fill(bar, Hsla { a: 0.3, ..gpui::white() }).corner_radii(px(edge)));
+        window.paint_quad(
+            gpui::fill(
+                bar,
+                Hsla {
+                    a: 0.3,
+                    ..gpui::white()
+                },
+            )
+            .corner_radii(px(edge)),
+        );
     }
     if let Some(hf) = t.hover.filter(|_| !t.dragging) {
         let pv = Bounds::new(bar.origin, gpui::size(px(w * hf + 2. * edge), px(h6)));
-        window.paint_quad(gpui::fill(pv, Hsla { a: 0.3, ..gpui::white() }).corner_radii(px(edge)));
+        window.paint_quad(
+            gpui::fill(
+                pv,
+                Hsla {
+                    a: 0.3,
+                    ..gpui::white()
+                },
+            )
+            .corner_radii(px(edge)),
+        );
     }
     let prog = Bounds::new(bar.origin, gpui::size(px(w * t.frac + 2. * edge), px(h6)));
     window.paint_quad(gpui::fill(prog, tk(idx::BRAND_500)).corner_radii(px(edge)));
     if lit {
         let d = f32::from(z(10.));
         let gx = x0 + w * t.frac;
-        let gb = Bounds::new(gpui::point(px(gx - d / 2.), px(y + h6 / 2. - d / 2.)), gpui::size(px(d), px(d)));
+        let gb = Bounds::new(
+            gpui::point(px(gx - d / 2.), px(y + h6 / 2. - d / 2.)),
+            gpui::size(px(d), px(d)),
+        );
         window.paint_quad(gpui::fill(gb, tk(idx::BRAND_560)).corner_radii(px(d / 2.)));
     }
 }
@@ -1028,16 +1268,25 @@ fn timeline(t: Track) -> gpui::Canvas<Hitbox> {
             if t.legacy {
                 paint_legacy_track(window, b, &t);
             }
-            let h = f32::from(z(if lit { cfg.timeline_hover_h } else { cfg.timeline_h }));
+            let h = f32::from(z(if lit {
+                cfg.timeline_hover_h
+            } else {
+                cfg.timeline_h
+            }));
             let w = f32::from(b.size.width);
             let x0 = f32::from(b.origin.x);
-            let y = f32::from(b.origin.y) + (f32::from(b.size.height) - h) / 2. + f32::from(z(t.shift));
+            let y =
+                f32::from(b.origin.y) + (f32::from(b.size.height) - h) / 2. + f32::from(z(t.shift));
             let r = px(h / 2.);
-            let fade = |col: Hsla| Hsla { a: col.a * if t.visible && !t.legacy { 1. } else { 0. }, ..col };
+            let fade = |col: Hsla| Hsla {
+                a: col.a * if t.visible && !t.legacy { 1. } else { 0. },
+                ..col
+            };
             let bar = Bounds::new(gpui::point(px(x0), px(y)), gpui::size(px(w), px(h)));
             window.paint_quad(gpui::fill(bar, fade(tk(idx::OPACITY_BLURPLE_16))).corner_radii(r));
             if t.duration.is_some() {
-                window.paint_quad(gpui::fill(bar, fade(tk(idx::OPACITY_BLURPLE_16))).corner_radii(r));
+                window
+                    .paint_quad(gpui::fill(bar, fade(tk(idx::OPACITY_BLURPLE_16))).corner_radii(r));
             }
             let fw = (w * t.frac).max(0.);
             if fw > 0. && !t.legacy {
@@ -1045,21 +1294,39 @@ fn timeline(t: Track) -> gpui::Canvas<Hitbox> {
                 window.paint_quad(
                     gpui::fill(
                         fill,
-                        gpui::linear_gradient(90., gpui::linear_color_stop(tk(idx::BACKGROUND_BRAND), 0.), gpui::linear_color_stop(tk(idx::BRAND_400), 1.)),
+                        gpui::linear_gradient(
+                            90.,
+                            gpui::linear_color_stop(tk(idx::BACKGROUND_BRAND), 0.),
+                            gpui::linear_color_stop(tk(idx::BRAND_400), 1.),
+                        ),
                     )
                     .corner_radii(r),
                 );
             }
             if t.duration.is_some_and(|d| d > 0.) && !t.legacy {
-                let scale = if t.dragging { 1.3 } else if lit { 1.15 } else { 1. };
+                let scale = if t.dragging {
+                    1.3
+                } else if lit {
+                    1.15
+                } else {
+                    1.
+                };
                 let d = f32::from(z(cfg.playhead)) * scale;
                 let cx0 = x0 + fw;
                 let cy = y + h / 2.;
                 let ring = f32::from(z(2.));
                 let glow = f32::from(z(4.));
                 let brand = tk(idx::BACKGROUND_BRAND);
-                let circle = |rad: f32| Bounds::new(gpui::point(px(cx0 - rad), px(cy - rad)), gpui::size(px(2. * rad), px(2. * rad)));
-                window.paint_quad(gpui::fill(circle(d / 2. + ring + glow / 2.), Hsla { a: 0.35, ..brand }).corner_radii(px(d)));
+                let circle = |rad: f32| {
+                    Bounds::new(
+                        gpui::point(px(cx0 - rad), px(cy - rad)),
+                        gpui::size(px(2. * rad), px(2. * rad)),
+                    )
+                };
+                window.paint_quad(
+                    gpui::fill(circle(d / 2. + ring + glow / 2.), Hsla { a: 0.35, ..brand })
+                        .corner_radii(px(d)),
+                );
                 window.paint_quad(gpui::fill(circle(d / 2. + ring), brand).corner_radii(px(d)));
                 window.paint_quad(gpui::fill(circle(d / 2.), gpui::white()).corner_radii(px(d)));
             }
@@ -1069,7 +1336,9 @@ fn timeline(t: Track) -> gpui::Canvas<Hitbox> {
                     return;
                 }
                 let over = hb.is_hovered(window);
-                let Some(p) = store(cx).players.get_mut(&k) else { return };
+                let Some(p) = store(cx).players.get_mut(&k) else {
+                    return;
+                };
                 let next = over.then(|| frac_in(b, e.position.x));
                 if next.is_some() || p.track_hover.is_some() {
                     p.track_hover = next;
@@ -1080,16 +1349,28 @@ fn timeline(t: Track) -> gpui::Canvas<Hitbox> {
             let Some(duration) = t.duration else { return };
             let k = t.key.clone();
             window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left && hitbox.is_hovered(window) {
+                if phase == DispatchPhase::Bubble
+                    && e.button == MouseButton::Left
+                    && hitbox.is_hovered(window)
+                {
                     cx.stop_propagation();
-                    let resume = cx.try_global::<Store>().and_then(|s| s.players.get(&k)).is_some_and(|p| p.state == State::Playing);
-                    let was_ended = cx.try_global::<Store>().and_then(|s| s.players.get(&k)).is_some_and(|p| p.state == State::Ended);
+                    let resume = cx
+                        .try_global::<Store>()
+                        .and_then(|s| s.players.get(&k))
+                        .is_some_and(|p| p.state == State::Playing);
+                    let was_ended = cx
+                        .try_global::<Store>()
+                        .and_then(|s| s.players.get(&k))
+                        .is_some_and(|p| p.state == State::Ended);
                     if resume {
                         set_state(cx, &k, State::Paused, false);
                     }
                     seek_to(cx, &k, f64::from(frac_in(b, e.position.x)) * duration);
                     if let Some(p) = store(cx).players.get_mut(&k) {
-                        p.seek = Some(Seek { bounds: b, resume: resume || was_ended });
+                        p.seek = Some(Seek {
+                            bounds: b,
+                            resume: resume || was_ended,
+                        });
                     }
                     window.refresh();
                 }
@@ -1097,7 +1378,11 @@ fn timeline(t: Track) -> gpui::Canvas<Hitbox> {
             if !t.dragging {
                 return;
             }
-            let drag_b = cx.try_global::<Store>().and_then(|s| s.players.get(&t.key)).and_then(|p| p.seek.as_ref()).map_or(b, |s| s.bounds);
+            let drag_b = cx
+                .try_global::<Store>()
+                .and_then(|s| s.players.get(&t.key))
+                .and_then(|p| p.seek.as_ref())
+                .map_or(b, |s| s.bounds);
             let k = t.key.clone();
             window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
                 if phase == DispatchPhase::Capture {
@@ -1114,7 +1399,9 @@ fn timeline(t: Track) -> gpui::Canvas<Hitbox> {
                 if phase != DispatchPhase::Bubble {
                     return;
                 }
-                let Some(p) = store(cx).players.get_mut(&k) else { return };
+                let Some(p) = store(cx).players.get_mut(&k) else {
+                    return;
+                };
                 let Some(s) = p.seek.take() else { return };
                 let pos = p.position;
                 seek_to(cx, &k, pos);
@@ -1179,19 +1466,45 @@ fn mini_slider(key: SharedString, value: f32, width: f32) -> AnyElement {
                     let y = f32::from(b.origin.y) + (f32::from(b.size.height) - bar_h) / 2.;
                     let x0 = f32::from(b.origin.x);
                     let bar = Bounds::new(gpui::point(px(x0), px(y)), gpui::size(px(w), px(bar_h)));
-                    window.paint_quad(gpui::fill(bar, tk(idx::OPACITY_BLURPLE_24)).corner_radii(px(bar_h)));
+                    window.paint_quad(
+                        gpui::fill(bar, tk(idx::OPACITY_BLURPLE_24)).corner_radii(px(bar_h)),
+                    );
                     let fill = Bounds::new(bar.origin, gpui::size(px(w * value), px(bar_h)));
-                    window.paint_quad(gpui::fill(fill, tk(idx::BACKGROUND_BRAND)).corner_radii(px(bar_h)).border_widths(px(1.)).border_color(Hsla { a: 0.1, ..gpui::white() }));
+                    window.paint_quad(
+                        gpui::fill(fill, tk(idx::BACKGROUND_BRAND))
+                            .corner_radii(px(bar_h))
+                            .border_widths(px(1.))
+                            .border_color(Hsla {
+                                a: 0.1,
+                                ..gpui::white()
+                            }),
+                    );
                     let g = f32::from(z(16.));
                     let ring = f32::from(z(2.));
                     let gx = x0 + w * value;
                     let cy = y + bar_h / 2.;
-                    let circle = |rad: f32| Bounds::new(gpui::point(px(gx - rad), px(cy - rad)), gpui::size(px(2. * rad), px(2. * rad)));
-                    window.paint_quad(gpui::fill(circle(g / 2. + ring), tk(idx::OPACITY_BLURPLE_32)).corner_radii(px(g)));
-                    window.paint_quad(gpui::fill(circle(g / 2.), gpui::white()).corner_radii(px(g)).border_widths(px(1.)).border_color(tk(idx::BACKGROUND_BRAND)));
+                    let circle = |rad: f32| {
+                        Bounds::new(
+                            gpui::point(px(gx - rad), px(cy - rad)),
+                            gpui::size(px(2. * rad), px(2. * rad)),
+                        )
+                    };
+                    window.paint_quad(
+                        gpui::fill(circle(g / 2. + ring), tk(idx::OPACITY_BLURPLE_32))
+                            .corner_radii(px(g)),
+                    );
+                    window.paint_quad(
+                        gpui::fill(circle(g / 2.), gpui::white())
+                            .corner_radii(px(g))
+                            .border_widths(px(1.))
+                            .border_color(tk(idx::BACKGROUND_BRAND)),
+                    );
                     let k1 = k.clone();
                     window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
-                        if phase == DispatchPhase::Bubble && e.button == MouseButton::Left && hitbox.is_hovered(window) {
+                        if phase == DispatchPhase::Bubble
+                            && e.button == MouseButton::Left
+                            && hitbox.is_hovered(window)
+                        {
                             cx.stop_propagation();
                             if let Some(p) = store(cx).players.get_mut(&k1) {
                                 p.volume_drag = Some(b);
@@ -1201,7 +1514,10 @@ fn mini_slider(key: SharedString, value: f32, width: f32) -> AnyElement {
                             window.refresh();
                         }
                     });
-                    let drag = cx.try_global::<Store>().and_then(|s| s.players.get(&k)).and_then(|p| p.volume_drag);
+                    let drag = cx
+                        .try_global::<Store>()
+                        .and_then(|s| s.players.get(&k))
+                        .and_then(|p| p.volume_drag);
                     if let Some(db) = drag {
                         window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
                             if phase != DispatchPhase::Capture {
@@ -1233,15 +1549,23 @@ fn popout_surface() -> gpui::Div {
         .border_1()
         .border_color(tk(idx::OPACITY_BLURPLE_32))
         .shadow(phoenix_ui_kit::shadow::shadow_high())
-        .child(div().absolute().inset_0().rounded(z(global::RADIUS_MD)).bg(gpui::linear_gradient(
-            135.,
-            gpui::linear_color_stop(tk(idx::OPACITY_BLURPLE_16), 0.),
-            gpui::linear_color_stop(tk(idx::OPACITY_BLURPLE_16).opacity(0.), 0.7),
-        )))
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(z(global::RADIUS_MD))
+                .bg(gpui::linear_gradient(
+                    135.,
+                    gpui::linear_color_stop(tk(idx::OPACITY_BLURPLE_16), 0.),
+                    gpui::linear_color_stop(tk(idx::OPACITY_BLURPLE_16).opacity(0.), 0.7),
+                )),
+        )
 }
 
 fn volume_hover(cx: &mut App, key: &SharedString, over: bool, floating: bool) {
-    let Some(p) = store(cx).players.get_mut(key) else { return };
+    let Some(p) = store(cx).players.get_mut(key) else {
+        return;
+    };
     if over {
         p.volume_hover = true;
         p.volume_hide_at = None;
@@ -1275,14 +1599,24 @@ struct View {
 fn volume_group(v: &View, cx: &App) -> AnyElement {
     let key = v.key.clone();
     let vol = shown_volume(cx);
-    let tip = if vol == 0. { phoenix_i18n::t!("video.unmute") } else { phoenix_i18n::t!("video.mute") };
-    let mute = button(format!("dvp-vol-{key}"), volume_icon_path(vol), &v.cfg, tip).on_click(|_, window, cx| {
-        toggle_mute(cx);
-        window.refresh();
-    });
+    let tip = if vol == 0. {
+        phoenix_i18n::t!("video.unmute")
+    } else {
+        phoenix_i18n::t!("video.mute")
+    };
+    let mute = button(format!("dvp-vol-{key}"), volume_icon_path(vol), &v.cfg, tip).on_click(
+        |_, window, cx| {
+            toggle_mute(cx);
+            window.refresh();
+        },
+    );
     let floating = v.plan.floating_volume;
     let (k1, k2) = (key.clone(), key.clone());
-    let open = if v.plan.autohide_volume { v.volume_open } else { 1. };
+    let open = if v.plan.autohide_volume {
+        v.volume_open
+    } else {
+        1.
+    };
     let group = div()
         .id(ElementId::Name(format!("dvp-volgroup-{key}").into()))
         .relative()
@@ -1299,7 +1633,11 @@ fn volume_group(v: &View, cx: &App) -> AnyElement {
             if k == "up" || k == "down" {
                 cx.stop_propagation();
                 let t = (shown_volume(cx) * 100.).round();
-                let n = if k == "up" { (t / 10.).floor() + 1. } else { (t / 10.).ceil() - 1. };
+                let n = if k == "up" {
+                    (t / 10.).floor() + 1.
+                } else {
+                    (t / 10.).ceil() - 1.
+                };
                 set_volume(cx, (n / 10.).clamp(0., 1.));
                 window.refresh();
             }
@@ -1310,21 +1648,31 @@ fn volume_group(v: &View, cx: &App) -> AnyElement {
         return group
             .when(shown, |d| {
                 d.child(
-                    div().absolute().bottom(gpui::relative(1.)).left(z(-48.)).w(z(120.)).pb(z(8.)).child(
-                        div()
-                            .id(ElementId::Name(format!("dvp-volpop-{k2}").into()))
-                            .relative()
-                            .occlude()
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_hover({
-                                let k = k2.clone();
-                                move |over, window, cx| {
-                                    volume_hover(cx, &k, *over, true);
-                                    window.refresh();
-                                }
-                            })
-                            .child(popout_surface().relative().p(z(12.)).child(mini_slider(k2.clone(), vol, 96.))),
-                    ),
+                    div()
+                        .absolute()
+                        .bottom(gpui::relative(1.))
+                        .left(z(-48.))
+                        .w(z(120.))
+                        .pb(z(8.))
+                        .child(
+                            div()
+                                .id(ElementId::Name(format!("dvp-volpop-{k2}").into()))
+                                .relative()
+                                .occlude()
+                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                .on_hover({
+                                    let k = k2.clone();
+                                    move |over, window, cx| {
+                                        volume_hover(cx, &k, *over, true);
+                                        window.refresh();
+                                    }
+                                })
+                                .child(popout_surface().relative().p(z(12.)).child(mini_slider(
+                                    k2.clone(),
+                                    vol,
+                                    96.,
+                                ))),
+                        ),
                 )
             })
             .into_any_element();
@@ -1353,7 +1701,13 @@ fn duration_text(v: &View, font: SharedString) -> AnyElement {
     let total = v.duration.map_or_else(|| "-:--".to_owned(), format_time);
     let lh = if v.cfg.time_px <= 12. { 16. } else { 18. };
     let key = v.key.clone();
-    let text = |s: String, col: Hsla| div().text_size(z(v.cfg.time_px)).line_height(z(lh)).text_color(col).child(s);
+    let text = |s: String, col: Hsla| {
+        div()
+            .text_size(z(v.cfg.time_px))
+            .line_height(z(lh))
+            .text_color(col)
+            .child(s)
+    };
     div()
         .id(ElementId::Name(format!("dvp-time-{key}").into()))
         .flex_none()
@@ -1368,7 +1722,10 @@ fn duration_text(v: &View, font: SharedString) -> AnyElement {
         .font_family(font)
         .font_weight(FontWeight::NORMAL)
         .child(text(cur, gpui::white()))
-        .when(!v.plan.compact_time, |d| d.child(text("/".into(), tk(idx::OPACITY_WHITE_60))).child(text(total, gpui::white())))
+        .when(!v.plan.compact_time, |d| {
+            d.child(text("/".into(), tk(idx::OPACITY_WHITE_60)))
+                .child(text(total, gpui::white()))
+        })
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(move |_, window, cx| {
             if let Some(p) = store(cx).players.get_mut(&key) {
@@ -1383,11 +1740,23 @@ fn speed_button(v: &View) -> AnyElement {
     let key = v.key.clone();
     let active = (v.rate - 1.).abs() > 1e-6;
     let badge = format!("{}x", v.rate);
-    let b = button(format!("dvp-speed-{key}"), phoenix_theme::icons::path("media/speedometer"), &v.cfg, phoenix_i18n::t!("video.speed"))
-        .relative()
-        .when(active, |d| {
-            d.bg(tk(idx::OPACITY_BLURPLE_32)).child(
-                div().absolute().bottom(z(v.cfg.button_h * 0.125 - 4.)).left_0().right_0().flex().justify_center().child(
+    let b = button(
+        format!("dvp-speed-{key}"),
+        phoenix_theme::icons::path("media/speedometer"),
+        &v.cfg,
+        phoenix_i18n::t!("video.speed"),
+    )
+    .relative()
+    .when(active, |d| {
+        d.bg(tk(idx::OPACITY_BLURPLE_32)).child(
+            div()
+                .absolute()
+                .bottom(z(v.cfg.button_h * 0.125 - 4.))
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(
                     div()
                         .px(z(4.))
                         .py(z(1.))
@@ -1400,18 +1769,25 @@ fn speed_button(v: &View) -> AnyElement {
                         .whitespace_nowrap()
                         .child(badge),
                 ),
-            )
-        })
-        .on_click(move |_, window, cx| {
-            if let Some(p) = store(cx).players.get_mut(&key) {
-                let just_closed = p.speed_closed.is_some_and(|t| t.elapsed() < Duration::from_millis(300));
-                p.speed_open = !p.speed_open && !just_closed;
-            }
-            ensure_ticker(cx);
-            window.refresh();
-        });
+        )
+    })
+    .on_click(move |_, window, cx| {
+        if let Some(p) = store(cx).players.get_mut(&key) {
+            let just_closed = p
+                .speed_closed
+                .is_some_and(|t| t.elapsed() < Duration::from_millis(300));
+            p.speed_open = !p.speed_open && !just_closed;
+        }
+        ensure_ticker(cx);
+        window.refresh();
+    });
     let pop = v.speed_open.then(|| speed_popout(v.key.clone(), v.rate));
-    div().relative().flex_none().child(b).children(pop).into_any_element()
+    div()
+        .relative()
+        .flex_none()
+        .child(b)
+        .children(pop)
+        .into_any_element()
 }
 
 fn speed_popout(key: SharedString, rate: f64) -> AnyElement {
@@ -1432,15 +1808,32 @@ fn speed_popout(key: SharedString, rate: f64) -> AnyElement {
                     .text_size(z(12.))
                     .line_height(z(16.))
                     .font_weight(FontWeight::MEDIUM)
-                    .text_color(if (r - 1.).abs() < 1e-6 { tk(idx::TEXT_DEFAULT) } else { tk(idx::TEXT_SUBTLE) })
+                    .text_color(if (r - 1.).abs() < 1e-6 {
+                        tk(idx::TEXT_DEFAULT)
+                    } else {
+                        tk(idx::TEXT_SUBTLE)
+                    })
                     .child(format!("{r}x")),
             )
             .child(
                 div()
                     .size(z(16.))
                     .rounded_full()
-                    .when(selected, |d| d.bg(gpui::white()).border_1().border_color(tk(idx::BACKGROUND_BRAND)))
-                    .when(!selected, |d| d.child(div().mx_auto().mt(z(6.)).size(z(4.)).rounded_full().bg(tk(idx::OPACITY_BLURPLE_24)))),
+                    .when(selected, |d| {
+                        d.bg(gpui::white())
+                            .border_1()
+                            .border_color(tk(idx::BACKGROUND_BRAND))
+                    })
+                    .when(!selected, |d| {
+                        d.child(
+                            div()
+                                .mx_auto()
+                                .mt(z(6.))
+                                .size(z(4.))
+                                .rounded_full()
+                                .bg(tk(idx::OPACITY_BLURPLE_24)),
+                        )
+                    }),
             )
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_click(move |_, window, cx| {
@@ -1498,29 +1891,72 @@ fn controls(v: &View, cx: &App) -> AnyElement {
     let key = v.key.clone();
     let cfg = v.cfg;
     let (play_icon, tip) = match v.state {
-        State::Playing => (phoenix_theme::icons::path("pause"), phoenix_i18n::t!("video.pause")),
-        State::Paused => (phoenix_theme::icons::path("play"), phoenix_i18n::t!("video.play")),
-        State::Ended => (phoenix_theme::icons::path("media/retry"), phoenix_i18n::t!("video.replay")),
+        State::Playing => (
+            phoenix_theme::icons::path("pause"),
+            phoenix_i18n::t!("video.pause"),
+        ),
+        State::Paused => (
+            phoenix_theme::icons::path("play"),
+            phoenix_i18n::t!("video.play"),
+        ),
+        State::Ended => (
+            phoenix_theme::icons::path("media/retry"),
+            phoenix_i18n::t!("video.replay"),
+        ),
     };
     let k = key.clone();
-    let play = button(format!("dvp-play-{key}"), play_icon, &cfg, tip).on_click(move |_, window, cx| {
-        toggle(cx, &k);
-        window.refresh();
-    });
+    let play =
+        button(format!("dvp-play-{key}"), play_icon, &cfg, tip).on_click(move |_, window, cx| {
+            toggle(cx, &k);
+            window.refresh();
+        });
     let (kb, kf) = (key.clone(), key.clone());
-    let start = div().flex().items_center().gap(z(cfg.gap)).child(play).when(v.plan.skip, |d| {
-        d.child(button(format!("dvp-back-{key}"), "icons/dvp/seek-back.svg".into(), &cfg, phoenix_i18n::t!("video.rewind")).on_click(move |_, window, cx| {
-            skip(cx, &kb, -10.);
-            window.refresh();
-        }))
-        .child(button(format!("dvp-fwd-{key}"), "icons/dvp/seek-forward.svg".into(), &cfg, phoenix_i18n::t!("video.skip")).on_click(move |_, window, cx| {
-            skip(cx, &kf, 10.);
-            window.refresh();
-        }))
-    });
-    let mid = div().flex_1().min_w_0().ml(z(cfg.gap)).flex().items_center().gap(z(cfg.mid_gap)).child(volume_group(v, cx)).child(duration_text(v, font));
+    let start = div()
+        .flex()
+        .items_center()
+        .gap(z(cfg.gap))
+        .child(play)
+        .when(v.plan.skip, |d| {
+            d.child(
+                button(
+                    format!("dvp-back-{key}"),
+                    "icons/dvp/seek-back.svg".into(),
+                    &cfg,
+                    phoenix_i18n::t!("video.rewind"),
+                )
+                .on_click(move |_, window, cx| {
+                    skip(cx, &kb, -10.);
+                    window.refresh();
+                }),
+            )
+            .child(
+                button(
+                    format!("dvp-fwd-{key}"),
+                    "icons/dvp/seek-forward.svg".into(),
+                    &cfg,
+                    phoenix_i18n::t!("video.skip"),
+                )
+                .on_click(move |_, window, cx| {
+                    skip(cx, &kf, 10.);
+                    window.refresh();
+                }),
+            )
+        });
+    let mid = div()
+        .flex_1()
+        .min_w_0()
+        .ml(z(cfg.gap))
+        .flex()
+        .items_center()
+        .gap(z(cfg.mid_gap))
+        .child(volume_group(v, cx))
+        .child(duration_text(v, font));
     let kfs = key.clone();
-    let fs_icon = phoenix_theme::icons::path(if v.fullscreen { "call/fullscreen-exit" } else { "call/fullscreen" });
+    let fs_icon = phoenix_theme::icons::path(if v.fullscreen {
+        "call/fullscreen-exit"
+    } else {
+        "call/fullscreen"
+    });
     let end = div()
         .ml_auto()
         .flex()
@@ -1529,24 +1965,50 @@ fn controls(v: &View, cx: &App) -> AnyElement {
         .gap(z(cfg.gap))
         .when_some(cfg.trailing_w, |d, w| d.w(z(w)))
         .when(v.plan.speed, |d| d.child(speed_button(v)))
-        .when_some(v.viewer.clone().filter(|_| !v.tiny && !v.fullscreen), |d, viewer| {
-            let k = key.clone();
-            d.child(button(format!("dvp-viewer-{key}"), phoenix_theme::icons::path("media/window-top"), &cfg, phoenix_i18n::t!("video.open_viewer")).on_click(move |_, window, cx| {
-                open_in_viewer(cx, &k, viewer.clone());
-                window.refresh();
-            }))
-        })
-        .child(button(format!("dvp-fs-{key}"), fs_icon, &cfg, phoenix_i18n::t!("video.fullscreen")).on_click(move |_, window, cx| {
-            let on = cx.try_global::<Store>().and_then(|s| s.fullscreen.clone()).is_none();
-            set_fullscreen(cx, window, on.then(|| kfs.clone()));
-        }));
+        .when_some(
+            v.viewer.clone().filter(|_| !v.tiny && !v.fullscreen),
+            |d, viewer| {
+                let k = key.clone();
+                d.child(
+                    button(
+                        format!("dvp-viewer-{key}"),
+                        phoenix_theme::icons::path("media/window-top"),
+                        &cfg,
+                        phoenix_i18n::t!("video.open_viewer"),
+                    )
+                    .on_click(move |_, window, cx| {
+                        open_in_viewer(cx, &k, viewer.clone());
+                        window.refresh();
+                    }),
+                )
+            },
+        )
+        .child(
+            button(
+                format!("dvp-fs-{key}"),
+                fs_icon,
+                &cfg,
+                phoenix_i18n::t!("video.fullscreen"),
+            )
+            .on_click(move |_, window, cx| {
+                let on = cx
+                    .try_global::<Store>()
+                    .and_then(|s| s.fullscreen.clone())
+                    .is_none();
+                set_fullscreen(cx, window, on.then(|| kfs.clone()));
+            }),
+        );
     let pad = v.controls * v.controls * cfg.timeline_pad;
     let frac = match v.duration {
         Some(d) if d > 0. => (v.current / d).clamp(0., 1.) as f32,
         _ => 0.,
     };
     let tooltip = match (v.hover, v.duration) {
-        (Some(f), Some(d)) if v.controls > 0.99 || v.dragging => Some(time_tooltip(format_time(f64::from(f) * d), f, time_font(cx))),
+        (Some(f), Some(d)) if v.controls > 0.99 || v.dragging => Some(time_tooltip(
+            format_time(f64::from(f) * d),
+            f,
+            time_font(cx),
+        )),
         _ => None,
     };
     let hitbox_h = 30.;
@@ -1555,15 +2017,35 @@ fn controls(v: &View, cx: &App) -> AnyElement {
         .absolute()
         .left_0()
         .right_0()
-        .top(z(-cfg.timeline_pad * (1. - v.controls) - 4. - (hitbox_h - cfg.timeline_h) / 2. - shift))
+        .top(z(-cfg.timeline_pad * (1. - v.controls)
+            - 4.
+            - (hitbox_h - cfg.timeline_h) / 2.
+            - shift))
         .h(z(hitbox_h))
         .opacity(v.controls)
         .cursor_pointer()
         .child(
-            timeline(Track { key: key.clone(), frac, duration: v.duration, cfg, hover: v.hover, dragging: v.dragging, visible: v.controls > 0.01, shift, legacy: false })
-                .size_full(),
+            timeline(Track {
+                key: key.clone(),
+                frac,
+                duration: v.duration,
+                cfg,
+                hover: v.hover,
+                dragging: v.dragging,
+                visible: v.controls > 0.01,
+                shift,
+                legacy: false,
+            })
+            .size_full(),
         )
-        .child(div().absolute().left_0().right_0().top(z((hitbox_h - cfg.timeline_h) / 2. + shift)).children(tooltip));
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(z((hitbox_h - cfg.timeline_h) / 2. + shift))
+                .children(tooltip),
+        );
     div()
         .absolute()
         .left_0()
@@ -1587,7 +2069,16 @@ fn controls(v: &View, cx: &App) -> AnyElement {
                         .opacity(v.controls)
                         .flex()
                         .items_center()
-                        .child(div().w_full().h(z(cfg.button_h)).flex().items_center().child(start).child(mid).child(end)),
+                        .child(
+                            div()
+                                .w_full()
+                                .h(z(cfg.button_h))
+                                .flex()
+                                .items_center()
+                                .child(start)
+                                .child(mid)
+                                .child(end),
+                        ),
                 )
                 .child(track),
         )
@@ -1605,7 +2096,16 @@ fn scrim(h: f32, opacity: f32) -> AnyElement {
         .opacity(opacity)
         .flex()
         .flex_col()
-        .child(div().h(gpui::relative(0.45)).w_full().bg(gpui::linear_gradient(180., gpui::linear_color_stop(top.opacity(0.), 0.), gpui::linear_color_stop(top, 1.))))
+        .child(
+            div()
+                .h(gpui::relative(0.45))
+                .w_full()
+                .bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(top.opacity(0.), 0.),
+                    gpui::linear_color_stop(top, 1.),
+                )),
+        )
         .child(div().flex_1().w_full().bg(gpui::linear_gradient(
             180.,
             gpui::linear_color_stop(top, 0.),
@@ -1616,11 +2116,23 @@ fn scrim(h: f32, opacity: f32) -> AnyElement {
 
 fn play_pop(state: State, t: f32) -> AnyElement {
     let k = (t / POP_MS).clamp(0., 1.);
-    let opacity = if k < 0.1 { k / 0.1 } else { 1. - (k - 0.1) / 0.9 };
-    let scale = if k < 0.1 { 1. } else { 1. + 0.5 * (k - 0.1) / 0.9 };
+    let opacity = if k < 0.1 {
+        k / 0.1
+    } else {
+        1. - (k - 0.1) / 0.9
+    };
+    let scale = if k < 0.1 {
+        1.
+    } else {
+        1. + 0.5 * (k - 0.1) / 0.9
+    };
     let size = 48. * scale;
     let icon_px = 24. * scale;
-    let path = phoenix_theme::icons::path(if state == State::Playing { "play" } else { "pause" });
+    let path = phoenix_theme::icons::path(if state == State::Playing {
+        "play"
+    } else {
+        "pause"
+    });
     div()
         .absolute()
         .inset_0()
@@ -1655,7 +2167,12 @@ fn inactive_button() -> AnyElement {
                 .bg(gpui::black())
                 .opacity(0.6)
                 .group_hover("dvp-inactive", |s| s.opacity(0.8))
-                .child(div().ml(z(1.)).mr(z(-1.)).child(icon(phoenix_theme::icons::path("play"), 24.))),
+                .child(
+                    div()
+                        .ml(z(1.))
+                        .mr(z(-1.))
+                        .child(icon(phoenix_theme::icons::path("play"), 24.)),
+                ),
         )
         .into_any_element()
 }
@@ -1674,7 +2191,13 @@ fn spinner() -> AnyElement {
         .into_any_element()
 }
 
-fn tracker(key: SharedString, src: SharedString, looped: bool, plays: Option<bool>, fullscreen: bool) -> gpui::Canvas<()> {
+fn tracker(
+    key: SharedString,
+    src: SharedString,
+    looped: bool,
+    plays: Option<bool>,
+    fullscreen: bool,
+) -> gpui::Canvas<()> {
     gpui::canvas(
         |_, _, _| {},
         move |b, _, window, cx| {
@@ -1684,7 +2207,10 @@ fn tracker(key: SharedString, src: SharedString, looped: bool, plays: Option<boo
             let want = if fullscreen {
                 (1920, 1080)
             } else {
-                ((f32::from(b.size.width) * scale).ceil().clamp(64., 1920.) as u32, (f32::from(b.size.height) * scale).ceil().clamp(64., 1080.) as u32)
+                (
+                    (f32::from(b.size.width) * scale).ceil().clamp(64., 1920.) as u32,
+                    (f32::from(b.size.height) * scale).ceil().clamp(64., 1080.) as u32,
+                )
             };
             let st = store(cx);
             let is_fs = st.fullscreen.as_ref() == Some(&key);
@@ -1694,7 +2220,9 @@ fn tracker(key: SharedString, src: SharedString, looped: bool, plays: Option<boo
             if fullscreen {
                 st.fs_width = f32::from(window.viewport_size().width);
             }
-            let Some(p) = st.players.get_mut(&key) else { return };
+            let Some(p) = st.players.get_mut(&key) else {
+                return;
+            };
             p.painted = Some(Instant::now());
             p.want_max = want;
             if !fullscreen {
@@ -1711,7 +2239,11 @@ fn tracker(key: SharedString, src: SharedString, looped: bool, plays: Option<boo
                     set_state(cx, &key, State::Paused, false);
                 }
             }
-            if store(cx).players.get(&key).is_some_and(|p| p.state == State::Playing || p.pop.is_some()) {
+            if store(cx)
+                .players
+                .get(&key)
+                .is_some_and(|p| p.state == State::Playing || p.pop.is_some())
+            {
                 ensure_ticker(cx);
             }
         },
@@ -1752,16 +2284,36 @@ fn view(cx: &App, key: &SharedString, cfg: Config, plan: Plan, fullscreen: bool)
     })
 }
 
-fn frame_layer(cx: &App, key: &SharedString, poster: Option<SharedString>, active: bool, radius: f32) -> AnyElement {
-    let image = cx.try_global::<Store>().and_then(|s| s.players.get(key)).and_then(|p| p.image.clone());
+fn frame_layer(
+    cx: &App,
+    key: &SharedString,
+    poster: Option<SharedString>,
+    active: bool,
+    radius: f32,
+) -> AnyElement {
+    let image = cx
+        .try_global::<Store>()
+        .and_then(|s| s.players.get(key))
+        .and_then(|p| p.image.clone());
     match (image, poster) {
-        (Some(i), _) if active => img(gpui::ImageSource::Render(i)).absolute().inset_0().size_full().rounded(z(radius)).object_fit(gpui::ObjectFit::Contain).into_any_element(),
+        (Some(i), _) if active => img(gpui::ImageSource::Render(i))
+            .absolute()
+            .inset_0()
+            .size_full()
+            .rounded(z(radius))
+            .object_fit(gpui::ObjectFit::Contain)
+            .into_any_element(),
         (_, Some(p)) => {
             let mut im = img(p);
             if let Some(cache) = phoenix_media::lru::chat() {
                 im = im.image_cache(&cache);
             }
-            im.absolute().inset_0().size_full().rounded(z(radius)).object_fit(gpui::ObjectFit::Cover).into_any_element()
+            im.absolute()
+                .inset_0()
+                .size_full()
+                .rounded(z(radius))
+                .object_fit(gpui::ObjectFit::Cover)
+                .into_any_element()
         }
         _ => div().into_any_element(),
     }
@@ -1776,9 +2328,15 @@ fn dvp_attachment(spec: Spec, cx: &App) -> AnyElement {
     let duration = p.and_then(Player::duration).unwrap_or(0.);
     let width = p.and_then(|p| p.measured).unwrap_or(spec.width);
     let plan = plan(spec.layout, spec.portrait, width, duration, false);
-    let v = view(cx, &key, ATTACHMENT, plan, false).map(|v| View { viewer: spec.viewer.clone(), tiny: width < TINY_MAX_W, ..v });
+    let v = view(cx, &key, ATTACHMENT, plan, false).map(|v| View {
+        viewer: spec.viewer.clone(),
+        tiny: width < TINY_MAX_W,
+        ..v
+    });
     let now = Instant::now();
-    let pop = p.and_then(|p| p.pop).map(|(t, s)| (s, now.duration_since(t).as_secs_f32() * 1000.));
+    let pop = p
+        .and_then(|p| p.pop)
+        .map(|(t, s)| (s, now.duration_since(t).as_secs_f32() * 1000.));
     let loading = p.is_some_and(Player::loading);
     let failed = p.is_some_and(|p| matches!(p.load, Load::Failed));
     let (k_hover, k_move, k_click, k_key) = (key.clone(), key.clone(), key.clone(), key.clone());
@@ -1789,9 +2347,24 @@ fn dvp_attachment(spec: Spec, cx: &App) -> AnyElement {
         .inset_0()
         .rounded(z(spec.radius))
         .overflow_hidden()
-        .bg(if active { gpui::black() } else { tk(idx::BACKGROUND_BASE_LOWER) })
-        .child(frame_layer(cx, &key, (!active || p.is_none_or(|p| p.image.is_none())).then(|| spec.poster.clone()), active, spec.radius))
-        .when(active, |d| d.child(scrim(ATTACHMENT.scrim_h, v.as_ref().map_or(0., |v| v.controls))))
+        .bg(if active {
+            gpui::black()
+        } else {
+            tk(idx::BACKGROUND_BASE_LOWER)
+        })
+        .child(frame_layer(
+            cx,
+            &key,
+            (!active || p.is_none_or(|p| p.image.is_none())).then(|| spec.poster.clone()),
+            active,
+            spec.radius,
+        ))
+        .when(active, |d| {
+            d.child(scrim(
+                ATTACHMENT.scrim_h,
+                v.as_ref().map_or(0., |v| v.controls),
+            ))
+        })
         .when(!active, |d| d.child(inactive_button()))
         .when(active && loading, |d| d.child(spinner()))
         .when_some(pop.filter(|_| active), |d, (s, t)| d.child(play_pop(s, t)));
@@ -1808,9 +2381,16 @@ fn dvp_attachment(spec: Spec, cx: &App) -> AnyElement {
         .relative()
         .size_full()
         .cursor_pointer()
-        .child(tracker(key.clone(), spec.src.clone(), false, None, false).absolute().inset_0())
+        .child(
+            tracker(key.clone(), spec.src.clone(), false, None, false)
+                .absolute()
+                .inset_0(),
+        )
         .child(clip)
-        .when_some(v.filter(|v| active && (v.controls > 0.01 || v.dragging)), |d, v| d.child(controls(&v, cx)))
+        .when_some(
+            v.filter(|v| active && (v.controls > 0.01 || v.dragging)),
+            |d, v| d.child(controls(&v, cx)),
+        )
         .on_hover(move |over, window, cx| {
             if let Some(p) = store(cx).players.get_mut(&k_hover) {
                 p.hovered = *over;
@@ -1843,15 +2423,40 @@ fn dvp_attachment(spec: Spec, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-pub fn gifv(key: SharedString, src: SharedString, poster: SharedString, plays: bool, cx: &App) -> AnyElement {
-    let image = cx.try_global::<Store>().and_then(|s| s.players.get(&key)).and_then(|p| p.image.clone());
-    let failed = cx.try_global::<Store>().and_then(|s| s.players.get(&key)).is_some_and(|p| matches!(p.load, Load::Failed));
+pub fn gifv(
+    key: SharedString,
+    src: SharedString,
+    poster: SharedString,
+    plays: bool,
+    cx: &App,
+) -> AnyElement {
+    let image = cx
+        .try_global::<Store>()
+        .and_then(|s| s.players.get(&key))
+        .and_then(|p| p.image.clone());
+    let failed = cx
+        .try_global::<Store>()
+        .and_then(|s| s.players.get(&key))
+        .is_some_and(|p| matches!(p.load, Load::Failed));
     div()
         .relative()
         .size_full()
-        .child(tracker(key.clone(), src, true, Some(plays && !failed), false).absolute().inset_0())
+        .child(
+            tracker(key.clone(), src, true, Some(plays && !failed), false)
+                .absolute()
+                .inset_0(),
+        )
         .child(frame_layer(cx, &key, Some(poster), false, 8.))
-        .when_some(image.filter(|_| !failed), |d, i| d.child(img(gpui::ImageSource::Render(i)).absolute().inset_0().size_full().rounded(z(8.)).object_fit(gpui::ObjectFit::Cover)))
+        .when_some(image.filter(|_| !failed), |d, i| {
+            d.child(
+                img(gpui::ImageSource::Render(i))
+                    .absolute()
+                    .inset_0()
+                    .size_full()
+                    .rounded(z(8.))
+                    .object_fit(gpui::ObjectFit::Cover),
+            )
+        })
         .into_any_element()
 }
 
@@ -1861,7 +2466,9 @@ fn dvp_fullscreen_layer(cx: &App) -> Option<AnyElement> {
     let portrait = p.probe().is_some_and(|pr| pr.height > pr.width);
     let duration = p.duration().unwrap_or(0.);
     let now = Instant::now();
-    let pop = p.pop.map(|(t, s)| (s, now.duration_since(t).as_secs_f32() * 1000.));
+    let pop = p
+        .pop
+        .map(|(t, s)| (s, now.duration_since(t).as_secs_f32() * 1000.));
     let loading = p.loading();
     let src = p.src.clone();
     let focus = cx.try_global::<Store>()?.focus.clone();
@@ -1890,12 +2497,21 @@ fn dvp_fullscreen_layer(cx: &App) -> Option<AnyElement> {
                 }
             })
             .bg(gpui::black())
-            .child(tracker(key.clone(), src.clone(), false, None, true).absolute().inset_0())
+            .child(
+                tracker(key.clone(), src.clone(), false, None, true)
+                    .absolute()
+                    .inset_0(),
+            )
             .child(frame_layer(cx, &key, None, true, 0.))
-            .child(scrim(FULLSCREEN.scrim_h, v.as_ref().map_or(0., |v| v.controls)))
+            .child(scrim(
+                FULLSCREEN.scrim_h,
+                v.as_ref().map_or(0., |v| v.controls),
+            ))
             .when(loading, |d| d.child(spinner()))
             .when_some(pop, |d, (s, t)| d.child(play_pop(s, t)))
-            .when_some(v.filter(|v| v.controls > 0.01 || v.dragging), |d, v| d.child(controls(&v, cx)))
+            .when_some(v.filter(|v| v.controls > 0.01 || v.dragging), |d, v| {
+                d.child(controls(&v, cx))
+            })
             .on_hover({
                 let k = k_hover.clone();
                 move |over, _, cx| {
@@ -1929,15 +2545,26 @@ fn dvp_fullscreen_layer(cx: &App) -> Option<AnyElement> {
 }
 
 pub fn attachment(spec: Spec, cx: &App) -> AnyElement {
-    if dvp_enabled() { dvp_attachment(spec, cx) } else { legacy_attachment(spec, cx) }
+    if dvp_enabled() {
+        dvp_attachment(spec, cx)
+    } else {
+        legacy_attachment(spec, cx)
+    }
 }
 
 pub fn fullscreen_layer(cx: &App) -> Option<AnyElement> {
-    if dvp_enabled() { dvp_fullscreen_layer(cx) } else { legacy_fullscreen_layer(cx) }
+    if dvp_enabled() {
+        dvp_fullscreen_layer(cx)
+    } else {
+        legacy_fullscreen_layer(cx)
+    }
 }
 
 fn focus_player(cx: &mut App, window: &mut Window, key: &SharedString) {
-    let existing = cx.try_global::<Store>().and_then(|s| s.players.get(key)).and_then(|p| p.focus.clone());
+    let existing = cx
+        .try_global::<Store>()
+        .and_then(|s| s.players.get(key))
+        .and_then(|p| p.focus.clone());
     let h = existing.unwrap_or_else(|| {
         let h = cx.focus_handle();
         if let Some(p) = store(cx).players.get_mut(key) {
@@ -1949,7 +2576,9 @@ fn focus_player(cx: &mut App, window: &mut Window, key: &SharedString) {
 }
 
 pub fn handle_key(cx: &mut App, window: &mut Window, key: &SharedString, pressed: &str) -> bool {
-    let Some(p) = cx.try_global::<Store>().and_then(|s| s.players.get(key)) else { return false };
+    let Some(p) = cx.try_global::<Store>().and_then(|s| s.players.get(key)) else {
+        return false;
+    };
     let (cur, duration) = (p.current(), p.duration().unwrap_or(0.));
     if dvp_enabled() {
         match pressed {
@@ -1958,10 +2587,19 @@ pub fn handle_key(cx: &mut App, window: &mut Window, key: &SharedString, pressed
             "l" | "right" => skip(cx, key, 10.),
             "m" => toggle_mute(cx),
             "f" => {
-                let on = cx.try_global::<Store>().and_then(|s| s.fullscreen.clone()).is_none();
+                let on = cx
+                    .try_global::<Store>()
+                    .and_then(|s| s.fullscreen.clone())
+                    .is_none();
                 set_fullscreen(cx, window, on.then(|| key.clone()));
             }
-            "escape" if cx.try_global::<Store>().is_some_and(|s| s.fullscreen.is_some()) => set_fullscreen(cx, window, None),
+            "escape"
+                if cx
+                    .try_global::<Store>()
+                    .is_some_and(|s| s.fullscreen.is_some()) =>
+            {
+                set_fullscreen(cx, window, None)
+            }
             _ => return false,
         }
         return true;
@@ -1970,11 +2608,21 @@ pub fn handle_key(cx: &mut App, window: &mut Window, key: &SharedString, pressed
         "space" => toggle(cx, key),
         "left" => seek_keep(cx, key, (cur - 5.).max(0.)),
         "right" => seek_keep(cx, key, (cur + 5.).min(duration)),
-        "escape" if cx.try_global::<Store>().is_some_and(|s| s.fullscreen.is_some()) => set_fullscreen(cx, window, None),
+        "escape"
+            if cx
+                .try_global::<Store>()
+                .is_some_and(|s| s.fullscreen.is_some()) =>
+        {
+            set_fullscreen(cx, window, None)
+        }
         d if d.len() == 1 && d.as_bytes()[0].is_ascii_digit() => {
             let n = f64::from(d.as_bytes()[0] - b'0');
             seek_keep(cx, key, duration * n / 10.);
-            if cx.try_global::<Store>().and_then(|s| s.players.get(key)).is_some_and(|p| p.state != State::Playing) {
+            if cx
+                .try_global::<Store>()
+                .and_then(|s| s.players.get(key))
+                .is_some_and(|p| p.state != State::Playing)
+            {
                 toggle(cx, key);
             }
         }
@@ -1984,14 +2632,21 @@ pub fn handle_key(cx: &mut App, window: &mut Window, key: &SharedString, pressed
 }
 
 fn seek_keep(cx: &mut App, key: &SharedString, secs: f64) {
-    let playing = cx.try_global::<Store>().and_then(|s| s.players.get(key)).is_some_and(|p| p.state == State::Playing);
+    let playing = cx
+        .try_global::<Store>()
+        .and_then(|s| s.players.get(key))
+        .is_some_and(|p| p.state == State::Playing);
     seek_to(cx, key, secs);
     if playing && let Some(p) = store(cx).players.get_mut(key) {
         p.state = State::Playing;
     }
 }
 
-fn legacy_button(id: String, icon_path: SharedString, tip: SharedString) -> gpui::Stateful<gpui::Div> {
+fn legacy_button(
+    id: String,
+    icon_path: SharedString,
+    tip: SharedString,
+) -> gpui::Stateful<gpui::Div> {
     let group = SharedString::from(id);
     div()
         .id(ElementId::Name(group.clone()))
@@ -2050,11 +2705,20 @@ fn legacy_controls(b: LegacyBar, cx: &App) -> AnyElement {
         State::Paused => ("play", phoenix_i18n::t!("video.play")),
     };
     let k = key.clone();
-    let play = legacy_button(format!("lvplay-{key}"), phoenix_theme::icons::path(icon_name), tip).mr(z(8.)).on_click(move |_, window, cx| {
+    let play = legacy_button(
+        format!("lvplay-{key}"),
+        phoenix_theme::icons::path(icon_name),
+        tip,
+    )
+    .mr(z(8.))
+    .on_click(move |_, window, cx| {
         toggle(cx, &k);
         window.refresh();
     });
-    let (cur, dur) = legacy_time_pair(b.duration.map(|_| b.current.floor()), b.duration.map(f64::floor));
+    let (cur, dur) = legacy_time_pair(
+        b.duration.map(|_| b.current.floor()),
+        b.duration.map(f64::floor),
+    );
     let time = div()
         .flex_none()
         .whitespace_nowrap()
@@ -2074,7 +2738,10 @@ fn legacy_controls(b: LegacyBar, cx: &App) -> AnyElement {
         _ => 0.,
     };
     let bubble = match (if b.dragging { Some(frac) } else { b.hover }, b.duration) {
-        (Some(f), Some(d)) => Some((hooks().track_bubble)(legacy_time(Some(f64::from(f) * d)), f)),
+        (Some(f), Some(d)) => Some((hooks().track_bubble)(
+            legacy_time(Some(f64::from(f) * d)),
+            f,
+        )),
         _ => None,
     };
     let track = div()
@@ -2098,12 +2765,33 @@ fn legacy_controls(b: LegacyBar, cx: &App) -> AnyElement {
             })
             .size_full(),
         )
-        .child(div().absolute().left_0().right_0().top(z(13.)).children(bubble));
-    let volume = (hooks().volume_control)(legacy_volume_key(&key), format!("lv{key}"), 32., 24., cx);
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .top(z(13.))
+                .children(bubble),
+        );
+    let volume =
+        (hooks().volume_control)(legacy_volume_key(&key), format!("lv{key}"), 32., 24., cx);
     let kfs = key.clone();
-    let fs_icon = phoenix_theme::icons::path(if b.fullscreen { "call/fullscreen-exit" } else { "call/fullscreen" });
-    let fullscreen = legacy_button(format!("lvfs-{key}"), fs_icon, phoenix_i18n::t!("video.fullscreen")).rounded(z(8.)).on_click(move |_, window, cx| {
-        let on = cx.try_global::<Store>().and_then(|s| s.fullscreen.clone()).is_none();
+    let fs_icon = phoenix_theme::icons::path(if b.fullscreen {
+        "call/fullscreen-exit"
+    } else {
+        "call/fullscreen"
+    });
+    let fullscreen = legacy_button(
+        format!("lvfs-{key}"),
+        fs_icon,
+        phoenix_i18n::t!("video.fullscreen"),
+    )
+    .rounded(z(8.))
+    .on_click(move |_, window, cx| {
+        let on = cx
+            .try_global::<Store>()
+            .and_then(|s| s.fullscreen.clone())
+            .is_none();
         set_fullscreen(cx, window, on.then(|| kfs.clone()));
     });
     div()
@@ -2126,9 +2814,18 @@ fn legacy_controls(b: LegacyBar, cx: &App) -> AnyElement {
 }
 
 fn legacy_pop(state: State, t: f32) -> AnyElement {
-    let opacity = 0.8 * (if t < 200. { t / 200. } else { (1. - (t - 200.) / 200.).max(0.) });
+    let opacity = 0.8
+        * (if t < 200. {
+            t / 200.
+        } else {
+            (1. - (t - 200.) / 200.).max(0.)
+        });
     let scale = 1. + 1.5 * Spring::free(200., 80., t / 1000.);
-    let path = phoenix_theme::icons::path(if state == State::Playing { "play" } else { "pause" });
+    let path = phoenix_theme::icons::path(if state == State::Playing {
+        "play"
+    } else {
+        "pause"
+    });
     div()
         .absolute()
         .inset_0()
@@ -2164,12 +2861,25 @@ fn legacy_bar_for(cx: &App, key: &SharedString, width: f32, fullscreen: bool) ->
     })
 }
 
-fn legacy_surface(key: SharedString, src: SharedString, fullscreen: bool, cx: &App) -> gpui::Stateful<gpui::Div> {
-    let focus = cx.try_global::<Store>().and_then(|s| s.players.get(&key)).and_then(|p| p.focus.clone());
+fn legacy_surface(
+    key: SharedString,
+    src: SharedString,
+    fullscreen: bool,
+    cx: &App,
+) -> gpui::Stateful<gpui::Div> {
+    let focus = cx
+        .try_global::<Store>()
+        .and_then(|s| s.players.get(&key))
+        .and_then(|p| p.focus.clone());
     let (k_hover, k_move, k_click, k_key) = (key.clone(), key.clone(), key.clone(), key.clone());
-    let failed = cx.try_global::<Store>().and_then(|s| s.players.get(&key)).is_some_and(|p| matches!(p.load, Load::Failed));
+    let failed = cx
+        .try_global::<Store>()
+        .and_then(|s| s.players.get(&key))
+        .is_some_and(|p| matches!(p.load, Load::Failed));
     div()
-        .id(ElementId::Name(format!("{}-{key}", if fullscreen { "lvfs" } else { "lv" }).into()))
+        .id(ElementId::Name(
+            format!("{}-{key}", if fullscreen { "lvfs" } else { "lv" }).into(),
+        ))
         .when_some(focus.filter(|_| !fullscreen), |d, h| d.track_focus(&h))
         .on_hover(move |over, window, cx| {
             if let Some(p) = store(cx).players.get_mut(&k_hover) {
@@ -2217,7 +2927,9 @@ fn legacy_attachment(spec: Spec, cx: &App) -> AnyElement {
     let clicked = p.is_some_and(|p| p.clicked) && !fs_here;
     let width = p.and_then(|p| p.measured).unwrap_or(spec.width);
     let now = Instant::now();
-    let pop = p.and_then(|p| p.pop).map(|(t, s)| (s, now.duration_since(t).as_secs_f32() * 1000.));
+    let pop = p
+        .and_then(|p| p.pop)
+        .map(|(t, s)| (s, now.duration_since(t).as_secs_f32() * 1000.));
     let show_frame = clicked && p.is_some_and(|p| p.image.is_some());
     let bar = legacy_bar_for(cx, &key, width, false).filter(|_| clicked);
     legacy_surface(key.clone(), spec.src.clone(), false, cx)
@@ -2228,11 +2940,23 @@ fn legacy_attachment(spec: Spec, cx: &App) -> AnyElement {
         .overflow_hidden()
         .bg(tk(idx::BACKGROUND_BASE_LOWER))
         .cursor_pointer()
-        .child(tracker(key.clone(), spec.src.clone(), false, None, false).absolute().inset_0())
-        .child(frame_layer(cx, &key, (!show_frame).then(|| spec.poster.clone()), show_frame, spec.radius))
+        .child(
+            tracker(key.clone(), spec.src.clone(), false, None, false)
+                .absolute()
+                .inset_0(),
+        )
+        .child(frame_layer(
+            cx,
+            &key,
+            (!show_frame).then(|| spec.poster.clone()),
+            show_frame,
+            spec.radius,
+        ))
         .when(!clicked, |d| d.child(inactive_button()))
         .when_some(bar, |d, b| d.child(legacy_controls(b, cx)))
-        .when_some(pop.filter(|(_, t)| clicked && *t < 450.), |d, (s, t)| d.child(legacy_pop(s, t)))
+        .when_some(pop.filter(|(_, t)| clicked && *t < 450.), |d, (s, t)| {
+            d.child(legacy_pop(s, t))
+        })
         .into_any_element()
 }
 
@@ -2243,7 +2967,9 @@ fn legacy_fullscreen_layer(cx: &App) -> Option<AnyElement> {
     let src = p.src.clone();
     let focus = st.focus.clone();
     let now = Instant::now();
-    let pop = p.pop.map(|(t, s)| (s, now.duration_since(t).as_secs_f32() * 1000.));
+    let pop = p
+        .pop
+        .map(|(t, s)| (s, now.duration_since(t).as_secs_f32() * 1000.));
     let bar = legacy_bar_for(cx, &key, st.fs_width, true);
     Some(
         legacy_surface(key.clone(), src.clone(), true, cx)
@@ -2253,10 +2979,16 @@ fn legacy_fullscreen_layer(cx: &App) -> Option<AnyElement> {
             .when_some(focus, |d, h| d.track_focus(&h))
             .bg(gpui::black())
             .overflow_hidden()
-            .child(tracker(key.clone(), src, false, None, true).absolute().inset_0())
+            .child(
+                tracker(key.clone(), src, false, None, true)
+                    .absolute()
+                    .inset_0(),
+            )
             .child(frame_layer(cx, &key, None, true, 0.))
             .when_some(bar, |d, b| d.child(legacy_controls(b, cx)))
-            .when_some(pop.filter(|(_, t)| *t < 450.), |d, (s, t)| d.child(legacy_pop(s, t)))
+            .when_some(pop.filter(|(_, t)| *t < 450.), |d, (s, t)| {
+                d.child(legacy_pop(s, t))
+            })
             .into_any_element(),
     )
 }
@@ -2266,8 +2998,17 @@ pub fn viewer_key(key: &str) -> SharedString {
 }
 
 pub fn open_in_viewer(cx: &mut App, key: &SharedString, mut viewer: phoenix_media::ViewerImage) {
-    let Some(p) = cx.try_global::<Store>().and_then(|s| s.players.get(key)) else { return };
-    let (src, at) = (p.src.clone(), if p.state == State::Ended { 0. } else { p.current() });
+    let Some(p) = cx.try_global::<Store>().and_then(|s| s.players.get(key)) else {
+        return;
+    };
+    let (src, at) = (
+        p.src.clone(),
+        if p.state == State::Ended {
+            0.
+        } else {
+            p.current()
+        },
+    );
     if p.state == State::Playing {
         set_state(cx, key, State::Paused, false);
     }
@@ -2283,21 +3024,47 @@ pub fn open_in_viewer(cx: &mut App, key: &SharedString, mut viewer: phoenix_medi
     fetch(cx, &vk);
 }
 
-pub fn viewer_element(key: &SharedString, poster: SharedString, (w, h): (f32, f32), portrait: bool, cx: &App) -> AnyElement {
+pub fn viewer_element(
+    key: &SharedString,
+    poster: SharedString,
+    (w, h): (f32, f32),
+    portrait: bool,
+    cx: &App,
+) -> AnyElement {
     let vk = viewer_key(key);
-    let src = cx.try_global::<Store>().and_then(|s| s.players.get(&vk)).map_or_else(|| key.clone(), |p| p.src.clone());
+    let src = cx
+        .try_global::<Store>()
+        .and_then(|s| s.players.get(&vk))
+        .map_or_else(|| key.clone(), |p| p.src.clone());
     div()
         .w(px(w))
         .h(px(h))
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(attachment(Spec { key: vk, src, poster, layout: Layout::Single, portrait, width: w / f32::from(z(1.)).max(0.01), radius: 8., viewer: None }, cx))
+        .child(attachment(
+            Spec {
+                key: vk,
+                src,
+                poster,
+                layout: Layout::Single,
+                portrait,
+                width: w / f32::from(z(1.)).max(0.01),
+                radius: 8.,
+                viewer: None,
+            },
+            cx,
+        ))
         .into_any_element()
 }
 
 pub fn shot(spec: &str, window: &mut Window, cx: &mut App) {
     let now = Instant::now();
     store(cx).silent = true;
-    let keys: Vec<SharedString> = store(cx).players.iter().filter(|(_, p)| !p.looped && p.painted.is_some()).map(|(k, _)| k.clone()).collect();
+    let keys: Vec<SharedString> = store(cx)
+        .players
+        .iter()
+        .filter(|(_, p)| !p.looped && p.painted.is_some())
+        .map(|(k, _)| k.clone())
+        .collect();
     for key in keys {
         match spec {
             "play" => {
@@ -2305,12 +3072,20 @@ pub fn shot(spec: &str, window: &mut Window, cx: &mut App) {
                     p.hovered = true;
                     p.moved = now;
                 }
-                if cx.try_global::<Store>().and_then(|s| s.players.get(&key)).is_some_and(|p| p.state != State::Playing) {
+                if cx
+                    .try_global::<Store>()
+                    .and_then(|s| s.players.get(&key))
+                    .is_some_and(|p| p.state != State::Playing)
+                {
                     toggle(cx, &key);
                 }
             }
             "pause" => {
-                if cx.try_global::<Store>().and_then(|s| s.players.get(&key)).is_some_and(|p| p.state == State::Playing) {
+                if cx
+                    .try_global::<Store>()
+                    .and_then(|s| s.players.get(&key))
+                    .is_some_and(|p| p.state == State::Playing)
+                {
                     toggle(cx, &key);
                 }
             }
@@ -2329,7 +3104,10 @@ pub fn shot(spec: &str, window: &mut Window, cx: &mut App) {
                 break;
             }
             _ => {
-                if let Some(t) = spec.strip_prefix("seek=").and_then(|v| v.parse::<f64>().ok()) {
+                if let Some(t) = spec
+                    .strip_prefix("seek=")
+                    .and_then(|v| v.parse::<f64>().ok())
+                {
                     seek_keep(cx, &key, t);
                 }
             }
@@ -2340,7 +3118,10 @@ pub fn shot(spec: &str, window: &mut Window, cx: &mut App) {
 }
 
 pub fn exit_fullscreen(window: &mut Window, cx: &mut App) -> bool {
-    if cx.try_global::<Store>().is_none_or(|s| s.fullscreen.is_none()) {
+    if cx
+        .try_global::<Store>()
+        .is_none_or(|s| s.fullscreen.is_none())
+    {
         return false;
     }
     set_fullscreen(cx, window, None);
@@ -2349,13 +3130,23 @@ pub fn exit_fullscreen(window: &mut Window, cx: &mut App) -> bool {
 
 pub fn shot_bounds(cx: &App) -> Option<Bounds<Pixels>> {
     let fresh = |p: &&Player| p.painted.is_some_and(|t| t.elapsed() < OFFSCREEN);
-    cx.try_global::<Store>()?.players.values().filter(|p| !p.looped).filter(fresh).max_by_key(|p| p.painted).and_then(|p| p.shown_at)
+    cx.try_global::<Store>()?
+        .players
+        .values()
+        .filter(|p| !p.looped)
+        .filter(fresh)
+        .max_by_key(|p| p.painted)
+        .and_then(|p| p.shown_at)
 }
 
 pub fn shot_time(cx: &App) -> Option<f64> {
-    cx.try_global::<Store>()?.players.values().filter(|p| !p.looped && p.clicked).map(Player::current).reduce(f64::max)
+    cx.try_global::<Store>()?
+        .players
+        .values()
+        .filter(|p| !p.looped && p.clicked)
+        .map(Player::current)
+        .reduce(f64::max)
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -2371,11 +3162,20 @@ mod tests {
 
     #[test]
     fn control_bar_min_width_matches_the_client_formula() {
-        let s = Shown { skip: true, inline_volume: true, compact_time: false, trailing: 0, speed: true, fullscreen: true };
+        let s = Shown {
+            skip: true,
+            inline_volume: true,
+            compact_time: false,
+            trailing: 0,
+            speed: true,
+            fullscreen: true,
+        };
         let t = time_width(65., 12., false);
         assert!((t - ((0.389 + 2. * (0.562 * 3. + 0.278) + 0.333) * 12. + 8.)).abs() < 1e-4);
         let w = min_width(&ATTACHMENT, &s, 65.);
-        let expect = (2. * 4. + (24. + 2. * 28.) + (4. + 24. + 66. + 4. + 0. + t + 8.) + (2. * 24. + 4.)).ceil();
+        let expect =
+            (2. * 4. + (24. + 2. * 28.) + (4. + 24. + 66. + 4. + 0. + t + 8.) + (2. * 24. + 4.))
+                .ceil();
         assert_eq!(w, expect);
         assert!(min_width(&FULLSCREEN, &s, 65.) > w);
         assert!(time_width(3600., 12., true) > time_width(59., 12., true));
@@ -2422,13 +3222,26 @@ mod tests {
 
     #[test]
     fn generated_icons() {
-        assert_eq!(volume_icon_path(1.).as_ref(), "icons/dvp/volume-10-10-10-0.svg");
-        assert_eq!(volume_icon_path(0.5).as_ref(), "icons/dvp/volume-10-5-0-0.svg");
-        assert_eq!(volume_icon_path(0.).as_ref(), "icons/dvp/volume-0-0-0-1.svg");
+        assert_eq!(
+            volume_icon_path(1.).as_ref(),
+            "icons/dvp/volume-10-10-10-0.svg"
+        );
+        assert_eq!(
+            volume_icon_path(0.5).as_ref(),
+            "icons/dvp/volume-10-5-0-0.svg"
+        );
+        assert_eq!(
+            volume_icon_path(0.).as_ref(),
+            "icons/dvp/volume-0-0-0-1.svg"
+        );
         let v = icon_svg("icons/dvp/volume-10-5-0-0.svg").unwrap();
         assert!(v.contains(r#"stroke-opacity="0.5" d="M17.5 12Q17.5 8.5 15 6.5""#));
         assert!(v.contains(r#"stroke-opacity="0" d="m15 9 6 6m-6 0 6-6""#));
-        assert!(icon_svg("icons/dvp/seek-back.svg").unwrap().contains("scale(.19361)"));
+        assert!(
+            icon_svg("icons/dvp/seek-back.svg")
+                .unwrap()
+                .contains("scale(.19361)")
+        );
         assert!(icon_svg("icons/dvp/volume-1-2.svg").is_none());
         assert!(icon_svg("icons/other.svg").is_none());
     }

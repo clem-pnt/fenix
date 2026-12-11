@@ -129,8 +129,12 @@ pub fn parse(mut p: &[u8]) -> Result<Vec<Feedback>> {
                 .ok_or(Error::Malformed("rtcp field"))
         };
         match (pt, fmt) {
-            (PT_PSFB, 1) => out.push(Feedback::Pli { media_ssrc: u32at(8)? }),
-            (PT_PSFB, 4) => out.push(Feedback::Fir { media_ssrc: u32at(12)? }),
+            (PT_PSFB, 1) => out.push(Feedback::Pli {
+                media_ssrc: u32at(8)?,
+            }),
+            (PT_PSFB, 4) => out.push(Feedback::Fir {
+                media_ssrc: u32at(12)?,
+            }),
             (PT_RTPFB, 1) => {
                 let mut lost = Vec::new();
                 let mut o = 12;
@@ -145,7 +149,10 @@ pub fn parse(mut p: &[u8]) -> Result<Vec<Feedback>> {
                     }
                     o += 4;
                 }
-                out.push(Feedback::Nack { media_ssrc: u32at(8)?, lost });
+                out.push(Feedback::Nack {
+                    media_ssrc: u32at(8)?,
+                    lost,
+                });
             }
             (PT_SR, _) => out.push(Feedback::SenderReport(SenderReport {
                 ssrc: u32at(4)?,
@@ -177,7 +184,11 @@ pub fn report_blocks(mut p: &[u8]) -> Vec<(u32, u8, u32)> {
             for i in 0..count {
                 let o = start + i * 24;
                 if let Some(b) = pkt.get(o..o + 12) {
-                    out.push((u32::from_be_bytes([b[0], b[1], b[2], b[3]]), b[4], u32::from_be_bytes([b[8], b[9], b[10], b[11]])));
+                    out.push((
+                        u32::from_be_bytes([b[0], b[1], b[2], b[3]]),
+                        b[4],
+                        u32::from_be_bytes([b[8], b[9], b[10], b[11]]),
+                    ));
                 }
             }
         }
@@ -211,11 +222,20 @@ mod tests {
 
     #[test]
     fn sr_and_pli_roundtrip() {
-        let sr = SenderReport { ssrc: 9, ntp_timestamp: 0x1122334455667788, rtp_timestamp: 3, packet_count: 4, octet_count: 5 };
+        let sr = SenderReport {
+            ssrc: 9,
+            ntp_timestamp: 0x1122334455667788,
+            rtp_timestamp: 3,
+            packet_count: 4,
+            octet_count: 5,
+        };
         let mut buf = sr.to_bytes();
         buf.extend_from_slice(&build_pli(1, 77));
         let fb = parse(&buf).unwrap();
-        assert_eq!(fb, vec![Feedback::SenderReport(sr), Feedback::Pli { media_ssrc: 77 }]);
+        assert_eq!(
+            fb,
+            vec![Feedback::SenderReport(sr), Feedback::Pli { media_ssrc: 77 }]
+        );
     }
 
     #[test]
@@ -223,9 +243,21 @@ mod tests {
         let pk = build_nack(7, 9, &[65534, 65535, 0, 3, 40]);
         assert_eq!(pk.len(), 12 + 8);
         let fb = parse(&pk).unwrap();
-        assert_eq!(fb, vec![Feedback::Nack { media_ssrc: 9, lost: vec![65534, 65535, 0, 3, 40] }]);
+        assert_eq!(
+            fb,
+            vec![Feedback::Nack {
+                media_ssrc: 9,
+                lost: vec![65534, 65535, 0, 3, 40]
+            }]
+        );
         let pk = build_nack(7, 9, &[10, 26, 27]);
-        assert_eq!(parse(&pk).unwrap(), vec![Feedback::Nack { media_ssrc: 9, lost: vec![10, 26, 27] }]);
+        assert_eq!(
+            parse(&pk).unwrap(),
+            vec![Feedback::Nack {
+                media_ssrc: 9,
+                lost: vec![10, 26, 27]
+            }]
+        );
         assert_eq!(&pk[12..16], &[0, 10, 0x80, 0x00]);
     }
 
@@ -240,6 +272,12 @@ mod tests {
     fn nack_parse() {
         let mut v = vec![0x81, PT_RTPFB, 0, 3, 0, 0, 0, 1, 0, 0, 0, 5];
         v.extend_from_slice(&[0, 10, 0b0000_0000, 0b0000_0101]);
-        assert_eq!(parse(&v).unwrap(), vec![Feedback::Nack { media_ssrc: 5, lost: vec![10, 11, 13] }]);
+        assert_eq!(
+            parse(&v).unwrap(),
+            vec![Feedback::Nack {
+                media_ssrc: 5,
+                lost: vec![10, 11, 13]
+            }]
+        );
     }
 }

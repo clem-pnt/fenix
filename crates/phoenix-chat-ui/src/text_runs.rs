@@ -21,4 +21,3 @@ pub fn words(text: &str, range: Range<usize>) -> Vec<Range<usize>> {
     }
     out
 }
-

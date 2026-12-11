@@ -1,9 +1,15 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*, svg};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    prelude::*, svg,
+};
 
 use phoenix_host::AppHost;
 use phoenix_model::{Presence, User};
 use phoenix_theme::{c, generated::idx, tok, z};
-use phoenix_ui_kit::{avatar::{avatar, status_dot}, tag::Tag as _};
+use phoenix_ui_kit::{
+    avatar::{avatar, status_dot},
+    tag::Tag as _,
+};
 
 pub trait StatusHost: AppHost + phoenix_host::SharedHost {
     fn set_own_status(&mut self, p: Presence, cx: &mut Context<Self>);
@@ -67,44 +73,64 @@ pub fn debug_open_wallet(v: bool) {
 const ORBS_HELP: &str = "https://support.discord.com/hc/articles/30593690165783-Discord-Orbs";
 
 pub fn orb_wallet<H: StatusHost>(balance: u64, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
-    let cta = |id: &'static str, ic: &'static str, label: SharedString| phoenix_ui_kit::controls::button_icon(id, ic, label, phoenix_ui_kit::controls::BtnKind::Secondary).flex_1();
-    let quests = cta("wallet-quests", "quests", phoenix_i18n::t!("wallet.quests")).on_click(cx.listener(|a, _, w, cx| {
-        set_wallet(false, w);
-        a.close_overlays();
-        a.open_quests_home(cx);
-    }));
-    let shop = cta("wallet-shop", "shop", phoenix_i18n::t!("wallet.shop")).on_click(cx.listener(|a, _, w, cx| {
-        set_wallet(false, w);
-        a.close_overlays();
-        a.open_shop_home(cx);
-    }));
+    let cta = |id: &'static str, ic: &'static str, label: SharedString| {
+        phoenix_ui_kit::controls::button_icon(
+            id,
+            ic,
+            label,
+            phoenix_ui_kit::controls::BtnKind::Secondary,
+        )
+        .flex_1()
+    };
+    let quests = cta("wallet-quests", "quests", phoenix_i18n::t!("wallet.quests")).on_click(
+        cx.listener(|a, _, w, cx| {
+            set_wallet(false, w);
+            a.close_overlays();
+            a.open_quests_home(cx);
+        }),
+    );
+    let shop = cta("wallet-shop", "shop", phoenix_i18n::t!("wallet.shop")).on_click(cx.listener(
+        |a, _, w, cx| {
+            set_wallet(false, w);
+            a.close_overlays();
+            a.open_shop_home(cx);
+        },
+    ));
     let header = div()
         .px(z(16.))
         .flex()
         .flex_row()
         .items_center()
         .gap_x(z(12.))
-        .child(div().size(z(48.)).flex_none().flex().items_center().justify_center().child(svg().path(phoenix_theme::icons::path("orbs")).size(z(40.)).text_color(c(tok(idx::TEXT_STRONG)))))
         .child(
             div()
+                .size(z(48.))
+                .flex_none()
                 .flex()
-                .flex_col()
+                .items_center()
                 .justify_center()
-                .gap_y(z(4.))
                 .child(
-                    div()
-                        .max_w(z(260.))
-                        .pr(z(20.))
-                        .overflow_hidden()
-                        .text_ellipsis()
-                        .whitespace_nowrap()
-                        .font_family(phoenix_text::fonts::HEADLINE)
-                        .text_size(z(32.))
-                        .line_height(z(34.))
-                        .font_weight(FontWeight::BOLD)
-                        .text_color(c(tok(idx::TEXT_STRONG)))
-                        .child(SharedString::from(balance.to_string())),
+                    svg()
+                        .path(phoenix_theme::icons::path("orbs"))
+                        .size(z(40.))
+                        .text_color(c(tok(idx::TEXT_STRONG))),
                 ),
+        )
+        .child(
+            div().flex().flex_col().justify_center().gap_y(z(4.)).child(
+                div()
+                    .max_w(z(260.))
+                    .pr(z(20.))
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .font_family(phoenix_text::fonts::HEADLINE)
+                    .text_size(z(32.))
+                    .line_height(z(34.))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(c(tok(idx::TEXT_STRONG)))
+                    .child(SharedString::from(balance.to_string())),
+            ),
         );
     let footer = div()
         .px(z(16.))
@@ -113,7 +139,16 @@ pub fn orb_wallet<H: StatusHost>(balance: u64, cx: &mut Context<H>) -> gpui::Sta
         .flex_col()
         .items_center()
         .gap_y(z(16.))
-        .child(div().w_full().flex().flex_row().justify_center().gap_x(z(12.)).child(quests).child(shop))
+        .child(
+            div()
+                .w_full()
+                .flex()
+                .flex_row()
+                .justify_center()
+                .gap_x(z(12.))
+                .child(quests)
+                .child(shop),
+        )
         .child(
             div()
                 .id("wallet-help")
@@ -144,7 +179,13 @@ pub fn orb_wallet<H: StatusHost>(balance: u64, cx: &mut Context<H>) -> gpui::Sta
             }
         })
         .child(header)
-        .child(div().w_full().my(z(16.)).border_t_1().border_color(c(tok(idx::BORDER_SUBTLE))))
+        .child(
+            div()
+                .w_full()
+                .my(z(16.))
+                .border_t_1()
+                .border_color(c(tok(idx::BORDER_SUBTLE))),
+        )
         .child(footer)
 }
 
@@ -199,7 +240,13 @@ pub fn accounts_submenu<H: StatusHost>(app: &H, cx: &mut Context<H>) -> gpui::St
                 .child(name),
         )
         .when(H::demo_badge_shown(), |d| d.child(H::demo_badge()))
-        .child(svg().path(phoenix_theme::icons::path("circle-check")).size(z(20.)).flex_none().text_color(c(tok(idx::BRAND_500))))
+        .child(
+            svg()
+                .path(phoenix_theme::icons::path("circle-check"))
+                .size(z(20.))
+                .flex_none()
+                .text_color(c(tok(idx::BRAND_500))),
+        )
         .on_click(cx.listener(|a, _, w, cx| {
             set_accounts_sub(false, w);
             a.close_overlays();
@@ -211,7 +258,17 @@ pub fn accounts_submenu<H: StatusHost>(app: &H, cx: &mut Context<H>) -> gpui::St
         row(("acct-sub-other", id))
             .gap(z(8.))
             .child(avatar(Some(&user), 24.))
-            .child(div().flex_grow(1.).max_w(z(132.)).min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().font_weight(FontWeight::NORMAL).child(user.display_name.clone()))
+            .child(
+                div()
+                    .flex_grow(1.)
+                    .max_w(z(132.))
+                    .min_w_0()
+                    .overflow_hidden()
+                    .text_ellipsis()
+                    .whitespace_nowrap()
+                    .font_weight(FontWeight::NORMAL)
+                    .child(user.display_name.clone()),
+            )
             .when(demo, |d| d.child(H::demo_badge()))
             .on_click(cx.listener(move |a, _, w, cx| {
                 set_accounts_sub(false, w);
@@ -220,10 +277,12 @@ pub fn accounts_submenu<H: StatusHost>(app: &H, cx: &mut Context<H>) -> gpui::St
             }))
     });
     let others: Vec<_> = others.collect();
-    let manage = row(("acct-sub-manage", 0)).child(phoenix_i18n::t!("status.manage_accounts")).on_click(cx.listener(|a, _, w, cx| {
-        set_accounts_sub(false, w);
-        a.open_switch_accounts(cx);
-    }));
+    let manage = row(("acct-sub-manage", 0))
+        .child(phoenix_i18n::t!("status.manage_accounts"))
+        .on_click(cx.listener(|a, _, w, cx| {
+            set_accounts_sub(false, w);
+            a.open_switch_accounts(cx);
+        }));
     div()
         .id("accounts-sub")
         .occlude()
@@ -252,7 +311,13 @@ pub fn debug_open_status_submenu(v: bool) {
     STATUS_SUB.with(|c| c.set(v));
 }
 
-pub fn pop_row(id: &'static str, icon: AnyElement, label: AnyElement, trailing: Option<AnyElement>, caret: bool) -> gpui::Stateful<gpui::Div> {
+pub fn pop_row(
+    id: &'static str,
+    icon: AnyElement,
+    label: AnyElement,
+    trailing: Option<AnyElement>,
+    caret: bool,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .rounded(z(8.))
@@ -262,9 +327,20 @@ pub fn pop_row(id: &'static str, icon: AnyElement, label: AnyElement, trailing: 
         .gap(z(8.))
         .cursor_pointer()
         .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
-        .hover(|s| s.bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND_HOVER))).text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
+        .hover(|s| {
+            s.bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND_HOVER)))
+                .text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))
+        })
         .node("menuitem", move || id.into())
-        .child(div().size(z(16.)).flex_none().flex().items_center().justify_center().child(icon))
+        .child(
+            div()
+                .size(z(16.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon),
+        )
         .child(
             div()
                 .flex_1()
@@ -273,14 +349,33 @@ pub fn pop_row(id: &'static str, icon: AnyElement, label: AnyElement, trailing: 
                 .items_center()
                 .justify_between()
                 .gap(z(4.))
-                .child(div().text_size(z(14.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).child(label))
+                .child(
+                    div()
+                        .text_size(z(14.))
+                        .line_height(z(16.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(label),
+                )
                 .children(trailing),
         )
-        .when(caret, |d| d.child(div().pl(z(8.)).flex_none().child(svg().path(phoenix_theme::icons::path("chevron-right")).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))))
+        .when(caret, |d| {
+            d.child(
+                div().pl(z(8.)).flex_none().child(
+                    svg()
+                        .path(phoenix_theme::icons::path("chevron-right"))
+                        .size(z(16.))
+                        .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
+                ),
+            )
+        })
 }
 
 pub fn icon(name: &str) -> AnyElement {
-    svg().path(phoenix_theme::icons::path(name)).size(z(16.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element()
+    svg()
+        .path(phoenix_theme::icons::path(name))
+        .size(z(16.))
+        .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
+        .into_any_element()
 }
 
 pub fn text(t: SharedString) -> AnyElement {
@@ -289,11 +384,22 @@ pub fn text(t: SharedString) -> AnyElement {
 
 pub fn pop_group(rows: Vec<AnyElement>) -> gpui::Div {
     let n = rows.len();
-    let mut g = div().rounded(z(8.)).p(z(8.)).bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND))).flex().flex_col();
+    let mut g = div()
+        .rounded(z(8.))
+        .p(z(8.))
+        .bg(c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)))
+        .flex()
+        .flex_col();
     for (k, r) in rows.into_iter().enumerate() {
         g = g.child(r);
         if k + 1 < n {
-            g = g.child(div().h(z(1.)).mx(z(4.)).my(z(8.)).bg(c(tok(idx::USER_PROFILE_BORDER))));
+            g = g.child(
+                div()
+                    .h(z(1.))
+                    .mx(z(4.))
+                    .my(z(8.))
+                    .bg(c(tok(idx::USER_PROFILE_BORDER))),
+            );
         }
     }
     g
@@ -349,7 +455,16 @@ pub fn status_submenu<H: StatusHost>(cx: &mut Context<H>) -> gpui::Stateful<gpui
                     )
                 })
                 .on_click(cx.listener(move |a, _, _, cx| a.set_own_status(p, cx)))
-                .child(div().size(z(20.)).mr(z(8.)).flex_none().flex().items_center().justify_center().child(status_dot(p, 10., bg)))
+                .child(
+                    div()
+                        .size(z(20.))
+                        .mr(z(8.))
+                        .flex_none()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(status_dot(p, 10., bg)),
+                )
                 .child(
                     div()
                         .flex_1()
@@ -372,7 +487,12 @@ pub fn status_submenu<H: StatusHost>(cx: &mut Context<H>) -> gpui::Stateful<gpui
                             .size(z(20.))
                             .flex_none()
                             .node("icon", move || format!("status-caret-{k}"))
-                            .child(svg().path(phoenix_theme::icons::path("chevron-right")).size(z(20.)).text_color(c(tok(idx::TEXT_MUTED)))),
+                            .child(
+                                svg()
+                                    .path(phoenix_theme::icons::path("chevron-right"))
+                                    .size(z(20.))
+                                    .text_color(c(tok(idx::TEXT_MUTED))),
+                            ),
                     )
                 }),
         );

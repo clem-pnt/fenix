@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, HighlightStyle, InteractiveText, IntoElement, ParentElement, SharedString, StyledText, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, HighlightStyle, InteractiveText, IntoElement, ParentElement, SharedString,
+    Styled, StyledText, div, prelude::*,
+};
 
 use phoenix_backend::perms::{MANAGE_GUILD, MODERATE_MEMBERS};
 use phoenix_model::Id;
@@ -12,7 +15,13 @@ use crate::{
     slot,
 };
 
-pub const RAID_TYPES: [&str; 5] = ["MESSAGE_SPAM", "DM_SPAM", "MENTION_SPAM", "SUSPICIOUS_USERS", "SETTINGS_SPAM"];
+pub const RAID_TYPES: [&str; 5] = [
+    "MESSAGE_SPAM",
+    "DM_SPAM",
+    "MENTION_SPAM",
+    "SUSPICIOUS_USERS",
+    "SETTINGS_SPAM",
+];
 
 const RAID_ARTICLE: &str = "10989121220631";
 
@@ -41,12 +50,19 @@ pub fn toggle(selected: &mut Vec<&'static str>, kind: &'static str) {
 }
 
 pub fn article_url() -> String {
-    format!("https://support.discord.com/hc/{}/articles/{RAID_ARTICLE}", phoenix_i18n::locale().to_lowercase())
+    format!(
+        "https://support.discord.com/hc/{}/articles/{RAID_ARTICLE}",
+        phoenix_i18n::locale().to_lowercase()
+    )
 }
 
 pub fn visible<H: ModalsHost>(app: &H, guild: Id) -> bool {
     let community = app.guild(guild).is_some_and(|g| g.community);
-    community && app.has_permission(Some(guild), BAN_MEMBERS | KICK_MEMBERS | MODERATE_MEMBERS | MANAGE_GUILD)
+    community
+        && app.has_permission(
+            Some(guild),
+            BAN_MEMBERS | KICK_MEMBERS | MODERATE_MEMBERS | MANAGE_GUILD,
+        )
 }
 
 fn subtitle() -> AnyElement {
@@ -55,11 +71,19 @@ fn subtitle() -> AnyElement {
     let range = full.find(&link).map(|i| i..i + link.len());
     let mut styled = StyledText::new(SharedString::from(full));
     if let Some(r) = range.clone() {
-        styled = styled.with_highlights([(r, HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() })]);
+        styled = styled.with_highlights([(
+            r,
+            HighlightStyle {
+                color: Some(c(tok(idx::TEXT_LINK))),
+                ..Default::default()
+            },
+        )]);
     }
     let text = InteractiveText::new("raid-subtitle", styled);
     match range {
-        Some(r) => text.on_click(vec![r], |_, _, cx| cx.open_url(&article_url())).into_any_element(),
+        Some(r) => text
+            .on_click(vec![r], |_, _, cx| cx.open_url(&article_url()))
+            .into_any_element(),
         None => text.into_any_element(),
     }
 }
@@ -68,26 +92,46 @@ pub fn render<H: ModalsHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
     let mut group = div().flex().flex_col().gap(z(16.)).pt(z(8.)).pb(z(4.));
     for (i, kind) in RAID_TYPES.into_iter().enumerate() {
         let on = s.selected.contains(&kind);
-        group = group.child(checkbox_option(("raid-type", i), label(kind), on).on_click(cx.listener(move |_, _, _, cx| {
-            slot::with(|s: &mut State| toggle(&mut s.selected, kind));
-            cx.notify();
-        })));
+        group = group.child(checkbox_option(("raid-type", i), label(kind), on).on_click(
+            cx.listener(move |_, _, _, cx| {
+                slot::with(|s: &mut State| toggle(&mut s.selected, kind));
+                cx.notify();
+            }),
+        ));
     }
     let footer = div()
         .flex()
         .gap(z(8.))
-        .child(button("raid-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).on_click({
-            let close = close_action(cx);
-            move |_, w, cx| close(w, cx)
-        }))
-        .child(button("raid-send", phoenix_i18n::t!("raid.send"), BtnKind::Primary).on_click(cx.listener(|a, _, _, cx| {
-            let guild = slot::with(|s: &mut State| s.guild);
-            a.close_modal(cx);
-            if let Some(g) = guild {
-                a.blocked_write(phoenix_backend::guard::GuardedWrite::report_raid(g.0), cx);
-            }
-        })));
-    card_rich(480., phoenix_i18n::t!("raid.title"), Some(subtitle()), group.into_any_element(), Some(footer.into_any_element()), close_action(cx))
+        .child(
+            button(
+                "raid-cancel",
+                phoenix_i18n::t!("common.cancel"),
+                BtnKind::Secondary,
+            )
+            .on_click({
+                let close = close_action(cx);
+                move |_, w, cx| close(w, cx)
+            }),
+        )
+        .child(
+            button("raid-send", phoenix_i18n::t!("raid.send"), BtnKind::Primary).on_click(
+                cx.listener(|a, _, _, cx| {
+                    let guild = slot::with(|s: &mut State| s.guild);
+                    a.close_modal(cx);
+                    if let Some(g) = guild {
+                        a.blocked_write(phoenix_backend::guard::GuardedWrite::report_raid(g.0), cx);
+                    }
+                }),
+            ),
+        );
+    card_rich(
+        480.,
+        phoenix_i18n::t!("raid.title"),
+        Some(subtitle()),
+        group.into_any_element(),
+        Some(footer.into_any_element()),
+        close_action(cx),
+    )
 }
 
 #[cfg(test)]
@@ -96,7 +140,16 @@ mod tests {
 
     #[test]
     fn raid_types_follow_the_client_order() {
-        assert_eq!(RAID_TYPES, ["MESSAGE_SPAM", "DM_SPAM", "MENTION_SPAM", "SUSPICIOUS_USERS", "SETTINGS_SPAM"]);
+        assert_eq!(
+            RAID_TYPES,
+            [
+                "MESSAGE_SPAM",
+                "DM_SPAM",
+                "MENTION_SPAM",
+                "SUSPICIOUS_USERS",
+                "SETTINGS_SPAM"
+            ]
+        );
         assert!(RAID_TYPES.iter().all(|k| !label(k).is_empty()));
     }
 

@@ -28,17 +28,26 @@ pub const SPRING_DONE: Duration = Duration::from_millis(600);
 pub fn spring(t: Duration) -> f32 {
     let w = 170f32.sqrt();
     let x = t.as_secs_f32() * w;
-    if t >= SPRING_DONE { 1. } else { (1. - (1. + x) * (-x).exp()).clamp(0., 1.) }
+    if t >= SPRING_DONE {
+        1.
+    } else {
+        (1. - (1. + x) * (-x).exp()).clamp(0., 1.)
+    }
 }
 
 pub fn accepts(m: &Message, voice: Option<Id>) -> bool {
-    voice == Some(m.channel) && !STAGE_TYPES.contains(&m.type_id) && m.send_state != SendState::Sending
+    voice == Some(m.channel)
+        && !STAGE_TYPES.contains(&m.type_id)
+        && m.send_state != SendState::Sending
 }
 
 pub fn push(channel: Id, id: Id, now: Instant) {
     TOASTS.with_borrow_mut(|t| {
         if t.channel != Some(channel) {
-            *t = Toasts { channel: Some(channel), ..Default::default() };
+            *t = Toasts {
+                channel: Some(channel),
+                ..Default::default()
+            };
         }
         t.fading = None;
         t.ids.push(id);
@@ -71,8 +80,12 @@ pub fn shown(channel: Id, now: Instant) -> Vec<Id> {
             t.born.clear();
             t.hide_at = None;
         }
-        t.leaving.retain(|(_, at)| now.duration_since(*at) < SPRING_DONE);
-        if t.fading.as_ref().is_some_and(|(_, at)| now.duration_since(*at) >= SPRING_DONE) {
+        t.leaving
+            .retain(|(_, at)| now.duration_since(*at) < SPRING_DONE);
+        if t.fading
+            .as_ref()
+            .is_some_and(|(_, at)| now.duration_since(*at) >= SPRING_DONE)
+        {
             t.fading = None;
         }
         t.ids.clone()
@@ -84,11 +97,20 @@ pub fn set_frozen(on: bool) {
 }
 
 pub fn stickers(m: &Message) -> Vec<&Attachment> {
-    m.attachments.iter().filter(|a| matches!(a.kind, phoenix_model::AttachmentKind::Sticker(_)) && !a.url.is_empty()).collect()
+    m.attachments
+        .iter()
+        .filter(|a| {
+            matches!(a.kind, phoenix_model::AttachmentKind::Sticker(_)) && !a.url.is_empty()
+        })
+        .collect()
 }
 
 pub fn est_height(m: &Message) -> f32 {
-    if m.content.is_empty() && !stickers(m).is_empty() { 136. } else { 32. }
+    if m.content.is_empty() && !stickers(m).is_empty() {
+        136.
+    } else {
+        32.
+    }
 }
 
 pub fn add_message(m: Message) {
@@ -103,7 +125,12 @@ pub struct Snapshot {
 }
 
 pub fn snapshot() -> Snapshot {
-    TOASTS.with_borrow(|t| Snapshot { msgs: t.msgs.clone(), born: t.born.clone(), leaving: t.leaving.clone(), fading: t.fading.clone() })
+    TOASTS.with_borrow(|t| Snapshot {
+        msgs: t.msgs.clone(),
+        born: t.born.clone(),
+        leaving: t.leaving.clone(),
+        fading: t.fading.clone(),
+    })
 }
 
 #[cfg(test)]
@@ -126,17 +153,31 @@ mod tests {
     #[test]
     fn previews_enter_and_leave_with_the_default_spring() {
         assert_eq!(spring(Duration::ZERO), 0.);
-        assert!(spring(Duration::from_millis(100)) > 0.3 && spring(Duration::from_millis(100)) < 0.5);
+        assert!(
+            spring(Duration::from_millis(100)) > 0.3 && spring(Duration::from_millis(100)) < 0.5
+        );
         assert!(spring(Duration::from_millis(400)) > 0.95);
         assert_eq!(spring(SPRING_DONE), 1.);
         let (ch, t0) = (Id(40), Instant::now());
         for i in 0..3 {
             push(ch, Id(50 + i), t0);
-            TOASTS.with_borrow_mut(|t| t.msgs.push(Message { id: Id(50 + i), channel: ch, ..Default::default() }));
+            TOASTS.with_borrow_mut(|t| {
+                t.msgs.push(Message {
+                    id: Id(50 + i),
+                    channel: ch,
+                    ..Default::default()
+                })
+            });
         }
         push(ch, Id(60), t0);
-        assert_eq!(TOASTS.with_borrow(|t| t.leaving.iter().map(|(m, _)| m.id).collect::<Vec<_>>()), vec![Id(50)]);
-        assert_eq!(shown(ch, t0 + Duration::from_millis(700)), vec![Id(51), Id(52), Id(60)]);
+        assert_eq!(
+            TOASTS.with_borrow(|t| t.leaving.iter().map(|(m, _)| m.id).collect::<Vec<_>>()),
+            vec![Id(50)]
+        );
+        assert_eq!(
+            shown(ch, t0 + Duration::from_millis(700)),
+            vec![Id(51), Id(52), Id(60)]
+        );
         assert!(TOASTS.with_borrow(|t| t.leaving.is_empty()));
         assert!(shown(ch, t0 + LINGER).is_empty());
         assert!(TOASTS.with_borrow(|t| t.fading.as_ref().is_some_and(|(m, _)| m.len() == 2)));

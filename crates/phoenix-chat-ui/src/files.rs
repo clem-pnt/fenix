@@ -17,7 +17,11 @@ pub fn human_size(n: u64) -> SharedString {
     }
     let num = format!("{v:.2}");
     let (int, frac) = num.split_once('.').unwrap_or((num.as_str(), "00"));
-    let int = if int.len() > 3 { format!("{},{}", &int[..int.len() - 3], &int[int.len() - 3..]) } else { int.to_owned() };
+    let int = if int.len() > 3 {
+        format!("{},{}", &int[..int.len() - 3], &int[int.len() - 3..])
+    } else {
+        int.to_owned()
+    };
     format!("{int}.{frac} {}", units[u]).into()
 }
 
@@ -30,16 +34,76 @@ const FILE_RULES: [(&str, &[&str]); 12] = [
     (
         "code",
         &[
-            "c++", "cpp", "cc", "c", "h", "hpp", "mm", "m", "json", "js", "ts", "rb", "rake", "py", "asm", "fs", "pyc", "dtd", "cgi", "bat", "rss", "java", "graphml", "idb", "lua", "o", "gml", "prl", "sls", "conf",
-            "cmake", "make", "sln", "vbe", "cxx", "wbf", "vbs", "r", "wml", "php", "bash", "applescript", "fcgi", "yaml", "ex", "exs", "sh", "ml", "actionscript",
+            "c++",
+            "cpp",
+            "cc",
+            "c",
+            "h",
+            "hpp",
+            "mm",
+            "m",
+            "json",
+            "js",
+            "ts",
+            "rb",
+            "rake",
+            "py",
+            "asm",
+            "fs",
+            "pyc",
+            "dtd",
+            "cgi",
+            "bat",
+            "rss",
+            "java",
+            "graphml",
+            "idb",
+            "lua",
+            "o",
+            "gml",
+            "prl",
+            "sls",
+            "conf",
+            "cmake",
+            "make",
+            "sln",
+            "vbe",
+            "cxx",
+            "wbf",
+            "vbs",
+            "r",
+            "wml",
+            "php",
+            "bash",
+            "applescript",
+            "fcgi",
+            "yaml",
+            "ex",
+            "exs",
+            "sh",
+            "ml",
+            "actionscript",
         ],
     ),
-    ("document", &["txt", "rtf", "doc", "docx", "md", "pages", "ppt", "pptx", "pptm", "key", "log"]),
+    (
+        "document",
+        &[
+            "txt", "rtf", "doc", "docx", "md", "pages", "ppt", "pptx", "pptm", "key", "log",
+        ],
+    ),
     ("spreadsheet", &["xls", "xlsx", "numbers", "csv"]),
-    ("webcode", &["html", "xhtml", "htm", "xml", "xsd", "css", "styl"]),
+    (
+        "webcode",
+        &["html", "xhtml", "htm", "xml", "xsd", "css", "styl"],
+    ),
     ("audio", &["mp3", "ogg", "opus", "wav", "aiff", "flac"]),
     ("video", &["mp4", "webm", "mov", "mkv", "avi", "m4v", "ogv"]),
-    ("image", &["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "heic", "ico", "tiff"]),
+    (
+        "image",
+        &[
+            "png", "jpg", "jpeg", "gif", "webp", "bmp", "svg", "avif", "heic", "ico", "tiff",
+        ],
+    ),
 ];
 
 pub fn file_class(filename: &str) -> &'static str {
@@ -50,7 +114,11 @@ pub fn file_class(filename: &str) -> &'static str {
     if name.contains(".ae") {
         return "ae";
     }
-    FILE_RULES.iter().skip(1).find(|(_, exts)| exts.iter().any(|x| name.ends_with(&format!(".{x}")))).map_or("unknown", |(k, _)| *k)
+    FILE_RULES
+        .iter()
+        .skip(1)
+        .find(|(_, exts)| exts.iter().any(|x| name.ends_with(&format!(".{x}"))))
+        .map_or("unknown", |(k, _)| *k)
 }
 
 pub fn file_icon_url(class: &str) -> &'static str {
@@ -76,7 +144,10 @@ pub fn file_icon_url(class: &str) -> &'static str {
 mod tests {
     #[test]
     fn file_icons_follow_the_client_name_rules() {
-        assert_eq!(super::file_class("Introduction à la cyber V1.3fr.pdf"), "acrobat");
+        assert_eq!(
+            super::file_class("Introduction à la cyber V1.3fr.pdf"),
+            "acrobat"
+        );
         assert_eq!(super::file_class("REPORT.PDF"), "acrobat");
         assert_eq!(super::file_class("clip.aep"), "ae");
         assert_eq!(super::file_class("my.aesthetic.png"), "ae");

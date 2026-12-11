@@ -31,7 +31,10 @@ pub fn platform_label(kind: &str) -> &'static str {
 }
 
 pub fn shows_activity(kind: &str) -> bool {
-    matches!(kind, "spotify" | "xbox" | "playstation" | "playstation-stg" | "crunchyroll")
+    matches!(
+        kind,
+        "spotify" | "xbox" | "playstation" | "playstation-stg" | "crunchyroll"
+    )
 }
 
 pub fn syncs_friends(kind: &str) -> bool {
@@ -39,7 +42,18 @@ pub fn syncs_friends(kind: &str) -> bool {
 }
 
 pub fn has_metadata(kind: &str) -> bool {
-    matches!(kind, "reddit" | "steam" | "letterboxd" | "bluesky" | "twitter" | "mastodon" | "ebay" | "paypal" | "tiktok")
+    matches!(
+        kind,
+        "reddit"
+            | "steam"
+            | "letterboxd"
+            | "bluesky"
+            | "twitter"
+            | "mastodon"
+            | "ebay"
+            | "paypal"
+            | "tiktok"
+    )
 }
 
 pub fn platform_kind(label: &str) -> &'static str {
@@ -71,11 +85,24 @@ pub fn platform_kind(label: &str) -> &'static str {
 }
 
 pub fn own_flow(kind: &str) -> bool {
-    matches!(kind, "crunchyroll" | "xbox" | "playstation" | "playstation-stg" | "domain" | "bluesky" | "mastodon")
+    matches!(
+        kind,
+        "crunchyroll"
+            | "xbox"
+            | "playstation"
+            | "playstation-stg"
+            | "domain"
+            | "bluesky"
+            | "mastodon"
+    )
 }
 
 pub fn authorize_path(kind: &str) -> Option<String> {
-    let kind = if kind == "leagueoflegends" { "riotgames" } else { kind };
+    let kind = if kind == "leagueoflegends" {
+        "riotgames"
+    } else {
+        kind
+    };
     (!kind.is_empty() && !own_flow(kind)).then(|| format!("/connections/{kind}/authorize?"))
 }
 
@@ -85,9 +112,18 @@ mod tests {
 
     #[test]
     fn tiles_map_to_the_client_connect_flow() {
-        assert_eq!(authorize_path(platform_kind("Steam")).as_deref(), Some("/connections/steam/authorize?"));
-        assert_eq!(authorize_path(platform_kind("X")).as_deref(), Some("/connections/twitter/authorize?"));
-        assert_eq!(authorize_path("leagueoflegends").as_deref(), Some("/connections/riotgames/authorize?"));
+        assert_eq!(
+            authorize_path(platform_kind("Steam")).as_deref(),
+            Some("/connections/steam/authorize?")
+        );
+        assert_eq!(
+            authorize_path(platform_kind("X")).as_deref(),
+            Some("/connections/twitter/authorize?")
+        );
+        assert_eq!(
+            authorize_path("leagueoflegends").as_deref(),
+            Some("/connections/riotgames/authorize?")
+        );
         assert_eq!(authorize_path(platform_kind("Xbox")), None);
         assert_eq!(authorize_path(platform_kind("Bluesky")), None);
         assert_eq!(authorize_path(platform_kind("Domain")), None);

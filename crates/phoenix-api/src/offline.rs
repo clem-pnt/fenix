@@ -24,7 +24,12 @@ mod tests {
 
     #[test]
     fn offline_mode_refuses_every_method_including_reads() {
-        for m in [reqwest::Method::GET, reqwest::Method::POST, reqwest::Method::PATCH, reqwest::Method::DELETE] {
+        for m in [
+            reqwest::Method::GET,
+            reqwest::Method::POST,
+            reqwest::Method::PATCH,
+            reqwest::Method::DELETE,
+        ] {
             assert!(refusal_when(true, &m, "/users/@me").is_some_and(|e| e.is_write_blocked()));
             assert!(refusal_when(false, &m, "/users/@me").is_none());
         }

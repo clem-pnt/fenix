@@ -181,7 +181,9 @@ pub fn month_grid(month: NaiveDate, sunday: bool) -> Vec<Vec<NaiveDate>> {
         first.weekday().num_days_from_monday()
     };
     let start = first - Duration::days(back as i64);
-    (0..6).map(|w| (0..7).map(|i| start + Duration::days(w * 7 + i)).collect()).collect()
+    (0..6)
+        .map(|w| (0..7).map(|i| start + Duration::days(w * 7 + i)).collect())
+        .collect()
 }
 
 pub fn day_names(sunday: bool) -> Vec<SharedString> {

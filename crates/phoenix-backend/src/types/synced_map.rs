@@ -19,13 +19,37 @@ pub struct Entry {
 }
 
 const fn b(id: &'static str, path: &'static [u32], default: bool) -> Entry {
-    Entry { id, path, wrapper: true, kind: Kind::Bool { invert: false }, default: default as u64 }
+    Entry {
+        id,
+        path,
+        wrapper: true,
+        kind: Kind::Bool { invert: false },
+        default: default as u64,
+    }
 }
 const fn inv(id: &'static str, path: &'static [u32], default: bool) -> Entry {
-    Entry { id, path, wrapper: true, kind: Kind::Bool { invert: true }, default: default as u64 }
+    Entry {
+        id,
+        path,
+        wrapper: true,
+        kind: Kind::Bool { invert: true },
+        default: default as u64,
+    }
 }
-const fn en(id: &'static str, path: &'static [u32], wrapper: bool, opts: &'static [u64], default: u64) -> Entry {
-    Entry { id, path, wrapper, kind: Kind::Enum(opts), default }
+const fn en(
+    id: &'static str,
+    path: &'static [u32],
+    wrapper: bool,
+    opts: &'static [u64],
+    default: u64,
+) -> Entry {
+    Entry {
+        id,
+        path,
+        wrapper,
+        kind: Kind::Enum(opts),
+        default,
+    }
 }
 
 pub const AFK_TIMEOUTS: &[u64] = &[60, 120, 180, 240, 300, 360, 420, 480, 540, 600];
@@ -37,7 +61,13 @@ pub static ENTRIES: &[Entry] = &[
     inv("vo-stream-preview", &[5, 10], true),
     b("md-preview", &[6, 2], true),
     b("split-threads", &[6, 3], true),
-    Entry { id: "spoilers", path: &[6, 4], wrapper: true, kind: Kind::Str(&["ON_CLICK", "ALWAYS", "IF_MODERATOR"]), default: 0 },
+    Entry {
+        id: "spoilers",
+        path: &[6, 4],
+        wrapper: true,
+        kind: Kind::Str(&["ON_CLICK", "ALWAYS", "IF_MODERATOR"]),
+        default: 0,
+    },
     b("alt-text", &[6, 7], false),
     b("slash-suggest", &[6, 8], true),
     b("media-uploads", &[6, 9], true),
@@ -75,9 +105,27 @@ pub static ENTRIES: &[Entry] = &[
     b("act-status", &[7, 27], true),
     b("act-friends", &[8, 1], true),
     b("act-voice", &[8, 2], true),
-    Entry { id: "fr-everyone", path: &[8, 11], wrapper: true, kind: Kind::Bits(8), default: 1 },
-    Entry { id: "fr-fof", path: &[8, 11], wrapper: true, kind: Kind::Bits(2), default: 1 },
-    Entry { id: "fr-members", path: &[8, 11], wrapper: true, kind: Kind::Bits(4), default: 1 },
+    Entry {
+        id: "fr-everyone",
+        path: &[8, 11],
+        wrapper: true,
+        kind: Kind::Bits(8),
+        default: 1,
+    },
+    Entry {
+        id: "fr-fof",
+        path: &[8, 11],
+        wrapper: true,
+        kind: Kind::Bits(2),
+        default: 1,
+    },
+    Entry {
+        id: "fr-members",
+        path: &[8, 11],
+        wrapper: true,
+        kind: Kind::Bits(4),
+        default: 1,
+    },
     inv("msg-requests", &[8, 17], true),
     inv("data-sponsored", &[8, 18], true),
     b("fc-tab", &[8, 21], false),
@@ -92,7 +140,13 @@ pub static ENTRIES: &[Entry] = &[
     en("time-format", &[13, 9], false, &[0, 1, 2], 0),
     b("favs", &[15, 3], false),
     b("data-clips", &[19, 1], true),
-    Entry { id: "sb-volume", path: &[5, 9], wrapper: true, kind: Kind::Fixed32, default: 0 },
+    Entry {
+        id: "sb-volume",
+        path: &[5, 9],
+        wrapper: true,
+        kind: Kind::Fixed32,
+        default: 0,
+    },
     en("client-theme", &[13, 3, 2], true, &[], 0),
 ];
 
@@ -116,18 +170,27 @@ pub static REST: &[(&str, Rest, bool)] = &[
 pub const MARKETING_EMAILS: [&str; 5] = ["e-comm", "e-social", "e-news", "e-tips", "e-recs"];
 
 pub fn marketing_categories() -> Vec<&'static str> {
-    MARKETING_EMAILS.iter().filter_map(|id| match rest(id)?.0 {
-        Rest::Email(k) => Some(k),
-        Rest::Consent(_) => None,
-    }).collect()
+    MARKETING_EMAILS
+        .iter()
+        .filter_map(|id| match rest(id)?.0 {
+            Rest::Email(k) => Some(k),
+            Rest::Consent(_) => None,
+        })
+        .collect()
 }
 
 pub fn rest(id: &str) -> Option<(Rest, bool)> {
     REST.iter().find(|r| r.0 == id).map(|r| (r.1, r.2))
 }
 
-pub fn read_rest(consent: Option<&serde_json::Value>, email: Option<&serde_json::Value>) -> std::collections::HashMap<&'static str, bool> {
-    let cats = email.and_then(|e| e.get("categories").or_else(|| e.get("settings").and_then(|s| s.get("categories"))));
+pub fn read_rest(
+    consent: Option<&serde_json::Value>,
+    email: Option<&serde_json::Value>,
+) -> std::collections::HashMap<&'static str, bool> {
+    let cats = email.and_then(|e| {
+        e.get("categories")
+            .or_else(|| e.get("settings").and_then(|s| s.get("categories")))
+    });
     REST.iter()
         .filter_map(|&(id, r, _)| {
             let v = match r {
@@ -186,7 +249,11 @@ pub struct ReadyFlags {
 }
 
 impl ReadyFlags {
-    pub const DEFAULT: Self = Self { ad_toggles_disabled: false, discovery_locked: true, discovery_default_opted_out: true };
+    pub const DEFAULT: Self = Self {
+        ad_toggles_disabled: false,
+        discovery_locked: true,
+        discovery_default_opted_out: true,
+    };
 
     pub fn from_ready(ad: Option<bool>, locked: Option<bool>, opted_out: Option<bool>) -> Self {
         let d = Self::DEFAULT;
@@ -208,7 +275,11 @@ pub fn ready_flags() -> ReadyFlags {
     *READY_FLAGS.read()
 }
 
-pub fn disabled(map: &std::collections::HashMap<&'static str, u64>, compact: bool, id: &str) -> bool {
+pub fn disabled(
+    map: &std::collections::HashMap<&'static str, u64>,
+    compact: bool,
+    id: &str,
+) -> bool {
     let f = ready_flags();
     match id {
         "data-third" => f.ad_toggles_disabled || !get_bool(map, "data-sponsored"),
@@ -223,7 +294,9 @@ pub fn get_pick(map: &std::collections::HashMap<&'static str, u64>, id: &str) ->
     let Some(e) = entry(id) else { return 0 };
     let v = map.get(id).copied();
     match e.kind {
-        Kind::Enum(opts) => v.and_then(|v| opts.iter().position(|o| *o == v)).unwrap_or(e.default as usize),
+        Kind::Enum(opts) => v
+            .and_then(|v| opts.iter().position(|o| *o == v))
+            .unwrap_or(e.default as usize),
         Kind::Str(_) => v.map(|v| v as usize).unwrap_or(e.default as usize),
         _ => v.unwrap_or(e.default) as usize,
     }
@@ -258,7 +331,11 @@ pub fn change(id: &str, wire: u64) -> Option<phoenix_api::rest::settings::Settin
         Kind::Fixed32 => ProtoValue::Fixed32(u32::try_from(wire).ok()?),
         _ => ProtoValue::Int(wire),
     };
-    Some(phoenix_api::rest::settings::SettingChange::Path { path: e.path.to_vec(), wrapper: e.wrapper, value })
+    Some(phoenix_api::rest::settings::SettingChange::Path {
+        path: e.path.to_vec(),
+        wrapper: e.wrapper,
+        value,
+    })
 }
 
 #[cfg(test)]
@@ -287,7 +364,10 @@ mod tests {
         let mut expected = vec![0x2a, 7, 0x4a, 5, 0x0d];
         expected.extend_from_slice(&volume.to_le_bytes());
         assert_eq!(encoded, expected);
-        assert_eq!(read_all(&encoded).get("sb-volume"), Some(&u64::from(volume)));
+        assert_eq!(
+            read_all(&encoded).get("sb-volume"),
+            Some(&u64::from(volume))
+        );
         assert_eq!(read_all(&[0x2a, 2, 0x4a, 0]).get("sb-volume"), Some(&0));
         assert!(!read_all(&[]).contains_key("sb-volume"));
     }
@@ -295,7 +375,13 @@ mod tests {
     #[test]
     fn roundtrip_through_wire() {
         let mut raw = Vec::new();
-        for (id, w) in [("embeds", 0), ("spoilers", 1), ("time-format", 2), ("msg-requests", 1), ("cf-others", 1)] {
+        for (id, w) in [
+            ("embeds", 0),
+            ("spoilers", 1),
+            ("time-format", 2),
+            ("msg-requests", 1),
+            ("cf-others", 1),
+        ] {
             raw.extend(change(id, w).unwrap().encode());
         }
         let m = read_all(&raw);
@@ -319,7 +405,8 @@ mod tests {
     #[test]
     fn rest_responses() {
         let c = serde_json::json!({"usage_statistics": {"consented": false}, "personalization": {"consented": true}});
-        let e = serde_json::json!({"initialized": true, "categories": {"social": false, "tips": true}});
+        let e =
+            serde_json::json!({"initialized": true, "categories": {"social": false, "tips": true}});
         let m = read_rest(Some(&c), Some(&e));
         assert_eq!(m.get("data-improve"), Some(&false));
         assert_eq!(m.get("e-social"), Some(&false));
@@ -329,19 +416,42 @@ mod tests {
 
     #[test]
     fn privacy_wire_fields() {
-        let c = change("data-sponsored", bool_wire(&Default::default(), "data-sponsored", false)).unwrap();
+        let c = change(
+            "data-sponsored",
+            bool_wire(&Default::default(), "data-sponsored", false),
+        )
+        .unwrap();
         let raw = c.encode();
-        assert_eq!(raw, vec![0x42, 5, 0x92, 1, 2, 8, 1], "privacy(8){{drops_opted_out(18){{value: true}}}}");
+        assert_eq!(
+            raw,
+            vec![0x42, 5, 0x92, 1, 2, 8, 1],
+            "privacy(8){{drops_opted_out(18){{value: true}}}}"
+        );
         let m = read_all(&raw);
         assert!(!get_bool(&m, "data-sponsored"));
-        assert!(disabled(&m, false, "data-third"), "3p switch greys out once activity personalisation is off");
-        let raw = change("share-profile", pick_wire("share-profile", 2)).unwrap().encode();
+        assert!(
+            disabled(&m, false, "data-third"),
+            "3p switch greys out once activity personalisation is off"
+        );
+        let raw = change("share-profile", pick_wire("share-profile", 2))
+            .unwrap()
+            .encode();
         assert_eq!(raw, vec![0x42, 3, 0x80, 2, 1]);
         assert_eq!(get_pick(&read_all(&raw), "share-profile"), 2);
-        assert_eq!(get_pick(&Default::default(), "share-profile"), 0, "UNSET = friends and all servers");
-        let raw = change("push-delay", pick_wire("push-delay", 4)).unwrap().encode();
+        assert_eq!(
+            get_pick(&Default::default(), "share-profile"),
+            0,
+            "UNSET = friends and all servers"
+        );
+        let raw = change("push-delay", pick_wire("push-delay", 4))
+            .unwrap()
+            .encode();
         assert_eq!(get_pick(&read_all(&raw), "push-delay"), 4);
-        assert_eq!(get_pick(&Default::default(), "push-delay"), 0, "unset = 1 minute");
+        assert_eq!(
+            get_pick(&Default::default(), "push-delay"),
+            0,
+            "unset = 1 minute"
+        );
     }
 
     #[test]

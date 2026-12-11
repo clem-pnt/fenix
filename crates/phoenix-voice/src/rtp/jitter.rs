@@ -26,11 +26,19 @@ pub struct JitterBuffer {
 
 impl JitterBuffer {
     pub fn new(depth: usize, capacity: usize) -> Self {
-        Self { depth: depth.max(1), capacity: capacity.max(depth + 1), packets: BTreeMap::new(), next: None, highest: None }
+        Self {
+            depth: depth.max(1),
+            capacity: capacity.max(depth + 1),
+            packets: BTreeMap::new(),
+            next: None,
+            highest: None,
+        }
     }
 
     fn extend(&self, seq: u16) -> u64 {
-        let Some(h) = self.highest else { return (1u64 << 32) + seq as u64 };
+        let Some(h) = self.highest else {
+            return (1u64 << 32) + seq as u64;
+        };
         let base = h & !0xffff;
         let cand = base | seq as u64;
         let delta = cand as i64 - h as i64;
@@ -51,7 +59,9 @@ impl JitterBuffer {
 
     pub fn push(&mut self, p: JitterPacket) -> bool {
         let ext = self.extend(p.sequence);
-        if self.next.is_some_and(|n| ext + RESYNC < n) || self.highest.is_some_and(|h| ext > h + RESYNC) {
+        if self.next.is_some_and(|n| ext + RESYNC < n)
+            || self.highest.is_some_and(|h| ext > h + RESYNC)
+        {
             self.reset();
             return self.push(p);
         }
@@ -105,7 +115,10 @@ impl JitterBuffer {
         if self.packets.len() >= self.depth || first_avail - next > self.depth as u64 {
             self.next = Some(first_avail);
             let count = (first_avail - next).min(u16::MAX as u64) as u16;
-            return Some(JitterOutput::Lost { first: next as u16, count });
+            return Some(JitterOutput::Lost {
+                first: next as u16,
+                count,
+            });
         }
         None
     }
@@ -124,7 +137,12 @@ mod tests {
     use super::*;
 
     fn pk(s: u16) -> JitterPacket {
-        JitterPacket { sequence: s, timestamp: s as u32 * 960, marker: false, payload: vec![s as u8] }
+        JitterPacket {
+            sequence: s,
+            timestamp: s as u32 * 960,
+            marker: false,
+            payload: vec![s as u8],
+        }
     }
 
     fn drain(j: &mut JitterBuffer) -> Vec<String> {
@@ -181,7 +199,10 @@ mod tests {
         assert_eq!(drain(&mut j), ["1"]);
         j.push(pk(3));
         j.push(pk(4));
-        assert!(matches!(j.pop(), Some(JitterOutput::Lost { first: 2, count: 1 })));
+        assert!(matches!(
+            j.pop(),
+            Some(JitterOutput::Lost { first: 2, count: 1 })
+        ));
         assert_eq!(j.peek().map(|p| p.sequence), Some(3));
         assert_eq!(drain(&mut j), ["3", "4"]);
         j.push(pk(7));

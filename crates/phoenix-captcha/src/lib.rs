@@ -4,7 +4,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use futures::StreamExt;
 use futures::channel::{mpsc, oneshot};
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    prelude::*,
+};
 use parking_lot::Mutex;
 use phoenix_api::captcha::{self, Challenge, LocalPage, PageText, Solver};
 use phoenix_api::rest::CaptchaSolution;
@@ -72,7 +75,10 @@ pub fn install<H: CaptchaHost>(cx: &mut Context<H>) {
                         *s = Some(Shown {
                             prompt,
                             opened: false,
-                            #[cfg(all(feature = "webview", any(target_os = "windows", target_os = "macos")))]
+                            #[cfg(all(
+                                feature = "webview",
+                                any(target_os = "windows", target_os = "macos")
+                            ))]
                             view: None,
                         })
                     }
@@ -94,7 +100,12 @@ pub fn install<H: CaptchaHost>(cx: &mut Context<H>) {
 pub fn preview() {
     SHOWN.with(|s| {
         *s.borrow_mut() = Some(Shown {
-            prompt: Prompt { id: 0, url: String::new(), embed: String::new(), cancel: None },
+            prompt: Prompt {
+                id: 0,
+                url: String::new(),
+                embed: String::new(),
+                cancel: None,
+            },
             opened: true,
             #[cfg(all(feature = "webview", any(target_os = "windows", target_os = "macos")))]
             view: None,
@@ -110,7 +121,14 @@ fn present(url: String, embed: String) -> Option<(u64, oneshot::Receiver<()>)> {
     let (cancel, rx) = oneshot::channel();
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let tx = TX.lock();
-    tx.as_ref()?.unbounded_send(Msg::Show(Prompt { id, url, embed, cancel: Some(cancel) })).ok()?;
+    tx.as_ref()?
+        .unbounded_send(Msg::Show(Prompt {
+            id,
+            url,
+            embed,
+            cancel: Some(cancel),
+        }))
+        .ok()?;
     Some((id, rx))
 }
 
@@ -132,7 +150,9 @@ pub fn cancel() {
 
 fn open_external(url: &str) {
     #[cfg(target_os = "windows")]
-    let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+    let r = std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
+        .spawn();
     #[cfg(target_os = "macos")]
     let r = std::process::Command::new("open").arg(url).spawn();
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -144,7 +164,13 @@ fn open_external(url: &str) {
 
 fn css_color(h: gpui::Hsla) -> String {
     let r = gpui::Rgba::from(h);
-    format!("rgba({},{},{},{:.3})", (r.r * 255.).round(), (r.g * 255.).round(), (r.b * 255.).round(), r.a)
+    format!(
+        "rgba({},{},{},{:.3})",
+        (r.r * 255.).round(),
+        (r.g * 255.).round(),
+        (r.b * 255.).round(),
+        r.a
+    )
 }
 
 pub fn page_css() -> String {
@@ -171,7 +197,11 @@ fn refresh_page_style() {
 pub fn page_text() -> PageText {
     let (css, light) = PAGE.lock().clone();
     PageText {
-        lang: phoenix_i18n::locale().split(['-', '_']).next().unwrap_or("en").to_owned(),
+        lang: phoenix_i18n::locale()
+            .split(['-', '_'])
+            .next()
+            .unwrap_or("en")
+            .to_owned(),
         title: t!("captcha.modal_title").to_string(),
         subtitle: t!("captcha.modal_subtitle").to_string(),
         done: t!("captcha.done").to_string(),
@@ -233,8 +263,23 @@ fn widget<H: CaptchaHost>(url: String, cx: &mut Context<H>) -> AnyElement {
         .border_color(gpui::rgb(0xe0e0e0))
         .cursor_pointer()
         .on_click(move |_, _, cx| e.update(cx, |h, cx| h.open_captcha_page(&url, cx)))
-        .child(div().size(z(28.)).flex_none().rounded(z(4.)).bg(gpui::white()).border_1().border_color(gpui::rgb(0x707070)))
-        .child(div().flex_1().text_size(z(14.)).line_height(z(18.)).text_color(gpui::rgb(0x333333)).child(t!("captcha.checkbox")))
+        .child(
+            div()
+                .size(z(28.))
+                .flex_none()
+                .rounded(z(4.))
+                .bg(gpui::white())
+                .border_1()
+                .border_color(gpui::rgb(0x707070)),
+        )
+        .child(
+            div()
+                .flex_1()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(gpui::rgb(0x333333))
+                .child(t!("captcha.checkbox")),
+        )
         .into_any_element()
 }
 
@@ -247,9 +292,20 @@ pub fn modal<H: CaptchaHost>(viewport_h: f32, body: AnyElement, close: Action) -
         .justify_center()
         .pt(z(20.))
         .pb(z(16.))
-        .child(div().w_full().max_w(z(ART_W)).h(z(art_h)).flex_none().flex().justify_center().child(
-            gpui::img(SharedString::from(ART)).h_full().object_fit(gpui::ObjectFit::Contain),
-        ));
+        .child(
+            div()
+                .w_full()
+                .max_w(z(ART_W))
+                .h(z(art_h))
+                .flex_none()
+                .flex()
+                .justify_center()
+                .child(
+                    gpui::img(SharedString::from(ART))
+                        .h_full()
+                        .object_fit(gpui::ObjectFit::Contain),
+                ),
+        );
     let header = div()
         .relative()
         .px(z(PAD))
@@ -301,10 +357,21 @@ pub fn modal<H: CaptchaHost>(viewport_h: f32, body: AnyElement, close: Action) -
             div()
                 .relative()
                 .pt(z(8.))
-                .child(phoenix_ui_kit::header_wash::wash(c(tok(idx::EXPRESSIVE_GRADIENT_BLUE_START)), c(tok(idx::EXPRESSIVE_GRADIENT_BLUE_END))))
+                .child(phoenix_ui_kit::header_wash::wash(
+                    c(tok(idx::EXPRESSIVE_GRADIENT_BLUE_START)),
+                    c(tok(idx::EXPRESSIVE_GRADIENT_BLUE_END)),
+                ))
                 .child(header),
         )
-        .child(div().px(z(PAD)).pt(z(16.)).pb(z(PAD)).flex().justify_center().child(body))
+        .child(
+            div()
+                .px(z(PAD))
+                .pt(z(16.))
+                .pb(z(PAD))
+                .flex()
+                .justify_center()
+                .child(body),
+        )
         .child(
             div()
                 .id("captcha-close")
@@ -319,7 +386,12 @@ pub fn modal<H: CaptchaHost>(viewport_h: f32, body: AnyElement, close: Action) -
                 .cursor_pointer()
                 .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
                 .on_click(move |_, w, cx| close_x(w, cx))
-                .child(gpui::svg().path(icons::path("close")).size(z(24.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(icons::path("close"))
+                        .size(z(24.))
+                        .text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                ),
         );
     frame("captcha-backdrop", close, card)
 }
@@ -348,7 +420,9 @@ pub fn render<H: CaptchaHost>(window: &mut Window, cx: &mut Context<H>) -> Optio
     if first {
         let e = cx.entity();
         let u = url.clone();
-        window.defer(cx, move |_, cx| e.update(cx, |h, cx| h.open_captcha_page(&u, cx)));
+        window.defer(cx, move |_, cx| {
+            e.update(cx, |h, cx| h.open_captcha_page(&u, cx))
+        });
     }
     let vh = f32::from(window.viewport_size().height) / phoenix_theme::zoom();
     Some(modal::<H>(vh, widget(url, cx), close_action()))
@@ -367,7 +441,17 @@ mod tests {
     #[test]
     fn page_css_exposes_every_variable_the_embed_page_reads() {
         let css = page_css();
-        for v in ["--scrim:", "--surface:", "--border:", "--strong:", "--subtle:", "--icon:", "--icon-hover:", "--wash-start:", "--wash-end:"] {
+        for v in [
+            "--scrim:",
+            "--surface:",
+            "--border:",
+            "--strong:",
+            "--subtle:",
+            "--icon:",
+            "--icon-hover:",
+            "--wash-start:",
+            "--wash-end:",
+        ] {
             assert!(css.contains(v), "{v}");
         }
     }

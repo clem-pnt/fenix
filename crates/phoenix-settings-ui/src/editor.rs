@@ -20,7 +20,12 @@ pub struct Draft {
     pub theme: Option<(u32, u32)>,
 }
 
-pub fn diff(orig: &Draft, cur: &Draft, avatar: Option<Option<&str>>, banner: Option<Option<&str>>) -> ProfilePatch {
+pub fn diff(
+    orig: &Draft,
+    cur: &Draft,
+    avatar: Option<Option<&str>>,
+    banner: Option<Option<&str>>,
+) -> ProfilePatch {
     let ch = |a: &String, b: &String| (a != b).then(|| b.clone());
     ProfilePatch {
         display_name: ch(&orig.name, &cur.name),
@@ -28,7 +33,11 @@ pub fn diff(orig: &Draft, cur: &Draft, avatar: Option<Option<&str>>, banner: Opt
         bio: ch(&orig.bio, &cur.bio),
         avatar: avatar.map(|a| a.map(str::to_string)),
         banner: banner.map(|b| b.map(str::to_string)),
-        theme_colors: if orig.theme != cur.theme { cur.theme } else { None },
+        theme_colors: if orig.theme != cur.theme {
+            cur.theme
+        } else {
+            None
+        },
     }
 }
 
@@ -103,19 +112,32 @@ impl EditorState {
 
     pub fn current(&self, cx: &gpui::App) -> Draft {
         Draft {
-            name: self.name.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_else(|| self.original.name.clone()),
+            name: self
+                .name
+                .as_ref()
+                .map(|i| i.read(cx).value().to_string())
+                .unwrap_or_else(|| self.original.name.clone()),
             pronouns: self
                 .pronouns
                 .as_ref()
                 .map(|i| i.read(cx).value().to_string())
                 .unwrap_or_else(|| self.original.pronouns.clone()),
-            bio: self.bio.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_else(|| self.original.bio.clone()),
+            bio: self
+                .bio
+                .as_ref()
+                .map(|i| i.read(cx).value().to_string())
+                .unwrap_or_else(|| self.original.bio.clone()),
             theme: self.theme,
         }
     }
 
     pub fn dirty(&self, cx: &gpui::App) -> bool {
-        self.avatar.is_some() || self.banner.is_some() || self.avatar_cleared || self.banner_cleared || !self.game_drafts.is_empty() || self.current(cx) != self.original
+        self.avatar.is_some()
+            || self.banner.is_some()
+            || self.avatar_cleared
+            || self.banner_cleared
+            || !self.game_drafts.is_empty()
+            || self.current(cx) != self.original
     }
 }
 
@@ -162,7 +184,12 @@ pub struct GameDraft {
 
 impl GameDraft {
     pub fn new(kind: &'static str, title: &'static str) -> Self {
-        Self { kind, title, games: Vec::new(), dismissed: false }
+        Self {
+            kind,
+            title,
+            games: Vec::new(),
+            dismissed: false,
+        }
     }
 
     pub fn cap(&self) -> usize {
@@ -195,7 +222,12 @@ mod tests {
 
     #[test]
     fn diff_only_sends_changed_fields() {
-        let o = Draft { name: "Rox".into(), pronouns: "".into(), bio: "hi".into(), theme: None };
+        let o = Draft {
+            name: "Rox".into(),
+            pronouns: "".into(),
+            bio: "hi".into(),
+            theme: None,
+        };
         let mut c = o.clone();
         assert!(diff(&o, &c, None, None).is_empty());
         c.pronouns = "il/lui".into();

@@ -23,7 +23,12 @@ pub enum GiftPlan {
 }
 
 impl GiftPlan {
-    pub const ALL: [Self; 4] = [Self::NitroYearly, Self::NitroMonthly, Self::BasicYearly, Self::BasicMonthly];
+    pub const ALL: [Self; 4] = [
+        Self::NitroYearly,
+        Self::NitroMonthly,
+        Self::BasicYearly,
+        Self::BasicMonthly,
+    ];
 
     pub fn title(self) -> SharedString {
         match self {
@@ -60,7 +65,11 @@ pub struct State {
 
 impl State {
     pub fn new(recipient: Option<Id>) -> Self {
-        Self { recipient, plan: GiftPlan::NitroYearly, notice: false }
+        Self {
+            recipient,
+            plan: GiftPlan::NitroYearly,
+            notice: false,
+        }
     }
 
     pub fn select(&mut self, plan: GiftPlan) {
@@ -75,7 +84,9 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
 
     if let Some(uid) = s.recipient {
         let u = app.user(uid);
-        let name = u.map(|u| u.display_name.clone()).unwrap_or_else(|| SharedString::from(uid.0.to_string()));
+        let name = u
+            .map(|u| u.display_name.clone())
+            .unwrap_or_else(|| SharedString::from(uid.0.to_string()));
         let handle = u.map(|u| u.name.clone()).unwrap_or_default();
         body = body.child(
             div()
@@ -89,9 +100,22 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                 .items_center()
                 .gap(z(8.))
                 .child(avatar(u, 24.))
-                .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(name))
+                .child(
+                    div()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .child(name),
+                )
                 .when(!handle.is_empty(), |d| {
-                    d.child(div().text_size(z(13.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_MUTED))).child(handle))
+                    d.child(
+                        div()
+                            .text_size(z(13.))
+                            .line_height(z(16.))
+                            .text_color(c(tok(idx::TEXT_MUTED)))
+                            .child(handle),
+                    )
                 }),
         );
     }
@@ -116,8 +140,14 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
             .p(z(12.))
             .rounded(z(12.))
             .cursor_pointer()
-            .when(selected, |d| d.bg(c(tok(idx::BACKGROUND_SURFACE_HIGH))).border_2().border_color(c(tok(idx::BRAND_500))))
-            .when(!selected, |d| d.border_1().border_color(c(tok(idx::BORDER_NORMAL))))
+            .when(selected, |d| {
+                d.bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
+                    .border_2()
+                    .border_color(c(tok(idx::BRAND_500)))
+            })
+            .when(!selected, |d| {
+                d.border_1().border_color(c(tok(idx::BORDER_NORMAL)))
+            })
             .hover(|st| st.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
             .on_click(cx.listener(move |_, _, _, cx| {
                 slot::with(|st: &mut State| st.select(plan));
@@ -136,23 +166,43 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                             .size(z(20.))
                             .rounded_full()
                             .border_2()
-                            .border_color(if selected { c(tok(idx::BRAND_500)) } else { c(tok(idx::INTERACTIVE_TEXT_DEFAULT)) })
+                            .border_color(if selected {
+                                c(tok(idx::BRAND_500))
+                            } else {
+                                c(tok(idx::INTERACTIVE_TEXT_DEFAULT))
+                            })
                             .flex()
                             .items_center()
                             .justify_center()
-                            .when(selected, |d| d.child(div().size(z(10.)).rounded_full().bg(c(tok(idx::BRAND_500))))),
+                            .when(selected, |d| {
+                                d.child(
+                                    div().size(z(10.)).rounded_full().bg(c(tok(idx::BRAND_500))),
+                                )
+                            }),
                     )
                     .child(icon(
-                        if plan.is_nitro() { Icon::Nitro } else { Icon::Gift },
+                        if plan.is_nitro() {
+                            Icon::Nitro
+                        } else {
+                            Icon::Gift
+                        },
                         18.,
-                        if selected { c(tok(idx::INTERACTIVE_TEXT_ACTIVE)) } else { c(tok(idx::INTERACTIVE_TEXT_DEFAULT)) },
+                        if selected {
+                            c(tok(idx::INTERACTIVE_TEXT_ACTIVE))
+                        } else {
+                            c(tok(idx::INTERACTIVE_TEXT_DEFAULT))
+                        },
                     ))
                     .child(
                         div()
                             .text_size(z(15.))
                             .line_height(z(20.))
                             .font_weight(FontWeight::MEDIUM)
-                            .text_color(if selected { c(tok(idx::INTERACTIVE_TEXT_ACTIVE)) } else { c(tok(idx::INTERACTIVE_TEXT_DEFAULT)) })
+                            .text_color(if selected {
+                                c(tok(idx::INTERACTIVE_TEXT_ACTIVE))
+                            } else {
+                                c(tok(idx::INTERACTIVE_TEXT_DEFAULT))
+                            })
                             .child(label),
                     )
                     .when(plan.has_discount(), |d| {
@@ -174,8 +224,16 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                 div()
                     .text_size(z(15.))
                     .line_height(z(20.))
-                    .font_weight(if selected { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
-                    .text_color(if selected { c(tok(idx::INTERACTIVE_TEXT_ACTIVE)) } else { c(tok(idx::INTERACTIVE_TEXT_DEFAULT)) })
+                    .font_weight(if selected {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::NORMAL
+                    })
+                    .text_color(if selected {
+                        c(tok(idx::INTERACTIVE_TEXT_ACTIVE))
+                    } else {
+                        c(tok(idx::INTERACTIVE_TEXT_DEFAULT))
+                    })
                     .child(price),
             );
         body = body.child(row);
@@ -201,16 +259,33 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
         .w_full()
         .flex()
         .gap(z(8.))
-        .child(button("gift-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click(move |_, w, cx| close(w, cx)))
         .child(
-            button("gift-next", phoenix_i18n::t!("gift.next"), BtnKind::Primary).flex_1().on_click(cx.listener(|_, _, _, cx| {
-                slot::with(|st: &mut State| st.notice = true);
-                cx.notify();
-            })),
+            button(
+                "gift-cancel",
+                phoenix_i18n::t!("common.cancel"),
+                BtnKind::Secondary,
+            )
+            .flex_1()
+            .on_click(move |_, w, cx| close(w, cx)),
+        )
+        .child(
+            button("gift-next", phoenix_i18n::t!("gift.next"), BtnKind::Primary)
+                .flex_1()
+                .on_click(cx.listener(|_, _, _, cx| {
+                    slot::with(|st: &mut State| st.notice = true);
+                    cx.notify();
+                })),
         )
         .into_any_element();
 
-    card(480., phoenix_i18n::t!("nitro.gift"), Some(phoenix_i18n::t!("gift.subtitle")), body.into_any_element(), Some(footer), cx)
+    card(
+        480.,
+        phoenix_i18n::t!("nitro.gift"),
+        Some(phoenix_i18n::t!("gift.subtitle")),
+        body.into_any_element(),
+        Some(footer),
+        cx,
+    )
 }
 
 #[cfg(test)]

@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img,
+    prelude::*,
+};
 use phoenix_theme::{generated::idx, z};
 use serde_json::Value;
 
@@ -38,11 +41,21 @@ pub struct Category {
 
 pub fn shape(p: &Value) -> Shape {
     let ty = p.get("type").and_then(Value::as_u64);
-    let variants: Vec<Option<u64>> = p.get("variants").and_then(Value::as_array).into_iter().flatten().map(|v| v.get("type").and_then(Value::as_u64)).collect();
+    let variants: Vec<Option<u64>> = p
+        .get("variants")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .map(|v| v.get("type").and_then(Value::as_u64))
+        .collect();
     match ty {
         Some(PRODUCT_EFFECT) => Shape::Tall,
         Some(PRODUCT_BUNDLE) => Shape::Wide,
-        Some(PRODUCT_VARIANTS) if !variants.is_empty() && variants.iter().all(|t| *t == Some(PRODUCT_EFFECT)) => Shape::Tall,
+        Some(PRODUCT_VARIANTS)
+            if !variants.is_empty() && variants.iter().all(|t| *t == Some(PRODUCT_EFFECT)) =>
+        {
+            Shape::Tall
+        }
         _ => Shape::Square,
     }
 }
@@ -53,10 +66,22 @@ pub fn parse_categories(v: &Value) -> Vec<Category> {
         .into_iter()
         .flatten()
         .filter_map(|c| {
-            let ids = |k: &str| -> Vec<u64> { c.get(k).and_then(Value::as_array).into_iter().flatten().filter_map(|s| s.as_str()?.parse().ok()).collect() };
+            let ids = |k: &str| -> Vec<u64> {
+                c.get(k)
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|s| s.as_str()?.parse().ok())
+                    .collect()
+            };
             Some(Category {
                 sku: c.get("sku_id")?.as_str()?.parse().ok()?,
-                name: c.get("name").and_then(Value::as_str).unwrap_or_default().to_owned().into(),
+                name: c
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+                    .into(),
                 hero_banner: url(c, "hero_banner_url"),
                 hero_logo: url(c, "hero_logo_url"),
                 backdrop: c
@@ -104,7 +129,9 @@ pub fn pack(shapes: &[Shape], cols: usize) -> (Vec<(usize, usize)>, usize) {
             while taken.len() < r + h {
                 taken.push(vec![false; cols]);
             }
-            if let Some(c) = (0..=cols - w).find(|&c| (r..r + h).all(|rr| (c..c + w).all(|cc| !taken[rr][cc]))) {
+            if let Some(c) =
+                (0..=cols - w).find(|&c| (r..r + h).all(|rr| (c..c + w).all(|cc| !taken[rr][cc])))
+            {
                 break (r, c);
             }
             r += 1;
@@ -116,13 +143,25 @@ pub fn pack(shapes: &[Shape], cols: usize) -> (Vec<(usize, usize)>, usize) {
         }
         out.push(spot);
     }
-    let rows = taken.iter().rposition(|r| r.iter().any(|c| *c)).map_or(0, |i| i + 1);
+    let rows = taken
+        .iter()
+        .rposition(|r| r.iter().any(|c| *c))
+        .map_or(0, |i| i + 1);
     (out, rows)
 }
 
 pub fn related(all: &[Category], current: u64) -> Vec<Category> {
-    let start = all.iter().position(|c| c.sku == current).map_or(0, |i| i + 1);
-    all.iter().skip(start).chain(all.iter().take(start)).filter(|c| c.sku != current && c.featured_block.is_some() && !c.unpublished).take(RELATED_MAX).cloned().collect()
+    let start = all
+        .iter()
+        .position(|c| c.sku == current)
+        .map_or(0, |i| i + 1);
+    all.iter()
+        .skip(start)
+        .chain(all.iter().take(start))
+        .filter(|c| c.sku != current && c.featured_block.is_some() && !c.unpublished)
+        .take(RELATED_MAX)
+        .cloned()
+        .collect()
 }
 
 fn breadcrumb<H: ShopHost>(name: SharedString, cx: &mut Context<H>) -> impl IntoElement {
@@ -138,7 +177,13 @@ fn breadcrumb<H: ShopHost>(name: SharedString, cx: &mut Context<H>) -> impl Into
         .border_1()
         .border_color(tk(idx::BORDER_SUBTLE))
         .bg(tk(idx::BACKGROUND_SURFACE_HIGH).opacity(0.65))
-        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.16), offset: gpui::point(z(0.), z(4.)), blur_radius: z(8.), spread_radius: z(0.), inset: false }])
+        .shadow(vec![gpui::BoxShadow {
+            color: gpui::hsla(0., 0., 0., 0.16),
+            offset: gpui::point(z(0.), z(4.)),
+            blur_radius: z(8.),
+            spread_radius: z(0.),
+            inset: false,
+        }])
         .text_size(z(14.))
         .line_height(z(18.))
         .font_weight(FontWeight::MEDIUM)
@@ -158,18 +203,38 @@ fn breadcrumb<H: ShopHost>(name: SharedString, cx: &mut Context<H>) -> impl Into
                 .child(phoenix_i18n::t!("shop.shop_all"))
                 .child(div().text_color(tk(idx::TEXT_MUTED)).child("/")),
         )
-        .child(div().text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE)).child(name))
+        .child(
+            div()
+                .text_color(tk(idx::INTERACTIVE_TEXT_ACTIVE))
+                .child(name),
+        )
 }
 
-fn grid<H: ShopHost>(app: &H, home: &Home, cat: &Category, inner: f32, cx: &mut Context<H>) -> AnyElement {
-    let items: Vec<(u64, Shape)> = cat.products.iter().filter(|(s, _)| home.cards.contains_key(s)).copied().collect();
+fn grid<H: ShopHost>(
+    app: &H,
+    home: &Home,
+    cat: &Category,
+    inner: f32,
+    cx: &mut Context<H>,
+) -> AnyElement {
+    let items: Vec<(u64, Shape)> = cat
+        .products
+        .iter()
+        .filter(|(s, _)| home.cards.contains_key(s))
+        .copied()
+        .collect();
     let cols = columns(inner);
     let cell = (inner - GRID_GAP * (cols as f32 - 1.)) / cols as f32;
     let shapes: Vec<Shape> = items.iter().map(|(_, s)| *s).collect();
     let (spots, rows) = pack(&shapes, cols);
-    let mut g = div().relative().w_full().h(z((rows as f32 * (cell + GRID_GAP) - GRID_GAP).max(0.)));
+    let mut g = div()
+        .relative()
+        .w_full()
+        .h(z((rows as f32 * (cell + GRID_GAP) - GRID_GAP).max(0.)));
     for ((sku, shape), (r, c)) in items.iter().zip(spots) {
-        let Some(k) = home.cards.get(sku) else { continue };
+        let Some(k) = home.cards.get(sku) else {
+            continue;
+        };
         let (w, h) = match shape {
             Shape::Square => (cell, cell),
             Shape::Tall => (cell, 2. * cell + GRID_GAP),
@@ -188,7 +253,13 @@ fn grid<H: ShopHost>(app: &H, home: &Home, cat: &Category, inner: f32, cx: &mut 
 }
 
 fn section(child: impl IntoElement) -> gpui::Div {
-    div().w_full().flex().justify_center().child(div().w_full().max_w(z(SECTION_MAX_W)).px(z(SECTION_PAD)).child(child))
+    div().w_full().flex().justify_center().child(
+        div()
+            .w_full()
+            .max_w(z(SECTION_MAX_W))
+            .px(z(SECTION_PAD))
+            .child(child),
+    )
 }
 
 fn related_row<H: ShopHost>(cats: &[Category], inner: f32, cx: &mut Context<H>) -> AnyElement {
@@ -212,20 +283,36 @@ fn related_row<H: ShopHost>(cats: &[Category], inner: f32, cx: &mut Context<H>) 
                     crate::page::open_collection(sku);
                     cx.notify();
                 }))
-                .children(c.featured_block.clone().map(|u| img(u.to_string()).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover))),
+                .children(c.featured_block.clone().map(|u| {
+                    img(u.to_string())
+                        .absolute()
+                        .inset_0()
+                        .size_full()
+                        .object_fit(gpui::ObjectFit::Cover)
+                })),
         );
     }
     row.into_any_element()
 }
 
 fn footer<H: ShopHost>(cx: &mut Context<H>) -> impl IntoElement {
-    let tabs = [phoenix_i18n::t!("shop.cat_decorations"), phoenix_i18n::t!("shop.cat_effects"), phoenix_i18n::t!("shop.cat_nameplates"), phoenix_i18n::t!("shop.cat_frames"), phoenix_i18n::t!("shop.cat_bundles")];
+    let tabs = [
+        phoenix_i18n::t!("shop.cat_decorations"),
+        phoenix_i18n::t!("shop.cat_effects"),
+        phoenix_i18n::t!("shop.cat_nameplates"),
+        phoenix_i18n::t!("shop.cat_frames"),
+        phoenix_i18n::t!("shop.cat_bundles"),
+    ];
     let mut row = div().flex().gap(z(10.)).justify_center().max_w_full();
     for (i, t) in tabs.into_iter().enumerate() {
-        row = row.child(secondary(SharedString::from(format!("shop-footer-{i}")), t).on_click(cx.listener(|_, _, _, cx| {
-            crate::page::select_tab(1);
-            cx.notify();
-        })));
+        row = row.child(
+            secondary(SharedString::from(format!("shop-footer-{i}")), t).on_click(cx.listener(
+                |_, _, _, cx| {
+                    crate::page::select_tab(1);
+                    cx.notify();
+                },
+            )),
+        );
     }
     div()
         .mt(z(64.))
@@ -234,21 +321,54 @@ fn footer<H: ShopHost>(cx: &mut Context<H>) -> impl IntoElement {
         .flex_col()
         .items_center()
         .gap(z(24.))
-        .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(phoenix_i18n::t!("shop.so_much_more")))
+        .child(
+            div()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tk(idx::TEXT_STRONG))
+                .child(phoenix_i18n::t!("shop.so_much_more")),
+        )
         .child(row)
 }
 
 pub fn render<H: ShopHost>(app: &H, sku: u64, width: f32, cx: &mut Context<H>) -> AnyElement {
     let cats = crate::page::categories_loaded();
-    let (Some(home), Some(cat)) = (crate::page::home_loaded(), cats.iter().find(|c| c.sku == sku).cloned()) else {
-        return div().p(z(32.)).text_color(tk(idx::TEXT_MUTED)).child(phoenix_i18n::t!("common.loading")).into_any_element();
+    let (Some(home), Some(cat)) = (
+        crate::page::home_loaded(),
+        cats.iter().find(|c| c.sku == sku).cloned(),
+    ) else {
+        return div()
+            .p(z(32.))
+            .text_color(tk(idx::TEXT_MUTED))
+            .child(phoenix_i18n::t!("common.loading"))
+            .into_any_element();
     };
     let inner = width.min(SECTION_MAX_W) - 2. * SECTION_PAD;
     let top: AnyElement = if cat.hero_banner.is_some() {
-        let b = Block::Hero { banner: cat.hero_banner.clone(), logo: cat.hero_logo.clone(), backdrop: cat.backdrop, skus: cat.hero_ranking.iter().copied().filter(|s| home.cards.contains_key(s)).collect(), sale: None, daily: None };
+        let b = Block::Hero {
+            banner: cat.hero_banner.clone(),
+            logo: cat.hero_logo.clone(),
+            backdrop: cat.backdrop,
+            skus: cat
+                .hero_ranking
+                .iter()
+                .copied()
+                .filter(|s| home.cards.contains_key(s))
+                .collect(),
+            sale: None,
+            daily: None,
+        };
         div()
             .relative()
-            .child(hero(app, &home, CAROUSEL_SCOPE, &b, width - 2. * crate::model::FEED_PAD_X, cx))
+            .child(hero(
+                app,
+                &home,
+                CAROUSEL_SCOPE,
+                &b,
+                width - 2. * crate::model::FEED_PAD_X,
+                cx,
+            ))
             .child(breadcrumb(cat.name.clone(), cx))
             .into_any_element()
     } else {
@@ -256,7 +376,19 @@ pub fn render<H: ShopHost>(app: &H, sku: u64, width: f32, cx: &mut Context<H>) -
             .relative()
             .pt(z(48.))
             .child(breadcrumb(cat.name.clone(), cx))
-            .child(section(div().my(z(24.)).w_full().h(z(220.)).rounded(z(16.)).overflow_hidden().children(cat.catalog_banner.clone().map(|u| img(u.to_string()).size_full().object_fit(gpui::ObjectFit::Cover)))))
+            .child(section(
+                div()
+                    .my(z(24.))
+                    .w_full()
+                    .h(z(220.))
+                    .rounded(z(16.))
+                    .overflow_hidden()
+                    .children(cat.catalog_banner.clone().map(|u| {
+                        img(u.to_string())
+                            .size_full()
+                            .object_fit(gpui::ObjectFit::Cover)
+                    })),
+            ))
             .into_any_element()
     };
     let rel = related(&cats, cat.sku);
@@ -269,14 +401,20 @@ pub fn render<H: ShopHost>(app: &H, sku: u64, width: f32, cx: &mut Context<H>) -
         .child(top)
         .child(section(grid(app, &home, &cat, inner, cx)))
         .when(!rel.is_empty(), |d| {
-            d.child(
-                section(
-                    div()
-                        .pt(z(64.))
-                        .child(div().mb(z(24.)).text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(phoenix_i18n::t!("shop.fresh_drops")))
-                        .child(related_row(&rel, inner, cx)),
-                ),
-            )
+            d.child(section(
+                div()
+                    .pt(z(64.))
+                    .child(
+                        div()
+                            .mb(z(24.))
+                            .text_size(z(20.))
+                            .line_height(z(24.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(tk(idx::TEXT_STRONG))
+                            .child(phoenix_i18n::t!("shop.fresh_drops")),
+                    )
+                    .child(related_row(&rel, inner, cx)),
+            ))
         })
         .child(footer(cx))
         .into_any_element()
@@ -310,8 +448,14 @@ mod tests {
     fn product_shapes_match_the_client_aspect_ratios() {
         assert_eq!(shape(&json!({"type": 1})), Shape::Tall);
         assert_eq!(shape(&json!({"type": 1000})), Shape::Wide);
-        assert_eq!(shape(&json!({"type": 2000, "variants": [{"type": 1}, {"type": 1}]})), Shape::Tall);
-        assert_eq!(shape(&json!({"type": 2000, "variants": [{"type": 0}]})), Shape::Square);
+        assert_eq!(
+            shape(&json!({"type": 2000, "variants": [{"type": 1}, {"type": 1}]})),
+            Shape::Tall
+        );
+        assert_eq!(
+            shape(&json!({"type": 2000, "variants": [{"type": 0}]})),
+            Shape::Square
+        );
         assert_eq!(shape(&json!({"type": 0})), Shape::Square);
     }
 
@@ -329,7 +473,13 @@ mod tests {
         assert_eq!(c[0].products, vec![(10, Shape::Tall)]);
         assert_eq!(c[0].backdrop, Some((0, 0x616161)));
         assert!(c[1].unpublished);
-        assert_eq!(related(&c, 1).iter().map(|c| c.sku).collect::<Vec<_>>(), vec![4]);
-        assert_eq!(related(&c, 4).iter().map(|c| c.sku).collect::<Vec<_>>(), vec![1]);
+        assert_eq!(
+            related(&c, 1).iter().map(|c| c.sku).collect::<Vec<_>>(),
+            vec![4]
+        );
+        assert_eq!(
+            related(&c, 4).iter().map(|c| c.sku).collect::<Vec<_>>(),
+            vec![1]
+        );
     }
 }

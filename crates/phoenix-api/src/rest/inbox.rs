@@ -17,7 +17,13 @@ pub struct MentionsQuery {
 
 impl Default for MentionsQuery {
     fn default() -> Self {
-        Self { limit: 25, before: None, roles: true, everyone: true, guild: None }
+        Self {
+            limit: 25,
+            before: None,
+            roles: true,
+            everyone: true,
+            guild: None,
+        }
     }
 }
 
@@ -68,7 +74,13 @@ struct RefreshedUrls {
 
 impl RestClient {
     pub async fn refresh_attachment_urls(&self, urls: &[&str]) -> Result<Vec<RefreshedUrl>> {
-        let r: RefreshedUrls = self.call(Method::POST, "/attachments/refresh-urls", Body::Json(refresh_urls_body(urls))).await?;
+        let r: RefreshedUrls = self
+            .call(
+                Method::POST,
+                "/attachments/refresh-urls",
+                Body::Json(refresh_urls_body(urls)),
+            )
+            .await?;
         Ok(r.refreshed_urls)
     }
 
@@ -77,24 +89,37 @@ impl RestClient {
     }
 
     pub async fn dismiss_mention(&self, message: MessageId) -> Result<()> {
-        self.call_empty(Method::DELETE, &format!("/users/@me/mentions/{message}"), Body::None).await
+        self.call_empty(
+            Method::DELETE,
+            &format!("/users/@me/mentions/{message}"),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn get_saved_messages(&self) -> Result<SavedMessages> {
-        self.call(Method::GET, "/users/@me/saved-messages", Body::None).await
+        self.call(Method::GET, "/users/@me/saved-messages", Body::None)
+            .await
     }
 
     pub async fn save_message(&self, channel: ChannelId, message: MessageId) -> Result<()> {
         self.call_empty(
             Method::PUT,
             &super::message_actions::saved_message_path(channel, message),
-            Body::Json(json!({ "channel_id": channel, "message_id": message, "save_data": { "type": 0 } })),
+            Body::Json(
+                json!({ "channel_id": channel, "message_id": message, "save_data": { "type": 0 } }),
+            ),
         )
         .await
     }
 
     pub async fn unsave_message(&self, channel: ChannelId, message: MessageId) -> Result<()> {
-        self.call_empty(Method::DELETE, &format!("/users/@me/saved-messages/{channel}/{message}"), Body::None).await
+        self.call_empty(
+            Method::DELETE,
+            &format!("/users/@me/saved-messages/{channel}/{message}"),
+            Body::None,
+        )
+        .await
     }
 }
 
@@ -114,14 +139,26 @@ mod tests {
 
     #[test]
     fn paths() {
-        assert_eq!(mentions_path(MentionsQuery::default()), "/users/@me/mentions?limit=25&roles=true&everyone=true");
-        let q = MentionsQuery { before: Some(Snowflake(5)), guild: Some(Snowflake(6)), everyone: false, ..Default::default() };
-        assert_eq!(mentions_path(q), "/users/@me/mentions?limit=25&roles=true&everyone=false&before=5&guild_id=6");
+        assert_eq!(
+            mentions_path(MentionsQuery::default()),
+            "/users/@me/mentions?limit=25&roles=true&everyone=true"
+        );
+        let q = MentionsQuery {
+            before: Some(Snowflake(5)),
+            guild: Some(Snowflake(6)),
+            everyone: false,
+            ..Default::default()
+        };
+        assert_eq!(
+            mentions_path(q),
+            "/users/@me/mentions?limit=25&roles=true&everyone=false&before=5&guild_id=6"
+        );
     }
 
     #[test]
     fn parse_saved() {
-        let s: SavedMessages = serde_json::from_str(r#"{"results":[{"save_data":{"type":0}}]}"#).unwrap();
+        let s: SavedMessages =
+            serde_json::from_str(r#"{"results":[{"save_data":{"type":0}}]}"#).unwrap();
         assert_eq!(s.results.len(), 1);
         assert!(s.results[0].message.is_none());
     }

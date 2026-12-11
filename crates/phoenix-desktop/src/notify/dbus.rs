@@ -28,7 +28,9 @@ fn tx() -> std::sync::MutexGuard<'static, Option<mpsc::UnboundedSender<Cmd>>> {
 
 pub fn send(cmd: Cmd) -> Result<(), Cmd> {
     match tx().as_ref() {
-        Some(t) => t.unbounded_send(cmd).map_err(mpsc::TrySendError::into_inner),
+        Some(t) => t
+            .unbounded_send(cmd)
+            .map_err(mpsc::TrySendError::into_inner),
         None => Err(cmd),
     }
 }
@@ -36,12 +38,14 @@ pub fn send(cmd: Cmd) -> Result<(), Cmd> {
 pub fn spawn(clicks: mpsc::UnboundedSender<Click>) -> bool {
     let (t, rx) = mpsc::unbounded::<Cmd>();
     *tx() = Some(t);
-    let spawned = std::thread::Builder::new().name("phoenix-notify".into()).spawn(move || {
-        if let Err(e) = phoenix_base::net::block_on(serve(rx, clicks)) {
-            tracing::warn!("desktop notifications unavailable: {e}");
-        }
-        *tx() = None;
-    });
+    let spawned = std::thread::Builder::new()
+        .name("phoenix-notify".into())
+        .spawn(move || {
+            if let Err(e) = phoenix_base::net::block_on(serve(rx, clicks)) {
+                tracing::warn!("desktop notifications unavailable: {e}");
+            }
+            *tx() = None;
+        });
     if spawned.is_err() {
         *tx() = None;
     }
@@ -76,7 +80,10 @@ impl Live {
     }
     pub fn clicked(&mut self, id: u32) -> Option<Click> {
         let (_, target) = *self.targets.get(&id)?;
-        Some(Click { target, token: self.tokens.remove(&id) })
+        Some(Click {
+            target,
+            token: self.tokens.remove(&id),
+        })
     }
     pub fn closed(&mut self, id: u32) {
         if let Some((tag, _)) = self.targets.remove(&id)
@@ -89,7 +96,9 @@ impl Live {
 }
 
 pub fn escape_markup(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 type Image = Arc<(i32, i32, Vec<u8>)>;
@@ -117,7 +126,12 @@ pub fn avatar_image(bytes: &[u8], round: bool) -> Option<(i32, i32, Vec<u8>)> {
     Some((side as i32, side as i32, rgba))
 }
 
-async fn fetch(http: &reqwest::Client, cache: &mut HashMap<String, Image>, url: &str, round: bool) -> Option<Image> {
+async fn fetch(
+    http: &reqwest::Client,
+    cache: &mut HashMap<String, Image>,
+    url: &str,
+    round: bool,
+) -> Option<Image> {
     let key = format!("{}{url}", if round { "o:" } else { "s:" });
     if let Some(i) = cache.get(&key) {
         return Some(i.clone());
@@ -142,7 +156,10 @@ pub fn hints(image: Option<&Image>) -> HashMap<&'static str, Value<'static>> {
     h.insert("urgency", Value::U8(1));
     if let Some(i) = image {
         let (w, hgt, data) = (**i).clone();
-        h.insert("image-data", Value::Structure(Structure::from((w, hgt, w * 4, true, 8i32, 4i32, data))));
+        h.insert(
+            "image-data",
+            Value::Structure(Structure::from((w, hgt, w * 4, true, 8i32, 4i32, data))),
+        );
     }
     h
 }
@@ -155,16 +172,32 @@ fn closed_id(m: &zbus::Message) -> Option<u32> {
     m.body().deserialize::<(u32, u32)>().ok().map(|(id, _)| id)
 }
 
-async fn serve(mut rx: mpsc::UnboundedReceiver<Cmd>, clicks: mpsc::UnboundedSender<Click>) -> zbus::Result<()> {
+async fn serve(
+    mut rx: mpsc::UnboundedReceiver<Cmd>,
+    clicks: mpsc::UnboundedSender<Click>,
+) -> zbus::Result<()> {
     let conn = zbus::Connection::session().await?;
-    let proxy = zbus::Proxy::new(&conn, "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications").await?;
+    let proxy = zbus::Proxy::new(
+        &conn,
+        "org.freedesktop.Notifications",
+        "/org/freedesktop/Notifications",
+        "org.freedesktop.Notifications",
+    )
+    .await?;
     let caps: Vec<String> = proxy.call("GetCapabilities", &()).await.unwrap_or_default();
     let markup = caps.iter().any(|c| c == "body-markup");
-    let actions: Vec<&str> = if caps.iter().any(|c| c == "actions") { vec!["default", ""] } else { Vec::new() };
+    let actions: Vec<&str> = if caps.iter().any(|c| c == "actions") {
+        vec!["default", ""]
+    } else {
+        Vec::new()
+    };
     let mut invoked = proxy.receive_signal("ActionInvoked").await?;
     let mut tokens = proxy.receive_signal("ActivationToken").await?;
     let mut closed = proxy.receive_signal("NotificationClosed").await?;
-    let http = reqwest::Client::builder().timeout(Duration::from_secs(3)).build().map_err(|e| zbus::Error::Failure(e.to_string()))?;
+    let http = reqwest::Client::builder()
+        .timeout(Duration::from_secs(3))
+        .build()
+        .map_err(|e| zbus::Error::Failure(e.to_string()))?;
     let mut images: HashMap<String, Image> = HashMap::new();
     let mut live = Live::default();
     loop {
@@ -224,7 +257,13 @@ mod tests {
         assert_eq!(l.replaces(5), 10);
         l.shown(5, 10, Target::Channel(5));
         l.token(10, "tok".into());
-        assert_eq!(l.clicked(10), Some(Click { target: Target::Channel(5), token: Some("tok".into()) }));
+        assert_eq!(
+            l.clicked(10),
+            Some(Click {
+                target: Target::Channel(5),
+                token: Some("tok".into())
+            })
+        );
         assert_eq!(l.clicked(10).and_then(|c| c.token), None);
         l.shown(6, 11, Target::Channel(6));
         assert_eq!(l.take_tag(5), Some(10));

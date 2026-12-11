@@ -58,16 +58,28 @@ pub fn identity_data(identities: &Value, app: u64) -> Vec<(String, String)> {
 }
 
 pub fn asset_url(app: u64, cfg: &Value, key: &str, size: u32) -> Option<SharedString> {
-    let a = cfg.get("resolved_assets")?.as_array()?.iter().find(|a| a.get("key").and_then(Value::as_str) == Some(key))?;
+    let a = cfg
+        .get("resolved_assets")?
+        .as_array()?
+        .iter()
+        .find(|a| a.get("key").and_then(Value::as_str) == Some(key))?;
     let id = a.get("asset_id")?.as_str()?;
     Some(format!("https://cdn.discordapp.com/app-assets/{app}/{id}.png?size={size}").into())
 }
 
-pub fn resolve(app: u64, cfg: &Value, data: &[(String, String)], f: Option<&Value>, size: u32) -> Option<SharedString> {
+pub fn resolve(
+    app: u64,
+    cfg: &Value,
+    data: &[(String, String)],
+    f: Option<&Value>,
+    size: u32,
+) -> Option<SharedString> {
     let f = f?;
     let v = f.get("value").and_then(Value::as_str);
     let out = match f.get("value_type").and_then(Value::as_str) {
-        Some("data") => v.and_then(|k| data.iter().find(|(n, _)| n == k)).map(|(_, v)| SharedString::from(v.clone())),
+        Some("data") => v
+            .and_then(|k| data.iter().find(|(n, _)| n == k))
+            .map(|(_, v)| SharedString::from(v.clone())),
         Some("custom_string") => v.map(|s| SharedString::from(s.to_owned())),
         Some("application_asset") => v.and_then(|k| asset_url(app, cfg, k, size)),
         _ => None,
@@ -77,9 +89,20 @@ pub fn resolve(app: u64, cfg: &Value, data: &[(String, String)], f: Option<&Valu
 
 pub fn build(app: u64, configs: &Value, data: &[(String, String)]) -> Option<AppWidget> {
     let cfgs = configs.as_array()?;
-    let cfg = cfgs.iter().find(|c| c.get("status").and_then(Value::as_str) == Some("published")).or(cfgs.first())?;
+    let cfg = cfgs
+        .iter()
+        .find(|c| c.get("status").and_then(Value::as_str) == Some("published"))
+        .or(cfgs.first())?;
     let field = |surface: &str, comp: &str, name: &str, size: u32| {
-        resolve(app, cfg, data, cfg.pointer(&format!("/surfaces/{surface}/components/{comp}/fields/{name}")), size)
+        resolve(
+            app,
+            cfg,
+            data,
+            cfg.pointer(&format!(
+                "/surfaces/{surface}/components/{comp}/fields/{name}"
+            )),
+            size,
+        )
     };
     let mut items: Vec<(u32, WidgetItem)> = cfg
         .pointer("/surfaces/widget_bottom/components")
@@ -106,29 +129,39 @@ pub fn build(app: u64, configs: &Value, data: &[(String, String)]) -> Option<App
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_owned();
-    let icon = appl
-        .and_then(|a| a.get("icon")?.as_str())
-        .map(|h| SharedString::from(format!("https://cdn.discordapp.com/app-icons/{app}/{h}.png?size=32")));
+    let icon = appl.and_then(|a| a.get("icon")?.as_str()).map(|h| {
+        SharedString::from(format!(
+            "https://cdn.discordapp.com/app-icons/{app}/{h}.png?size=32"
+        ))
+    });
     Some(AppWidget {
         app_id: app,
         name: name.into(),
         icon,
         title: field("widget_top", "title", "text", 0).unwrap_or_default(),
         subtitle: field("widget_top", "subtitle_1", "text", 0).unwrap_or_default(),
-        hero: field("widget_top", "hero_image", "image", 512).or_else(|| field("widget_top", "contained_image", "image", 512)),
-        contained: cfg.pointer("/surfaces/widget_top/components/contained_image").is_some(),
-        progress: cfg.pointer("/surfaces/widget_bottom/components/progress").map(|_| {
-            let v = field("widget_bottom", "progress", "current", 0).and_then(|v| v.trim_end_matches('%').trim().parse::<f32>().ok()).unwrap_or(0.);
-            let pct = if v <= 1. { v * 100. } else { v };
-            (
-                pct.clamp(0., 100.),
-                WidgetItem {
-                    name: field("widget_bottom", "objective", "name", 128).unwrap_or_default(),
-                    value: field("widget_bottom", "objective", "description", 128).unwrap_or_default(),
-                    image: field("widget_bottom", "objective", "image", 128),
-                },
-            )
-        }),
+        hero: field("widget_top", "hero_image", "image", 512)
+            .or_else(|| field("widget_top", "contained_image", "image", 512)),
+        contained: cfg
+            .pointer("/surfaces/widget_top/components/contained_image")
+            .is_some(),
+        progress: cfg
+            .pointer("/surfaces/widget_bottom/components/progress")
+            .map(|_| {
+                let v = field("widget_bottom", "progress", "current", 0)
+                    .and_then(|v| v.trim_end_matches('%').trim().parse::<f32>().ok())
+                    .unwrap_or(0.);
+                let pct = if v <= 1. { v * 100. } else { v };
+                (
+                    pct.clamp(0., 100.),
+                    WidgetItem {
+                        name: field("widget_bottom", "objective", "name", 128).unwrap_or_default(),
+                        value: field("widget_bottom", "objective", "description", 128)
+                            .unwrap_or_default(),
+                        image: field("widget_bottom", "objective", "image", 128),
+                    },
+                )
+            }),
         mini_stat: field("mini_profile", "stat", "text", 0).unwrap_or_default(),
         mini_hero: field("mini_profile", "hero_image", "image", 256),
         items: items.into_iter().map(|(_, i)| i).collect(),
@@ -143,7 +176,10 @@ mod tests {
 
     #[test]
     fn builds_card_from_config_and_identity() {
-        let widgets = vec![json!({"data": {"type": "application", "application_id": "42"}}), json!({"data": {"type": "favorite_games"}})];
+        let widgets = vec![
+            json!({"data": {"type": "application", "application_id": "42"}}),
+            json!({"data": {"type": "favorite_games"}}),
+        ];
         assert_eq!(app_ids(&widgets), vec![(0, 42)]);
         let ident = json!({"identities": [{"application_id": "42", "profile": {"data": {"dynamic": [
             {"type": 1, "name": "title", "value": "Hello"}, {"type": 1, "name": "users", "value": "12"}]}}}]});
@@ -161,7 +197,16 @@ mod tests {
         assert_eq!(w.title, "Hello");
         assert_eq!(w.subtitle, "Sub");
         assert_eq!(w.name, "Bot");
-        assert_eq!(w.hero.as_deref(), Some("https://cdn.discordapp.com/app-assets/42/7.png?size=512"));
-        assert_eq!(w.items.iter().map(|i| (i.name.to_string(), i.value.to_string())).collect::<Vec<_>>(), vec![("A".into(), "12".into()), ("B".into(), "-".into())]);
+        assert_eq!(
+            w.hero.as_deref(),
+            Some("https://cdn.discordapp.com/app-assets/42/7.png?size=512")
+        );
+        assert_eq!(
+            w.items
+                .iter()
+                .map(|i| (i.name.to_string(), i.value.to_string()))
+                .collect::<Vec<_>>(),
+            vec![("A".into(), "12".into()), ("B".into(), "-".into())]
+        );
     }
 }

@@ -1,11 +1,14 @@
 use std::path::{Path, PathBuf};
 
 use gpui::Context;
-pub use phoenix_backend::file_types::{mime_of, accepts, IMAGES, STICKERS, SOUNDS};
+pub use phoenix_backend::file_types::{IMAGES, SOUNDS, STICKERS, accepts, mime_of};
 
 pub fn encode(bytes: &[u8], mime: &str) -> String {
     use base64::Engine;
-    format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes))
+    format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    )
 }
 
 pub fn data_uri(path: &Path) -> Option<String> {
@@ -38,7 +41,9 @@ pub fn decode(uri: &str) -> Option<std::sync::Arc<gpui::Image>> {
     if let Some(hit) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
         return Some(hit);
     }
-    let bytes = base64::engine::general_purpose::STANDARD.decode(body).ok()?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(body)
+        .ok()?;
     let image = std::sync::Arc::new(gpui::Image::from_bytes(format, bytes));
     CACHE.with(|c| {
         let mut c = c.borrow_mut();
@@ -50,8 +55,17 @@ pub fn decode(uri: &str) -> Option<std::sync::Arc<gpui::Image>> {
     Some(image)
 }
 
-pub fn pick<T: 'static>(exts: &'static [&'static str], cx: &mut Context<T>, done: impl FnOnce(&mut T, PathBuf, &mut Context<T>) + 'static) {
-    let rx = cx.prompt_for_paths(gpui::PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
+pub fn pick<T: 'static>(
+    exts: &'static [&'static str],
+    cx: &mut Context<T>,
+    done: impl FnOnce(&mut T, PathBuf, &mut Context<T>) + 'static,
+) {
+    let rx = cx.prompt_for_paths(gpui::PathPromptOptions {
+        files: true,
+        directories: false,
+        multiple: false,
+        prompt: None,
+    });
     cx.spawn(async move |this, cx| {
         if let Ok(Ok(Some(mut paths))) = rx.await
             && let Some(p) = paths.pop()

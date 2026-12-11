@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, deferred, div, prelude::*};
+use gpui::{
+    AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, deferred, div,
+    prelude::*,
+};
 
 use phoenix_host::AppHost;
 use phoenix_theme::{c, generated::idx, tok, z};
@@ -9,7 +12,17 @@ use crate::{
     settings_form, slot,
 };
 
-pub const PROBLEMS: [&str; 9] = ["black-screen", "blurry", "lagging", "out-of-sync", "audio-missing", "audio-poor", "stream-stopped", "vibes-off", "other"];
+pub const PROBLEMS: [&str; 9] = [
+    "black-screen",
+    "blurry",
+    "lagging",
+    "out-of-sync",
+    "audio-missing",
+    "audio-poor",
+    "stream-stopped",
+    "vibes-off",
+    "other",
+];
 pub const MAX_VISIBLE: usize = 4;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -48,7 +61,24 @@ fn select<H: AppHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
     };
     let open = s.open;
     let boxed = settings_form::select_box("stream-fb-select", "", open)
-        .child(div().absolute().left(z(12.)).right(z(36.)).top_0().bottom_0().flex().items_center().child(div().truncate().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(color))).child(value)))
+        .child(
+            div()
+                .absolute()
+                .left(z(12.))
+                .right(z(36.))
+                .top_0()
+                .bottom_0()
+                .flex()
+                .items_center()
+                .child(
+                    div()
+                        .truncate()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .text_color(c(tok(color)))
+                        .child(value),
+                ),
+        )
         .relative()
         .on_click(cx.listener(|_, _, _, cx| {
             update(|s| s.open = !s.open);
@@ -66,7 +96,13 @@ fn select<H: AppHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
             .border_1()
             .border_color(c(tok(idx::BORDER_SUBTLE)))
             .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHER)))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.16), offset: gpui::point(z(0.), z(2.)), blur_radius: z(8.), spread_radius: z(0.), inset: false }])
+            .shadow(vec![gpui::BoxShadow {
+                color: gpui::hsla(0., 0., 0., 0.16),
+                offset: gpui::point(z(0.), z(2.)),
+                blur_radius: z(8.),
+                spread_radius: z(0.),
+                inset: false,
+            }])
             .flex()
             .flex_col();
         for (k, id) in PROBLEMS.iter().enumerate() {
@@ -88,7 +124,14 @@ fn select<H: AppHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
                     .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
                     .cursor_pointer()
                     .child(div().truncate().child(label(id)))
-                    .when(on, |d| d.child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(20.)).text_color(c(tok(idx::TEXT_BRAND)))))
+                    .when(on, |d| {
+                        d.child(
+                            gpui::svg()
+                                .path(phoenix_theme::icons::path("check"))
+                                .size(z(20.))
+                                .text_color(c(tok(idx::TEXT_BRAND))),
+                        )
+                    })
                     .on_click(cx.listener(move |_, _, _, cx| {
                         update(|s| {
                             s.problem = Some(k);
@@ -98,44 +141,91 @@ fn select<H: AppHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
                     })),
             );
         }
-        wrap = wrap.child(deferred(div().absolute().top(z(44.)).left_0().w_full().child(list)).with_priority(30));
+        wrap = wrap.child(
+            deferred(div().absolute().top(z(44.)).left_0().w_full().child(list)).with_priority(30),
+        );
     }
-    settings_form::field(phoenix_i18n::t!("stream_fb.label"), None, wrap, None).pb(z(16.)).into_any_element()
+    settings_form::field(phoenix_i18n::t!("stream_fb.label"), None, wrap, None)
+        .pb(z(16.))
+        .into_any_element()
 }
 
 pub fn render<H: AppHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
     if s.submitted {
-        let footer = div().flex_1().flex().child(button("stream-fb-done", phoenix_i18n::t!("stream_fb.done"), BtnKind::Primary).flex_1().on_click({
-            let close = close_action(cx);
-            move |_, w, cx| close(w, cx)
-        }));
-        let body = settings_form::text(phoenix_i18n::t!("stream_fb.thanks"), 16., 20., idx::TEXT_DEFAULT).pb(z(16.));
-        return card(480., phoenix_i18n::t!("stream_fb.submitted"), None, body.into_any_element(), Some(footer.into_any_element()), cx);
+        let footer = div().flex_1().flex().child(
+            button(
+                "stream-fb-done",
+                phoenix_i18n::t!("stream_fb.done"),
+                BtnKind::Primary,
+            )
+            .flex_1()
+            .on_click({
+                let close = close_action(cx);
+                move |_, w, cx| close(w, cx)
+            }),
+        );
+        let body = settings_form::text(
+            phoenix_i18n::t!("stream_fb.thanks"),
+            16.,
+            20.,
+            idx::TEXT_DEFAULT,
+        )
+        .pb(z(16.));
+        return card(
+            480.,
+            phoenix_i18n::t!("stream_fb.submitted"),
+            None,
+            body.into_any_element(),
+            Some(footer.into_any_element()),
+            cx,
+        );
     }
     let ready = can_submit(s);
     let footer = div()
         .flex_1()
         .flex()
         .gap(z(8.))
-        .child(button("stream-fb-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click({
-            let close = close_action(cx);
-            move |_, w, cx| close(w, cx)
-        }))
         .child(
-            button("stream-fb-submit", phoenix_i18n::t!("stream_fb.submit"), BtnKind::Primary)
-                .flex_1()
-                .when(!ready, |d| d.opacity(0.5).cursor(gpui::CursorStyle::OperationNotAllowed))
-                .when(ready, |d| {
-                    d.on_click(cx.listener(|_, _, _, cx| {
-                        update(|s| {
-                            s.open = false;
-                            s.submitted = true;
-                        });
-                        cx.notify();
-                    }))
-                }),
+            button(
+                "stream-fb-cancel",
+                phoenix_i18n::t!("common.cancel"),
+                BtnKind::Secondary,
+            )
+            .flex_1()
+            .on_click({
+                let close = close_action(cx);
+                move |_, w, cx| close(w, cx)
+            }),
+        )
+        .child(
+            button(
+                "stream-fb-submit",
+                phoenix_i18n::t!("stream_fb.submit"),
+                BtnKind::Primary,
+            )
+            .flex_1()
+            .when(!ready, |d| {
+                d.opacity(0.5)
+                    .cursor(gpui::CursorStyle::OperationNotAllowed)
+            })
+            .when(ready, |d| {
+                d.on_click(cx.listener(|_, _, _, cx| {
+                    update(|s| {
+                        s.open = false;
+                        s.submitted = true;
+                    });
+                    cx.notify();
+                }))
+            }),
         );
-    card(480., phoenix_i18n::t!("stream_fb.title"), Some(phoenix_i18n::t!("stream_fb.subtitle")), select(s, cx), Some(footer.into_any_element()), cx)
+    card(
+        480.,
+        phoenix_i18n::t!("stream_fb.title"),
+        Some(phoenix_i18n::t!("stream_fb.subtitle")),
+        select(s, cx),
+        Some(footer.into_any_element()),
+        cx,
+    )
 }
 
 #[cfg(test)]
@@ -148,6 +238,9 @@ mod tests {
         assert_eq!(PROBLEMS[0], "black-screen");
         assert_eq!(PROBLEMS[8], "other");
         assert!(!can_submit(&State::default()));
-        assert!(can_submit(&State { problem: Some(2), ..Default::default() }));
+        assert!(can_submit(&State {
+            problem: Some(2),
+            ..Default::default()
+        }));
     }
 }

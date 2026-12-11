@@ -1,6 +1,8 @@
 use std::{borrow::Cow, sync::Arc};
 
-use gpui::{AnyElement, App, ClickEvent, Context, Div, ElementId, Pixels, Point, SharedString, Window};
+use gpui::{
+    AnyElement, App, ClickEvent, Context, Div, ElementId, Pixels, Point, SharedString, Window,
+};
 use phoenix_backend::{
     reducers::channel_order::Dest,
     role_gradient::RoleGradient,
@@ -64,12 +66,27 @@ pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
 
     fn has_permission(&self, guild: Option<Id>, bit: u64) -> bool {
         use phoenix_backend::{backend::Backend, perms::has_perm};
-        guild.is_some_and(|g| has_perm(<Self::Backend as Backend>::guild_permissions(&**self.backend(), g), bit))
+        guild.is_some_and(|g| {
+            has_perm(
+                <Self::Backend as Backend>::guild_permissions(&**self.backend(), g),
+                bit,
+            )
+        })
     }
 
-    fn action_toast(&mut self, req: ActionRequest, ok: Option<SharedString>, cx: &mut Context<Self>);
+    fn action_toast(
+        &mut self,
+        req: ActionRequest,
+        ok: Option<SharedString>,
+        cx: &mut Context<Self>,
+    );
     fn close_modal(&mut self, cx: &mut Context<Self>);
-    fn open_modal(&mut self, modal: Self::Modal, window: Option<&mut Window>, cx: &mut Context<Self>);
+    fn open_modal(
+        &mut self,
+        modal: Self::Modal,
+        window: Option<&mut Window>,
+        cx: &mut Context<Self>,
+    );
 
     fn start_edit(&mut self, msg: Id, window: &mut Window, cx: &mut Context<Self>);
     fn delete_message(&mut self, msg: Id, cx: &mut Context<Self>);
@@ -104,7 +121,14 @@ pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
     fn own_stream_pending(&self) -> bool;
     fn join_voice(&mut self, channel: Option<Id>, cx: &mut Context<Self>);
     fn open_create_event(&mut self, guild: Id, cx: &mut Context<Self>);
-    fn inline_markdown(&self, src: &str, base: gpui::Hsla, weight: gpui::FontWeight, font_px: f32, custom: bool) -> gpui::AnyElement;
+    fn inline_markdown(
+        &self,
+        src: &str,
+        base: gpui::Hsla,
+        weight: gpui::FontWeight,
+        font_px: f32,
+        custom: bool,
+    ) -> gpui::AnyElement;
 
     fn save_settings(&mut self, patch: SettingsPatch, cx: &mut Context<Self>);
 
@@ -155,7 +179,10 @@ pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
     fn call_hangup_label(&self) -> SharedString;
     fn run_call_hangup(&mut self, cx: &mut Context<Self>);
     fn watch_call_stream(&mut self, key: String, _cx: &mut Context<Self>) {
-        drop(phoenix_backend::backend::Backend::voice_control(&**self.backend(), phoenix_backend::types::voice::VoiceControl::WatchStream(key)));
+        drop(phoenix_backend::backend::Backend::voice_control(
+            &**self.backend(),
+            phoenix_backend::types::voice::VoiceControl::WatchStream(key),
+        ));
     }
     fn toggle_call_stream_mute(&mut self, owner: Id);
     fn open_call_tile_menu(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
@@ -163,21 +190,52 @@ pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
     fn channel_guild(&self, channel: Id) -> Option<Id>;
     fn find_channel(&self, channel: Id) -> Option<&Channel>;
     fn guild_nick(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
-    fn author_role_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<RoleGradient>);
+    fn author_role_style_in(
+        &self,
+        guild: Option<Id>,
+        user: Id,
+    ) -> (Option<u32>, Option<RoleGradient>);
     fn dm_label(&self, channel: Id) -> SharedString;
     fn channel_kind_svg(&self, kind: ChannelKind) -> SharedString;
     fn format_timestamp_full(&self, ts: i64) -> SharedString;
     fn jump_to_message(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn focus_chat_composer(&self, window: &mut Window, cx: &mut Context<Self>);
     fn message_extras(&self, msg: &Message, cx: &mut Context<Self>) -> Vec<AnyElement>;
-    fn markdown_highlighted(&self, text: &str, msg: Id, query: &str, cx: &mut Context<Self>) -> AnyElement;
-    fn role_name_label(&self, shown: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<RoleGradient>) -> AnyElement;
+    fn markdown_highlighted(
+        &self,
+        text: &str,
+        msg: Id,
+        query: &str,
+        cx: &mut Context<Self>,
+    ) -> AnyElement;
+    fn role_name_label(
+        &self,
+        shown: SharedString,
+        user: Option<&User>,
+        size: f32,
+        in_guild: bool,
+        gradient: Option<RoleGradient>,
+    ) -> AnyElement;
     fn author_badges(&self, guild: Option<Id>, user: Id, author: Option<&User>) -> Vec<AnyElement>;
     fn avatar_deco(&self, user: Option<&User>, size: f32) -> Option<AnyElement>;
-    fn reply_placeholder(&self, msg: &Message, preview_empty: bool) -> (Option<&'static str>, Option<AnyElement>);
+    fn reply_placeholder(
+        &self,
+        msg: &Message,
+        preview_empty: bool,
+    ) -> (Option<&'static str>, Option<AnyElement>);
     fn open_user_click(&self, user: Id, channel: Id, cx: &mut Context<Self>) -> ClickHandler;
-    fn open_search_result_menu(&mut self, msg: &Message, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>);
-    fn adopt_search_threads(&mut self, page: &phoenix_backend::types::search::SearchPage, cx: &mut Context<Self>);
+    fn open_search_result_menu(
+        &mut self,
+        msg: &Message,
+        pos: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    );
+    fn adopt_search_threads(
+        &mut self,
+        page: &phoenix_backend::types::search::SearchPage,
+        cx: &mut Context<Self>,
+    );
     fn open_search_filters(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn search_filters_modal(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement>;
 
@@ -188,7 +246,11 @@ pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
     fn unread_badge(&self, count: u32) -> AnyElement;
     fn system_message(&self, msg: &Message, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn message_body(&self, msg: &Message, cx: &mut Context<Self>) -> Vec<AnyElement>;
-    fn author_role_dot_in(&self, guild: Option<Id>, user: Id) -> Option<(u32, Option<RoleGradient>)>;
+    fn author_role_dot_in(
+        &self,
+        guild: Option<Id>,
+        user: Id,
+    ) -> Option<(u32, Option<RoleGradient>)>;
     fn role_dot(&self, id: ElementId, color: u32, gradient: Option<RoleGradient>) -> AnyElement;
     fn member_server_tag(&self, user: Id, author: Option<&User>) -> Option<AnyElement>;
     fn role_icon(&self, guild: Option<Id>, user: Id) -> Option<AnyElement>;

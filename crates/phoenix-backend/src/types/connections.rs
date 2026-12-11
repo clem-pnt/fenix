@@ -13,7 +13,12 @@ pub struct LinkedAccount {
 }
 
 pub fn parse(v: &Value) -> Vec<LinkedAccount> {
-    let s = |o: &Value, k: &str| o.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let s = |o: &Value, k: &str| {
+        o.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
     let b = |o: &Value, k: &str| o.get(k).and_then(Value::as_bool).unwrap_or(false);
     let u = |o: &Value, k: &str| o.get(k).and_then(Value::as_u64).unwrap_or(0) as u8;
     v.as_array()

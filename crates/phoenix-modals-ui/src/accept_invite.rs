@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img,
+    prelude::*,
+};
 
 use phoenix_backend::types::home::{InviteKind, InvitePreview};
 use phoenix_host::AppHost;
@@ -25,8 +28,19 @@ pub struct State {
     pub error: Option<SharedString>,
 }
 
-fn text(size: f32, lh: f32, weight: FontWeight, col: usize, s: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(lh)).font_weight(weight).text_color(c(tok(col))).child(s.into())
+fn text(
+    size: f32,
+    lh: f32,
+    weight: FontWeight,
+    col: usize,
+    s: impl Into<SharedString>,
+) -> gpui::Div {
+    div()
+        .text_size(z(size))
+        .line_height(z(lh))
+        .font_weight(weight)
+        .text_color(c(tok(col)))
+        .child(s.into())
 }
 
 fn icon(p: &InvitePreview) -> AnyElement {
@@ -35,7 +49,11 @@ fn icon(p: &InvitePreview) -> AnyElement {
         _ => p.channel_icon.as_ref().or(p.inviter_avatar.as_ref()),
     };
     match src {
-        Some(ImageRef::Url(u)) => img(gpui::ImageSource::from(u.clone())).size(z(64.)).rounded(z(16.)).flex_none().into_any_element(),
+        Some(ImageRef::Url(u)) => img(gpui::ImageSource::from(u.clone()))
+            .size(z(64.))
+            .rounded(z(16.))
+            .flex_none()
+            .into_any_element(),
         _ => guild_icon(None, &p.guild_name, 64.),
     }
 }
@@ -53,7 +71,13 @@ fn counts(p: &InvitePreview) -> gpui::Div {
         .flex()
         .justify_center()
         .when(p.online > 0, |d| {
-            d.child(pill(idx::ICON_FEEDBACK_POSITIVE, t!("invite.online", n = p.online)).mr(z(16.)))
+            d.child(
+                pill(
+                    idx::ICON_FEEDBACK_POSITIVE,
+                    t!("invite.online", n = p.online),
+                )
+                .mr(z(16.)),
+            )
         })
         .child(pill(idx::TEXT_DEFAULT, t!("invite.members", n = p.members)))
 }
@@ -61,12 +85,18 @@ fn counts(p: &InvitePreview) -> gpui::Div {
 fn name(p: &InvitePreview) -> SharedString {
     match p.kind {
         InviteKind::Guild => p.guild_name.clone(),
-        _ => p.channel_name.clone().filter(|n| !n.is_empty()).or_else(|| p.inviter.clone()).unwrap_or_default(),
+        _ => p
+            .channel_name
+            .clone()
+            .filter(|n| !n.is_empty())
+            .or_else(|| p.inviter.clone())
+            .unwrap_or_default(),
     }
 }
 
 fn lead(p: &InvitePreview) -> SharedString {
-    let unnamed_group = p.kind == InviteKind::GroupDm && p.channel_name.as_ref().is_none_or(|n| n.is_empty());
+    let unnamed_group =
+        p.kind == InviteKind::GroupDm && p.channel_name.as_ref().is_none_or(|n| n.is_empty());
     match &p.inviter {
         _ if unnamed_group => t!("invite.accept.invited_group"),
         Some(i) => t!("invite.invited_you", i = i),
@@ -76,7 +106,12 @@ fn lead(p: &InvitePreview) -> SharedString {
 
 fn invalid<H: AcceptInviteHost>(cx: &mut Context<H>) -> AnyElement {
     let close = close_action(cx);
-    let footer = button("accept-invite-got-it", t!("invite.accept.got_it"), BtnKind::Primary).on_click(move |_, w, cx| close(w, cx));
+    let footer = button(
+        "accept-invite-got-it",
+        t!("invite.accept.got_it"),
+        BtnKind::Primary,
+    )
+    .on_click(move |_, w, cx| close(w, cx));
     card(
         440.,
         t!("invite.accept.invalid"),
@@ -108,12 +143,26 @@ fn root<H: AcceptInviteHost>(body: gpui::Div, cx: &mut Context<H>) -> AnyElement
 
 pub fn render<H: AcceptInviteHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElement {
     let p = match &s.invite {
-        None => return root(div().h(z(200.)).flex().items_center().justify_center().child(spinner()), cx),
+        None => {
+            return root(
+                div()
+                    .h(z(200.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(spinner()),
+                cx,
+            );
+        }
         Some(Err(())) => return invalid(cx),
         Some(Ok(p)) => p,
     };
     let me = app.me().display_name.clone();
-    let me = if me.is_empty() { app.me().name.clone() } else { me };
+    let me = if me.is_empty() {
+        app.me().name.clone()
+    } else {
+        me
+    };
     let header = div()
         .flex()
         .flex_col()
@@ -122,11 +171,35 @@ pub fn render<H: AcceptInviteHost>(app: &H, s: &State, cx: &mut Context<H>) -> A
         .gap(z(8.))
         .w_full()
         .child(icon(p))
-        .child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, lead(p)))
-        .child(text(24., 30., FontWeight::SEMIBOLD, idx::TEXT_STRONG, name(p)).flex().items_center().justify_center().text_center())
+        .child(text(
+            16.,
+            20.,
+            FontWeight::NORMAL,
+            idx::TEXT_DEFAULT,
+            lead(p),
+        ))
+        .child(
+            text(24., 30., FontWeight::SEMIBOLD, idx::TEXT_STRONG, name(p))
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_center(),
+        )
         .when(p.kind == InviteKind::Guild, |d| d.child(counts(p)))
-        .when_some(s.error.clone(), |d, e| d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL, e)));
-    let label = if p.kind == InviteKind::Guild { t!("invite.accept.accept_as", name = me) } else { t!("invite.accept.accept") };
+        .when_some(s.error.clone(), |d, e| {
+            d.child(text(
+                14.,
+                18.,
+                FontWeight::NORMAL,
+                idx::TEXT_FEEDBACK_CRITICAL,
+                e,
+            ))
+        });
+    let label = if p.kind == InviteKind::Guild {
+        t!("invite.accept.accept_as", name = me)
+    } else {
+        t!("invite.accept.accept")
+    };
     let actions = div()
         .flex()
         .flex_col()
@@ -134,9 +207,13 @@ pub fn render<H: AcceptInviteHost>(app: &H, s: &State, cx: &mut Context<H>) -> A
         .gap(z(8.))
         .w_full()
         .child(
-            button("accept-invite-accept", if s.busy { t!("invite.joining") } else { label }, BtnKind::Primary)
-                .w_full()
-                .on_click(cx.listener(|a, _, _, cx| a.accept_invite(cx))),
+            button(
+                "accept-invite-accept",
+                if s.busy { t!("invite.joining") } else { label },
+                BtnKind::Primary,
+            )
+            .w_full()
+            .on_click(cx.listener(|a, _, _, cx| a.accept_invite(cx))),
         )
         .child(
             div()
@@ -152,5 +229,14 @@ pub fn render<H: AcceptInviteHost>(app: &H, s: &State, cx: &mut Context<H>) -> A
                 .child(t!("invite.accept.no_thanks"))
                 .on_click(cx.listener(|a, _, _, cx| a.close_modal(cx))),
         );
-    root(div().p(z(24.)).flex().flex_col().gap(z(24.)).child(header).child(actions), cx)
+    root(
+        div()
+            .p(z(24.))
+            .flex()
+            .flex_col()
+            .gap(z(24.))
+            .child(header)
+            .child(actions),
+        cx,
+    )
 }

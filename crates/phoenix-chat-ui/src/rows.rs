@@ -4,7 +4,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::{AnyElement, App, AvailableSpace, Bounds, Context, Entity, IntoElement, ListOffset, ListState, Pixels, Styled, canvas, px, size};
+use gpui::{
+    AnyElement, App, AvailableSpace, Bounds, Context, Entity, IntoElement, ListOffset, ListState,
+    Pixels, Styled, canvas, px, size,
+};
 use phoenix_model::Id;
 
 use crate::history::HistoryHost;
@@ -58,7 +61,9 @@ pub fn refresh(list: &ListState, ix: usize) {
 }
 
 pub fn refresh_containing<H: RowsHost>(app: &H, needle: &str) {
-    let Some(entry) = app.selected_channel().and_then(|c| app.history(c)) else { return };
+    let Some(entry) = app.selected_channel().and_then(|c| app.history(c)) else {
+        return;
+    };
     for (ix, m) in entry.msgs.iter().enumerate() {
         if m.content.contains(needle) {
             app.message_list().remeasure_items(ix + 1..ix + 2);
@@ -72,7 +77,10 @@ pub fn prepend(list: &ListState, channel: Id, n: usize, len: usize) {
         let view = list.viewport_bounds();
         list.bounds_for_item(1)
             .map(|b| f32::from(b.top() - view.top()))
-            .or_else(|| list.bounds_for_item(0).map(|b| f32::from(b.size.height - top.offset_in_item)))
+            .or_else(|| {
+                list.bounds_for_item(0)
+                    .map(|b| f32::from(b.size.height - top.offset_in_item))
+            })
             .unwrap_or(0.)
     });
     if n > 0 {
@@ -83,12 +91,18 @@ pub fn prepend(list: &ListState, channel: Id, n: usize, len: usize) {
     if n > 0 && n < len {
         list.remeasure_items(n + 1..n + 2);
     }
-    KEEP.set(keep.map(|y| Keep { channel, item: n + 1, y }));
+    KEEP.set(keep.map(|y| Keep {
+        channel,
+        item: n + 1,
+        y,
+    }));
 }
 
 pub fn measure_everything() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("PHX_MEASURE_ALL").is_some_and(|v| !v.is_empty() && v != "0"))
+    *ON.get_or_init(|| {
+        std::env::var_os("PHX_MEASURE_ALL").is_some_and(|v| !v.is_empty() && v != "0")
+    })
 }
 
 fn set_hints(list: &ListState, hints: &[(usize, f32)]) {
@@ -103,7 +117,9 @@ fn set_hints(list: &ListState, hints: &[(usize, f32)]) {
         for ix in ixs {
             list.splice(ix..ix + 1, 1);
         }
-        let _ = list.clone().with_uniform_item_height(px(f32::from_bits(bits)));
+        let _ = list
+            .clone()
+            .with_uniform_item_height(px(f32::from_bits(bits)));
     }
 }
 
@@ -146,7 +162,13 @@ pub fn measure_ahead<H: RowsHost>(entity: Entity<H>, render: RenderRow<H>) -> An
             {
                 let app = entity.read(cx);
                 let msgs = app.history(channel).map_or(&[][..], |e| &e.msgs[..]);
-                keys.extend((0..count).map(|ix| if ix == 0 { Some(!channel.0) } else { msgs.get(ix - 1).map(|m| m.id.0) }));
+                keys.extend((0..count).map(|ix| {
+                    if ix == 0 {
+                        Some(!channel.0)
+                    } else {
+                        msgs.get(ix - 1).map(|m| m.id.0)
+                    }
+                }));
             }
             let reach = view.size.height + REMEMBER_REACH;
             let mut seen = -top.offset_in_item;
@@ -159,10 +181,16 @@ pub fn measure_ahead<H: RowsHost>(entity: Entity<H>, render: RenderRow<H>) -> An
             });
             let pending = PENDING.take();
             let (seen_channel, seen_width, seen_count) = HINTED.get();
-            let full = seen_channel != channel.0 || seen_width != width || (seen_count != count && pending.is_empty());
+            let full = seen_channel != channel.0
+                || seen_width != width
+                || (seen_count != count && pending.is_empty());
             if full || !pending.is_empty() || seen_count != count {
                 HINTED.set((channel.0, width, count));
-                let ranges: Vec<std::ops::Range<usize>> = if full { std::iter::once(0..count).collect() } else { pending };
+                let ranges: Vec<std::ops::Range<usize>> = if full {
+                    std::iter::once(0..count).collect()
+                } else {
+                    pending
+                };
                 let mut measured = vec![false; count];
                 list.visit_item_heights(top.item_ix..count, |ix, h| {
                     measured[ix] = h.is_some();
@@ -181,11 +209,16 @@ pub fn measure_ahead<H: RowsHost>(entity: Entity<H>, render: RenderRow<H>) -> An
                 let _ = list.clone().with_uniform_item_height(px(ESTIMATE));
             }
             let stamp = (channel.0, width, generation, CLEARS.get());
-            if SETTLED.get() && SETTLED_ON.get() == Some(stamp) && SETTLED_KEYS.with_borrow(|k| *k == keys) {
+            if SETTLED.get()
+                && SETTLED_ON.get() == Some(stamp)
+                && SETTLED_KEYS.with_borrow(|k| *k == keys)
+            {
                 SPARE_KEYS.set(keys);
                 return;
             }
-            let mut order: Vec<usize> = (0..count).filter(|ix| keys[*ix].is_some() && cached(keys[*ix], width, generation).is_none()).collect();
+            let mut order: Vec<usize> = (0..count)
+                .filter(|ix| keys[*ix].is_some() && cached(keys[*ix], width, generation).is_none())
+                .collect();
             if order.is_empty() {
                 SETTLED.set(true);
                 SETTLED_ON.set(Some(stamp));
@@ -195,14 +228,21 @@ pub fn measure_ahead<H: RowsHost>(entity: Entity<H>, render: RenderRow<H>) -> An
             SETTLED.set(false);
             SETTLED_ON.set(None);
             order.sort_by_key(|ix| ix.abs_diff(top.item_ix));
-            let space = size(AvailableSpace::Definite(view.size.width), AvailableSpace::MinContent);
+            let space = size(
+                AvailableSpace::Definite(view.size.width),
+                AvailableSpace::MinContent,
+            );
             let started = Instant::now();
             let mut hints = Vec::new();
             for (n, ix) in order.iter().copied().enumerate() {
                 if n > 0 && started.elapsed() > MEASURE_BUDGET {
                     break;
                 }
-                let h = f32::from(render(&entity, ix, cx).layout_as_root(space, window, cx).height);
+                let h = f32::from(
+                    render(&entity, ix, cx)
+                        .layout_as_root(space, window, cx)
+                        .height,
+                );
                 remember(keys[ix], width, generation, h);
                 if ix != top.item_ix && list.bounds_for_item(ix).is_none() {
                     hints.push((ix, h));
@@ -220,12 +260,20 @@ pub fn measure_ahead<H: RowsHost>(entity: Entity<H>, render: RenderRow<H>) -> An
 }
 
 pub fn top_row_probe() -> AnyElement {
-    canvas(|b, _, _| TOP_ROW.set(Some(b)), |_, _, _, _| {}).absolute().top_0().left_0().size_full().into_any_element()
+    canvas(|b, _, _| TOP_ROW.set(Some(b)), |_, _, _, _| {})
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .into_any_element()
 }
 
 pub fn skeleton_in_view(list: &ListState) -> bool {
     let view = list.viewport_bounds();
-    view.size.height > px(0.) && TOP_ROW_SHOWN.get().is_some_and(|b| b.bottom() > view.top() && b.top() < view.bottom())
+    view.size.height > px(0.)
+        && TOP_ROW_SHOWN
+            .get()
+            .is_some_and(|b| b.bottom() > view.top() && b.top() < view.bottom())
 }
 
 pub fn skeleton_shown<H: RowsHost>(app: &H) -> bool {
@@ -237,7 +285,10 @@ pub fn skeleton_shown<H: RowsHost>(app: &H) -> bool {
 
 fn anchor_above(heights: impl Iterator<Item = f32>, item: usize, y: f32) -> ListOffset {
     if y <= 0. {
-        return ListOffset { item_ix: item, offset_in_item: px(-y) };
+        return ListOffset {
+            item_ix: item,
+            offset_in_item: px(-y),
+        };
     }
     let mut left = y;
     let mut ix = item;
@@ -247,11 +298,17 @@ fn anchor_above(heights: impl Iterator<Item = f32>, item: usize, y: f32) -> List
         }
         ix -= 1;
         if left <= h {
-            return ListOffset { item_ix: ix, offset_in_item: px(h - left) };
+            return ListOffset {
+                item_ix: ix,
+                offset_in_item: px(h - left),
+            };
         }
         left -= h;
     }
-    ListOffset { item_ix: 0, offset_in_item: px(0.) }
+    ListOffset {
+        item_ix: 0,
+        offset_in_item: px(0.),
+    }
 }
 
 pub fn keep_anchor<H: RowsHost>(entity: Entity<H>, render: RenderRow<H>) -> AnyElement {
@@ -271,7 +328,13 @@ pub fn keep_anchor<H: RowsHost>(entity: Entity<H>, render: RenderRow<H>) -> AnyE
                 return;
             }
             let space = size(AvailableSpace::Definite(width), AvailableSpace::MinContent);
-            let heights = (0..k.item).rev().map(|ix| f32::from(render(&entity, ix, cx).layout_as_root(space, window, cx).height));
+            let heights = (0..k.item).rev().map(|ix| {
+                f32::from(
+                    render(&entity, ix, cx)
+                        .layout_as_root(space, window, cx)
+                        .height,
+                )
+            });
             let at = anchor_above(heights, k.item, k.y);
             list.scroll_to(at);
         },

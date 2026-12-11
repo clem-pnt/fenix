@@ -69,8 +69,13 @@ mod tests {
         assert!(phoenix_api::paths::is_sandboxed());
         let root = phoenix_api::paths::sandbox_root().unwrap();
         let real = std::env::var_os("HOME").map(PathBuf::from);
-        assert!(real.is_none_or(|h| root != h && !root.starts_with(h.join(".config")) && !root.starts_with(h.join(".cache"))));
-        assert_eq!(config_file("voice.json"), Some(root.join(".config").join(APP_DIR).join("voice.json")));
+        assert!(real.is_none_or(|h| root != h
+            && !root.starts_with(h.join(".config"))
+            && !root.starts_with(h.join(".cache"))));
+        assert_eq!(
+            config_file("voice.json"),
+            Some(root.join(".config").join(APP_DIR).join("voice.json"))
+        );
         assert!(env_dir("XDG_CONFIG_HOME").is_none());
         assert!(crate::discord_cache::discord_caches().is_empty());
         assert!(phoenix_api::build_info::discord_config_dirs().is_empty());

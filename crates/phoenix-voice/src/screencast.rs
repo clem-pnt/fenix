@@ -37,27 +37,42 @@ pub fn pick(kind: Kind, done: impl FnOnce(Result<Picked, String>) + Send + 'stat
         done(Err("screen capture is forbidden in this session".into()));
         return;
     }
-    let spawned = std::thread::Builder::new().name("phoenix-screencast-portal".into()).spawn(move || {
-        futures_executor::block_on(async move {
-            let (stop_tx, stop_rx) = oneshot::channel();
-            let session = PortalSession { stop: Some(stop_tx) };
-            match open(kind).await {
-                Ok((proxy, s, fd, node, size)) => {
-                    done(Ok(Picked { fd, node, size, session }));
-                    let _ = stop_rx.await;
-                    let _ = s.close().await;
-                    drop(proxy);
+    let spawned = std::thread::Builder::new()
+        .name("phoenix-screencast-portal".into())
+        .spawn(move || {
+            futures_executor::block_on(async move {
+                let (stop_tx, stop_rx) = oneshot::channel();
+                let session = PortalSession {
+                    stop: Some(stop_tx),
+                };
+                match open(kind).await {
+                    Ok((proxy, s, fd, node, size)) => {
+                        done(Ok(Picked {
+                            fd,
+                            node,
+                            size,
+                            session,
+                        }));
+                        let _ = stop_rx.await;
+                        let _ = s.close().await;
+                        drop(proxy);
+                    }
+                    Err(e) => done(Err(e.to_string())),
                 }
-                Err(e) => done(Err(e.to_string())),
-            }
-        })
-    });
+            })
+        });
     if let Err(e) = spawned {
         tracing::warn!(error = %e, "screencast portal thread");
     }
 }
 
-type Opened = (Screencast, ashpd::desktop::Session<Screencast>, OwnedFd, u32, Option<(u32, u32)>);
+type Opened = (
+    Screencast,
+    ashpd::desktop::Session<Screencast>,
+    OwnedFd,
+    u32,
+    Option<(u32, u32)>,
+);
 
 async fn open(kind: Kind) -> ashpd::Result<Opened> {
     let conn = ashpd::zbus::Connection::session().await?;
@@ -83,10 +98,17 @@ async fn open(kind: Kind) -> ashpd::Result<Opened> {
                 .set_persist_mode(PersistMode::DoNot),
         )
         .await?;
-    let streams = proxy.start(&session, None, Default::default()).await?.response()?;
+    let streams = proxy
+        .start(&session, None, Default::default())
+        .await?
+        .response()?;
     let stream = streams.streams().first().ok_or(ashpd::Error::NoResponse)?;
     let node = stream.pipe_wire_node_id();
-    let size = stream.size().map(|(w, h)| (w.max(0) as u32, h.max(0) as u32));
-    let fd = proxy.open_pipe_wire_remote(&session, Default::default()).await?;
+    let size = stream
+        .size()
+        .map(|(w, h)| (w.max(0) as u32, h.max(0) as u32));
+    let fd = proxy
+        .open_pipe_wire_remote(&session, Default::default())
+        .await?;
     Ok((proxy, session, fd, node, size))
 }

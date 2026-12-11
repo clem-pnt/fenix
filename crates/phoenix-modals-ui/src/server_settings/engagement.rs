@@ -1,6 +1,9 @@
 use std::rc::Rc;
 
-use gpui::{AnyElement, ClipboardItem, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, ClipboardItem, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use phoenix_api::rest::guild_manage::GuildEdit;
 use serde_json::Value;
 
@@ -9,9 +12,9 @@ use super::{
     kit::{self, Cx, divider, field, fieldset, labels, page_head, switch_field, text},
     with_state,
 };
-use phoenix_theme::{c, generated::idx, tok, z};
-use phoenix_model::{ChannelKind, Id};
 use crate::host::ModalsHost;
+use phoenix_model::{ChannelKind, Id};
+use phoenix_theme::{c, generated::idx, tok, z};
 
 pub const SUPPRESS_JOIN: u64 = 1 << 0;
 pub const SUPPRESS_PREMIUM: u64 = 1 << 1;
@@ -21,18 +24,30 @@ pub const SUPPRESS_JOIN_REPLIES: u64 = 1 << 3;
 pub const AFK_TIMEOUTS: [u32; 5] = [60, 300, 900, 1800, 3600];
 
 pub fn flags(s: &State) -> u64 {
-    s.edits.flags.unwrap_or_else(|| kit::n(s.guild_json(), "system_channel_flags"))
+    s.edits
+        .flags
+        .unwrap_or_else(|| kit::n(s.guild_json(), "system_channel_flags"))
 }
 
 pub fn guild_edit(s: &State, cx: &gpui::App) -> Option<GuildEdit> {
     let g = s.guild_json();
     let e = &s.edits;
-    let name = s.inputs.get("name").map(|i| i.read(cx).value().to_string()).filter(|n| !n.trim().is_empty() && n.trim() != kit::s(g, "name"));
-    let description = s.areas.get("description").map(|a| a.read(cx).value().to_string()).filter(|d| *d != kit::s(g, "description"));
+    let name = s
+        .inputs
+        .get("name")
+        .map(|i| i.read(cx).value().to_string())
+        .filter(|n| !n.trim().is_empty() && n.trim() != kit::s(g, "name"));
+    let description = s
+        .areas
+        .get("description")
+        .map(|a| a.read(cx).value().to_string())
+        .filter(|d| *d != kit::s(g, "description"));
     let edit = GuildEdit {
         name,
         description,
-        system_channel: e.system_channel.map(|c| c.map(phoenix_api::models::Snowflake)),
+        system_channel: e
+            .system_channel
+            .map(|c| c.map(phoenix_api::models::Snowflake)),
         afk_channel: e.afk_channel.map(|c| c.map(phoenix_api::models::Snowflake)),
         afk_timeout: e.afk_timeout,
         default_notifications: e.notify,
@@ -51,32 +66,98 @@ fn afk_label(secs: u32) -> SharedString {
 
 fn channel_value<H: ModalsHost>(app: &H, ch: Option<u64>, none: SharedString) -> AnyElement {
     let Some(ch) = ch.and_then(|c| app.channel(Id(c))) else {
-        return text(none, 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).mx(z(4.)).into_any_element();
+        return text(none, 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT)
+            .mx(z(4.))
+            .into_any_element();
     };
-    let cat = ch.parent.and_then(|p| app.channel(p)).map(|p| p.name.clone());
+    let cat = ch
+        .parent
+        .and_then(|p| app.channel(p))
+        .map(|p| p.name.clone());
     div()
         .flex()
         .items_center()
         .min_w_0()
-        .child(gpui::svg().path(phoenix_theme::icons::path(if ch.kind == ChannelKind::Voice { "speaker" } else { "hash" })).flex_none().size(z(16.)).text_color(c(tok(idx::ICON_MUTED))))
-        .child(text(ch.name.clone(), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).mx(z(4.)).flex_shrink(1.).min_w_0().truncate())
-        .children(cat.map(|n| text(n, 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED).ml(z(4.)).flex_shrink(1.).min_w_0().truncate()))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(
+                    if ch.kind == ChannelKind::Voice {
+                        "speaker"
+                    } else {
+                        "hash"
+                    },
+                ))
+                .flex_none()
+                .size(z(16.))
+                .text_color(c(tok(idx::ICON_MUTED))),
+        )
+        .child(
+            text(
+                ch.name.clone(),
+                16.,
+                20.,
+                FontWeight::NORMAL,
+                idx::TEXT_DEFAULT,
+            )
+            .mx(z(4.))
+            .flex_shrink(1.)
+            .min_w_0()
+            .truncate(),
+        )
+        .children(cat.map(|n| {
+            text(n, 14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED)
+                .ml(z(4.))
+                .flex_shrink(1.)
+                .min_w_0()
+                .truncate()
+        }))
         .into_any_element()
 }
 
 fn channels<H: ModalsHost>(app: &H, guild: Id, kind: ChannelKind) -> Vec<Id> {
-    let mut v: Vec<&phoenix_model::Channel> = app.guild_channels(guild).into_iter().flatten().filter_map(|id| app.channel(*id)).filter(|ch| ch.kind == kind).collect();
-    v.sort_by_key(|ch| (ch.parent.and_then(|p| app.channel(p)).map(|p| p.position).unwrap_or(-1), ch.position));
+    let mut v: Vec<&phoenix_model::Channel> = app
+        .guild_channels(guild)
+        .into_iter()
+        .flatten()
+        .filter_map(|id| app.channel(*id))
+        .filter(|ch| ch.kind == kind)
+        .collect();
+    v.sort_by_key(|ch| {
+        (
+            ch.parent
+                .and_then(|p| app.channel(p))
+                .map(|p| p.position)
+                .unwrap_or(-1),
+            ch.position,
+        )
+    });
     v.into_iter().map(|ch| ch.id).collect()
 }
 
 #[allow(clippy::too_many_arguments)]
-fn channel_dropdown<H: ModalsHost>(app: &H, s: &State, id: &'static str, kind: ChannelKind, cur: Option<u64>, none: SharedString, set: fn(&mut State, Option<u64>), cx: &mut Cx<H>) -> AnyElement {
+fn channel_dropdown<H: ModalsHost>(
+    app: &H,
+    s: &State,
+    id: &'static str,
+    kind: ChannelKind,
+    cur: Option<u64>,
+    none: SharedString,
+    set: fn(&mut State, Option<u64>),
+    cx: &mut Cx<H>,
+) -> AnyElement {
     let list = channels(app, s.guild, kind);
     let mut opts: Vec<SharedString> = vec![none.clone()];
-    opts.extend(list.iter().map(|c| app.channel(*c).map(|ch| ch.name.clone()).unwrap_or_default()));
-    let at = cur.and_then(|c| list.iter().position(|x| x.0 == c)).map_or(0, |p| p + 1);
-    let ids: Vec<Option<u64>> = std::iter::once(None).chain(list.iter().map(|c| Some(c.0))).collect();
+    opts.extend(list.iter().map(|c| {
+        app.channel(*c)
+            .map(|ch| ch.name.clone())
+            .unwrap_or_default()
+    }));
+    let at = cur
+        .and_then(|c| list.iter().position(|x| x.0 == c))
+        .map_or(0, |p| p + 1);
+    let ids: Vec<Option<u64>> = std::iter::once(None)
+        .chain(list.iter().map(|c| Some(c.0)))
+        .collect();
     kit::dropdown(
         s,
         id,
@@ -101,7 +182,17 @@ fn copy_input<H: ModalsHost>(id: &'static str, value: String, cx: &mut Cx<H>) ->
         .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
         .flex()
         .items_center()
-        .child(div().flex_1().min_w_0().pl(z(10.)).mr(z(10.)).truncate().text_size(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(value))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .pl(z(10.))
+                .mr(z(10.))
+                .truncate()
+                .text_size(z(16.))
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .child(value),
+        )
         .child(
             div()
                 .id(id)
@@ -118,7 +209,13 @@ fn copy_input<H: ModalsHost>(id: &'static str, value: String, cx: &mut Cx<H>) ->
                 .flex()
                 .items_center()
                 .cursor_pointer()
-                .child(text(phoenix_i18n::t!("gs.eng.copy"), 14., 16., FontWeight::MEDIUM, idx::CONTROL_SECONDARY_TEXT_DEFAULT))
+                .child(text(
+                    phoenix_i18n::t!("gs.eng.copy"),
+                    14.,
+                    16.,
+                    FontWeight::MEDIUM,
+                    idx::CONTROL_SECONDARY_TEXT_DEFAULT,
+                ))
                 .on_click(cx.listener(move |a, _, _, cx| {
                     cx.write_to_clipboard(ClipboardItem::new_string(v.clone()));
                     a.parity_toast(phoenix_i18n::t!("gs.eng.copied"), cx);
@@ -127,7 +224,13 @@ fn copy_input<H: ModalsHost>(id: &'static str, value: String, cx: &mut Cx<H>) ->
         .into_any_element()
 }
 
-fn radio<H: ModalsHost>(id: (&'static str, usize), label: SharedString, on: bool, cx: &mut Cx<H>, pick: impl Fn(&mut State) + 'static) -> AnyElement {
+fn radio<H: ModalsHost>(
+    id: (&'static str, usize),
+    label: SharedString,
+    on: bool,
+    cx: &mut Cx<H>,
+    pick: impl Fn(&mut State) + 'static,
+) -> AnyElement {
     div()
         .id(id)
         .relative()
@@ -136,7 +239,13 @@ fn radio<H: ModalsHost>(id: (&'static str, usize), label: SharedString, on: bool
         .flex()
         .items_center()
         .cursor_pointer()
-        .child(div().absolute().left_0().top_0().child(phoenix_ui_kit::controls::radio_indicator(on)))
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .child(phoenix_ui_kit::controls::radio_indicator(on)),
+        )
         .child(text(label, 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT))
         .on_click(cx.listener(move |_, _, _, cx| {
             with_state(&pick);
@@ -146,7 +255,11 @@ fn radio<H: ModalsHost>(id: (&'static str, usize), label: SharedString, on: bool
 }
 
 fn half(a: impl IntoElement, b: impl IntoElement) -> gpui::Div {
-    div().flex().gap(z(16.)).child(div().flex_1().min_w_0().child(a)).child(div().flex_1().min_w_0().child(b))
+    div()
+        .flex()
+        .gap(z(16.))
+        .child(div().flex_1().min_w_0().child(a))
+        .child(div().flex_1().min_w_0().child(b))
 }
 
 pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
@@ -155,34 +268,104 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let flip = |bit: u64| {
         move |s: &mut State| {
             let cur = flags(s);
-            s.edits.flags = Some(cur ^ bit).filter(|v| *v != kit::n(s.guild_json(), "system_channel_flags"));
+            s.edits.flags =
+                Some(cur ^ bit).filter(|v| *v != kit::n(s.guild_json(), "system_channel_flags"));
         }
     };
-    let sys = s.edits.system_channel.unwrap_or_else(|| kit::id_of(g, "system_channel_id"));
+    let sys = s
+        .edits
+        .system_channel
+        .unwrap_or_else(|| kit::id_of(g, "system_channel_id"));
     let sys_row = div()
         .flex()
         .gap(z(24.))
-        .child(labels(phoenix_i18n::t!("gs.eng.sys_channel"), Some(phoenix_i18n::t!("gs.eng.sys_channel_desc"))).flex_1())
-        .child(div().flex_1().min_w_0().child(channel_dropdown(app, s, "sys", ChannelKind::Text, sys, phoenix_i18n::t!("gs.eng.no_sys"), |s, v| s.edits.system_channel = Some(v), cx)));
+        .child(
+            labels(
+                phoenix_i18n::t!("gs.eng.sys_channel"),
+                Some(phoenix_i18n::t!("gs.eng.sys_channel_desc")),
+            )
+            .flex_1(),
+        )
+        .child(div().flex_1().min_w_0().child(channel_dropdown(
+            app,
+            s,
+            "sys",
+            ChannelKind::Text,
+            sys,
+            phoenix_i18n::t!("gs.eng.no_sys"),
+            |s, v| s.edits.system_channel = Some(v),
+            cx,
+        )));
     let system = fieldset(
         phoenix_i18n::t!("gs.eng.system"),
         Some(phoenix_i18n::t!("gs.eng.system_desc")),
         vec![
-            switch_field("ss-sys-join", phoenix_i18n::t!("gs.eng.join"), None, f & SUPPRESS_JOIN == 0, flip(SUPPRESS_JOIN), cx),
-            switch_field("ss-sys-replies", phoenix_i18n::t!("gs.eng.join_replies"), None, f & SUPPRESS_JOIN_REPLIES == 0, flip(SUPPRESS_JOIN_REPLIES), cx),
-            switch_field("ss-sys-boost", phoenix_i18n::t!("gs.eng.boost"), None, f & SUPPRESS_PREMIUM == 0, flip(SUPPRESS_PREMIUM), cx),
-            switch_field("ss-sys-tips", phoenix_i18n::t!("gs.eng.tips"), None, f & SUPPRESS_GUILD_REMINDER == 0, flip(SUPPRESS_GUILD_REMINDER), cx),
+            switch_field(
+                "ss-sys-join",
+                phoenix_i18n::t!("gs.eng.join"),
+                None,
+                f & SUPPRESS_JOIN == 0,
+                flip(SUPPRESS_JOIN),
+                cx,
+            ),
+            switch_field(
+                "ss-sys-replies",
+                phoenix_i18n::t!("gs.eng.join_replies"),
+                None,
+                f & SUPPRESS_JOIN_REPLIES == 0,
+                flip(SUPPRESS_JOIN_REPLIES),
+                cx,
+            ),
+            switch_field(
+                "ss-sys-boost",
+                phoenix_i18n::t!("gs.eng.boost"),
+                None,
+                f & SUPPRESS_PREMIUM == 0,
+                flip(SUPPRESS_PREMIUM),
+                cx,
+            ),
+            switch_field(
+                "ss-sys-tips",
+                phoenix_i18n::t!("gs.eng.tips"),
+                None,
+                f & SUPPRESS_GUILD_REMINDER == 0,
+                flip(SUPPRESS_GUILD_REMINDER),
+                cx,
+            ),
             sys_row.into_any_element(),
         ],
     );
-    let feed_on = !g.get("features").and_then(Value::as_array).is_some_and(|f| f.iter().any(|x| x == "ACTIVITY_FEED_DISABLED_BY_USER"));
+    let feed_on = !g
+        .get("features")
+        .and_then(Value::as_array)
+        .is_some_and(|f| f.iter().any(|x| x == "ACTIVITY_FEED_DISABLED_BY_USER"));
     let feed = fieldset(
         phoenix_i18n::t!("gs.eng.feed"),
         Some(phoenix_i18n::t!("gs.eng.feed_desc")),
-        vec![div().flex().gap(z(24.)).child(labels(phoenix_i18n::t!("gs.eng.feed_show"), None).flex_1().pt(z(2.))).child(phoenix_ui_kit::controls::switch("ss-feed", feed_on)).into_any_element()],
+        vec![
+            div()
+                .flex()
+                .gap(z(24.))
+                .child(
+                    labels(phoenix_i18n::t!("gs.eng.feed_show"), None)
+                        .flex_1()
+                        .pt(z(2.)),
+                )
+                .child(phoenix_ui_kit::controls::switch("ss-feed", feed_on))
+                .into_any_element(),
+        ],
     );
-    let notify = s.edits.notify.unwrap_or(kit::n(g, "default_message_notifications") as u8);
-    let set_notify = |v: u8| move |s: &mut State| s.edits.notify = Some(v).filter(|v| u64::from(*v) != kit::n(s.guild_json(), "default_message_notifications"));
+    let notify = s
+        .edits
+        .notify
+        .unwrap_or(kit::n(g, "default_message_notifications") as u8);
+    let set_notify = |v: u8| {
+        move |s: &mut State| {
+            s.edits.notify = Some(v).filter(|v| {
+                u64::from(*v) != kit::n(s.guild_json(), "default_message_notifications")
+            })
+        }
+    };
     let notifications = field(
         phoenix_i18n::t!("gs.eng.notify"),
         Some(phoenix_i18n::t!("gs.eng.notify_desc")),
@@ -196,31 +379,79 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
                     .flex()
                     .flex_col()
                     .gap(z(16.))
-                    .child(radio(("ss-notify", 0), phoenix_i18n::t!("gs.eng.notify_all"), notify == 0, cx, set_notify(0)))
-                    .child(radio(("ss-notify", 1), phoenix_i18n::t!("gs.eng.notify_mentions"), notify == 1, cx, set_notify(1))),
+                    .child(radio(
+                        ("ss-notify", 0),
+                        phoenix_i18n::t!("gs.eng.notify_all"),
+                        notify == 0,
+                        cx,
+                        set_notify(0),
+                    ))
+                    .child(radio(
+                        ("ss-notify", 1),
+                        phoenix_i18n::t!("gs.eng.notify_mentions"),
+                        notify == 1,
+                        cx,
+                        set_notify(1),
+                    )),
             )
-            .child(text(phoenix_i18n::t!("gs.eng.notify_hint"), 12., 16., FontWeight::NORMAL, idx::TEXT_SUBTLE)),
+            .child(text(
+                phoenix_i18n::t!("gs.eng.notify_hint"),
+                12.,
+                16.,
+                FontWeight::NORMAL,
+                idx::TEXT_SUBTLE,
+            )),
     );
-    let afk = s.edits.afk_channel.unwrap_or_else(|| kit::id_of(g, "afk_channel_id"));
-    let timeout = s.edits.afk_timeout.unwrap_or(kit::n(g, "afk_timeout") as u32);
+    let afk = s
+        .edits
+        .afk_channel
+        .unwrap_or_else(|| kit::id_of(g, "afk_channel_id"));
+    let timeout = s
+        .edits
+        .afk_timeout
+        .unwrap_or(kit::n(g, "afk_timeout") as u32);
     let t_at = AFK_TIMEOUTS.iter().position(|t| *t == timeout);
     let inactive = div()
         .flex()
         .flex_col()
         .child(
             half(
-                field(phoenix_i18n::t!("gs.eng.afk_channel"), None, channel_dropdown(app, s, "afk", ChannelKind::Voice, afk, phoenix_i18n::t!("gs.eng.no_afk"), |s, v| s.edits.afk_channel = Some(v), cx)),
+                field(
+                    phoenix_i18n::t!("gs.eng.afk_channel"),
+                    None,
+                    channel_dropdown(
+                        app,
+                        s,
+                        "afk",
+                        ChannelKind::Voice,
+                        afk,
+                        phoenix_i18n::t!("gs.eng.no_afk"),
+                        |s, v| s.edits.afk_channel = Some(v),
+                        cx,
+                    ),
+                ),
                 field(
                     phoenix_i18n::t!("gs.eng.afk_timeout"),
                     None,
                     kit::dropdown(
                         s,
                         "afk_timeout",
-                        text(afk_label(timeout), 16., 20., FontWeight::NORMAL, idx::TEXT_STRONG).into_any_element(),
+                        text(
+                            afk_label(timeout),
+                            16.,
+                            20.,
+                            FontWeight::NORMAL,
+                            idx::TEXT_STRONG,
+                        )
+                        .into_any_element(),
                         AFK_TIMEOUTS.iter().map(|t| afk_label(*t)).collect(),
                         t_at,
                         Rc::new(|_: &mut H, i: usize, _: &mut Cx<H>| {
-                            with_state(|s| s.edits.afk_timeout = Some(AFK_TIMEOUTS[i]).filter(|t| u64::from(*t) != kit::n(s.guild_json(), "afk_timeout")));
+                            with_state(|s| {
+                                s.edits.afk_timeout = Some(AFK_TIMEOUTS[i]).filter(|t| {
+                                    u64::from(*t) != kit::n(s.guild_json(), "afk_timeout")
+                                })
+                            });
                         }),
                         cx,
                     ),
@@ -228,10 +459,22 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
             )
             .mb(z(8.)),
         )
-        .child(text(phoenix_i18n::t!("gs.eng.afk_desc"), 14., 18., FontWeight::MEDIUM, idx::TEXT_SUBTLE));
+        .child(text(
+            phoenix_i18n::t!("gs.eng.afk_desc"),
+            14.,
+            18.,
+            FontWeight::MEDIUM,
+            idx::TEXT_SUBTLE,
+        ));
     let w = s.get("widget").cloned().unwrap_or(Value::Null);
-    let w_on = s.edits.widget_enabled.unwrap_or_else(|| w.get("enabled").and_then(Value::as_bool).unwrap_or(false));
-    let w_ch = s.edits.widget_channel.unwrap_or_else(|| kit::id_of(&w, "channel_id"));
+    let w_on = s
+        .edits
+        .widget_enabled
+        .unwrap_or_else(|| w.get("enabled").and_then(Value::as_bool).unwrap_or(false));
+    let w_ch = s
+        .edits
+        .widget_channel
+        .unwrap_or_else(|| kit::id_of(&w, "channel_id"));
     let gid = s.guild.0.to_string();
     let widget = fieldset(
         phoenix_i18n::t!("gs.eng.widget"),
@@ -280,7 +523,10 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
         .flex()
         .flex_col()
         .gap(z(40.))
-        .child(page_head(phoenix_i18n::t!("menu.gs.engagement"), Some(phoenix_i18n::t!("gs.eng.desc"))))
+        .child(page_head(
+            phoenix_i18n::t!("menu.gs.engagement"),
+            Some(phoenix_i18n::t!("gs.eng.desc")),
+        ))
         .child(system)
         .child(divider())
         .child(feed)
@@ -309,7 +555,10 @@ mod tests {
         let mut s = state();
         assert_eq!(flags(&s) & SUPPRESS_PREMIUM, 0);
         s.edits.flags = Some(13 ^ SUPPRESS_PREMIUM);
-        let cx_free = GuildEdit { system_channel_flags: Some(15), ..Default::default() };
+        let cx_free = GuildEdit {
+            system_channel_flags: Some(15),
+            ..Default::default()
+        };
         assert_eq!(cx_free.system_channel_flags, Some(15));
         s.edits.flags = Some(13 ^ SUPPRESS_PREMIUM ^ SUPPRESS_PREMIUM).filter(|v| *v != 13);
         assert_eq!(s.edits.flags, None);

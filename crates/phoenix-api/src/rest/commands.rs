@@ -29,7 +29,11 @@ pub struct CommandOption {
     pub min_length: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_length: Option<u64>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "null_default")]
+    #[serde(
+        default,
+        skip_serializing_if = "Vec::is_empty",
+        deserialize_with = "null_default"
+    )]
     pub channel_types: Vec<u8>,
 }
 
@@ -70,7 +74,15 @@ pub struct CommandApplication {
 
 impl CommandApplication {
     pub fn bot_user(&self) -> Option<Snowflake> {
-        self.bot_id.or_else(|| self.bot.as_ref()?.get("id")?.as_str()?.parse::<u64>().ok().map(Snowflake))
+        self.bot_id.or_else(|| {
+            self.bot
+                .as_ref()?
+                .get("id")?
+                .as_str()?
+                .parse::<u64>()
+                .ok()
+                .map(Snowflake)
+        })
     }
 }
 
@@ -124,7 +136,14 @@ fn base(kind: u8, app: Snowflake, t: InteractionTarget, session: &str, data: Val
     base_with(kind, app, t, session, data, nonce())
 }
 
-fn base_with(kind: u8, app: Snowflake, t: InteractionTarget, session: &str, data: Value, nonce: u64) -> Value {
+fn base_with(
+    kind: u8,
+    app: Snowflake,
+    t: InteractionTarget,
+    session: &str,
+    data: Value,
+    nonce: u64,
+) -> Value {
     let mut v = json!({
         "type": kind,
         "application_id": app,
@@ -150,15 +169,47 @@ fn command_data(cmd: &ApplicationCommand, options: Value) -> Value {
     })
 }
 
-pub fn slash_body(cmd: &ApplicationCommand, t: InteractionTarget, session: &str, options: Value, nonce: u64) -> Value {
-    base_with(2, cmd.application_id, t, session, command_data(cmd, options), nonce)
+pub fn slash_body(
+    cmd: &ApplicationCommand,
+    t: InteractionTarget,
+    session: &str,
+    options: Value,
+    nonce: u64,
+) -> Value {
+    base_with(
+        2,
+        cmd.application_id,
+        t,
+        session,
+        command_data(cmd, options),
+        nonce,
+    )
 }
 
-pub fn autocomplete_body(cmd: &ApplicationCommand, t: InteractionTarget, session: &str, options: Value, nonce: u64) -> Value {
-    base_with(4, cmd.application_id, t, session, command_data(cmd, options), nonce)
+pub fn autocomplete_body(
+    cmd: &ApplicationCommand,
+    t: InteractionTarget,
+    session: &str,
+    options: Value,
+    nonce: u64,
+) -> Value {
+    base_with(
+        4,
+        cmd.application_id,
+        t,
+        session,
+        command_data(cmd, options),
+        nonce,
+    )
 }
 
-pub fn context_body(cmd: &ApplicationCommand, t: InteractionTarget, session: &str, target: Snowflake, nonce: u64) -> Value {
+pub fn context_body(
+    cmd: &ApplicationCommand,
+    t: InteractionTarget,
+    session: &str,
+    target: Snowflake,
+    nonce: u64,
+) -> Value {
     let mut data = command_data(cmd, json!([]));
     data["target_id"] = json!(target);
     base_with(2, cmd.application_id, t, session, data, nonce)
@@ -185,8 +236,21 @@ pub fn component_body(
     b
 }
 
-pub fn modal_body(app: Snowflake, t: InteractionTarget, session: &str, modal_id: Snowflake, custom_id: &str, components: Value) -> Value {
-    base(5, app, t, session, json!({ "id": modal_id, "custom_id": custom_id, "components": components }))
+pub fn modal_body(
+    app: Snowflake,
+    t: InteractionTarget,
+    session: &str,
+    modal_id: Snowflake,
+    custom_id: &str,
+    components: Value,
+) -> Value {
+    base(
+        5,
+        app,
+        t,
+        session,
+        json!({ "id": modal_id, "custom_id": custom_id, "components": components }),
+    )
 }
 
 impl RestClient {
@@ -195,7 +259,8 @@ impl RestClient {
     }
 
     pub async fn create_interaction(&self, body: Value) -> Result<()> {
-        self.call_empty(Method::POST, "/interactions", Body::Json(body)).await
+        self.call_empty(Method::POST, "/interactions", Body::Json(body))
+            .await
     }
 }
 
@@ -205,9 +270,18 @@ mod tests {
 
     #[test]
     fn paths() {
-        assert_eq!(index_path(CommandScope::Guild(Snowflake(1))), "/guilds/1/application-command-index");
-        assert_eq!(index_path(CommandScope::Channel(Snowflake(2))), "/channels/2/application-command-index");
-        assert_eq!(index_path(CommandScope::Me), "/users/@me/application-command-index");
+        assert_eq!(
+            index_path(CommandScope::Guild(Snowflake(1))),
+            "/guilds/1/application-command-index"
+        );
+        assert_eq!(
+            index_path(CommandScope::Channel(Snowflake(2))),
+            "/channels/2/application-command-index"
+        );
+        assert_eq!(
+            index_path(CommandScope::Me),
+            "/users/@me/application-command-index"
+        );
     }
 
     #[test]
@@ -223,8 +297,17 @@ mod tests {
         let m = idx.matching("PIN");
         assert_eq!(m.len(), 1);
         assert_eq!(m[0].options[0].kind, 3);
-        let t = InteractionTarget { guild: Some(Snowflake(3)), channel: Snowflake(4) };
-        let b = slash_body(m[0], t, "sess", json!([{"type":3,"name":"text","value":"hi"}]), 77);
+        let t = InteractionTarget {
+            guild: Some(Snowflake(3)),
+            channel: Snowflake(4),
+        };
+        let b = slash_body(
+            m[0],
+            t,
+            "sess",
+            json!([{"type":3,"name":"text","value":"hi"}]),
+            77,
+        );
         assert_eq!(b["type"], 2);
         assert_eq!(b["nonce"], "77");
         assert_eq!(autocomplete_body(m[0], t, "s", json!([]), 1)["type"], 4);
@@ -232,12 +315,36 @@ mod tests {
         assert_eq!(ctx["data"]["target_id"], "12");
         assert_eq!(b["guild_id"], "3");
         assert_eq!(b["data"]["version"], "6");
-        let c = component_body(Snowflake(9), InteractionTarget { guild: None, channel: Snowflake(4) }, "s", Snowflake(8), 0, "btn", 2, None);
+        let c = component_body(
+            Snowflake(9),
+            InteractionTarget {
+                guild: None,
+                channel: Snowflake(4),
+            },
+            "s",
+            Snowflake(8),
+            0,
+            "btn",
+            2,
+            None,
+        );
         assert_eq!(c["type"], 3);
         assert!(c.get("guild_id").is_none());
         assert_eq!(c["data"]["custom_id"], "btn");
-        let s = component_body(Snowflake(9), t, "s", Snowflake(8), 0, "sel", 3, Some(&["a".into()]));
+        let s = component_body(
+            Snowflake(9),
+            t,
+            "s",
+            Snowflake(8),
+            0,
+            "sel",
+            3,
+            Some(&["a".into()]),
+        );
         assert_eq!(s["data"]["values"][0], "a");
-        assert_eq!(modal_body(Snowflake(9), t, "s", Snowflake(1), "m", json!([]))["type"], 5);
+        assert_eq!(
+            modal_body(Snowflake(9), t, "s", Snowflake(1), "m", json!([]))["type"],
+            5
+        );
     }
 }

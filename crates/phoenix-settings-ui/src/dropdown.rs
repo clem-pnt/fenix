@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, Div, ElementId, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder};
+use gpui::{
+    AnyElement, Context, Div, ElementId, InteractiveElement, IntoElement, ParentElement,
+    SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
+};
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls;
 
@@ -17,8 +20,21 @@ pub fn dropdown<H: SettingsHost>(
     on_pick: impl Fn(&mut H, usize, &mut Context<H>) + Clone + 'static,
     cx: &mut Context<H>,
 ) -> AnyElement {
-    let field = controls::select_field(eid(format!("sel-{id}")), opts.get(cur).cloned().unwrap_or_default());
-    dropdown_with(app, id, field, opts, cur, z(width).into(), false, on_pick, cx)
+    let field = controls::select_field(
+        eid(format!("sel-{id}")),
+        opts.get(cur).cloned().unwrap_or_default(),
+    );
+    dropdown_with(
+        app,
+        id,
+        field,
+        opts,
+        cur,
+        z(width).into(),
+        false,
+        on_pick,
+        cx,
+    )
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -38,12 +54,24 @@ pub fn dropdown_with<H: SettingsHost>(
         .w_full()
         .when(open, |d| {
             d.relative().child(
-                div().absolute().top(z(-1.)).bottom(z(-1.)).left(z(-1.)).right(z(-1.)).rounded(z(8.)).border_2().border_color(c(tok(idx::INPUT_BORDER_ACTIVE))),
+                div()
+                    .absolute()
+                    .top(z(-1.))
+                    .bottom(z(-1.))
+                    .left(z(-1.))
+                    .right(z(-1.))
+                    .rounded(z(8.))
+                    .border_2()
+                    .border_color(c(tok(idx::INPUT_BORDER_ACTIVE))),
             )
         })
         .on_click(cx.listener(move |a, _, _, cx| {
             if let Some(s) = a.settings_mut() {
-                s.open_select = if s.open_select == Some(id) { None } else { Some(id) };
+                s.open_select = if s.open_select == Some(id) {
+                    None
+                } else {
+                    Some(id)
+                };
             }
             cx.notify();
         }));
@@ -62,7 +90,13 @@ pub fn dropdown_with<H: SettingsHost>(
             .border_1()
             .border_color(c(tok(idx::BORDER_SUBTLE)))
             .bg(c(tok(idx::BACKGROUND_SURFACE_HIGHER)))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.16), offset: gpui::point(z(0.), z(2.)), blur_radius: z(8.), spread_radius: z(0.), inset: false }])
+            .shadow(vec![gpui::BoxShadow {
+                color: gpui::hsla(0., 0., 0., 0.16),
+                offset: gpui::point(z(0.), z(2.)),
+                blur_radius: z(8.),
+                spread_radius: z(0.),
+                inset: false,
+            }])
             .occlude()
             .children(opts.into_iter().enumerate().map(|(i, o)| {
                 let f = on_pick.clone();
@@ -79,9 +113,21 @@ pub fn dropdown_with<H: SettingsHost>(
                     .cursor_pointer()
                     .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
                     .on_click(cx.listener(move |a, _, _, cx| f(a, i, cx)))
-                    .child(div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_STRONG))).child(o))
+                    .child(
+                        div()
+                            .text_size(z(16.))
+                            .line_height(z(20.))
+                            .text_color(c(tok(idx::TEXT_STRONG)))
+                            .child(o),
+                    )
                     .when(i == cur, |d| {
-                        d.child(gpui::svg().path(phoenix_theme::icons::path("check")).size(z(20.)).flex_none().text_color(c(tok(idx::TEXT_STRONG))))
+                        d.child(
+                            gpui::svg()
+                                .path(phoenix_theme::icons::path("check"))
+                                .size(z(20.))
+                                .flex_none()
+                                .text_color(c(tok(idx::TEXT_STRONG))),
+                        )
                     })
             }));
         wrap = wrap.child(gpui::deferred(list).with_priority(2));

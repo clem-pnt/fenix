@@ -1,6 +1,9 @@
 use std::{cell::RefCell, rc::Rc};
 
-use gpui::{AnyElement, App, ClipboardEntry, ClipboardItem, Context, Image, Pixels, Point, SharedString, Window};
+use gpui::{
+    AnyElement, App, ClipboardEntry, ClipboardItem, Context, Image, Pixels, Point, SharedString,
+    Window,
+};
 use phoenix_backend::{guard::GuardedWrite, types::home::RelAction};
 use phoenix_i18n::t;
 use phoenix_modals_ui::{
@@ -17,7 +20,10 @@ use crate::extra_view::Area;
 pub enum Target {
     Textarea,
     FriendRow(Id),
-    ProfileOverflow { user: Id, guild: Option<Id> },
+    ProfileOverflow {
+        user: Id,
+        guild: Option<Id>,
+    },
     ShopLook(Id),
     FriendActions(Id),
     EditProfile(Id),
@@ -29,23 +35,58 @@ pub enum Target {
     Image(SharedString),
     WishlistAdd,
     WishlistMore(Option<String>),
-    AnnouncementSend { channel: Id, can_thread: bool },
-    ModViewRoles { user: Id, guild: Id },
+    AnnouncementSend {
+        channel: Id,
+        can_thread: bool,
+    },
+    ModViewRoles {
+        user: Id,
+        guild: Id,
+    },
     QuestMore(Box<Quest>),
     QuestBarMore(Box<Quest>),
-    SecurityKey { id: String, name: SharedString, last: bool },
+    SecurityKey {
+        id: String,
+        name: SharedString,
+        last: bool,
+    },
     BoostBar(Id),
-    Role { guild: Id, role: u64 },
+    Role {
+        guild: Id,
+        role: u64,
+    },
     ChannelMention(Id),
-    AttachmentLink { url: SharedString, name: SharedString },
-    PipSwitch { channel: Id, shown: Id },
-    Sound { id: Id, guild: Option<Id> },
+    AttachmentLink {
+        url: SharedString,
+        name: SharedString,
+    },
+    PipSwitch {
+        channel: Id,
+        shown: Id,
+    },
+    Sound {
+        id: Id,
+        guild: Option<Id>,
+    },
     SoundboardVolume(Option<Id>),
-    RoleMention { guild: Id, role: u64 },
+    RoleMention {
+        guild: Id,
+        role: u64,
+    },
     ProfileRole(Id),
-    SearchResult { channel: Id, msg: Id, author: Id, pinned: bool, kind: u8, link: Option<SharedString> },
+    SearchResult {
+        channel: Id,
+        msg: Id,
+        author: Id,
+        pinned: bool,
+        kind: u8,
+        link: Option<SharedString>,
+    },
     MemberActivity,
-    FeedCard { user: Id, app: Option<Id> },
+    FeedCard {
+        user: Id,
+        app: Option<Id>,
+    },
 }
 
 thread_local! {
@@ -85,7 +126,10 @@ pub fn place(target: &Target, pos: Point<Pixels>, items: Vec<MenuItem>) -> Optio
     });
     let corner = match target {
         Target::DmMore | Target::Role { .. } => gpui::Anchor::TopLeft,
-        Target::WishlistAdd | Target::WishlistMore(_) | Target::SecurityKey { .. } | Target::MemberActivity => gpui::Anchor::TopRight,
+        Target::WishlistAdd
+        | Target::WishlistMore(_)
+        | Target::SecurityKey { .. }
+        | Target::MemberActivity => gpui::Anchor::TopRight,
         Target::AnnouncementSend { .. } => gpui::Anchor::BottomRight,
         Target::SettingsMore => gpui::Anchor::BottomCenter,
         _ => return Some(context_menu::render(pos, items, dismiss)),
@@ -96,20 +140,49 @@ pub fn place(target: &Target, pos: Point<Pixels>, items: Vec<MenuItem>) -> Optio
     })
 }
 
-pub fn confirm_relationship<H: FormHost + phoenix_host::SharedHost>(app: &H, user: Id, block: bool, cx: &mut Context<H>) {
-    let name = app.cached_user(user).map(|u| u.display_name.to_string()).unwrap_or_default();
+pub fn confirm_relationship<H: FormHost + phoenix_host::SharedHost>(
+    app: &H,
+    user: Id,
+    block: bool,
+    cx: &mut Context<H>,
+) {
+    let name = app
+        .cached_user(user)
+        .map(|u| u.display_name.to_string())
+        .unwrap_or_default();
     let (title, body, submit, action) = if block {
-        (t!("block.title", name = name.clone()), t!("block.body", name = name), t!("menu.block"), RelAction::Block)
+        (
+            t!("block.title", name = name.clone()),
+            t!("block.body", name = name),
+            t!("menu.block"),
+            RelAction::Block,
+        )
     } else {
-        (t!("friends.remove_title", name = name.clone()), t!("friends.remove_body", name = name), t!("menu.remove_friend"), RelAction::Remove)
+        (
+            t!("friends.remove_title", name = name.clone()),
+            t!("friends.remove_body", name = name),
+            t!("menu.remove_friend"),
+            RelAction::Remove,
+        )
     };
-    let mut form = Form::<H>::confirm(title, body, submit, true, Rc::new(move |a: &mut H, _, _, cx| a.relationship_action(user, action.clone(), cx)));
+    let mut form = Form::<H>::confirm(
+        title,
+        body,
+        submit,
+        true,
+        Rc::new(move |a: &mut H, _, _, cx| a.relationship_action(user, action.clone(), cx)),
+    );
     form.width = 400.;
     H::open_form(form, None);
     cx.notify();
 }
 
-pub fn rename_security_key<H: FormHost + ModalsHost>(id: String, name: SharedString, w: &mut Window, cx: &mut Context<H>) {
+pub fn rename_security_key<H: FormHost + ModalsHost>(
+    id: String,
+    name: SharedString,
+    w: &mut Window,
+    cx: &mut Context<H>,
+) {
     let form = Form::<H> {
         title: t!("settings.mfa.key_rename_title"),
         subtitle: None,
@@ -132,7 +205,13 @@ pub fn rename_security_key<H: FormHost + ModalsHost>(id: String, name: SharedStr
     cx.notify();
 }
 
-pub fn delete_security_key<H: FormHost + ModalsHost>(app: &mut H, id: String, last: bool, w: &mut Window, cx: &mut Context<H>) {
+pub fn delete_security_key<H: FormHost + ModalsHost>(
+    app: &mut H,
+    id: String,
+    last: bool,
+    w: &mut Window,
+    cx: &mut Context<H>,
+) {
     if !last {
         app.blocked_write(GuardedWrite::delete_webauthn(&id), cx);
         return;
@@ -154,13 +233,26 @@ pub fn copy_image<H: ModalsHost>(url: SharedString, cx: &mut Context<H>) {
         use futures::AsyncReadExt;
         let mut bytes = Vec::new();
         let ok = match http.get(&url, Default::default(), true).await {
-            Ok(mut r) => r.status().is_success() && r.body_mut().read_to_end(&mut bytes).await.is_ok(),
+            Ok(mut r) => {
+                r.status().is_success() && r.body_mut().read_to_end(&mut bytes).await.is_ok()
+            }
             Err(_) => false,
         };
-        let png = if ok { cx.background_executor().spawn(async move { to_png(&bytes) }).await } else { None };
+        let png = if ok {
+            cx.background_executor()
+                .spawn(async move { to_png(&bytes) })
+                .await
+        } else {
+            None
+        };
         let _ = this.update(cx, |a, cx| match png {
             Some(png) => {
-                cx.write_to_clipboard(ClipboardItem { entries: vec![ClipboardEntry::Image(Image::from_bytes(gpui::ImageFormat::Png, png))] });
+                cx.write_to_clipboard(ClipboardItem {
+                    entries: vec![ClipboardEntry::Image(Image::from_bytes(
+                        gpui::ImageFormat::Png,
+                        png,
+                    ))],
+                });
                 a.parity_toast(t!("viewer.image_copied"), cx);
             }
             None => a.parity_toast(t!("viewer.image_copy_failed"), cx),
@@ -178,10 +270,16 @@ pub fn save_file_as<H: ModalsHost>(url: SharedString, name: String, cx: &mut Con
         let Ok(Ok(Some(path))) = rx.await else { return };
         let mut bytes = Vec::new();
         let ok = match http.get(&url, Default::default(), true).await {
-            Ok(mut r) => r.status().is_success() && r.body_mut().read_to_end(&mut bytes).await.is_ok(),
+            Ok(mut r) => {
+                r.status().is_success() && r.body_mut().read_to_end(&mut bytes).await.is_ok()
+            }
             Err(_) => false,
         };
-        let written = ok && cx.background_executor().spawn(async move { std::fs::write(path, bytes).is_ok() }).await;
+        let written = ok
+            && cx
+                .background_executor()
+                .spawn(async move { std::fs::write(path, bytes).is_ok() })
+                .await;
         if !written {
             let _ = this.update(cx, |a, cx| a.parity_toast(t!("viewer.save_failed"), cx));
         }
@@ -200,10 +298,14 @@ pub fn pip_items(streams: Vec<(Id, String)>, prefer: fn(Id)) -> Vec<MenuItem> {
     streams
         .into_iter()
         .map(|(u, name)| {
-            MenuItem::action(t!("pip.switch_stream", username = name), None, move |_, w: &mut Window, _: &mut App| {
-                prefer(u);
-                w.refresh();
-            })
+            MenuItem::action(
+                t!("pip.switch_stream", username = name),
+                None,
+                move |_, w: &mut Window, _: &mut App| {
+                    prefer(u);
+                    w.refresh();
+                },
+            )
         })
         .collect()
 }

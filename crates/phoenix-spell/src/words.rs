@@ -9,7 +9,9 @@ fn push(out: &mut Vec<Range<usize>>, r: Range<usize>) {
 }
 
 fn token_end(text: &str, from: usize) -> usize {
-    text[from..].find(char::is_whitespace).map_or(text.len(), |i| from + i)
+    text[from..]
+        .find(char::is_whitespace)
+        .map_or(text.len(), |i| from + i)
 }
 
 fn urls(text: &str, out: &mut Vec<Range<usize>>) {
@@ -17,7 +19,9 @@ fn urls(text: &str, out: &mut Vec<Range<usize>>) {
         let mut from = 0;
         while let Some(i) = text[from..].find(pat) {
             let at = from + i;
-            let start = text[..at].rfind(|c: char| c.is_whitespace() || c == '<' || c == '(').map_or(0, |s| s + 1);
+            let start = text[..at]
+                .rfind(|c: char| c.is_whitespace() || c == '<' || c == '(')
+                .map_or(0, |s| s + 1);
             let end = token_end(text, at);
             push(out, start..end);
             from = end.max(at + pat.len());
@@ -34,11 +38,17 @@ fn emoji_shortcodes(text: &str, out: &mut Vec<Range<usize>>) {
             continue;
         }
         let mut j = i + 1;
-        while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'_' || b[j] == b'-' || b[j] == b'~') {
+        while j < b.len()
+            && (b[j].is_ascii_alphanumeric() || b[j] == b'_' || b[j] == b'-' || b[j] == b'~')
+        {
             j += 1;
         }
         if j > i + 1 {
-            let end = if j < b.len() && b[j] == b':' { j + 1 } else { j };
+            let end = if j < b.len() && b[j] == b':' {
+                j + 1
+            } else {
+                j
+            };
             let open_ended = end == j;
             if !open_ended || j == b.len() {
                 push(out, i..end);
@@ -52,7 +62,12 @@ fn emoji_shortcodes(text: &str, out: &mut Vec<Range<usize>>) {
 
 fn sigils(text: &str, out: &mut Vec<Range<usize>>) {
     for (i, ch) in text.char_indices() {
-        if matches!(ch, '@' | '#') && text[..i].chars().next_back().is_none_or(|p| p.is_whitespace() || p == '(') {
+        if matches!(ch, '@' | '#')
+            && text[..i]
+                .chars()
+                .next_back()
+                .is_none_or(|p| p.is_whitespace() || p == '(')
+        {
             push(out, i..token_end(text, i));
         }
     }
@@ -117,18 +132,28 @@ pub fn words(text: &str, caret: Option<usize>) -> Vec<Range<usize>> {
 }
 
 pub fn word_at(text: &str, offset: usize) -> Option<Range<usize>> {
-    words(text, None).into_iter().find(|r| r.start <= offset && offset <= r.end)
+    words(text, None)
+        .into_iter()
+        .find(|r| r.start <= offset && offset <= r.end)
 }
 
 pub fn contains_word(text: &str, word: &str) -> bool {
     let lower = text.to_lowercase();
     let word = word.to_lowercase();
-    lower.unicode_word_indices().any(|(_, w)| w.trim_end_matches(['\'', '’']) == word)
+    lower
+        .unicode_word_indices()
+        .any(|(_, w)| w.trim_end_matches(['\'', '’']) == word)
 }
 
 pub fn nearest(text: &str, word: &str, near: usize) -> Option<Range<usize>> {
     words(text, None)
         .into_iter()
         .filter(|r| &text[r.clone()] == word)
-        .min_by_key(|r| if near < r.start { r.start - near } else { near.saturating_sub(r.end) })
+        .min_by_key(|r| {
+            if near < r.start {
+                r.start - near
+            } else {
+                near.saturating_sub(r.end)
+            }
+        })
 }

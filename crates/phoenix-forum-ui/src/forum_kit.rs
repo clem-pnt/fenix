@@ -9,7 +9,12 @@ thread_local! {
     pub static MORE_TAGS_ANCHOR: std::cell::Cell<gpui::Point<gpui::Pixels>> = const { std::cell::Cell::new(gpui::point(gpui::px(500.), gpui::px(300.))) };
 }
 
-pub fn tag_row_step(probe: (f32, f32, f32, bool), top: f32, right: f32, height: f32) -> (f32, f32, f32, bool) {
+pub fn tag_row_step(
+    probe: (f32, f32, f32, bool),
+    top: f32,
+    right: f32,
+    height: f32,
+) -> (f32, f32, f32, bool) {
     let (left, row_top, max_right, overflow) = probe;
     if top - row_top > height {
         (left, row_top, max_right, true)
@@ -23,7 +28,16 @@ pub fn probe(f: impl Fn(gpui::Bounds<gpui::Pixels>, &mut Window) + 'static) -> g
 }
 
 pub fn menu_group_label(t: SharedString) -> AnyElement {
-    div().px(z(8.)).pt(z(6.)).pb(z(2.)).text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_MUTED))).child(t).into_any_element()
+    div()
+        .px(z(8.))
+        .pt(z(6.))
+        .pb(z(2.))
+        .text_size(z(12.))
+        .line_height(z(16.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(c(tok(idx::TEXT_MUTED)))
+        .child(t)
+        .into_any_element()
 }
 
 pub fn post_matches(p: &ForumPost, tags: &[ForumTag], q: &str) -> bool {
@@ -33,7 +47,10 @@ pub fn post_matches(p: &ForumPost, tags: &[ForumTag], q: &str) -> bool {
     let has = |s: &str| s.to_lowercase().contains(q);
     has(&p.title)
         || p.first_message.as_ref().is_some_and(|m| has(&m.content))
-        || p.tags.iter().filter_map(|t| tags.iter().find(|x| x.id == *t)).any(|t| has(&t.name))
+        || p.tags
+            .iter()
+            .filter_map(|t| tags.iter().find(|x| x.id == *t))
+            .any(|t| has(&t.name))
 }
 
 pub fn toggle_tag(applied: &[Id], tag: Id) -> Vec<Id> {
@@ -82,12 +99,29 @@ pub fn counter_tip(remaining: i64) -> SharedString {
 }
 
 pub fn more_tags_button(id: &'static str) -> gpui::Stateful<gpui::Div> {
-    phoenix_ui_kit::controls::button_sm(id, phoenix_i18n::t!("forum.more_tags"), phoenix_ui_kit::controls::BtnKind::Secondary)
-        .flex_none()
-        .px_0()
-        .justify_start()
-        .child(gpui::svg().path(phoenix_theme::icons::path("chevron")).size(z(16.)).flex_none().ml(z(4.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
-        .child(probe(|b, _| MORE_TAGS_ANCHOR.with(|a| a.set(gpui::point(b.center().x, b.bottom())))).absolute().top_0().left_0().size_full())
+    phoenix_ui_kit::controls::button_sm(
+        id,
+        phoenix_i18n::t!("forum.more_tags"),
+        phoenix_ui_kit::controls::BtnKind::Secondary,
+    )
+    .flex_none()
+    .px_0()
+    .justify_start()
+    .child(
+        gpui::svg()
+            .path(phoenix_theme::icons::path("chevron"))
+            .size(z(16.))
+            .flex_none()
+            .ml(z(4.))
+            .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))),
+    )
+    .child(
+        probe(|b, _| MORE_TAGS_ANCHOR.with(|a| a.set(gpui::point(b.center().x, b.bottom()))))
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full(),
+    )
 }
 
 pub fn fuzzy_match(query: &str, text: &str) -> bool {
@@ -104,13 +138,25 @@ pub fn icon_button(id: &'static str, icon: &'static str) -> gpui::Stateful<gpui:
         .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
         .border_1()
         .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-        .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))).border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_HOVER))))
-        .active(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE))).border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_ACTIVE))))
+        .hover(|s| {
+            s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
+                .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_HOVER)))
+        })
+        .active(|s| {
+            s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE)))
+                .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_ACTIVE)))
+        })
         .cursor_pointer()
         .flex()
         .items_center()
         .justify_center()
-        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).flex_none().text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(16.))
+                .flex_none()
+                .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))),
+        )
 }
 
 pub fn tag_pill(t: &ForumTag, on: bool) -> gpui::Div {
@@ -137,14 +183,30 @@ pub fn tag_pill_sized(t: &ForumTag, on: bool, small: bool) -> gpui::Div {
             (true, false) => idx::BRAND_15A,
             _ => idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT,
         })))
-        .text_color(c(tok(if on { idx::REACTION_TEXT_REACTED_DEFAULT } else { idx::CONTROL_SECONDARY_TEXT_DEFAULT })))
-        .when_some(t.emoji.clone(), |d, e| d.child(div().mr(z(6.)).flex_none().child(phoenix_media::emoji::emoji_element(&e, if small { 12. } else { 14. }))))
+        .text_color(c(tok(if on {
+            idx::REACTION_TEXT_REACTED_DEFAULT
+        } else {
+            idx::CONTROL_SECONDARY_TEXT_DEFAULT
+        })))
+        .when_some(t.emoji.clone(), |d, e| {
+            d.child(
+                div()
+                    .mr(z(6.))
+                    .flex_none()
+                    .child(phoenix_media::emoji::emoji_element(
+                        &e,
+                        if small { 12. } else { 14. },
+                    )),
+            )
+        })
         .child(div().whitespace_nowrap().child(t.name.clone()))
 }
 
 pub fn pill_states(d: gpui::Stateful<gpui::Div>, on: bool) -> gpui::Stateful<gpui::Div> {
     if on {
-        return d.hover(|s| s.bg(c(tok(idx::OPACITY_BLURPLE_32)))).active(|s| s.bg(c(tok(idx::OPACITY_BLURPLE_12))));
+        return d
+            .hover(|s| s.bg(c(tok(idx::OPACITY_BLURPLE_32))))
+            .active(|s| s.bg(c(tok(idx::OPACITY_BLURPLE_12))));
     }
     d.hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
         .active(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_ACTIVE))))
@@ -183,7 +245,11 @@ pub fn count_badge(n: usize) -> gpui::Div {
         .child(n.to_string())
 }
 
-pub fn primary_sm(id: &'static str, label: SharedString, enabled: bool) -> gpui::Stateful<gpui::Div> {
+pub fn primary_sm(
+    id: &'static str,
+    label: SharedString,
+    enabled: bool,
+) -> gpui::Stateful<gpui::Div> {
     use idx::*;
     div()
         .id(id)
@@ -203,11 +269,25 @@ pub fn primary_sm(id: &'static str, label: SharedString, enabled: bool) -> gpui:
         .text_color(c(tok(CONTROL_PRIMARY_TEXT_DEFAULT)))
         .when(enabled, |d| {
             d.cursor_pointer()
-                .hover(|s| s.bg(c(tok(CONTROL_PRIMARY_BACKGROUND_HOVER))).border_color(c(tok(CONTROL_PRIMARY_BORDER_HOVER))).text_color(c(tok(CONTROL_PRIMARY_TEXT_HOVER))))
-                .active(|s| s.bg(c(tok(CONTROL_PRIMARY_BACKGROUND_ACTIVE))).border_color(c(tok(CONTROL_PRIMARY_BORDER_ACTIVE))).text_color(c(tok(CONTROL_PRIMARY_TEXT_ACTIVE))))
+                .hover(|s| {
+                    s.bg(c(tok(CONTROL_PRIMARY_BACKGROUND_HOVER)))
+                        .border_color(c(tok(CONTROL_PRIMARY_BORDER_HOVER)))
+                        .text_color(c(tok(CONTROL_PRIMARY_TEXT_HOVER)))
+                })
+                .active(|s| {
+                    s.bg(c(tok(CONTROL_PRIMARY_BACKGROUND_ACTIVE)))
+                        .border_color(c(tok(CONTROL_PRIMARY_BORDER_ACTIVE)))
+                        .text_color(c(tok(CONTROL_PRIMARY_TEXT_ACTIVE)))
+                })
         })
         .when(!enabled, |d| d.opacity(0.5))
-        .child(gpui::svg().path(phoenix_theme::icons::path("chat")).size(z(16.)).flex_none().text_color(c(tok(CONTROL_PRIMARY_TEXT_DEFAULT))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("chat"))
+                .size(z(16.))
+                .flex_none()
+                .text_color(c(tok(CONTROL_PRIMARY_TEXT_DEFAULT))),
+        )
         .child(label)
 }
 
@@ -224,7 +304,9 @@ pub fn card_tag(t: &ForumTag) -> gpui::Div {
         .text_size(z(12.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-        .when_some(t.emoji.clone(), |d, e| d.child(phoenix_media::emoji::emoji_element(&e, 14.)))
+        .when_some(t.emoji.clone(), |d, e| {
+            d.child(phoenix_media::emoji::emoji_element(&e, 14.))
+        })
         .child(t.name.clone())
 }
 
@@ -232,7 +314,10 @@ pub fn preview_text(s: &str) -> String {
     s.lines()
         .map(|l| {
             let l = l.trim_start();
-            ["-# ", "### ", "## ", "# ", ">>> ", "> ", "- ", "* "].iter().find_map(|p| l.strip_prefix(p)).unwrap_or(l)
+            ["-# ", "### ", "## ", "# ", ">>> ", "> ", "- ", "* "]
+                .iter()
+                .find_map(|p| l.strip_prefix(p))
+                .unwrap_or(l)
         })
         .filter(|l| !l.is_empty())
         .collect::<Vec<_>>()
@@ -257,7 +342,11 @@ pub fn footer_time(now: i64, p: &ForumPost) -> String {
             .unwrap_or_default();
     }
     let ts = snowflake_time(p.last_message.unwrap_or(p.thread));
-    if now - ts > 30 * 86_400 { phoenix_i18n::t!("forum.over_30d").to_string() } else { ago(now, ts) }
+    if now - ts > 30 * 86_400 {
+        phoenix_i18n::t!("forum.over_30d").to_string()
+    } else {
+        ago(now, ts)
+    }
 }
 
 pub fn default_emoji_token(id: Option<Id>, name: &str) -> String {
@@ -274,7 +363,10 @@ pub fn grid_columns(width: f32) -> (usize, f32) {
         let t = width / 450.;
         ((t + (width / 320. - t) / 2.).floor() as usize).max(1)
     };
-    (n, ((width - 48. - 16. * (n as f32 - 1.)) / n as f32).max(0.))
+    (
+        n,
+        ((width - 48. - 16. * (n as f32 - 1.)) / n as f32).max(0.),
+    )
 }
 
 pub fn grid_media_size(card: f32, ratio: f32) -> (f32, f32) {
@@ -289,8 +381,17 @@ pub fn mosaic(n: usize, w: f32, h: f32) -> Vec<(f32, f32, f32, f32)> {
         0 => Vec::new(),
         1 => vec![(0., 0., w, h)],
         2 => vec![(0., 0., hw, h), (hw + 4., 0., hw, h)],
-        3 => vec![(0., 0., hw, h), (hw + 4., 0., hw, hh), (hw + 4., hh + 4., hw, hh)],
-        _ => vec![(0., 0., hw, hh), (0., hh + 4., hw, hh), (hw + 4., 0., hw, hh), (hw + 4., hh + 4., hw, hh)],
+        3 => vec![
+            (0., 0., hw, h),
+            (hw + 4., 0., hw, hh),
+            (hw + 4., hh + 4., hw, hh),
+        ],
+        _ => vec![
+            (0., 0., hw, hh),
+            (0., hh + 4., hw, hh),
+            (hw + 4., 0., hw, hh),
+            (hw + 4., hh + 4., hw, hh),
+        ],
     }
 }
 
@@ -306,10 +407,23 @@ pub fn media_badge(path: &'static str, size: f32) -> gpui::Div {
         .rounded(z(4.))
         .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
         .shadow(phoenix_ui_kit::shadow::low_shadow())
-        .child(gpui::svg().path(phoenix_theme::icons::path(path)).size(z(size)).flex_none().text_color(c(tok(idx::TEXT_STRONG))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(path))
+                .size(z(size))
+                .flex_none()
+                .text_color(c(tok(idx::TEXT_STRONG))),
+        )
 }
 
-pub fn media_mosaic(urls: &[SharedString], total: usize, w: f32, h: f32, keep_ratio: bool, badges: MediaBadges) -> gpui::Div {
+pub fn media_mosaic(
+    urls: &[SharedString],
+    total: usize,
+    w: f32,
+    h: f32,
+    keep_ratio: bool,
+    badges: MediaBadges,
+) -> gpui::Div {
     let frames = mosaic(urls.len().min(4), w, h);
     div()
         .relative()
@@ -330,11 +444,23 @@ pub fn media_mosaic(urls: &[SharedString], total: usize, w: f32, h: f32, keep_ra
                 .rounded(z(2.))
                 .overflow_hidden()
                 .when(keep_ratio, |d| {
-                    d.child(img(u.clone()).absolute().left(z(-fw / 4.)).top(z(-fh / 4.)).w(z(fw * 1.5)).h(z(fh * 1.5)).object_fit(gpui::ObjectFit::Cover))
-                        .child(crate::backdrop::blur(z(0.), z(4.)))
-                        .child(div().absolute().inset_0().bg(gpui::rgba(0x1c1b25e6)))
+                    d.child(
+                        img(u.clone())
+                            .absolute()
+                            .left(z(-fw / 4.))
+                            .top(z(-fh / 4.))
+                            .w(z(fw * 1.5))
+                            .h(z(fh * 1.5))
+                            .object_fit(gpui::ObjectFit::Cover),
+                    )
+                    .child(crate::backdrop::blur(z(0.), z(4.)))
+                    .child(div().absolute().inset_0().bg(gpui::rgba(0x1c1b25e6)))
                 })
-                .child(img(u.clone()).size_full().object_fit(if keep_ratio { gpui::ObjectFit::Contain } else { gpui::ObjectFit::Cover }))
+                .child(img(u.clone()).size_full().object_fit(if keep_ratio {
+                    gpui::ObjectFit::Contain
+                } else {
+                    gpui::ObjectFit::Cover
+                }))
         }))
         .when(badges.video || badges.gif, |d| {
             d.child(
@@ -363,7 +489,13 @@ pub fn media_mosaic(urls: &[SharedString], total: usize, w: f32, h: f32, keep_ra
                     .rounded(z(4.))
                     .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
                     .shadow(phoenix_ui_kit::shadow::low_shadow())
-                    .child(gpui::svg().path(phoenix_theme::icons::path("image")).size(z(16.)).flex_none().text_color(c(tok(idx::TEXT_DEFAULT))))
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("image"))
+                            .size(z(16.))
+                            .flex_none()
+                            .text_color(c(tok(idx::TEXT_DEFAULT))),
+                    )
                     .child(
                         div()
                             .text_size(z(12.))
@@ -391,23 +523,32 @@ pub fn loading_card(row: usize) -> AnyElement {
         .into_any_element()
 }
 
-pub fn follow_button(on_click: impl Fn(&mut gpui::Window, &mut gpui::App) + 'static) -> gpui::Stateful<gpui::Div> {
-    div().id("announcement-follow").flex_none().py(z(4.)).px(z(8.)).mr(z(8.)).on_click(move |_, w, cx| on_click(w, cx)).child(
-        div()
-            .h(z(32.))
-            .px(z(12.))
-            .rounded(z(8.))
-            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-            .border_1()
-            .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
-            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-            .cursor_pointer()
-            .flex()
-            .items_center()
-            .text_size(z(14.))
-            .line_height(z(18.))
-            .font_weight(FontWeight::MEDIUM)
-            .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-            .child(phoenix_i18n::t!("forum.follow")),
-    )
+pub fn follow_button(
+    on_click: impl Fn(&mut gpui::Window, &mut gpui::App) + 'static,
+) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id("announcement-follow")
+        .flex_none()
+        .py(z(4.))
+        .px(z(8.))
+        .mr(z(8.))
+        .on_click(move |_, w, cx| on_click(w, cx))
+        .child(
+            div()
+                .h(z(32.))
+                .px(z(12.))
+                .rounded(z(8.))
+                .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
+                .border_1()
+                .border_color(c(tok(idx::CONTROL_SECONDARY_BORDER_DEFAULT)))
+                .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
+                .cursor_pointer()
+                .flex()
+                .items_center()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
+                .child(phoenix_i18n::t!("forum.follow")),
+        )
 }

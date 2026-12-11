@@ -32,7 +32,12 @@ pub const USER_INSTALL: &str = "1";
 
 pub fn interaction_of(m: &api::Message) -> Option<InteractionInfo> {
     let meta = m.interaction_metadata.as_ref()?;
-    let owner = |k: &str| meta.authorizing_integration_owners.get(k).filter(|s| s.0 != 0).map(|s| Id(s.0));
+    let owner = |k: &str| {
+        meta.authorizing_integration_owners
+            .get(k)
+            .filter(|s| s.0 != 0)
+            .map(|s| Id(s.0))
+    };
     Some(InteractionInfo {
         app_name: m.author.username.clone(),
         guild_owner: owner(GUILD_INSTALL),
@@ -68,7 +73,11 @@ fn insert_bounded<V>(map: &mut HashMap<u64, V>, id: u64, val: V) {
 }
 
 pub fn record(m: &api::Message) {
-    let app = m.application_id.or(m.webhook_id).map(|s| s.0).unwrap_or(m.author.id.0);
+    let app = m
+        .application_id
+        .or(m.webhook_id)
+        .map(|s| s.0)
+        .unwrap_or(m.author.id.0);
     if let Some(info) = interaction_of(m) {
         insert_bounded(&mut interactions().lock(), m.id.0, info);
     }
@@ -77,7 +86,12 @@ pub fn record(m: &api::Message) {
     if components.is_empty() && poll.is_none() {
         return;
     }
-    let parts = Parts { app: Id(app), flags: m.flags, components, poll };
+    let parts = Parts {
+        app: Id(app),
+        flags: m.flags,
+        components,
+        poll,
+    };
     insert_bounded(&mut slot().lock(), m.id.0, Arc::new(parts));
 }
 
@@ -87,9 +101,13 @@ pub fn get(msg: Id) -> Option<Arc<Parts>> {
 
 pub fn update_poll(msg: Id, f: impl FnOnce(&mut PollView)) -> bool {
     let mut map = slot().lock();
-    let Some(p) = map.get_mut(&msg.0) else { return false };
+    let Some(p) = map.get_mut(&msg.0) else {
+        return false;
+    };
     let mut parts = (**p).clone();
-    let Some(poll) = parts.poll.as_mut() else { return false };
+    let Some(poll) = parts.poll.as_mut() else {
+        return false;
+    };
     f(poll);
     *p = Arc::new(parts);
     true
@@ -106,14 +124,20 @@ mod tests {
 
     #[test]
     fn interaction_info_follows_the_client() {
-        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../phoenix-api/tests/fixtures/message_create.json");
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../phoenix-api/tests/fixtures/message_create.json"
+        );
         let mut raw: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let plain: api::Message = serde_json::from_value(raw.clone()).unwrap();
         assert!(interaction_of(&plain).is_none());
         raw["interaction_metadata"] = json!({"id": "1", "type": 2, "user": {"id": "9", "username": "ann"}, "authorizing_integration_owners": {"0": "77", "1": "9"}});
         let m: api::Message = serde_json::from_value(raw).unwrap();
         let info = interaction_of(&m).unwrap();
-        assert_eq!((info.guild_owner, info.user_owner), (Some(Id(77)), Some(Id(9))));
+        assert_eq!(
+            (info.guild_owner, info.user_owner),
+            (Some(Id(77)), Some(Id(9)))
+        );
         assert_eq!(info.user.map(|u| u.id), Some(Id(9)));
         assert_eq!(info.app_name, m.author.username);
     }

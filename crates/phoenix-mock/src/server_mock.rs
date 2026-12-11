@@ -37,14 +37,18 @@ pub fn reply(c: &ServerCall) -> Value {
         S::Webhooks { .. } => json!([
             { "id": "1440000000000000000", "type": 1, "name": "Captain Hook", "channel_id": "10", "application_id": "40", "avatar": null, "user": { "username": "ferris" } }
         ]),
-        S::AppCommands { .. } => json!({ "application_commands": [{ "name": "ping", "type": 1 }, { "name": "help", "type": 1 }] }),
+        S::AppCommands { .. } => {
+            json!({ "application_commands": [{ "name": "ping", "type": 1 }, { "name": "help", "type": 1 }] })
+        }
         S::VanityUrl { .. } => json!({ "code": "phoenix", "uses": 12 }),
         S::AdminServerEligibility { .. } => json!({ "eligible_for_admin_server": true }),
         S::Templates { .. } => json!([]),
-        S::Onboarding { guild } => json!({ "guild_id": guild, "enabled": onboarding_enabled(), "mode": 1,
+        S::Onboarding { guild } => {
+            json!({ "guild_id": guild, "enabled": onboarding_enabled(), "mode": 1,
             "default_channel_ids": ["1002", "1003", "1004", "1006", "1008", "1009", "1010", "1012"],
             "prompts": [{ "id": "1", "title": "Que veux-tu faire ?", "single_select": false, "required": false, "in_onboarding": true, "type": 0,
-              "options": [{ "id": "2", "title": "Discuter", "channel_ids": ["1009"], "role_ids": [] }, { "id": "3", "title": "Coder", "channel_ids": ["1007", "1008"], "role_ids": [] }] }] }),
+              "options": [{ "id": "2", "title": "Discuter", "channel_ids": ["1009"], "role_ids": [] }, { "id": "3", "title": "Coder", "channel_ids": ["1007", "1008"], "role_ids": [] }] }] })
+        }
         S::Channels { guild } => {
             let ch = |id: &str, kind: u64, name: &str, pos: u64, parent: Option<&str>| json!({ "id": id, "type": kind, "name": name, "position": pos, "parent_id": parent, "permission_overwrites": [] });
             let mut v = vec![
@@ -65,30 +69,43 @@ pub fn reply(c: &ServerCall) -> Value {
                 ch("1015", 2, "AFK", 3, Some("1011")),
             ];
             for i in [2, 3] {
-                v[i]["permission_overwrites"] = json!([{ "id": guild.0.to_string(), "type": 0, "allow": "0", "deny": "2048" }]);
+                v[i]["permission_overwrites"] =
+                    json!([{ "id": guild.0.to_string(), "type": 0, "allow": "0", "deny": "2048" }]);
             }
             json!(v)
         }
-        S::NewMemberWelcome { .. } => json!({ "enabled": false, "welcome_message": { "author_ids": ["2"], "message": "Bienvenue sur le serveur de démo !" },
+        S::NewMemberWelcome { .. } => {
+            json!({ "enabled": false, "welcome_message": { "author_ids": ["2"], "message": "Bienvenue sur le serveur de démo !" },
             "new_member_actions": [{ "channel_id": "1006", "action_type": 0, "title": "Dis bonjour", "description": "Présente-toi", "emoji": null, "icon": null }],
-            "resource_channels": [{ "channel_id": "1004", "title": "Règles", "description": "", "emoji": null, "icon": null }] }),
+            "resource_channels": [{ "channel_id": "1004", "title": "Règles", "description": "", "emoji": null, "icon": null }] })
+        }
         S::Analytics { kind, .. } => match kind {
-            AnalyticsKind::Engagement => json!([{ "visitors": 120, "communicators": 30 }, { "visitors": 100, "communicators": 30 }]),
+            AnalyticsKind::Engagement => {
+                json!([{ "visitors": 120, "communicators": 30 }, { "visitors": 100, "communicators": 30 }])
+            }
             AnalyticsKind::Growth => json!([{ "new_members": 8 }, { "new_members": 10 }]),
             AnalyticsKind::Retention => json!([{ "pct_retained": 25.0 }, { "pct_retained": 20.0 }]),
         },
-        S::DiscoveryMetadata { .. } => json!({ "primary_category_id": 49, "category_ids": [14], "reasons_to_join": [{ "reason": "Rust", "emoji_name": "🦀" }],
-            "about": "Phoenix est un client natif.", "social_links": ["https://github.com/phoenix"] }),
+        S::DiscoveryMetadata { .. } => {
+            json!({ "primary_category_id": 49, "category_ids": [14], "reasons_to_join": [{ "reason": "Rust", "emoji_name": "🦀" }],
+            "about": "Phoenix est un client natif.", "social_links": ["https://github.com/phoenix"] })
+        }
         S::DiscoveryCategories { .. } => json!([
             { "id": 49, "name": "Bots", "is_primary": true },
             { "id": 14, "name": "Discussion générale", "is_primary": true },
             { "id": 13, "name": "Autre", "is_primary": true },
             { "id": 3, "name": "Anime et manga", "is_primary": false }
         ]),
-        S::DiscoverableContent { .. } => json!({ "channel_summaries": { "enabled": true, "channels": [{ "channel_id": "10", "included": true }] },
-            "channel_messages": { "enabled": false, "channels": [] } }),
-        S::ServerIndex { .. } => json!({ "seo": { "canonical_url": "https://discord.com/servers/phoenix-demo-1" } }),
-        S::Profile { .. } => json!({ "tag": "PHX", "badge": 8, "badge_color_primary": "#ff9b00", "badge_color_secondary": "#008dff", "badge_hash": "" }),
+        S::DiscoverableContent { .. } => {
+            json!({ "channel_summaries": { "enabled": true, "channels": [{ "channel_id": "10", "included": true }] },
+            "channel_messages": { "enabled": false, "channels": [] } })
+        }
+        S::ServerIndex { .. } => {
+            json!({ "seo": { "canonical_url": "https://discord.com/servers/phoenix-demo-1" } })
+        }
+        S::Profile { .. } => {
+            json!({ "tag": "PHX", "badge": 8, "badge_color_primary": "#ff9b00", "badge_color_secondary": "#008dff", "badge_hash": "" })
+        }
         _ => Value::Null,
     }
 }
@@ -100,8 +117,16 @@ mod tests {
 
     #[test]
     fn mock_rules_parse() {
-        let rules = phoenix_api::rest::guild_server::parse_rules(&reply(&ServerCall::AutomodRules { guild: Snowflake(1) }));
+        let rules =
+            phoenix_api::rest::guild_server::parse_rules(&reply(&ServerCall::AutomodRules {
+                guild: Snowflake(1),
+            }));
         assert_eq!(rules.len(), 3);
-        assert!(reply(&ServerCall::DeleteGuild { guild: Snowflake(1) }).is_null());
+        assert!(
+            reply(&ServerCall::DeleteGuild {
+                guild: Snowflake(1)
+            })
+            .is_null()
+        );
     }
 }

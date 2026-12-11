@@ -66,7 +66,11 @@ impl Action {
     }
 
     pub fn from_code(s: &str) -> Self {
-        ACTIONS.iter().copied().find(|a| a.code() == s).unwrap_or(Self::Unassigned)
+        ACTIONS
+            .iter()
+            .copied()
+            .find(|a| a.code() == s)
+            .unwrap_or(Self::Unassigned)
     }
 
     fn key(self) -> &'static str {
@@ -103,7 +107,10 @@ impl Action {
     }
 
     pub fn hold(self) -> bool {
-        matches!(self, Self::PushToTalk | Self::PushToTalkPriority | Self::PushToMute | Self::VadPriority)
+        matches!(
+            self,
+            Self::PushToTalk | Self::PushToTalkPriority | Self::PushToMute | Self::VadPriority
+        )
     }
 }
 
@@ -125,14 +132,21 @@ impl Keybind {
         Some(Self {
             id: v.get("id")?.as_u64()?,
             action: Action::from_code(v.get("action").and_then(Value::as_str).unwrap_or_default()),
-            shortcut: v.get("shortcut").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            shortcut: v
+                .get("shortcut")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
             enabled: v.get("enabled").and_then(Value::as_bool).unwrap_or(true),
             channel: v.get("channel_id").and_then(Value::as_u64),
         })
     }
 
     pub fn fires_on(&self, stroke: &str) -> bool {
-        self.enabled && self.action != Action::Unassigned && !self.shortcut.is_empty() && self.shortcut == stroke
+        self.enabled
+            && self.action != Action::Unassigned
+            && !self.shortcut.is_empty()
+            && self.shortcut == stroke
     }
 }
 
@@ -142,7 +156,13 @@ mod tests {
 
     #[test]
     fn only_enabled_assigned_bindings_fire() {
-        let mut k = Keybind { id: 0, action: Action::ToggleMute, shortcut: "ctrl-m".into(), enabled: true, channel: None };
+        let mut k = Keybind {
+            id: 0,
+            action: Action::ToggleMute,
+            shortcut: "ctrl-m".into(),
+            enabled: true,
+            channel: None,
+        };
         assert!(k.fires_on("ctrl-m"));
         assert!(!k.fires_on("m"));
         k.enabled = false;

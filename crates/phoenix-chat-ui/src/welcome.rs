@@ -212,8 +212,11 @@ pub fn render<H: WelcomeHost>(app: &H, entity: &Entity<H>, ch: Id) -> Option<Div
         || app
             .cached_messages(ch)
             .is_some_and(|msgs| msgs.iter().any(|message| own_message(app, message)));
-    let app_added = app.backend().guild_has_application(g) || people.clone().any(|user| user.bot);
-    let boosted = guild.boosts > 0
+    let commerce = app.backend().commerce();
+    let app_added =
+        !commerce || app.backend().guild_has_application(g) || people.clone().any(|user| user.bot);
+    let boosted = !commerce
+        || guild.boosts > 0
         || app
             .backend()
             .guild_boosts(g)
@@ -293,12 +296,18 @@ pub fn render<H: WelcomeHost>(app: &H, entity: &Entity<H>, ch: Id) -> Option<Div
     );
     let desc = phoenix_i18n::t!("chat.new_server_desc");
     let guide = phoenix_i18n::t!("chat.new_server_guide");
-    let full: SharedString = format!(
-        "{desc} {}",
-        phoenix_i18n::t!("chat.new_server_guide_sentence", guide = guide.clone())
-    )
-    .into();
-    let link = full.find(&*guide).map(|i| i..i + guide.len());
+    let full: SharedString = if commerce {
+        format!(
+            "{desc} {}",
+            phoenix_i18n::t!("chat.new_server_guide_sentence", guide = guide.clone())
+        )
+        .into()
+    } else {
+        desc.clone()
+    };
+    let link = commerce
+        .then(|| full.find(&*guide).map(|i| i..i + guide.len()))
+        .flatten();
     let styled = StyledText::new(full.clone()).with_highlights(link.clone().map(|r| {
         (
             r,
@@ -405,33 +414,37 @@ pub fn render<H: WelcomeHost>(app: &H, entity: &Entity<H>, ch: Id) -> Option<Div
                                     })
                                 }),
                             )
-                            .child(
-                                step(
-                                    "nsw-app",
-                                    "welcome-app",
-                                    phoenix_i18n::t!("chat.new_server_app"),
-                                    app_added,
+                            .when(commerce, |d| {
+                                d.child(
+                                    step(
+                                        "nsw-app",
+                                        "welcome-app",
+                                        phoenix_i18n::t!("chat.new_server_app"),
+                                        app_added,
+                                    )
+                                    .when(!app_added, |d| {
+                                        d.on_click(move |_, _, cx| {
+                                            e4.update(cx, |a, cx| a.open_app_directory(cx))
+                                        })
+                                    }),
                                 )
-                                .when(!app_added, |d| {
-                                    d.on_click(move |_, _, cx| {
-                                        e4.update(cx, |a, cx| a.open_app_directory(cx))
-                                    })
-                                }),
-                            )
-                            .child(
-                                step(
-                                    "nsw-boost",
-                                    "welcome-boost",
-                                    phoenix_i18n::t!("chat.new_server_boost"),
-                                    boosted,
+                            })
+                            .when(commerce, |d| {
+                                d.child(
+                                    step(
+                                        "nsw-boost",
+                                        "welcome-boost",
+                                        phoenix_i18n::t!("chat.new_server_boost"),
+                                        boosted,
+                                    )
+                                    .when(!boosted, |d| {
+                                        d.on_click(move |_, w, _| {
+                                            H::open_boost(g);
+                                            w.refresh();
+                                        })
+                                    }),
                                 )
-                                .when(!boosted, |d| {
-                                    d.on_click(move |_, w, _| {
-                                        H::open_boost(g);
-                                        w.refresh();
-                                    })
-                                }),
-                            ),
+                            }),
                     ),
             ),
     )

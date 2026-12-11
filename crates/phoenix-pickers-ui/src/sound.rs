@@ -26,7 +26,8 @@ pub fn is_new_sound(s: &SoundboardSound, seen: u64, me: Id) -> bool {
 }
 
 pub fn is_open(cx: &App) -> bool {
-    cx.try_global::<Pickers>().is_some_and(|p| p.soundboard.open)
+    cx.try_global::<Pickers>()
+        .is_some_and(|p| p.soundboard.open)
 }
 
 pub fn close(cx: &mut App) {
@@ -80,14 +81,30 @@ pub fn active_section(st: &SoundboardState) -> usize {
 }
 
 pub fn named(name: &str, size: f32, color: gpui::Hsla) -> AnyElement {
-    gpui::svg().path(phoenix_theme::icons::path(name)).size(px(size)).flex_none().text_color(color).into_any_element()
+    gpui::svg()
+        .path(phoenix_theme::icons::path(name))
+        .size(px(size))
+        .flex_none()
+        .text_color(color)
+        .into_any_element()
 }
 
 pub fn emoji_of(s: &SoundboardSound) -> Option<AnyElement> {
     if let Some(id) = s.emoji_id {
-        return Some(img(SharedString::from(format!("https://cdn.discordapp.com/emojis/{}.webp?size=40", id.0))).size(px(20.)).flex_none().into_any_element());
+        return Some(
+            img(SharedString::from(format!(
+                "https://cdn.discordapp.com/emojis/{}.webp?size=40",
+                id.0
+            )))
+            .size(px(20.))
+            .flex_none()
+            .into_any_element(),
+        );
     }
-    s.emoji_name.as_ref().filter(|n| !n.is_empty()).map(|n| phoenix_media::emoji::emoji_element(n, 20.))
+    s.emoji_name
+        .as_ref()
+        .filter(|n| !n.is_empty())
+        .map(|n| phoenix_media::emoji::emoji_element(n, 20.))
 }
 
 pub fn geometry(vw: f32, vh: f32, anchor: Option<Bounds<Pixels>>) -> (f32, f32, f32) {

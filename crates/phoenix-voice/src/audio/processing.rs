@@ -3,7 +3,8 @@ use std::time::{Duration, Instant};
 
 use nnnoiseless::DenoiseState;
 use sonora::config::{
-    AdaptiveDigital, EchoCanceller, GainController2, HighPassFilter, MaxProcessingRate, NoiseSuppression, NoiseSuppressionLevel, Pipeline,
+    AdaptiveDigital, EchoCanceller, GainController2, HighPassFilter, MaxProcessingRate,
+    NoiseSuppression, NoiseSuppressionLevel, Pipeline,
 };
 use sonora::{AudioProcessing, Config, StreamConfig};
 
@@ -24,11 +25,21 @@ pub struct ChainSettings {
 }
 
 impl ChainSettings {
-    pub const OFF: Self = Self { echo_cancellation: false, noise_suppression: false, noise_cancellation: false, agc: false };
+    pub const OFF: Self = Self {
+        echo_cancellation: false,
+        noise_suppression: false,
+        noise_cancellation: false,
+        agc: false,
+    };
 
     pub fn from_control(c: &AudioControl) -> Self {
         let krisp = c.noise_cancellation();
-        Self { echo_cancellation: c.echo_cancellation(), noise_suppression: c.noise_suppression() && !krisp, noise_cancellation: krisp, agc: c.agc() }
+        Self {
+            echo_cancellation: c.echo_cancellation(),
+            noise_suppression: c.noise_suppression() && !krisp,
+            noise_cancellation: krisp,
+            agc: c.agc(),
+        }
     }
 
     fn front(&self) -> bool {
@@ -49,7 +60,11 @@ impl ChainSettings {
         if self.agc {
             v.push("agc2");
         }
-        if v.is_empty() { "off".into() } else { v.join("+") }
+        if v.is_empty() {
+            "off".into()
+        } else {
+            v.join("+")
+        }
     }
 }
 
@@ -69,7 +84,10 @@ impl RenderTap {
         let mono = if ch == 1 {
             interleaved.to_vec()
         } else {
-            interleaved.chunks_exact(ch).map(|f| f.iter().sum::<f32>() / ch as f32).collect()
+            interleaved
+                .chunks_exact(ch)
+                .map(|f| f.iter().sum::<f32>() / ch as f32)
+                .collect()
         };
         let _ = self.tx.try_send(RenderBlock { mono, ahead_ms });
     }
@@ -83,7 +101,14 @@ pub struct RenderFeed {
 
 pub fn render_channel() -> (RenderTap, RenderFeed) {
     let (tx, rx) = sync_channel(RENDER_QUEUE);
-    (RenderTap { tx }, RenderFeed { rx, pending: Vec::with_capacity(BLOCK * 8), ahead_ms: 0 })
+    (
+        RenderTap { tx },
+        RenderFeed {
+            rx,
+            pending: Vec::with_capacity(BLOCK * 8),
+            ahead_ms: 0,
+        },
+    )
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -96,7 +121,11 @@ pub struct ChainStats {
 
 impl ChainStats {
     pub fn avg_block_us(&self) -> f64 {
-        if self.blocks == 0 { 0.0 } else { self.busy.as_secs_f64() * 1e6 / self.blocks as f64 }
+        if self.blocks == 0 {
+            0.0
+        } else {
+            self.busy.as_secs_f64() * 1e6 / self.blocks as f64
+        }
     }
 
     pub fn load_pct(&self) -> f64 {
@@ -115,7 +144,11 @@ fn pipeline() -> Pipeline {
 
 fn build(config: Config) -> AudioProcessing {
     let mono = StreamConfig::new(RATE, 1);
-    AudioProcessing::builder().config(config).capture_config(mono).render_config(mono).build()
+    AudioProcessing::builder()
+        .config(config)
+        .capture_config(mono)
+        .render_config(mono)
+        .build()
 }
 
 fn front_apm(s: ChainSettings) -> AudioProcessing {
@@ -123,7 +156,10 @@ fn front_apm(s: ChainSettings) -> AudioProcessing {
         pipeline: pipeline(),
         high_pass_filter: Some(HighPassFilter::default()),
         echo_canceller: s.echo_cancellation.then(EchoCanceller::default),
-        noise_suppression: s.noise_suppression.then(|| NoiseSuppression { level: NoiseSuppressionLevel::High, ..Default::default() }),
+        noise_suppression: s.noise_suppression.then(|| NoiseSuppression {
+            level: NoiseSuppressionLevel::High,
+            ..Default::default()
+        }),
         ..Default::default()
     })
 }
@@ -131,7 +167,11 @@ fn front_apm(s: ChainSettings) -> AudioProcessing {
 fn agc_apm() -> AudioProcessing {
     build(Config {
         pipeline: pipeline(),
-        gain_controller2: Some(GainController2 { input_volume_controller: false, adaptive_digital: Some(AdaptiveDigital::default()), ..Default::default() }),
+        gain_controller2: Some(GainController2 {
+            input_volume_controller: false,
+            adaptive_digital: Some(AdaptiveDigital::default()),
+            ..Default::default()
+        }),
         ..Default::default()
     })
 }
@@ -188,7 +228,10 @@ impl InputChain {
     }
 
     pub fn echo_return_loss_enhancement(&self) -> Option<f64> {
-        self.front.as_ref().filter(|_| self.settings.echo_cancellation).and_then(|a| a.statistics().echo_return_loss_enhancement)
+        self.front
+            .as_ref()
+            .filter(|_| self.settings.echo_cancellation)
+            .and_then(|a| a.statistics().echo_return_loss_enhancement)
     }
 
     pub fn configure(&mut self, s: ChainSettings) {
@@ -196,7 +239,9 @@ impl InputChain {
         if s == old {
             return;
         }
-        let front_changed = s.front() != old.front() || s.echo_cancellation != old.echo_cancellation || s.noise_suppression != old.noise_suppression;
+        let front_changed = s.front() != old.front()
+            || s.echo_cancellation != old.echo_cancellation
+            || s.noise_suppression != old.noise_suppression;
         if front_changed {
             self.front = s.front().then(|| front_apm(s));
         }
@@ -228,7 +273,9 @@ impl InputChain {
     }
 
     fn pull_render(&mut self) {
-        let Some(feed) = self.feed.as_mut() else { return };
+        let Some(feed) = self.feed.as_mut() else {
+            return;
+        };
         while let Ok(b) = feed.rx.try_recv() {
             feed.pending.extend_from_slice(&b.mono);
             feed.ahead_ms = b.ahead_ms;
@@ -237,7 +284,10 @@ impl InputChain {
             let excess = feed.pending.len() - MAX_PENDING_RENDER;
             feed.pending.drain(..excess);
         }
-        let aec = self.front.as_mut().filter(|_| self.settings.echo_cancellation);
+        let aec = self
+            .front
+            .as_mut()
+            .filter(|_| self.settings.echo_cancellation);
         let mut done = 0;
         if let Some(apm) = aec {
             while feed.pending.len() - done >= BLOCK {
@@ -340,7 +390,13 @@ impl Resonator {
         let r = (-std::f32::consts::PI * bw / RATE as f32).exp();
         let a1 = 2.0 * r * (std::f32::consts::TAU * freq / RATE as f32).cos();
         let a2 = -r * r;
-        Self { a1, a2, b0: 1.0 - a1 - a2, y1: 0.0, y2: 0.0 }
+        Self {
+            a1,
+            a2,
+            b0: 1.0 - a1 - a2,
+            y1: 0.0,
+            y2: 0.0,
+        }
     }
 
     fn retune(&mut self, freq: f32, bw: f32) {
@@ -358,7 +414,13 @@ impl Resonator {
     }
 }
 
-const VOWELS: [[f32; 3]; 5] = [[730.0, 1090.0, 2440.0], [270.0, 2290.0, 3010.0], [530.0, 1840.0, 2480.0], [570.0, 840.0, 2410.0], [300.0, 870.0, 2240.0]];
+const VOWELS: [[f32; 3]; 5] = [
+    [730.0, 1090.0, 2440.0],
+    [270.0, 2290.0, 3010.0],
+    [530.0, 1840.0, 2480.0],
+    [570.0, 840.0, 2410.0],
+    [300.0, 870.0, 2240.0],
+];
 const BANDWIDTHS: [f32; 3] = [80.0, 100.0, 140.0];
 const SYLLABLE: usize = RATE as usize / 4;
 const VOICED: usize = SYLLABLE * 7 / 10;
@@ -380,7 +442,16 @@ pub struct SyntheticVoice {
 impl SyntheticVoice {
     pub fn new(f0: f32, seed: u64) -> Self {
         let formants = [0, 1, 2].map(|i| Resonator::new(VOWELS[0][i], BANDWIDTHS[i]));
-        let mut v = Self { n: 0, phase: 0.0, f0, prev_pulse: 0.0, formants, rng: Rng(seed | 1), syllable: usize::MAX, scale: 1.0 };
+        let mut v = Self {
+            n: 0,
+            phase: 0.0,
+            f0,
+            prev_pulse: 0.0,
+            formants,
+            rng: Rng(seed | 1),
+            syllable: usize::MAX,
+            scale: 1.0,
+        };
         let mut probe = v.clone();
         let mut buf = vec![0.0; PHRASE * 5];
         probe.fill(&mut buf);
@@ -424,7 +495,9 @@ impl SyntheticVoice {
             let t = n as f32 / RATE as f32;
             let k = (p % SYLLABLE) as f32 / VOICED as f32;
             let env = (std::f32::consts::PI * k).sin().powf(0.6);
-            let f0 = self.f0 * (1.0 + 0.12 * (std::f32::consts::TAU * 0.7 * t).sin() + 0.06 * (1.0 - k)) * (1.0 + 0.004 * self.rng.sample());
+            let f0 = self.f0
+                * (1.0 + 0.12 * (std::f32::consts::TAU * 0.7 * t).sin() + 0.06 * (1.0 - k))
+                * (1.0 + 0.004 * self.rng.sample());
             self.phase += f0 / RATE as f32;
             if self.phase >= 1.0 {
                 self.phase -= 1.0;
@@ -455,7 +528,11 @@ pub struct SyntheticNoise {
 
 impl SyntheticNoise {
     pub fn new(level_db: f32, seed: u64) -> Self {
-        Self { rng: Rng(seed | 1), pink: [0.0; 3], amp: 10f32.powf(level_db / 20.0) }
+        Self {
+            rng: Rng(seed | 1),
+            pink: [0.0; 3],
+            amp: 10f32.powf(level_db / 20.0),
+        }
     }
 
     pub fn fill(&mut self, out: &mut [f32]) {
@@ -478,7 +555,11 @@ pub struct SyntheticNoisyVoice {
 
 impl SyntheticNoisyVoice {
     pub fn new() -> Self {
-        Self { voice: SyntheticVoice::new(120.0, 0x5eed), noise: SyntheticNoise::new(-36.0, 0xfeed), buf: Vec::new() }
+        Self {
+            voice: SyntheticVoice::new(120.0, 0x5eed),
+            noise: SyntheticNoise::new(-36.0, 0xfeed),
+            buf: Vec::new(),
+        }
     }
 
     pub fn fill(&mut self, out: &mut [f32]) {
@@ -505,7 +586,11 @@ fn energy_db(x: &[f32], mask: impl Fn(usize) -> bool) -> f32 {
             n += 1;
         }
     }
-    if n == 0 || sum <= 0.0 { -120.0 } else { (10.0 * (sum / n as f64).log10()) as f32 }
+    if n == 0 || sum <= 0.0 {
+        -120.0
+    } else {
+        (10.0 * (sum / n as f64).log10()) as f32
+    }
 }
 
 fn best_lag(reference: &[f32], output: &[f32], max_lag: usize) -> usize {
@@ -576,7 +661,12 @@ pub fn noise_report(settings: ChainSettings, seconds: usize) -> ModeReport {
     let lat = best_lag(&input[window.clone()], &out[window], BLOCK * 2);
     let settle = RATE as usize * 2;
     let guard = BLOCK * 6;
-    let quiet = |i: usize| i >= settle && (0..=guard).step_by(BLOCK).all(|d| !SyntheticVoice::active_at(i.saturating_sub(d)) && !SyntheticVoice::active_at(i + d));
+    let quiet = |i: usize| {
+        i >= settle
+            && (0..=guard).step_by(BLOCK).all(|d| {
+                !SyntheticVoice::active_at(i.saturating_sub(d)) && !SyntheticVoice::active_at(i + d)
+            })
+    };
     let loud = |i: usize| i >= settle && SyntheticVoice::active_at(i);
     let st = chain.stats();
     ModeReport {
@@ -608,9 +698,17 @@ pub fn echo_report(seconds: usize, delay_ms: u32) -> EchoReport {
             tap(delay, 0.35) + tap(delay + 96, 0.12) + tap(delay + 310, 0.05)
         })
         .collect();
-    let input: Vec<f32> = (0..total).map(|i| echo[i] + near[i] * 0.5 + floor[i]).collect();
+    let input: Vec<f32> = (0..total)
+        .map(|i| echo[i] + near[i] * 0.5 + floor[i])
+        .collect();
     let (tap, feed) = render_channel();
-    let mut chain = InputChain::new(ChainSettings { echo_cancellation: true, ..ChainSettings::OFF }, Some(feed));
+    let mut chain = InputChain::new(
+        ChainSettings {
+            echo_cancellation: true,
+            ..ChainSettings::OFF
+        },
+        Some(feed),
+    );
     chain.set_capture_delay_ms(delay_ms);
     let mut out = input.clone();
     for (i, frame) in out.as_chunks_mut::<BLOCK>().0.iter_mut().enumerate() {
@@ -633,10 +731,26 @@ pub fn echo_report(seconds: usize, delay_ms: u32) -> EchoReport {
 pub fn self_test_lines() -> Vec<String> {
     let modes = [
         ChainSettings::OFF,
-        ChainSettings { noise_suppression: true, ..ChainSettings::OFF },
-        ChainSettings { noise_cancellation: true, ..ChainSettings::OFF },
-        ChainSettings { echo_cancellation: true, noise_cancellation: true, agc: true, ..ChainSettings::OFF },
-        ChainSettings { echo_cancellation: true, noise_suppression: true, agc: true, ..ChainSettings::OFF },
+        ChainSettings {
+            noise_suppression: true,
+            ..ChainSettings::OFF
+        },
+        ChainSettings {
+            noise_cancellation: true,
+            ..ChainSettings::OFF
+        },
+        ChainSettings {
+            echo_cancellation: true,
+            noise_cancellation: true,
+            agc: true,
+            ..ChainSettings::OFF
+        },
+        ChainSettings {
+            echo_cancellation: true,
+            noise_suppression: true,
+            agc: true,
+            ..ChainSettings::OFF
+        },
     ];
     let mut lines: Vec<String> = modes
         .iter()
@@ -695,7 +809,13 @@ mod tests {
 
     #[test]
     fn webrtc_noise_suppression_reduces_noise() {
-        let r = noise_report(ChainSettings { noise_suppression: true, ..ChainSettings::OFF }, 6);
+        let r = noise_report(
+            ChainSettings {
+                noise_suppression: true,
+                ..ChainSettings::OFF
+            },
+            6,
+        );
         assert!(r.noise_reduction_db() > 8.0, "{r:?}");
         assert!(r.snr_gain_db() > 4.0, "{r:?}");
         assert!(r.latency_samples <= BLOCK, "{r:?}");
@@ -703,7 +823,13 @@ mod tests {
 
     #[test]
     fn rnnoise_reduces_noise_with_one_block_of_latency() {
-        let r = noise_report(ChainSettings { noise_cancellation: true, ..ChainSettings::OFF }, 6);
+        let r = noise_report(
+            ChainSettings {
+                noise_cancellation: true,
+                ..ChainSettings::OFF
+            },
+            6,
+        );
         assert!(r.noise_reduction_db() > 10.0, "{r:?}");
         assert!(r.snr_gain_db() > 6.0, "{r:?}");
         assert!(r.latency_samples <= BLOCK * 2, "{r:?}");
@@ -720,7 +846,11 @@ mod tests {
     fn configure_rebuilds_only_changed_stages() {
         let mut c = InputChain::new(ChainSettings::OFF, None);
         assert!(c.front.is_none() && c.rnn.is_none() && c.agc.is_none());
-        c.configure(ChainSettings { noise_cancellation: true, agc: true, ..ChainSettings::OFF });
+        c.configure(ChainSettings {
+            noise_cancellation: true,
+            agc: true,
+            ..ChainSettings::OFF
+        });
         assert!(c.front.is_some() && c.rnn.is_some() && c.agc.is_some());
         assert_eq!(c.latency_samples(), BLOCK);
         c.configure(ChainSettings::OFF);
@@ -749,7 +879,13 @@ mod tests {
 
     #[test]
     fn chain_processes_a_twenty_ms_frame_in_two_blocks() {
-        let mut c = InputChain::new(ChainSettings { noise_cancellation: true, ..ChainSettings::OFF }, None);
+        let mut c = InputChain::new(
+            ChainSettings {
+                noise_cancellation: true,
+                ..ChainSettings::OFF
+            },
+            None,
+        );
         let mut f = vec![0.0; BLOCK * 2];
         assert!(c.process(&mut f).is_some());
         assert_eq!(c.stats().blocks, 2);

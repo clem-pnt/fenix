@@ -4,7 +4,10 @@ use phoenix_theme::{DEFAULT_AVATAR, c};
 
 pub fn guild_icon(icon: Option<&ImageRef>, name: &str, size: f32) -> AnyElement {
     match icon {
-        Some(ImageRef::Url(u)) => img(ImageSource::from(u.clone())).size(px(size)).rounded(px(size * 0.3)).into_any_element(),
+        Some(ImageRef::Url(u)) => img(ImageSource::from(u.clone()))
+            .size(px(size))
+            .rounded(px(size * 0.3))
+            .into_any_element(),
         _ => div()
             .size(px(size))
             .rounded(px(size * 0.3))

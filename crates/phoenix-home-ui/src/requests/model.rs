@@ -12,7 +12,11 @@ pub fn sorted(ids: &[Id], last: impl Fn(Id) -> Option<Id>) -> Vec<Id> {
 }
 
 pub fn ago(secs: i64, date: chrono::NaiveDate) -> SharedString {
-    if secs.max(0) >= 31_104_000 { phoenix_i18n::long_date(date).into() } else { phoenix_model::thread_recent::ago(secs) }
+    if secs.max(0) >= 31_104_000 {
+        phoenix_i18n::long_date(date).into()
+    } else {
+        phoenix_model::thread_recent::ago(secs)
+    }
 }
 
 pub fn snowflake_secs(id: Id) -> i64 {
@@ -20,5 +24,9 @@ pub fn snowflake_secs(id: Id) -> i64 {
 }
 
 pub fn spam_tab_label(n: usize) -> SharedString {
-    if n == 0 { phoenix_i18n::t!("requests.spam") } else { phoenix_i18n::t!("requests.spam_n", n = n) }
+    if n == 0 {
+        phoenix_i18n::t!("requests.spam")
+    } else {
+        phoenix_i18n::t!("requests.spam_n", n = n)
+    }
 }

@@ -55,9 +55,14 @@ impl Pcm {
     }
 
     pub fn adapt(&self, rate: u32, channels: u16) -> Vec<f32> {
-        let mixed = convert_channels(&self.samples, usize::from(self.channels.max(1)), usize::from(channels.max(1)));
+        let mixed = convert_channels(
+            &self.samples,
+            usize::from(self.channels.max(1)),
+            usize::from(channels.max(1)),
+        );
         let mut r = Resampler::new(self.rate, rate, usize::from(channels.max(1)));
-        let mut out = Vec::with_capacity(mixed.len() * rate as usize / self.rate.max(1) as usize + 16);
+        let mut out =
+            Vec::with_capacity(mixed.len() * rate as usize / self.rate.max(1) as usize + 16);
         r.process(&mixed, &mut out);
         out
     }
@@ -77,7 +82,8 @@ impl Handle {
         self.stopped.load(Ordering::Relaxed)
     }
     pub fn set_volume(&self, v: f32) {
-        self.volume.store(v.clamp(0., 1.).to_bits(), Ordering::Relaxed);
+        self.volume
+            .store(v.clamp(0., 1.).to_bits(), Ordering::Relaxed);
     }
 }
 
@@ -100,25 +106,37 @@ enum Cmd {
 
 fn shared() -> &'static Mutex<Shared> {
     static S: OnceLock<Mutex<Shared>> = OnceLock::new();
-    S.get_or_init(|| Mutex::new(Shared { voices: Vec::new(), format: None }))
+    S.get_or_init(|| {
+        Mutex::new(Shared {
+            voices: Vec::new(),
+            format: None,
+        })
+    })
 }
 
 fn lock() -> std::sync::MutexGuard<'static, Shared> {
-    shared().lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    shared()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 fn worker() -> &'static mpsc::Sender<Cmd> {
     static TX: OnceLock<mpsc::Sender<Cmd>> = OnceLock::new();
     TX.get_or_init(|| {
         let (tx, rx) = mpsc::channel();
-        let _ = std::thread::Builder::new().name("sound-effects".into()).spawn(move || run(rx));
+        let _ = std::thread::Builder::new()
+            .name("sound-effects".into())
+            .spawn(move || run(rx));
         tx
     })
 }
 
 impl Handle {
     pub fn new(volume: f32) -> Self {
-        Handle { stopped: Arc::new(AtomicBool::new(false)), volume: Arc::new(AtomicU32::new(volume.clamp(0., 1.).to_bits())) }
+        Handle {
+            stopped: Arc::new(AtomicBool::new(false)),
+            volume: Arc::new(AtomicU32::new(volume.clamp(0., 1.).to_bits())),
+        }
     }
 }
 
@@ -126,7 +144,13 @@ pub fn start(handle: &Handle, pcm: Arc<Pcm>, looped: bool) {
     if handle.is_stopped() {
         return;
     }
-    lock().voices.push(Voice { pcm, buf: None, pos: 0, looped, handle: handle.clone() });
+    lock().voices.push(Voice {
+        pcm,
+        buf: None,
+        pos: 0,
+        looped,
+        handle: handle.clone(),
+    });
     let _ = worker().send(Cmd::Wake);
 }
 
@@ -155,7 +179,9 @@ fn mix_voices(out: &mut [f32], format: (u32, u16)) {
         if v.handle.is_stopped() {
             continue;
         }
-        let Some((_, _, buf)) = v.buf.clone().filter(|(r, c, _)| (*r, *c) == (rate, ch)) else { continue };
+        let Some((_, _, buf)) = v.buf.clone().filter(|(r, c, _)| (*r, *c) == (rate, ch)) else {
+            continue;
+        };
         if buf.is_empty() {
             v.handle.stop();
             continue;
@@ -189,15 +215,29 @@ fn prepare() {
     let (fmt, todo): (Option<(u32, u16)>, Vec<Arc<Pcm>>) = {
         let s = lock();
         let f = s.format;
-        (f, s.voices.iter().filter(|v| v.buf.as_ref().is_none_or(|(r, c, _)| Some((*r, *c)) != f)).map(|v| v.pcm.clone()).collect())
+        (
+            f,
+            s.voices
+                .iter()
+                .filter(|v| v.buf.as_ref().is_none_or(|(r, c, _)| Some((*r, *c)) != f))
+                .map(|v| v.pcm.clone())
+                .collect(),
+        )
     };
     let Some((rate, ch)) = fmt else { return };
-    let done: Vec<(Arc<Pcm>, Arc<Vec<f32>>)> = todo.into_iter().map(|p| {
-        let b = Arc::new(p.adapt(rate, ch));
-        (p, b)
-    }).collect();
+    let done: Vec<(Arc<Pcm>, Arc<Vec<f32>>)> = todo
+        .into_iter()
+        .map(|p| {
+            let b = Arc::new(p.adapt(rate, ch));
+            (p, b)
+        })
+        .collect();
     let mut s = lock();
-    for v in s.voices.iter_mut().filter(|v| v.buf.as_ref().is_none_or(|(r, c, _)| (*r, *c) != (rate, ch))) {
+    for v in s.voices.iter_mut().filter(|v| {
+        v.buf
+            .as_ref()
+            .is_none_or(|(r, c, _)| (*r, *c) != (rate, ch))
+    }) {
         if let Some((_, b)) = done.iter().find(|(p, _)| Arc::ptr_eq(p, &v.pcm)) {
             v.buf = Some((rate, ch, b.clone()));
             v.pos = 0;
@@ -208,12 +248,19 @@ fn prepare() {
 fn output_config(dev: &cpal::Device) -> Option<cpal::SupportedStreamConfig> {
     use cpal::traits::DeviceTrait;
     let d = dev.default_output_config().ok()?;
-    if matches!(d.sample_format(), cpal::SampleFormat::F32 | cpal::SampleFormat::I16) {
+    if matches!(
+        d.sample_format(),
+        cpal::SampleFormat::F32 | cpal::SampleFormat::I16
+    ) {
         return Some(d);
     }
     dev.supported_output_configs()
         .ok()?
-        .find(|r| r.sample_format() == cpal::SampleFormat::F32 && r.channels() == d.channels() && r.contains_rate(d.sample_rate()))
+        .find(|r| {
+            r.sample_format() == cpal::SampleFormat::F32
+                && r.channels() == d.channels()
+                && r.contains_rate(d.sample_rate())
+        })
         .map(|r| r.with_sample_rate(d.sample_rate()))
 }
 
@@ -224,7 +271,9 @@ fn open() -> Option<Stream> {
     let (rate, ch) = (conf.sample_rate, conf.channels);
     let err = |e| tracing::warn!(error = %e, "sound effect output error");
     let stream = match cfg.sample_format() {
-        SampleFormat::F32 => dev.build_output_stream(conf, move |d: &mut [f32], _| mix(d), err, None).ok()?,
+        SampleFormat::F32 => dev
+            .build_output_stream(conf, move |d: &mut [f32], _| mix(d), err, None)
+            .ok()?,
         SampleFormat::I16 => {
             let mut tmp = Vec::new();
             dev.build_output_stream(
@@ -259,7 +308,9 @@ fn run(rx: mpsc::Receiver<Cmd>) {
                 lock().format = Some(ENGINE_FORMAT);
             }
             prepare();
-            if let Err(mpsc::RecvTimeoutError::Disconnected) = rx.recv_timeout(Duration::from_millis(250)) {
+            if let Err(mpsc::RecvTimeoutError::Disconnected) =
+                rx.recv_timeout(Duration::from_millis(250))
+            {
                 return;
             }
             continue;
@@ -272,7 +323,11 @@ fn run(rx: mpsc::Receiver<Cmd>) {
             }
         }
         prepare();
-        let wait = if stream.is_some() { Duration::from_millis(250) } else { Duration::from_secs(3600) };
+        let wait = if stream.is_some() {
+            Duration::from_millis(250)
+        } else {
+            Duration::from_secs(3600)
+        };
         match rx.recv_timeout(wait) {
             Ok(Cmd::Wake) => continue,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
@@ -296,7 +351,11 @@ mod tests {
 
     #[test]
     fn adapt_and_mix_with_gain_and_end() {
-        let pcm = Pcm { rate: 24_000, channels: 1, samples: vec![0.5; 240] };
+        let pcm = Pcm {
+            rate: 24_000,
+            channels: 1,
+            samples: vec![0.5; 240],
+        };
         assert_eq!(pcm.duration(), Duration::from_millis(10));
         let a = pcm.adapt(48_000, 2);
         assert!((a.len() as i64 - 960).abs() <= 4, "{}", a.len());
@@ -304,7 +363,13 @@ mod tests {
         {
             let mut s = lock();
             s.format = Some((48_000, 2));
-            s.voices.push(Voice { pcm: Arc::new(pcm.clone()), buf: None, pos: 0, looped: false, handle: h.clone() });
+            s.voices.push(Voice {
+                pcm: Arc::new(pcm.clone()),
+                buf: None,
+                pos: 0,
+                looped: false,
+                handle: h.clone(),
+            });
         }
         prepare();
         let mut out = vec![0.; 2000];
@@ -316,12 +381,25 @@ mod tests {
 
         let engine = EngineOutput::attach();
         let h = Handle::new(0.5);
-        let stereo = Pcm { rate: 48_000, channels: 2, samples: vec![0.4; 960 * 2] };
-        lock().voices.push(Voice { pcm: Arc::new(stereo), buf: None, pos: 0, looped: false, handle: h.clone() });
+        let stereo = Pcm {
+            rate: 48_000,
+            channels: 2,
+            samples: vec![0.4; 960 * 2],
+        };
+        lock().voices.push(Voice {
+            pcm: Arc::new(stereo),
+            buf: None,
+            pos: 0,
+            looped: false,
+            handle: h.clone(),
+        });
         prepare();
         let mut own = vec![1.; 64];
         mix(&mut own);
-        assert!(own.iter().all(|x| *x == 0.), "the effects stream kept playing while the call engine mixes");
+        assert!(
+            own.iter().all(|x| *x == 0.),
+            "the effects stream kept playing while the call engine mixes"
+        );
         let mut call = vec![0.1; 960];
         engine.mix_into(&mut call);
         assert!((call[10] - 0.3).abs() < 1e-3, "{}", call[10]);

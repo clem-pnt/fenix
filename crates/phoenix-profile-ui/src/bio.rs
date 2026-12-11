@@ -1,10 +1,10 @@
-use gpui::{div, prelude::*, Div, Hsla, InteractiveText, SharedString, StyledText};
+use gpui::{Div, Hsla, InteractiveText, SharedString, StyledText, div, prelude::*};
 
 pub use phoenix_chat_ui::text_runs::slice_runs;
 use phoenix_chat_ui::text_runs::words;
 use phoenix_text::{
-    markdown::{parse_inline, NoResolve},
-    richtext::{rich_inline, ClickTarget, RichText},
+    markdown::{NoResolve, parse_inline},
+    richtext::{ClickTarget, RichText, rich_inline},
 };
 use phoenix_theme::{c, generated::idx, tok, z};
 
@@ -14,7 +14,10 @@ pub fn split_badges<T>(badges: &[T], bot: bool) -> (&[T], usize) {
     if bot || badges.len() <= MAX_VISIBLE_BADGES {
         return (badges, 0);
     }
-    (&badges[..MAX_VISIBLE_BADGES], badges.len() - MAX_VISIBLE_BADGES)
+    (
+        &badges[..MAX_VISIBLE_BADGES],
+        badges.len() - MAX_VISIBLE_BADGES,
+    )
 }
 
 pub fn overflow_slot(n: usize) -> Div {
@@ -34,11 +37,19 @@ pub fn overflow_slot(n: usize) -> Div {
 
 fn whole_rich(bio: &str, color: Hsla) -> RichText {
     let mut n = 0;
-    rich_inline(&parse_inline(bio.trim_end(), &NoResolve, &mut n), &|_| true, color)
+    rich_inline(
+        &parse_inline(bio.trim_end(), &NoResolve, &mut n),
+        &|_| true,
+        color,
+    )
 }
 
-fn shift(r: &std::ops::Range<usize>, range: &std::ops::Range<usize>) -> Option<std::ops::Range<usize>> {
-    (r.start >= range.start && r.end <= range.end).then(|| r.start - range.start..r.end - range.start)
+fn shift(
+    r: &std::ops::Range<usize>,
+    range: &std::ops::Range<usize>,
+) -> Option<std::ops::Range<usize>> {
+    (r.start >= range.start && r.end <= range.end)
+        .then(|| r.start - range.start..r.end - range.start)
 }
 
 fn sub_rich(t: &RichText, range: std::ops::Range<usize>) -> RichText {
@@ -52,14 +63,26 @@ fn sub_rich(t: &RichText, range: std::ops::Range<usize>) -> RichText {
             click_targets.push(tg.clone());
         }
     }
-    let emoji = t.emoji.iter().filter_map(|(r, tok)| shift(r, &range).map(|r| (r, tok.clone()))).collect();
-    RichText { text: text.into(), runs, click_ranges, click_targets, emoji }
+    let emoji = t
+        .emoji
+        .iter()
+        .filter_map(|(r, tok)| shift(r, &range).map(|r| (r, tok.clone())))
+        .collect();
+    RichText {
+        text: text.into(),
+        runs,
+        click_ranges,
+        click_targets,
+        emoji,
+    }
 }
 
 pub use phoenix_ui_kit::bidi::is_rtl_char;
 
 pub fn paragraph_rtl(text: &str) -> bool {
-    text.chars().find(|ch| is_rtl_char(*ch) || ch.is_alphabetic()).is_some_and(is_rtl_char)
+    text.chars()
+        .find(|ch| is_rtl_char(*ch) || ch.is_alphabetic())
+        .is_some_and(is_rtl_char)
 }
 
 fn line_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
@@ -76,7 +99,8 @@ fn line_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
 }
 
 fn text_el(id: u64, t: &RichText, range: std::ops::Range<usize>) -> gpui::AnyElement {
-    let styled = StyledText::new(SharedString::from(t.text[range.clone()].to_owned())).with_runs(slice_runs(&t.runs, range.clone()));
+    let styled = StyledText::new(SharedString::from(t.text[range.clone()].to_owned()))
+        .with_runs(slice_runs(&t.runs, range.clone()));
     let mut ranges = Vec::new();
     let mut urls = Vec::new();
     for (cr, tg) in t.click_ranges.iter().zip(&t.click_targets) {
@@ -91,7 +115,9 @@ fn text_el(id: u64, t: &RichText, range: std::ops::Range<usize>) -> gpui::AnyEle
     if ranges.is_empty() {
         return styled.into_any_element();
     }
-    InteractiveText::new(("profile-bio", id), styled).on_click(ranges, move |ix, _w, cx| cx.open_url(&urls[ix])).into_any_element()
+    InteractiveText::new(("profile-bio", id), styled)
+        .on_click(ranges, move |ix, _w, cx| cx.open_url(&urls[ix]))
+        .into_any_element()
 }
 
 fn line_el(id: u64, t: &RichText) -> Div {
@@ -100,9 +126,17 @@ fn line_el(id: u64, t: &RichText) -> Div {
     let mut items: Vec<(std::ops::Range<usize>, gpui::AnyElement)> = Vec::new();
     let mut last = 0;
     let mut k = 0u64;
-    let mut push = |items: &mut Vec<(std::ops::Range<usize>, gpui::AnyElement)>, range: std::ops::Range<usize>| {
+    let mut push = |items: &mut Vec<(std::ops::Range<usize>, gpui::AnyElement)>,
+                    range: std::ops::Range<usize>| {
         for r in words(&t.text, range) {
-            items.push((r.clone(), div().flex_none().h(z(18.)).child(text_el(id << 12 | k, t, r)).into_any_element()));
+            items.push((
+                r.clone(),
+                div()
+                    .flex_none()
+                    .h(z(18.))
+                    .child(text_el(id << 12 | k, t, r))
+                    .into_any_element(),
+            ));
             k += 1;
         }
     };
@@ -118,7 +152,10 @@ fn line_el(id: u64, t: &RichText) -> Div {
                 .mr(z(0.7))
                 .size(z(size))
                 .overflow_hidden()
-                .child(phoenix_media::emoji::emoji_element(token, size * phoenix_theme::zoom()))
+                .child(phoenix_media::emoji::emoji_element(
+                    token,
+                    size * phoenix_theme::zoom(),
+                ))
                 .into_any_element(),
         ));
         last = r.end;
@@ -126,12 +163,21 @@ fn line_el(id: u64, t: &RichText) -> Div {
     if last < t.text.len() {
         push(&mut items, last..t.text.len());
     }
-    let row = div().flex().flex_wrap().min_w_0().items_end().when(rtl, |d| d.flex_row_reverse());
+    let row = div()
+        .flex()
+        .flex_wrap()
+        .min_w_0()
+        .items_end()
+        .when(rtl, |d| d.flex_row_reverse());
     let (ranges, els): (Vec<_>, Vec<_>) = items.into_iter().unzip();
     let neutral: Vec<std::ops::Range<usize>> = t.emoji.iter().map(|(r, _)| r.clone()).collect();
     let levels = phoenix_ui_kit::bidi::item_levels(&t.text, &ranges, &neutral, rtl);
     let base = || div().flex_wrap().items_end();
-    row.children(phoenix_ui_kit::bidi::nest(levels.into_iter().zip(els).collect(), u8::from(rtl), &base))
+    row.children(phoenix_ui_kit::bidi::nest(
+        levels.into_iter().zip(els).collect(),
+        u8::from(rtl),
+        &base,
+    ))
 }
 
 fn plain_el(id: u64, t: &RichText) -> Div {
@@ -141,7 +187,10 @@ fn plain_el(id: u64, t: &RichText) -> Div {
     if !t.emoji.is_empty() {
         return line_el(id, t);
     }
-    div().w_full().when(paragraph_rtl(&t.text), |d| d.text_right()).child(text_el(id, t, 0..t.text.len()))
+    div()
+        .w_full()
+        .when(paragraph_rtl(&t.text), |d| d.text_right())
+        .child(text_el(id, t, 0..t.text.len()))
 }
 
 pub fn bio(bio: &str, clamp: bool, color: Hsla) -> Div {
@@ -152,12 +201,31 @@ pub fn bio(bio: &str, clamp: bool, color: Hsla) -> Div {
         h.finish() >> 16
     };
     let whole = whole_rich(bio, color);
-    if clamp && whole.emoji.is_empty() && !line_ranges(&whole.text).iter().any(|r| paragraph_rtl(&whole.text[r.clone()])) {
+    if clamp
+        && whole.emoji.is_empty()
+        && !line_ranges(&whole.text)
+            .iter()
+            .any(|r| paragraph_rtl(&whole.text[r.clone()]))
+    {
         let len = whole.text.len();
-        return div().w_full().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(color).line_clamp(3).text_ellipsis().child(text_el(id, &whole, 0..len));
+        return div()
+            .w_full()
+            .min_w_0()
+            .text_size(z(14.))
+            .line_height(z(18.))
+            .text_color(color)
+            .line_clamp(3)
+            .text_ellipsis()
+            .child(text_el(id, &whole, 0..len));
     }
     let lines = line_ranges(&whole.text);
-    let mut col = div().flex().flex_col().min_w_0().text_size(z(14.)).line_height(z(18.)).text_color(color);
+    let mut col = div()
+        .flex()
+        .flex_col()
+        .min_w_0()
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .text_color(color);
     for (n, r) in lines.into_iter().enumerate() {
         col = col.child(plain_el(id ^ n as u64, &sub_rich(&whole, r)).flex_none());
     }
@@ -194,7 +262,10 @@ mod tests {
 
     #[test]
     fn bold_spans_lines_and_rtl_is_per_paragraph() {
-        let t = whole_rich("**\u{627}\u{641}\u{636}\u{644} \u{628}\u{648}\u{62a}.\n Bot Drox Support**", gpui::black());
+        let t = whole_rich(
+            "**\u{627}\u{641}\u{636}\u{644} \u{628}\u{648}\u{62a}.\n Bot Drox Support**",
+            gpui::black(),
+        );
         assert!(!t.text.contains('*'));
         let lines = line_ranges(&t.text);
         assert_eq!(lines.len(), 2);
@@ -202,8 +273,16 @@ mod tests {
         assert!(!paragraph_rtl(&t.text[lines[1].clone()]));
         let second = sub_rich(&t, lines[1].clone());
         assert_eq!(second.text.as_ref(), " Bot Drox Support");
-        assert!(second.runs.iter().all(|r| r.font.weight == gpui::FontWeight::BOLD));
-        assert_eq!(second.runs.iter().map(|r| r.len).sum::<usize>(), second.text.len());
+        assert!(
+            second
+                .runs
+                .iter()
+                .all(|r| r.font.weight == gpui::FontWeight::BOLD)
+        );
+        assert_eq!(
+            second.runs.iter().map(|r| r.len).sum::<usize>(),
+            second.text.len()
+        );
         assert!(!paragraph_rtl("123 abc"));
         assert!(!paragraph_rtl(""));
     }
@@ -213,7 +292,11 @@ mod tests {
         let t = whole_rich("**bold** *it* __u__ ~~s~~ `c` 😀", gpui::black());
         assert_eq!(t.text.as_ref(), "bold it u s c 😀");
         assert_eq!(t.emoji.len(), 1);
-        assert!(t.runs.iter().any(|r| r.font.weight == gpui::FontWeight::BOLD));
+        assert!(
+            t.runs
+                .iter()
+                .any(|r| r.font.weight == gpui::FontWeight::BOLD)
+        );
         assert!(t.runs.iter().any(|r| r.underline.is_some()));
         assert!(t.runs.iter().any(|r| r.strikethrough.is_some()));
     }

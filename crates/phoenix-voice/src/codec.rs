@@ -64,7 +64,16 @@ impl Codec {
     }
 
     pub fn from_payload_type(pt: u8) -> Option<(Codec, bool)> {
-        [Codec::Opus, Codec::Av1, Codec::H265, Codec::H264, Codec::Vp8, Codec::Vp9].into_iter().find_map(|c| {
+        [
+            Codec::Opus,
+            Codec::Av1,
+            Codec::H265,
+            Codec::H264,
+            Codec::Vp8,
+            Codec::Vp9,
+        ]
+        .into_iter()
+        .find_map(|c| {
             if c.payload_type() == pt {
                 Some((c, false))
             } else if c.rtx_payload_type() == Some(pt) {
@@ -173,7 +182,11 @@ pub fn select_send_codec(local: &LocalCapabilities, remote_accepts: &[Codec]) ->
         .find(|c| c.sendable() && remote_accepts.contains(c))
 }
 
-pub fn fallback_after(local: &LocalCapabilities, remote_accepts: &[Codec], current: Codec) -> Option<Codec> {
+pub fn fallback_after(
+    local: &LocalCapabilities,
+    remote_accepts: &[Codec],
+    current: Codec,
+) -> Option<Codec> {
     let pref = local.send_preference();
     let pos = pref.iter().position(|c| *c == current)?;
     pref.into_iter()
@@ -199,7 +212,14 @@ pub struct VideoEncoderConfig {
 }
 
 impl VideoEncoderConfig {
-    pub fn new(codec: Codec, width: u32, height: u32, fps: u32, bitrate_bps: u32, screen: bool) -> Self {
+    pub fn new(
+        codec: Codec,
+        width: u32,
+        height: u32,
+        fps: u32,
+        bitrate_bps: u32,
+        screen: bool,
+    ) -> Self {
         let h264_profile = (codec == Codec::H264).then_some(if screen {
             H264Profile::Main
         } else {
@@ -211,8 +231,17 @@ impl VideoEncoderConfig {
             height: height & !1,
             fps,
             bitrate_bps,
-            min_bitrate_bps: if screen { DESKTOP_MIN_BPS } else { VIDEO_FLOOR_BPS }.min(bitrate_bps),
-            target_bitrate_bps: if screen { DESKTOP_TARGET_BPS.min(bitrate_bps) } else { bitrate_bps },
+            min_bitrate_bps: if screen {
+                DESKTOP_MIN_BPS
+            } else {
+                VIDEO_FLOOR_BPS
+            }
+            .min(bitrate_bps),
+            target_bitrate_bps: if screen {
+                DESKTOP_TARGET_BPS.min(bitrate_bps)
+            } else {
+                bitrate_bps
+            },
             h264_profile,
             keyframe_interval: fps.saturating_mul(4),
         }
@@ -268,7 +297,10 @@ mod tests {
         let h265 = o.iter().find(|o| o.name == "H265").expect("decode entry");
         assert_eq!(h265.encode, Some(false));
         assert_eq!(h265.decode, Some(true));
-        assert_eq!(o.iter().find(|o| o.name == "VP9").and_then(|o| o.encode), Some(false));
+        assert_eq!(
+            o.iter().find(|o| o.name == "VP9").and_then(|o| o.encode),
+            Some(false)
+        );
     }
 
     #[test]
@@ -276,24 +308,42 @@ mod tests {
         let all = [Codec::Vp8, Codec::H264, Codec::Av1];
         assert_eq!(select_send_codec(&caps(true), &all), Some(Codec::Av1));
         assert_eq!(select_send_codec(&caps(false), &all), Some(Codec::H264));
-        assert_eq!(select_send_codec(&caps(false), &[Codec::Vp8]), Some(Codec::Vp8));
-        assert_eq!(fallback_after(&caps(true), &all, Codec::Av1), Some(Codec::H264));
-        assert_eq!(fallback_after(&caps(true), &all, Codec::H264), Some(Codec::Vp8));
+        assert_eq!(
+            select_send_codec(&caps(false), &[Codec::Vp8]),
+            Some(Codec::Vp8)
+        );
+        assert_eq!(
+            fallback_after(&caps(true), &all, Codec::Av1),
+            Some(Codec::H264)
+        );
+        assert_eq!(
+            fallback_after(&caps(true), &all, Codec::H264),
+            Some(Codec::Vp8)
+        );
         assert_eq!(fallback_after(&caps(true), &all, Codec::Vp8), None);
     }
 
     #[test]
     fn mac_safe_profiles() {
         let cam = VideoEncoderConfig::new(Codec::H264, 1281, 721, 30, 1_000_000, false);
-        assert_eq!(cam.h264_profile.map(|p| p.profile_level_id()), Some("42e01f"));
+        assert_eq!(
+            cam.h264_profile.map(|p| p.profile_level_id()),
+            Some("42e01f")
+        );
         assert_eq!((cam.width, cam.height), (1280, 720));
         let scr = VideoEncoderConfig::new(Codec::H264, 1920, 1080, 30, 2_000_000, true);
-        assert_eq!(scr.h264_profile.map(|p| p.profile_level_id()), Some("4d001f"));
+        assert_eq!(
+            scr.h264_profile.map(|p| p.profile_level_id()),
+            Some("4d001f")
+        );
         assert!(H264Profile::apple_safe(0x42, 0x1f));
         assert!(H264Profile::apple_safe(0x4d, 0x1f));
         assert!(!H264Profile::apple_safe(100, 0x1f));
         assert!(!H264Profile::apple_safe(110, 0x1f));
-        assert_eq!(sps_profile_level(&[0x67, 0x42, 0xe0, 0x1f]), Some((0x42, 0x1f)));
+        assert_eq!(
+            sps_profile_level(&[0x67, 0x42, 0xe0, 0x1f]),
+            Some((0x42, 0x1f))
+        );
     }
 
     #[test]

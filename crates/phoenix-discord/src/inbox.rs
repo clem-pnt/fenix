@@ -2,13 +2,13 @@ use phoenix_api::{Cache, models as api};
 use serde_json::Value;
 
 use super::convert::{Prefs, id, sf};
-use phoenix_model::Id;
-use phoenix_backend::types::notify_prefs::Level;
-use phoenix_backend::types::notify_prefs::NotifyPrefs;
 use phoenix_backend::types::inbox::Candidate;
 use phoenix_backend::types::inbox::Entry;
 use phoenix_backend::types::inbox::Kind;
 use phoenix_backend::types::inbox::Notify;
+use phoenix_backend::types::notify_prefs::Level;
+use phoenix_backend::types::notify_prefs::NotifyPrefs;
+use phoenix_model::Id;
 
 const FAVORITED: u64 = 2048;
 const CH_UNREADS_ALL: u64 = 1024;
@@ -27,12 +27,24 @@ pub struct Ctx<'a> {
 }
 
 pub fn new_notifications(v: Option<&Value>) -> bool {
-    v.and_then(|v| v.get("flags")).and_then(Value::as_u64).unwrap_or(0) & 16 != 0
+    v.and_then(|v| v.get("flags"))
+        .and_then(Value::as_u64)
+        .unwrap_or(0)
+        & 16
+        != 0
 }
 
 impl Ctx<'_> {
-    fn channel_pref(&self, g: u64, c: u64) -> Option<phoenix_backend::types::notify_prefs::ChannelPrefs> {
-        self.notify.guilds.get(&g).and_then(|p| p.channels.get(&c)).copied()
+    fn channel_pref(
+        &self,
+        g: u64,
+        c: u64,
+    ) -> Option<phoenix_backend::types::notify_prefs::ChannelPrefs> {
+        self.notify
+            .guilds
+            .get(&g)
+            .and_then(|p| p.channels.get(&c))
+            .copied()
     }
 
     fn notify_of(&self, g: u64, c: u64) -> Notify {
@@ -48,9 +60,14 @@ impl Ctx<'_> {
     }
 
     fn thread_parent_notify(&self, g: u64, thread: &api::Channel) -> Notify {
-        let Some(parent) = thread.parent_id.and_then(|p| self.cache.channel(p)) else { return Notify::Nothing };
+        let Some(parent) = thread.parent_id.and_then(|p| self.cache.channel(p)) else {
+            return Notify::Nothing;
+        };
         let category = parent.parent_id.map(|p| p.0);
-        if self.notify.is_guild_or_category_or_channel_muted(Some(g), parent.id.0, category) {
+        if self
+            .notify
+            .is_guild_or_category_or_channel_muted(Some(g), parent.id.0, category)
+        {
             return Notify::Nothing;
         }
         match self.notify.resolved_level(Some(g), parent.id.0, category) {
@@ -84,13 +101,19 @@ impl Ctx<'_> {
         if gf & G_UNREADS_MENTIONS != 0 {
             return false;
         }
-        self.notify.resolved_level(Some(g), c.id.0, c.parent_id.map(|p| p.0)) == Level::All
+        self.notify
+            .resolved_level(Some(g), c.id.0, c.parent_id.map(|p| p.0))
+            == Level::All
     }
 
     fn joined(&self, g: u64) -> Option<u64> {
         let at = self.cache.guild(api::Snowflake(g))?.joined_at.clone()?;
-        let ms = chrono::DateTime::parse_from_rfc3339(&at).ok()?.timestamp_millis();
-        Some(phoenix_backend::types::inbox::snowflake_from_ms(ms.max(0) as u64))
+        let ms = chrono::DateTime::parse_from_rfc3339(&at)
+            .ok()?
+            .timestamp_millis();
+        Some(phoenix_backend::types::inbox::snowflake_from_ms(
+            ms.max(0) as u64
+        ))
     }
 
     fn candidate(&self, c: &api::Channel) -> Candidate {
@@ -102,16 +125,22 @@ impl Ctx<'_> {
         let member = c.member.as_ref();
         let muted = match g {
             Some(_) if thread => member.is_some_and(phoenix_backend::types::notify_prefs::mute_now),
-            _ => self.notify.is_guild_or_category_or_channel_muted(g, c.id.0, c.parent_id.map(|p| p.0)),
+            _ => self.notify.is_guild_or_category_or_channel_muted(
+                g,
+                c.id.0,
+                c.parent_id.map(|p| p.0),
+            ),
         };
         let notify = match (g, thread) {
-            (Some(g), true) => match member.map(|m| m.get("flags").and_then(Value::as_u64).unwrap_or(0)) {
-                None => Notify::Nothing,
-                Some(f) if f & TH_ALL != 0 => Notify::All,
-                Some(f) if f & TH_MENTIONS != 0 => Notify::Default,
-                Some(f) if f & TH_NONE != 0 => Notify::Nothing,
-                Some(_) => self.thread_parent_notify(g, c),
-            },
+            (Some(g), true) => {
+                match member.map(|m| m.get("flags").and_then(Value::as_u64).unwrap_or(0)) {
+                    None => Notify::Nothing,
+                    Some(f) if f & TH_ALL != 0 => Notify::All,
+                    Some(f) if f & TH_MENTIONS != 0 => Notify::Default,
+                    Some(f) if f & TH_NONE != 0 => Notify::Nothing,
+                    Some(_) => self.thread_parent_notify(g, c),
+                }
+            }
             (Some(g), false) => self.notify_of(g, c.id.0),
             (None, _) => Notify::Default,
         };
@@ -120,15 +149,33 @@ impl Ctx<'_> {
             guild: c.guild_id.map(id),
             private,
             thread,
-            kind: if matches!(c.kind, api::ChannelType::GuildForum | api::ChannelType::GuildMedia) { Kind::Forum } else { Kind::Messages },
+            kind: if matches!(
+                c.kind,
+                api::ChannelType::GuildForum | api::ChannelType::GuildMedia
+            ) {
+                Kind::Forum
+            } else {
+                Kind::Messages
+            },
             muted,
             has_unread,
             mentions,
-            ack: self.prefs.reads.get(&c.id.0).map(|r| r.last_read).filter(|a| *a != 0),
+            ack: self
+                .prefs
+                .reads
+                .get(&c.id.0)
+                .map(|r| r.last_read)
+                .filter(|a| *a != 0),
             joined: g.and_then(|g| self.joined(g)),
             last_message: c.last_message_id.map(|m| m.0),
-            can_read_history: private || self.cache.permissions_in(c.id).contains(api::Permissions::READ_MESSAGE_HISTORY),
-            favorite: g.and_then(|g| self.channel_pref(g, c.id.0)).is_some_and(|p| p.flags & FAVORITED != 0),
+            can_read_history: private
+                || self
+                    .cache
+                    .permissions_in(c.id)
+                    .contains(api::Permissions::READ_MESSAGE_HISTORY),
+            favorite: g
+                .and_then(|g| self.channel_pref(g, c.id.0))
+                .is_some_and(|p| p.flags & FAVORITED != 0),
             unreads_all: g.is_none_or(|g| self.unreads_all(g, c)),
             notify,
         }
@@ -152,7 +199,9 @@ impl Ctx<'_> {
                 if ch.kind == phoenix_model::ChannelKind::Category {
                     continue;
                 }
-                let Some(c) = self.cache.channel(sf(ch.id)) else { continue };
+                let Some(c) = self.cache.channel(sf(ch.id)) else {
+                    continue;
+                };
                 cands.push(self.candidate(&c));
                 for t in threads.iter().filter(|t| t.parent_id == Some(c.id)) {
                     cands.push(self.candidate(t));

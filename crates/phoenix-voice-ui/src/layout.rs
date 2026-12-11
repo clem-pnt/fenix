@@ -72,7 +72,13 @@ pub fn grid(n: usize, width: f32, height: f32) -> Grid {
     let pad_column = next * tile + (next - 1.) * 8. <= width;
     let row_h = (tile / RATIO).floor() + 8.;
     let spare = (h - row_h * rows as f64).max(0.) / 2.;
-    Grid { columns: cols, rows, tile_w: tile as f32, pad_column, top: GRID_PAD_Y + spare as f32 }
+    Grid {
+        columns: cols,
+        rows,
+        tile_w: tile as f32,
+        pad_column,
+        top: GRID_PAD_Y + spare as f32,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -96,7 +102,9 @@ pub struct Focus {
 pub fn strip(width: f32, others: usize) -> (usize, f32, f32) {
     let m = width as f64;
     let max_w = RATIO * STRIP_TILE_H as f64 + 8.;
-    let count = (((m - 8.) / (STRIP_MIN_W + 8.)).floor().max(0.) as usize).min(STRIP_LIMIT).min(others);
+    let count = (((m - 8.) / (STRIP_MIN_W + 8.)).floor().max(0.) as usize)
+        .min(STRIP_LIMIT)
+        .min(others);
     if count == 0 {
         return (0, 0., 0.);
     }
@@ -116,12 +124,28 @@ pub fn focus(width: f32, height: f32, aspect: f32, strip_open: bool, others: usi
     let y = (height - h) / 2. - lift;
     let x = (width - w) / 2.;
     let eo = (width.min(band * aspect) / aspect).floor();
-    let action_bottom = if shown { -16. } else { 40. + (72. - (height - eo) / 2.).max(0.) };
+    let action_bottom = if shown {
+        -16.
+    } else {
+        40. + (72. - (height - eo) / 2.).max(0.)
+    };
     let strip = shown.then(|| {
         let (count, tile_w, rule_w) = strip(width, others);
-        Strip { top: (height + h) / 2. + lift - STRIP_TILE_H, count, tile_w, rule_w }
+        Strip {
+            top: (height + h) / 2. + lift - STRIP_TILE_H,
+            count,
+            tile_w,
+            rule_w,
+        }
     });
-    Focus { x, y, w, h, action_top: y + h - action_bottom, strip }
+    Focus {
+        x,
+        y,
+        w,
+        h,
+        action_top: y + h - action_bottom,
+        strip,
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -188,14 +212,29 @@ mod tests {
         let g = grid(1, 1119.4, 807.2);
         assert_eq!((g.columns, g.tile_w), (1, 1103.));
         assert!(near(g.top, 89.6));
-        assert_eq!(grid(4, 1600., 900.), Grid { columns: 2, rows: 2, tile_w: 679., pad_column: false, top: 64. });
-        assert_eq!((grid(6, 1600., 600.).columns, grid(6, 1600., 600.).tile_w), (3, 412.));
+        assert_eq!(
+            grid(4, 1600., 900.),
+            Grid {
+                columns: 2,
+                rows: 2,
+                tile_w: 679.,
+                pad_column: false,
+                top: 64.
+            }
+        );
+        assert_eq!(
+            (grid(6, 1600., 600.).columns, grid(6, 1600., 600.).tile_w),
+            (3, 412.)
+        );
         let g = grid(12, 1600., 900.);
         assert_eq!((g.columns, g.rows, g.tile_w), (4, 3, 390.));
         assert!(near(g.top, 109.5));
         assert_eq!(grid(2, 2000., 400.).columns, 4);
         let g = grid(3, 985., 500.);
-        assert_eq!((g.columns, g.rows, g.tile_w, g.pad_column), (2, 2, 323., true));
+        assert_eq!(
+            (g.columns, g.rows, g.tile_w, g.pad_column),
+            (2, 2, 323., true)
+        );
         assert!(g.last_column(1, 3) && !g.last_column(0, 3) && g.last_column(2, 3));
         assert!(g.last_row(2) && !g.last_row(1));
     }
@@ -234,7 +273,10 @@ mod tests {
 
     #[test]
     fn strip_shrinks_and_caps() {
-        assert_eq!(strip(1600., 3), (3, STRIP_TILE_W, (RATIO * 112. + 8.) as f32));
+        assert_eq!(
+            strip(1600., 3),
+            (3, STRIP_TILE_W, (RATIO * 112. + 8.) as f32)
+        );
         let (n, w, _) = strip(864., 20);
         assert_eq!(n, 6);
         assert!(w < STRIP_TILE_W);
@@ -245,7 +287,16 @@ mod tests {
     #[test]
     fn tile_look_follows_the_client_breakpoints() {
         let big = tile_look(596.);
-        assert_eq!((big.avatar, big.show_name, big.compact, big.inset, big.name_size), (80., true, false, 12., (16., 20.)));
+        assert_eq!(
+            (
+                big.avatar,
+                big.show_name,
+                big.compact,
+                big.inset,
+                big.name_size
+            ),
+            (80., true, false, 12., (16., 20.))
+        );
         let mid = tile_look(190.);
         assert!(!tile_look(200.).small && tile_look(200.).compact);
         assert!(mid.compact && mid.small && mid.show_name && mid.inset == 4.);

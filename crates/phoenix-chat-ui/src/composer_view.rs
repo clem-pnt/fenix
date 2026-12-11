@@ -13,7 +13,9 @@ use phoenix_ui_kit::{
 
 use crate::announce_view::AnnounceHost;
 use crate::composer::*;
-use crate::composer_input::{self as ci, AttachMenu, Frame, Input, can_attach, can_poll, can_start_thread};
+use crate::composer_input::{
+    self as ci, AttachMenu, Frame, Input, can_attach, can_poll, can_start_thread,
+};
 use crate::state::{PendingFile, Tray};
 use crate::voice_msg_view::VoiceMsgHost;
 use crate::{app_launcher, autocomplete_state, composer_bars, slash_state, tk, voice_msg_view};
@@ -22,7 +24,9 @@ pub trait ChatSlices: phoenix_home_ui::slices::UiSlices {
     fn chat_mut(&mut self) -> &mut crate::state::ChatState;
     fn compose_mut(&mut self) -> &mut phoenix_backend::state::compose::ComposeState;
     fn messages(&self) -> &std::collections::HashMap<Id, crate::history::ChannelMessages>;
-    fn messages_mut(&mut self) -> &mut std::collections::HashMap<Id, crate::history::ChannelMessages>;
+    fn messages_mut(
+        &mut self,
+    ) -> &mut std::collections::HashMap<Id, crate::history::ChannelMessages>;
 }
 
 pub trait ComposerHost: AnnounceHost + VoiceMsgHost + ChatSlices {
@@ -41,22 +45,40 @@ pub trait ComposerHost: AnnounceHost + VoiceMsgHost + ChatSlices {
     fn cmp_schedule_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn cmp_unblock(&mut self, user: Id, cx: &mut Context<Self>);
     fn cmp_toggle_sticker_picker(&mut self, window: &mut Window, cx: &mut Context<Self>);
-    fn cmp_open_textarea_menu(area: &Entity<gpui_component::input::TextareaState>, window: &mut Window);
+    fn cmp_open_textarea_menu(
+        area: &Entity<gpui_component::input::TextareaState>,
+        window: &mut Window,
+    );
 
     fn tray(&self, which: Tray) -> &[PendingFile] {
         match which {
             Tray::Chat => &self.chat().uploads,
-            Tray::Thread => self.chat().thread.as_ref().map_or(&[], |t| t.uploads.as_slice()),
+            Tray::Thread => self
+                .chat()
+                .thread
+                .as_ref()
+                .map_or(&[], |t| t.uploads.as_slice()),
         }
     }
 }
 
 fn reply_bar<H: ComposerHost>(app: &H, cx: &mut Context<H>) -> Option<gpui::Div> {
     let rid = app.compose().replying_to?;
-    let m = app.cached_messages(app.sel().channel?)?.iter().find(|m| m.id == rid)?;
-    let name = app.user(m.author).map(|u| u.display_name.clone()).unwrap_or_else(|| phoenix_i18n::t!("common.unknown"));
+    let m = app
+        .cached_messages(app.sel().channel?)?
+        .iter()
+        .find(|m| m.id == rid)?;
+    let name = app
+        .user(m.author)
+        .map(|u| u.display_name.clone())
+        .unwrap_or_else(|| phoenix_i18n::t!("common.unknown"));
     let own = m.author == app.me().id;
-    let cancel = phoenix_shell_ui::widgets::icon_button("cancel-reply", Icon::Close, tk(idx::INTERACTIVE_TEXT_DEFAULT), 16.);
+    let cancel = phoenix_shell_ui::widgets::icon_button(
+        "cancel-reply",
+        Icon::Close,
+        tk(idx::INTERACTIVE_TEXT_DEFAULT),
+        16.,
+    );
     Some(
         composer_bars::reply_bar(
             name,
@@ -78,9 +100,17 @@ fn reply_bar<H: ComposerHost>(app: &H, cx: &mut Context<H>) -> Option<gpui::Div>
     )
 }
 
-pub fn upload_tray<H: ComposerHost>(app: &H, which: Tray, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn upload_tray<H: ComposerHost>(
+    app: &H,
+    which: Tray,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     app.cmp_start_upload_previews(cx);
-    let hero_ch = if which == Tray::Chat { crate::announce_view::channel(app) } else { None };
+    let hero_ch = if which == Tray::Chat {
+        crate::announce_view::channel(app)
+    } else {
+        None
+    };
     let files = app.tray(which);
     if files.iter().all(|f| crate::announce::is_hero(hero_ch, f)) {
         return None;
@@ -90,7 +120,18 @@ pub fn upload_tray<H: ComposerHost>(app: &H, which: Tray, cx: &mut Context<H>) -
         edit: |a: &mut H, which, ix, cx| a.cmp_edit_upload(which, ix, cx),
         remove: |a: &mut H, which, ix, cx| a.cmp_remove_upload(which, ix, cx),
     };
-    Some(composer_bars::upload_tray(which, files.iter().enumerate().filter(|(_, f)| !crate::announce::is_hero(hero_ch, f)), events, cx).into_any_element())
+    Some(
+        composer_bars::upload_tray(
+            which,
+            files
+                .iter()
+                .enumerate()
+                .filter(|(_, f)| !crate::announce::is_hero(hero_ch, f)),
+            events,
+            cx,
+        )
+        .into_any_element(),
+    )
 }
 
 fn attach_click<H: ComposerHost>(a: &mut H, ev: &gpui::ClickEvent, cx: &mut Context<H>) {
@@ -124,29 +165,55 @@ fn attach_menu<H: ComposerHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEleme
     let attach_ok = can_attach(app);
     let mut items = Vec::new();
     if attach_ok {
-        items.push(menu.item(phoenix_i18n::t!("attach.upload"), "attach/file-up", |a, _, _, cx| a.prompt_attach(cx)));
+        items.push(menu.item(
+            phoenix_i18n::t!("attach.upload"),
+            "attach/file-up",
+            |a, _, _, cx| a.prompt_attach(cx),
+        ));
     }
     if attach_ok && !app.composer().read(cx).value().trim().is_empty() {
-        items.push(menu.item(phoenix_i18n::t!("attach.text_file"), "attach/file-up", |a, _, w, cx| a.cmp_upload_text_as_file(w, cx)));
+        items.push(menu.item(
+            phoenix_i18n::t!("attach.text_file"),
+            "attach/file-up",
+            |a, _, w, cx| a.cmp_upload_text_as_file(w, cx),
+        ));
     }
     if can_start_thread(app, ch) {
-        items.push(menu.item(phoenix_i18n::t!("attach.thread"), "attach/thread-plus", |a, ch, w, cx| a.cmp_open_create_thread(ch, w, cx)));
+        items.push(menu.item(
+            phoenix_i18n::t!("attach.thread"),
+            "attach/thread-plus",
+            |a, ch, w, cx| a.cmp_open_create_thread(ch, w, cx),
+        ));
     }
     if can_poll(app, ch) {
-        items.push(menu.item(phoenix_i18n::t!("attach.poll"), "attach/poll", |_, ch, w, _cx| H::cmp_open_poll(ch, w)));
+        items.push(menu.item(
+            phoenix_i18n::t!("attach.poll"),
+            "attach/poll",
+            |_, ch, w, _cx| H::cmp_open_poll(ch, w),
+        ));
     }
-    items.push(menu.item(phoenix_i18n::t!("attach.apps"), "apps", |a, _, w, cx| {
-        a.composer().clone().update(cx, |s, cx| {
-            if s.value().is_empty() {
-                crate::rich_input::set_value_at_end(s, "/".into(), w, cx);
-            }
-            s.focus(w, cx);
-        });
-    }));
+    items.push(
+        menu.item(phoenix_i18n::t!("attach.apps"), "apps", |a, _, w, cx| {
+            a.composer().clone().update(cx, |s, cx| {
+                if s.value().is_empty() {
+                    crate::rich_input::set_value_at_end(s, "/".into(), w, cx);
+                }
+                s.focus(w, cx);
+            });
+        }),
+    );
     if let Some(me) = menu.entity.upgrade() {
-        items.push(MenuItem::submenu_with_icon(phoenix_i18n::t!("attach.schedule"), "inbox/schedule", H::cmp_schedule_items(&me, ch)));
+        items.push(MenuItem::submenu_with_icon(
+            phoenix_i18n::t!("attach.schedule"),
+            "inbox/schedule",
+            H::cmp_schedule_items(&me, ch),
+        ));
     }
-    items.push(menu.item(phoenix_i18n::t!("attach.voice"), "mic", |a, _, _, cx| voice_msg_view::start(a, cx)));
+    items.push(
+        menu.item(phoenix_i18n::t!("attach.voice"), "mic", |a, _, _, cx| {
+            voice_msg_view::start(a, cx)
+        }),
+    );
     menu.render(items)
 }
 
@@ -164,16 +231,27 @@ pub fn render<H: ComposerHost>(app: &H, window: &mut Window, cx: &mut Context<H>
 }
 
 pub fn channel_read_only<H: ComposerHost>(app: &H) -> bool {
-    app.sel().guild.is_some_and(H::cmp_lurking) || app.sel().channel.and_then(|c| app.nav().extras.get(&c)).is_some_and(|extra| extra.send_blocked)
+    app.sel().guild.is_some_and(H::cmp_lurking)
+        || app
+            .sel()
+            .channel
+            .and_then(|c| app.nav().extras.get(&c))
+            .is_some_and(|extra| extra.send_blocked)
 }
 
 pub fn placeholder<H: ComposerHost>(app: &H) -> SharedString {
     use phoenix_i18n::t;
     match app.sel().channel.and_then(|c| app.channel(c)) {
-        Some(c) if c.guild.is_none() && app.cmp_group_dm(c.id) => t!("chat.placeholder_thread", name = c.name),
+        Some(c) if c.guild.is_none() && app.cmp_group_dm(c.id) => {
+            t!("chat.placeholder_thread", name = c.name)
+        }
         Some(c) if c.guild.is_none() => t!("chat.placeholder_dm", name = app.cmp_dm_name(c)),
-        Some(c) if matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage) => t!("chat.placeholder_voice", name = c.name),
-        Some(c) if app.nav().thread_parent(c.id).is_some() => t!("chat.placeholder_thread_quoted", name = c.name),
+        Some(c) if matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage) => {
+            t!("chat.placeholder_voice", name = c.name)
+        }
+        Some(c) if app.nav().thread_parent(c.id).is_some() => {
+            t!("chat.placeholder_thread_quoted", name = c.name)
+        }
         Some(c) => t!("chat.placeholder_channel", name = c.name),
         None => "".into(),
     }
@@ -187,10 +265,22 @@ fn system_dm_notice<H: ComposerHost>(app: &H) -> Option<AnyElement> {
     if !app.user(user).is_some_and(phoenix_model::User::is_system) {
         return None;
     }
-    let learn = button_sm("system-dm-learn", phoenix_i18n::t!("chat.system_dm_learn"), BtnKind::Secondary).on_click(|_, _, cx| {
-        cx.open_url(&format!("https://support.discord.com/hc/{}/articles/{SYSTEM_DM_ARTICLE}", phoenix_i18n::locale().to_lowercase()))
+    let learn = button_sm(
+        "system-dm-learn",
+        phoenix_i18n::t!("chat.system_dm_learn"),
+        BtnKind::Secondary,
+    )
+    .on_click(|_, _, cx| {
+        cx.open_url(&format!(
+            "https://support.discord.com/hc/{}/articles/{SYSTEM_DM_ARTICLE}",
+            phoenix_i18n::locale().to_lowercase()
+        ))
     });
-    Some(composer_bars::dm_notice(Some(SYSTEM_DM_IMAGE), phoenix_i18n::t!("chat.system_dm_notice"), learn))
+    Some(composer_bars::dm_notice(
+        Some(SYSTEM_DM_IMAGE),
+        phoenix_i18n::t!("chat.system_dm_notice"),
+        learn,
+    ))
 }
 
 fn blocked_dm_notice<H: ComposerHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement> {
@@ -198,33 +288,66 @@ fn blocked_dm_notice<H: ComposerHost>(app: &H, cx: &mut Context<H>) -> Option<An
     if app.nav().relationship(user)?.kind != RelationshipKind::Blocked {
         return None;
     }
-    let unblock = button_sm("dm-unblock", phoenix_i18n::t!("friends.unblock"), BtnKind::Secondary)
-        .on_click(cx.listener(move |a: &mut H, _: &gpui::ClickEvent, _, cx| a.cmp_unblock(user, cx)));
-    Some(composer_bars::dm_notice(None, phoenix_i18n::t!("chat.blocked_dm"), unblock))
+    let unblock = button_sm(
+        "dm-unblock",
+        phoenix_i18n::t!("friends.unblock"),
+        BtnKind::Secondary,
+    )
+    .on_click(cx.listener(move |a: &mut H, _: &gpui::ClickEvent, _, cx| a.cmp_unblock(user, cx)));
+    Some(composer_bars::dm_notice(
+        None,
+        phoenix_i18n::t!("chat.blocked_dm"),
+        unblock,
+    ))
 }
 
-fn render_text_area<H: ComposerHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> gpui::Div {
+fn render_text_area<H: ComposerHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> gpui::Div {
     let area = app.composer().clone();
     let placeholder_text = placeholder(app);
     let placeholder_empty = area.read(cx).value().is_empty();
-    let (remaining, show_count) = char_count(app.backend().premium_tier2(), area.read(cx).value().chars().count() as i64);
+    let (remaining, show_count) = char_count(
+        app.backend().premium_tier2(),
+        area.read(cx).value().chars().count() as i64,
+    );
     let reply = reply_bar(app, cx);
-    let sched = if reply.is_none() { app.cmp_schedule_bar(cx) } else { None };
+    let sched = if reply.is_none() {
+        app.cmp_schedule_bar(cx)
+    } else {
+        None
+    };
     let has_banner = reply.is_some() || sched.is_some();
     let tray = upload_tray(app, Tray::Chat, cx);
     let blocked = channel_read_only(app);
-    let show_send_button = should_show_send_button(app.local_prefs().flag("send-btn", false), blocked);
+    let show_send_button =
+        should_show_send_button(app.local_prefs().flag("send-btn", false), blocked);
     let can_send = !placeholder_empty || !app.chat().uploads.is_empty();
-    let label = if blocked { phoenix_i18n::t!("chat.no_permission") } else { placeholder_text };
+    let label = if blocked {
+        phoenix_i18n::t!("chat.no_permission")
+    } else {
+        placeholder_text
+    };
     let vbar = voice_msg_view::bar(app, window, cx);
     let voice_on = vbar.is_some();
     let mut above: Vec<AnyElement> = attach_menu(app, cx).into_iter().collect();
     above.extend(slash_state::render(app, cx));
-    let mut banners: Vec<AnyElement> = autocomplete_state::render(app, window, cx).into_iter().collect();
+    let mut banners: Vec<AnyElement> = autocomplete_state::render(app, window, cx)
+        .into_iter()
+        .collect();
     banners.extend(reply.map(IntoElement::into_any_element));
     banners.extend(sched);
     banners.extend(tray);
-    let attach = (!voice_on).then(|| ci::attach_button(composer_button("attach", Icon::Plus).node("button", || "composer-upload".into()).on_click(cx.listener(|a, ev, _, cx| attach_click(a, ev, cx))), blocked));
+    let attach = (!voice_on).then(|| {
+        ci::attach_button(
+            composer_button("attach", Icon::Plus)
+                .node("button", || "composer-upload".into())
+                .on_click(cx.listener(|a, ev, _, cx| attach_click(a, ev, cx))),
+            blocked,
+        )
+    });
     let mut buttons = vec![
         composer_button_ext("gift", Icon::Gift, 20., false)
             .node("button", || "composer-gift".into())
@@ -235,24 +358,64 @@ fn render_text_area<H: ComposerHost>(app: &H, window: &mut Window, cx: &mut Cont
             .into_any_element(),
     ];
     if full_buttons() {
-        buttons.push(composer_button("gif", Icon::Gif).node("button", || "composer-gif".into()).on_click(cx.listener(|a: &mut H, _, w, cx| a.toggle_gif_picker(w, cx))).into_any_element());
-        buttons.push(composer_button("sticker", Icon::Sticker).node("button", || "composer-sticker".into()).on_click(cx.listener(|a: &mut H, _, w, cx| a.cmp_toggle_sticker_picker(w, cx))).into_any_element());
+        buttons.push(
+            composer_button("gif", Icon::Gif)
+                .node("button", || "composer-gif".into())
+                .on_click(cx.listener(|a: &mut H, _, w, cx| a.toggle_gif_picker(w, cx)))
+                .into_any_element(),
+        );
+        buttons.push(
+            composer_button("sticker", Icon::Sticker)
+                .node("button", || "composer-sticker".into())
+                .on_click(cx.listener(|a: &mut H, _, w, cx| a.cmp_toggle_sticker_picker(w, cx)))
+                .into_any_element(),
+        );
     }
     buttons.push({
         use phoenix_pickers_ui::state::{EmojiTarget as P, Tab};
-        let emoji_open = matches!(phoenix_pickers_ui::frame::open_tab(cx), Some((Tab::Emoji, P::Composer)));
+        let emoji_open = matches!(
+            phoenix_pickers_ui::frame::open_tab(cx),
+            Some((Tab::Emoji, P::Composer))
+        );
         composer_button_full("emoji", Icon::Emoji, 18., true, emoji_open)
-            .when(emoji_open, |d| d.bg(c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED))))
+            .when(emoji_open, |d| {
+                d.bg(c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED)))
+            })
             .node("button", || "composer-emoji".into())
             .on_click(cx.listener(|a: &mut H, _, _, cx| a.open_composer_emoji(cx)))
             .into_any_element()
     });
-    buttons.push(ci::apps_button(app_launcher::anchor_probe(), |a: &mut H, w, cx| app_launcher::toggle(a, w, cx), cx).into_any_element());
-    let send = show_send_button.then(|| composer_bars::send_button(can_send, |a: &mut H, w, cx| a.submit_composer(w, cx), cx).node("button", || "composer-send".into()).into_any_element());
-    let focused = phoenix_ui_kit::focus_ring::tab_focused(&gpui::Focusable::focus_handle(area.read(cx), cx), window);
-    let format_bar = crate::format_bar::render(&area, gpui::Focusable::focus_handle(area.read(cx), cx).is_focused(window), cx);
+    buttons.push(
+        ci::apps_button(
+            app_launcher::anchor_probe(),
+            |a: &mut H, w, cx| app_launcher::toggle(a, w, cx),
+            cx,
+        )
+        .into_any_element(),
+    );
+    let send = show_send_button.then(|| {
+        composer_bars::send_button(can_send, |a: &mut H, w, cx| a.submit_composer(w, cx), cx)
+            .node("button", || "composer-send".into())
+            .into_any_element()
+    });
+    let focused = phoenix_ui_kit::focus_ring::tab_focused(
+        &gpui::Focusable::focus_handle(area.read(cx), cx),
+        window,
+    );
+    let format_bar = crate::format_bar::render(
+        &area,
+        gpui::Focusable::focus_handle(area.read(cx), cx).is_focused(window),
+        cx,
+    );
     let input = ci::input(
-        Input { area, label, blocked, empty: placeholder_empty, on_context: H::cmp_open_textarea_menu, on_paste: |a: &mut H, item, cx| a.paste_clipboard(item, cx) },
+        Input {
+            area,
+            label,
+            blocked,
+            empty: placeholder_empty,
+            on_context: H::cmp_open_textarea_menu,
+            on_paste: |a: &mut H, item, cx| a.paste_clipboard(item, cx),
+        },
         cx,
     )
     .children(format_bar);
@@ -275,12 +438,20 @@ fn render_text_area<H: ComposerHost>(app: &H, window: &mut Window, cx: &mut Cont
 }
 
 fn slowmode_of<H: ComposerHost>(app: &H, ch: Id) -> u32 {
-    app.nav().extras.get(&ch).filter(|x| !x.bypass_slowmode).map_or(0, |x| x.slowmode)
+    app.nav()
+        .extras
+        .get(&ch)
+        .filter(|x| !x.bypass_slowmode)
+        .map_or(0, |x| x.slowmode)
 }
 
 pub fn cooldown_left<H: ComposerHost>(app: &H, ch: Id) -> u64 {
     let secs = slowmode_of(app, ch) as u64;
-    LAST_SENT.with(|m| m.borrow().get(&ch).map_or(0, |t| secs.saturating_sub(t.elapsed().as_secs())))
+    LAST_SENT.with(|m| {
+        m.borrow()
+            .get(&ch)
+            .map_or(0, |t| secs.saturating_sub(t.elapsed().as_secs()))
+    })
 }
 
 pub fn send_held<H: ComposerHost>(app: &H, ch: Id) -> bool {
@@ -313,14 +484,23 @@ fn cooldown<H: ComposerHost>(app: &H) -> Option<AnyElement> {
     let ch = app.sel().channel?;
     let text = slowmode_label(app, ch)?;
     let x = app.nav().extras.get(&ch)?;
-    Some(composer_bars::cooldown_chip(text, emphasized(), slowmode_tip(x.slowmode)))
+    Some(composer_bars::cooldown_chip(
+        text,
+        emphasized(),
+        slowmode_tip(x.slowmode),
+    ))
 }
 
 pub fn typing_name<H: ComposerHost>(app: &H, channel: Id, user: Id) -> Option<SharedString> {
     if app.nav().is_blocked(user) || app.nav().is_ignored(user) {
         return None;
     }
-    app.compose().typing_nicks.get(&(channel, user)).cloned().or_else(|| app.member_nick(user)).or_else(|| app.user(user).map(|u| u.display_name.clone()))
+    app.compose()
+        .typing_nicks
+        .get(&(channel, user))
+        .cloned()
+        .or_else(|| app.member_nick(user))
+        .or_else(|| app.user(user).map(|u| u.display_name.clone()))
 }
 
 pub fn typing<H: ComposerHost>(app: &H, window: &Window) -> gpui::Div {
@@ -328,8 +508,11 @@ pub fn typing<H: ComposerHost>(app: &H, window: &Window) -> gpui::Div {
         .sel()
         .channel
         .and_then(|c| app.compose().typing.get(&c).map(|v| (c, v)))
-        .map(|(c, v)| v.iter().filter_map(|(u, _)| typing_name(app, c, *u)).collect())
+        .map(|(c, v)| {
+            v.iter()
+                .filter_map(|(u, _)| typing_name(app, c, *u))
+                .collect()
+        })
         .unwrap_or_default();
     typing_bar(names, window, app.chat().error.clone(), cooldown(app))
 }
-

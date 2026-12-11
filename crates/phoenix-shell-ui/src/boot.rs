@@ -1,7 +1,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, img, prelude::*, px};
+use gpui::{
+    AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
+    img, prelude::*, px,
+};
 use serde_json::Value;
 
 use phoenix_theme::{c, generated::idx, tok};
@@ -28,8 +31,14 @@ pub struct Incident {
 }
 
 pub fn parse_incident(active: &Value, unresolved: &Value) -> Option<Incident> {
-    let first = |v: &Value, key: &str| v.get(key).and_then(Value::as_array).and_then(|a| a.first()).cloned();
-    let pick = first(unresolved, "incidents").or_else(|| first(active, "scheduled_maintenances"))?;
+    let first = |v: &Value, key: &str| {
+        v.get(key)
+            .and_then(Value::as_array)
+            .and_then(|a| a.first())
+            .cloned()
+    };
+    let pick =
+        first(unresolved, "incidents").or_else(|| first(active, "scheduled_maintenances"))?;
     let name = pick.get("name").and_then(Value::as_str)?.to_owned();
     let body = pick
         .get("incident_updates")
@@ -48,9 +57,13 @@ fn check_incidents(http_get: fn(&str) -> Option<Vec<u8>>) {
     }
     std::thread::spawn(move || {
         let get = |path: &str| {
-            http_get(&format!("{STATUS_API}/{path}")).and_then(|b| serde_json::from_slice::<Value>(&b).ok())
+            http_get(&format!("{STATUS_API}/{path}"))
+                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
         };
-        let (Some(active), Some(unresolved)) = (get("scheduled-maintenances/active.json"), get("incidents/unresolved.json")) else {
+        let (Some(active), Some(unresolved)) = (
+            get("scheduled-maintenances/active.json"),
+            get("incidents/unresolved.json"),
+        ) else {
             return;
         };
         if let Ok(mut slot) = INCIDENT.lock() {
@@ -72,7 +85,10 @@ pub fn enabled() -> bool {
 }
 
 fn hold() -> Option<Duration> {
-    std::env::var("PHX_BOOT_HOLD_MS").ok().and_then(|v| v.parse().ok()).map(Duration::from_millis)
+    std::env::var("PHX_BOOT_HOLD_MS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .map(Duration::from_millis)
 }
 
 pub struct Boot {
@@ -87,7 +103,15 @@ pub struct Boot {
 
 impl Boot {
     pub fn new(tip: usize) -> Self {
-        Self { started: Instant::now(), tip, hide_at: None, main_since: None, done: !enabled(), offline: false, shown_at: None }
+        Self {
+            started: Instant::now(),
+            tip,
+            hide_at: None,
+            main_since: None,
+            done: !enabled(),
+            offline: false,
+            shown_at: None,
+        }
     }
 }
 
@@ -178,16 +202,27 @@ impl Boot {
             },
         };
         let problems = match now.duration_since(self.started).checked_sub(PROBLEMS_AFTER) {
-            Some(t) if self.hide_at.is_none() => ease_out(t.as_secs_f32() / PROBLEMS_SLIDE.as_secs_f32()),
+            Some(t) if self.hide_at.is_none() => {
+                ease_out(t.as_secs_f32() / PROBLEMS_SLIDE.as_secs_f32())
+            }
             _ => 0.,
         };
-        Some(Frame { container, content, spinner_scale: 1. - 0.5 * (1. - content), problems })
+        Some(Frame {
+            container,
+            content,
+            spinner_scale: 1. - 0.5 * (1. - content),
+            problems,
+        })
     }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Seg {
-    Text { text: String, bold: bool, strike: bool },
+    Text {
+        text: String,
+        bold: bool,
+        strike: bool,
+    },
     Key(&'static str),
 }
 
@@ -216,14 +251,22 @@ fn push_text(out: &mut Vec<Seg>, s: &str, bold: bool, strike: bool) {
     if s.is_empty() {
         return;
     }
-    if let Some(Seg::Text { text, bold: b, strike: k }) = out.last_mut()
+    if let Some(Seg::Text {
+        text,
+        bold: b,
+        strike: k,
+    }) = out.last_mut()
         && *b == bold
         && *k == strike
     {
         text.push_str(s);
         return;
     }
-    out.push(Seg::Text { text: s.to_owned(), bold, strike });
+    out.push(Seg::Text {
+        text: s.to_owned(),
+        bold,
+        strike,
+    });
 }
 
 pub fn parse_markup(s: &str) -> Vec<Seg> {
@@ -315,7 +358,15 @@ fn words(text: &str) -> Vec<String> {
 }
 
 fn tip_line<H: BootHost>(segs: &[Seg], color: gpui::Hsla) -> Div {
-    let mut row = div().max_w(px(300.)).flex().flex_wrap().justify_center().items_center().text_size(px(16.)).line_height(px(20.)).text_color(color);
+    let mut row = div()
+        .max_w(px(300.))
+        .flex()
+        .flex_wrap()
+        .justify_center()
+        .items_center()
+        .text_size(px(16.))
+        .line_height(px(20.))
+        .text_color(color);
     for s in segs {
         match s {
             Seg::Text { text, bold, strike } => {
@@ -330,14 +381,24 @@ fn tip_line<H: BootHost>(segs: &[Seg], color: gpui::Hsla) -> Div {
                 }
             }
             Seg::Key(k) => {
-                row = row.child(div().mr(px(-2.)).relative().top(px(-1.)).child(H::boot_key_combo(k)));
+                row = row.child(
+                    div()
+                        .mr(px(-2.))
+                        .relative()
+                        .top(px(-1.))
+                        .child(H::boot_key_combo(k)),
+                );
             }
         }
     }
     row
 }
 
-fn link(label: SharedString, icon: Option<&'static str>, url: &'static str) -> gpui::Stateful<gpui::Div> {
+fn link(
+    label: SharedString,
+    icon: Option<&'static str>,
+    url: &'static str,
+) -> gpui::Stateful<gpui::Div> {
     let color = c(tok(idx::TEXT_LINK));
     div()
         .id(url)
@@ -349,7 +410,16 @@ fn link(label: SharedString, icon: Option<&'static str>, url: &'static str) -> g
         .text_color(color)
         .cursor_pointer()
         .hover(|d| d.opacity(0.8))
-        .when_some(icon, |d, i| d.child(gpui::svg().path(phoenix_theme::icons::path(i)).w(px(16.)).h(px(16.)).mr(px(4.)).text_color(color)))
+        .when_some(icon, |d, i| {
+            d.child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path(i))
+                    .w(px(16.))
+                    .h(px(16.))
+                    .mr(px(4.))
+                    .text_color(color),
+            )
+        })
         .child(label)
         .on_click(move |_, _, cx| cx.open_url(url))
 }
@@ -440,12 +510,26 @@ pub fn render<H: BootHost>(app: &mut H, window: &mut Window) -> Option<AnyElemen
         .flex_col()
         .items_center()
         .text_color(c(tok(idx::TEXT_STRONG)))
-        .child(div().mb(px(8.)).text_size(px(14.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(phoenix_i18n::t!("boot.problems")))
+        .child(
+            div()
+                .mb(px(8.))
+                .text_size(px(14.))
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .child(phoenix_i18n::t!("boot.problems")),
+        )
         .child(
             div()
                 .flex()
-                .child(link(phoenix_i18n::t!("boot.tweet_us"), Some("x-neutral"), TWITTER_SUPPORT))
-                .child(div().ml(px(20.)).child(link(phoenix_i18n::t!("boot.server_status"), Some("boot/status"), STATUS_PAGE))),
+                .child(link(
+                    phoenix_i18n::t!("boot.tweet_us"),
+                    Some("x-neutral"),
+                    TWITTER_SUPPORT,
+                ))
+                .child(div().ml(px(20.)).child(link(
+                    phoenix_i18n::t!("boot.server_status"),
+                    Some("boot/status"),
+                    STATUS_PAGE,
+                ))),
         );
     Some(
         div()
@@ -467,7 +551,14 @@ pub fn render<H: BootHost>(app: &mut H, window: &mut Window) -> Option<AnyElemen
                     .flex()
                     .flex_col()
                     .items_center()
-                    .child(div().size(px(200.)).flex().items_center().justify_center().child(div().size(px(spin_size)).opacity(f.content).child(spinner)))
+                    .child(
+                        div()
+                            .size(px(200.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(div().size(px(spin_size)).opacity(f.content).child(spinner)),
+                    )
                     .child(text),
             )
             .child(problems)
@@ -483,31 +574,77 @@ mod tests {
     fn markup_keeps_keys_bold_and_strike() {
         assert_eq!(
             parse_markup("{tabHook} to get started."),
-            vec![Seg::Key("tab"), Seg::Text { text: " to get started.".into(), bold: false, strike: false }]
+            vec![
+                Seg::Key("tab"),
+                Seg::Text {
+                    text: " to get started.".into(),
+                    bold: false,
+                    strike: false
+                }
+            ]
         );
         assert_eq!(
             parse_markup("type {asterisks} to make them <b>bold</b>."),
             vec![
-                Seg::Text { text: "type ** to make them ".into(), bold: false, strike: false },
-                Seg::Text { text: "bold".into(), bold: true, strike: false },
-                Seg::Text { text: ".".into(), bold: false, strike: false },
+                Seg::Text {
+                    text: "type ** to make them ".into(),
+                    bold: false,
+                    strike: false
+                },
+                Seg::Text {
+                    text: "bold".into(),
+                    bold: true,
+                    strike: false
+                },
+                Seg::Text {
+                    text: ".".into(),
+                    bold: false,
+                    strike: false
+                },
             ]
         );
-        assert_eq!(parse_markup("a <del>secret</del>")[1], Seg::Text { text: "secret".into(), bold: false, strike: true });
+        assert_eq!(
+            parse_markup("a <del>secret</del>")[1],
+            Seg::Text {
+                text: "secret".into(),
+                bold: false,
+                strike: true
+            }
+        );
     }
 
     #[test]
     fn client_ast_walks_to_the_same_segments() {
-        let ast = serde_json::json!(["Utilise ", [8, "keyboardShortcutsHook", []], " pour ", [8, "$b", ["gras"]]]);
+        let ast = serde_json::json!([
+            "Utilise ",
+            [8, "keyboardShortcutsHook", []],
+            " pour ",
+            [8, "$b", ["gras"]]
+        ]);
         let mut out = Vec::new();
         walk_ast(&ast, false, false, &mut out);
         assert_eq!(out[1], Seg::Key("ctrl-/"));
-        assert_eq!(out[3], Seg::Text { text: "gras".into(), bold: true, strike: false });
+        assert_eq!(
+            out[3],
+            Seg::Text {
+                text: "gras".into(),
+                bold: true,
+                strike: false
+            }
+        );
     }
 
     #[test]
     fn fade_runs_like_the_client_and_then_unmounts() {
-        let mut b = Boot { started: Instant::now(), tip: 0, hide_at: None, main_since: None, done: false, offline: false, shown_at: None };
+        let mut b = Boot {
+            started: Instant::now(),
+            tip: 0,
+            hide_at: None,
+            main_since: None,
+            done: false,
+            offline: false,
+            shown_at: None,
+        };
         let t0 = Instant::now();
         let f = b.frame(false, t0).unwrap();
         assert_eq!((f.container, f.content, f.spinner_scale), (1., 1., 1.));
@@ -524,34 +661,94 @@ mod tests {
         let maint = serde_json::json!({"scheduled_maintenances":[{"name":"Maintenance","incident_updates":[{"body":"Planned"}]}]});
         let none = serde_json::json!({"incidents":[]});
         let inc = serde_json::json!({"incidents":[{"name":"API errors","incident_updates":[{"body":"Investigating"},{"body":"Older"}]}]});
-        assert_eq!(parse_incident(&maint, &inc), Some(Incident { name: "API errors".into(), body: "Investigating".into() }));
-        assert_eq!(parse_incident(&maint, &none), Some(Incident { name: "Maintenance".into(), body: "Planned".into() }));
-        assert_eq!(parse_incident(&serde_json::json!({"scheduled_maintenances":[]}), &none), None);
+        assert_eq!(
+            parse_incident(&maint, &inc),
+            Some(Incident {
+                name: "API errors".into(),
+                body: "Investigating".into()
+            })
+        );
+        assert_eq!(
+            parse_incident(&maint, &none),
+            Some(Incident {
+                name: "Maintenance".into(),
+                body: "Planned".into()
+            })
+        );
+        assert_eq!(
+            parse_incident(&serde_json::json!({"scheduled_maintenances":[]}), &none),
+            None
+        );
     }
 
     #[test]
     fn problems_slide_in_after_ten_seconds() {
         let start = Instant::now();
-        let mut b = Boot { started: start, tip: 0, hide_at: None, main_since: None, done: false, offline: false, shown_at: None };
-        assert_eq!(b.frame(false, start + Duration::from_secs(9)).unwrap().problems, 0.);
-        assert!((b.frame(false, start + PROBLEMS_AFTER + PROBLEMS_SLIDE).unwrap().problems - 1.).abs() < 1e-3);
+        let mut b = Boot {
+            started: start,
+            tip: 0,
+            hide_at: None,
+            main_since: None,
+            done: false,
+            offline: false,
+            shown_at: None,
+        };
+        assert_eq!(
+            b.frame(false, start + Duration::from_secs(9))
+                .unwrap()
+                .problems,
+            0.
+        );
+        assert!(
+            (b.frame(false, start + PROBLEMS_AFTER + PROBLEMS_SLIDE)
+                .unwrap()
+                .problems
+                - 1.)
+                .abs()
+                < 1e-3
+        );
     }
 
     #[test]
     fn a_reset_session_brings_the_screen_back_until_the_gateway_is_up() {
         let t0 = Instant::now();
-        let mut b = Boot { started: t0, tip: 0, hide_at: None, main_since: None, done: true, offline: false, shown_at: None };
+        let mut b = Boot {
+            started: t0,
+            tip: 0,
+            hide_at: None,
+            main_since: None,
+            done: true,
+            offline: false,
+            shown_at: None,
+        };
         b.connection_with(true, t0, true);
         assert!(!b.showing());
         b.connection_with(false, t0, true);
         assert!(b.showing() && b.offline());
         let f = b.frame(false, t0).unwrap();
-        assert!(f.container.abs() < 1e-3 && f.content.abs() < 1e-3 && (f.spinner_scale - 0.5).abs() < 1e-3);
+        assert!(
+            f.container.abs() < 1e-3
+                && f.content.abs() < 1e-3
+                && (f.spinner_scale - 0.5).abs() < 1e-3
+        );
         let f = b.frame(false, t0 + CONTAINER_FADE).unwrap();
         assert!((f.container - 1.).abs() < 1e-3 && (f.content - 1.).abs() < 1e-3);
-        assert!(b.frame(false, t0 + CONTAINER_FADE * 2).is_some_and(|f| f.container == 1.));
-        assert_eq!(b.frame(false, t0 + Duration::from_secs(9)).unwrap().problems, 0.);
-        assert!(b.frame(false, t0 + PROBLEMS_AFTER + PROBLEMS_SLIDE).unwrap().problems > 0.99);
+        assert!(
+            b.frame(false, t0 + CONTAINER_FADE * 2)
+                .is_some_and(|f| f.container == 1.)
+        );
+        assert_eq!(
+            b.frame(false, t0 + Duration::from_secs(9))
+                .unwrap()
+                .problems,
+            0.
+        );
+        assert!(
+            b.frame(false, t0 + PROBLEMS_AFTER + PROBLEMS_SLIDE)
+                .unwrap()
+                .problems
+                > 0.99
+        );
         b.connection_with(false, t0 + Duration::from_secs(20), true);
         assert_eq!(b.started, t0);
         b.connection_with(true, t0 + Duration::from_secs(30), true);
@@ -564,7 +761,15 @@ mod tests {
     #[test]
     fn no_screen_when_the_boot_screen_is_off() {
         let t0 = Instant::now();
-        let mut b = Boot { started: t0, tip: 0, hide_at: None, main_since: None, done: true, offline: false, shown_at: None };
+        let mut b = Boot {
+            started: t0,
+            tip: 0,
+            hide_at: None,
+            main_since: None,
+            done: true,
+            offline: false,
+            shown_at: None,
+        };
         b.connection_with(false, t0, false);
         assert!(!b.showing() && b.offline());
     }
@@ -572,7 +777,15 @@ mod tests {
     #[test]
     fn going_offline_during_start_up_keeps_the_screen() {
         let t0 = Instant::now();
-        let mut b = Boot { started: t0, tip: 0, hide_at: None, main_since: None, done: false, offline: false, shown_at: None };
+        let mut b = Boot {
+            started: t0,
+            tip: 0,
+            hide_at: None,
+            main_since: None,
+            done: false,
+            offline: false,
+            shown_at: None,
+        };
         b.connection_with(false, t0, true);
         assert_eq!(b.shown_at, None);
         assert!(b.offline());

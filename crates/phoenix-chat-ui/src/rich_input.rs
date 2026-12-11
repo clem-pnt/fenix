@@ -1,7 +1,10 @@
 use std::{cell::RefCell, ops::Range, rc::Rc};
 
-use gpui::{AnyElement, App, Context, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement, StrikethroughStyle, Styled, UnderlineStyle, Window, div, px};
 use gpui::TextBox;
+use gpui::{
+    AnyElement, App, Context, FontStyle, FontWeight, HighlightStyle, IntoElement, ParentElement,
+    StrikethroughStyle, Styled, UnderlineStyle, Window, div, px,
+};
 use gpui_base::input::{LineStyle, RichSpan};
 use gpui_component::input::{InlineToken, InlineTokenContext, InputContent, TextDecoration};
 use phoenix_text::markdown::MentionResolver;
@@ -42,7 +45,12 @@ pub fn kind(inner: &str) -> Option<Kind> {
     };
     let (name, id) = rest.split_once(':')?;
     id_of(id)?;
-    (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then(|| Kind::Emoji { name: name.to_owned(), animated })
+    (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).then(|| {
+        Kind::Emoji {
+            name: name.to_owned(),
+            animated,
+        }
+    })
 }
 
 pub fn spans(text: &str) -> Vec<(Range<usize>, Kind)> {
@@ -50,7 +58,9 @@ pub fn spans(text: &str) -> Vec<(Range<usize>, Kind)> {
     let mut from = 0;
     while let Some(i) = text[from..].find('<') {
         let start = from + i;
-        let Some(len) = text[start + 1..].find(['>', '<']) else { break };
+        let Some(len) = text[start + 1..].find(['>', '<']) else {
+            break;
+        };
         let end = start + 1 + len;
         if text.as_bytes()[end] == b'>'
             && let Some(k) = kind(&text[start + 1..end])
@@ -66,10 +76,27 @@ pub fn spans(text: &str) -> Vec<(Range<usize>, Kind)> {
 
 pub fn label(k: &Kind, r: &dyn MentionResolver) -> String {
     match k {
-        Kind::User(id) => format!("@{}", r.user(*id).unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_user").to_string())),
-        Kind::Role(id) => format!("@{}", r.role(*id).unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_role").to_string())),
-        Kind::Channel(id) => format!("#{}", r.channel(*id).unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_channel").to_string())),
-        Kind::Game(id) => format!("@{}", crate::game_mention::name(*id).map(|n| n.to_string()).unwrap_or_else(|| phoenix_i18n::t!("common.unknown").to_string())),
+        Kind::User(id) => format!(
+            "@{}",
+            r.user(*id)
+                .unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_user").to_string())
+        ),
+        Kind::Role(id) => format!(
+            "@{}",
+            r.role(*id)
+                .unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_role").to_string())
+        ),
+        Kind::Channel(id) => format!(
+            "#{}",
+            r.channel(*id)
+                .unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_channel").to_string())
+        ),
+        Kind::Game(id) => format!(
+            "@{}",
+            crate::game_mention::name(*id)
+                .map(|n| n.to_string())
+                .unwrap_or_else(|| phoenix_i18n::t!("common.unknown").to_string())
+        ),
         Kind::Emoji { name, .. } => format!(":{name}:"),
     }
 }
@@ -95,7 +122,11 @@ pub fn style(a: u16) -> HighlightStyle {
     let mut s = HighlightStyle::default();
     if has(md::SYNTAX) {
         s.color = Some(c(tok(idx::TEXTBOX_MARKDOWN_SYNTAX)));
-        s.font_weight = Some(if has(md::LIGHT) { FontWeight::NORMAL } else { FontWeight::SEMIBOLD });
+        s.font_weight = Some(if has(md::LIGHT) {
+            FontWeight::NORMAL
+        } else {
+            FontWeight::SEMIBOLD
+        });
     } else {
         if has(md::BOLD) {
             s.font_weight = Some(FontWeight::BOLD);
@@ -104,11 +135,18 @@ pub fn style(a: u16) -> HighlightStyle {
             s.font_style = Some(FontStyle::Italic);
         }
         if has(md::STRIKE) {
-            s.strikethrough = Some(StrikethroughStyle { thickness: px(1.), color: None });
+            s.strikethrough = Some(StrikethroughStyle {
+                thickness: px(1.),
+                color: None,
+            });
         }
     }
     if has(md::UNDERLINE) {
-        s.underline = Some(UnderlineStyle { thickness: px(1.), color: None, wavy: false });
+        s.underline = Some(UnderlineStyle {
+            thickness: px(1.),
+            color: None,
+            wavy: false,
+        });
     }
     if has(md::LINK) {
         s.color = Some(c(tok(idx::TEXT_LINK)));
@@ -162,13 +200,20 @@ pub fn rich_for(text: &str) -> Rich {
     let spans = md::spans(text);
     let blocks = md::blocks(text);
     let mono = phoenix_text::fonts::mono_family();
-    let mut decorations: Vec<TextDecoration> = spans.iter().map(|(r, a)| TextDecoration::new(r.clone(), style(*a))).collect();
+    let mut decorations: Vec<TextDecoration> = spans
+        .iter()
+        .map(|(r, a)| TextDecoration::new(r.clone(), style(*a)))
+        .collect();
     let mut rich: Vec<RichSpan> = Vec::new();
     let small = |a: u16| a & (md::SUBTEXT | md::SUBTEXT_MARK) != 0;
     for (r, a) in &spans {
         let size = if small(*a) { SUBTEXT_SIZE } else { BASE_SIZE };
         if a & md::CODE != 0 {
-            rich.push(RichSpan::new(r.clone()).font_family(mono).font_size(px(size * CODE_SCALE)));
+            rich.push(
+                RichSpan::new(r.clone())
+                    .font_family(mono)
+                    .font_size(px(size * CODE_SCALE)),
+            );
         } else if small(*a) {
             rich.push(RichSpan::new(r.clone()).font_size(px(size)));
         }
@@ -180,7 +225,10 @@ pub fn rich_for(text: &str) -> Rich {
             .corner_radius(px(RADIUS_XS));
         rich.push(RichSpan::new(r).text_box(b));
     }
-    for (r, a) in spans.iter().filter(|(_, a)| a & md::SPOILER != 0 && a & md::SYNTAX == 0) {
+    for (r, a) in spans
+        .iter()
+        .filter(|(_, a)| a & md::SPOILER != 0 && a & md::SYNTAX == 0)
+    {
         let size = if small(*a) { SUBTEXT_SIZE } else { BASE_SIZE };
         let b = TextBox::new(r.clone())
             .background(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
@@ -206,7 +254,11 @@ pub fn rich_for(text: &str) -> Rich {
         rich.push(RichSpan::new(q.start..q.start + 2).hidden());
     }
     for (l, _) in &blocks.code_lines {
-        lines.push(LineStyle::new(l.clone()).font_family(mono).font_size(px(BASE_SIZE * CODE_SCALE)));
+        lines.push(
+            LineStyle::new(l.clone())
+                .font_family(mono)
+                .font_size(px(BASE_SIZE * CODE_SCALE)),
+        );
     }
     for (range, lang) in &blocks.code {
         let code = &text[range.clone()];
@@ -220,18 +272,30 @@ pub fn rich_for(text: &str) -> Rich {
                 phoenix_text::richtext::highlight::Tok::Comment => tok(idx::TEXT_MUTED),
                 t => t.color(),
             };
-            let s = HighlightStyle { color: Some(c(color)), ..Default::default() };
-            decorations.push(TextDecoration::new(range.start + r.start..range.start + r.end, s));
+            let s = HighlightStyle {
+                color: Some(c(color)),
+                ..Default::default()
+            };
+            decorations.push(TextDecoration::new(
+                range.start + r.start..range.start + r.end,
+                s,
+            ));
         }
     }
     decorations.sort_by_key(|d| (d.range.start, d.range.end));
     rich.sort_by_key(|s| (s.range.start, s.range.end));
     lines.sort_by_key(|l| l.range.start);
-    Rich { decorations, spans: rich, lines }
+    Rich {
+        decorations,
+        spans: rich,
+        lines,
+    }
 }
 
 pub fn snap(quotes: &[Range<usize>], prev: usize, cur: usize) -> Option<usize> {
-    let q = quotes.iter().find(|q| q.len() >= 2 && (cur == q.start || cur == q.start + 1))?;
+    let q = quotes
+        .iter()
+        .find(|q| q.len() >= 2 && (cur == q.start || cur == q.start + 1))?;
     let s = q.start;
     if cur == s + 1 && prev == s + 2 && s > 0 {
         return Some(s - 1);
@@ -265,9 +329,17 @@ pub fn fingerprint() -> [u32; 4] {
     use phoenix_theme::{generated::idx, tok};
     let h = |i: usize| {
         let x = c(tok(i));
-        x.h.to_bits() ^ x.s.to_bits().rotate_left(8) ^ x.l.to_bits().rotate_left(16) ^ x.a.to_bits().rotate_left(24)
+        x.h.to_bits()
+            ^ x.s.to_bits().rotate_left(8)
+            ^ x.l.to_bits().rotate_left(16)
+            ^ x.a.to_bits().rotate_left(24)
     };
-    [h(idx::TEXT_DEFAULT), h(idx::TEXTBOX_MARKDOWN_SYNTAX), h(idx::BACKGROUND_CODE), h(idx::SPINE_DEFAULT)]
+    [
+        h(idx::TEXT_DEFAULT),
+        h(idx::TEXTBOX_MARKDOWN_SYNTAX),
+        h(idx::BACKGROUND_CODE),
+        h(idx::SPINE_DEFAULT),
+    ]
 }
 
 type Cached = (String, [u32; 4], Rc<Rich>);
@@ -277,7 +349,11 @@ thread_local! {
 }
 
 pub fn empty_rich() -> Rc<Rich> {
-    Rc::new(Rich { decorations: Vec::new(), spans: Vec::new(), lines: Vec::new() })
+    Rc::new(Rich {
+        decorations: Vec::new(),
+        spans: Vec::new(),
+        lines: Vec::new(),
+    })
 }
 
 pub fn markdown_rich(text: String) -> Rc<Rich> {
@@ -302,7 +378,11 @@ pub fn with_spell(base: Rc<Rich>, spell: &[TextDecoration]) -> Rc<Rich> {
     let mut decorations = base.decorations.clone();
     decorations.extend(spell.iter().cloned());
     decorations.sort_by_key(|d| (d.range.start, d.range.end));
-    Rc::new(Rich { decorations, spans: base.spans.clone(), lines: base.lines.clone() })
+    Rc::new(Rich {
+        decorations,
+        spans: base.spans.clone(),
+        lines: base.lines.clone(),
+    })
 }
 
 pub const SPELL_RED: u32 = 0xff0000;
@@ -310,7 +390,11 @@ pub const SPELL_THICKNESS: f32 = 1.;
 
 pub fn spell_style() -> HighlightStyle {
     HighlightStyle {
-        underline: Some(UnderlineStyle { thickness: px(SPELL_THICKNESS), color: Some(gpui::rgb(SPELL_RED).into()), wavy: true }),
+        underline: Some(UnderlineStyle {
+            thickness: px(SPELL_THICKNESS),
+            color: Some(gpui::rgb(SPELL_RED).into()),
+            wavy: true,
+        }),
         ..Default::default()
     }
 }
@@ -323,14 +407,28 @@ thread_local! {
 
 const SPELL_CACHE: usize = 4;
 
-pub fn spell_cached(text: String, caret: Option<usize>, generation: &dyn Fn() -> u64, misspelled: impl FnOnce(&str, Option<usize>) -> Vec<Range<usize>>) -> Rc<Vec<TextDecoration>> {
+pub fn spell_cached(
+    text: String,
+    caret: Option<usize>,
+    generation: &dyn Fn() -> u64,
+    misspelled: impl FnOnce(&str, Option<usize>) -> Vec<Range<usize>>,
+) -> Rc<Vec<TextDecoration>> {
     let g = generation();
-    if let Some(hit) = SPELL.with_borrow(|c| c.iter().find(|(t, k, gen_, _)| *t == text && *k == caret && *gen_ == g).map(|e| e.3.clone())) {
+    if let Some(hit) = SPELL.with_borrow(|c| {
+        c.iter()
+            .find(|(t, k, gen_, _)| *t == text && *k == caret && *gen_ == g)
+            .map(|e| e.3.clone())
+    }) {
         return hit;
     }
     let ranges = misspelled(&text, caret);
     let style = spell_style();
-    let list = Rc::new(ranges.into_iter().map(|r| TextDecoration::new(r, style)).collect::<Vec<_>>());
+    let list = Rc::new(
+        ranges
+            .into_iter()
+            .map(|r| TextDecoration::new(r, style))
+            .collect::<Vec<_>>(),
+    );
     let g = generation();
     SPELL.with_borrow_mut(|c| {
         c.retain(|(t, k, _, _)| !(*t == text && *k == caret));
@@ -343,14 +441,21 @@ pub fn spell_cached(text: String, caret: Option<usize>, generation: &dyn Fn() ->
 }
 
 pub fn wanted_content(text: String, enabled: bool, r: &dyn MentionResolver) -> InputContent {
-    if enabled { content(&text, r) } else { InputContent::new(text) }
+    if enabled {
+        content(&text, r)
+    } else {
+        InputContent::new(text)
+    }
 }
 
 pub fn area_differs(area: &Area, want: &InputContent, rich: &Rich, cx: &App) -> bool {
     let state = area.read(cx);
     let have = state.tokens();
     have.len() != want.tokens().len()
-        || have.iter().zip(want.tokens()).any(|(a, b)| a.range() != b.range() || a.token().label() != b.token().label())
+        || have
+            .iter()
+            .zip(want.tokens())
+            .any(|(a, b)| a.range() != b.range() || a.token().label() != b.token().label())
         || state.decorations() != rich.decorations.as_slice()
         || state.rich_decorations().spans() != rich.spans.as_slice()
         || state.rich_decorations().lines() != rich.lines.as_slice()
@@ -364,7 +469,12 @@ pub fn apply_to_area(area: &Area, want: InputContent, rich: &Rich, cx: &mut App)
     });
 }
 
-pub fn set_value_at_end(s: &mut gpui_component::input::TextareaState, value: String, window: &mut gpui::Window, cx: &mut Context<gpui_component::input::TextareaState>) {
+pub fn set_value_at_end(
+    s: &mut gpui_component::input::TextareaState,
+    value: String,
+    window: &mut gpui::Window,
+    cx: &mut Context<gpui_component::input::TextareaState>,
+) {
     let end = value.len();
     s.set_value(value, window, cx);
     s.set_selected_range(end..end, cx);
@@ -374,7 +484,12 @@ pub fn render_token(ctx: &InlineTokenContext, _: &mut Window, _: &mut App) -> An
     let text = ctx.token().text().to_string();
     let size = f32::from(ctx.line_height());
     if text.starts_with("<:") || text.starts_with("<a:") {
-        return div().h(ctx.line_height()).flex().items_center().child(phoenix_media::emoji::emoji_element(&text, size)).into_any_element();
+        return div()
+            .h(ctx.line_height())
+            .flex()
+            .items_center()
+            .child(phoenix_media::emoji::emoji_element(&text, size))
+            .into_any_element();
     }
     div()
         .h(ctx.line_height())
@@ -394,11 +509,21 @@ thread_local! {
     static PLAIN: RefCell<Vec<(String, String)>> = const { RefCell::new(Vec::new()) };
 }
 
-pub fn insertion_with(enabled: bool, raw: String, plain: impl FnOnce(&Kind) -> Option<String>) -> String {
+pub fn insertion_with(
+    enabled: bool,
+    raw: String,
+    plain: impl FnOnce(&Kind) -> Option<String>,
+) -> String {
     if enabled {
         return raw;
     }
-    let Some(k) = raw.strip_prefix('<').and_then(|r| r.strip_suffix('>')).and_then(kind) else { return raw };
+    let Some(k) = raw
+        .strip_prefix('<')
+        .and_then(|r| r.strip_suffix('>'))
+        .and_then(kind)
+    else {
+        return raw;
+    };
     let Some(shown) = plain(&k) else { return raw };
     PLAIN.with_borrow_mut(|p| {
         p.retain(|(s, _)| *s != shown);
@@ -418,7 +543,9 @@ pub fn resolve(text: &str, map: &[(String, String)]) -> String {
     let mut i = 0;
     'outer: while i < text.len() {
         for (shown, raw) in &pairs {
-            if text[i..].starts_with(shown.as_str()) && boundary(text[i + shown.len()..].chars().next()) {
+            if text[i..].starts_with(shown.as_str())
+                && boundary(text[i + shown.len()..].chars().next())
+            {
                 out.push_str(raw);
                 i += shown.len();
                 continue 'outer;
@@ -433,12 +560,20 @@ pub fn resolve(text: &str, map: &[(String, String)]) -> String {
 
 pub fn peek_plain(text: &str) -> String {
     let map = PLAIN.with_borrow(Clone::clone);
-    if map.is_empty() { text.to_owned() } else { resolve(text, &map) }
+    if map.is_empty() {
+        text.to_owned()
+    } else {
+        resolve(text, &map)
+    }
 }
 
 pub fn take_plain(text: &str) -> String {
     let map = PLAIN.with_borrow_mut(std::mem::take);
-    if map.is_empty() { text.to_owned() } else { resolve(text, &map) }
+    if map.is_empty() {
+        text.to_owned()
+    } else {
+        resolve(text, &map)
+    }
 }
 
 #[cfg(test)]
@@ -462,13 +597,31 @@ mod tests {
     #[test]
     fn strike_underline_and_italic_markers_get_the_client_margins() {
         let gaps = phoenix_text::markdown::input::marker_gaps("~~a~~ __b__ *c* **d**");
-        assert_eq!(gaps, vec![(0..2, 0., 1.), (3..5, 1., 0.), (6..8, 0., 1.), (9..11, 1., 0.), (12..13, 0., -1.), (14..15, 1., 0.)]);
+        assert_eq!(
+            gaps,
+            vec![
+                (0..2, 0., 1.),
+                (3..5, 1., 0.),
+                (6..8, 0., 1.),
+                (9..11, 1., 0.),
+                (12..13, 0., -1.),
+                (14..15, 1., 0.)
+            ]
+        );
         let rich = rich_for("~~a~~");
-        let boxes: Vec<_> = rich.spans.iter().filter_map(|s| s.text_box.clone()).collect();
+        let boxes: Vec<_> = rich
+            .spans
+            .iter()
+            .filter_map(|s| s.text_box.clone())
+            .collect();
         assert_eq!(boxes.len(), 2);
         assert!(boxes[0].open_start && !boxes[0].open_end && boxes[0].padding == px(1.));
         assert!(!boxes[1].open_start && boxes[1].open_end);
-        assert!(boxes.iter().all(|b| b.background.is_none() && b.border_color.is_none()));
+        assert!(
+            boxes
+                .iter()
+                .all(|b| b.background.is_none() && b.border_color.is_none())
+        );
     }
 
     struct R;
@@ -495,8 +648,14 @@ mod tests {
                 Kind::User(2),
                 Kind::Role(9),
                 Kind::Channel(5),
-                Kind::Emoji { name: "pog".into(), animated: false },
-                Kind::Emoji { name: "dance".into(), animated: true },
+                Kind::Emoji {
+                    name: "pog".into(),
+                    animated: false
+                },
+                Kind::Emoji {
+                    name: "dance".into(),
+                    animated: true
+                },
             ]
         );
         assert_eq!(spans("<<@1>"), vec![(1..5, Kind::User(1))]);
@@ -505,7 +664,11 @@ mod tests {
     #[test]
     fn builds_labelled_tokens() {
         let c = content("yo <@1> in <#5> <:pog:12>", &R);
-        let labels: Vec<String> = c.tokens().iter().map(|t| t.token().label().to_string()).collect();
+        let labels: Vec<String> = c
+            .tokens()
+            .iter()
+            .map(|t| t.token().label().to_string())
+            .collect();
         assert_eq!(labels, vec!["@Alice", "#général", ":pog:"]);
         assert_eq!(c.tokens()[0].range(), 3..7);
         assert_eq!(c.text().as_ref(), "yo <@1> in <#5> <:pog:12>");
@@ -516,37 +679,74 @@ mod tests {
         let t = "a `co` ||sp||\n-# small\n> quote\n```rust\nlet x = 1; // c\n```";
         let r = rich_for(t);
         let code = t.find('`').unwrap();
-        let boxed = r.spans.iter().find(|s| s.text_box.is_some() && s.range.start == code).expect("code box");
+        let boxed = r
+            .spans
+            .iter()
+            .find(|s| s.text_box.is_some() && s.range.start == code)
+            .expect("code box");
         assert_eq!(boxed.range, code..code + 4);
         let b = boxed.text_box.as_ref().unwrap();
         assert_eq!(b.border_width, px(1.));
         assert_eq!(b.corner_radius, px(4.));
-        assert!(r.spans.iter().any(|s| s.range.start == code + 1 && s.font_size == Some(px(13.6)) && s.font_family.is_some()));
+        assert!(r.spans.iter().any(|s| s.range.start == code + 1
+            && s.font_size == Some(px(13.6))
+            && s.font_family.is_some()));
         let sp = t.find("sp|").unwrap();
-        let spoiler = r.spans.iter().find(|s| s.range.start == sp && s.text_box.is_some()).expect("spoiler box");
+        let spoiler = r
+            .spans
+            .iter()
+            .find(|s| s.range.start == sp && s.text_box.is_some())
+            .expect("spoiler box");
         let b = spoiler.text_box.as_ref().unwrap();
-        assert!((f32::from(b.padding) - 3.2).abs() < 1e-4 && b.clone_edges && b.border_width == px(0.));
+        assert!(
+            (f32::from(b.padding) - 3.2).abs() < 1e-4 && b.clone_edges && b.border_width == px(0.)
+        );
         let small = t.find("small").unwrap();
-        assert!(r.spans.iter().any(|s| s.range.start <= small && small < s.range.end && s.font_size == Some(px(13.))));
+        assert!(r.spans.iter().any(|s| s.range.start <= small
+            && small < s.range.end
+            && s.font_size == Some(px(13.))));
         let q = t.find("> quote").unwrap();
         assert!(r.spans.iter().any(|s| s.range == (q..q + 2) && s.hidden));
-        let quote = r.lines.iter().find(|l| l.range.start == q).expect("quote line");
+        let quote = r
+            .lines
+            .iter()
+            .find(|l| l.range.start == q)
+            .expect("quote line");
         assert_eq!(quote.indent, px(16.));
         assert_eq!(quote.end_inset, px(8.));
         assert_eq!(quote.bar.map(|b| b.width), Some(px(4.)));
         let l = t.find("let").unwrap();
-        let line = r.lines.iter().find(|x| x.range.start == l).expect("code line");
+        let line = r
+            .lines
+            .iter()
+            .find(|x| x.range.start == l)
+            .expect("code line");
         assert_eq!(line.font_size, Some(px(13.6)));
         assert!(line.font_family.is_some());
         let comment = t.find("// c").unwrap();
-        assert!(r.decorations.iter().any(|d| d.range.contains(&comment) && d.style.color.is_some()));
-        assert!(r.decorations.iter().all(|d| d.style.background_color.is_none()));
+        assert!(
+            r.decorations
+                .iter()
+                .any(|d| d.range.contains(&comment) && d.style.color.is_some())
+        );
+        assert!(
+            r.decorations
+                .iter()
+                .all(|d| d.style.background_color.is_none())
+        );
     }
 
     #[test]
     fn plain_names_go_back_to_ids_on_send() {
-        let map = vec![("@bob".to_owned(), "<@7>".to_owned()), ("@bobby".to_owned(), "<@8>".to_owned()), (":pog:".to_owned(), "<:pog:12>".to_owned())];
-        assert_eq!(resolve("hey @bobby and @bob :pog: @bobx", &map), "hey <@8> and <@7> <:pog:12> @bobx");
+        let map = vec![
+            ("@bob".to_owned(), "<@7>".to_owned()),
+            ("@bobby".to_owned(), "<@8>".to_owned()),
+            (":pog:".to_owned(), "<:pog:12>".to_owned()),
+        ];
+        assert_eq!(
+            resolve("hey @bobby and @bob :pog: @bobx", &map),
+            "hey <@8> and <@7> <:pog:12> @bobx"
+        );
         assert_eq!(resolve("café @bob.", &map), "café <@7>.");
     }
 }

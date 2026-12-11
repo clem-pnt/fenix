@@ -61,7 +61,20 @@ pub const ATTACHMENT_ICON: &str = "attachment";
 pub const ATTACHMENT_SLOT: &str = "\u{2060}";
 
 pub const MENTION_ICONS: [&str; 14] = [
-    "hash", "lock", "text-nsfw", "speaker", "voice-nsfw", "megaphone", "announcement-nsfw", "forum", "forum-nsfw", "image", "media-nsfw", "stage", "threads", "chat",
+    "hash",
+    "lock",
+    "text-nsfw",
+    "speaker",
+    "voice-nsfw",
+    "megaphone",
+    "announcement-nsfw",
+    "forum",
+    "forum-nsfw",
+    "image",
+    "media-nsfw",
+    "stage",
+    "threads",
+    "chat",
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -85,10 +98,34 @@ pub fn mention_icon(c: MentionChannel) -> &'static str {
         Some(K::Voice) => "speaker",
         Some(K::Stage) if c.connect_denied => "lock",
         Some(K::Stage) => "stage",
-        Some(K::Forum) if c.media => if c.nsfw { "media-nsfw" } else { "image" },
-        Some(K::Forum) => if c.nsfw { "forum-nsfw" } else { "forum" },
-        Some(K::Announcement) => if c.nsfw { "announcement-nsfw" } else { "megaphone" },
-        _ => if c.nsfw { "text-nsfw" } else { "hash" },
+        Some(K::Forum) if c.media => {
+            if c.nsfw {
+                "media-nsfw"
+            } else {
+                "image"
+            }
+        }
+        Some(K::Forum) => {
+            if c.nsfw {
+                "forum-nsfw"
+            } else {
+                "forum"
+            }
+        }
+        Some(K::Announcement) => {
+            if c.nsfw {
+                "announcement-nsfw"
+            } else {
+                "megaphone"
+            }
+        }
+        _ => {
+            if c.nsfw {
+                "text-nsfw"
+            } else {
+                "hash"
+            }
+        }
     }
 }
 
@@ -96,16 +133,25 @@ pub fn mention_icon(c: MentionChannel) -> &'static str {
 pub enum Block {
     Paragraph(Inline),
     Quote(Inline),
-    Code { lang: Option<String>, code: String },
+    Code {
+        lang: Option<String>,
+        code: String,
+    },
     Heading(u8, Inline),
     Subtext(Inline),
-    ListItem { ordered: Option<u32>, depth: u8, inline: Inline },
+    ListItem {
+        ordered: Option<u32>,
+        depth: u8,
+        inline: Inline,
+    },
 }
 
 impl Block {
     pub fn inline(&self) -> Option<&Inline> {
         match self {
-            Block::Paragraph(i) | Block::Quote(i) | Block::Heading(_, i) | Block::Subtext(i) => Some(i),
+            Block::Paragraph(i) | Block::Quote(i) | Block::Heading(_, i) | Block::Subtext(i) => {
+                Some(i)
+            }
             Block::ListItem { inline, .. } => Some(inline),
             Block::Code { .. } => None,
         }
@@ -127,10 +173,16 @@ fn line_block(line: &str, r: &dyn MentionResolver, sp: &mut usize) -> Option<Blo
     }
     let trimmed = line.trim_start_matches(' ');
     let depth = ((line.len() - trimmed.len()) / 2).min(2) as u8;
-    if let Some(t) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* "))
+    if let Some(t) = trimmed
+        .strip_prefix("- ")
+        .or_else(|| trimmed.strip_prefix("* "))
         && !t.trim().is_empty()
     {
-        return Some(Block::ListItem { ordered: None, depth, inline: parse_inline(t, r, sp) });
+        return Some(Block::ListItem {
+            ordered: None,
+            depth,
+            inline: parse_inline(t, r, sp),
+        });
     }
     let digits = trimmed.bytes().take_while(u8::is_ascii_digit).count();
     if digits > 0
@@ -139,7 +191,11 @@ fn line_block(line: &str, r: &dyn MentionResolver, sp: &mut usize) -> Option<Blo
         && !t.trim().is_empty()
     {
         let n = trimmed[..digits].parse().unwrap_or(1);
-        return Some(Block::ListItem { ordered: Some(n), depth, inline: parse_inline(t, r, sp) });
+        return Some(Block::ListItem {
+            ordered: Some(n),
+            depth,
+            inline: parse_inline(t, r, sp),
+        });
     }
     None
 }
@@ -149,12 +205,22 @@ pub fn format_timestamp(ts: i64, style: char) -> Option<String> {
     let dt = Local.timestamp_opt(ts, 0).single()?;
     Some(match style {
         't' => phoenix_i18n::clock(dt),
-        'T' => if phoenix_base::prefs::hour24().unwrap_or(phoenix_i18n::locale() != "en") { dt.format("%H:%M:%S").to_string() } else { dt.format("%-I:%M:%S %p").to_string() },
+        'T' => {
+            if phoenix_base::prefs::hour24().unwrap_or(phoenix_i18n::locale() != "en") {
+                dt.format("%H:%M:%S").to_string()
+            } else {
+                dt.format("%-I:%M:%S %p").to_string()
+            }
+        }
         'd' => phoenix_i18n::short_date(dt),
         'D' => phoenix_i18n::long_date(dt.date_naive()),
         'F' => phoenix_i18n::full_datetime(dt),
         'R' => relative(ts - Local::now().timestamp()),
-        _ => format!("{} {}", phoenix_i18n::long_date(dt.date_naive()), phoenix_i18n::clock(dt)),
+        _ => format!(
+            "{} {}",
+            phoenix_i18n::long_date(dt.date_naive()),
+            phoenix_i18n::clock(dt)
+        ),
     })
 }
 
@@ -209,7 +275,10 @@ impl MentionResolver for NoResolve {
 
 fn push_quote_line(quote: &mut String, line: &str) {
     let trimmed = line.trim_start_matches(' ');
-    if let Some(item) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
+    if let Some(item) = trimmed
+        .strip_prefix("- ")
+        .or_else(|| trimmed.strip_prefix("* "))
+    {
         quote.push_str(&line[..line.len() - trimmed.len()]);
         quote.push_str("• ");
         quote.push_str(item);
@@ -230,7 +299,11 @@ pub fn parse(src: &str, r: &dyn MentionResolver) -> Vec<Block> {
         let t = buf.trim_end_matches('\n');
         if !t.is_empty() {
             let inline = parse_inline(t, r, sp);
-            blocks.push(if quote { Block::Quote(inline) } else { Block::Paragraph(inline) });
+            blocks.push(if quote {
+                Block::Quote(inline)
+            } else {
+                Block::Paragraph(inline)
+            });
         }
         buf.clear();
     };
@@ -272,7 +345,10 @@ pub fn parse(src: &str, r: &dyn MentionResolver) -> Vec<Block> {
                 continue;
             }
         }
-        if let Some(first) = line.strip_prefix(">>> ").or_else(|| (line == ">>>").then_some("")) {
+        if let Some(first) = line
+            .strip_prefix(">>> ")
+            .or_else(|| (line == ">>>").then_some(""))
+        {
             flush(&mut para, false, &mut blocks, &mut spoilers);
             flush(&mut quote, true, &mut blocks, &mut spoilers);
             if !first.is_empty() {
@@ -287,7 +363,10 @@ pub fn parse(src: &str, r: &dyn MentionResolver) -> Vec<Block> {
             flush(&mut para, false, &mut blocks, &mut spoilers);
             flush(&mut quote, true, &mut blocks, &mut spoilers);
             blocks.push(b);
-        } else if let Some(q) = line.strip_prefix("> ").or_else(|| (line == ">").then_some("")) {
+        } else if let Some(q) = line
+            .strip_prefix("> ")
+            .or_else(|| (line == ">").then_some(""))
+        {
             flush(&mut para, false, &mut blocks, &mut spoilers);
             push_quote_line(&mut quote, q);
         } else {
@@ -330,7 +409,11 @@ fn no_links() -> bool {
     NO_LINKS.with(std::cell::Cell::get)
 }
 
-pub fn parse_inline_without_links(src: &str, r: &dyn MentionResolver, spoiler_counter: &mut usize) -> Inline {
+pub fn parse_inline_without_links(
+    src: &str,
+    r: &dyn MentionResolver,
+    spoiler_counter: &mut usize,
+) -> Inline {
     let prev = NO_LINKS.with(|e| e.replace(true));
     let out = parse_inline(src, r, spoiler_counter);
     NO_LINKS.with(|e| e.set(prev));
@@ -413,7 +496,11 @@ impl Ctx<'_> {
             let rest = &src[i..];
             let c = bytes[i];
 
-            if c == b'\\' && i + 1 < bytes.len() && !bytes[i + 1].is_ascii_alphanumeric() && !src[i + 1..].starts_with(char::is_whitespace) {
+            if c == b'\\'
+                && i + 1 < bytes.len()
+                && !bytes[i + 1].is_ascii_alphanumeric()
+                && !src[i + 1..].starts_with(char::is_whitespace)
+            {
                 self.push(&src[plain_start..i], style, spoiler);
                 let ch_len = src[i + 1..].chars().next().map_or(1, char::len_utf8);
                 self.push(&src[i + 1..i + 1 + ch_len], style, spoiler);
@@ -445,7 +532,9 @@ impl Ctx<'_> {
                 if let Some((guild, sound)) = inner
                     .strip_prefix("sound:")
                     .and_then(|ids| ids.split_once(':'))
-                    .and_then(|(guild, sound)| Some((guild.parse::<u64>().ok()?, sound.parse::<u64>().ok()?)))
+                    .and_then(|(guild, sound)| {
+                        Some((guild.parse::<u64>().ok()?, sound.parse::<u64>().ok()?))
+                    })
                     .filter(|_| !vs)
                     && let Some(sound) = self.r.soundboard(guild, sound)
                 {
@@ -455,7 +544,11 @@ impl Ctx<'_> {
                         label.push_str(&emoji);
                         label.push(' ');
                     }
-                    label.push_str(if sound.name.is_empty() { "Unknown" } else { &sound.name });
+                    label.push_str(if sound.name.is_empty() {
+                        "Unknown"
+                    } else {
+                        &sound.name
+                    });
                     self.push_full(&label, style | Style::SOUNDBOARD, None, None, spoiler);
                     i += end + 1;
                     plain_start = i;
@@ -477,23 +570,35 @@ impl Ctx<'_> {
                 let parsed = if vs && inner.starts_with('@') {
                     None
                 } else if let Some(id) = inner.strip_prefix("@$") {
-                    id.parse().ok().filter(|_| id.bytes().all(|b| b.is_ascii_digit())).map(|id| {
-                        let n = game_name(id).unwrap_or_else(|| phoenix_i18n::t!("chat.unknown_game").to_string());
-                        (Mention::Game(id), n)
-                    })
+                    id.parse()
+                        .ok()
+                        .filter(|_| id.bytes().all(|b| b.is_ascii_digit()))
+                        .map(|id| {
+                            let n = game_name(id).unwrap_or_else(|| {
+                                phoenix_i18n::t!("chat.unknown_game").to_string()
+                            });
+                            (Mention::Game(id), n)
+                        })
                 } else if let Some(id) = inner.strip_prefix("@&") {
                     id.parse().ok().map(|id| {
                         let n = self.r.role(id).unwrap_or_else(|| "unknown-role".into());
                         (Mention::Role(id), format!("@{n}"))
                     })
-                } else if let Some(id) = inner.strip_prefix("@!").or_else(|| inner.strip_prefix('@')) {
+                } else if let Some(id) =
+                    inner.strip_prefix("@!").or_else(|| inner.strip_prefix('@'))
+                {
                     id.parse().ok().map(|id| {
-                        let n = self.r.user(id).unwrap_or_else(|| phoenix_i18n::t!("common.unknown_user").to_string());
+                        let n = self
+                            .r
+                            .user(id)
+                            .unwrap_or_else(|| phoenix_i18n::t!("common.unknown_user").to_string());
                         (Mention::User(id), format!("@{n}"))
                     })
                 } else if let Some(id) = inner.strip_prefix('#') {
                     id.parse().ok().map(|id| {
-                        let n = self.r.channel(id).unwrap_or_else(|| phoenix_i18n::t!("common.unknown_lower").to_string());
+                        let n = self.r.channel(id).unwrap_or_else(|| {
+                            phoenix_i18n::t!("common.unknown_lower").to_string()
+                        });
                         (Mention::Channel(id), format!("#{n}"))
                     })
                 } else {
@@ -515,7 +620,9 @@ impl Ctx<'_> {
                 if !vs && autolink(inner) {
                     self.push(&src[plain_start..i], style, spoiler);
                     match link::validate_url(inner) {
-                        Some(target) => self.push_full(inner, style | Style::LINK, Some(target), None, spoiler),
+                        Some(target) => {
+                            self.push_full(inner, style | Style::LINK, Some(target), None, spoiler)
+                        }
                         None => self.push(inner, style, spoiler),
                     }
                     i += end + 1;
@@ -545,7 +652,8 @@ impl Ctx<'_> {
                 && let Some(m) = link::match_at(rest)
             {
                 let label = &rest[m.label.clone()];
-                let target = link::validate_url(&rest[m.url.clone()]).filter(|_| link::label_ok(label, emoji_links()));
+                let target = link::validate_url(&rest[m.url.clone()])
+                    .filter(|_| link::label_ok(label, emoji_links()));
                 if let Some(url) = target {
                     self.push(&src[plain_start..i], style, spoiler);
                     let first = self.out.spans.len();
@@ -573,7 +681,11 @@ impl Ctx<'_> {
                 && let Some(l) = channel_link::resolve(self.r, &m)
             {
                 self.push(&src[plain_start..i], style, spoiler);
-                let st = if l.italic { style | Style::MENTION | Style::ITALIC } else { style | Style::MENTION };
+                let st = if l.italic {
+                    style | Style::MENTION | Style::ITALIC
+                } else {
+                    style | Style::MENTION
+                };
                 self.push_full(&l.text, st, None, Some(l.mention), spoiler);
                 i += m.len;
                 plain_start = i;
@@ -590,14 +702,24 @@ impl Ctx<'_> {
                 if let Some((len, name)) = attachment_link(url)
                     && let Some(target) = link::validate_url(&url[..len])
                 {
-                    self.out.channel_icons.push((self.out.text.len(), ATTACHMENT_ICON));
-                    self.push_full(&format!("{ATTACHMENT_SLOT}{name}"), style | Style::LINK, Some(target), None, spoiler);
+                    self.out
+                        .channel_icons
+                        .push((self.out.text.len(), ATTACHMENT_ICON));
+                    self.push_full(
+                        &format!("{ATTACHMENT_SLOT}{name}"),
+                        style | Style::LINK,
+                        Some(target),
+                        None,
+                        spoiler,
+                    );
                     i += len;
                     plain_start = i;
                     continue;
                 }
                 match link::validate_url(url) {
-                    Some(target) => self.push_full(url, style | Style::LINK, Some(target), None, spoiler),
+                    Some(target) => {
+                        self.push_full(url, style | Style::LINK, Some(target), None, spoiler)
+                    }
                     None => self.push(url, style, spoiler),
                 }
                 i += url.len();
@@ -672,12 +794,17 @@ fn em_star(s: &str, loose: bool) -> Option<(usize, Range<usize>)> {
     if b.first() != Some(&b'*') || s[1..].chars().next().is_none_or(char::is_whitespace) {
         return None;
     }
-    let plain = |j: usize| b[j] != b'*' && b[j] != b'\\' && !s[j..].starts_with(char::is_whitespace);
+    let plain =
+        |j: usize| b[j] != b'*' && b[j] != b'\\' && !s[j..].starts_with(char::is_whitespace);
     let mut j = 1;
     while j < b.len() {
         if j > 1 {
             let lo = usize::from(loose);
-            let spaces = if loose { b[j..].iter().take(2).take_while(|&&c| c == b' ').count() } else { 0 };
+            let spaces = if loose {
+                b[j..].iter().take(2).take_while(|&&c| c == b' ').count()
+            } else {
+                0
+            };
             for k in (lo..=spaces).rev() {
                 if b.get(j + k) == Some(&b'*') && b.get(j + k + 1) != Some(&b'*') {
                     return Some((j + k + 1, 1..j));
@@ -689,7 +816,9 @@ fn em_star(s: &str, loose: bool) -> Option<(usize, Range<usize>)> {
         } else if let Some(n) = escape_len(s, j) {
             j += n;
         } else if s[j..].starts_with(char::is_whitespace) {
-            let ws = s[j..].find(|ch: char| !ch.is_whitespace()).map_or(s.len(), |n| j + n);
+            let ws = s[j..]
+                .find(|ch: char| !ch.is_whitespace())
+                .map_or(s.len(), |n| j + n);
             if ws >= b.len() {
                 return None;
             }
@@ -740,7 +869,11 @@ pub(crate) fn emphasis(s: &str) -> Option<(usize, Range<usize>, Style)> {
     match s.as_bytes().first()? {
         b'*' | b'_' => {
             let candidates = [
-                (em_underscore(s).or_else(|| em_star(s, false)), Style::ITALIC, 0.2),
+                (
+                    em_underscore(s).or_else(|| em_star(s, false)),
+                    Style::ITALIC,
+                    0.2,
+                ),
                 (em_star(s, true), Style::ITALIC, 0.2),
                 (paired(s, "**", true, Some(b'*')), Style::BOLD, 0.1),
                 (paired(s, "__", true, Some(b'_')), Style::UNDERLINE, 0.0),
@@ -763,7 +896,9 @@ pub(crate) fn emphasis(s: &str) -> Option<(usize, Range<usize>, Style)> {
 }
 
 fn autolink(inner: &str) -> bool {
-    let Some(colon) = inner.find(':') else { return false };
+    let Some(colon) = inner.find(':') else {
+        return false;
+    };
     colon > 0
         && !inner[..colon].contains([' ', '>'])
         && inner[colon + 1..].starts_with('/')
@@ -776,10 +911,17 @@ pub fn attachment_link(url: &str) -> Option<(usize, &str)> {
     let slash = rest.find('/')?;
     let host = &rest[..slash];
     let word = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
-    let suffixed = |s: &str, base: &str| s == base || s.strip_prefix(base).and_then(|t| t.strip_prefix('-')).is_some_and(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric()));
+    let suffixed = |s: &str, base: &str| {
+        s == base
+            || s.strip_prefix(base)
+                .and_then(|t| t.strip_prefix('-'))
+                .is_some_and(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric()))
+    };
     let labels: Vec<&str> = host.split('.').collect();
     let ok_host = match labels.as_slice() {
-        [pre @ .., h, "discordapp", "net"] => (suffixed(h, "media") || suffixed(h, "images")) && pre.iter().all(|l| word(l)),
+        [pre @ .., h, "discordapp", "net"] => {
+            (suffixed(h, "media") || suffixed(h, "images")) && pre.iter().all(|l| word(l))
+        }
         [pre @ .., h, "discordapp", "com"] => suffixed(h, "cdn") && pre.iter().all(|l| word(l)),
         _ => false,
     };
@@ -787,13 +929,22 @@ pub fn attachment_link(url: &str) -> Option<(usize, &str)> {
         return None;
     }
     let path = &rest[slash..];
-    let tail = ["/attachments/", "/ephemeral-attachments/"].into_iter().find_map(|p| path.strip_prefix(p))?;
+    let tail = ["/attachments/", "/ephemeral-attachments/"]
+        .into_iter()
+        .find_map(|p| path.strip_prefix(p))?;
     let mut parts = tail.splitn(3, '/');
     let (a, b, file) = (parts.next()?, parts.next()?, parts.next()?);
-    if a.is_empty() || b.is_empty() || !a.bytes().all(|c| c.is_ascii_digit()) || !b.bytes().all(|c| c.is_ascii_digit()) {
+    if a.is_empty()
+        || b.is_empty()
+        || !a.bytes().all(|c| c.is_ascii_digit())
+        || !b.bytes().all(|c| c.is_ascii_digit())
+    {
         return None;
     }
-    let mut n = file.bytes().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-')).count();
+    let mut n = file
+        .bytes()
+        .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'.' | b'_' | b'-'))
+        .count();
     while n > 0 && file.as_bytes()[n - 1] == b'.' {
         n -= 1;
     }
@@ -803,14 +954,23 @@ pub fn attachment_link(url: &str) -> Option<(usize, &str)> {
     let name_start = "https://".len() + slash + (path.len() - file.len());
     let mut end = name_start + n;
     if url[end..].starts_with('?') {
-        end += url[end..].bytes().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, b'?' | b'&' | b'=' | b'_' | b'-')).count();
+        end += url[end..]
+            .bytes()
+            .take_while(|c| {
+                c.is_ascii_alphanumeric() || matches!(c, b'?' | b'&' | b'=' | b'_' | b'-')
+            })
+            .count();
     }
     Some((end, &url[name_start..name_start + n]))
 }
 
 fn bare_url(rest: &str) -> Option<&str> {
-    let scheme = ["https://", "http://", "steam://"].into_iter().find(|p| rest.starts_with(p))?;
-    let end = rest.find(|ch: char| ch.is_whitespace() || ch == '<').unwrap_or(rest.len());
+    let scheme = ["https://", "http://", "steam://"]
+        .into_iter()
+        .find(|p| rest.starts_with(p))?;
+    let end = rest
+        .find(|ch: char| ch.is_whitespace() || ch == '<')
+        .unwrap_or(rest.len());
     let mut url = rest[..end].trim_end_matches(['.', ',', ':', ';', '"', '\'', ']']);
     if url.len() <= scheme.len() {
         return None;
@@ -839,10 +999,14 @@ fn custom_emoji_len(s: &str) -> Option<usize> {
 
 pub fn is_single_link(src: &str) -> bool {
     let blocks = parse(src, &NoResolve);
-    let [Block::Paragraph(i)] = blocks.as_slice() else { return false };
+    let [Block::Paragraph(i)] = blocks.as_slice() else {
+        return false;
+    };
     let mut spans: Vec<&Span> = i.spans.iter().filter(|s| !s.range.is_empty()).collect();
     spans.sort_by_key(|s| s.range.start);
-    let Some(link) = spans.first().and_then(|s| s.link.as_deref()) else { return false };
+    let Some(link) = spans.first().and_then(|s| s.link.as_deref()) else {
+        return false;
+    };
     let mut at = 0;
     for s in spans {
         if s.range.start != at || s.link.as_deref() != Some(link) {
@@ -857,7 +1021,11 @@ pub fn has_spoiler_link(src: &str) -> bool {
     parse(src, &NoResolve)
         .iter()
         .filter_map(Block::inline)
-        .any(|i| i.spans.iter().any(|s| s.spoiler.is_some() && s.link.is_some()))
+        .any(|i| {
+            i.spans
+                .iter()
+                .any(|s| s.spoiler.is_some() && s.link.is_some())
+        })
 }
 
 pub fn clickable(inline: &Inline) -> impl Iterator<Item = &Span> {
@@ -880,7 +1048,10 @@ mod tests {
             (id == 7).then(|| "general".into())
         }
         fn mention_channel(&self, id: u64) -> Option<MentionChannel> {
-            (id == 8).then_some(MentionChannel { kind: Some(phoenix_model::ChannelKind::Voice), ..Default::default() })
+            (id == 8).then_some(MentionChannel {
+                kind: Some(phoenix_model::ChannelKind::Voice),
+                ..Default::default()
+            })
         }
         fn soundboard(&self, guild_id: u64, sound_id: u64) -> Option<SoundboardMention> {
             (guild_id == 9 && sound_id == 77).then(|| SoundboardMention {
@@ -894,7 +1065,10 @@ mod tests {
     fn channel_mention_icon_follows_channel_type() {
         use phoenix_model::ChannelKind as K;
         let m = |kind, f: fn(&mut MentionChannel)| {
-            let mut c = MentionChannel { kind: Some(kind), ..Default::default() };
+            let mut c = MentionChannel {
+                kind: Some(kind),
+                ..Default::default()
+            };
             f(&mut c);
             mention_icon(c)
         };
@@ -910,9 +1084,15 @@ mod tests {
         assert_eq!(m(K::Forum, |_| {}), "forum");
         assert_eq!(m(K::Forum, |c| c.nsfw = true), "forum-nsfw");
         assert_eq!(m(K::Forum, |c| c.media = true), "image");
-        assert_eq!(m(K::Forum, |c| (c.media, c.nsfw) = (true, true)), "media-nsfw");
+        assert_eq!(
+            m(K::Forum, |c| (c.media, c.nsfw) = (true, true)),
+            "media-nsfw"
+        );
         assert_eq!(m(K::Text, |c| c.thread = true), "threads");
-        assert_eq!(m(K::Text, |c| (c.thread, c.forum_post) = (true, true)), "chat");
+        assert_eq!(
+            m(K::Text, |c| (c.thread, c.forum_post) = (true, true)),
+            "chat"
+        );
         for k in [K::Voice, K::Stage, K::Text, K::Announcement, K::Forum] {
             for bits in 0..32u8 {
                 let c = MentionChannel {
@@ -935,31 +1115,66 @@ mod tests {
         let voice = i.text.find('#').unwrap();
         assert_eq!(i.channel_icons, vec![(voice, "speaker")]);
         let rt = crate::richtext::rich_inline(&i, &|_| false, gpui::Hsla::default());
-        let tokens: Vec<_> = rt.emoji.iter().map(|(r, t)| (r.start, crate::richtext::channel_icon_name(t))).collect();
-        assert_eq!(tokens, vec![(voice, Some("speaker")), (i.text.rfind('#').unwrap(), Some("hash"))]);
+        let tokens: Vec<_> = rt
+            .emoji
+            .iter()
+            .map(|(r, t)| (r.start, crate::richtext::channel_icon_name(t)))
+            .collect();
+        assert_eq!(
+            tokens,
+            vec![
+                (voice, Some("speaker")),
+                (i.text.rfind('#').unwrap(), Some("hash"))
+            ]
+        );
     }
 
     #[test]
     fn triple_stars_are_bold_italic() {
         let i = inline("***both***");
         assert_eq!(i.text, "both");
-        assert!(i.spans.iter().all(|s| s.style.has(Style::BOLD) && s.style.has(Style::ITALIC)));
+        assert!(
+            i.spans
+                .iter()
+                .all(|s| s.style.has(Style::BOLD) && s.style.has(Style::ITALIC))
+        );
         let u = inline("__*under*__");
         assert_eq!(u.text, "under");
     }
 
     #[test]
     fn voice_status_keeps_styles_links_and_timestamps_only() {
-        let i = parse_voice_status("**on** _air_ ||secret|| [site](https://example.com) <t:0:R>", &R);
+        let i = parse_voice_status(
+            "**on** _air_ ||secret|| [site](https://example.com) <t:0:R>",
+            &R,
+        );
         let st = styled(&i);
         assert!(st.iter().any(|(t, s)| *t == "on" && s.has(Style::BOLD)));
         assert!(st.iter().any(|(t, s)| *t == "air" && s.has(Style::ITALIC)));
-        assert!(st.iter().any(|(t, s)| *t == "secret" && s.has(Style::SPOILER)));
-        assert!(i.spans.iter().any(|s| s.link.as_deref() == Some("https://example.com/") || s.link.as_deref() == Some("https://example.com")));
+        assert!(
+            st.iter()
+                .any(|(t, s)| *t == "secret" && s.has(Style::SPOILER))
+        );
+        assert!(
+            i.spans
+                .iter()
+                .any(|s| s.link.as_deref() == Some("https://example.com/")
+                    || s.link.as_deref() == Some("https://example.com"))
+        );
         assert!(i.spans.iter().any(|s| s.style.has(Style::TIMESTAMP)));
-        let raw = parse_voice_status("`x` <@42> @everyone <@&1> https://a.com <https://b.com> <sound:9:77>", &R);
-        assert_eq!(raw.text, "`x` <@42> @everyone <@&1> https://a.com <https://b.com> <sound:9:77>");
-        assert!(raw.spans.iter().all(|s| s.style == Style::PLAIN && s.link.is_none() && s.mention.is_none()));
+        let raw = parse_voice_status(
+            "`x` <@42> @everyone <@&1> https://a.com <https://b.com> <sound:9:77>",
+            &R,
+        );
+        assert_eq!(
+            raw.text,
+            "`x` <@42> @everyone <@&1> https://a.com <https://b.com> <sound:9:77>"
+        );
+        assert!(
+            raw.spans
+                .iter()
+                .all(|s| s.style == Style::PLAIN && s.link.is_none() && s.mention.is_none())
+        );
         let ch = parse_voice_status("<#7>", &R);
         assert_eq!(ch.text, "#general");
         assert!(!inline("`x`").text.contains('`'));
@@ -971,17 +1186,30 @@ mod tests {
     }
 
     fn styled(i: &Inline) -> Vec<(&str, Style)> {
-        i.spans.iter().map(|s| (&i.text[s.range.clone()], s.style)).collect()
+        i.spans
+            .iter()
+            .map(|s| (&i.text[s.range.clone()], s.style))
+            .collect()
     }
 
     fn italic_text(i: &Inline) -> Vec<&str> {
-        styled(i).into_iter().filter(|(_, st)| st.has(Style::ITALIC)).map(|(t, _)| t).collect()
+        styled(i)
+            .into_iter()
+            .filter(|(_, st)| st.has(Style::ITALIC))
+            .map(|(t, _)| t)
+            .collect()
     }
 
     #[test]
     fn underscore_italic_follows_simple_markdown_em() {
-        assert_eq!(styled(&inline("_italique_")), vec![("italique", Style::ITALIC)]);
-        assert_eq!(italic_text(&inline("du texte en _italique_.")), vec!["italique"]);
+        assert_eq!(
+            styled(&inline("_italique_")),
+            vec![("italique", Style::ITALIC)]
+        );
+        assert_eq!(
+            italic_text(&inline("du texte en _italique_.")),
+            vec!["italique"]
+        );
         assert_eq!(italic_text(&inline("mot_collé_ ici")), vec!["collé"]);
         assert_eq!(italic_text(&inline("(_x_) é_y_")), vec!["x", "y"]);
         assert_eq!(italic_text(&inline("_ espace _")), vec![" espace "]);
@@ -1026,9 +1254,22 @@ mod tests {
         assert_eq!(inline("~~x~~_").text, "~~x~~_");
         assert_eq!(inline("* x*").text, "* x*");
         let i = inline("*a **b** c*");
-        assert_eq!(styled(&i), vec![("a ", Style::ITALIC), ("b", Style::ITALIC | Style::BOLD), (" c", Style::ITALIC)]);
+        assert_eq!(
+            styled(&i),
+            vec![
+                ("a ", Style::ITALIC),
+                ("b", Style::ITALIC | Style::BOLD),
+                (" c", Style::ITALIC)
+            ]
+        );
         let i = inline("**gras _et italique_**");
-        assert_eq!(styled(&i), vec![("gras ", Style::BOLD), ("et italique", Style::BOLD | Style::ITALIC)]);
+        assert_eq!(
+            styled(&i),
+            vec![
+                ("gras ", Style::BOLD),
+                ("et italique", Style::BOLD | Style::ITALIC)
+            ]
+        );
     }
 
     #[test]
@@ -1041,7 +1282,11 @@ mod tests {
     fn soundboard_mention_resolves_name_and_unicode_emoji() {
         let i = inline("try <sound:9:77> now");
         assert_eq!(i.text, "try 🎵 Chime now");
-        let sound = i.spans.iter().find(|s| s.style.has(Style::SOUNDBOARD)).unwrap();
+        let sound = i
+            .spans
+            .iter()
+            .find(|s| s.style.has(Style::SOUNDBOARD))
+            .unwrap();
         assert_eq!(&i.text[sound.range.clone()], "🎵 Chime");
         assert!(sound.mention.is_none());
     }
@@ -1113,7 +1358,11 @@ mod tests {
     fn masked_link_label_keeps_markdown() {
         let i = inline("[**Burn** by **Usher**](https://x.y)");
         assert_eq!(i.text, "Burn by Usher");
-        assert!(i.spans.iter().all(|s| s.link.as_deref() == Some("https://x.y")));
+        assert!(
+            i.spans
+                .iter()
+                .all(|s| s.link.as_deref() == Some("https://x.y"))
+        );
         assert!(i.spans.iter().any(|s| s.style.has(Style::BOLD)));
     }
 
@@ -1124,7 +1373,12 @@ mod tests {
         let m: Vec<_> = i.spans.iter().filter_map(|s| s.mention.clone()).collect();
         assert_eq!(
             m,
-            vec![Mention::User(42), Mention::Channel(7), Mention::User(99), Mention::Everyone]
+            vec![
+                Mention::User(42),
+                Mention::Channel(7),
+                Mention::User(99),
+                Mention::Everyone
+            ]
         );
     }
 
@@ -1142,7 +1396,10 @@ mod tests {
         assert!(matches!(&b[0], Block::Paragraph(i) if i.text == "before"));
         assert_eq!(
             b[1],
-            Block::Code { lang: Some("rust".into()), code: "fn main() {}".into() }
+            Block::Code {
+                lang: Some("rust".into()),
+                code: "fn main() {}".into()
+            }
         );
         assert!(matches!(&b[2], Block::Paragraph(i) if i.text == "after"));
     }
@@ -1150,7 +1407,13 @@ mod tests {
     #[test]
     fn code_block_inline_fence() {
         let b = parse("```just code```", &R);
-        assert_eq!(b, vec![Block::Code { lang: None, code: "just code".into() }]);
+        assert_eq!(
+            b,
+            vec![Block::Code {
+                lang: None,
+                code: "just code".into()
+            }]
+        );
     }
 
     #[test]
@@ -1168,9 +1431,17 @@ mod tests {
 
     #[test]
     fn multiline_quoted_rules_preserve_formatting_and_emoji() {
-        let blocks = parse(">>> - **Important** <a:badge:123>\n- Next entry\nlast line", &NoResolve);
-        let [Block::Quote(inline)] = blocks.as_slice() else { panic!("{blocks:?}") };
-        assert_eq!(inline.text, "• Important <a:badge:123>\n• Next entry\nlast line");
+        let blocks = parse(
+            ">>> - **Important** <a:badge:123>\n- Next entry\nlast line",
+            &NoResolve,
+        );
+        let [Block::Quote(inline)] = blocks.as_slice() else {
+            panic!("{blocks:?}")
+        };
+        assert_eq!(
+            inline.text,
+            "• Important <a:badge:123>\n• Next entry\nlast line"
+        );
         assert!(inline.spans.iter().any(|span| span.style.has(Style::BOLD)));
         let rich = crate::richtext::rich_inline(inline, &|_| true, gpui::black());
         assert_eq!(rich.emoji[0].1.as_ref(), "<a:badge:123>");
@@ -1200,12 +1471,30 @@ mod tests {
 
     #[test]
     fn headings_lists_subtext() {
-        let b = parse("# Big\n-# small\n- one\n  - two\n3. three\nplain", &NoResolve);
+        let b = parse(
+            "# Big\n-# small\n- one\n  - two\n3. three\nplain",
+            &NoResolve,
+        );
         assert!(matches!(&b[0], Block::Heading(1, i) if i.text == "Big"));
         assert!(matches!(&b[1], Block::Subtext(i) if i.text == "small"));
-        assert!(matches!(&b[2], Block::ListItem { ordered: None, depth: 0, inline } if inline.text == "one"));
-        assert!(matches!(&b[3], Block::ListItem { ordered: None, depth: 1, .. }));
-        assert!(matches!(&b[4], Block::ListItem { ordered: Some(3), .. }));
+        assert!(
+            matches!(&b[2], Block::ListItem { ordered: None, depth: 0, inline } if inline.text == "one")
+        );
+        assert!(matches!(
+            &b[3],
+            Block::ListItem {
+                ordered: None,
+                depth: 1,
+                ..
+            }
+        ));
+        assert!(matches!(
+            &b[4],
+            Block::ListItem {
+                ordered: Some(3),
+                ..
+            }
+        ));
         assert!(matches!(&b[5], Block::Paragraph(i) if i.text == "plain"));
     }
 
@@ -1213,7 +1502,11 @@ mod tests {
     fn timestamps_and_masked_links() {
         let i = inline("at <t:0:D> see [x](<https://a.b>)");
         assert!(i.spans.iter().any(|s| s.style.has(Style::TIMESTAMP)));
-        assert!(i.spans.iter().any(|s| s.link.as_deref() == Some("https://a.b")));
+        assert!(
+            i.spans
+                .iter()
+                .any(|s| s.link.as_deref() == Some("https://a.b"))
+        );
         assert_eq!(relative(-120), "2 minutes ago");
         assert_eq!(relative(3600), "in an hour");
     }
@@ -1222,13 +1515,26 @@ mod tests {
     fn attachment_urls_show_their_file_name() {
         let u = "https://cdn.discordapp.com/attachments/1/2/report.final.pdf?ex=6a&is=6b&hm=c1";
         assert_eq!(attachment_link(u), Some((u.len(), "report.final.pdf")));
-        assert_eq!(attachment_link("https://media.discordapp.net/ephemeral-attachments/3/4/a_b.png").map(|x| x.1), Some("a_b.png"));
-        assert_eq!(attachment_link("https://cdn.discordapp.com/avatars/1/2/x.png"), None);
-        assert_eq!(attachment_link("https://evil.com/attachments/1/2/x.png"), None);
+        assert_eq!(
+            attachment_link("https://media.discordapp.net/ephemeral-attachments/3/4/a_b.png")
+                .map(|x| x.1),
+            Some("a_b.png")
+        );
+        assert_eq!(
+            attachment_link("https://cdn.discordapp.com/avatars/1/2/x.png"),
+            None
+        );
+        assert_eq!(
+            attachment_link("https://evil.com/attachments/1/2/x.png"),
+            None
+        );
         let i = inline("voir https://cdn.discordapp.com/attachments/1/2/notes.txt fin");
         assert_eq!(i.text, "voir \u{2060}notes.txt fin");
         assert_eq!(i.channel_icons, vec![(5, ATTACHMENT_ICON)]);
-        assert!(i.spans.iter().any(|s| s.link.as_deref() == Some("https://cdn.discordapp.com/attachments/1/2/notes.txt")));
+        assert!(
+            i.spans.iter().any(|s| s.link.as_deref()
+                == Some("https://cdn.discordapp.com/attachments/1/2/notes.txt"))
+        );
     }
 
     #[test]
@@ -1236,13 +1542,20 @@ mod tests {
         let links = |src: &str| -> Vec<(String, Option<String>)> {
             let b = parse(src, &R);
             let i = b[0].inline().unwrap();
-            i.spans.iter().filter(|s| s.style.has(Style::LINK)).map(|s| (i.text[s.range.clone()].to_owned(), s.link.clone())).collect()
+            i.spans
+                .iter()
+                .filter(|s| s.style.has(Style::LINK))
+                .map(|s| (i.text[s.range.clone()].to_owned(), s.link.clone()))
+                .collect()
         };
         let one = |u: &str| vec![(u.to_owned(), Some(u.to_owned()))];
         assert_eq!(links("voir https://a.b/c."), one("https://a.b/c"));
         assert_eq!(links("ok? https://a.b/c?x=1!"), one("https://a.b/c?x=1!"));
         assert_eq!(links("(https://a.b/c)"), one("https://a.b/c"));
-        assert_eq!(links("https://en.wikipedia.org/wiki/A_(b)"), one("https://en.wikipedia.org/wiki/A_(b)"));
+        assert_eq!(
+            links("https://en.wikipedia.org/wiki/A_(b)"),
+            one("https://en.wikipedia.org/wiki/A_(b)")
+        );
         assert_eq!(links("\"https://a.b/c\""), one("https://a.b/c"));
         assert_eq!(links("https://a.b/c>d"), one("https://a.b/c>d"));
         assert!(links("steam://run/440").is_empty());
@@ -1253,7 +1566,12 @@ mod tests {
         let b = parse("lien <https://a.b/c> fin", &R);
         let i = b[0].inline().unwrap();
         assert_eq!(i.text, "lien https://a.b/c fin");
-        assert!(i.spans.iter().any(|s| s.link.as_deref() == Some("https://a.b/c") && &i.text[s.range.clone()] == "https://a.b/c"));
+        assert!(
+            i.spans
+                .iter()
+                .any(|s| s.link.as_deref() == Some("https://a.b/c")
+                    && &i.text[s.range.clone()] == "https://a.b/c")
+        );
         let b = parse("<ftp://a.b/c>", &R);
         let i = b[0].inline().unwrap();
         assert_eq!(i.text, "ftp://a.b/c");
@@ -1265,7 +1583,9 @@ mod tests {
     #[test]
     fn single_link_content() {
         assert!(is_single_link("https://tenor.com/view/cat-gif-123"));
-        assert!(is_single_link("[**chat**](https://tenor.com/view/cat-gif-123)"));
+        assert!(is_single_link(
+            "[**chat**](https://tenor.com/view/cat-gif-123)"
+        ));
         assert!(is_single_link("<https://tenor.com/view/cat-gif-123>"));
         assert!(!is_single_link("https://tenor.com/a https://tenor.com/b"));
         assert!(!is_single_link("https://tenor.com/a\nhttps://tenor.com/b"));
@@ -1286,24 +1606,58 @@ mod tests {
         );
         let first = &i.spans[0];
         assert!(first.link.is_none() && !first.style.has(Style::LINK));
-        let links: Vec<_> = i.spans.iter().filter_map(|s| s.link.as_deref().map(|l| (&i.text[s.range.clone()], l))).collect();
-        assert_eq!(links, vec![("phxsurligne", "https://example.com/a"), ("https://example.com/phxsurligne", "https://example.com/phxsurligne")]);
-        let code: Vec<_> = styled(&i).into_iter().filter(|(_, st)| st.has(Style::CODE)).map(|(t, _)| t).collect();
+        let links: Vec<_> = i
+            .spans
+            .iter()
+            .filter_map(|s| s.link.as_deref().map(|l| (&i.text[s.range.clone()], l)))
+            .collect();
+        assert_eq!(
+            links,
+            vec![
+                ("phxsurligne", "https://example.com/a"),
+                (
+                    "https://example.com/phxsurligne",
+                    "https://example.com/phxsurligne"
+                )
+            ]
+        );
+        let code: Vec<_> = styled(&i)
+            .into_iter()
+            .filter(|(_, st)| st.has(Style::CODE))
+            .map(|(t, _)| t)
+            .collect();
         assert_eq!(code, vec!["phxsurligne"]);
-        let at = i.text.find("phxsurligne phxsurligne phxsurligne #").unwrap();
-        assert!(i.spans.iter().any(|s| s.range.start == at && s.link.is_some()));
+        let at = i
+            .text
+            .find("phxsurligne phxsurligne phxsurligne #")
+            .unwrap();
+        assert!(
+            i.spans
+                .iter()
+                .any(|s| s.range.start == at && s.link.is_some())
+        );
     }
 
     #[test]
     fn rejected_masked_links_stay_literal() {
-        for src in ["[a <@42>](https://x.y)", "[www.evil.com](https://x.y)", "[go **now**](javascript:alert(1))", "[🔥](https://x.y)", "[ ](https://x.y)"] {
+        for src in [
+            "[a <@42>](https://x.y)",
+            "[www.evil.com](https://x.y)",
+            "[go **now**](javascript:alert(1))",
+            "[🔥](https://x.y)",
+            "[ ](https://x.y)",
+        ] {
             let i = inline(src);
             assert_eq!(i.text, src);
             assert_eq!(styled(&i), vec![(src, Style::PLAIN)], "{src}");
         }
         let b = parse_emoji_links("[🔥 hot](https://x.y)", &R);
         let i = b[0].inline().unwrap();
-        assert!(i.spans.iter().all(|s| s.link.as_deref() == Some("https://x.y")));
+        assert!(
+            i.spans
+                .iter()
+                .all(|s| s.link.as_deref() == Some("https://x.y"))
+        );
         let i = inline("[a [b] c](https://x.y/w_(b)) d");
         assert_eq!(i.text, "a [b] c d");
         assert_eq!(i.spans[0].link.as_deref(), Some("https://x.y/w_(b)"));

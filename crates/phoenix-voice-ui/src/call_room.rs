@@ -1,18 +1,28 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use gpui::{AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
+    div, prelude::*,
+};
 use phoenix_backend::types::voice::VoiceControl;
 use phoenix_i18n::t;
 use phoenix_model::{Id, VoiceFlags};
 use phoenix_theme::{generated::idx, tok, z};
 use phoenix_ui_kit::context_menu::{self, Dismiss, MenuItem};
 use phoenix_ui_kit::tooltip::Tipped as _;
-use phoenix_voice_session::prefs::{self, set_stream_slider, stream_audio, stream_slider, toggle_stream_mute};
+use phoenix_voice_session::prefs::{
+    self, set_stream_slider, stream_audio, stream_slider, toggle_stream_mute,
+};
 
-use crate::call::{CHAT_W, Focus, SPLIT_MIN_H, chat_open, current_split_height, set_focus, set_split_height, toggle_chat, voice_status_icon};
+use crate::call::{
+    CHAT_W, Focus, SPLIT_MIN_H, chat_open, current_split_height, set_focus, set_split_height,
+    toggle_chat, voice_status_icon,
+};
 use crate::call_controls::{POPOUT, glyph, named, t as col};
-use crate::call_header::{header_stream_title, header_viewers, header_warning, live_indicator, lobby_bg, lobby_subtitle};
+use crate::call_header::{
+    header_stream_title, header_viewers, header_warning, live_indicator, lobby_bg, lobby_subtitle,
+};
 use crate::call_tile::STREAM_MENU;
 use crate::panel_host::VoicePanelHost;
 use crate::stage_view::{StageHost, audience_toggle, header_summary, header_topic};
@@ -31,11 +41,17 @@ pub trait CallRoomHost: StageHost + VoicePanelHost + phoenix_host::SharedHost {
         crate::call_access::solo_tile_allowed(self, ch)
     }
     fn call_chat(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement;
-    fn call_toasts(&self, ch: Id, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement>;
+    fn call_toasts(
+        &self,
+        ch: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement>;
     fn call_menus(&self, ch: Id, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn call_header_status(&self, ch: Id, cx: &mut Context<Self>) -> Option<gpui::Div>;
     fn call_channel_activities(&self, ch: Id) -> Vec<(u64, Vec<u64>)>;
-    fn call_activity_tile(&self, app_id: u64, w: f32, h: f32, cx: &mut Context<Self>) -> AnyElement;
+    fn call_activity_tile(&self, app_id: u64, w: f32, h: f32, cx: &mut Context<Self>)
+    -> AnyElement;
     fn call_activity_badge(&self, user: Id, width: f32, cx: &mut App) -> Option<AnyElement>;
     fn call_deco_avatar(&self, user: Id, size: f32, speaking: bool) -> AnyElement;
     fn call_profile_theme(&self, user: Id, cx: &mut Context<Self>) -> Option<(u32, u32)>;
@@ -56,7 +72,14 @@ pub fn header_icon<H: CallRoomHost>(app: &H, ch: Id, stage: bool) -> &'static st
     crate::call_header::header_icon(app.channel_locked(ch), stage)
 }
 
-fn menu_slider<H: 'static>(label: SharedString, id: &'static str, frac: f32, bubble: SharedString, on_change: phoenix_settings_ui::slider::OnSlide<H>, cx: &mut Context<H>) -> MenuItem {
+fn menu_slider<H: 'static>(
+    label: SharedString,
+    id: &'static str,
+    frac: f32,
+    bubble: SharedString,
+    on_change: phoenix_settings_ui::slider::OnSlide<H>,
+    cx: &mut Context<H>,
+) -> MenuItem {
     MenuItem::Custom(
         div()
             .px(z(8.))
@@ -64,8 +87,16 @@ fn menu_slider<H: 'static>(label: SharedString, id: &'static str, frac: f32, bub
             .flex()
             .flex_col()
             .gap(z(8.))
-            .child(div().text_size(z(14.)).font_weight(FontWeight::MEDIUM).text_color(col(idx::INTERACTIVE_TEXT_DEFAULT)).child(label))
-            .child(phoenix_settings_ui::slider::slider(id, frac, bubble, None, on_change, cx))
+            .child(
+                div()
+                    .text_size(z(14.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(col(idx::INTERACTIVE_TEXT_DEFAULT))
+                    .child(label),
+            )
+            .child(phoenix_settings_ui::slider::slider(
+                id, frac, bubble, None, on_change, cx,
+            ))
             .into_any_element(),
     )
 }
@@ -105,10 +136,14 @@ pub fn stream_menu<H: CallRoomHost>(app: &H, cx: &mut Context<H>) -> Option<AnyE
     })];
     if watching && !own {
         let e = cx.entity();
-        items.push(MenuItem::check(t!("call.stream_menu_mute"), stream_audio(owner).muted, move |_, _, cx| {
-            toggle_stream_mute(owner);
-            e.update(cx, |_, cx| cx.notify());
-        }));
+        items.push(MenuItem::check(
+            t!("call.stream_menu_mute"),
+            stream_audio(owner).muted,
+            move |_, _, cx| {
+                toggle_stream_mute(owner);
+                e.update(cx, |_, cx| cx.notify());
+            },
+        ));
         let vol = (stream_slider(owner) * 200.).round() as u32;
         items.push(MenuItem::Separator);
         items.push(menu_slider(
@@ -157,22 +192,30 @@ pub fn stream_menu<H: CallRoomHost>(app: &H, cx: &mut Context<H>) -> Option<AnyE
     }
     if watching {
         items.push(MenuItem::Separator);
-        items.push(MenuItem::action(t!("call.fullscreen"), None, move |_, w, _| {
-            set_focus(Focus::Tile(owner, true));
-            w.toggle_fullscreen();
-        }));
+        items.push(MenuItem::action(
+            t!("call.fullscreen"),
+            None,
+            move |_, w, _| {
+                set_focus(Focus::Tile(owner, true));
+                w.toggle_fullscreen();
+            },
+        ));
     }
     if let Some(channel) = app.voice_channel().filter(|_| own) {
         let shown = !crate::call_menus::self_stream_hidden(channel);
         let e = cx.entity();
         items.push(MenuItem::Separator);
-        items.push(MenuItem::check(t!("call.show_my_stream"), shown, move |_, _, cx| {
-            crate::call_menus::set_self_stream_hidden(channel, shown);
-            if shown && matches!(crate::call::focus(), Focus::Tile(u, true) if u == owner) {
-                set_focus(Focus::Auto);
-            }
-            e.update(cx, |_, cx| cx.notify());
-        }));
+        items.push(MenuItem::check(
+            t!("call.show_my_stream"),
+            shown,
+            move |_, _, cx| {
+                crate::call_menus::set_self_stream_hidden(channel, shown);
+                if shown && matches!(crate::call::focus(), Focus::Tile(u, true) if u == owner) {
+                    set_focus(Focus::Auto);
+                }
+                e.update(cx, |_, cx| cx.notify());
+            },
+        ));
     }
     Some(context_menu::render(pos, items, dismiss))
 }
@@ -186,7 +229,11 @@ pub struct AvatarState {
 
 pub fn voice_avatar(user: Id, size: f32, s: AvatarState, avatar: AnyElement) -> AnyElement {
     let f = s.flags;
-    let ring_color = col(if s.soundboard { idx::BRAND_500 } else { idx::STATUS_SPEAKING });
+    let ring_color = col(if s.soundboard {
+        idx::BRAND_500
+    } else {
+        idx::STATUS_SPEAKING
+    });
     let status = voice_status_icon(f, s.local_muted);
     let (badge_box, badge_icon) = if size >= 72. { (24., 16.) } else { (16., 10.) };
     let cutout = c(idx::BACKGROUND_SURFACE_HIGH);
@@ -207,7 +254,13 @@ pub fn voice_avatar(user: Id, size: f32, s: AvatarState, avatar: AnyElement) -> 
                     .opacity(s.ring_alpha)
                     .border(z(2.))
                     .border_color(ring_color)
-                    .child(div().size_full().rounded_full().border(z(1.)).border_color(col(idx::BACKGROUND_BASE_LOWER))),
+                    .child(
+                        div()
+                            .size_full()
+                            .rounded_full()
+                            .border(z(1.))
+                            .border_color(col(idx::BACKGROUND_BASE_LOWER)),
+                    ),
             )
         })
         .when(f.stream, |d| {
@@ -243,7 +296,11 @@ pub fn voice_avatar(user: Id, size: f32, s: AvatarState, avatar: AnyElement) -> 
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(glyph("icons/voice/camera.svg", badge_icon - 2., col(idx::WHITE))),
+                    .child(glyph(
+                        "icons/voice/camera.svg",
+                        badge_icon - 2.,
+                        col(idx::WHITE),
+                    )),
             )
         })
         .when_some(status, |d, (icon_name, _)| {
@@ -280,7 +337,8 @@ pub fn split_handle<H: 'static>(max: f32, cx: &mut Context<H>) -> impl IntoEleme
                 if phase != DispatchPhase::Bubble || !SPLIT_DRAG.with(Cell::get) {
                     return;
                 }
-                let h = (f32::from(ev.position.y) - SPLIT_TOP.with(Cell::get)) / phoenix_theme::zoom();
+                let h =
+                    (f32::from(ev.position.y) - SPLIT_TOP.with(Cell::get)) / phoenix_theme::zoom();
                 set_split_height(Some(h.min(max).max(SPLIT_MIN_H)), false);
                 let _ = w1.update(cx, |_, cx| cx.notify());
             });
@@ -299,23 +357,32 @@ pub fn split_handle<H: 'static>(max: f32, cx: &mut Context<H>) -> impl IntoEleme
     .top_0()
     .left_0()
     .size_full();
-    div().absolute().top_0().left_0().size_full().child(probe).child(
-        div()
-            .id("dm-call-resize")
-            .absolute()
-            .left_0()
-            .w_full()
-            .bottom(z(-2.))
-            .h(z(4.))
-            .cursor_ns_resize()
-            .on_mouse_down(MouseButton::Left, |_, _, cx| {
-                SPLIT_DRAG.with(|d| d.set(true));
-                cx.stop_propagation();
-            }),
-    )
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .child(probe)
+        .child(
+            div()
+                .id("dm-call-resize")
+                .absolute()
+                .left_0()
+                .w_full()
+                .bottom(z(-2.))
+                .h(z(4.))
+                .cursor_ns_resize()
+                .on_mouse_down(MouseButton::Left, |_, _, cx| {
+                    SPLIT_DRAG.with(|d| d.set(true));
+                    cx.stop_propagation();
+                }),
+        )
 }
 
-pub fn popped_out<H: 'static>(close: fn(&mut App), cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
+pub fn popped_out<H: 'static>(
+    close: fn(&mut App),
+    cx: &mut Context<H>,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id("call-popped-out")
         .flex()
@@ -325,7 +392,13 @@ pub fn popped_out<H: 'static>(close: fn(&mut App), cx: &mut Context<H>) -> gpui:
         .gap(z(16.))
         .bg(col(idx::BLACK))
         .child(glyph(POPOUT, 40., col(idx::INTERACTIVE_TEXT_DEFAULT)))
-        .child(div().text_size(z(16.)).font_weight(FontWeight::MEDIUM).text_color(col(idx::TEXT_STRONG)).child(t!("call.popped_out_notice")))
+        .child(
+            div()
+                .text_size(z(16.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(col(idx::TEXT_STRONG))
+                .child(t!("call.popped_out_notice")),
+        )
         .child(
             div()
                 .id("call-bring-back")
@@ -346,7 +419,12 @@ pub fn popped_out<H: 'static>(close: fn(&mut App), cx: &mut Context<H>) -> gpui:
         )
 }
 
-fn chat_button<H: 'static>(id: &'static str, ch: Id, occlude: bool, cx: &mut Context<H>) -> impl IntoElement + use<H> {
+fn chat_button<H: 'static>(
+    id: &'static str,
+    ch: Id,
+    occlude: bool,
+    cx: &mut Context<H>,
+) -> impl IntoElement + use<H> {
     let open = chat_open(ch);
     div()
         .id(id)
@@ -357,8 +435,20 @@ fn chat_button<H: 'static>(id: &'static str, ch: Id, occlude: bool, cx: &mut Con
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .tip(if open { t!("call.hide_chat") } else { t!("call.show_chat") })
-        .child(named("chat", 24., col(if open { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::INTERACTIVE_TEXT_DEFAULT })))
+        .tip(if open {
+            t!("call.hide_chat")
+        } else {
+            t!("call.show_chat")
+        })
+        .child(named(
+            "chat",
+            24.,
+            col(if open {
+                idx::INTERACTIVE_TEXT_ACTIVE
+            } else {
+                idx::INTERACTIVE_TEXT_DEFAULT
+            }),
+        ))
         .on_click(cx.listener(move |_, _, _, cx| {
             toggle_chat(ch);
             cx.notify();
@@ -369,12 +459,19 @@ pub fn chat_column(chat: AnyElement) -> gpui::Div {
     div()
         .flex()
         .bg(c(idx::BACKGROUND_BASE_LOWEST))
-        .when(phoenix_theme::frame_borders(), |d| d.border_l_1().border_color(c(idx::APP_FRAME_BORDER)))
+        .when(phoenix_theme::frame_borders(), |d| {
+            d.border_l_1().border_color(c(idx::APP_FRAME_BORDER))
+        })
         .overflow_hidden()
         .child(div().w(z(CHAT_W)).h_full().flex().flex_col().child(chat))
 }
 
-pub fn top_bar<H: CallRoomHost>(app: &H, name: SharedString, selected: Option<(Id, bool)>, cx: &mut Context<H>) -> impl IntoElement + use<H> {
+pub fn top_bar<H: CallRoomHost>(
+    app: &H,
+    name: SharedString,
+    selected: Option<(Id, bool)>,
+    cx: &mut Context<H>,
+) -> impl IntoElement + use<H> {
     let voice = app.voice_channel();
     let chat_ch = voice.unwrap_or(Id(0));
     let streamer = selected.filter(|s| s.1).map(|s| s.0);
@@ -387,7 +484,13 @@ pub fn top_bar<H: CallRoomHost>(app: &H, name: SharedString, selected: Option<(I
         .flex()
         .items_center()
         .gap(z(10.))
-        .children(voice.map(|ch| named(header_icon(app, ch, stage.is_some()), 20., col(idx::CHANNEL_ICON))))
+        .children(voice.map(|ch| {
+            named(
+                header_icon(app, ch, stage.is_some()),
+                20.,
+                col(idx::CHANNEL_ICON),
+            )
+        }))
         .child(
             div()
                 .when(stage.is_none() && streamer.is_none(), |d| d.flex_1())
@@ -399,8 +502,15 @@ pub fn top_bar<H: CallRoomHost>(app: &H, name: SharedString, selected: Option<(I
                 .text_ellipsis()
                 .child(name),
         )
-        .when_some(streamer.filter(|_| stage.is_none()), |d, owner| d.child(header_stream_title(app, owner)).child(div().flex_1()))
-        .when_some(stage, |d, ch| d.children(header_summary(app, ch)).children(header_topic(app, ch, cx)).child(div().flex_1()))
+        .when_some(streamer.filter(|_| stage.is_none()), |d, owner| {
+            d.child(header_stream_title(app, owner))
+                .child(div().flex_1())
+        })
+        .when_some(stage, |d, ch| {
+            d.children(header_summary(app, ch))
+                .children(header_topic(app, ch, cx))
+                .child(div().flex_1())
+        })
         .child(
             div()
                 .flex()
@@ -425,11 +535,23 @@ pub struct Lobby {
     pub chat: Option<AnyElement>,
 }
 
-pub fn lobby<H: 'static>(l: Lobby, on_join: fn(&mut H, Id, &mut Context<H>), cx: &mut Context<H>) -> AnyElement {
+pub fn lobby<H: 'static>(
+    l: Lobby,
+    on_join: fn(&mut H, Id, &mut Context<H>),
+    cx: &mut Context<H>,
+) -> AnyElement {
     let ch_id = l.ch;
     let can_connect = l.can_connect;
     let tiles_el = (!l.tiles.is_empty()).then(|| {
-        let row = |slice: Vec<AnyElement>| div().flex().flex_row().items_center().justify_center().gap(z(8.)).children(slice);
+        let row = |slice: Vec<AnyElement>| {
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_center()
+                .gap(z(8.))
+                .children(slice)
+        };
         let mut tiles = l.tiles;
         let mut col_el = div().flex().flex_col().items_center().gap(z(8.)).mb(z(24.));
         if tiles.len() <= 3 {
@@ -485,7 +607,13 @@ pub fn lobby<H: 'static>(l: Lobby, on_join: fn(&mut H, Id, &mut Context<H>), cx:
                 .text_color(col(idx::TEXT_STRONG))
                 .child(l.title),
         )
-        .child(div().text_size(z(14.)).line_height(z(20.)).text_color(col(idx::TEXT_DEFAULT)).child(lobby_subtitle(&l.names)))
+        .child(
+            div()
+                .text_size(z(14.))
+                .line_height(z(20.))
+                .text_color(col(idx::TEXT_DEFAULT))
+                .child(lobby_subtitle(&l.names)),
+        )
         .child(
             div()
                 .id("lobby-join-voice")
@@ -502,8 +630,16 @@ pub fn lobby<H: 'static>(l: Lobby, on_join: fn(&mut H, Id, &mut Context<H>), cx:
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(gpui::rgba(0x060607ff))
                 .when(!can_connect, |d| d.opacity(0.5))
-                .when(can_connect, |d| d.cursor_pointer().hover(|s| s.bg(gpui::rgba(0xe3e5e8ff))).on_click(cx.listener(move |a, _, _, cx| on_join(a, ch_id, cx))))
-                .child(if can_connect { t!("call.lobby_join") } else { t!("call.lobby_locked") }),
+                .when(can_connect, |d| {
+                    d.cursor_pointer()
+                        .hover(|s| s.bg(gpui::rgba(0xe3e5e8ff)))
+                        .on_click(cx.listener(move |a, _, _, cx| on_join(a, ch_id, cx)))
+                })
+                .child(if can_connect {
+                    t!("call.lobby_join")
+                } else {
+                    t!("call.lobby_locked")
+                }),
         );
 
     let lobby = div()
@@ -515,9 +651,25 @@ pub fn lobby<H: 'static>(l: Lobby, on_join: fn(&mut H, Id, &mut Context<H>), cx:
         .overflow_hidden()
         .flex()
         .flex_col()
-        .when(phoenix_theme::frame_borders(), |d| d.border_t_1().border_color(col(idx::APP_FRAME_BORDER)))
-        .child(gpui::img(gpui::ImageSource::Render(lobby_bg())).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Fill))
-        .child(div().relative().size_full().flex().flex_col().child(header).child(center));
+        .when(phoenix_theme::frame_borders(), |d| {
+            d.border_t_1().border_color(col(idx::APP_FRAME_BORDER))
+        })
+        .child(
+            gpui::img(gpui::ImageSource::Render(lobby_bg()))
+                .absolute()
+                .inset_0()
+                .size_full()
+                .object_fit(gpui::ObjectFit::Fill),
+        )
+        .child(
+            div()
+                .relative()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(header)
+                .child(center),
+        );
 
     div()
         .relative()
@@ -529,7 +681,16 @@ pub fn lobby<H: 'static>(l: Lobby, on_join: fn(&mut H, Id, &mut Context<H>), cx:
         .flex_row()
         .bg(c(idx::BACKGROUND_BASE_LOWEST))
         .child(lobby)
-        .when_some(l.chat, |d, chat| d.child(chat_column(chat).absolute().top_0().right_0().bottom_0().w(z(CHAT_W))))
+        .when_some(l.chat, |d, chat| {
+            d.child(
+                chat_column(chat)
+                    .absolute()
+                    .top_0()
+                    .right_0()
+                    .bottom_0()
+                    .w(z(CHAT_W)),
+            )
+        })
         .into_any_element()
 }
 

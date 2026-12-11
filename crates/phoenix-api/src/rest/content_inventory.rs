@@ -19,7 +19,11 @@ pub struct ScheduledArgs {
 pub struct ScheduledMessage {
     #[serde(rename = "scheduled_message_id")]
     pub id: Snowflake,
-    #[serde(default, alias = "send_at_timestamp", deserialize_with = "null_default")]
+    #[serde(
+        default,
+        alias = "send_at_timestamp",
+        deserialize_with = "null_default"
+    )]
     pub scheduled_timestamp: String,
     #[serde(default)]
     pub create_args: ScheduledArgs,
@@ -69,37 +73,73 @@ pub struct InventoryEntry {
 }
 
 fn id_of(v: &Value) -> Option<u64> {
-    v.as_str().and_then(|s| s.parse().ok()).or_else(|| v.as_u64())
+    v.as_str()
+        .and_then(|s| s.parse().ok())
+        .or_else(|| v.as_u64())
 }
 
 pub fn parse_inventory(v: &Value) -> Vec<InventoryEntry> {
-    let Some(entries) = v.get("entries").and_then(Value::as_array) else { return Vec::new() };
+    let Some(entries) = v.get("entries").and_then(Value::as_array) else {
+        return Vec::new();
+    };
     entries
         .iter()
         .map(|e| e.get("content").filter(|c| c.is_object()).unwrap_or(e))
         .filter_map(|e| {
             let author_id = id_of(e.get("author_id")?)?;
             let extra = e.get("extra");
-            let traits = e.get("traits").and_then(Value::as_array).cloned().unwrap_or_default();
-            let tr = |t: u64| traits.iter().find(|x| x.get("type").and_then(Value::as_u64) == Some(t)).cloned();
+            let traits = e
+                .get("traits")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            let tr = |t: u64| {
+                traits
+                    .iter()
+                    .find(|x| x.get("type").and_then(Value::as_u64) == Some(t))
+                    .cloned()
+            };
             Some(InventoryEntry {
                 id: e.get("id").and_then(id_of).unwrap_or(0),
                 author_id,
-                content_type: e.get("content_type").and_then(Value::as_u64).unwrap_or(CONTENT_PLAYED_GAME),
-                trending: tr(TRAIT_TRENDING).is_some_and(|t| t.get("trending").is_some_and(|x| !x.is_null() && x != &Value::Bool(false))),
+                content_type: e
+                    .get("content_type")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(CONTENT_PLAYED_GAME),
+                trending: tr(TRAIT_TRENDING).is_some_and(|t| {
+                    t.get("trending")
+                        .is_some_and(|x| !x.is_null() && x != &Value::Bool(false))
+                }),
                 streak_days: tr(TRAIT_STREAK).and_then(|t| t.get("streak_count_days")?.as_u64()),
                 application_id: extra.and_then(|x| x.get("application_id")).and_then(id_of),
                 game_name: extra
                     .and_then(|x| x.get("game_name").or_else(|| x.get("activity_name")))
                     .and_then(Value::as_str)
                     .map(str::to_owned),
-                first_time: tr(TRAIT_FIRST_TIME).and_then(|t| t.get("first_time")?.as_bool()).unwrap_or(false),
-                resurrected: tr(TRAIT_RESURRECTED).is_some_and(|t| t.get("resurrected_last_played").is_some_and(|x| !x.is_null())),
-                live: tr(TRAIT_IS_LIVE).and_then(|t| t.get("is_live")?.as_bool()).unwrap_or(false),
-                started_at: e.get("started_at").and_then(Value::as_str).map(str::to_owned),
-                expires_at: e.get("expires_at").and_then(Value::as_str).map(str::to_owned),
-                artist_name: extra.and_then(|x| x.get("artist")?.get("name")?.as_str()).map(str::to_owned),
-                media_image: extra.and_then(|x| x.get("media")?.get("image_url")?.as_str()).map(str::to_owned),
+                first_time: tr(TRAIT_FIRST_TIME)
+                    .and_then(|t| t.get("first_time")?.as_bool())
+                    .unwrap_or(false),
+                resurrected: tr(TRAIT_RESURRECTED).is_some_and(|t| {
+                    t.get("resurrected_last_played")
+                        .is_some_and(|x| !x.is_null())
+                }),
+                live: tr(TRAIT_IS_LIVE)
+                    .and_then(|t| t.get("is_live")?.as_bool())
+                    .unwrap_or(false),
+                started_at: e
+                    .get("started_at")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+                expires_at: e
+                    .get("expires_at")
+                    .and_then(Value::as_str)
+                    .map(str::to_owned),
+                artist_name: extra
+                    .and_then(|x| x.get("artist")?.get("name")?.as_str())
+                    .map(str::to_owned),
+                media_image: extra
+                    .and_then(|x| x.get("media")?.get("image_url")?.as_str())
+                    .map(str::to_owned),
                 aggregate_count: tr(TRAIT_AGGREGATE_COUNT).and_then(|t| t.get("count")?.as_u64()),
             })
         })
@@ -108,11 +148,14 @@ pub fn parse_inventory(v: &Value) -> Vec<InventoryEntry> {
 
 impl RestClient {
     pub async fn get_scheduled_messages(&self) -> Result<Vec<ScheduledMessage>> {
-        self.call(Method::GET, "/users/@me/scheduled-messages", Body::None).await
+        self.call(Method::GET, "/users/@me/scheduled-messages", Body::None)
+            .await
     }
 
     pub async fn get_content_inventory(&self) -> Result<Vec<InventoryEntry>> {
-        let v: Value = self.call(Method::GET, "/content-inventory/users/@me", Body::None).await?;
+        let v: Value = self
+            .call(Method::GET, "/content-inventory/users/@me", Body::None)
+            .await?;
         Ok(parse_inventory(&v))
     }
 }
@@ -142,7 +185,10 @@ mod tests {
             "ended_at": "2026-11-21T18:32:38.874000+00:00", "extra": {"game_name": "Roblox"},
             "traits": [{"type": 8, "streak_count_days": 2}, {"type": 9, "trending": 1}]}}]});
         let e = parse_inventory(&v);
-        assert_eq!((e[0].id, e[0].author_id, e[0].streak_days), (9, 42, Some(2)));
+        assert_eq!(
+            (e[0].id, e[0].author_id, e[0].streak_days),
+            (9, 42, Some(2))
+        );
         assert!(e[0].trending);
         assert!(!e[0].live && e[0].started_at.is_none());
     }
@@ -154,8 +200,14 @@ mod tests {
             "extra": {"game_name": "War Thunder"}, "traits": [{"type": 2, "duration_seconds": 0}, {"type": 3, "is_live": true}]}]});
         let e = parse_inventory(&v);
         assert!(e[0].live);
-        assert_eq!(e[0].started_at.as_deref(), Some("2026-11-24T13:28:52.309000+00:00"));
-        assert_eq!(e[0].expires_at.as_deref(), Some("2026-11-24T14:03:52.308170+00:00"));
+        assert_eq!(
+            e[0].started_at.as_deref(),
+            Some("2026-11-24T13:28:52.309000+00:00")
+        );
+        assert_eq!(
+            e[0].expires_at.as_deref(),
+            Some("2026-11-24T14:03:52.308170+00:00")
+        );
     }
 
     #[test]
@@ -166,7 +218,10 @@ mod tests {
         let e = parse_inventory(&v);
         assert_eq!(e[0].content_type, CONTENT_TOP_ARTIST);
         assert_eq!(e[0].artist_name.as_deref(), Some("grindgwap"));
-        assert_eq!(e[0].media_image.as_deref(), Some("https://i.scdn.co/image/a"));
+        assert_eq!(
+            e[0].media_image.as_deref(),
+            Some("https://i.scdn.co/image/a")
+        );
         assert_eq!(e[0].aggregate_count, Some(3));
     }
 
@@ -178,7 +233,10 @@ mod tests {
                 "message_preview":{"id":"7","content":"hi"}}]"#,
         )
         .unwrap();
-        assert_eq!((s[0].id, s[0].channel_id(), s[0].content()), (Snowflake(1), Snowflake(2), "hi"));
+        assert_eq!(
+            (s[0].id, s[0].channel_id(), s[0].content()),
+            (Snowflake(1), Snowflake(2), "hi")
+        );
         assert_eq!(s[0].scheduled_timestamp, "2026-11-24T09:00:00+00:00");
         assert_eq!(s[0].attachment_uploads.len(), 1);
     }

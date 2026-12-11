@@ -19,11 +19,22 @@ pub fn composer_lottie(id: &str) -> Option<Lottie> {
     }
 }
 
-pub fn composer_button_ext(id: &'static str, i: Icon, glyph: f32, hover_bg: bool) -> gpui::Stateful<Div> {
+pub fn composer_button_ext(
+    id: &'static str,
+    i: Icon,
+    glyph: f32,
+    hover_bg: bool,
+) -> gpui::Stateful<Div> {
     composer_button_full(id, i, glyph, hover_bg, false)
 }
 
-pub fn composer_button_full(id: &'static str, i: Icon, glyph: f32, hover_bg: bool, active: bool) -> gpui::Stateful<Div> {
+pub fn composer_button_full(
+    id: &'static str,
+    i: Icon,
+    glyph: f32,
+    hover_bg: bool,
+    active: bool,
+) -> gpui::Stateful<Div> {
     use gpui::IntoElement as _;
     let k = key(("composer-btn", id));
     let fallback = move || {
@@ -38,15 +49,29 @@ pub fn composer_button_full(id: &'static str, i: Icon, glyph: f32, hover_bg: boo
             .into_any_element()
     };
     let size = glyph * phoenix_theme::zoom();
-    let colors = (c(tok(idx::INTERACTIVE_TEXT_DEFAULT)), c(tok(idx::INTERACTIVE_TEXT_HOVER)));
+    let colors = (
+        c(tok(idx::INTERACTIVE_TEXT_DEFAULT)),
+        c(tok(idx::INTERACTIVE_TEXT_HOVER)),
+    );
     let glyph_el = match composer_lottie(id) {
         Some(kind) => crate::hover_icon::icon(k, kind, false, size, colors, fallback),
-        None if id == "emoji" => crate::hover_icon::emoji_button(k, active, size, colors.0, fallback),
+        None if id == "emoji" => {
+            crate::hover_icon::emoji_button(k, active, size, colors.0, fallback)
+        }
         None => fallback(),
     };
     let el = track(div().id(id), k)
         .relative()
-        .when(hover_bg, |d| d.child(fade_layer(k, gpui::transparent_black(), c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED)), 200, EASE, 8.)))
+        .when(hover_bg, |d| {
+            d.child(fade_layer(
+                k,
+                gpui::transparent_black(),
+                c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED)),
+                200,
+                EASE,
+                8.,
+            ))
+        })
         .group(id)
         .size(z(32.))
         .flex_none()
@@ -56,7 +81,9 @@ pub fn composer_button_full(id: &'static str, i: Icon, glyph: f32, hover_bg: boo
         .rounded(z(8.))
         .cursor_pointer()
         .child(glyph_el)
-        .when(composer_lottie(id).is_some(), |d| d.on_click(move |_, _, _| crate::hover_icon::clicked(k)));
+        .when(composer_lottie(id).is_some(), |d| {
+            d.on_click(move |_, _, _| crate::hover_icon::clicked(k))
+        });
     let dx = if id == "emoji" { -4. } else { 0. };
     crate::focus_ring::ring_inset(el, k, if hover_bg { 8. } else { 4. }, dx, 4.)
 }
@@ -66,7 +93,12 @@ pub fn roll_place(line: f32, pos: f32) -> ((f32, f32), (f32, f32)) {
     ((-d * pos, 1. - pos), (d * (1. - pos), pos))
 }
 
-pub fn hover_roll(key: u64, line: f32, default: gpui::AnyElement, hovered: gpui::AnyElement) -> Div {
+pub fn hover_roll(
+    key: u64,
+    line: f32,
+    default: gpui::AnyElement,
+    hovered: gpui::AnyElement,
+) -> Div {
     use gpui::{IntoElement, PresentTransitionExt};
     const MS: u64 = 220;
     let (over, at, animating) = match state(key) {
@@ -75,23 +107,58 @@ pub fn hover_roll(key: u64, line: f32, default: gpui::AnyElement, hovered: gpui:
     };
     let wrap = |el: gpui::AnyElement, front: bool| {
         let base = div().w_full().relative().child(el);
-        if front { base } else { base.absolute().left_0().top_0().size_full() }
+        if front {
+            base
+        } else {
+            base.absolute().left_0().top_0().size_full()
+        }
     };
     let layer = |el: gpui::AnyElement, front: bool| -> gpui::AnyElement {
-        let pick = move |pos: f32| if front { roll_place(line, pos).0 } else { roll_place(line, pos).1 };
+        let pick = move |pos: f32| {
+            if front {
+                roll_place(line, pos).0
+            } else {
+                roll_place(line, pos).1
+            }
+        };
         let (to_pos, from_pos) = if over { (1., 0.) } else { (0., 1.) };
         let ((y1, o1), (y0, o0)) = (pick(to_pos), pick(from_pos));
-        let el = wrap(el, front).top(gpui::px(y1)).opacity(if animating { 1. } else { o1 });
+        let el = wrap(el, front)
+            .top(gpui::px(y1))
+            .opacity(if animating { 1. } else { o1 });
         let t = animating.then(|| {
-            gpui::Transition::ease(std::time::Duration::from_millis(MS), gpui::CubicBezier(0.25, 0.1, 0.25, 1.))
-                .start(at)
-                .translate(gpui::point(gpui::px(0.), gpui::px(y0 - y1)), gpui::point(gpui::px(0.), gpui::px(0.)))
-                .opacity(o0, o1)
-                .keep_masks()
+            gpui::Transition::ease(
+                std::time::Duration::from_millis(MS),
+                gpui::CubicBezier(0.25, 0.1, 0.25, 1.),
+            )
+            .start(at)
+            .translate(
+                gpui::point(gpui::px(0.), gpui::px(y0 - y1)),
+                gpui::point(gpui::px(0.), gpui::px(0.)),
+            )
+            .opacity(o0, o1)
+            .keep_masks()
         });
-        el.present_transition(gpui::ElementId::NamedInteger(if front { "roll-front".into() } else { "roll-back".into() }, key), t).into_any_element()
+        el.present_transition(
+            gpui::ElementId::NamedInteger(
+                if front {
+                    "roll-front".into()
+                } else {
+                    "roll-back".into()
+                },
+                key,
+            ),
+            t,
+        )
+        .into_any_element()
     };
-    div().relative().w_full().h(gpui::px(line)).overflow_hidden().child(layer(default, true)).child(layer(hovered, false))
+    div()
+        .relative()
+        .w_full()
+        .h(gpui::px(line))
+        .overflow_hidden()
+        .child(layer(default, true))
+        .child(layer(hovered, false))
 }
 
 pub fn below_tip(text: gpui::SharedString, button_w: f32, button_h: f32) -> gpui::AnyElement {
@@ -124,20 +191,47 @@ pub fn below_tip(text: gpui::SharedString, button_w: f32, button_h: f32) -> gpui
         .whitespace_nowrap()
         .child(text);
     let tip = deferred(
-        anchored().position_mode(AnchoredPositionMode::Local).position(point(z(button_w / 2. - SPAN / 2.), z(button_h + 6.))).child(tip_zoom(
-            "below-tip",
-            (0.5, 0.),
-            div().w(z(SPAN)).flex().flex_col().items_center().child(caret).child(card),
-        )),
+        anchored()
+            .position_mode(AnchoredPositionMode::Local)
+            .position(point(z(button_w / 2. - SPAN / 2.), z(button_h + 6.)))
+            .child(tip_zoom(
+                "below-tip",
+                (0.5, 0.),
+                div()
+                    .w(z(SPAN))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .child(caret)
+                    .child(card),
+            )),
     )
     .with_priority(2);
-    div().absolute().top_0().left_0().child(tip).into_any_element()
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .child(tip)
+        .into_any_element()
 }
 
-pub fn header_button(id: &'static str, path: gpui::SharedString, selected: bool, label: gpui::SharedString) -> gpui::Stateful<Div> {
+pub fn header_button(
+    id: &'static str,
+    path: gpui::SharedString,
+    selected: bool,
+    label: gpui::SharedString,
+) -> gpui::Stateful<Div> {
     let k = key(("hdr-btn", id));
-    let rest = c(tok(if selected { idx::ICON_STRONG } else { idx::ICON_MUTED }));
-    let hover = c(tok(if selected { idx::ICON_STRONG } else { idx::ICON_SUBTLE }));
+    let rest = c(tok(if selected {
+        idx::ICON_STRONG
+    } else {
+        idx::ICON_MUTED
+    }));
+    let hover = c(tok(if selected {
+        idx::ICON_STRONG
+    } else {
+        idx::ICON_SUBTLE
+    }));
     track(div().id(id), k)
         .group(id)
         .relative()
@@ -160,7 +254,11 @@ pub fn header_button(id: &'static str, path: gpui::SharedString, selected: bool,
         .map(|d| crate::focus_ring::ring(d, k, 4.))
 }
 
-pub fn header_button_disabled(id: &'static str, path: gpui::SharedString, label: gpui::SharedString) -> gpui::Stateful<Div> {
+pub fn header_button_disabled(
+    id: &'static str,
+    path: gpui::SharedString,
+    label: gpui::SharedString,
+) -> gpui::Stateful<Div> {
     let k = key(("hdr-btn", id));
     track(div().id(id), k)
         .relative()
@@ -169,7 +267,13 @@ pub fn header_button_disabled(id: &'static str, path: gpui::SharedString, label:
         .flex()
         .items_center()
         .justify_center()
-        .child(svg().path(path).size(z(20.)).flex_none().text_color(c(tok(idx::CHANNEL_ICON))))
+        .child(
+            svg()
+                .path(path)
+                .size(z(20.))
+                .flex_none()
+                .text_color(c(tok(idx::CHANNEL_ICON))),
+        )
         .children(tip_shown(k).then(|| below_tip(label, 32., 32.)))
         .map(|d| hide_tip_on_click(d, k))
 }

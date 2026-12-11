@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, deferred, div, img, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
+    deferred, div, img, prelude::*,
+};
 use serde_json::{Value, json};
 
 use phoenix_backend::{backend::Backend, guard::GuardedWrite};
@@ -111,7 +114,13 @@ fn perms(v: &Value) -> u64 {
 }
 
 fn scopes(v: &Value) -> Vec<String> {
-    v.as_array().map(|a| a.iter().filter_map(|s| s.as_str().map(str::to_owned)).collect()).unwrap_or_default()
+    v.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| s.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 pub fn plan(app: &Value) -> Plan {
@@ -124,7 +133,11 @@ pub fn plan(app: &Value) -> Plan {
             o.iter()
                 .filter_map(|(k, v)| {
                     let p = v.get("oauth2_install_params").filter(|p| !p.is_null())?;
-                    Some(InstallType { kind: k.parse().ok()?, scopes: scopes(&p["scopes"]), permissions: perms(&p["permissions"]) })
+                    Some(InstallType {
+                        kind: k.parse().ok()?,
+                        scopes: scopes(&p["scopes"]),
+                        permissions: perms(&p["permissions"]),
+                    })
                 })
                 .collect()
         })
@@ -135,7 +148,11 @@ pub fn plan(app: &Value) -> Plan {
     }
     let p = &app["install_params"];
     if p.is_object() {
-        return Plan::Types(vec![InstallType { kind: GUILD_INSTALL, scopes: scopes(&p["scopes"]), permissions: perms(&p["permissions"]) }]);
+        return Plan::Types(vec![InstallType {
+            kind: GUILD_INSTALL,
+            scopes: scopes(&p["scopes"]),
+            permissions: perms(&p["permissions"]),
+        }]);
     }
     Plan::None
 }
@@ -165,11 +182,26 @@ fn id_of(v: &Value) -> u64 {
 pub fn parse_auth(v: &Value) -> Option<Auth> {
     let a = v.get("application")?;
     let id = id_of(&a["id"]);
-    let icon = a["icon"].as_str().map(|h| SharedString::from(format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=80")));
-    let bot = v.get("bot").filter(|b| b.is_object()).map(|b| b["public_flags"].as_u64().unwrap_or(0) & (1 << 16) != 0);
+    let icon = a["icon"].as_str().map(|h| {
+        SharedString::from(format!(
+            "https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=80"
+        ))
+    });
+    let bot = v
+        .get("bot")
+        .filter(|b| b.is_object())
+        .map(|b| b["public_flags"].as_u64().unwrap_or(0) & (1 << 16) != 0);
     let mut guilds: Vec<AuthGuild> = v["guilds"]
         .as_array()
-        .map(|g| g.iter().map(|g| AuthGuild { id: id_of(&g["id"]), name: g["name"].as_str().unwrap_or_default().to_owned().into(), permissions: perms(&g["permissions"]) }).collect())
+        .map(|g| {
+            g.iter()
+                .map(|g| AuthGuild {
+                    id: id_of(&g["id"]),
+                    name: g["name"].as_str().unwrap_or_default().to_owned().into(),
+                    permissions: perms(&g["permissions"]),
+                })
+                .collect()
+        })
         .unwrap_or_default();
     guilds.sort_by_key(|g| g.name.to_lowercase());
     Some(Auth {
@@ -177,14 +209,20 @@ pub fn parse_auth(v: &Value) -> Option<Auth> {
         icon,
         bot,
         guilds,
-        guild_count: a["approximate_guild_count"].as_u64().or_else(|| v["bot"]["approximate_guild_count"].as_u64()),
+        guild_count: a["approximate_guild_count"]
+            .as_u64()
+            .or_else(|| v["bot"]["approximate_guild_count"].as_u64()),
         privacy: a["privacy_policy_url"].is_string(),
         terms: a["terms_of_service_url"].is_string(),
     })
 }
 
 pub fn account_scopes(requested: &[String]) -> Vec<&'static str> {
-    ACCOUNT_SCOPES.iter().copied().filter(|s| requested.iter().any(|r| r == s)).collect()
+    ACCOUNT_SCOPES
+        .iter()
+        .copied()
+        .filter(|s| requested.iter().any(|r| r == s))
+        .collect()
 }
 
 pub fn scope_text(scope: &str, all: &[&str]) -> SharedString {
@@ -197,7 +235,9 @@ pub fn scope_text(scope: &str, all: &[&str]) -> SharedString {
         "messages.read" => phoenix_i18n::t!("oauth.scope_messages_read"),
         "guilds" => phoenix_i18n::t!("oauth.scope_guilds"),
         "guilds.join" => phoenix_i18n::t!("oauth.scope_guilds_join"),
-        "guilds.members.read" if !all.contains(&"voice") => phoenix_i18n::t!("oauth.scope_members_read"),
+        "guilds.members.read" if !all.contains(&"voice") => {
+            phoenix_i18n::t!("oauth.scope_members_read")
+        }
         "gdm.join" => phoenix_i18n::t!("oauth.scope_gdm_join"),
         "applications.commands" => phoenix_i18n::t!("oauth.scope_commands"),
         "voice" => phoenix_i18n::t!("oauth.scope_voice"),
@@ -218,7 +258,10 @@ pub fn shield_text(requested: &[String]) -> SharedString {
 }
 
 pub fn needs_guild(kind: u8, requested: &[String]) -> bool {
-    kind == GUILD_INSTALL && requested.iter().any(|s| s == "bot" || s == "applications.commands")
+    kind == GUILD_INSTALL
+        && requested
+            .iter()
+            .any(|s| s == "bot" || s == "applications.commands")
 }
 
 pub fn wants_permissions(requested: &[String], permissions: u64) -> bool {
@@ -230,10 +273,22 @@ pub fn created_at(id: u64) -> i64 {
 }
 
 pub fn requested_bits(order: &[u32], permissions: u64) -> Vec<u32> {
-    order.iter().copied().filter(|b| permissions & (1u64 << b) != 0).collect()
+    order
+        .iter()
+        .copied()
+        .filter(|b| permissions & (1u64 << b) != 0)
+        .collect()
 }
 
-pub fn authorize_write(app_id: u64, s: &[String], kind: u8, guild: Option<u64>, permissions: u64, authorize: bool, location: (Option<u64>, Option<u64>, i64)) -> GuardedWrite {
+pub fn authorize_write(
+    app_id: u64,
+    s: &[String],
+    kind: u8,
+    guild: Option<u64>,
+    permissions: u64,
+    authorize: bool,
+    location: (Option<u64>, Option<u64>, i64),
+) -> GuardedWrite {
     let scope: String = phoenix_backend::rest::discovery::encode(&s.join(" "));
     let mut body = json!({
         "permissions": permissions.to_string(),
@@ -280,8 +335,23 @@ pub struct State {
 
 impl State {
     pub fn new(app_id: u64) -> Self {
-        let fake = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0) % 8) as usize;
-        Self { app_id, step: Step::Loading, types: Vec::new(), kind: None, auth: None, guild: None, denied: 0, picker: false, fake, busy: false }
+        let fake = (std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.subsec_nanos())
+            .unwrap_or(0)
+            % 8) as usize;
+        Self {
+            app_id,
+            step: Step::Loading,
+            types: Vec::new(),
+            kind: None,
+            auth: None,
+            guild: None,
+            denied: 0,
+            picker: false,
+            fake,
+            busy: false,
+        }
     }
 
     fn current(&self) -> Option<&InstallType> {
@@ -298,7 +368,9 @@ fn read<R>(f: impl FnOnce(&State) -> R) -> Option<R> {
 }
 
 pub fn load<H: AppInstallHost>(app: &mut H, app_id: u64, window: &mut Window, cx: &mut Context<H>) {
-    let fut = app.backend().directory_get(format!("/applications/{app_id}/public"));
+    let fut = app
+        .backend()
+        .directory_get(format!("/applications/{app_id}/public"));
     cx.spawn_in(window, async move |this, cx| {
         let res = fut.await;
         let _ = this.update_in(cx, |a, window, cx| {
@@ -312,13 +384,19 @@ pub fn load<H: AppInstallHost>(app: &mut H, app_id: u64, window: &mut Window, cx
                     update(|s| {
                         s.types = types;
                         s.kind = single;
-                        s.step = if single.is_some() { Step::Scopes } else { Step::SelectType };
+                        s.step = if single.is_some() {
+                            Step::Scopes
+                        } else {
+                            Step::SelectType
+                        };
                     });
                     if single.is_some() {
                         fetch_auth(a, cx);
                     }
                 }
-                Ok(Plan::None) => update(|s| s.step = Step::Failed(phoenix_i18n::t!("oauth.error_title"))),
+                Ok(Plan::None) => {
+                    update(|s| s.step = Step::Failed(phoenix_i18n::t!("oauth.error_title")))
+                }
                 Err(e) => {
                     let msg: SharedString = e.0.clone().into();
                     update(|s| s.step = Step::Failed(msg));
@@ -331,18 +409,25 @@ pub fn load<H: AppInstallHost>(app: &mut H, app_id: u64, window: &mut Window, cx
 }
 
 fn fetch_auth<H: AppInstallHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some((id, t)) = read(|s| (s.app_id, s.current().cloned())) else { return };
+    let Some((id, t)) = read(|s| (s.app_id, s.current().cloned())) else {
+        return;
+    };
     let Some(t) = t else { return };
     update(|s| s.auth = None);
     let scope: String = phoenix_backend::rest::discovery::encode(&t.scopes.join(" "));
-    let fut = app.backend().directory_get(format!("/oauth2/authorize?client_id={id}&scope={scope}&integration_type={}", t.kind));
+    let fut = app.backend().directory_get(format!(
+        "/oauth2/authorize?client_id={id}&scope={scope}&integration_type={}",
+        t.kind
+    ));
     cx.spawn(async move |this, cx| {
         let res = fut.await;
         let _ = this.update(cx, |_, cx| {
             match res {
                 Ok(v) => match parse_auth(&v) {
                     Some(auth) => update(|s| s.auth = Some(auth)),
-                    None => update(|s| s.step = Step::Failed(phoenix_i18n::t!("oauth.error_title"))),
+                    None => {
+                        update(|s| s.step = Step::Failed(phoenix_i18n::t!("oauth.error_title")))
+                    }
                 },
                 Err(e) => {
                     let msg: SharedString = e.0.clone().into();
@@ -370,14 +455,26 @@ pub fn channel_type(kind: &phoenix_model::ChannelKind, guild: bool) -> i64 {
 
 fn location<H: AppInstallHost>(app: &H) -> (Option<u64>, Option<u64>, i64) {
     let ch = app.selected_channel().and_then(|c| app.channel(c));
-    (ch.and_then(|c| c.guild).map(|g| g.0), ch.map(|c| c.id.0), ch.map_or(-1, |c| channel_type(&c.kind, c.guild.is_some())))
+    (
+        ch.and_then(|c| c.guild).map(|g| g.0),
+        ch.map(|c| c.id.0),
+        ch.map_or(-1, |c| channel_type(&c.kind, c.guild.is_some())),
+    )
 }
 
 fn send<H: AppInstallHost>(app: &mut H, authorize: bool, cx: &mut Context<H>) {
     let at = location(app);
     let w = read(|s| {
         let t = s.current()?;
-        Some(authorize_write(s.app_id, &t.scopes, t.kind, s.guild, t.permissions & !s.denied, authorize, at))
+        Some(authorize_write(
+            s.app_id,
+            &t.scopes,
+            t.kind,
+            s.guild,
+            t.permissions & !s.denied,
+            authorize,
+            at,
+        ))
     })
     .flatten();
     let Some(w) = w else {
@@ -407,17 +504,47 @@ fn send<H: AppInstallHost>(app: &mut H, authorize: bool, cx: &mut Context<H>) {
     .detach();
 }
 
-fn text(t: impl Into<SharedString>, size: f32, line: f32, weight: FontWeight, color: usize) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(t.into())
+fn text(
+    t: impl Into<SharedString>,
+    size: f32,
+    line: f32,
+    weight: FontWeight,
+    color: usize,
+) -> gpui::Div {
+    div()
+        .text_size(z(size))
+        .line_height(z(line))
+        .font_weight(weight)
+        .text_color(c(tok(color)))
+        .child(t.into())
 }
 
 fn header<H: AppInstallHost>(app: &H, auth: &Auth, account: bool) -> AnyElement {
-    let ring = |el: AnyElement| div().size(z(64.)).flex_none().rounded_full().border_1().border_color(c(tok(idx::BORDER_SUBTLE))).overflow_hidden().child(el);
+    let ring = |el: AnyElement| {
+        div()
+            .size(z(64.))
+            .flex_none()
+            .rounded_full()
+            .border_1()
+            .border_color(c(tok(idx::BORDER_SUBTLE)))
+            .overflow_hidden()
+            .child(el)
+    };
     let app_icon = match &auth.icon {
         Some(u) => img(u.clone()).size_full().rounded_full().into_any_element(),
-        None => div().size_full().bg(c(tok(idx::BACKGROUND_BASE_LOWER))).into_any_element(),
+        None => div()
+            .size_full()
+            .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+            .into_any_element(),
     };
-    let dots = div().mx(z(24.)).flex().children((0..3).map(|_| div().mx(z(2.)).size(z(4.)).rounded_full().bg(c(tok(idx::CHANNEL_ICON))).opacity(0.1)));
+    let dots = div().mx(z(24.)).flex().children((0..3).map(|_| {
+        div()
+            .mx(z(2.))
+            .size(z(4.))
+            .rounded_full()
+            .bg(c(tok(idx::CHANNEL_ICON)))
+            .opacity(0.1)
+    }));
     let name = div()
         .flex()
         .items_center()
@@ -426,16 +553,39 @@ fn header<H: AppInstallHost>(app: &H, auth: &Auth, account: bool) -> AnyElement 
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(tok(idx::TEXT_STRONG)))
         .child(auth.name.clone())
-        .children(auth.bot.map(|v| phoenix_members_ui::parts::bot_tag_px_with(v, false).mt(z(4.)).ml(z(8.))));
+        .children(auth.bot.map(|v| {
+            phoenix_members_ui::parts::bot_tag_px_with(v, false)
+                .mt(z(4.))
+                .ml(z(8.))
+        }));
     div()
         .flex()
         .flex_col()
         .items_center()
         .justify_center()
         .gap(z(8.))
-        .child(div().mb(z(16.)).flex().items_center().justify_between().child(ring(app_icon)).child(dots).child(ring(phoenix_ui_kit::avatar::avatar(Some(app.me()), 64.))))
+        .child(
+            div()
+                .mb(z(16.))
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(ring(app_icon))
+                .child(dots)
+                .child(ring(phoenix_ui_kit::avatar::avatar(Some(app.me()), 64.))),
+        )
         .child(name)
-        .child(text(if account { phoenix_i18n::t!("oauth.header_account") } else { phoenix_i18n::t!("oauth.header_connect") }, 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT))
+        .child(text(
+            if account {
+                phoenix_i18n::t!("oauth.header_account")
+            } else {
+                phoenix_i18n::t!("oauth.header_connect")
+            },
+            16.,
+            20.,
+            FontWeight::NORMAL,
+            idx::TEXT_DEFAULT,
+        ))
         .into_any_element()
 }
 
@@ -445,14 +595,35 @@ fn scope_row(label: SharedString, fake: bool) -> AnyElement {
         .mt(z(16.))
         .child(
             gpui::svg()
-                .path(phoenix_theme::icons::path(if fake { "settings/circle-x" } else { "circle-check" }))
+                .path(phoenix_theme::icons::path(if fake {
+                    "settings/circle-x"
+                } else {
+                    "circle-check"
+                }))
                 .size(z(20.))
                 .mr(z(12.))
                 .flex_none()
                 .text_color(c(tok(idx::TEXT_MUTED)))
                 .when(fake, |d| d.opacity(0.6)),
         )
-        .child(div().flex_1().flex().flex_col().justify_center().child(text(label, 16., 20., FontWeight::NORMAL, if fake { idx::TEXT_MUTED } else { idx::TEXT_DEFAULT })))
+        .child(
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .justify_center()
+                .child(text(
+                    label,
+                    16.,
+                    20.,
+                    FontWeight::NORMAL,
+                    if fake {
+                        idx::TEXT_MUTED
+                    } else {
+                        idx::TEXT_DEFAULT
+                    },
+                )),
+        )
         .into_any_element()
 }
 
@@ -461,7 +632,13 @@ fn detail(icon: &str, t: SharedString) -> AnyElement {
         .flex()
         .items_center()
         .gap(z(8.))
-        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(16.)).flex_none().text_color(c(tok(idx::TEXT_MUTED))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(16.))
+                .flex_none()
+                .text_color(c(tok(idx::TEXT_MUTED))),
+        )
         .child(text(t, 12., 16., FontWeight::NORMAL, idx::TEXT_MUTED))
         .into_any_element()
 }
@@ -480,13 +657,24 @@ fn fake_text(i: usize) -> SharedString {
 }
 
 fn guild_select<H: AppInstallHost>(s: &State, auth: &Auth, cx: &mut Context<H>) -> AnyElement {
-    let manageable: Vec<AuthGuild> = auth.guilds.iter().filter(|g| g.permissions & MANAGE_GUILD != 0 || g.permissions & 8 != 0).cloned().collect();
-    let current = s.guild.and_then(|g| manageable.iter().find(|x| x.id == g)).map(|g| g.name.clone());
-    let field = phoenix_ui_kit::controls::select_field("oauth-guild", current.unwrap_or_else(|| phoenix_i18n::t!("oauth.guild_placeholder")))
-        .on_click(cx.listener(|_, _, _, cx| {
-            update(|s| s.picker = !s.picker);
-            cx.notify();
-        }));
+    let manageable: Vec<AuthGuild> = auth
+        .guilds
+        .iter()
+        .filter(|g| g.permissions & MANAGE_GUILD != 0 || g.permissions & 8 != 0)
+        .cloned()
+        .collect();
+    let current = s
+        .guild
+        .and_then(|g| manageable.iter().find(|x| x.id == g))
+        .map(|g| g.name.clone());
+    let field = phoenix_ui_kit::controls::select_field(
+        "oauth-guild",
+        current.unwrap_or_else(|| phoenix_i18n::t!("oauth.guild_placeholder")),
+    )
+    .on_click(cx.listener(|_, _, _, cx| {
+        update(|s| s.picker = !s.picker);
+        cx.notify();
+    }));
     let mut wrap = div().relative().w_full().child(field);
     if s.picker {
         let list = div()
@@ -528,22 +716,44 @@ fn guild_select<H: AppInstallHost>(s: &State, auth: &Auth, cx: &mut Context<H>) 
                         cx.notify();
                     }))
             }));
-        wrap = wrap.child(deferred(div().absolute().top(z(44.)).left_0().w_full().child(list)).with_priority(30));
+        wrap = wrap.child(
+            deferred(div().absolute().top(z(44.)).left_0().w_full().child(list)).with_priority(30),
+        );
     }
     div()
         .mt(z(16.))
         .flex()
         .flex_col()
         .gap(z(8.))
-        .child(text(phoenix_i18n::t!("oauth.guild_label"), 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT))
+        .child(text(
+            phoenix_i18n::t!("oauth.guild_label"),
+            14.,
+            18.,
+            FontWeight::MEDIUM,
+            idx::TEXT_DEFAULT,
+        ))
         .child(wrap)
-        .child(text(phoenix_i18n::t!("oauth.guild_helper"), 12., 16., FontWeight::NORMAL, idx::TEXT_MUTED))
+        .child(text(
+            phoenix_i18n::t!("oauth.guild_helper"),
+            12.,
+            16.,
+            FontWeight::NORMAL,
+            idx::TEXT_MUTED,
+        ))
         .into_any_element()
 }
 
-fn scopes_body<H: AppInstallHost>(s: &State, auth: &Auth, t: &InstallType, cx: &mut Context<H>) -> AnyElement {
+fn scopes_body<H: AppInstallHost>(
+    s: &State,
+    auth: &Auth,
+    t: &InstallType,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let account = account_scopes(&t.scopes);
-    let mut rows: Vec<AnyElement> = account.iter().map(|sc| scope_row(scope_text(sc, &account), false)).collect();
+    let mut rows: Vec<AnyElement> = account
+        .iter()
+        .map(|sc| scope_row(scope_text(sc, &account), false))
+        .collect();
     if t.kind == USER_INSTALL && t.scopes.iter().any(|s| s == "applications.commands") {
         rows.push(scope_row(phoenix_i18n::t!("oauth.scope_dm"), false));
     }
@@ -553,10 +763,23 @@ fn scopes_body<H: AppInstallHost>(s: &State, auth: &Auth, t: &InstallType, cx: &
             .pb(z(24.))
             .border_b_1()
             .border_color(c(tok(idx::BORDER_SUBTLE)))
-            .child(text(phoenix_i18n::t!("oauth.scopes_title", app = auth.name.clone()), 12., 16., FontWeight::MEDIUM, idx::TEXT_DEFAULT))
+            .child(text(
+                phoenix_i18n::t!("oauth.scopes_title", app = auth.name.clone()),
+                12.,
+                16.,
+                FontWeight::MEDIUM,
+                idx::TEXT_DEFAULT,
+            ))
             .children(rows)
     });
-    div().flex().flex_col().children(scopes).when(needs_guild(t.kind, &t.scopes), |d| d.child(guild_select(s, auth, cx))).into_any_element()
+    div()
+        .flex()
+        .flex_col()
+        .children(scopes)
+        .when(needs_guild(t.kind, &t.scopes), |d| {
+            d.child(guild_select(s, auth, cx))
+        })
+        .into_any_element()
 }
 
 fn details<H: AppInstallHost>(s: &State, auth: &Auth, t: &InstallType) -> AnyElement {
@@ -572,60 +795,132 @@ fn details<H: AppInstallHost>(s: &State, auth: &Auth, t: &InstallType) -> AnyEle
         .flex_col()
         .gap(z(16.))
         .child(detail("lock", policy))
-        .child(detail("settings/clock", phoenix_i18n::t!("oauth.active_since", date = H::format_date(created_at(s.app_id)))))
+        .child(detail(
+            "settings/clock",
+            phoenix_i18n::t!(
+                "oauth.active_since",
+                date = H::format_date(created_at(s.app_id))
+            ),
+        ))
         .children(
             auth.guild_count
                 .filter(|_| t.scopes.iter().any(|x| x == "bot"))
-                .map(|n| detail("mod/robot", phoenix_i18n::t!("oauth.guild_count", count = n.to_string()))),
+                .map(|n| {
+                    detail(
+                        "mod/robot",
+                        phoenix_i18n::t!("oauth.guild_count", count = n.to_string()),
+                    )
+                }),
         )
         .child(detail("shield", shield_text(&t.scopes)))
         .into_any_element()
 }
 
-fn permissions_body<H: AppInstallHost>(s: &State, auth: &Auth, t: &InstallType, cx: &mut Context<H>) -> AnyElement {
-    let Some(g) = s.guild.and_then(|g| auth.guilds.iter().find(|x| x.id == g)) else { return div().into_any_element() };
+fn permissions_body<H: AppInstallHost>(
+    s: &State,
+    auth: &Auth,
+    t: &InstallType,
+    cx: &mut Context<H>,
+) -> AnyElement {
+    let Some(g) = s.guild.and_then(|g| auth.guilds.iter().find(|x| x.id == g)) else {
+        return div().into_any_element();
+    };
     let admin = g.permissions & 8 != 0;
     let bits = requested_bits(H::permission_order(), t.permissions);
-    let (have, lack): (Vec<u32>, Vec<u32>) = bits.into_iter().partition(|b| admin || g.permissions & (1u64 << b) != 0);
+    let (have, lack): (Vec<u32>, Vec<u32>) = bits
+        .into_iter()
+        .partition(|b| admin || g.permissions & (1u64 << b) != 0);
     let grant = (!have.is_empty()).then(|| {
-        div().child(text(phoenix_i18n::t!("oauth.perms_grant", app = auth.name.clone(), guild = g.name.clone()), 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT)).child(
-            div().flex().flex_col().gap(z(12.)).children(have.iter().map(|b| {
-                let bit = *b;
-                let on = s.denied & (1u64 << bit) == 0;
-                div().mt(z(16.)).child(phoenix_ui_kit::controls::checkbox_option(("oauth-perm", bit as u64), H::permission_label(bit), on).on_click(cx.listener(
-                    move |_, _, _, cx| {
-                        update(|s| s.denied ^= 1u64 << bit);
-                        cx.notify();
-                    },
-                )))
-            })),
-        )
+        div()
+            .child(text(
+                phoenix_i18n::t!(
+                    "oauth.perms_grant",
+                    app = auth.name.clone(),
+                    guild = g.name.clone()
+                ),
+                14.,
+                18.,
+                FontWeight::MEDIUM,
+                idx::TEXT_DEFAULT,
+            ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(z(12.))
+                    .children(have.iter().map(|b| {
+                        let bit = *b;
+                        let on = s.denied & (1u64 << bit) == 0;
+                        div().mt(z(16.)).child(
+                            phoenix_ui_kit::controls::checkbox_option(
+                                ("oauth-perm", bit as u64),
+                                H::permission_label(bit),
+                                on,
+                            )
+                            .on_click(cx.listener(
+                                move |_, _, _, cx| {
+                                    update(|s| s.denied ^= 1u64 << bit);
+                                    cx.notify();
+                                },
+                            )),
+                        )
+                    })),
+            )
     });
     let missing = (!lack.is_empty()).then(|| {
-        div().child(text(phoenix_i18n::t!("oauth.perms_have", app = auth.name.clone()), 14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT)).child(
-            div().flex().flex_col().gap(z(12.)).children(lack.iter().map(|b| {
+        div()
+            .child(text(
+                phoenix_i18n::t!("oauth.perms_have", app = auth.name.clone()),
+                14.,
+                18.,
+                FontWeight::MEDIUM,
+                idx::TEXT_DEFAULT,
+            ))
+            .child(
                 div()
-                    .mt(z(16.))
                     .flex()
-                    .items_center()
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(
+                    .flex_col()
+                    .gap(z(12.))
+                    .children(lack.iter().map(|b| {
                         div()
-                            .size(z(18.))
-                            .mr(z(8.))
-                            .flex_none()
-                            .rounded(z(1.8))
-                            .bg(c(tok(idx::BACKGROUND_FEEDBACK_MOD_CRITICAL)))
+                            .mt(z(16.))
                             .flex()
                             .items_center()
-                            .justify_center()
-                            .child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(18.)).text_color(c(tok(idx::WHITE)))),
-                    )
-                    .child(text(H::permission_label(*b), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT))
-            })),
-        )
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(
+                                div()
+                                    .size(z(18.))
+                                    .mr(z(8.))
+                                    .flex_none()
+                                    .rounded(z(1.8))
+                                    .bg(c(tok(idx::BACKGROUND_FEEDBACK_MOD_CRITICAL)))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(
+                                        gpui::svg()
+                                            .path(phoenix_theme::icons::path("close-small"))
+                                            .size(z(18.))
+                                            .text_color(c(tok(idx::WHITE))),
+                                    ),
+                            )
+                            .child(text(
+                                H::permission_label(*b),
+                                16.,
+                                20.,
+                                FontWeight::NORMAL,
+                                idx::TEXT_DEFAULT,
+                            ))
+                    })),
+            )
     });
-    div().flex().flex_col().gap(z(24.)).children(grant).children(missing).into_any_element()
+    div()
+        .flex()
+        .flex_col()
+        .gap(z(24.))
+        .children(grant)
+        .children(missing)
+        .into_any_element()
 }
 
 fn type_list<H: AppInstallHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
@@ -636,9 +931,17 @@ fn type_list<H: AppInstallHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
         .children(s.types.iter().map(|t| {
             let kind = t.kind;
             let (icon, title, sub) = if kind == USER_INSTALL {
-                ("invite", phoenix_i18n::t!("oauth.type_user"), phoenix_i18n::t!("oauth.type_user_sub"))
+                (
+                    "invite",
+                    phoenix_i18n::t!("oauth.type_user"),
+                    phoenix_i18n::t!("oauth.type_user_sub"),
+                )
             } else {
-                ("server/server", phoenix_i18n::t!("oauth.type_guild"), phoenix_i18n::t!("oauth.type_guild_sub"))
+                (
+                    "server/server",
+                    phoenix_i18n::t!("oauth.type_guild"),
+                    phoenix_i18n::t!("oauth.type_guild_sub"),
+                )
             };
             div()
                 .id(("oauth-type", kind as u64))
@@ -651,17 +954,35 @@ fn type_list<H: AppInstallHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
                 .border_color(c(tok(idx::BORDER_SUBTLE)))
                 .cursor_pointer()
                 .hover(|st| st.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
-                .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(24.)).flex_none().text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path(icon))
+                        .size(z(24.))
+                        .flex_none()
+                        .text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))),
+                )
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
                         .flex()
                         .flex_col()
-                        .child(text(title, 16., 20., FontWeight::MEDIUM, idx::INTERACTIVE_TEXT_ACTIVE))
+                        .child(text(
+                            title,
+                            16.,
+                            20.,
+                            FontWeight::MEDIUM,
+                            idx::INTERACTIVE_TEXT_ACTIVE,
+                        ))
                         .child(text(sub, 12., 16., FontWeight::MEDIUM, idx::TEXT_MUTED)),
                 )
-                .child(gpui::svg().path(phoenix_theme::icons::path("chevron-right")).size(z(24.)).flex_none().text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))))
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("chevron-right"))
+                        .size(z(24.))
+                        .flex_none()
+                        .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))),
+                )
                 .on_click(cx.listener(move |a, _, _, cx| {
                     update(|s| {
                         s.kind = Some(kind);
@@ -681,7 +1002,21 @@ pub fn render<H: AppInstallHost>(app: &H, s: &State, cx: &mut Context<H>) -> Any
     let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
         e.update(cx, |a, cx| send(a, false, cx));
     });
-    let loading = || div().h(z(270.)).flex().items_center().justify_center().child(text(phoenix_i18n::t!("oauth.loading"), 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)).into_any_element();
+    let loading = || {
+        div()
+            .h(z(270.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(text(
+                phoenix_i18n::t!("oauth.loading"),
+                14.,
+                18.,
+                FontWeight::NORMAL,
+                idx::TEXT_MUTED,
+            ))
+            .into_any_element()
+    };
     let boxed = |body: AnyElement| {
         div()
             .p(z(32.))
@@ -694,83 +1029,130 @@ pub fn render<H: AppInstallHost>(app: &H, s: &State, cx: &mut Context<H>) -> Any
     };
     let multi = s.types.len() > 1;
     let back_or_cancel = |cx: &mut Context<H>, to: Option<Step>| {
-        let label = if to.is_some() { phoenix_i18n::t!("oauth.back") } else { phoenix_i18n::t!("oauth.cancel") };
-        button("oauth-cancel", label, BtnKind::Secondary).flex_1().on_click(cx.listener(move |a, _, _, cx| {
-            match to.clone() {
-                Some(step) => update(|s| {
-                    s.step = step;
-                    s.picker = false;
-                }),
-                None => send(a, false, cx),
-            }
-            cx.notify();
-        }))
-    };
-    let (body, footer): (AnyElement, Option<AnyElement>) = match (&s.step, s.auth.as_ref(), s.current()) {
-        (Step::Loading, _, _) => (loading(), None),
-        (Step::Failed(msg), _, _) => (
-            text(msg.clone(), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT).into_any_element(),
-            Some(button("oauth-close", phoenix_i18n::t!("oauth.close"), BtnKind::Secondary).flex_1().on_click(cx.listener(|a, _, _, cx| {
-                a.close_modal(cx);
+        let label = if to.is_some() {
+            phoenix_i18n::t!("oauth.back")
+        } else {
+            phoenix_i18n::t!("oauth.cancel")
+        };
+        button("oauth-cancel", label, BtnKind::Secondary)
+            .flex_1()
+            .on_click(cx.listener(move |a, _, _, cx| {
+                match to.clone() {
+                    Some(step) => update(|s| {
+                        s.step = step;
+                        s.picker = false;
+                    }),
+                    None => send(a, false, cx),
+                }
                 cx.notify();
-            })).into_any_element()),
-        ),
-        (Step::SelectType, _, _) => (type_list(s, cx), None),
-        (Step::Scopes, Some(auth), Some(t)) => {
-            let account = !account_scopes(&t.scopes).is_empty();
-            let pick = needs_guild(t.kind, &t.scopes) && s.guild.is_none();
-            let next = wants_permissions(&t.scopes, t.permissions) && !pick;
-            let label = if pick {
-                phoenix_i18n::t!("oauth.pick_guild")
-            } else if next {
-                phoenix_i18n::t!("oauth.continue")
-            } else {
-                phoenix_i18n::t!("oauth.authorize")
-            };
-            let primary = button("oauth-next", label, BtnKind::Primary)
-                .flex_1()
-                .when(pick || s.busy, |d| d.opacity(0.5).cursor_not_allowed())
-                .on_click(cx.listener(move |a, _, _, cx| {
-                    if pick {
-                        return;
-                    }
-                    if next {
-                        update(|s| {
-                            s.step = Step::BotPermissions;
-                            s.picker = false;
-                        });
-                    } else {
-                        send(a, true, cx);
-                    }
-                    cx.notify();
-                }));
-            let content = div().flex().flex_col().child(scopes_body(s, auth, t, cx)).child(details::<H>(s, auth, t));
-            (
-                div().flex().flex_col().gap(z(24.)).child(header(app, auth, account)).child(boxed(content.into_any_element())).into_any_element(),
-                Some(div().flex_1().flex().gap(z(8.)).child(back_or_cancel(cx, multi.then_some(Step::SelectType))).child(primary).into_any_element()),
-            )
-        }
-        (Step::BotPermissions, Some(auth), Some(t)) => {
-            let primary = button("oauth-authorize", phoenix_i18n::t!("oauth.authorize"), BtnKind::Primary)
+            }))
+    };
+    let (body, footer): (AnyElement, Option<AnyElement>) =
+        match (&s.step, s.auth.as_ref(), s.current()) {
+            (Step::Loading, _, _) => (loading(), None),
+            (Step::Failed(msg), _, _) => (
+                text(msg.clone(), 16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT)
+                    .into_any_element(),
+                Some(
+                    button(
+                        "oauth-close",
+                        phoenix_i18n::t!("oauth.close"),
+                        BtnKind::Secondary,
+                    )
+                    .flex_1()
+                    .on_click(cx.listener(|a, _, _, cx| {
+                        a.close_modal(cx);
+                        cx.notify();
+                    }))
+                    .into_any_element(),
+                ),
+            ),
+            (Step::SelectType, _, _) => (type_list(s, cx), None),
+            (Step::Scopes, Some(auth), Some(t)) => {
+                let account = !account_scopes(&t.scopes).is_empty();
+                let pick = needs_guild(t.kind, &t.scopes) && s.guild.is_none();
+                let next = wants_permissions(&t.scopes, t.permissions) && !pick;
+                let label = if pick {
+                    phoenix_i18n::t!("oauth.pick_guild")
+                } else if next {
+                    phoenix_i18n::t!("oauth.continue")
+                } else {
+                    phoenix_i18n::t!("oauth.authorize")
+                };
+                let primary = button("oauth-next", label, BtnKind::Primary)
+                    .flex_1()
+                    .when(pick || s.busy, |d| d.opacity(0.5).cursor_not_allowed())
+                    .on_click(cx.listener(move |a, _, _, cx| {
+                        if pick {
+                            return;
+                        }
+                        if next {
+                            update(|s| {
+                                s.step = Step::BotPermissions;
+                                s.picker = false;
+                            });
+                        } else {
+                            send(a, true, cx);
+                        }
+                        cx.notify();
+                    }));
+                let content = div()
+                    .flex()
+                    .flex_col()
+                    .child(scopes_body(s, auth, t, cx))
+                    .child(details::<H>(s, auth, t));
+                (
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(z(24.))
+                        .child(header(app, auth, account))
+                        .child(boxed(content.into_any_element()))
+                        .into_any_element(),
+                    Some(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .gap(z(8.))
+                            .child(back_or_cancel(cx, multi.then_some(Step::SelectType)))
+                            .child(primary)
+                            .into_any_element(),
+                    ),
+                )
+            }
+            (Step::BotPermissions, Some(auth), Some(t)) => {
+                let primary = button(
+                    "oauth-authorize",
+                    phoenix_i18n::t!("oauth.authorize"),
+                    BtnKind::Primary,
+                )
                 .flex_1()
                 .when(s.busy, |d| d.opacity(0.5).cursor_not_allowed())
                 .on_click(cx.listener(|a, _, _, cx| {
                     send(a, true, cx);
                     cx.notify();
                 }));
-            (
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(z(24.))
-                    .child(header(app, auth, !account_scopes(&t.scopes).is_empty()))
-                    .child(boxed(permissions_body(s, auth, t, cx)))
-                    .into_any_element(),
-                Some(div().flex_1().flex().gap(z(8.)).child(back_or_cancel(cx, Some(Step::Scopes))).child(primary).into_any_element()),
-            )
-        }
-        _ => (loading(), None),
-    };
+                (
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(z(24.))
+                        .child(header(app, auth, !account_scopes(&t.scopes).is_empty()))
+                        .child(boxed(permissions_body(s, auth, t, cx)))
+                        .into_any_element(),
+                    Some(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .gap(z(8.))
+                            .child(back_or_cancel(cx, Some(Step::Scopes)))
+                            .child(primary)
+                            .into_any_element(),
+                    ),
+                )
+            }
+            _ => (loading(), None),
+        };
     let title: SharedString = match s.step {
         Step::Failed(_) => phoenix_i18n::t!("oauth.error_title"),
         _ => SharedString::default(),
@@ -784,27 +1166,59 @@ mod tests {
 
     #[test]
     fn plan_follows_the_client_order() {
-        assert_eq!(plan(&json!({"custom_install_url": "https://x.y/z", "install_params": {"scopes": ["bot"], "permissions": "8"}})), Plan::Url("https://x.y/z".into()));
+        assert_eq!(
+            plan(
+                &json!({"custom_install_url": "https://x.y/z", "install_params": {"scopes": ["bot"], "permissions": "8"}})
+            ),
+            Plan::Url("https://x.y/z".into())
+        );
         let both = plan(&json!({"integration_types_config": {
             "0": {"oauth2_install_params": {"scopes": ["bot", "applications.commands"], "permissions": "2048"}},
             "1": {"oauth2_install_params": {"scopes": ["applications.commands"], "permissions": "0"}}
         }}));
         let Plan::Types(t) = both else { panic!() };
-        assert_eq!(t.iter().map(|t| t.kind).collect::<Vec<_>>(), vec![USER_INSTALL, GUILD_INSTALL]);
+        assert_eq!(
+            t.iter().map(|t| t.kind).collect::<Vec<_>>(),
+            vec![USER_INSTALL, GUILD_INSTALL]
+        );
         assert_eq!(t[1].permissions, 2048);
-        let only_guild = plan(&json!({"integration_types_config": {"0": {"oauth2_install_params": {"scopes": ["bot"], "permissions": "8"}}, "1": {}}}));
-        assert_eq!(only_guild, Plan::Types(vec![InstallType { kind: GUILD_INSTALL, scopes: vec!["bot".into()], permissions: 8 }]));
+        let only_guild = plan(
+            &json!({"integration_types_config": {"0": {"oauth2_install_params": {"scopes": ["bot"], "permissions": "8"}}, "1": {}}}),
+        );
+        assert_eq!(
+            only_guild,
+            Plan::Types(vec![InstallType {
+                kind: GUILD_INSTALL,
+                scopes: vec!["bot".into()],
+                permissions: 8
+            }])
+        );
         assert_eq!(
             plan(&json!({"install_params": {"scopes": ["bot"], "permissions": "16"}})),
-            Plan::Types(vec![InstallType { kind: GUILD_INSTALL, scopes: vec!["bot".into()], permissions: 16 }])
+            Plan::Types(vec![InstallType {
+                kind: GUILD_INSTALL,
+                scopes: vec!["bot".into()],
+                permissions: 16
+            }])
         );
         assert_eq!(plan(&json!({})), Plan::None);
     }
 
     #[test]
     fn account_scopes_keep_the_client_order_and_skip_webhooks() {
-        let req: Vec<String> = ["applications.commands", "webhook.incoming", "bot", "identify"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(account_scopes(&req), vec!["bot", "identify", "applications.commands"]);
+        let req: Vec<String> = [
+            "applications.commands",
+            "webhook.incoming",
+            "bot",
+            "identify",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            account_scopes(&req),
+            vec!["bot", "identify", "applications.commands"]
+        );
         assert!(needs_guild(GUILD_INSTALL, &req));
         assert!(!needs_guild(USER_INSTALL, &req));
         assert!(wants_permissions(&req, 8));
@@ -814,9 +1228,20 @@ mod tests {
     #[test]
     fn authorize_is_a_guarded_post_with_the_client_body() {
         let s: Vec<String> = vec!["bot".into(), "applications.commands".into()];
-        let w = authorize_write(42, &s, GUILD_INSTALL, Some(7), 2048, true, (Some(1), Some(2), 0));
+        let w = authorize_write(
+            42,
+            &s,
+            GUILD_INSTALL,
+            Some(7),
+            2048,
+            true,
+            (Some(1), Some(2), 0),
+        );
         assert_eq!(w.method, reqwest::Method::POST);
-        assert_eq!(w.path, "/oauth2/authorize?client_id=42&scope=bot%20applications.commands");
+        assert_eq!(
+            w.path,
+            "/oauth2/authorize?client_id=42&scope=bot%20applications.commands"
+        );
         let b = w.body.clone().unwrap();
         assert_eq!(b["guild_id"], "7");
         assert_eq!(b["permissions"], "2048");
@@ -836,12 +1261,21 @@ mod tests {
             "guilds": [{"id": "2", "name": "b", "permissions": "32"}, {"id": "1", "name": "A", "permissions": "0"}]
         });
         let a = parse_auth(&v).unwrap();
-        assert_eq!(a.icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/42/abc.png?size=80"));
+        assert_eq!(
+            a.icon.as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/42/abc.png?size=80")
+        );
         assert_eq!(a.bot, Some(true));
-        assert_eq!(a.guilds.iter().map(|g| g.id).collect::<Vec<_>>(), vec![1, 2]);
+        assert_eq!(
+            a.guilds.iter().map(|g| g.id).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
         assert_eq!(a.guild_count, Some(12));
         assert!(a.privacy && !a.terms);
         assert_eq!(created_at(175928847299117063), 1462015105);
-        assert_eq!(requested_bits(&[3, 5, 11], (1 << 3) | (1 << 11)), vec![3, 11]);
+        assert_eq!(
+            requested_bits(&[3, 5, 11], (1 << 3) | (1 << 11)),
+            vec![3, 11]
+        );
     }
 }

@@ -1,6 +1,9 @@
 use std::rc::Rc;
 
-use gpui::{AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, prelude::*,
+};
 use gpui_component::input::{InputState, TextareaState};
 use phoenix_api::rest::guild_manage::AdminCall;
 use serde_json::{Value, json};
@@ -27,10 +30,17 @@ pub enum Section {
     Followed,
 }
 
-pub const SLOWMODE: [u32; 14] = [0, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21_600];
+pub const SLOWMODE: [u32; 14] = [
+    0, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 21_600,
+];
 pub const SPOILER_CHANNEL: u64 = 1 << 21;
 pub const REQUIRE_TAG: u64 = 1 << 4;
-pub const AUTO_ARCHIVE: [(u32, &str); 4] = [(60, "thread.aa_1h"), (1440, "thread.aa_24h"), (4320, "thread.aa_3d"), (10_080, "thread.aa_1w")];
+pub const AUTO_ARCHIVE: [(u32, &str); 4] = [
+    (60, "thread.aa_1h"),
+    (1440, "thread.aa_24h"),
+    (4320, "thread.aa_3d"),
+    (10_080, "thread.aa_1w"),
+];
 pub const REGIONS: [(&str, &str); 12] = [
     ("brazil", "Brazil"),
     ("hongkong", "Hong Kong"),
@@ -120,7 +130,12 @@ impl Overwrite {
 }
 
 fn num(x: Option<&Value>) -> u64 {
-    x.and_then(|x| x.as_str().and_then(|s| s.parse().ok()).or_else(|| x.as_u64())).unwrap_or(0)
+    x.and_then(|x| {
+        x.as_str()
+            .and_then(|s| s.parse().ok())
+            .or_else(|| x.as_u64())
+    })
+    .unwrap_or(0)
 }
 
 pub fn parse_overwrites(v: &Value) -> Vec<Overwrite> {
@@ -128,13 +143,24 @@ pub fn parse_overwrites(v: &Value) -> Vec<Overwrite> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter_map(|o| Some(Overwrite { id: Id(num(o.get("id")).max(1)), kind: o.get("type")?.as_u64()? as u8, allow: num(o.get("allow")), deny: num(o.get("deny")) }))
+        .filter_map(|o| {
+            Some(Overwrite {
+                id: Id(num(o.get("id")).max(1)),
+                kind: o.get("type")?.as_u64()? as u8,
+                allow: num(o.get("allow")),
+                deny: num(o.get("deny")),
+            })
+        })
         .collect()
 }
 
 pub fn same_overwrites(a: &[Overwrite], b: &[Overwrite]) -> bool {
     let norm = |l: &[Overwrite]| {
-        let mut v: Vec<(u64, u8, u64, u64)> = l.iter().filter(|o| o.allow != 0 || o.deny != 0).map(|o| (o.id.0, o.kind, o.allow, o.deny)).collect();
+        let mut v: Vec<(u64, u8, u64, u64)> = l
+            .iter()
+            .filter(|o| o.allow != 0 || o.deny != 0)
+            .map(|o| (o.id.0, o.kind, o.allow, o.deny))
+            .collect();
         v.sort();
         v
     };
@@ -169,12 +195,18 @@ impl Values {
             flags: u("flags").unwrap_or(0),
             bitrate: u("bitrate").unwrap_or(64_000) as u32,
             user_limit: u("user_limit").unwrap_or(0) as u32,
-            region: v.get("rtc_region").and_then(Value::as_str).map(str::to_owned),
+            region: v
+                .get("rtc_region")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
             video: u("video_quality_mode").unwrap_or(1) as u8,
             archive: u("default_auto_archive_duration").unwrap_or(4320) as u32,
             layout: u("default_forum_layout").unwrap_or(0) as u8,
             sort: u("default_sort_order").map(|x| x as u8),
-            tag_setting: v.get("default_tag_setting").and_then(Value::as_str).map(str::to_owned),
+            tag_setting: v
+                .get("default_tag_setting")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
         }
     }
 
@@ -243,7 +275,13 @@ pub struct ThreadFields {
     pub invite: Option<bool>,
 }
 
-pub fn thread_edit(name0: &str, name: &str, slow0: u32, slow: u32, t: &ThreadFields) -> phoenix_api::rest::guild_manage::ThreadEdit {
+pub fn thread_edit(
+    name0: &str,
+    name: &str,
+    slow0: u32,
+    slow: u32,
+    t: &ThreadFields,
+) -> phoenix_api::rest::guild_manage::ThreadEdit {
     let name = name.trim();
     phoenix_api::rest::guild_manage::ThreadEdit {
         name: (name != name0 && !name.is_empty()).then(|| name.to_owned()),
@@ -265,17 +303,33 @@ pub struct TagDraft {
 
 impl TagDraft {
     pub fn new() -> Self {
-        Self { index: None, name0: String::new(), name: None, emoji: None, moderated: false }
+        Self {
+            index: None,
+            name0: String::new(),
+            name: None,
+            emoji: None,
+            moderated: false,
+        }
     }
 
     pub fn edit(index: usize, tag: &Value) -> Self {
-        let emoji = emoji_value(tag.get("emoji_id").and_then(Value::as_str), tag.get("emoji_name").and_then(Value::as_str));
+        let emoji = emoji_value(
+            tag.get("emoji_id").and_then(Value::as_str),
+            tag.get("emoji_name").and_then(Value::as_str),
+        );
         Self {
             index: Some(index),
-            name0: tag.get("name").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            name0: tag
+                .get("name")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned(),
             name: None,
             emoji,
-            moderated: tag.get("moderated").and_then(Value::as_bool).unwrap_or(false),
+            moderated: tag
+                .get("moderated")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
         }
     }
 }
@@ -289,14 +343,25 @@ impl Default for TagDraft {
 pub const TAG_MAX: usize = 20;
 
 pub fn emoji_value(id: Option<&str>, name: Option<&str>) -> Option<Value> {
-    match (id.filter(|i| !i.is_empty() && *i != "0"), name.filter(|n| !n.is_empty())) {
+    match (
+        id.filter(|i| !i.is_empty() && *i != "0"),
+        name.filter(|n| !n.is_empty()),
+    ) {
         (None, None) => None,
-        (id, name) => Some(json!({ "emoji_id": id, "emoji_name": if id.is_some() { None } else { name } })),
+        (id, name) => {
+            Some(json!({ "emoji_id": id, "emoji_name": if id.is_some() { None } else { name } }))
+        }
     }
 }
 
 pub fn tag_json(prev: Option<&Value>, name: &str, emoji: Option<&Value>, moderated: bool) -> Value {
-    let name: String = name.trim().chars().take(TAG_MAX).collect::<String>().trim_end().to_owned();
+    let name: String = name
+        .trim()
+        .chars()
+        .take(TAG_MAX)
+        .collect::<String>()
+        .trim_end()
+        .to_owned();
     let mut t = json!({
         "name": name,
         "emoji_id": emoji.and_then(|e| e.get("emoji_id")).cloned().unwrap_or(Value::Null),
@@ -309,7 +374,13 @@ pub fn tag_json(prev: Option<&Value>, name: &str, emoji: Option<&Value>, moderat
     t
 }
 
-pub fn forum_extras(b: &mut Value, tags0: &[Value], tags: &[Value], r0: &Option<Value>, r: &Option<Value>) {
+pub fn forum_extras(
+    b: &mut Value,
+    tags0: &[Value],
+    tags: &[Value],
+    r0: &Option<Value>,
+    r: &Option<Value>,
+) {
     if tags != tags0 {
         b["available_tags"] = json!(tags);
     }
@@ -318,16 +389,28 @@ pub fn forum_extras(b: &mut Value, tags0: &[Value], tags: &[Value], r0: &Option<
     }
 }
 
-pub fn insert_at(text: &str, range: std::ops::Range<usize>, ins: &str) -> (String, std::ops::Range<usize>) {
+pub fn insert_at(
+    text: &str,
+    range: std::ops::Range<usize>,
+    ins: &str,
+) -> (String, std::ops::Range<usize>) {
     let (a, b) = (range.start.min(text.len()), range.end.min(text.len()));
     let (a, b) = (a.min(b), a.max(b));
-    let a = (0..=a).rev().find(|i| text.is_char_boundary(*i)).unwrap_or(0);
-    let b = if range.start >= range.end { a } else { (b..=text.len()).find(|i| text.is_char_boundary(*i)).unwrap_or(text.len()) };
+    let a = (0..=a)
+        .rev()
+        .find(|i| text.is_char_boundary(*i))
+        .unwrap_or(0);
+    let b = if range.start >= range.end {
+        a
+    } else {
+        (b..=text.len())
+            .find(|i| text.is_char_boundary(*i))
+            .unwrap_or(text.len())
+    };
     let out = format!("{}{ins}{}", &text[..a], &text[b..]);
     let at = a + ins.len();
     (out, at..at)
 }
-
 
 pub struct State {
     pub channel: Id,
@@ -380,7 +463,13 @@ impl State {
             ChannelKind::Stage => 13,
             ChannelKind::Forum => 15,
         };
-        let v = Values { kind, bitrate: 64_000, video: 1, archive: 4320, ..Default::default() };
+        let v = Values {
+            kind,
+            bitrate: 64_000,
+            video: 1,
+            archive: 4320,
+            ..Default::default()
+        };
         Self {
             channel: ch.id,
             guild: ch.guild,
@@ -427,7 +516,14 @@ impl State {
         s.slow0 = info.slowmode;
         s.slow = info.slowmode;
         let invite = info.private.then_some(info.invitable);
-        s.thread = Some(ThreadFields { auto0: info.auto_archive, auto: info.auto_archive, flags0: info.flags, flags: info.flags, invite0: invite, invite });
+        s.thread = Some(ThreadFields {
+            auto0: info.auto_archive,
+            auto: info.auto_archive,
+            flags0: info.flags,
+            flags: info.flags,
+            invite0: invite,
+            invite,
+        });
         s.loaded = true;
         s
     }
@@ -438,7 +534,11 @@ impl State {
 
     fn thread_dirty(&self, cx: &gpui::App) -> Option<phoenix_api::rest::guild_manage::ThreadEdit> {
         let t = self.thread.as_ref()?;
-        let name = self.name.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_else(|| self.name0.clone());
+        let name = self
+            .name
+            .as_ref()
+            .map(|i| i.read(cx).value().to_string())
+            .unwrap_or_else(|| self.name0.clone());
         let e = thread_edit(&self.name0, &name, self.slow0, self.slow, t);
         (e != Default::default()).then_some(e)
     }
@@ -451,24 +551,40 @@ impl State {
         if let Some(t) = v.get("topic").and_then(Value::as_str) {
             self.topic0 = t.to_owned();
         }
-        self.tags0 = v.get("available_tags").and_then(Value::as_array).cloned().unwrap_or_default();
+        self.tags0 = v
+            .get("available_tags")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
         self.tags = self.tags0.clone();
-        self.default_reaction0 = v.get("default_reaction_emoji").filter(|x| !x.is_null()).cloned();
+        self.default_reaction0 = v
+            .get("default_reaction_emoji")
+            .filter(|x| !x.is_null())
+            .cloned();
         self.default_reaction = self.default_reaction0.clone();
         self.loaded = true;
     }
 
     pub fn name_value(&self, cx: &gpui::App) -> String {
-        self.name.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_else(|| self.name0.clone())
+        self.name
+            .as_ref()
+            .map(|i| i.read(cx).value().to_string())
+            .unwrap_or_else(|| self.name0.clone())
     }
 
     pub fn topic_value(&self, cx: &gpui::App) -> String {
-        self.topic.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_else(|| self.topic0.clone())
+        self.topic
+            .as_ref()
+            .map(|i| i.read(cx).value().to_string())
+            .unwrap_or_else(|| self.topic0.clone())
     }
 
     pub fn overview_dirty(&self, cx: &gpui::App) -> bool {
         let name = self.name_value(cx);
-        (name.trim() != self.name0 && !name.trim().is_empty()) || self.topic_value(cx) != self.topic0 || self.v != self.v0 || self.forum_dirty()
+        (name.trim() != self.name0 && !name.trim().is_empty())
+            || self.topic_value(cx) != self.topic0
+            || self.v != self.v0
+            || self.forum_dirty()
     }
 
     pub fn forum_dirty(&self) -> bool {
@@ -480,18 +596,25 @@ impl State {
     }
 
     pub fn everyone(&self) -> Option<&Overwrite> {
-        self.guild.and_then(|g| self.overwrites.iter().find(|o| o.id == g))
+        self.guild
+            .and_then(|g| self.overwrites.iter().find(|o| o.id == g))
     }
 
     pub fn is_private(&self) -> bool {
-        self.everyone().is_some_and(|o| o.deny & phoenix_api::rest::guild_manage::VIEW_CHANNEL != 0)
+        self.everyone()
+            .is_some_and(|o| o.deny & phoenix_api::rest::guild_manage::VIEW_CHANNEL != 0)
     }
 
     pub fn overwrite_mut(&mut self, id: Id, kind: u8) -> &mut Overwrite {
         if let Some(i) = self.overwrites.iter().position(|o| o.id == id) {
             return &mut self.overwrites[i];
         }
-        self.overwrites.push(Overwrite { id, kind, allow: 0, deny: 0 });
+        self.overwrites.push(Overwrite {
+            id,
+            kind,
+            allow: 0,
+            deny: 0,
+        });
         self.overwrites.last_mut().expect("just pushed")
     }
 
@@ -507,10 +630,25 @@ pub fn with_state(f: impl FnOnce(&mut State)) {
 }
 
 pub fn prepare_area<H: ModalsHost>(s: &mut State, window: &mut Window, cx: &mut Context<H>) {
-    if s.topic.is_none() && s.thread.is_none() && matches!(s.kind, ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum) {
-        let ph = if s.kind == ChannelKind::Forum { phoenix_i18n::t!("cs.post_guidelines_ph") } else { phoenix_i18n::t!("cs.topic_ph") };
+    if s.topic.is_none()
+        && s.thread.is_none()
+        && matches!(
+            s.kind,
+            ChannelKind::Text | ChannelKind::Announcement | ChannelKind::Forum
+        )
+    {
+        let ph = if s.kind == ChannelKind::Forum {
+            phoenix_i18n::t!("cs.post_guidelines_ph")
+        } else {
+            phoenix_i18n::t!("cs.topic_ph")
+        };
         let init = s.topic0.clone();
-        s.topic = Some(cx.new(|cx| TextareaState::new(window, cx).auto_grow(8, 8).placeholder(ph).default_value(init)));
+        s.topic = Some(cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(8, 8)
+                .placeholder(ph)
+                .default_value(init)
+        }));
     }
 }
 
@@ -522,8 +660,16 @@ pub fn prepare(s: &mut State, mk: &mut dyn FnMut(SharedString, &str, bool) -> En
         s.perm_search = Some(mk(phoenix_i18n::t!("cs.search_perms"), "", false));
     }
     if s.webhook_name.is_none()
-        && let Some(id) = s.open_webhook.as_deref().and_then(|x| x.parse::<u64>().ok())
-        && let Some(name) = s.webhooks.iter().flatten().find(|w| crate::webhooks::webhook_id(w) == Some(id)).and_then(|w| w.get("name")?.as_str().map(str::to_owned))
+        && let Some(id) = s
+            .open_webhook
+            .as_deref()
+            .and_then(|x| x.parse::<u64>().ok())
+        && let Some(name) = s
+            .webhooks
+            .iter()
+            .flatten()
+            .find(|w| crate::webhooks::webhook_id(w) == Some(id))
+            .and_then(|w| w.get("name")?.as_str().map(str::to_owned))
     {
         s.webhook_name = Some(mk(SharedString::default(), &name, false));
     }
@@ -546,8 +692,16 @@ pub fn pick_section<H: ModalsHost>(a: &mut H, sec: Section, cx: &mut Context<H>)
         s.section = sec;
         s.open_select = None;
         match sec {
-            Section::Invites if s.invites.is_none() => need.push(AdminCall::ChannelInvites { channel: sf(s.channel) }),
-            Section::Integrations | Section::Webhooks | Section::Followed if s.webhooks.is_none() => need.push(AdminCall::ChannelWebhooks { channel: sf(s.channel) }),
+            Section::Invites if s.invites.is_none() => need.push(AdminCall::ChannelInvites {
+                channel: sf(s.channel),
+            }),
+            Section::Integrations | Section::Webhooks | Section::Followed
+                if s.webhooks.is_none() =>
+            {
+                need.push(AdminCall::ChannelWebhooks {
+                    channel: sf(s.channel),
+                })
+            }
             Section::Permissions => {
                 if s.roles.is_none()
                     && let Some(g) = s.guild
@@ -607,13 +761,29 @@ pub fn channel_icon(kind: ChannelKind, private: bool) -> &'static str {
 }
 
 fn label(t: SharedString) -> gpui::Div {
-    div().pb(z(8.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(t)
+    div()
+        .pb(z(8.))
+        .text_size(z(16.))
+        .line_height(z(20.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(c(tok(idx::TEXT_STRONG)))
+        .child(t)
 }
 
 fn thread_overview<H: ModalsHost>(s: &State, t: &ThreadFields, cx: &mut Context<H>) -> gpui::Div {
     use crate::settings_form::{OnPick, description, dropdown};
     let e = cx.entity();
-    let toggle = |which: u8| -> Rc<dyn Fn(&mut gpui::App)> { Rc::new(move |_| with_state(|s| s.open_select = if s.open_select == Some(which) { None } else { Some(which) })) };
+    let toggle = |which: u8| -> Rc<dyn Fn(&mut gpui::App)> {
+        Rc::new(move |_| {
+            with_state(|s| {
+                s.open_select = if s.open_select == Some(which) {
+                    None
+                } else {
+                    Some(which)
+                }
+            })
+        })
+    };
     let slow_pick: OnPick = {
         let e = e.clone();
         Rc::new(move |k, _, cx| {
@@ -635,7 +805,9 @@ fn thread_overview<H: ModalsHost>(s: &State, t: &ThreadFields, cx: &mut Context<
     });
     let mut d = div().flex().flex_col();
     if let Some(i) = &s.name {
-        d = d.child(label(phoenix_i18n::t!("thread.name"))).child(input_box(i));
+        d = d
+            .child(label(phoenix_i18n::t!("thread.name")))
+            .child(input_box(i));
     }
     let slow_sel = SLOWMODE.iter().position(|x| *x == s.slow).unwrap_or(0);
     let auto_sel = AUTO_ARCHIVE.iter().position(|x| x.0 == t.auto).unwrap_or(2);
@@ -643,14 +815,33 @@ fn thread_overview<H: ModalsHost>(s: &State, t: &ThreadFields, cx: &mut Context<
         div()
             .mt(z(24.))
             .child(label(phoenix_i18n::t!("admin.slowmode")))
-            .child(dropdown("ts-slow", SLOWMODE.iter().map(|x| slowmode_label(*x)).collect(), slow_sel, s.open_select == Some(1), toggle(1), slow_pick, cx))
+            .child(dropdown(
+                "ts-slow",
+                SLOWMODE.iter().map(|x| slowmode_label(*x)).collect(),
+                slow_sel,
+                s.open_select == Some(1),
+                toggle(1),
+                slow_pick,
+                cx,
+            ))
             .child(description(phoenix_i18n::t!("thread.slowmode_desc")).pt(z(8.))),
     )
     .child(
         div()
             .mt(z(24.))
             .child(label(phoenix_i18n::t!("thread.hide_after")))
-            .child(dropdown("ts-auto", AUTO_ARCHIVE.iter().map(|(_, k)| phoenix_i18n::t!(k)).collect(), auto_sel, s.open_select == Some(2), toggle(2), auto_pick, cx))
+            .child(dropdown(
+                "ts-auto",
+                AUTO_ARCHIVE
+                    .iter()
+                    .map(|(_, k)| phoenix_i18n::t!(k))
+                    .collect(),
+                auto_sel,
+                s.open_select == Some(2),
+                toggle(2),
+                auto_pick,
+                cx,
+            ))
             .child(description(phoenix_i18n::t!("thread.hide_after_desc")).pt(z(8.))),
     )
     .child(
@@ -675,7 +866,9 @@ fn thread_overview<H: ModalsHost>(s: &State, t: &ThreadFields, cx: &mut Context<
                     .flex()
                     .flex_col()
                     .gap(z(4.))
-                    .child(crate::settings_form::label(phoenix_i18n::t!("thread.spoiler")))
+                    .child(crate::settings_form::label(phoenix_i18n::t!(
+                        "thread.spoiler"
+                    )))
                     .child(description(phoenix_i18n::t!("thread.spoiler_desc"))),
             )
             .group(phoenix_ui_kit::controls::SWITCH_ROW)
@@ -704,7 +897,9 @@ fn thread_overview<H: ModalsHost>(s: &State, t: &ThreadFields, cx: &mut Context<
                         .flex()
                         .flex_col()
                         .gap(z(4.))
-                        .child(crate::settings_form::label(phoenix_i18n::t!("thread.invitable")))
+                        .child(crate::settings_form::label(phoenix_i18n::t!(
+                            "thread.invitable"
+                        )))
                         .child(description(phoenix_i18n::t!("thread.invitable_desc"))),
                 )
                 .group(phoenix_ui_kit::controls::SWITCH_ROW)
@@ -713,13 +908,40 @@ fn thread_overview<H: ModalsHost>(s: &State, t: &ThreadFields, cx: &mut Context<
     })
 }
 
-fn render_thread<H: ModalsHost>(app: &H, s: &State, t: &ThreadFields, cx: &mut Context<H>) -> AnyElement {
-    let parent = app.backend().thread_info(s.channel).and_then(|i| i.parent).and_then(|p| app.channel(p)).map(|p| p.name.to_string()).unwrap_or_default();
+fn render_thread<H: ModalsHost>(
+    app: &H,
+    s: &State,
+    t: &ThreadFields,
+    cx: &mut Context<H>,
+) -> AnyElement {
+    let parent = app
+        .backend()
+        .thread_info(s.channel)
+        .and_then(|i| i.parent)
+        .and_then(|p| app.channel(p))
+        .map(|p| p.name.to_string())
+        .unwrap_or_default();
     let items = vec![
-        SideItem::ChannelHeader { icon: "threads", name: s.name0.clone().into(), category: Some(parent.into()) },
-        SideItem::Item { label: phoenix_i18n::t!("admin.cs_overview"), index: 0, danger: false, icon: Some("info"), external: false },
+        SideItem::ChannelHeader {
+            icon: "threads",
+            name: s.name0.clone().into(),
+            category: Some(parent.into()),
+        },
+        SideItem::Item {
+            label: phoenix_i18n::t!("admin.cs_overview"),
+            index: 0,
+            danger: false,
+            icon: Some("info"),
+            external: false,
+        },
         SideItem::Separator,
-        SideItem::Item { label: phoenix_i18n::t!("thread.delete"), index: 99, danger: true, icon: Some("chat/trash"), external: false },
+        SideItem::Item {
+            label: phoenix_i18n::t!("thread.delete"),
+            index: 99,
+            danger: true,
+            icon: Some("chat/trash"),
+            external: false,
+        },
     ];
     let channel = s.channel;
     let pick: Pick<H> = Rc::new(move |n, a, cx| {
@@ -746,26 +968,55 @@ fn render_thread<H: ModalsHost>(app: &H, s: &State, t: &ThreadFields, cx: &mut C
             }
         });
         let save: Act<H> = Rc::new(|a, _, cx| save_thread(a, cx));
-        unsaved_bar_with(crate::save_batch::bar_text(&save_key(s.channel)), reset, Some(save), cx)
+        unsaved_bar_with(
+            crate::save_batch::bar_text(&save_key(s.channel)),
+            reset,
+            Some(save),
+            cx,
+        )
     });
-    overlay("thread-settings", items, 0, pick, phoenix_i18n::t!("admin.cs_overview"), content.into_any_element(), notice, cx)
+    overlay(
+        "thread-settings",
+        items,
+        0,
+        pick,
+        phoenix_i18n::t!("admin.cs_overview"),
+        content.into_any_element(),
+        notice,
+        cx,
+    )
 }
 
 fn save_thread<H: ModalsHost>(a: &mut H, cx: &mut Context<H>) {
     let mut out = None;
     with_state(|s| {
         if let Some(edit) = s.thread_dirty(cx) {
-            out = Some((s.channel, edit, s.slow, s.thread.as_ref().map(|t| (t.auto, t.flags, t.invite))));
+            out = Some((
+                s.channel,
+                edit,
+                s.slow,
+                s.thread.as_ref().map(|t| (t.auto, t.flags, t.invite)),
+            ));
         }
     });
-    let Some((thread, edit, slow, fields)) = out else { return };
+    let Some((thread, edit, slow, fields)) = out else {
+        return;
+    };
     let name = edit.name.clone();
     crate::save_batch::commit(
         a,
         &save_key(thread),
-        vec![AdminCall::EditThread { thread: sf(thread), edit }],
+        vec![AdminCall::EditThread {
+            thread: sf(thread),
+            edit,
+        }],
         move |a, replies, _| {
-            let name = replies.first().and_then(|r| r.get("name")).and_then(Value::as_str).map(str::to_owned).or(name);
+            let name = replies
+                .first()
+                .and_then(|r| r.get("name"))
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+                .or(name);
             if let Some(n) = &name {
                 a.apply_channel_overview(thread, n, "");
             }
@@ -791,7 +1042,11 @@ const SECTIONS: [(Section, &str, &str); 4] = [
     (Section::Overview, "admin.cs_overview", "info"),
     (Section::Permissions, "admin.cs_permissions", "text-lock"),
     (Section::Invites, "admin.cs_invites", "invite"),
-    (Section::Integrations, "admin.cs_integrations", "settings/puzzle"),
+    (
+        Section::Integrations,
+        "admin.cs_integrations",
+        "settings/puzzle",
+    ),
 ];
 
 pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElement {
@@ -800,17 +1055,34 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
     }
     let cat = s.is_category();
     let private = s.is_private();
-    let category = s.parent.and_then(|p| app.channel(p)).map(|p| p.name.clone());
-    let mut items = vec![SideItem::ChannelHeader { icon: channel_icon(s.kind, private), name: s.name0.clone().into(), category }];
+    let category = s
+        .parent
+        .and_then(|p| app.channel(p))
+        .map(|p| p.name.clone());
+    let mut items = vec![SideItem::ChannelHeader {
+        icon: channel_icon(s.kind, private),
+        name: s.name0.clone().into(),
+        category,
+    }];
     for (n, (sec, key, icon)) in SECTIONS.iter().enumerate() {
         if cat && matches!(sec, Section::Invites | Section::Integrations) {
             continue;
         }
-        items.push(SideItem::Item { label: phoenix_i18n::t!(key), index: n, danger: false, icon: Some(icon), external: false });
+        items.push(SideItem::Item {
+            label: phoenix_i18n::t!(key),
+            index: n,
+            danger: false,
+            icon: Some(icon),
+            external: false,
+        });
     }
     items.push(SideItem::Separator);
     items.push(SideItem::Item {
-        label: phoenix_i18n::t!(if cat { "menu.delete_category" } else { "menu.delete_channel" }),
+        label: phoenix_i18n::t!(if cat {
+            "menu.delete_category"
+        } else {
+            "menu.delete_channel"
+        }),
         index: 99,
         danger: true,
         icon: Some("chat/trash"),
@@ -828,12 +1100,30 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
         sec => SECTIONS.iter().position(|x| x.0 == sec).unwrap_or(0),
     };
     let (title, content) = match s.section {
-        Section::Overview => (phoenix_i18n::t!("admin.cs_overview"), crate::channel_overview::render(app, s, cx)),
-        Section::Permissions => (SharedString::default(), crate::channel_perms::render(app, s, cx)),
-        Section::Invites => (phoenix_i18n::t!("admin.cs_invites"), crate::webhooks::invites(s, cx)),
-        Section::Integrations => (phoenix_i18n::t!("admin.cs_integrations"), crate::webhooks::integrations(s, cx)),
-        Section::Webhooks => (SharedString::default(), crate::webhooks::webhooks_page(app, s, cx)),
-        Section::Followed => (SharedString::default(), crate::webhooks::followed_page(app, s, cx)),
+        Section::Overview => (
+            phoenix_i18n::t!("admin.cs_overview"),
+            crate::channel_overview::render(app, s, cx),
+        ),
+        Section::Permissions => (
+            SharedString::default(),
+            crate::channel_perms::render(app, s, cx),
+        ),
+        Section::Invites => (
+            phoenix_i18n::t!("admin.cs_invites"),
+            crate::webhooks::invites(s, cx),
+        ),
+        Section::Integrations => (
+            phoenix_i18n::t!("admin.cs_integrations"),
+            crate::webhooks::integrations(s, cx),
+        ),
+        Section::Webhooks => (
+            SharedString::default(),
+            crate::webhooks::webhooks_page(app, s, cx),
+        ),
+        Section::Followed => (
+            SharedString::default(),
+            crate::webhooks::followed_page(app, s, cx),
+        ),
     };
     let dirty = match s.section {
         Section::Overview => s.overview_dirty(cx),
@@ -851,7 +1141,12 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
             cx.notify();
         });
         let save: Act<H> = Rc::new(|a, _, cx| crate::webhooks::save_webhook(a, cx));
-        unsaved_bar_with(crate::save_batch::bar_text(&crate::webhooks::save_key(s.channel)), reset, Some(save), cx)
+        unsaved_bar_with(
+            crate::save_batch::bar_text(&crate::webhooks::save_key(s.channel)),
+            reset,
+            Some(save),
+            cx,
+        )
     });
     let notice = dirty.then(|| {
         let reset: Act<H> = Rc::new(|_, w, cx| {
@@ -863,7 +1158,12 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                 s.tags = s.tags0.clone();
                 s.default_reaction = s.default_reaction0.clone();
                 s.overwrites = s.overwrites0.clone();
-                inputs = s.name.clone().map(|i| (i, s.name0.clone())).into_iter().collect();
+                inputs = s
+                    .name
+                    .clone()
+                    .map(|i| (i, s.name0.clone()))
+                    .into_iter()
+                    .collect();
                 area = s.topic.clone().map(|i| (i, s.topic0.clone()));
             });
             for (i, v) in inputs {
@@ -874,13 +1174,21 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
             }
         });
         let save: Act<H> = Rc::new(|a, _, cx| save(a, cx));
-        unsaved_bar_with(crate::save_batch::bar_text(&save_key(s.channel)), reset, Some(save), cx)
+        unsaved_bar_with(
+            crate::save_batch::bar_text(&save_key(s.channel)),
+            reset,
+            Some(save),
+            cx,
+        )
     });
     let notice = notice.or(hook_notice);
     let extra = match (&s.add_members, s.confirm_delete, &s.security) {
         (Some(am), _, _) => Some(crate::channel_perms::add_members_modal(app, s, am, cx)),
         (None, true, _) => Some(crate::channel_perms::delete_modal(s, cx)),
-        (None, false, _) if s.tag_edit.is_some() => s.tag_edit.as_ref().map(|t| crate::channel_overview::tag_modal(s, t, cx)),
+        (None, false, _) if s.tag_edit.is_some() => s
+            .tag_edit
+            .as_ref()
+            .map(|t| crate::channel_overview::tag_modal(s, t, cx)),
         (None, false, Some(sec)) => {
             let e = cx.entity();
             let close: phoenix_ui_kit::modal::Action = Rc::new(move |_, cx| {
@@ -891,7 +1199,17 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
         }
         _ => None,
     };
-    overlay_with("channel-settings", items, selected, pick, title, content, notice, extra, cx)
+    overlay_with(
+        "channel-settings",
+        items,
+        selected,
+        pick,
+        title,
+        content,
+        notice,
+        extra,
+        cx,
+    )
 }
 
 pub fn save_key(channel: Id) -> String {
@@ -901,41 +1219,83 @@ pub fn save_key(channel: Id) -> String {
 pub fn save<H: ModalsHost>(a: &mut H, cx: &mut Context<H>) {
     let mut out = None;
     with_state(|s| {
-        {
-            let (name, topic) = (s.name_value(cx), s.topic_value(cx));
-            let overview = s.overview_dirty(cx).then(|| {
-                let name = if name.trim().is_empty() { s.name0.clone() } else { crate::channel_settings::channel_name(s.kind, &name) };
-                let mut body = patch_body(&name, &topic, &s.v0, &s.v);
-                forum_extras(&mut body, &s.tags0, &s.tags, &s.default_reaction0, &s.default_reaction);
-                (body, name, topic)
-            });
-            let removed: Vec<Id> = s.overwrites0.iter().filter(|o| !s.overwrites.iter().any(|x| x.id == o.id && (x.allow != 0 || x.deny != 0))).map(|o| o.id).collect();
-            let changed: Vec<Overwrite> = s.overwrites.iter().filter(|o| (o.allow != 0 || o.deny != 0) && !s.overwrites0.contains(o)).cloned().collect();
-            let mut kept = s.overwrites.clone();
-            kept.retain(|o| o.allow != 0 || o.deny != 0 || Some(o.id) == s.guild);
-            let snapshot = (s.v.clone(), s.tags.clone(), s.default_reaction.clone(), kept);
-            out = Some((s.channel, overview, changed, removed, snapshot));
-        }
+        let (name, topic) = (s.name_value(cx), s.topic_value(cx));
+        let overview = s.overview_dirty(cx).then(|| {
+            let name = if name.trim().is_empty() {
+                s.name0.clone()
+            } else {
+                crate::channel_settings::channel_name(s.kind, &name)
+            };
+            let mut body = patch_body(&name, &topic, &s.v0, &s.v);
+            forum_extras(
+                &mut body,
+                &s.tags0,
+                &s.tags,
+                &s.default_reaction0,
+                &s.default_reaction,
+            );
+            (body, name, topic)
+        });
+        let removed: Vec<Id> = s
+            .overwrites0
+            .iter()
+            .filter(|o| {
+                !s.overwrites
+                    .iter()
+                    .any(|x| x.id == o.id && (x.allow != 0 || x.deny != 0))
+            })
+            .map(|o| o.id)
+            .collect();
+        let changed: Vec<Overwrite> = s
+            .overwrites
+            .iter()
+            .filter(|o| (o.allow != 0 || o.deny != 0) && !s.overwrites0.contains(o))
+            .cloned()
+            .collect();
+        let mut kept = s.overwrites.clone();
+        kept.retain(|o| o.allow != 0 || o.deny != 0 || Some(o.id) == s.guild);
+        let snapshot = (
+            s.v.clone(),
+            s.tags.clone(),
+            s.default_reaction.clone(),
+            kept,
+        );
+        out = Some((s.channel, overview, changed, removed, snapshot));
     });
-    let Some((channel, overview, changed, removed, (v, tags, reaction, kept))) = out else { return };
+    let Some((channel, overview, changed, removed, (v, tags, reaction, kept))) = out else {
+        return;
+    };
     let mut calls = Vec::new();
     let names = overview.as_ref().map(|(_, n, t)| (n.clone(), t.clone()));
     if let Some((body, _, _)) = overview {
-        calls.push(AdminCall::PatchChannel { channel: sf(channel), body });
+        calls.push(AdminCall::PatchChannel {
+            channel: sf(channel),
+            body,
+        });
     }
     let patched = !calls.is_empty();
     for o in changed {
-        calls.push(AdminCall::SetOverwrite { channel: sf(channel), target: sf(o.id), kind: o.kind, allow: o.allow, deny: o.deny });
+        calls.push(AdminCall::SetOverwrite {
+            channel: sf(channel),
+            target: sf(o.id),
+            kind: o.kind,
+            allow: o.allow,
+            deny: o.deny,
+        });
     }
     for t in removed {
-        calls.push(AdminCall::DeleteOverwrite { channel: sf(channel), target: sf(t) });
+        calls.push(AdminCall::DeleteOverwrite {
+            channel: sf(channel),
+            target: sf(t),
+        });
     }
     crate::save_batch::commit(
         a,
         &save_key(channel),
         calls,
         move |a, replies, _| {
-            let (name, topic) = saved_names(names, replies.first().filter(|r| patched && r.is_object()));
+            let (name, topic) =
+                saved_names(names, replies.first().filter(|r| patched && r.is_object()));
             if patched {
                 a.apply_channel_overview(channel, &name, &topic);
             }
@@ -959,7 +1319,12 @@ pub fn save<H: ModalsHost>(a: &mut H, cx: &mut Context<H>) {
 
 pub fn saved_names(sent: Option<(String, String)>, reply: Option<&Value>) -> (String, String) {
     let (n, t) = sent.unwrap_or_default();
-    let field = |k: &str, d: String| reply.and_then(|r| r.get(k)).and_then(Value::as_str).map_or(d, str::to_owned);
+    let field = |k: &str, d: String| {
+        reply
+            .and_then(|r| r.get(k))
+            .and_then(Value::as_str)
+            .map_or(d, str::to_owned)
+    };
     (field("name", n), field("topic", t))
 }
 
@@ -970,15 +1335,26 @@ mod tests {
     #[test]
     fn saved_names_prefer_the_reply() {
         let sent = Some(("phoenix".to_owned(), "a".to_owned()));
-        assert_eq!(saved_names(sent.clone(), None), ("phoenix".into(), "a".into()));
+        assert_eq!(
+            saved_names(sent.clone(), None),
+            ("phoenix".into(), "a".into())
+        );
         let r = json!({"name": "phoenix-2", "topic": null});
-        assert_eq!(saved_names(sent, Some(&r)), ("phoenix-2".into(), "a".into()));
+        assert_eq!(
+            saved_names(sent, Some(&r)),
+            ("phoenix-2".into(), "a".into())
+        );
         assert_eq!(saved_names(None, None), (String::new(), String::new()));
     }
 
     #[test]
     fn tri_state() {
-        let mut o = Overwrite { id: Id(1), kind: 0, allow: 0, deny: 0 };
+        let mut o = Overwrite {
+            id: Id(1),
+            kind: 0,
+            allow: 0,
+            deny: 0,
+        };
         o.set(1024, 1);
         assert_eq!((o.allow, o.deny, o.state(1024)), (1024, 0, 1));
         o.set(1024, -1);
@@ -990,7 +1366,15 @@ mod tests {
     #[test]
     fn parse() {
         let v = serde_json::json!({ "permission_overwrites": [{ "id": "7", "type": 1, "allow": "1024", "deny": "0" }] });
-        assert_eq!(parse_overwrites(&v), vec![Overwrite { id: Id(7), kind: 1, allow: 1024, deny: 0 }]);
+        assert_eq!(
+            parse_overwrites(&v),
+            vec![Overwrite {
+                id: Id(7),
+                kind: 1,
+                allow: 1024,
+                deny: 0
+            }]
+        );
         assert_eq!(short_duration(5), "5s");
         assert_eq!(short_duration(120), "2m");
         assert_eq!(short_duration(21_600), "6h");
@@ -1009,15 +1393,44 @@ mod tests {
         v.set_visibility(1);
         v.region = Some("rotterdam".into());
         let b = patch_body("phoenix", "", &v0, &v);
-        assert_eq!((b["flags"].clone(), b["nsfw"].clone(), b["rtc_region"].clone()), (json!(SPOILER_CHANNEL), json!(false), json!("rotterdam")));
+        assert_eq!(
+            (
+                b["flags"].clone(),
+                b["nsfw"].clone(),
+                b["rtc_region"].clone()
+            ),
+            (json!(SPOILER_CHANNEL), json!(false), json!("rotterdam"))
+        );
         v.set_visibility(2);
         assert_eq!((v.nsfw, v.flags & SPOILER_CHANNEL), (true, 0));
     }
 
     #[test]
     fn overwrite_order_and_empty_entries_do_not_count() {
-        let a = vec![Overwrite { id: Id(1), kind: 0, allow: 0, deny: 1024 }, Overwrite { id: Id(2), kind: 0, allow: 1024, deny: 0 }];
-        let mut b = vec![a[1].clone(), a[0].clone(), Overwrite { id: Id(3), kind: 1, allow: 0, deny: 0 }];
+        let a = vec![
+            Overwrite {
+                id: Id(1),
+                kind: 0,
+                allow: 0,
+                deny: 1024,
+            },
+            Overwrite {
+                id: Id(2),
+                kind: 0,
+                allow: 1024,
+                deny: 0,
+            },
+        ];
+        let mut b = vec![
+            a[1].clone(),
+            a[0].clone(),
+            Overwrite {
+                id: Id(3),
+                kind: 1,
+                allow: 0,
+                deny: 0,
+            },
+        ];
         assert!(same_overwrites(&a, &b));
         b[0].allow = 0;
         assert!(!same_overwrites(&a, &b));
@@ -1025,18 +1438,31 @@ mod tests {
 
     #[test]
     fn forum_tags_and_reaction_go_in_the_patch_only_when_changed() {
-        let tags0 = vec![json!({"id": "5", "name": "Bug", "emoji_id": null, "emoji_name": null, "moderated": false})];
+        let tags0 = vec![
+            json!({"id": "5", "name": "Bug", "emoji_id": null, "emoji_name": null, "moderated": false}),
+        ];
         let mut b = json!({});
         forum_extras(&mut b, &tags0, &tags0, &None, &None);
         assert_eq!(b, json!({}));
         let mut tags = tags0.clone();
-        tags[0] = tag_json(Some(&tags0[0]), "  Bug fixé et validé, très long  ", emoji_value(None, Some("✅")).as_ref(), true);
+        tags[0] = tag_json(
+            Some(&tags0[0]),
+            "  Bug fixé et validé, très long  ",
+            emoji_value(None, Some("✅")).as_ref(),
+            true,
+        );
         tags.push(tag_json(None, "New", None, false));
         let r = emoji_value(Some("1424806138028888325"), Some("ignored"));
         forum_extras(&mut b, &tags0, &tags, &None, &r);
-        assert_eq!(b["available_tags"][0], json!({"id": "5", "name": "Bug fixé et validé,", "emoji_id": null, "emoji_name": "✅", "moderated": true}));
+        assert_eq!(
+            b["available_tags"][0],
+            json!({"id": "5", "name": "Bug fixé et validé,", "emoji_id": null, "emoji_name": "✅", "moderated": true})
+        );
         assert_eq!(b["available_tags"][1].get("id"), None);
-        assert_eq!(b["default_reaction_emoji"], json!({"emoji_id": "1424806138028888325", "emoji_name": null}));
+        assert_eq!(
+            b["default_reaction_emoji"],
+            json!({"emoji_id": "1424806138028888325", "emoji_name": null})
+        );
         let mut c = json!({});
         forum_extras(&mut c, &tags0, &tags0, &r, &None);
         assert_eq!(c["default_reaction_emoji"], Value::Null);
@@ -1053,19 +1479,55 @@ mod tests {
 
     #[test]
     fn thread_settings_only_send_changes() {
-        let t = ThreadFields { auto0: 4320, auto: 4320, flags0: 0, flags: 0, invite0: None, invite: None };
+        let t = ThreadFields {
+            auto0: 4320,
+            auto: 4320,
+            flags0: 0,
+            flags: 0,
+            invite0: None,
+            invite: None,
+        };
         assert_eq!(thread_edit("a", " a ", 0, 0, &t), Default::default());
-        let e = thread_edit("a", "b", 0, 30, &ThreadFields { auto0: 4320, auto: 10_080, flags0: 0, flags: 0, invite0: None, invite: None });
+        let e = thread_edit(
+            "a",
+            "b",
+            0,
+            30,
+            &ThreadFields {
+                auto0: 4320,
+                auto: 10_080,
+                flags0: 0,
+                flags: 0,
+                invite0: None,
+                invite: None,
+            },
+        );
         let body = phoenix_api::rest::guild_manage::thread_body(&e);
-        assert_eq!(body, serde_json::json!({"name": "b", "rate_limit_per_user": 30, "auto_archive_duration": 10_080}));
+        assert_eq!(
+            body,
+            serde_json::json!({"name": "b", "rate_limit_per_user": 30, "auto_archive_duration": 10_080})
+        );
         assert_eq!(thread_edit("a", "  ", 0, 0, &t).name, None);
-        let spoiler = ThreadFields { flags0: 2, flags: 2 | SPOILER_CHANNEL, ..t };
-        let body = phoenix_api::rest::guild_manage::thread_body(&thread_edit("a", "a", 0, 0, &spoiler));
+        let spoiler = ThreadFields {
+            flags0: 2,
+            flags: 2 | SPOILER_CHANNEL,
+            ..t
+        };
+        let body =
+            phoenix_api::rest::guild_manage::thread_body(&thread_edit("a", "a", 0, 0, &spoiler));
         assert_eq!(body, serde_json::json!({"flags": 2 | (1 << 21)}));
-        let private = ThreadFields { invite0: Some(true), invite: Some(true), ..t.clone() };
+        let private = ThreadFields {
+            invite0: Some(true),
+            invite: Some(true),
+            ..t.clone()
+        };
         assert_eq!(thread_edit("a", "a", 0, 0, &private), Default::default());
-        let closed = ThreadFields { invite: Some(false), ..private };
-        let body = phoenix_api::rest::guild_manage::thread_body(&thread_edit("a", "a", 0, 0, &closed));
+        let closed = ThreadFields {
+            invite: Some(false),
+            ..private
+        };
+        let body =
+            phoenix_api::rest::guild_manage::thread_body(&thread_edit("a", "a", 0, 0, &closed));
         assert_eq!(body, serde_json::json!({"invitable": false}));
     }
 }

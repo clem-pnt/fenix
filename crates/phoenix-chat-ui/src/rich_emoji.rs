@@ -1,6 +1,9 @@
 use std::ops::Range;
 
-use gpui::{AnyElement, Div, Entity, IntoElement, ParentElement, SharedString, Styled, TextRun, Window, div, prelude::*};
+use gpui::{
+    AnyElement, Div, Entity, IntoElement, ParentElement, SharedString, Styled, TextRun, Window,
+    div, prelude::*,
+};
 use phoenix_model::Id;
 use phoenix_text::richtext::RichText;
 use phoenix_theme::{Palette, c, generated::idx, tok, z};
@@ -21,9 +24,19 @@ pub trait RichEmojiHost: ChatHost + PopoutHost {
 }
 
 pub fn new_divider(before_group: bool) -> AnyElement {
-    let line = div().ml(z(16.)).mr(z(14.)).h(z(1.)).bg(tk(idx::BACKGROUND_FEEDBACK_NOTIFICATION)).relative().child(unread_end_cap());
+    let line = div()
+        .ml(z(16.))
+        .mr(z(14.))
+        .h(z(1.))
+        .bg(tk(idx::BACKGROUND_FEEDBACK_NOTIFICATION))
+        .relative()
+        .child(unread_end_cap());
     if before_group {
-        div().h_0().relative().child(line.absolute().left_0().right_0().top(z(8.))).into_any_element()
+        div()
+            .h_0()
+            .relative()
+            .child(line.absolute().left_0().right_0().top(z(8.)))
+            .into_any_element()
     } else {
         line.my(z(4.)).into_any_element()
     }
@@ -47,7 +60,10 @@ pub fn code_ranges<H: ChatHost>(t: &RichText) -> Vec<std::ops::Range<usize>> {
     out
 }
 
-pub fn split_code(code: &[std::ops::Range<usize>], range: std::ops::Range<usize>) -> Vec<(std::ops::Range<usize>, bool)> {
+pub fn split_code(
+    code: &[std::ops::Range<usize>],
+    range: std::ops::Range<usize>,
+) -> Vec<(std::ops::Range<usize>, bool)> {
     let mut out = Vec::new();
     let mut at = range.start;
     for c in code {
@@ -83,11 +99,22 @@ fn code_box(open: bool, close: bool, k: f32, child: AnyElement) -> Div {
         .when(open, |d| d.border_l(z(1.)).rounded_l(z(4.)).pl(z(pad)))
         .when(close, |d| d.border_r(z(1.)).rounded_r(z(4.)).pr(z(pad)))
         .child(child);
-    div().flex_none().max_w_full().h(z(22. * k)).flex().items_center().child(b)
+    div()
+        .flex_none()
+        .max_w_full()
+        .h(z(22. * k))
+        .flex()
+        .items_center()
+        .child(b)
 }
 
-
-pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi: usize, t: &RichText, k: f32) -> AnyElement {
+pub fn rich_with_emoji_scaled<H: RichEmojiHost>(
+    entity: &Entity<H>,
+    msg: Id,
+    bi: usize,
+    t: &RichText,
+    k: f32,
+) -> AnyElement {
     use phoenix_ui_kit::tooltip::Tipped as _;
     let jumbo = phoenix_text::richtext::is_jumbo_text(t);
     let sel_bi = selection::BODY_BASE + bi;
@@ -99,17 +126,28 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
     let mut seg = 0usize;
     let code = code_ranges::<H>(t);
     let mentions = t.mentions();
-    let hovered = H::hovered_pill(msg, bi).and_then(|s| mentions.iter().find(|(r, _)| r.start == s));
+    let hovered =
+        H::hovered_pill(msg, bi).and_then(|s| mentions.iter().find(|(r, _)| r.start == s));
     let mut runs = match hovered {
-        Some((r, m)) => H::pill_runs(&t.runs, r, matches!(m, phoenix_text::markdown::Mention::Role(_))),
+        Some((r, m)) => H::pill_runs(
+            &t.runs,
+            r,
+            matches!(m, phoenix_text::markdown::Mention::Role(_)),
+        ),
         None => t.runs.clone(),
     };
-    let pill_bg: Vec<Option<gpui::Hsla>> = mentions.iter().map(|(r, _)| run_bg_at(&runs, r.start)).collect();
+    let pill_bg: Vec<Option<gpui::Hsla>> = mentions
+        .iter()
+        .map(|(r, _)| run_bg_at(&runs, r.start))
+        .collect();
     clear_bg(&mut runs, mentions.iter().map(|(r, _)| r.clone()));
     let runs = &runs;
     let probes = std::cell::RefCell::new(Vec::new());
     let pill = |child: AnyElement, range: &std::ops::Range<usize>, part: u64| -> AnyElement {
-        let Some(i) = mentions.iter().position(|(r, _)| r.start <= range.start && range.end <= r.end) else {
+        let Some(i) = mentions
+            .iter()
+            .position(|(r, _)| r.start <= range.start && range.end <= r.end)
+        else {
             return child;
         };
         let (r, m) = mentions[i].clone();
@@ -117,7 +155,12 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
         let e = entity.clone();
         let start = r.start;
         div()
-            .id(("pill", msg.0.wrapping_mul(31).wrapping_add(((bi as u64) << 32) | part)))
+            .id((
+                "pill",
+                msg.0
+                    .wrapping_mul(31)
+                    .wrapping_add(((bi as u64) << 32) | part),
+            ))
             .flex_none()
             .h(z(22. * k))
             .flex()
@@ -128,7 +171,11 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
             .child(mention_box(child, pill_bg[i], first, last, k))
             .into_any_element()
     };
-    let push_text = |row: Pieces, range: std::ops::Range<usize>, seg: &mut usize, code: Option<(bool, bool)>| -> Pieces {
+    let push_text = |row: Pieces,
+                     range: std::ops::Range<usize>,
+                     seg: &mut usize,
+                     code: Option<(bool, bool)>|
+     -> Pieces {
         if range.is_empty() {
             return row;
         }
@@ -148,7 +195,9 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
                 continue;
             }
             if cr.start < range.end && cr.end > range.start {
-                ranges.push(cr.start.max(range.start) - range.start..cr.end.min(range.end) - range.start);
+                ranges.push(
+                    cr.start.max(range.start) - range.start..cr.end.min(range.end) - range.start,
+                );
                 targets.push(tg.clone());
             }
         }
@@ -160,12 +209,15 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
         };
         if ranges.is_empty() {
             let st = gpui::StyledText::new(text).with_runs(seg_runs);
-            probes.borrow_mut().push((st.layout().clone(), range.start, range.len()));
+            probes
+                .borrow_mut()
+                .push((st.layout().clone(), range.start, range.len()));
             let el = cell(st.into_any_element()).into_any_element();
             return row.item(range.clone(), pill(el, &range, part));
         }
         let sd = *seg as u64;
-        let seg_runs = H::hovered_runs(msg, bi, sd, &ranges, &targets, &seg_runs).unwrap_or(seg_runs);
+        let seg_runs =
+            H::hovered_runs(msg, bi, sd, &ranges, &targets, &seg_runs).unwrap_or(seg_runs);
         let seg_runs = H::anchor_runs(msg, bi, range.start, &seg_runs).unwrap_or(seg_runs);
         let off = range.start;
         let scope = range.clone();
@@ -175,41 +227,71 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
         };
         let shown: Vec<String> = ranges
             .iter()
-            .map(|r| anchor(r.start).map_or_else(|| text.get(r.clone()).unwrap_or_default().to_owned(), |(a, _)| t.text.get(a).unwrap_or_default().to_owned()))
+            .map(|r| {
+                anchor(r.start).map_or_else(
+                    || text.get(r.clone()).unwrap_or_default().to_owned(),
+                    |(a, _)| t.text.get(a).unwrap_or_default().to_owned(),
+                )
+            })
             .collect();
         let full = t.text.clone();
         let styled = gpui::StyledText::new(text).with_runs(seg_runs);
-        probes.borrow_mut().push((styled.layout().clone(), range.start, range.len()));
+        probes
+            .borrow_mut()
+            .push((styled.layout().clone(), range.start, range.len()));
         let e = entity.clone();
         let te = entity.clone();
         let (hr, ht) = (ranges.clone(), targets.clone());
         let hover_anchor = anchor.clone();
-        let rte = msg.0.wrapping_mul(31).wrapping_add(((bi as u64) << 32) | *seg as u64);
+        let rte = msg
+            .0
+            .wrapping_mul(31)
+            .wrapping_add(((bi as u64) << 32) | *seg as u64);
         let inner = gpui::InteractiveText::new(("rte", rte), styled)
-                .on_hover(move |ix, _ev, w, _cx| {
-                    H::on_hover(msg, bi, sd, &hr, &ht, ix, w);
-                    H::set_anchor(msg, bi, scope.clone(), ix.and_then(&hover_anchor).map(|a| a.0), w);
-                })
-                .tooltip(move |ix, w, cx| {
-                    let (r, url) = anchor(ix)?;
-                    Some(phoenix_ui_kit::tooltip::tip(H::link_tip(&te, full.get(r).unwrap_or_default(), &url, cx))(w, cx))
-                })
-                .on_click(
-                ranges,
-                move |ix, w, cx| match &targets[ix] {
-                    phoenix_text::richtext::ClickTarget::Link(url) => e.update(cx, |a, cx| a.open_link(&shown[ix], url, w, cx)),
-                    phoenix_text::richtext::ClickTarget::Spoiler(sp) => {
-                        let sp = *sp;
-                        e.update(cx, |a, cx| a.reveal_spoiler(msg, sp, cx));
-                    }
-                    phoenix_text::richtext::ClickTarget::Mention(m) => H::mention_click(&e, m, w, cx),
-                },
-            );
-        let guarded = H::leave_guard(("rte-leave", rte).into(), msg, bi, Some(sd), range.clone(), inner.into_any_element());
+            .on_hover(move |ix, _ev, w, _cx| {
+                H::on_hover(msg, bi, sd, &hr, &ht, ix, w);
+                H::set_anchor(
+                    msg,
+                    bi,
+                    scope.clone(),
+                    ix.and_then(&hover_anchor).map(|a| a.0),
+                    w,
+                );
+            })
+            .tooltip(move |ix, w, cx| {
+                let (r, url) = anchor(ix)?;
+                Some(phoenix_ui_kit::tooltip::tip(H::link_tip(
+                    &te,
+                    full.get(r).unwrap_or_default(),
+                    &url,
+                    cx,
+                ))(w, cx))
+            })
+            .on_click(ranges, move |ix, w, cx| match &targets[ix] {
+                phoenix_text::richtext::ClickTarget::Link(url) => {
+                    e.update(cx, |a, cx| a.open_link(&shown[ix], url, w, cx))
+                }
+                phoenix_text::richtext::ClickTarget::Spoiler(sp) => {
+                    let sp = *sp;
+                    e.update(cx, |a, cx| a.reveal_spoiler(msg, sp, cx));
+                }
+                phoenix_text::richtext::ClickTarget::Mention(m) => H::mention_click(&e, m, w, cx),
+            });
+        let guarded = H::leave_guard(
+            ("rte-leave", rte).into(),
+            msg,
+            bi,
+            Some(sd),
+            range.clone(),
+            inner.into_any_element(),
+        );
         let el = cell(guarded.into_any_element()).into_any_element();
         row.item(range.clone(), pill(el, &range, part))
     };
-    let bounds: Vec<usize> = mentions.iter().flat_map(|(r, _)| [r.start, r.end]).collect();
+    let bounds: Vec<usize> = mentions
+        .iter()
+        .flat_map(|(r, _)| [r.start, r.end])
+        .collect();
     let push_lines = |mut row: Pieces, range: std::ops::Range<usize>, seg: &mut usize| -> Pieces {
         let mut start = range.start;
         for (i, piece) in t.text[range.clone()].split('\n').enumerate() {
@@ -221,11 +303,16 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
                 row = row.brk(div().w_full().h(z(22. * k)));
             }
             for (piece, in_code) in split_code(&code, r.clone()) {
-                let ws: Vec<_> = split_at(&bounds, piece.clone()).into_iter().flat_map(|p| words(&t.text, p)).collect();
+                let ws: Vec<_> = split_at(&bounds, piece.clone())
+                    .into_iter()
+                    .flat_map(|p| words(&t.text, p))
+                    .collect();
                 let n = ws.len();
                 for (wi, w) in ws.into_iter().enumerate() {
                     let edge = in_code.then(|| {
-                        let span = code.iter().find(|c| c.start <= piece.start && piece.end <= c.end);
+                        let span = code
+                            .iter()
+                            .find(|c| c.start <= piece.start && piece.end <= c.end);
                         let open = wi == 0 && span.is_some_and(|c| c.start == piece.start);
                         let close = wi + 1 == n && span.is_some_and(|c| c.end == piece.end);
                         (open, close)
@@ -243,29 +330,48 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
         }
         row = push_lines(row, last..r.start, &mut seg);
         if let Some(name) = phoenix_text::richtext::channel_icon_name(token) {
-            let icon = div()
-                .h(z(22. * k))
-                .flex()
-                .items_center()
-                .pr(z(4.))
-                .child(gpui::svg().path(phoenix_theme::icons::path(name)).flex_none().size(z(16. * k)).text_color(runs_fg_at(runs, r.end)));
+            let icon = div().h(z(22. * k)).flex().items_center().pr(z(4.)).child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path(name))
+                    .flex_none()
+                    .size(z(16. * k))
+                    .text_color(runs_fg_at(runs, r.end)),
+            );
             seg += 1;
             row = row.item(r.clone(), pill(icon.into_any_element(), r, seg as u64));
             last = r.end;
             continue;
         }
         if let Some(icon) = phoenix_text::richtext::parse_link_token(token) {
-            let el = div().h(z(22. * k)).flex().items_center().child(link_icon(&icon, 16. * k, runs_fg_at(runs, r.end)));
+            let el = div().h(z(22. * k)).flex().items_center().child(link_icon(
+                &icon,
+                16. * k,
+                runs_fg_at(runs, r.end),
+            ));
             seg += 1;
             row = row.item(r.clone(), pill(el.into_any_element(), r, seg as u64));
             last = r.end;
             continue;
         }
         let target = match phoenix_media::emoji::parse_custom(token) {
-            Some(e) => Some(MenuItemTarget { sticker: false, id: e.id, image: Some(e.url(44)), fav: None }),
-            None => unicode_fav_key(token).map(|k| MenuItemTarget { sticker: false, id: 0, image: None, fav: Some(k) }),
+            Some(e) => Some(MenuItemTarget {
+                sticker: false,
+                id: e.id,
+                image: Some(e.url(44)),
+                fav: None,
+            }),
+            None => unicode_fav_key(token).map(|k| MenuItemTarget {
+                sticker: false,
+                id: 0,
+                image: None,
+                fav: Some(k),
+            }),
         };
-        let tip = phoenix_ui_kit::tooltip::Body::Asset(token.clone(), phoenix_ui_kit::emoji_text::emoji_tip(token), phoenix_i18n::t!("emoji.click_to_learn"));
+        let tip = phoenix_ui_kit::tooltip::Body::Asset(
+            token.clone(),
+            phoenix_ui_kit::emoji_text::emoji_tip(token),
+            phoenix_i18n::t!("emoji.click_to_learn"),
+        );
         let pop_key: SharedString = format!("{}-{bi}-{}", msg.0, r.start).into();
         let popped = emoji_popout::popout(entity, &pop_key);
         let (pe, pk, pt) = (entity.clone(), pop_key.clone(), token.clone());
@@ -276,14 +382,28 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
                 .relative()
                 .cursor_pointer()
                 .when(!jumbo, |d| d.mx(z(1.)))
-                .when_some(target, |d, t| d.on_mouse_down(gpui::MouseButton::Right, move |_, _, _| H::set_menu_item(t.clone())))
+                .when_some(target, |d, t| {
+                    d.on_mouse_down(gpui::MouseButton::Right, move |_, _, _| {
+                        H::set_menu_item(t.clone())
+                    })
+                })
                 .on_click(move |_, _, cx| {
                     cx.stop_propagation();
-                    pe.update(cx, |a, cx| emoji_popout::toggle(a, pk.clone(), pt.clone(), cx));
+                    pe.update(cx, |a, cx| {
+                        emoji_popout::toggle(a, pk.clone(), pt.clone(), cx)
+                    });
                 })
                 .child(phoenix_media::emoji::emoji_element(token, size))
-                .when(selection::covers(msg.0, sel_bi, r), |d| d.child(selection::overlay()))
-                .map(|d| if popped.is_some() { d } else { d.tip_delayed(tip, phoenix_ui_kit::tooltip::Side::Top, 300) })
+                .when(selection::covers(msg.0, sel_bi, r), |d| {
+                    d.child(selection::overlay())
+                })
+                .map(|d| {
+                    if popped.is_some() {
+                        d
+                    } else {
+                        d.tip_delayed(tip, phoenix_ui_kit::tooltip::Side::Top, 300)
+                    }
+                })
                 .children(popped),
         );
         last = r.end;
@@ -292,10 +412,28 @@ pub fn rich_with_emoji_scaled<H: RichEmojiHost>(entity: &Entity<H>, msg: Id, bi:
     let neutral: Vec<std::ops::Range<usize>> = t.emoji.iter().map(|(r, _)| r.clone()).collect();
     let base = || div().flex_wrap().items_center();
     let probes = selection::probe_all(msg.0, sel_bi, probes.into_inner());
-    row.into_row(&t.text, &neutral, div().flex().flex_wrap().items_center().text_size(z(16. * k)).line_height(z(22. * k)), &base).child(probes).into_any_element()
+    row.into_row(
+        &t.text,
+        &neutral,
+        div()
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .text_size(z(16. * k))
+            .line_height(z(22. * k)),
+        &base,
+    )
+    .child(probes)
+    .into_any_element()
 }
 
-pub fn mention_box(child: AnyElement, bg: Option<gpui::Hsla>, first: bool, last: bool, k: f32) -> Div {
+pub fn mention_box(
+    child: AnyElement,
+    bg: Option<gpui::Hsla>,
+    first: bool,
+    last: bool,
+    k: f32,
+) -> Div {
     div()
         .h(z(MENTION_BOX_EM * 16. * k))
         .flex()
@@ -311,24 +449,45 @@ const MENTION_BOX_EM: f32 = 1.3;
 pub fn link_icon(icon: &phoenix_text::markdown::LinkIcon, em: f32, fg: gpui::Hsla) -> AnyElement {
     use phoenix_text::markdown::LinkIcon;
     match icon {
-        LinkIcon::Channel(name) => {
-            div().flex_none().mr(z(4.)).child(gpui::svg().path(phoenix_theme::icons::path(name)).size(z(em)).text_color(fg)).into_any_element()
-        }
+        LinkIcon::Channel(name) => div()
+            .flex_none()
+            .mr(z(4.))
+            .child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path(name))
+                    .size(z(em))
+                    .text_color(fg),
+            )
+            .into_any_element(),
         LinkIcon::Attachment => div()
             .flex_none()
             .mr(z(2.))
-            .child(gpui::svg().path(phoenix_theme::icons::path("search/attachment")).size(z(em * 0.75)).text_color(fg))
+            .child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("search/attachment"))
+                    .size(z(em * 0.75))
+                    .text_color(fg),
+            )
             .into_any_element(),
         LinkIcon::Chevron => div()
             .flex_none()
             .ml(z(4.))
             .mr(z(2.))
-            .child(gpui::svg().path(phoenix_theme::icons::path("chevron-right")).size(z(em * 0.5)).text_color(fg))
+            .child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("chevron-right"))
+                    .size(z(em * 0.5))
+                    .text_color(fg),
+            )
             .into_any_element(),
         LinkIcon::Guild(url) => div()
             .flex_none()
             .mr(z(3.))
-            .child(gpui::img(SharedString::from(url.clone())).size(z(em)).rounded_full())
+            .child(
+                gpui::img(SharedString::from(url.clone()))
+                    .size(z(em))
+                    .rounded_full(),
+            )
             .into_any_element(),
         LinkIcon::GuildText(acronym) => div()
             .flex_none()
@@ -348,11 +507,12 @@ pub fn link_icon(icon: &phoenix_text::markdown::LinkIcon, em: f32, fg: gpui::Hsl
 
 fn run_bg_at(runs: &[gpui::TextRun], ix: usize) -> Option<gpui::Hsla> {
     let mut at = 0;
-    runs.iter().find(|r| {
-        at += r.len;
-        at > ix
-    })?
-    .background_color
+    runs.iter()
+        .find(|r| {
+            at += r.len;
+            at > ix
+        })?
+        .background_color
 }
 
 pub fn runs_fg_at(runs: &[gpui::TextRun], ix: usize) -> gpui::Hsla {
@@ -371,14 +531,21 @@ fn clear_bg(runs: &mut [gpui::TextRun], ranges: impl Iterator<Item = std::ops::R
     for r in runs {
         let span = at..at + r.len;
         at = span.end;
-        if ranges.iter().any(|m| m.start <= span.start && span.end <= m.end) {
+        if ranges
+            .iter()
+            .any(|m| m.start <= span.start && span.end <= m.end)
+        {
             r.background_color = None;
         }
     }
 }
 
 pub fn split_at(bounds: &[usize], range: std::ops::Range<usize>) -> Vec<std::ops::Range<usize>> {
-    let mut cuts: Vec<usize> = bounds.iter().copied().filter(|&b| range.start < b && b < range.end).collect();
+    let mut cuts: Vec<usize> = bounds
+        .iter()
+        .copied()
+        .filter(|&b| range.start < b && b < range.end)
+        .collect();
     cuts.sort_unstable();
     cuts.dedup();
     let mut out = Vec::with_capacity(cuts.len() + 1);

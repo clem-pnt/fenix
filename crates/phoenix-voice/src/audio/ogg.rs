@@ -12,7 +12,11 @@ fn crc_table() -> &'static [u32; 256] {
         for (i, e) in t.iter_mut().enumerate() {
             let mut r = (i as u32) << 24;
             for _ in 0..8 {
-                r = if r & 0x8000_0000 != 0 { (r << 1) ^ 0x04c1_1db7 } else { r << 1 };
+                r = if r & 0x8000_0000 != 0 {
+                    (r << 1) ^ 0x04c1_1db7
+                } else {
+                    r << 1
+                };
             }
             *e = r;
         }
@@ -22,7 +26,8 @@ fn crc_table() -> &'static [u32; 256] {
 
 pub fn crc(data: &[u8]) -> u32 {
     let t = crc_table();
-    data.iter().fold(0u32, |c, &b| (c << 8) ^ t[(((c >> 24) as u8) ^ b) as usize])
+    data.iter()
+        .fold(0u32, |c, &b| (c << 8) ^ t[(((c >> 24) as u8) ^ b) as usize])
 }
 
 fn lacing(len: usize) -> Vec<u8> {
@@ -78,8 +83,17 @@ pub fn opus_tags() -> Vec<u8> {
     t
 }
 
-pub fn write_opus(packets: &[Vec<u8>], frame_samples: u64, total_samples: u64, serial: u32) -> Vec<u8> {
-    let mut w = Writer { out: Vec::with_capacity(packets.iter().map(Vec::len).sum::<usize>() + 4096), serial, seq: 0 };
+pub fn write_opus(
+    packets: &[Vec<u8>],
+    frame_samples: u64,
+    total_samples: u64,
+    serial: u32,
+) -> Vec<u8> {
+    let mut w = Writer {
+        out: Vec::with_capacity(packets.iter().map(Vec::len).sum::<usize>() + 4096),
+        serial,
+        seq: 0,
+    };
     w.page(&[&opus_head(1, PRE_SKIP, OPUS_RATE)], 0, 0x02);
     w.page(&[&opus_tags()], 0, 0);
     let end = u64::from(PRE_SKIP) + total_samples;
@@ -103,7 +117,11 @@ pub fn write_opus(packets: &[Vec<u8>], frame_samples: u64, total_samples: u64, s
     for (i, chunk) in chunks.iter().enumerate() {
         done += chunk.len() as u64;
         let last = i + 1 == chunks.len();
-        let granule = if last { end } else { (u64::from(PRE_SKIP) + done * frame_samples).min(end) };
+        let granule = if last {
+            end
+        } else {
+            (u64::from(PRE_SKIP) + done * frame_samples).min(end)
+        };
         let refs: Vec<&[u8]> = chunk.iter().map(Vec::as_slice).collect();
         w.page(&refs, granule, if last { 0x04 } else { 0 });
     }
@@ -112,8 +130,17 @@ pub fn write_opus(packets: &[Vec<u8>], frame_samples: u64, total_samples: u64, s
 
 pub const WEBCODECS_SERIAL: u32 = 0x0100_0000;
 
-pub fn write_webcodecs(packets: &[Vec<u8>], samples_per_packet: u64, channels: u8, input_rate: u32) -> Vec<u8> {
-    let mut w = Writer { out: Vec::with_capacity(packets.iter().map(Vec::len).sum::<usize>() + 4096), serial: WEBCODECS_SERIAL, seq: 0 };
+pub fn write_webcodecs(
+    packets: &[Vec<u8>],
+    samples_per_packet: u64,
+    channels: u8,
+    input_rate: u32,
+) -> Vec<u8> {
+    let mut w = Writer {
+        out: Vec::with_capacity(packets.iter().map(Vec::len).sum::<usize>() + 4096),
+        serial: WEBCODECS_SERIAL,
+        seq: 0,
+    };
     w.page(&[&opus_head(channels, 0, input_rate)], 0, 0x02);
     let mut tags = b"OpusTags".to_vec();
     tags.extend_from_slice(&[0; 8]);
@@ -186,7 +213,12 @@ pub fn read_opus(data: &[u8]) -> Option<OpusStream> {
     if tags.len() < 8 || &tags[..8] != b"OpusTags" {
         return None;
     }
-    Some(OpusStream { channels, pre_skip, packets: it.filter(|p| !p.is_empty()).collect(), last_granule })
+    Some(OpusStream {
+        channels,
+        pre_skip,
+        packets: it.filter(|p| !p.is_empty()).collect(),
+        last_granule,
+    })
 }
 
 #[cfg(test)]
@@ -201,7 +233,9 @@ mod tests {
 
     #[test]
     fn write_then_read_roundtrip() {
-        let packets: Vec<Vec<u8>> = (0..123u32).map(|i| vec![(i % 251) as u8; 40 + (i as usize % 300)]).collect();
+        let packets: Vec<Vec<u8>> = (0..123u32)
+            .map(|i| vec![(i % 251) as u8; 40 + (i as usize % 300)])
+            .collect();
         let total = 123 * 960 - 100;
         let file = write_opus(&packets, 960, total, 7);
         assert_eq!(&file[..4], b"OggS");
@@ -220,7 +254,10 @@ mod tests {
         let mut pages = 0;
         while pos < file.len() {
             let n = file[pos + 26] as usize;
-            let body: usize = file[pos + 27..pos + 27 + n].iter().map(|&s| s as usize).sum();
+            let body: usize = file[pos + 27..pos + 27 + n]
+                .iter()
+                .map(|&s| s as usize)
+                .sum();
             let end = pos + 27 + n + body;
             let mut page = file[pos..end].to_vec();
             let stored = u32::from_le_bytes(page[22..26].try_into().unwrap());
@@ -240,7 +277,10 @@ mod tests {
         let mut pos = 0;
         while pos < file.len() {
             let n = file[pos + 26] as usize;
-            let body: usize = file[pos + 27..pos + 27 + n].iter().map(|&s| s as usize).sum();
+            let body: usize = file[pos + 27..pos + 27 + n]
+                .iter()
+                .map(|&s| s as usize)
+                .sum();
             pos += 27 + n + body;
         }
         assert_eq!(pos, file.len());

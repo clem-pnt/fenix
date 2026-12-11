@@ -38,11 +38,20 @@ pub fn kept_state_mut(cx: &mut App, seq: u64) -> Option<&mut SearchState> {
 
 pub fn on_context_change<H: Slices>(app: &H, cx: &mut App) {
     let (guild, channel) = (app.sel().guild, app.sel().channel);
-    let current = cx.try_global::<Search>().and_then(|s| s.0.as_ref()).map(|s| s.request.as_ref().map(|r| matches(r, guild, channel)));
+    let current = cx
+        .try_global::<Search>()
+        .and_then(|s| s.0.as_ref())
+        .map(|s| s.request.as_ref().map(|r| matches(r, guild, channel)));
     if matches!(current, Some(None | Some(true))) {
         return;
     }
-    let kept = cx.try_global::<Kept>().and_then(|k| k.0.iter().position(|s| s.request.as_ref().is_some_and(|r| matches(r, guild, channel))));
+    let kept = cx.try_global::<Kept>().and_then(|k| {
+        k.0.iter().position(|s| {
+            s.request
+                .as_ref()
+                .is_some_and(|r| matches(r, guild, channel))
+        })
+    });
     if current.is_none() && kept.is_none() {
         return;
     }
@@ -70,16 +79,33 @@ mod tests {
     use super::*;
 
     fn req(guild: Option<u64>, channel: Option<u64>, all_dms: bool) -> SearchRequest {
-        SearchRequest { guild: guild.map(Id), channel: channel.map(Id), all_dms, ..Default::default() }
+        SearchRequest {
+            guild: guild.map(Id),
+            channel: channel.map(Id),
+            all_dms,
+            ..Default::default()
+        }
     }
 
     #[test]
     fn search_scope_matches_guild_dm_and_cross_dm() {
-        assert!(matches(&req(Some(1), None, false), Some(Id(1)), Some(Id(5))));
-        assert!(!matches(&req(Some(1), None, false), Some(Id(2)), Some(Id(5))));
+        assert!(matches(
+            &req(Some(1), None, false),
+            Some(Id(1)),
+            Some(Id(5))
+        ));
+        assert!(!matches(
+            &req(Some(1), None, false),
+            Some(Id(2)),
+            Some(Id(5))
+        ));
         assert!(matches(&req(None, Some(7), false), None, Some(Id(7))));
         assert!(!matches(&req(None, Some(7), false), None, Some(Id(8))));
-        assert!(!matches(&req(None, Some(7), false), Some(Id(1)), Some(Id(7))));
+        assert!(!matches(
+            &req(None, Some(7), false),
+            Some(Id(1)),
+            Some(Id(7))
+        ));
         assert!(matches(&req(None, None, true), None, Some(Id(9))));
         assert!(!matches(&req(None, None, true), Some(Id(1)), Some(Id(9))));
     }

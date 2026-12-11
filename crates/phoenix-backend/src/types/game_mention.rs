@@ -12,7 +12,10 @@ pub struct GameHit {
 pub const FILTER_GROUP: &str = "default";
 
 pub fn path(q: &str) -> String {
-    format!("/games/autocomplete?q={}&filter_group={FILTER_GROUP}", crate::rest::discovery::encode(q))
+    format!(
+        "/games/autocomplete?q={}&filter_group={FILTER_GROUP}",
+        crate::rest::discovery::encode(q)
+    )
 }
 
 pub fn icon_url(id: u64, icon: &Value) -> Option<SharedString> {
@@ -43,7 +46,12 @@ pub fn parse(v: &Value) -> Vec<GameHit> {
                 .filter_map(Value::as_str)
                 .map(|p| SharedString::from(p.to_owned()))
                 .collect();
-            Some(GameHit { id, name, icon, platforms })
+            Some(GameHit {
+                id,
+                name,
+                icon,
+                platforms,
+            })
         })
         .collect()
 }

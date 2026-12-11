@@ -22,7 +22,11 @@ impl MemberRow {
         match self {
             MemberRow::Header(t) => Some(t.clone()),
             MemberRow::Presence { offline, count } => {
-                let title = if *offline { phoenix_i18n::t!("status.offline") } else { phoenix_i18n::t!("status.online") };
+                let title = if *offline {
+                    phoenix_i18n::t!("status.offline")
+                } else {
+                    phoenix_i18n::t!("status.online")
+                };
                 Some(format!("{title} — {count}").into())
             }
             MemberRow::Member(_) => None,

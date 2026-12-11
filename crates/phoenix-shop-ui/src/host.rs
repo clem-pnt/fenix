@@ -15,12 +15,20 @@ pub trait ShopHost: AppHost + phoenix_host::SharedHost {
 
 pub trait QuestHost: ShopHost {
     fn run_quest_cta(&mut self, cta: &crate::quests::Cta, cx: &mut Context<Self>);
-    fn open_quest_menu(quest: crate::quests::Quest, at: gpui::Point<gpui::Pixels>, window: &mut Window);
+    fn open_quest_menu(
+        quest: crate::quests::Quest,
+        at: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+    );
     fn verified_check_badge() -> AnyElement;
     fn quest_enroll(&mut self, id: u64, location: u8, cx: &mut Context<Self>);
     fn quest_claim(&mut self, id: u64, location: u8, cx: &mut Context<Self>);
     fn quest_video_progress(&mut self, id: u64, progress: f64, cx: &mut Context<Self>);
-    fn open_quest_bar_menu(quest: crate::quests::Quest, at: gpui::Point<gpui::Pixels>, window: &mut Window);
+    fn open_quest_bar_menu(
+        quest: crate::quests::Quest,
+        at: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+    );
     fn quest_bar_menu_open() -> bool;
     fn close_quest_modal();
 }

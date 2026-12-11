@@ -20,24 +20,24 @@ pub mod rest {
     pub mod search;
     pub mod shop;
 }
+pub mod builtin_commands;
 pub mod reducers;
-pub mod state;
 pub mod reminders;
 pub mod saved_reminders;
 pub mod session;
-pub mod stage;
-pub mod builtin_commands;
-pub mod slash;
-pub mod voice_flags;
-pub mod voice_start_time;
 pub mod sidebar_rules;
 pub mod silent;
+pub mod slash;
+pub mod stage;
+pub mod state;
+pub mod voice_flags;
+pub mod voice_start_time;
 
 pub mod types {
     pub mod account;
     pub mod actions;
-    pub mod authorized_apps;
     pub mod auth;
+    pub mod authorized_apps;
     pub mod billing;
     pub mod clips;
     pub mod collectibles;
@@ -68,8 +68,8 @@ pub mod types {
     pub mod status;
     pub mod stream;
     pub mod subscriptions;
-    pub mod synced_map;
     pub mod synced;
+    pub mod synced_map;
     pub mod voice;
     pub mod wishlist;
 }

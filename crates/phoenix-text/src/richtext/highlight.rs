@@ -29,21 +29,156 @@ impl Tok {
 }
 
 const KEYWORDS: &[&str] = &[
-    "as", "async", "await", "break", "case", "catch", "class", "const", "continue", "crate", "def", "default",
-    "defer", "del", "do", "dyn", "elif", "else", "enum", "except", "export", "extends", "extern", "finally",
-    "fn", "for", "from", "func", "function", "go", "if", "impl", "import", "in", "interface", "is", "lambda",
-    "let", "local", "loop", "match", "mod", "move", "mut", "new", "not", "and", "or", "package", "pass", "pub",
-    "raise", "ref", "return", "self", "Self", "static", "struct", "super", "switch", "then", "end", "throw",
-    "trait", "try", "type", "typeof", "unsafe", "use", "var", "void", "where", "while", "with", "yield",
-    "public", "private", "protected", "final", "abstract", "namespace", "using", "template", "typename",
-    "select", "insert", "update", "delete", "where", "join", "into", "values", "create", "table", "echo",
-    "fi", "done", "esac", "int", "char", "float", "double", "bool", "long", "short", "unsigned", "auto",
-    "SELECT", "FROM", "WHERE", "INSERT", "UPDATE", "DELETE", "JOIN", "INTO", "VALUES", "CREATE", "TABLE",
+    "as",
+    "async",
+    "await",
+    "break",
+    "case",
+    "catch",
+    "class",
+    "const",
+    "continue",
+    "crate",
+    "def",
+    "default",
+    "defer",
+    "del",
+    "do",
+    "dyn",
+    "elif",
+    "else",
+    "enum",
+    "except",
+    "export",
+    "extends",
+    "extern",
+    "finally",
+    "fn",
+    "for",
+    "from",
+    "func",
+    "function",
+    "go",
+    "if",
+    "impl",
+    "import",
+    "in",
+    "interface",
+    "is",
+    "lambda",
+    "let",
+    "local",
+    "loop",
+    "match",
+    "mod",
+    "move",
+    "mut",
+    "new",
+    "not",
+    "and",
+    "or",
+    "package",
+    "pass",
+    "pub",
+    "raise",
+    "ref",
+    "return",
+    "self",
+    "Self",
+    "static",
+    "struct",
+    "super",
+    "switch",
+    "then",
+    "end",
+    "throw",
+    "trait",
+    "try",
+    "type",
+    "typeof",
+    "unsafe",
+    "use",
+    "var",
+    "void",
+    "where",
+    "while",
+    "with",
+    "yield",
+    "public",
+    "private",
+    "protected",
+    "final",
+    "abstract",
+    "namespace",
+    "using",
+    "template",
+    "typename",
+    "select",
+    "insert",
+    "update",
+    "delete",
+    "where",
+    "join",
+    "into",
+    "values",
+    "create",
+    "table",
+    "echo",
+    "fi",
+    "done",
+    "esac",
+    "int",
+    "char",
+    "float",
+    "double",
+    "bool",
+    "long",
+    "short",
+    "unsigned",
+    "auto",
+    "SELECT",
+    "FROM",
+    "WHERE",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "JOIN",
+    "INTO",
+    "VALUES",
+    "CREATE",
+    "TABLE",
 ];
-const LITERALS: &[&str] = &["true", "false", "null", "None", "True", "False", "nil", "undefined", "NULL"];
+const LITERALS: &[&str] = &[
+    "true",
+    "false",
+    "null",
+    "None",
+    "True",
+    "False",
+    "nil",
+    "undefined",
+    "NULL",
+];
 
 fn hash_comments(lang: &str) -> bool {
-    matches!(lang, "py" | "python" | "sh" | "bash" | "shell" | "zsh" | "rb" | "ruby" | "yaml" | "yml" | "toml" | "ini" | "conf" | "r" | "perl" | "nix")
+    matches!(
+        lang,
+        "py" | "python"
+            | "sh"
+            | "bash"
+            | "shell"
+            | "zsh"
+            | "rb"
+            | "ruby"
+            | "yaml"
+            | "yml"
+            | "toml"
+            | "ini"
+            | "conf"
+            | "r"
+            | "perl"
+            | "nix"
+    )
 }
 
 pub fn highlight(code: &str, lang: Option<&str>) -> Vec<(Range<usize>, Tok)> {
@@ -70,14 +205,19 @@ pub fn highlight(code: &str, lang: Option<&str>) -> Vec<(Range<usize>, Tok)> {
         let c = b[i];
         let rest = &code[i..];
         let line_end = |from: usize| code[from..].find('\n').map_or(code.len(), |e| from + e);
-        if rest.starts_with("//") && !hash || (hash && c == b'#') || (dash && rest.starts_with("--")) {
+        if rest.starts_with("//") && !hash
+            || (hash && c == b'#')
+            || (dash && rest.starts_with("--"))
+        {
             let e = line_end(i);
             push(i..e, Tok::Comment);
             i = e;
             continue;
         }
         if rest.starts_with("/*") {
-            let e = code[i + 2..].find("*/").map_or(code.len(), |e| i + 2 + e + 2);
+            let e = code[i + 2..]
+                .find("*/")
+                .map_or(code.len(), |e| i + 2 + e + 2);
             push(i..e, Tok::Comment);
             i = e;
             continue;
@@ -110,7 +250,8 @@ pub fn highlight(code: &str, lang: Option<&str>) -> Vec<(Range<usize>, Tok)> {
             }
             continue;
         }
-        if c.is_ascii_digit() && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_')) {
+        if c.is_ascii_digit() && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'))
+        {
             let mut j = i;
             while j < b.len() && (b[j].is_ascii_alphanumeric() || b[j] == b'.' || b[j] == b'_') {
                 j += 1;
@@ -125,14 +266,21 @@ pub fn highlight(code: &str, lang: Option<&str>) -> Vec<(Range<usize>, Tok)> {
                 j += 1;
             }
             let w = &code[i..j];
-            let next = code[j..].trim_start_matches(' ').as_bytes().first().copied();
+            let next = code[j..]
+                .trim_start_matches(' ')
+                .as_bytes()
+                .first()
+                .copied();
             let t = if c == b'@' {
                 Tok::Meta
             } else if KEYWORDS.contains(&w) {
                 Tok::Keyword
             } else if LITERALS.contains(&w) {
                 Tok::Literal
-            } else if next == Some(b'(') || next == Some(b'!') || (w.as_bytes()[0].is_ascii_uppercase() && w.len() > 1) {
+            } else if next == Some(b'(')
+                || next == Some(b'!')
+                || (w.as_bytes()[0].is_ascii_uppercase() && w.len() > 1)
+            {
                 Tok::Title
             } else {
                 Tok::Plain
@@ -156,9 +304,18 @@ mod tests {
         let src = "fn main() { let x = \"hi\"; // c\n 42 }";
         let h = highlight(src, Some("rust"));
         assert_eq!(h.iter().map(|(r, _)| r.len()).sum::<usize>(), src.len());
-        assert!(h.iter().any(|(r, t)| *t == Tok::Keyword && &src[r.clone()] == "fn"));
-        assert!(h.iter().any(|(r, t)| *t == Tok::Title && &src[r.clone()] == "main"));
-        assert!(h.iter().any(|(r, t)| *t == Tok::String && &src[r.clone()] == "\"hi\""));
+        assert!(
+            h.iter()
+                .any(|(r, t)| *t == Tok::Keyword && &src[r.clone()] == "fn")
+        );
+        assert!(
+            h.iter()
+                .any(|(r, t)| *t == Tok::Title && &src[r.clone()] == "main")
+        );
+        assert!(
+            h.iter()
+                .any(|(r, t)| *t == Tok::String && &src[r.clone()] == "\"hi\"")
+        );
         assert!(h.iter().any(|(_, t)| *t == Tok::Comment));
     }
     #[test]

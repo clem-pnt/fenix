@@ -2,7 +2,13 @@ use std::{rc::Rc, time::Duration};
 
 use gpui::{AnyElement, App, Context, Entity, ListState, Window, prelude::*, px};
 use gpui_component::input::{InputEvent, InputState};
-use phoenix_backend::{backend::Backend, types::{home::{NavReply, NavRequest}, pickers::GifItem}};
+use phoenix_backend::{
+    backend::Backend,
+    types::{
+        home::{NavReply, NavRequest},
+        pickers::GifItem,
+    },
+};
 
 use crate::{
     frame::{PICKER_W, cacheable, detach, is_open, open_tab, pick_selected, query, render_picker},
@@ -14,11 +20,22 @@ use crate::{
 
 const TOP_EMOJIS_TTL: Duration = Duration::from_secs(24 * 3600);
 
-pub fn open_emoji_picker<H: PickerHost>(app: &mut H, target: EmojiTarget, window: &mut Window, cx: &mut Context<H>) {
+pub fn open_emoji_picker<H: PickerHost>(
+    app: &mut H,
+    target: EmojiTarget,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     open(app, Tab::Emoji, target, window, cx);
 }
 
-pub fn toggle<H: PickerHost>(app: &mut H, tab: Tab, target: EmojiTarget, window: &mut Window, cx: &mut Context<H>) {
+pub fn toggle<H: PickerHost>(
+    app: &mut H,
+    tab: Tab,
+    target: EmojiTarget,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     match open_tab(cx) {
         Some((t, tg)) if t == tab && tg == target => close(app, window, cx),
         Some((_, tg)) if tg == target => crate::frame::switch_tab(app, tab, window, cx),
@@ -26,18 +43,38 @@ pub fn toggle<H: PickerHost>(app: &mut H, tab: Tab, target: EmojiTarget, window:
     }
 }
 
-pub fn open<H: PickerHost>(app: &mut H, tab: Tab, target: EmojiTarget, window: &mut Window, cx: &mut Context<H>) {
+pub fn open<H: PickerHost>(
+    app: &mut H,
+    tab: Tab,
+    target: EmojiTarget,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     if !app.picker_can_open() {
         return;
     }
     app.picker_dismiss_autocomplete(cx);
-    let tab = if matches!(target, EmojiTarget::Composer) { tab } else { Tab::Emoji };
-    let input: Entity<InputState> = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder(tab, matches!(target, EmojiTarget::Reaction { .. }), false)));
-    let sub = cx.subscribe_in(&input, window, |app: &mut H, _, ev: &InputEvent, window, cx| match ev {
-        InputEvent::Change => on_query(app, cx),
-        InputEvent::PressEnter { shift, .. } => pick_selected(app, *shift, window, cx),
-        _ => {}
+    let tab = if matches!(target, EmojiTarget::Composer) {
+        tab
+    } else {
+        Tab::Emoji
+    };
+    let input: Entity<InputState> = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(placeholder(
+            tab,
+            matches!(target, EmojiTarget::Reaction { .. }),
+            false,
+        ))
     });
+    let sub = cx.subscribe_in(
+        &input,
+        window,
+        |app: &mut H, _, ev: &InputEvent, window, cx| match ev {
+            InputEvent::Change => on_query(app, cx),
+            InputEvent::PressEnter { shift, .. } => pick_selected(app, *shift, window, cx),
+            _ => {}
+        },
+    );
     input.update(cx, |s, cx| s.focus(window, cx));
     let anchor = (!matches!(target, EmojiTarget::Composer)).then(|| window.mouse_position());
     let grid = grid::build(app, "", matches!(target, EmojiTarget::Reaction { .. }), cx);
@@ -75,7 +112,9 @@ pub fn close<H: PickerHost>(app: &mut H, window: &mut Window, cx: &mut Context<H
 }
 
 fn on_query<H: PickerHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some((tab, target)) = open_tab(cx) else { return };
+    let Some((tab, target)) = open_tab(cx) else {
+        return;
+    };
     let q = query(cx);
     match tab {
         Tab::Emoji => {
@@ -151,9 +190,15 @@ pub fn load_frecency<H: PickerHost>(app: &mut H, cx: &mut Context<H>) {
 }
 
 pub fn load_top_emojis<H: PickerHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(g) = app.selected_guild() else { return };
+    let Some(g) = app.selected_guild() else {
+        return;
+    };
     let p = cx.global_mut::<Pickers>();
-    if p.top_loading.contains(&g) || p.top_emojis.get(&g).is_some_and(|(at, _)| at.elapsed() < TOP_EMOJIS_TTL) {
+    if p.top_loading.contains(&g)
+        || p.top_emojis
+            .get(&g)
+            .is_some_and(|(at, _)| at.elapsed() < TOP_EMOJIS_TTL)
+    {
         return;
     }
     p.top_loading.insert(g);
@@ -185,29 +230,52 @@ pub fn ensure_tab_data<H: PickerHost>(app: &mut H, tab: Tab, cx: &mut Context<H>
     }
 }
 
-pub fn pick<H: PickerHost>(app: &mut H, item: PickItem, keep_open: bool, window: &mut Window, cx: &mut Context<H>) {
-    let Some((_, target)) = open_tab(cx) else { return };
+pub fn pick<H: PickerHost>(
+    app: &mut H,
+    item: PickItem,
+    keep_open: bool,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
+    let Some((_, target)) = open_tab(cx) else {
+        return;
+    };
     let tone = cx.global::<Pickers>().prefs.tone;
     cx.global_mut::<Pickers>().prefs.record(&item);
     app.picker_deliver(target, item, tone, keep_open, window, cx);
     cx.notify();
 }
 
-pub fn cached_picker<H: PickerHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn cached_picker<H: PickerHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     let (_, t) = open_tab(cx)?;
     if !cacheable(t) {
         return None;
     }
     let el = render_picker(app, window, cx)?;
-    Some(if matches!(t, EmojiTarget::Composer) { H::picker_popout(el) } else { el })
+    Some(if matches!(t, EmojiTarget::Composer) {
+        H::picker_popout(el)
+    } else {
+        el
+    })
 }
 
-pub fn render_overlays<H: PickerHost>(app: &H, search: Option<AnyElement>, window: &mut Window, cx: &mut Context<H>) -> Vec<AnyElement> {
+pub fn render_overlays<H: PickerHost>(
+    app: &H,
+    search: Option<AnyElement>,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> Vec<AnyElement> {
     let mut out = Vec::new();
     if let Some(target) = app.picker_pending_target()
         && !is_open(cx)
     {
-        cx.defer_in(window, move |app, window, cx| open(app, Tab::Emoji, target, window, cx));
+        cx.defer_in(window, move |app, window, cx| {
+            open(app, Tab::Emoji, target, window, cx)
+        });
     }
     if let Some(el) = search {
         out.push(el);
@@ -221,8 +289,28 @@ pub fn render_overlays<H: PickerHost>(app: &H, search: Option<AnyElement>, windo
         && t != EmojiTarget::Status
         && let Some(el) = render_picker(app, window, cx)
     {
-        let el = if matches!(t, EmojiTarget::Composer) { H::picker_popout(el) } else { el };
-        out.push(if matches!(t, EmojiTarget::Field(_) | EmojiTarget::PollAnswer(_) | EmojiTarget::GuideTask | EmojiTarget::GuideAnswer | EmojiTarget::ExprUpload | EmojiTarget::ProfileReact | EmojiTarget::RoleIcon | EmojiTarget::ForumPost(_)) { H::picker_deferred(el) } else { el });
+        let el = if matches!(t, EmojiTarget::Composer) {
+            H::picker_popout(el)
+        } else {
+            el
+        };
+        out.push(
+            if matches!(
+                t,
+                EmojiTarget::Field(_)
+                    | EmojiTarget::PollAnswer(_)
+                    | EmojiTarget::GuideTask
+                    | EmojiTarget::GuideAnswer
+                    | EmojiTarget::ExprUpload
+                    | EmojiTarget::ProfileReact
+                    | EmojiTarget::RoleIcon
+                    | EmojiTarget::ForumPost(_)
+            ) {
+                H::picker_deferred(el)
+            } else {
+                el
+            },
+        );
     }
     if let Some(el) = crate::soundboard_view::render(app, window, cx) {
         out.push(el);
@@ -230,7 +318,11 @@ pub fn render_overlays<H: PickerHost>(app: &H, search: Option<AnyElement>, windo
     out
 }
 
-pub fn render_status_picker<H: PickerHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn render_status_picker<H: PickerHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     if open_tab(cx)?.1 != EmojiTarget::Status {
         return None;
     }
@@ -238,14 +330,22 @@ pub fn render_status_picker<H: PickerHost>(app: &H, window: &mut Window, cx: &mu
 }
 
 fn send_gif<H: PickerHost>(app: &mut H, gif: &GifItem, window: &mut Window, cx: &mut Context<H>) {
-    let Some(ch) = app.selected_channel() else { return };
-    let fut = app.backend().send_message(ch, gif::picked_gif_content(gif), None);
+    let Some(ch) = app.selected_channel() else {
+        return;
+    };
+    let fut = app
+        .backend()
+        .send_message(ch, gif::picked_gif_content(gif), None);
     detach(fut, cx);
     close(app, window, cx);
 }
 
 fn favorite_gifs(cx: &App) -> Vec<GifItem> {
-    cx.global::<Pickers>().frecency.as_ref().map(|f| f.favorite_gifs.clone()).unwrap_or_default()
+    cx.global::<Pickers>()
+        .frecency
+        .as_ref()
+        .map(|f| f.favorite_gifs.clone())
+        .unwrap_or_default()
 }
 
 fn on_gif_event<H: PickerHost>(ev: GifEvent, w: &mut Window, cx: &mut App) {
@@ -269,7 +369,11 @@ fn on_gif_event<H: PickerHost>(ev: GifEvent, w: &mut Window, cx: &mut App) {
 pub fn gif_body<H: PickerHost>(cx: &mut Context<H>) -> AnyElement {
     let p = cx.global::<Pickers>();
     let props = GifBody {
-        typed: p.open.as_ref().map(|o| !o.input.read(cx).value().trim().is_empty()).unwrap_or(false),
+        typed: p
+            .open
+            .as_ref()
+            .map(|o| !o.input.read(cx).value().trim().is_empty())
+            .unwrap_or(false),
         favs: favorite_gifs(cx),
         picker: p.open.as_ref().map(|o| o.input.entity_id()),
         col_w: gif::col_width(PICKER_W),

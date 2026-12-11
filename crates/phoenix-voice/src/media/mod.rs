@@ -3,19 +3,22 @@ pub mod camera;
 pub mod desktop;
 pub mod ffmpeg;
 pub mod mock;
-pub mod testsrc;
 #[cfg(feature = "opus")]
 pub mod opus;
 #[cfg(feature = "opus")]
 pub mod soundshare;
+pub mod testsrc;
 pub mod video;
 
-use crate::codec::{Codec, VideoEncoderConfig};
 use crate::Result;
+use crate::codec::{Codec, VideoEncoderConfig};
 
 pub fn clock_us() -> u64 {
     static EPOCH: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-    EPOCH.get_or_init(std::time::Instant::now).elapsed().as_micros() as u64
+    EPOCH
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_micros() as u64
 }
 
 #[derive(Debug, Clone)]
@@ -45,7 +48,12 @@ pub fn rotate_frame(f: &VideoFrame, degrees: u16) -> VideoFrame {
             out[d..d + 4].copy_from_slice(&f.data[s..s + 4]);
         }
     }
-    VideoFrame { width: ow as u32, height: oh as u32, pts_us: f.pts_us, data: out.into() }
+    VideoFrame {
+        width: ow as u32,
+        height: oh as u32,
+        pts_us: f.pts_us,
+        data: out.into(),
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -102,7 +110,12 @@ mod rotation_tests {
 
     fn frame(w: u32, h: u32) -> VideoFrame {
         let data: Vec<u8> = (0..w * h).flat_map(|i| [i as u8; 4]).collect();
-        VideoFrame { width: w, height: h, pts_us: 9, data: data.into() }
+        VideoFrame {
+            width: w,
+            height: h,
+            pts_us: 9,
+            data: data.into(),
+        }
     }
 
     fn px(f: &VideoFrame, x: u32, y: u32) -> u8 {
@@ -114,12 +127,18 @@ mod rotation_tests {
         let f = frame(3, 2);
         let r = rotate_frame(&f, 90);
         assert_eq!((r.width, r.height, r.pts_us), (2, 3, 9));
-        assert_eq!([px(&r, 0, 0), px(&r, 1, 0), px(&r, 0, 2), px(&r, 1, 2)], [3, 0, 5, 2]);
+        assert_eq!(
+            [px(&r, 0, 0), px(&r, 1, 0), px(&r, 0, 2), px(&r, 1, 2)],
+            [3, 0, 5, 2]
+        );
         let r = rotate_frame(&f, 270);
         assert_eq!((r.width, r.height), (2, 3));
         assert_eq!([px(&r, 0, 0), px(&r, 1, 0), px(&r, 0, 2)], [2, 5, 0]);
         let r = rotate_frame(&f, 180);
-        assert_eq!((r.width, r.height, px(&r, 0, 0), px(&r, 2, 1)), (3, 2, 5, 0));
+        assert_eq!(
+            (r.width, r.height, px(&r, 0, 0), px(&r, 2, 1)),
+            (3, 2, 5, 0)
+        );
         assert_eq!(rotate_frame(&f, 0).data, f.data);
     }
 }

@@ -1,7 +1,10 @@
 use std::cell::RefCell;
 use std::sync::Arc;
 
-use gpui::{AnyElement, Context, FontWeight, InteractiveText, IntoElement, ParentElement, RenderImage, Styled, StyledText, div, img, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, InteractiveText, IntoElement, ParentElement, RenderImage,
+    Styled, StyledText, div, img, prelude::*,
+};
 
 use phoenix_host::AppHost;
 use phoenix_i18n::t;
@@ -56,7 +59,8 @@ fn decode(bytes: &[u8]) -> Option<RenderImage> {
         let delay = f.delay();
         let buf = f.into_buffer();
         let h = ((buf.height() as u64 * ART_PX as u64) / buf.width().max(1) as u64).max(1) as u32;
-        let mut buf = image::imageops::resize(&buf, ART_PX, h, image::imageops::FilterType::Triangle);
+        let mut buf =
+            image::imageops::resize(&buf, ART_PX, h, image::imageops::FilterType::Triangle);
         for p in buf.as_chunks_mut::<4>().0 {
             p.swap(0, 2);
         }
@@ -83,8 +87,13 @@ fn art<H: BurstUpsellHost>(cx: &mut Context<H>) -> Option<Arc<RenderImage>> {
             Ok(mut r) => r.body_mut().read_to_end(&mut bytes).await.is_ok(),
             Err(_) => false,
         };
-        let img = if ok { cx.background_spawn(async move { decode(&bytes) }).await } else { None };
-        ART_IMG.with(|a| *a.borrow_mut() = Some(img.map_or(Art::Failed, |i| Art::Ready(Arc::new(i)))));
+        let img = if ok {
+            cx.background_spawn(async move { decode(&bytes) }).await
+        } else {
+            None
+        };
+        ART_IMG
+            .with(|a| *a.borrow_mut() = Some(img.map_or(Art::Failed, |i| Art::Ready(Arc::new(i)))));
         let _ = this.update(cx, |_, cx| cx.notify());
     })
     .detach();
@@ -92,7 +101,10 @@ fn art<H: BurstUpsellHost>(cx: &mut Context<H>) -> Option<Arc<RenderImage>> {
 }
 
 fn wash() -> AnyElement {
-    phoenix_ui_kit::header_wash::wash(c(tok(idx::EXPRESSIVE_GRADIENT_NITRO_PINK_START)), c(tok(idx::EXPRESSIVE_GRADIENT_NITRO_PINK_END)))
+    phoenix_ui_kit::header_wash::wash(
+        c(tok(idx::EXPRESSIVE_GRADIENT_NITRO_PINK_START)),
+        c(tok(idx::EXPRESSIVE_GRADIENT_NITRO_PINK_END)),
+    )
 }
 
 fn subtitle<H: BurstUpsellHost>(e: gpui::Entity<H>) -> AnyElement {
@@ -102,7 +114,10 @@ fn subtitle<H: BurstUpsellHost>(e: gpui::Entity<H>) -> AnyElement {
     let start = before.len();
     let full = format!("{before}{link}{after}");
     let range = start..start + link.len();
-    let style = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
+    let style = gpui::HighlightStyle {
+        color: Some(c(tok(idx::TEXT_LINK))),
+        ..Default::default()
+    };
     let styled = StyledText::new(full).with_highlights(vec![(range.clone(), style)]);
     InteractiveText::new("burst-upsell-sub", styled)
         .on_click(vec![range], move |_, _, cx| {
@@ -120,12 +135,23 @@ pub fn render<H: BurstUpsellHost>(cx: &mut Context<H>) -> AnyElement {
     let close_x = close.clone();
     let close_no = close.clone();
     let art_h = ART_W * 720. / 1280.;
-    let graphic = div().w_full().flex().justify_center().pt(z(20.)).pb(z(16.)).child(
-        div().w_full().max_w(z(ART_W)).h(z(art_h)).flex_none().map(|d| match art(cx) {
-            Some(i) => d.child(img(i).id("burst-upsell-art").size_full()),
-            None => d,
-        }),
-    );
+    let graphic = div()
+        .w_full()
+        .flex()
+        .justify_center()
+        .pt(z(20.))
+        .pb(z(16.))
+        .child(
+            div()
+                .w_full()
+                .max_w(z(ART_W))
+                .h(z(art_h))
+                .flex_none()
+                .map(|d| match art(cx) {
+                    Some(i) => d.child(img(i).id("burst-upsell-art").size_full()),
+                    None => d,
+                }),
+        );
     let header = div()
         .relative()
         .px(z(PAD))
@@ -170,14 +196,19 @@ pub fn render<H: BurstUpsellHost>(cx: &mut Context<H>) -> AnyElement {
         )
         .child(
             div().flex_1().flex().child(
-                button_icon("burst-upsell-get", "nitro", t!("burst.get_nitro"), BtnKind::Expressive)
-                    .flex_1()
-                    .on_click(move |_, _, cx| {
-                        e_get.update(cx, |a, cx| {
-                            a.close_modal(cx);
-                            a.open_burst_nitro(cx);
-                        })
-                    }),
+                button_icon(
+                    "burst-upsell-get",
+                    "nitro",
+                    t!("burst.get_nitro"),
+                    BtnKind::Expressive,
+                )
+                .flex_1()
+                .on_click(move |_, _, cx| {
+                    e_get.update(cx, |a, cx| {
+                        a.close_modal(cx);
+                        a.open_burst_nitro(cx);
+                    })
+                }),
             ),
         );
     let card = div()
@@ -198,13 +229,7 @@ pub fn render<H: BurstUpsellHost>(cx: &mut Context<H>) -> AnyElement {
             inset: false,
         }])
         .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-        .child(
-            div()
-                .relative()
-                .pt(z(8.))
-                .child(wash())
-                .child(header),
-        )
+        .child(div().relative().pt(z(8.)).child(wash()).child(header))
         .child(actions)
         .child(
             div()
@@ -220,7 +245,12 @@ pub fn render<H: BurstUpsellHost>(cx: &mut Context<H>) -> AnyElement {
                 .cursor_pointer()
                 .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
                 .on_click(move |_, w, cx| close_x(w, cx))
-                .child(gpui::svg().path(icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(icons::path("close"))
+                        .size(z(20.))
+                        .text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                ),
         );
     frame("burst-upsell-backdrop", close, card)
 }

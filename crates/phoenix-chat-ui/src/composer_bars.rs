@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, img,
+    prelude::*,
+};
 use phoenix_theme::{Palette, c, generated::idx, z};
 use phoenix_ui_kit::tooltip::Tipped as _;
 
@@ -13,8 +16,20 @@ use crate::{
 pub type Event<H> = fn(&mut H, &mut Context<H>);
 pub type TrayEvent<H> = fn(&mut H, Tray, usize, &mut Context<H>);
 
-pub fn reply_bar<H: 'static>(name: SharedString, own: bool, mention: bool, cancel: gpui::Stateful<gpui::Div>, on_mention: Event<H>, on_cancel: Event<H>, cx: &mut Context<H>) -> gpui::Div {
-    let tone = c(if mention { Palette::TEXT_LINK } else { Palette::TEXT_MUTED });
+pub fn reply_bar<H: 'static>(
+    name: SharedString,
+    own: bool,
+    mention: bool,
+    cancel: gpui::Stateful<gpui::Div>,
+    on_mention: Event<H>,
+    on_cancel: Event<H>,
+    cx: &mut Context<H>,
+) -> gpui::Div {
+    let tone = c(if mention {
+        Palette::TEXT_LINK
+    } else {
+        Palette::TEXT_MUTED
+    });
     div()
         .h(z(34.))
         .pl(z(16.))
@@ -33,7 +48,13 @@ pub fn reply_bar<H: 'static>(name: SharedString, own: bool, mention: bool, cance
                 .whitespace_nowrap()
                 .flex()
                 .child(phoenix_i18n::t!("chat.replying_to"))
-                .child(div().font_weight(FontWeight::SEMIBOLD).overflow_hidden().text_ellipsis().child(name)),
+                .child(
+                    div()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .child(name),
+                ),
         )
         .when(!own, |d| {
             d.child(
@@ -46,13 +67,28 @@ pub fn reply_bar<H: 'static>(name: SharedString, own: bool, mention: bool, cance
                     .cursor_pointer()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(tone)
-                    .child(gpui::svg().path(phoenix_theme::icons::path("search/at")).size(z(16.)).mr(z(4.)).flex_none().text_color(tone))
-                    .child(if mention { phoenix_i18n::t!("chat.on") } else { phoenix_i18n::t!("chat.off") })
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("search/at"))
+                            .size(z(16.))
+                            .mr(z(4.))
+                            .flex_none()
+                            .text_color(tone),
+                    )
+                    .child(if mention {
+                        phoenix_i18n::t!("chat.on")
+                    } else {
+                        phoenix_i18n::t!("chat.off")
+                    })
                     .on_click(cx.listener(move |a, _, _, cx| on_mention(a, cx))),
             )
             .child(div().w(z(1.)).h(z(20.)).bg(tk(idx::BORDER_SUBTLE)))
         })
-        .child(cancel.px(z(12.)).on_click(cx.listener(move |a, _, _, cx| on_cancel(a, cx))))
+        .child(
+            cancel
+                .px(z(12.))
+                .on_click(cx.listener(move |a, _, _, cx| on_cancel(a, cx))),
+        )
 }
 
 pub struct TrayEvents<H> {
@@ -61,9 +97,18 @@ pub struct TrayEvents<H> {
     pub remove: TrayEvent<H>,
 }
 
-pub fn upload_tray<'a, H: 'static>(which: Tray, files: impl Iterator<Item = (usize, &'a PendingFile)>, ev: TrayEvents<H>, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
+pub fn upload_tray<'a, H: 'static>(
+    which: Tray,
+    files: impl Iterator<Item = (usize, &'a PendingFile)>,
+    ev: TrayEvents<H>,
+    cx: &mut Context<H>,
+) -> gpui::Stateful<gpui::Div> {
     let mut tray = div()
-        .id(if which == Tray::Chat { "upload-tray" } else { "thread-upload-tray" })
+        .id(if which == Tray::Chat {
+            "upload-tray"
+        } else {
+            "thread-upload-tray"
+        })
         .pt(z(20.))
         .px(z(10.))
         .pb(z(10.))
@@ -76,7 +121,11 @@ pub fn upload_tray<'a, H: 'static>(which: Tray, files: impl Iterator<Item = (usi
     tray
 }
 
-fn tray_button(id: (&'static str, usize), glyph: ChatIcon, color: gpui::Hsla) -> gpui::Stateful<gpui::Div> {
+fn tray_button(
+    id: (&'static str, usize),
+    glyph: ChatIcon,
+    color: gpui::Hsla,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .size(z(28.))
@@ -89,7 +138,13 @@ fn tray_button(id: (&'static str, usize), glyph: ChatIcon, color: gpui::Hsla) ->
         .child(icon(glyph, 20., color))
 }
 
-fn upload_card<H: 'static>(which: Tray, ix: usize, f: &PendingFile, ev: &TrayEvents<H>, cx: &mut Context<H>) -> gpui::Div {
+fn upload_card<H: 'static>(
+    which: Tray,
+    ix: usize,
+    f: &PendingFile,
+    ev: &TrayEvents<H>,
+    cx: &mut Context<H>,
+) -> gpui::Div {
     let (spoiler, edit, remove) = (ev.spoiler, ev.edit, ev.remove);
     let bar = div()
         .absolute()
@@ -103,11 +158,33 @@ fn upload_card<H: 'static>(which: Tray, ix: usize, f: &PendingFile, ev: &TrayEve
         .border_color(tk(idx::BORDER_MUTED))
         .shadow(phoenix_ui_kit::shadow::low_shadow())
         .child(
-            tray_button(("up-spoiler", ix), ChatIcon::Eye, tk(if f.spoiler { idx::TEXT_BRAND } else { idx::INTERACTIVE_TEXT_DEFAULT }))
-                .on_click(cx.listener(move |a, _, _, cx| spoiler(a, which, ix, cx))),
+            tray_button(
+                ("up-spoiler", ix),
+                ChatIcon::Eye,
+                tk(if f.spoiler {
+                    idx::TEXT_BRAND
+                } else {
+                    idx::INTERACTIVE_TEXT_DEFAULT
+                }),
+            )
+            .on_click(cx.listener(move |a, _, _, cx| spoiler(a, which, ix, cx))),
         )
-        .child(tray_button(("up-edit", ix), ChatIcon::Edit, tk(idx::INTERACTIVE_TEXT_DEFAULT)).on_click(cx.listener(move |a, _, _, cx| edit(a, which, ix, cx))))
-        .child(tray_button(("up-remove", ix), ChatIcon::Trash, tk(idx::TEXT_FEEDBACK_CRITICAL)).on_click(cx.listener(move |a, _, _, cx| remove(a, which, ix, cx))));
+        .child(
+            tray_button(
+                ("up-edit", ix),
+                ChatIcon::Edit,
+                tk(idx::INTERACTIVE_TEXT_DEFAULT),
+            )
+            .on_click(cx.listener(move |a, _, _, cx| edit(a, which, ix, cx))),
+        )
+        .child(
+            tray_button(
+                ("up-remove", ix),
+                ChatIcon::Trash,
+                tk(idx::TEXT_FEEDBACK_CRITICAL),
+            )
+            .on_click(cx.listener(move |a, _, _, cx| remove(a, which, ix, cx))),
+        );
     div()
         .relative()
         .flex_none()
@@ -138,7 +215,11 @@ fn upload_card<H: 'static>(which: Tray, ix: usize, f: &PendingFile, ev: &TrayEve
 }
 
 pub fn upload_preview_media(f: &PendingFile, ix: usize) -> AnyElement {
-    let shown = if f.spoiler { f.blurred.as_ref() } else { f.thumb.as_ref() };
+    let shown = if f.spoiler {
+        f.blurred.as_ref()
+    } else {
+        f.thumb.as_ref()
+    };
     let alt = !f.description.trim().is_empty();
     if f.kind.is_media()
         && f.thumb.is_some()
@@ -147,8 +228,18 @@ pub fn upload_preview_media(f: &PendingFile, ix: usize) -> AnyElement {
         let (w, h) = fit(sw, sh, (MEDIA_BOX.0 as u32, MEDIA_BOX.1 as u32));
         let (w, h) = (w as f32, h as f32);
         let media = match shown {
-            Some(i) => img(i.clone()).w(z(w)).h(z(h)).rounded(z(12.)).object_fit(gpui::ObjectFit::Cover).into_any_element(),
-            None => div().w(z(w)).h(z(h)).rounded(z(12.)).bg(tk(idx::BACKGROUND_MOD_STRONG)).into_any_element(),
+            Some(i) => img(i.clone())
+                .w(z(w))
+                .h(z(h))
+                .rounded(z(12.))
+                .object_fit(gpui::ObjectFit::Cover)
+                .into_any_element(),
+            None => div()
+                .w(z(w))
+                .h(z(h))
+                .rounded(z(12.))
+                .bg(tk(idx::BACKGROUND_MOD_STRONG))
+                .into_any_element(),
         };
         return div()
             .id(("up-media", ix))
@@ -159,8 +250,31 @@ pub fn upload_preview_media(f: &PendingFile, ix: usize) -> AnyElement {
             .justify_center()
             .group("up-spoiler")
             .child(media)
-            .when(f.spoiler, |d| d.child(div().absolute().inset_0().flex().items_center().justify_center().child(crate::row::spoiler_pill("up-spoiler".into()))))
-            .child(upload_tags(alt, false, f.under.map_or(tk(idx::BACKGROUND_SURFACE_HIGH), |[r, g, b]| gpui::Rgba { r: r as f32 / 255., g: g as f32 / 255., b: b as f32 / 255., a: 1. }.into())))
+            .when(f.spoiler, |d| {
+                d.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(crate::row::spoiler_pill("up-spoiler".into())),
+                )
+            })
+            .child(upload_tags(
+                alt,
+                false,
+                f.under
+                    .map_or(tk(idx::BACKGROUND_SURFACE_HIGH), |[r, g, b]| {
+                        gpui::Rgba {
+                            r: r as f32 / 255.,
+                            g: g as f32 / 255.,
+                            b: b as f32 / 255.,
+                            a: 1.,
+                        }
+                        .into()
+                    }),
+            ))
             .into_any_element();
     }
     if f.kind.is_media() && f.decode.get() != PreviewState::Done {
@@ -177,12 +291,24 @@ pub fn upload_preview_media(f: &PendingFile, ix: usize) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .child(img(SharedString::new_static(crate::files::file_icon_url(class))).w(z(ICON_SIZE.0)).h(z(ICON_SIZE.1)))
-        .child(upload_tags(false, f.spoiler, tk(idx::BACKGROUND_SURFACE_HIGH)))
+        .child(
+            img(SharedString::new_static(crate::files::file_icon_url(class)))
+                .w(z(ICON_SIZE.0))
+                .h(z(ICON_SIZE.1)),
+        )
+        .child(upload_tags(
+            false,
+            f.spoiler,
+            tk(idx::BACKGROUND_SURFACE_HIGH),
+        ))
         .into_any_element()
 }
 
-pub fn dm_notice(image: Option<&'static str>, text: SharedString, button: impl IntoElement) -> AnyElement {
+pub fn dm_notice(
+    image: Option<&'static str>,
+    text: SharedString,
+    button: impl IntoElement,
+) -> AnyElement {
     div()
         .flex_none()
         .px(z(phoenix_theme::space::xs()))
@@ -206,7 +332,16 @@ pub fn dm_notice(image: Option<&'static str>, text: SharedString, button: impl I
                         .min_w_0()
                         .flex()
                         .items_center()
-                        .when_some(image, |d, src| d.child(img(src).flex_none().size(z(40.)).rounded(z(8.)).ml(z(-8.)).mr(z(16.))))
+                        .when_some(image, |d, src| {
+                            d.child(
+                                img(src)
+                                    .flex_none()
+                                    .size(z(40.))
+                                    .rounded(z(8.))
+                                    .ml(z(-8.))
+                                    .mr(z(16.)),
+                            )
+                        })
                         .child(
                             div()
                                 .overflow_hidden()
@@ -219,13 +354,23 @@ pub fn dm_notice(image: Option<&'static str>, text: SharedString, button: impl I
                                 .child(text),
                         ),
                 )
-                .child(div().flex().flex_none().mr(z(12.)).child(div().flex().items_center().ml(z(12.)).child(button))),
+                .child(
+                    div()
+                        .flex()
+                        .flex_none()
+                        .mr(z(12.))
+                        .child(div().flex().items_center().ml(z(12.)).child(button)),
+                ),
         )
         .into_any_element()
 }
 
 pub fn cooldown_chip(text: SharedString, emphasized: bool, tip: String) -> AnyElement {
-    let color = tk(if emphasized { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_MUTED });
+    let color = tk(if emphasized {
+        idx::TEXT_FEEDBACK_CRITICAL
+    } else {
+        idx::TEXT_MUTED
+    });
     div()
         .id("slowmode-cooldown")
         .ml_auto()
@@ -245,7 +390,14 @@ pub fn cooldown_chip(text: SharedString, emphasized: bool, tip: String) -> AnyEl
                 .line_height(z(16.))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(color)
-                .child(div().ml(z(4.)).child(gpui::svg().path(phoenix_theme::icons::path("chat/timer")).size(z(12.)).text_color(color)))
+                .child(
+                    div().ml(z(4.)).child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("chat/timer"))
+                            .size(z(12.))
+                            .text_color(color),
+                    ),
+                )
                 .child(text),
         )
         .tip(tip)
@@ -260,11 +412,19 @@ pub fn char_counter(remaining: i64) -> gpui::Div {
         .text_size(z(14.))
         .line_height(z(18.))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(tk(if remaining < 0 { idx::TEXT_FEEDBACK_CRITICAL } else { idx::TEXT_DEFAULT }))
+        .text_color(tk(if remaining < 0 {
+            idx::TEXT_FEEDBACK_CRITICAL
+        } else {
+            idx::TEXT_DEFAULT
+        }))
         .child(SharedString::from(remaining.to_string()))
 }
 
-pub fn send_button<H: 'static>(can_send: bool, on_send: fn(&mut H, &mut gpui::Window, &mut Context<H>), cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
+pub fn send_button<H: 'static>(
+    can_send: bool,
+    on_send: fn(&mut H, &mut gpui::Window, &mut Context<H>),
+    cx: &mut Context<H>,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id("send")
         .size(z(32.))
@@ -272,12 +432,26 @@ pub fn send_button<H: 'static>(can_send: bool, on_send: fn(&mut H, &mut gpui::Wi
         .flex()
         .items_center()
         .justify_center()
-        .child(gpui::svg().path(phoenix_ui_kit::icon::Icon::Send.path()).size(z(20.)).flex_none().text_color(tk(if can_send { idx::TEXT_BRAND } else { idx::ICON_MUTED })))
+        .child(
+            gpui::svg()
+                .path(phoenix_ui_kit::icon::Icon::Send.path())
+                .size(z(20.))
+                .flex_none()
+                .text_color(tk(if can_send {
+                    idx::TEXT_BRAND
+                } else {
+                    idx::ICON_MUTED
+                })),
+        )
         .when(can_send, |b| {
             b.cursor_pointer()
                 .hover(|s| s.bg(c(phoenix_theme::tok(idx::INTERACTIVE_BACKGROUND_SELECTED))))
-                .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("menu.send_message")))
+                .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                    "menu.send_message"
+                )))
                 .on_click(cx.listener(move |a, _, w, cx| on_send(a, w, cx)))
         })
-        .when(!can_send, |b| b.cursor(gpui::CursorStyle::OperationNotAllowed))
+        .when(!can_send, |b| {
+            b.cursor(gpui::CursorStyle::OperationNotAllowed)
+        })
 }

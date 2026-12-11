@@ -19,8 +19,8 @@ use phoenix_api::{
 
 use phoenix_backend::backend::AppEvent;
 use phoenix_backend::backend::ReadyData;
-use phoenix_model::Id;
 use phoenix_backend::types::home::NavEvent;
+use phoenix_model::Id;
 
 use super::{
     convert::{self, Adapter},
@@ -88,7 +88,9 @@ fn open_private(p: &std::path::Path, append: bool) -> std::io::Result<fs::File> 
 
 fn write_atomic(p: &std::path::Path, bytes: &[u8]) {
     let tmp = p.with_extension("part");
-    let ok = open_private(&tmp, false).and_then(|mut f| f.write_all(bytes)).is_ok();
+    let ok = open_private(&tmp, false)
+        .and_then(|mut f| f.write_all(bytes))
+        .is_ok();
     if !(ok && fs::rename(&tmp, p).is_ok()) {
         let _ = fs::remove_file(&tmp);
     }
@@ -110,7 +112,9 @@ impl Files {
     fn handle(&mut self, r: Rec) {
         match r.name.as_str() {
             "READY" => {
-                self.journal = open_private(&self.jp, false).ok().map(|f| BufWriter::with_capacity(JOURNAL_BUFFER, f));
+                self.journal = open_private(&self.jp, false)
+                    .ok()
+                    .map(|f| BufWriter::with_capacity(JOURNAL_BUFFER, f));
                 self.size = 0;
                 if let Some(p) = file("READY") {
                     write_atomic(&p, r.raw.as_str().as_bytes());
@@ -124,14 +128,25 @@ impl Files {
             "TYPING_START" => {}
             _ => {
                 if self.journal.is_none() && self.size == 0 && exists() {
-                    self.journal = open_private(&self.jp, true).ok().map(|f| BufWriter::with_capacity(JOURNAL_BUFFER, f));
+                    self.journal = open_private(&self.jp, true)
+                        .ok()
+                        .map(|f| BufWriter::with_capacity(JOURNAL_BUFFER, f));
                     self.size = fs::metadata(&self.jp).map_or(0, |m| m.len());
                 }
                 if let Some(w) = self.journal.as_mut() {
                     let seq = r.seq.unwrap_or(0).to_string();
                     let raw = r.raw.as_str();
                     self.size += (seq.len() + r.name.len() + raw.len() + 3) as u64;
-                    let wrote = [seq.as_bytes(), b"\t", r.name.as_bytes(), b"\t", raw.as_bytes(), b"\n"].iter().try_for_each(|b| w.write_all(b));
+                    let wrote = [
+                        seq.as_bytes(),
+                        b"\t",
+                        r.name.as_bytes(),
+                        b"\t",
+                        raw.as_bytes(),
+                        b"\n",
+                    ]
+                    .iter()
+                    .try_for_each(|b| w.write_all(b));
                     if wrote.is_err() || self.size > JOURNAL_CAP {
                         self.journal = None;
                         self.size = u64::MAX;
@@ -158,7 +173,11 @@ fn writer(rx: mpsc::Receiver<Msg>) {
         return;
     }
     let Some(jp) = journal_path() else { return };
-    let mut files = Files { jp, journal: None, size: 0 };
+    let mut files = Files {
+        jp,
+        journal: None,
+        size: 0,
+    };
     while let Ok(first) = rx.recv() {
         let mut acks = Vec::new();
         let mut next = Some(first);
@@ -197,8 +216,15 @@ static WRITER: OnceLock<Writer> = OnceLock::new();
 fn writer_handle() -> &'static Writer {
     WRITER.get_or_init(|| {
         let (tx, rx) = mpsc::channel();
-        let thread = std::thread::Builder::new().name("phoenix-snapshot".into()).spawn(move || writer(rx)).ok().map(|h| h.thread().clone());
-        Writer { tx: Mutex::new(tx), thread }
+        let thread = std::thread::Builder::new()
+            .name("phoenix-snapshot".into())
+            .spawn(move || writer(rx))
+            .ok()
+            .map(|h| h.thread().clone());
+        Writer {
+            tx: Mutex::new(tx),
+            thread,
+        }
     })
 }
 
@@ -208,15 +234,27 @@ pub fn hook() -> RawDispatchHook {
         if name == "TYPING_START" {
             return;
         }
-        let rec = Rec { name: name.to_owned(), raw, seq };
-        let _ = w.tx.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Rec(rec));
+        let rec = Rec {
+            name: name.to_owned(),
+            raw,
+            seq,
+        };
+        let _ =
+            w.tx.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .send(Msg::Rec(rec));
     })
 }
 
 pub fn flush() {
     let Some(w) = WRITER.get() else { return };
     let (ack, done) = mpsc::channel();
-    if w.tx.lock().unwrap_or_else(|e| e.into_inner()).send(Msg::Flush(ack)).is_err() {
+    if w.tx
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .send(Msg::Flush(ack))
+        .is_err()
+    {
         return;
     }
     if let Some(t) = &w.thread {
@@ -264,7 +302,11 @@ fn read_all() -> Option<Stored> {
     let ready = fs::read_to_string(file("READY")?).ok()?;
     let supplemental = file("READY_SUPPLEMENTAL").and_then(|p| fs::read_to_string(p).ok());
     let journal = journal_path().and_then(|p| fs::read(p).ok());
-    Some(Stored { ready, supplemental, journal })
+    Some(Stored {
+        ready,
+        supplemental,
+        journal,
+    })
 }
 
 fn journal_fresh() -> bool {
@@ -276,13 +318,18 @@ fn journal_fresh() -> bool {
 }
 
 fn last_seq(journal: &[u8]) -> Option<u64> {
-    journal_records(journal).filter_map(|(seq, _, _)| seq.parse::<u64>().ok().filter(|s| *s > 0)).last()
+    journal_records(journal)
+        .filter_map(|(seq, _, _)| seq.parse::<u64>().ok().filter(|s| *s > 0))
+        .last()
 }
 
 fn ready_head(raw: &str) -> Option<(String, Option<String>)> {
-    let head: std::collections::HashMap<String, &serde_json::value::RawValue> = serde_json::from_str(raw).ok()?;
+    let head: std::collections::HashMap<String, &serde_json::value::RawValue> =
+        serde_json::from_str(raw).ok()?;
     let session_id = serde_json::from_str(head.get("session_id")?.get()).ok()?;
-    let resume_url = head.get("resume_gateway_url").map_or(Some(None), |v| serde_json::from_str(v.get()).ok())?;
+    let resume_url = head
+        .get("resume_gateway_url")
+        .map_or(Some(None), |v| serde_json::from_str(v.get()).ok())?;
     Some((session_id, resume_url))
 }
 
@@ -292,24 +339,37 @@ fn hint(fresh: bool, raw: &str, journal: Option<&[u8]>) -> Option<ResumeState> {
     }
     let seq = last_seq(journal?)?;
     let (session_id, resume_url) = ready_head(raw)?;
-    Some(ResumeState { session_id, resume_url, seq })
+    Some(ResumeState {
+        session_id,
+        resume_url,
+        seq,
+    })
 }
 
 fn load(fresh: bool, hint_tx: mpsc::Sender<Option<ResumeState>>) -> Option<Loaded> {
     let t0 = std::time::Instant::now();
-    let Some(Stored { ready: raw, supplemental, journal }) = read_all() else {
+    let Some(Stored {
+        ready: raw,
+        supplemental,
+        journal,
+    }) = read_all()
+    else {
         let _ = hint_tx.send(None);
         return None;
     };
     phoenix_base::perf::span("snapshot_read", t0);
     let _ = hint_tx.send(hint(fresh, &raw, journal.as_deref()));
-    let GatewayEvent::Ready(ready) = parse_dispatch("READY", &raw) else { return None };
+    let GatewayEvent::Ready(ready) = parse_dispatch("READY", &raw) else {
+        return None;
+    };
     phoenix_base::perf::span("snapshot_parsed", t0);
     drop(raw);
     let cache = Cache::default();
     let ev = GatewayEvent::Ready(ready);
     cache.apply(&ev);
-    let GatewayEvent::Ready(ready) = ev else { return None };
+    let GatewayEvent::Ready(ready) = ev else {
+        return None;
+    };
     let me = convert::id(ready.user.id);
     let mut adapter = Adapter::new(ready.user.id, convert::Prefs::from_ready(&ready));
     let mut people = Vec::new();
@@ -334,19 +394,36 @@ fn load(fresh: bool, hint_tx: mpsc::Sender<Option<ResumeState>>) -> Option<Loade
     let resume = (fresh && !other_owner())
         .then_some(last_seq)
         .flatten()
-        .map(|seq| ResumeState { session_id: ready.session_id.clone(), resume_url: ready.resume_gateway_url.clone(), seq });
-    let core = resume.is_some().then(|| Core { cache, ready, adapter, resume });
+        .map(|seq| ResumeState {
+            session_id: ready.session_id.clone(),
+            resume_url: ready.resume_gateway_url.clone(),
+            seq,
+        });
+    let core = resume.is_some().then(|| Core {
+        cache,
+        ready,
+        adapter,
+        resume,
+    });
     Some(((data, events), core))
 }
 
 fn presence_events(events: Vec<AppEvent>) -> impl Iterator<Item = AppEvent> {
     events.into_iter().filter(|e| {
-        matches!(e, AppEvent::PresenceReset | AppEvent::PresenceUpdate { .. } | AppEvent::Activities { .. } | AppEvent::Nav(NavEvent::Activity { .. }))
+        matches!(
+            e,
+            AppEvent::PresenceReset
+                | AppEvent::PresenceUpdate { .. }
+                | AppEvent::Activities { .. }
+                | AppEvent::Nav(NavEvent::Activity { .. })
+        )
     })
 }
 
 fn compact_people(people: &mut Vec<AppEvent>, me: Id) {
-    let reset = people.iter().rposition(|e| matches!(e, AppEvent::PresenceReset));
+    let reset = people
+        .iter()
+        .rposition(|e| matches!(e, AppEvent::PresenceReset));
     let key = |e: &AppEvent| match e {
         AppEvent::PresenceUpdate { user, .. } if *user != me => Some((0u8, *user)),
         AppEvent::Activities { user, .. } if *user != me => Some((1, *user)),
@@ -367,7 +444,10 @@ fn compact_people(people: &mut Vec<AppEvent>, me: Id) {
 
 fn journal_lines(journal: &[u8]) -> impl Iterator<Item = Option<&str>> {
     let body = journal.strip_suffix(b"\n").unwrap_or(journal);
-    let lines = (!journal.is_empty()).then(|| body.split(|b| *b == b'\n')).into_iter().flatten();
+    let lines = (!journal.is_empty())
+        .then(|| body.split(|b| *b == b'\n'))
+        .into_iter()
+        .flatten();
     lines.map(|l| std::str::from_utf8(l.strip_suffix(b"\r").unwrap_or(l)).ok())
 }
 
@@ -378,7 +458,13 @@ fn journal_records(journal: &[u8]) -> impl Iterator<Item = (&str, &str, &str)> {
     })
 }
 
-fn replay(journal: &[u8], cache: &Cache, adapter: &mut Adapter, people: &mut Vec<AppEvent>, me: Id) -> Option<u64> {
+fn replay(
+    journal: &[u8],
+    cache: &Cache,
+    adapter: &mut Adapter,
+    people: &mut Vec<AppEvent>,
+    me: Id,
+) -> Option<u64> {
     let mut last = None;
     let mut compact_at = COMPACT_AT;
     for (seq, name, raw) in journal_records(journal) {
@@ -430,7 +516,10 @@ pub fn preload() {
         })
         .is_ok()
     {
-        *SHARED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Shared { rx: Some(rx), ..Default::default() });
+        *SHARED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Shared {
+            rx: Some(rx),
+            ..Default::default()
+        });
         *HINT.lock().unwrap_or_else(|e| e.into_inner()) = Some(hint_rx);
         FRESH.store(fresh, Ordering::Relaxed);
     }
@@ -475,7 +564,11 @@ pub fn settle() {
 }
 
 pub fn take_core(hint: &ResumeState) -> Option<Core> {
-    with_loaded(|s| s.core.take()).filter(|c| c.resume.as_ref().is_some_and(|r| r.session_id == hint.session_id && r.resume_url == hint.resume_url && r.seq == hint.seq))
+    with_loaded(|s| s.core.take()).filter(|c| {
+        c.resume.as_ref().is_some_and(|r| {
+            r.session_id == hint.session_id && r.resume_url == hint.resume_url && r.seq == hint.seq
+        })
+    })
 }
 
 #[cfg(test)]
@@ -493,9 +586,20 @@ mod tests {
     fn replayed_presence_keeps_only_the_last_state_per_user() {
         use phoenix_model::Presence;
         let me = Id(1);
-        let pu = |u: u64, presence| AppEvent::PresenceUpdate { user: Id(u), presence };
-        let acts = |u: u64| AppEvent::Activities { user: Id(u), activities: Vec::new() };
-        let nav = |u: u64, a: Option<&'static str>| AppEvent::Nav(NavEvent::Activity { user: Id(u), activity: a.map(Into::into) });
+        let pu = |u: u64, presence| AppEvent::PresenceUpdate {
+            user: Id(u),
+            presence,
+        };
+        let acts = |u: u64| AppEvent::Activities {
+            user: Id(u),
+            activities: Vec::new(),
+        };
+        let nav = |u: u64, a: Option<&'static str>| {
+            AppEvent::Nav(NavEvent::Activity {
+                user: Id(u),
+                activity: a.map(Into::into),
+            })
+        };
         let mut people = vec![
             pu(2, Presence::Online),
             acts(2),
@@ -514,7 +618,9 @@ mod tests {
             .map(|e| match e {
                 AppEvent::PresenceUpdate { user, presence } => format!("p{}:{presence:?}", user.0),
                 AppEvent::Activities { user, .. } => format!("a{}", user.0),
-                AppEvent::Nav(NavEvent::Activity { user, activity }) => format!("n{}:{activity:?}", user.0),
+                AppEvent::Nav(NavEvent::Activity { user, activity }) => {
+                    format!("n{}:{activity:?}", user.0)
+                }
                 AppEvent::PresenceReset => "reset".into(),
                 _ => "other".into(),
             })
@@ -525,7 +631,14 @@ mod tests {
     #[test]
     fn journal_lines_match_buffered_line_reading() {
         use std::io::BufRead;
-        let cases: [&[u8]; 6] = [b"", b"\n", b"1\tA\t{}\n2\tB\t{}\n", b"1\tA\t{}\r\n2\tB\t{\"x\":1}", b"1\tA\t{}\n\n3\tC\t{}\n", b"1\tA\t{}\n2\tB\t\xff\n3\tC\t{}\n"];
+        let cases: [&[u8]; 6] = [
+            b"",
+            b"\n",
+            b"1\tA\t{}\n2\tB\t{}\n",
+            b"1\tA\t{}\r\n2\tB\t{\"x\":1}",
+            b"1\tA\t{}\n\n3\tC\t{}\n",
+            b"1\tA\t{}\n2\tB\t\xff\n3\tC\t{}\n",
+        ];
         for bytes in cases {
             let mut want = Vec::new();
             for line in std::io::Cursor::new(bytes).lines() {
@@ -563,12 +676,24 @@ mod tests {
     #[test]
     fn ready_head_matches_the_full_ready_parse() {
         let raw = r#"{"v":9,"user":{"id":"1","username":"a","discriminator":"0"},"guilds":[{"id":"2","name":"x"}],"session_id":"abc","resume_gateway_url":"wss://r.example"}"#;
-        assert_eq!(ready_head(raw), Some(("abc".into(), Some("wss://r.example".into()))));
+        assert_eq!(
+            ready_head(raw),
+            Some(("abc".into(), Some("wss://r.example".into())))
+        );
         if let GatewayEvent::Ready(r) = parse_dispatch("READY", raw) {
-            assert_eq!(ready_head(raw), Some((r.session_id.clone(), r.resume_gateway_url.clone())));
+            assert_eq!(
+                ready_head(raw),
+                Some((r.session_id.clone(), r.resume_gateway_url.clone()))
+            );
         }
-        assert_eq!(ready_head(r#"{"session_id":"abc"}"#), Some(("abc".into(), None)));
-        assert_eq!(ready_head(r#"{"session_id":"abc","resume_gateway_url":null}"#), Some(("abc".into(), None)));
+        assert_eq!(
+            ready_head(r#"{"session_id":"abc"}"#),
+            Some(("abc".into(), None))
+        );
+        assert_eq!(
+            ready_head(r#"{"session_id":"abc","resume_gateway_url":null}"#),
+            Some(("abc".into(), None))
+        );
         assert_eq!(ready_head(r#"{"user":{}}"#), None);
     }
 
@@ -597,8 +722,15 @@ mod tests {
         let d = scratch("reopen");
         let p = d.join("owner.lock");
         let _first = try_own(&p).expect("first owner");
-        let again = fs::OpenOptions::new().read(true).write(true).open(&p).unwrap();
-        assert!(matches!(again.try_lock(), Err(fs::TryLockError::WouldBlock)));
+        let again = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&p)
+            .unwrap();
+        assert!(matches!(
+            again.try_lock(),
+            Err(fs::TryLockError::WouldBlock)
+        ));
         let _ = fs::remove_dir_all(&d);
     }
 }

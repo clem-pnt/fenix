@@ -40,7 +40,8 @@ pub struct Activity {
 
 impl Activity {
     pub fn is_xbox(&self) -> bool {
-        self.application_id.as_deref() == Some(XBOX_APPLICATION_ID) || self.platform.as_deref() == Some("xbox")
+        self.application_id.as_deref() == Some(XBOX_APPLICATION_ID)
+            || self.platform.as_deref() == Some("xbox")
     }
 
     pub fn is_embedded(&self) -> bool {
@@ -68,7 +69,10 @@ impl Activity {
                 s.into()
             }
             ActivityKind::Playing => phoenix_i18n::t!("activity.playing_n", n = n),
-            ActivityKind::Streaming => phoenix_i18n::t!("activity.streaming_n", n = self.details.as_ref().unwrap_or(n)),
+            ActivityKind::Streaming => phoenix_i18n::t!(
+                "activity.streaming_n",
+                n = self.details.as_ref().unwrap_or(n)
+            ),
             ActivityKind::Listening => phoenix_i18n::t!("activity.listening_n", n = n),
             ActivityKind::Watching => phoenix_i18n::t!("activity.watching_n", n = n),
             ActivityKind::Competing => phoenix_i18n::t!("activity.competing_n", n = n),

@@ -99,7 +99,19 @@ fn literal_attrs(obj: &str) -> Vec<(String, String)> {
 fn attr_ok(k: &str) -> bool {
     matches!(
         k,
-        "d" | "cx" | "cy" | "r" | "rx" | "ry" | "x" | "y" | "width" | "height" | "points" | "fillRule" | "clipRule" | "transform"
+        "d" | "cx"
+            | "cy"
+            | "r"
+            | "rx"
+            | "ry"
+            | "x"
+            | "y"
+            | "width"
+            | "height"
+            | "points"
+            | "fillRule"
+            | "clipRule"
+            | "transform"
     )
 }
 
@@ -107,7 +119,11 @@ fn by_path(js: &str, prefix: &str) -> Option<String> {
     let at = js.find(&format!("d:\"{prefix}"))?;
     let start = at.saturating_sub(600);
     let start = (start..at).find(|i| js.is_char_boundary(*i))?;
-    let open = start + ["=function(", ":function(", "function "].iter().filter_map(|n| js[start..at].rfind(n)).max()?;
+    let open = start
+        + ["=function(", ":function(", "function "]
+            .iter()
+            .filter_map(|n| js[start..at].rfind(n))
+            .max()?;
     let open = open + js[open..].find('{')?;
     let close = close_brace(js.as_bytes(), open)?;
     if close < at {
@@ -156,7 +172,10 @@ fn build(body: &str, second: bool) -> Option<String> {
         .unwrap_or_else(|| "0 0 24 24".into());
     let secondary = body.find("secondaryColor:").map(|i| {
         let v = &body[i + "secondaryColor:".len()..];
-        v[..v.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$')).unwrap_or(v.len())].to_owned()
+        v[..v
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '$'))
+            .unwrap_or(v.len())]
+            .to_owned()
     });
     let mut shapes = String::new();
     for tag in SHAPES {
@@ -165,15 +184,23 @@ fn build(body: &str, second: bool) -> Option<String> {
         while let Some(p) = root[f..].find(&pat) {
             let o = f + p + pat.len() - 1;
             let c = close_brace(root.as_bytes(), o)?;
-            let is_second = secondary.as_deref().filter(|v| !v.is_empty()).is_some_and(|sv| {
-                let obj = &root[o + 1..c];
-                obj.contains(&format!("typeof {sv}?")) || obj.contains(&format!("fill:{sv},")) || obj.contains(&format!("fill:{sv}}}"))
-            });
+            let is_second = secondary
+                .as_deref()
+                .filter(|v| !v.is_empty())
+                .is_some_and(|sv| {
+                    let obj = &root[o + 1..c];
+                    obj.contains(&format!("typeof {sv}?"))
+                        || obj.contains(&format!("fill:{sv},"))
+                        || obj.contains(&format!("fill:{sv}}}"))
+                });
             if is_second != second {
                 f = c;
                 continue;
             }
-            let attrs: Vec<_> = literal_attrs(&root[o + 1..c]).into_iter().filter(|(k, _)| attr_ok(k)).collect();
+            let attrs: Vec<_> = literal_attrs(&root[o + 1..c])
+                .into_iter()
+                .filter(|(k, _)| attr_ok(k))
+                .collect();
             if !attrs.is_empty() {
                 shapes.push('<');
                 shapes.push_str(tag);
@@ -190,9 +217,17 @@ fn build(body: &str, second: bool) -> Option<String> {
     }
     let evenodd = root.find("(\"g\",{").is_some_and(|g| {
         let o = g + "(\"g\",".len();
-        close_brace(root.as_bytes(), o).is_some_and(|c| literal_attrs(&root[o + 1..c]).iter().any(|(k, v)| k == "fillRule" && v == "evenodd"))
+        close_brace(root.as_bytes(), o).is_some_and(|c| {
+            literal_attrs(&root[o + 1..c])
+                .iter()
+                .any(|(k, v)| k == "fillRule" && v == "evenodd")
+        })
     });
-    let rule = if evenodd { r#" fill-rule="evenodd""# } else { "" };
+    let rule = if evenodd {
+        r#" fill-rule="evenodd""#
+    } else {
+        ""
+    };
     Some(format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view_box}" fill="black"{rule}>{shapes}</svg>"#
     ))
@@ -205,7 +240,10 @@ mod tests {
     #[test]
     fn extracts_literal_shapes() {
         let s = icon_svg(JS, "DemoIcon").unwrap();
-        assert!(s.contains(r#"<path fill-rule="evenodd" d="M1 1h2v2z"/>"#), "{s}");
+        assert!(
+            s.contains(r#"<path fill-rule="evenodd" d="M1 1h2v2z"/>"#),
+            "{s}"
+        );
         assert!(s.contains(r#"<circle cx="12" cy="12" r="3"/>"#), "{s}");
         assert!(icon_svg(JS, "MissingIcon").is_none());
     }
@@ -214,26 +252,43 @@ mod tests {
     fn finds_an_inline_component_by_its_path() {
         let js = r#"let o=function(e){let{width:t=16,color:r="currentColor"}=e;return(0,i.jsx)("svg",{width:t,viewBox:"0 0 16 16",children:(0,i.jsx)("path",{fill:r,fillRule:"evenodd",d:"M5.5 0.4C6 0 8 1z"})})};"#;
         let s = icon_svg(js, "path:M5.5 0.4").unwrap();
-        assert!(s.contains(r#"viewBox="0 0 16 16""#) && s.contains(r#"d="M5.5 0.4C6 0 8 1z""#), "{s}");
+        assert!(
+            s.contains(r#"viewBox="0 0 16 16""#) && s.contains(r#"d="M5.5 0.4C6 0 8 1z""#),
+            "{s}"
+        );
     }
 
     #[test]
     fn finds_an_exported_module_component_by_its_path() {
         let js = r#"881548(e,t,n){n.d(t,{},{A:function(e){let{width:t=16,height:n=16,color:a="currentColor",foreground:i,...s}=e;return(0,l.jsxs)("svg",{width:t,height:n,viewBox:"0 0 16 16",fill:"none",children:[(0,l.jsx)("path",{d:"M8 6.66659C9 6 8 5z",className:i??void 0,fill:a}),(0,l.jsx)("path",{fillRule:"evenodd",clipRule:"evenodd",d:"M11 11.5z",fill:a})]})}})}"#;
         let s = icon_svg(js, "path:M8 6.66659C").unwrap();
-        assert!(s.contains(r#"viewBox="0 0 16 16""#) && s.contains(r#"d="M8 6.66659C9 6 8 5z""#) && s.contains(r#"fill-rule="evenodd" clip-rule="evenodd" d="M11 11.5z""#), "{s}");
+        assert!(
+            s.contains(r#"viewBox="0 0 16 16""#)
+                && s.contains(r#"d="M8 6.66659C9 6 8 5z""#)
+                && s.contains(r#"fill-rule="evenodd" clip-rule="evenodd" d="M11 11.5z""#),
+            "{s}"
+        );
     }
     #[test]
     fn keeps_the_even_odd_rule_of_a_wrapping_group() {
         let js = r#"224016(e,t,n){n.d(t,{},{A:function(e){let{width:t=106,height:n=26}=e;return(0,i.jsxs)("svg",{width:t,height:n,viewBox:"0 0 106 26",children:[(0,i.jsx)("title",{children:"Nitro"}),(0,i.jsx)("g",{fill:"none",fillRule:"evenodd",children:(0,i.jsx)("path",{className:s,fill:a,d:"M9 8L7 1z"})})]})}})}"#;
         let s = icon_svg(js, "path:M9 8L7").unwrap();
-        assert!(s.contains(r#"viewBox="0 0 106 26""#) && s.contains(r#"fill-rule="evenodd""#) && s.contains(r#"d="M9 8L7 1z""#), "{s}");
+        assert!(
+            s.contains(r#"viewBox="0 0 106 26""#)
+                && s.contains(r#"fill-rule="evenodd""#)
+                && s.contains(r#"d="M9 8L7 1z""#),
+            "{s}"
+        );
     }
 
     #[test]
     fn finds_a_named_function_component_by_its_path() {
         let js = r#"var S=n(1);function T(e){let{width:t=16,height:n=16,color:r="currentColor",foreground:a,...s}=e;return(0,i.jsx)("svg",{...(0,g.A)(s),width:t,height:n,viewBox:"0 0 24 24",children:(0,i.jsx)("path",{className:a,fill:r,d:"M12,5 L12,1 L7,6 L12,11 L12,7 Z"})})}var N=n(2);"#;
         let s = icon_svg(js, "path:M12,5 L12,1 L7,6 L12,11").unwrap();
-        assert!(s.contains(r#"viewBox="0 0 24 24""#) && s.contains(r#"d="M12,5 L12,1 L7,6 L12,11 L12,7 Z""#), "{s}");
+        assert!(
+            s.contains(r#"viewBox="0 0 24 24""#)
+                && s.contains(r#"d="M12,5 L12,1 L7,6 L12,11 L12,7 Z""#),
+            "{s}"
+        );
     }
 }

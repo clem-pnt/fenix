@@ -1,9 +1,12 @@
-use gpui::{Div, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, img, prelude::FluentBuilder};
+use gpui::{
+    Div, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, div, img,
+    prelude::FluentBuilder,
+};
 
+pub use phoenix_backend::types::profile_activity::RecentGame;
+pub use phoenix_backend::types::profile_activity::apply_icons;
+pub use phoenix_backend::types::profile_activity::parse_outbox;
 use phoenix_theme::z;
-pub use phoenix_backend::types::profile_activity::{RecentGame};
-pub use phoenix_backend::types::profile_activity::{apply_icons};
-pub use phoenix_backend::types::profile_activity::{parse_outbox};
 
 pub fn ago(created: i64, now: i64) -> SharedString {
     let d = now - created;
@@ -37,8 +40,19 @@ fn badge(icon: &str, label: SharedString, col: &Colors) -> Div {
         .flex()
         .items_center()
         .gap(z(4.))
-        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(12.)).text_color(col.strong))
-        .child(div().text_size(z(12.)).line_height(z(16.)).text_color(col.muted).child(label))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(12.))
+                .text_color(col.strong),
+        )
+        .child(
+            div()
+                .text_size(z(12.))
+                .line_height(z(16.))
+                .text_color(col.muted)
+                .child(label),
+        )
 }
 
 fn card(g: &RecentGame, now: i64, col: &Colors) -> Div {
@@ -57,8 +71,17 @@ fn card(g: &RecentGame, now: i64, col: &Colors) -> Div {
         .flex()
         .gap(z(12.))
         .child(match &g.icon {
-            Some(u) => img(u.clone()).size(z(60.)).rounded(z(8.)).flex_none().into_any_element(),
-            None => div().size(z(60.)).rounded(z(8.)).flex_none().bg(col.card).into_any_element(),
+            Some(u) => img(u.clone())
+                .size(z(60.))
+                .rounded(z(8.))
+                .flex_none()
+                .into_any_element(),
+            None => div()
+                .size(z(60.))
+                .rounded(z(8.))
+                .flex_none()
+                .bg(col.card)
+                .into_any_element(),
         })
         .child(
             div()
@@ -69,15 +92,23 @@ fn card(g: &RecentGame, now: i64, col: &Colors) -> Div {
                 .flex()
                 .flex_col()
                 .gap(z(4.))
-                .child(div().text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::SEMIBOLD).text_color(col.strong).child(g.name.clone()))
+                .child(
+                    div()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(col.strong)
+                        .child(g.name.clone()),
+                )
                 .child(div().flex().flex_wrap().gap_x(z(8.)).children(badges)),
         )
         .child(
-            div()
-                .absolute()
-                .top(z(12.))
-                .right(z(16.))
-                .child(gpui::svg().path(phoenix_theme::icons::path("more-horizontal")).size(z(16.)).text_color(col.strong)),
+            div().absolute().top(z(12.)).right(z(16.)).child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("more-horizontal"))
+                    .size(z(16.))
+                    .text_color(col.strong),
+            ),
         )
 }
 
@@ -91,7 +122,14 @@ pub fn render(games: &[RecentGame], own: bool, col: &Colors) -> Div {
             div()
                 .flex()
                 .flex_col()
-                .child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(col.muted).child(phoenix_i18n::t!("pa.recent")))
+                .child(
+                    div()
+                        .text_size(z(12.))
+                        .line_height(z(16.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(col.muted)
+                        .child(phoenix_i18n::t!("pa.recent")),
+                )
                 .when(own, |d| {
                     d.child(
                         div()
@@ -102,11 +140,21 @@ pub fn render(games: &[RecentGame], own: bool, col: &Colors) -> Div {
                             .line_height(z(16.))
                             .text_color(col.strong)
                             .child(phoenix_i18n::t!("pa.recent_hint"))
-                            .child(div().text_color(col.link).child(phoenix_i18n::t!("pa.learn_more"))),
+                            .child(
+                                div()
+                                    .text_color(col.link)
+                                    .child(phoenix_i18n::t!("pa.learn_more")),
+                            ),
                     )
                 }),
         )
-        .child(div().flex().flex_col().gap(z(8.)).children(games.iter().map(|g| card(g, now, col))))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(z(8.))
+                .children(games.iter().map(|g| card(g, now, col))),
+        )
 }
 
 #[cfg(test)]
@@ -127,10 +175,25 @@ mod tests {
         assert!(g[0].first_time);
         assert_eq!(g[0].streak_days, Some(4));
         apply_icons(&mut g, &json!([{"id": "5", "icon": "abc"}]));
-        assert_eq!(g[0].icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/5/abc.png?size=128"));
-        assert_eq!(ago(0, 2 * 86_400 + 5), phoenix_i18n::t!("time.days_ago_short", n = 2));
-        assert_eq!(ago(0, 19 * 3600), phoenix_i18n::t!("time.days_ago_short", n = 1));
-        assert_eq!(ago(0, 11 * 3600 + 1900), phoenix_i18n::t!("time.hours_ago_short", n = 12));
-        assert_eq!(ago(0, 10 * 86_400), phoenix_i18n::t!("time.weeks_ago_short", n = 1));
+        assert_eq!(
+            g[0].icon.as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/5/abc.png?size=128")
+        );
+        assert_eq!(
+            ago(0, 2 * 86_400 + 5),
+            phoenix_i18n::t!("time.days_ago_short", n = 2)
+        );
+        assert_eq!(
+            ago(0, 19 * 3600),
+            phoenix_i18n::t!("time.days_ago_short", n = 1)
+        );
+        assert_eq!(
+            ago(0, 11 * 3600 + 1900),
+            phoenix_i18n::t!("time.hours_ago_short", n = 12)
+        );
+        assert_eq!(
+            ago(0, 10 * 86_400),
+            phoenix_i18n::t!("time.weeks_ago_short", n = 1)
+        );
     }
 }

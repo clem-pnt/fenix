@@ -90,5 +90,9 @@ impl Icon {
 }
 
 pub fn icon(i: Icon, size: f32, color: Hsla) -> gpui::Svg {
-    svg().path(i.path()).size(px(size)).flex_none().text_color(color)
+    svg()
+        .path(i.path())
+        .size(px(size))
+        .flex_none()
+        .text_color(color)
 }

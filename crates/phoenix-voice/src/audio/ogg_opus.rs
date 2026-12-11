@@ -53,7 +53,11 @@ pub fn decode(bytes: &[u8]) -> Option<Pcm> {
     }
     let skip = (pre_skip * channels as usize).min(samples.len());
     samples.drain(..skip);
-    (!samples.is_empty()).then_some(Pcm { rate: 48_000, channels, samples })
+    (!samples.is_empty()).then_some(Pcm {
+        rate: 48_000,
+        channels,
+        samples,
+    })
 }
 
 #[cfg(test)]
@@ -94,7 +98,9 @@ mod tests {
         head.extend(48_000u32.to_le_bytes());
         head.extend([0u8, 0, 0]);
         let mut enc = OpusEncoder::new(true, 64_000).unwrap();
-        let pcm: Vec<i16> = (0..960 * 2).map(|i| ((i as f32 * 0.05).sin() * 8000.0) as i16).collect();
+        let pcm: Vec<i16> = (0..960 * 2)
+            .map(|i| ((i as f32 * 0.05).sin() * 8000.0) as i16)
+            .collect();
         let a = enc.encode(&pcm).unwrap();
         let b = enc.encode(&pcm).unwrap();
         let big = vec![7u8; 600];

@@ -39,7 +39,9 @@ impl KeyStore for KeyringKeyStore {
         if cfg!(test) || phoenix_base::paths::is_sandboxed() {
             return Err("keyring disabled in sandbox".into());
         }
-        Self::entry(id)?.set_secret(value).map_err(|e| e.to_string())
+        Self::entry(id)?
+            .set_secret(value)
+            .map_err(|e| e.to_string())
     }
     fn delete(&self, id: &str) -> Result<(), String> {
         if cfg!(test) || phoenix_base::paths::is_sandboxed() {
@@ -54,14 +56,21 @@ impl KeyStore for KeyringKeyStore {
 
 impl State {
     const fn new() -> Self {
-        Self { enabled: AtomicBool::new(false), session: RwLock::new(None) }
+        Self {
+            enabled: AtomicBool::new(false),
+            session: RwLock::new(None),
+        }
     }
 
     fn set_session(&self, id: Option<String>) {
         *self.session.write() = id.filter(|s| persisted_key::valid_session_id(s));
     }
 
-    fn toggle(&self, enabled: bool, store: Arc<dyn KeyStore>) -> Option<std::thread::JoinHandle<()>> {
+    fn toggle(
+        &self,
+        enabled: bool,
+        store: Arc<dyn KeyStore>,
+    ) -> Option<std::thread::JoinHandle<()>> {
         let was = self.enabled.swap(enabled, Ordering::SeqCst);
         if !was || enabled {
             return None;
@@ -78,7 +87,10 @@ impl State {
         if !self.enabled.load(Ordering::SeqCst) {
             return None;
         }
-        self.session.read().clone().map(|session_id| PersistentKey { store, session_id })
+        self.session
+            .read()
+            .clone()
+            .map(|session_id| PersistentKey { store, session_id })
     }
 }
 

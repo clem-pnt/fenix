@@ -1,12 +1,15 @@
 use std::rc::Rc;
 
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 use gpui::Entity;
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
 use phoenix_host::AppHost;
 use phoenix_theme::{c, generated::idx, tok, z};
-use phoenix_ui_kit::tag::Tag as _;
 use phoenix_ui_kit::modal::Action;
+use phoenix_ui_kit::tag::Tag as _;
 
 pub fn close_action<H: AppHost>(cx: &mut Context<H>) -> Action {
     let e = cx.entity();
@@ -33,28 +36,74 @@ pub fn strong_ranges(s: &str) -> (String, Vec<std::ops::Range<usize>>) {
 
 pub fn strong_marked(s: &str) -> gpui::StyledText {
     let (text, ranges) = strong_ranges(s);
-    gpui::StyledText::new(text).with_highlights(
-        ranges.into_iter().map(|r| (r, gpui::HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })),
-    )
+    gpui::StyledText::new(text).with_highlights(ranges.into_iter().map(|r| {
+        (
+            r,
+            gpui::HighlightStyle {
+                font_weight: Some(FontWeight::SEMIBOLD),
+                ..Default::default()
+            },
+        )
+    }))
 }
 
-pub fn card<H: AppHost>(width: f32, title: SharedString, subtitle: Option<SharedString>, body: AnyElement, footer: Option<AnyElement>, cx: &mut Context<H>) -> AnyElement {
+pub fn card<H: AppHost>(
+    width: f32,
+    title: SharedString,
+    subtitle: Option<SharedString>,
+    body: AnyElement,
+    footer: Option<AnyElement>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     card_with(width, title, subtitle, body, footer, close_action(cx))
 }
 
-pub fn card_with(width: f32, title: SharedString, subtitle: Option<SharedString>, body: AnyElement, footer: Option<AnyElement>, close: Action) -> AnyElement {
-    card_rich(width, title, subtitle.map(|s| strong_marked(&s).into_any_element()), body, footer, close)
+pub fn card_with(
+    width: f32,
+    title: SharedString,
+    subtitle: Option<SharedString>,
+    body: AnyElement,
+    footer: Option<AnyElement>,
+    close: Action,
+) -> AnyElement {
+    card_rich(
+        width,
+        title,
+        subtitle.map(|s| strong_marked(&s).into_any_element()),
+        body,
+        footer,
+        close,
+    )
 }
 
-pub fn card_max<H: AppHost>(width: f32, max_h: f32, title: SharedString, body: AnyElement, cx: &mut Context<H>) -> AnyElement {
+pub fn card_max<H: AppHost>(
+    width: f32,
+    max_h: f32,
+    title: SharedString,
+    body: AnyElement,
+    cx: &mut Context<H>,
+) -> AnyElement {
     card_sized(width, max_h, title, None, body, None, close_action(cx))
 }
 
-pub fn card_rich(width: f32, title: SharedString, subtitle: Option<AnyElement>, body: AnyElement, footer: Option<AnyElement>, close: Action) -> AnyElement {
+pub fn card_rich(
+    width: f32,
+    title: SharedString,
+    subtitle: Option<AnyElement>,
+    body: AnyElement,
+    footer: Option<AnyElement>,
+    close: Action,
+) -> AnyElement {
     card_sized(width, 720., title, subtitle, body, footer, close)
 }
 
-pub fn card_bare(width: f32, backdrop: AnyElement, body: AnyElement, footer: Option<AnyElement>, close: Action) -> AnyElement {
+pub fn card_bare(
+    width: f32,
+    backdrop: AnyElement,
+    body: AnyElement,
+    footer: Option<AnyElement>,
+    close: Action,
+) -> AnyElement {
     card_inner(width, 720., Err(backdrop), body, footer, close, false)
 }
 
@@ -67,11 +116,35 @@ pub fn card_sized(
     footer: Option<AnyElement>,
     close: Action,
 ) -> AnyElement {
-    card_inner(width, max_h, Ok((title, subtitle)), body, footer, close, false)
+    card_inner(
+        width,
+        max_h,
+        Ok((title, subtitle)),
+        body,
+        footer,
+        close,
+        false,
+    )
 }
 
-pub fn card_scrolling(width: f32, max_h: f32, title: SharedString, body: AnyElement, footer: Option<AnyElement>, close: Action, scrolls: bool) -> AnyElement {
-    card_inner(width, max_h, Ok((title, None)), body, footer, close, scrolls)
+pub fn card_scrolling(
+    width: f32,
+    max_h: f32,
+    title: SharedString,
+    body: AnyElement,
+    footer: Option<AnyElement>,
+    close: Action,
+    scrolls: bool,
+) -> AnyElement {
+    card_inner(
+        width,
+        max_h,
+        Ok((title, None)),
+        body,
+        footer,
+        close,
+        scrolls,
+    )
 }
 
 fn card_inner(
@@ -112,12 +185,17 @@ fn card_inner(
         .pb(z(16.))
         .flex()
         .flex_col()
-        .node_opt("card", phoenix_ui_kit::tag::id_for(|| match &head {
-            Some((t, _)) => format!("modal-{}", phoenix_ui_kit::tag::slug(t)),
-            None => "modal-bare".into(),
-        }))
+        .node_opt(
+            "card",
+            phoenix_ui_kit::tag::id_for(|| match &head {
+                Some((t, _)) => format!("modal-{}", phoenix_ui_kit::tag::slug(t)),
+                None => "modal-bare".into(),
+            }),
+        )
         .children(head.map(|(title, subtitle)| {
-            let tid = phoenix_ui_kit::tag::id_for(|| format!("modal-title-{}", phoenix_ui_kit::tag::slug(&title)));
+            let tid = phoenix_ui_kit::tag::id_for(|| {
+                format!("modal-title-{}", phoenix_ui_kit::tag::slug(&title))
+            });
             div()
                 .flex_none()
                 .pt(z(16.))
@@ -127,13 +205,63 @@ fn card_inner(
                 .flex_col()
                 .gap(z(8.))
                 .node("header", || "modal-header".into())
-                .child(div().pr(z(36.)).child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).node_opt("heading", tid).node("heading", || "modal-title".into()).child(title)))
-                .children(subtitle.map(|s| div().text_size(z(16.)).line_height(z(20.)).text_color(c(tok(idx::TEXT_SUBTLE))).node("text", || "modal-subtitle".into()).child(s)))
+                .child(
+                    div().pr(z(36.)).child(
+                        div()
+                            .text_size(z(20.))
+                            .line_height(z(24.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(c(tok(idx::TEXT_STRONG)))
+                            .node_opt("heading", tid)
+                            .node("heading", || "modal-title".into())
+                            .child(title),
+                    ),
+                )
+                .children(subtitle.map(|s| {
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .text_color(c(tok(idx::TEXT_SUBTLE)))
+                        .node("text", || "modal-subtitle".into())
+                        .child(s)
+                }))
         }))
-        .child(div().flex_none().h(z(16.)).when(scrolls, |d| d.h(z(16. + hair)).border_b(z(hair)).border_color(c(tok(idx::BORDER_SUBTLE)))))
-        .child(div().id("amodal-body").px(z(24.)).flex().flex_col().flex_shrink_1().min_h_0().overflow_y_scroll().text_size(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))).node("region", || "modal-body".into()).child(body))
-        .child(div().flex_none().h(z(8.)).when(scrolls, |d| d.h(z(8. + hair)).border_t(z(hair)).border_color(c(tok(idx::BORDER_SUBTLE)))))
-        .children(footer.map(|f| div().flex_none().pt(z(16.)).px(z(24.)).pb(z(8.)).flex().gap(z(8.)).justify_end().node("footer", || "modal-footer".into()).child(f)))
+        .child(div().flex_none().h(z(16.)).when(scrolls, |d| {
+            d.h(z(16. + hair))
+                .border_b(z(hair))
+                .border_color(c(tok(idx::BORDER_SUBTLE)))
+        }))
+        .child(
+            div()
+                .id("amodal-body")
+                .px(z(24.))
+                .flex()
+                .flex_col()
+                .flex_shrink_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .text_size(z(16.))
+                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                .node("region", || "modal-body".into())
+                .child(body),
+        )
+        .child(div().flex_none().h(z(8.)).when(scrolls, |d| {
+            d.h(z(8. + hair))
+                .border_t(z(hair))
+                .border_color(c(tok(idx::BORDER_SUBTLE)))
+        }))
+        .children(footer.map(|f| {
+            div()
+                .flex_none()
+                .pt(z(16.))
+                .px(z(24.))
+                .pb(z(8.))
+                .flex()
+                .gap(z(8.))
+                .justify_end()
+                .node("footer", || "modal-footer".into())
+                .child(f)
+        }))
         .child(
             div()
                 .id("amodal-close")
@@ -149,12 +277,24 @@ fn card_inner(
                 .node("button", || "modal-close".into())
                 .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
                 .on_click(move |_, w, cx| close(w, cx))
-                .child(gpui::svg().path(phoenix_theme::icons::path("close")).size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("close"))
+                        .size(z(20.))
+                        .text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                ),
         );
     phoenix_ui_kit::modal::frame("amodal-backdrop", close2, el)
 }
 
-pub fn sub_frame(id: &'static str, width: f32, title: SharedString, body: AnyElement, footer: AnyElement, close: Action) -> AnyElement {
+pub fn sub_frame(
+    id: &'static str,
+    width: f32,
+    title: SharedString,
+    body: AnyElement,
+    footer: AnyElement,
+    close: Action,
+) -> AnyElement {
     let c2 = close.clone();
     let card = div()
         .relative()
@@ -168,9 +308,30 @@ pub fn sub_frame(id: &'static str, width: f32, title: SharedString, body: AnyEle
         .pb(z(16.))
         .flex()
         .flex_col()
-        .child(div().pt(z(16.)).px(z(24.)).pb(z(8.)).pr(z(60.)).node("header", || "modal-header".into()).child(crate::settings_form::text(title, 20., 24., idx::TEXT_STRONG).font_weight(FontWeight::SEMIBOLD).node("heading", || "modal-title".into())))
+        .child(
+            div()
+                .pt(z(16.))
+                .px(z(24.))
+                .pb(z(8.))
+                .pr(z(60.))
+                .node("header", || "modal-header".into())
+                .child(
+                    crate::settings_form::text(title, 20., 24., idx::TEXT_STRONG)
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .node("heading", || "modal-title".into()),
+                ),
+        )
         .child(body)
-        .child(div().pt(z(16.)).px(z(24.)).pb(z(8.)).flex().gap(z(8.)).node("footer", || "modal-footer".into()).child(footer))
+        .child(
+            div()
+                .pt(z(16.))
+                .px(z(24.))
+                .pb(z(8.))
+                .flex()
+                .gap(z(8.))
+                .node("footer", || "modal-footer".into())
+                .child(footer),
+        )
         .child(
             div()
                 .id(SharedString::from(format!("{id}-x")))
@@ -186,7 +347,13 @@ pub fn sub_frame(id: &'static str, width: f32, title: SharedString, body: AnyEle
                 .node("button", || "modal-close".into())
                 .hover(|s| s.bg(c(tok(idx::CONTROL_ICON_ONLY_BACKGROUND_HOVER))))
                 .on_click(move |_, w, cx| close(w, cx))
-                .child(gpui::svg().path(phoenix_theme::icons::path("close")).flex_none().size(z(20.)).text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT)))),
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("close"))
+                        .flex_none()
+                        .size(z(20.))
+                        .text_color(c(tok(idx::CONTROL_ICON_ONLY_ICON_DEFAULT))),
+                ),
         );
     div()
         .id(SharedString::from(format!("{id}-scrim")))
@@ -200,7 +367,13 @@ pub fn sub_frame(id: &'static str, width: f32, title: SharedString, body: AnyEle
         .items_center()
         .justify_center()
         .on_mouse_down(gpui::MouseButton::Left, move |_, w, cx| c2(w, cx))
-        .child(div().id(SharedString::from(format!("{id}-card"))).occlude().on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation()).child(card))
+        .child(
+            div()
+                .id(SharedString::from(format!("{id}-card")))
+                .occlude()
+                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(card),
+        )
         .into_any_element()
 }
 
@@ -215,7 +388,14 @@ pub fn input_box(i: &Entity<InputState>) -> gpui::Div {
         .flex()
         .items_center()
         .text_size(z(16.))
-        .child(Input::new(i).appearance(false).bordered(false).px(z(0.)).text_size(z(16.)).line_height(z(20.)))
+        .child(
+            Input::new(i)
+                .appearance(false)
+                .bordered(false)
+                .px(z(0.))
+                .text_size(z(16.))
+                .line_height(z(20.)),
+        )
 }
 
 pub fn area_box(a: &Entity<TextareaState>, rows: usize) -> gpui::Div {
@@ -235,10 +415,17 @@ pub fn area_box(a: &Entity<TextareaState>, rows: usize) -> gpui::Div {
 mod tests {
     #[test]
     fn strong_markers_in_subtitles() {
-        let (t, r) = super::strong_ranges("Ce lien essaie d'ouvrir **une application sur ton appareil**");
-        assert_eq!(t, "Ce lien essaie d'ouvrir une application sur ton appareil");
+        let (t, r) =
+            super::strong_ranges("Ce lien essaie d'ouvrir **une application sur ton appareil**");
+        assert_eq!(
+            t,
+            "Ce lien essaie d'ouvrir une application sur ton appareil"
+        );
         assert_eq!(r, vec![24..t.len()]);
-        assert_eq!(super::strong_ranges("a ** b"), ("a ** b".to_owned(), vec![]));
+        assert_eq!(
+            super::strong_ranges("a ** b"),
+            ("a ** b".to_owned(), vec![])
+        );
         assert_eq!(super::strong_ranges("plain"), ("plain".to_owned(), vec![]));
     }
 }

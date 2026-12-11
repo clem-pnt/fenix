@@ -1,4 +1,7 @@
-use gpui::{AnyElement, App, Context, ElementId, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, svg};
+use gpui::{
+    AnyElement, App, Context, ElementId, Entity, FontWeight, IntoElement, ParentElement,
+    SharedString, Styled, div, prelude::*, svg,
+};
 use phoenix_host::Nav;
 use phoenix_model::{Guild, Id, ImageRef};
 use phoenix_theme::{Palette, c, generated::idx, m, tok, z};
@@ -18,7 +21,13 @@ use crate::{
 
 enum Item<'a> {
     Guild(&'a Guild),
-    Folder { id: u64, name: SharedString, color: u32, guilds: Vec<&'a Guild>, open: bool },
+    Folder {
+        id: u64,
+        name: SharedString,
+        color: u32,
+        guilds: Vec<&'a Guild>,
+        open: bool,
+    },
 }
 
 pub fn render<H: RailHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
@@ -28,23 +37,28 @@ pub fn render<H: RailHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
     }
     let entity = cx.entity();
     let scroll = RAIL_SCROLL.with(|h| h.clone());
-    let mut col = a11y::role(div().id("guild-rail").tag(|| "guilds".into()), gpui::Role::Tree)
-        .size_full()
-        .overflow_y_scroll()
-        .track_scroll(&scroll)
-        .pt(z(PAD_TOP))
-        .pb(z(pad_bottom()))
-        .flex()
-        .flex_col()
-        .gap(z(gap()))
-        .child(home(app, &entity));
+    let mut col = a11y::role(
+        div().id("guild-rail").tag(|| "guilds".into()),
+        gpui::Role::Tree,
+    )
+    .size_full()
+    .overflow_y_scroll()
+    .track_scroll(&scroll)
+    .pt(z(PAD_TOP))
+    .pb(z(pad_bottom()))
+    .flex()
+    .flex_col()
+    .gap(z(gap()))
+    .child(home(app, &entity));
     let fav = favorites(app, &entity);
     let fav_n = usize::from(fav.is_some());
     col = col.children(fav);
     let dms = unread_dm_items(app, &entity);
     let dm_n = dms.len();
     let base = 2 + fav_n + dm_n;
-    col = col.children(dms).child(separator_tagged("rail-separator-top"));
+    col = col
+        .children(dms)
+        .child(separator_tagged("rail-separator-top"));
     let mut slots: Vec<Option<Jump>> = vec![None; 1 + dm_n];
     let cull = !cx.has_active_drag() && !a11y::on();
     let window_y = rail_window(&scroll);
@@ -53,7 +67,13 @@ pub fn render<H: RailHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
         .iter()
         .filter_map(|e| match e {
             RailEntry::Guild(g) => app.guild(*g).map(Item::Guild),
-            RailEntry::Folder { id, name, color, guilds, open } => Some(Item::Folder {
+            RailEntry::Folder {
+                id,
+                name,
+                color,
+                guilds,
+                open,
+            } => Some(Item::Folder {
                 id: *id,
                 name: name.clone(),
                 color: *color,
@@ -66,10 +86,18 @@ pub fn render<H: RailHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
         let ix = base + i;
         match &item {
             Item::Guild(g) => slots.push((g.mentions > 0).then_some(Jump { ix, y: 0., h: ICON })),
-            Item::Folder { guilds, open: false, .. } => {
-                slots.push(guilds.iter().any(|g| g.mentions > 0).then_some(Jump { ix, y: 0., h: FOLDER }))
-            }
-            Item::Folder { guilds, open: true, .. } => {
+            Item::Folder {
+                guilds,
+                open: false,
+                ..
+            } => slots.push(guilds.iter().any(|g| g.mentions > 0).then_some(Jump {
+                ix,
+                y: 0.,
+                h: FOLDER,
+            })),
+            Item::Folder {
+                guilds, open: true, ..
+            } => {
                 slots.push(None);
                 for (k, g) in guilds.iter().enumerate() {
                     let y = FOLDER + gap() - FOLDER_PAD + k as f32 * (ICON + gap());
@@ -90,48 +118,74 @@ pub fn render<H: RailHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
         }
         col = match item {
             Item::Guild(g) => col.child(guild(app, &entity, g, None, false)),
-            Item::Folder { id, name, color, guilds, open } => {
-                col.child(folder(app, &entity, id, name, color, &guilds, open))
-            }
+            Item::Folder {
+                id,
+                name,
+                color,
+                guilds,
+                open,
+            } => col.child(folder(app, &entity, id, name, color, &guilds, open)),
         };
     }
     let e = entity.clone();
     col = col
         .child(separator_tagged("rail-separator-bottom"))
         .child(
-            action(&entity, "add-server", Icon::PlusCircle, phoenix_i18n::t!("rail.add_server"))
-                .on_click(move |_, w, cx| e.update(cx, |a, cx| a.open_join_server(w, cx))),
+            action(
+                &entity,
+                "add-server",
+                Icon::PlusCircle,
+                phoenix_i18n::t!("rail.add_server"),
+            )
+            .on_click(move |_, w, cx| e.update(cx, |a, cx| a.open_join_server(w, cx))),
         )
         .child({
             let e = entity.clone();
-            action(&entity, "discover", Icon::Compass, phoenix_i18n::t!("rail.discover"))
-                .on_click(move |_, _, cx| {
-                    e.update(cx, |_, cx| {
-                        phoenix_home_ui::discovery_page::open(phoenix_home_ui::discovery::Tab::Servers);
-                        cx.notify();
-                    })
+            action(
+                &entity,
+                "discover",
+                Icon::Compass,
+                phoenix_i18n::t!("rail.discover"),
+            )
+            .on_click(move |_, _, cx| {
+                e.update(cx, |_, cx| {
+                    phoenix_home_ui::discovery_page::open(phoenix_home_ui::discovery::Tab::Servers);
+                    cx.notify();
                 })
+            })
         });
     slots.extend([None; TRAILING_SLOTS]);
     let (top_bar, bottom_bar) = unread_bars(&scroll, &slots, cx);
-    a11y::named(div().id("servers-nav"), gpui::Role::Navigation, || phoenix_i18n::t!("a11y.servers_sidebar"))
-        .w(z(m::server_bar_w()))
-        .flex_none()
-        .h_full()
-        .relative()
-        .bg(c(Palette::BG_TERTIARY))
-        .group(phoenix_ui_kit::scrollbar::THIN_FADE_GROUP)
-        .child(col)
-        .children(phoenix_ui_kit::scrollbar::thin_fade_scrollbar_div(&scroll))
-        .children(top_bar)
-        .children(bottom_bar)
+    a11y::named(div().id("servers-nav"), gpui::Role::Navigation, || {
+        phoenix_i18n::t!("a11y.servers_sidebar")
+    })
+    .w(z(m::server_bar_w()))
+    .flex_none()
+    .h_full()
+    .relative()
+    .bg(c(Palette::BG_TERTIARY))
+    .group(phoenix_ui_kit::scrollbar::THIN_FADE_GROUP)
+    .child(col)
+    .children(phoenix_ui_kit::scrollbar::thin_fade_scrollbar_div(&scroll))
+    .children(top_bar)
+    .children(bottom_bar)
 }
 
-pub fn track_hover<H: RailHost>(el: gpui::Stateful<gpui::Div>, key: u64, entity: &Entity<H>) -> gpui::Stateful<gpui::Div> {
+pub fn track_hover<H: RailHost>(
+    el: gpui::Stateful<gpui::Div>,
+    key: u64,
+    entity: &Entity<H>,
+) -> gpui::Stateful<gpui::Div> {
     let e = entity.clone();
     el.on_hover(move |over, _, cx| {
         let changed = HOVERED.with(|h| {
-            let next = if *over { Some(key) } else if h.get() == Some(key) { None } else { h.get() };
+            let next = if *over {
+                Some(key)
+            } else if h.get() == Some(key) {
+                None
+            } else {
+                h.get()
+            };
             let changed = next != h.get();
             h.set(next);
             changed
@@ -142,14 +196,26 @@ pub fn track_hover<H: RailHost>(el: gpui::Stateful<gpui::Div>, key: u64, entity:
     })
 }
 
-fn facepile_row<H: RailHost>(app: &H, icon_name: &'static str, users: &[Id], max: usize) -> gpui::Div {
+fn facepile_row<H: RailHost>(
+    app: &H,
+    icon_name: &'static str,
+    users: &[Id],
+    max: usize,
+) -> gpui::Div {
     let (shown, more) = tooltip_avatar_slice_max(users.len(), max);
     let tok = |i| c(tok(i));
     div()
         .mt(z(8.))
         .flex()
         .items_center()
-        .child(svg().path(phoenix_theme::icons::path(icon_name)).size(z(20.)).mr(z(8.)).flex_none().text_color(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
+        .child(
+            svg()
+                .path(phoenix_theme::icons::path(icon_name))
+                .size(z(20.))
+                .mr(z(8.))
+                .flex_none()
+                .text_color(tok(idx::INTERACTIVE_TEXT_DEFAULT)),
+        )
         .children(users.iter().take(shown).enumerate().map(|(k, u)| {
             let last = k + 1 == shown && more == 0;
             div()
@@ -162,36 +228,54 @@ fn facepile_row<H: RailHost>(app: &H, icon_name: &'static str, users: &[Id], max
         }))
         .when(more > 0, |d| {
             d.child(
-                div().flex_none().relative().when(shown > 0, |d| d.child(facepile_cut())).child(
-                    div()
-                        .flex_none()
-                        .h(z(24.))
-                        .min_w(z(24.))
-                        .px(z(8.))
-                        .rounded(z(12.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(tok(idx::BACKGROUND_BASE_LOWEST))
-                        .text_color(tok(idx::TEXT_DEFAULT))
-                        .text_size(z(12.))
-                        .line_height(z(12.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(format!("+{more}")),
-                ),
+                div()
+                    .flex_none()
+                    .relative()
+                    .when(shown > 0, |d| d.child(facepile_cut()))
+                    .child(
+                        div()
+                            .flex_none()
+                            .h(z(24.))
+                            .min_w(z(24.))
+                            .px(z(8.))
+                            .rounded(z(12.))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .bg(tok(idx::BACKGROUND_BASE_LOWEST))
+                            .text_color(tok(idx::TEXT_DEFAULT))
+                            .text_size(z(12.))
+                            .line_height(z(12.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(format!("+{more}")),
+                    ),
             )
         })
 }
 
 fn facepile_cut() -> gpui::Div {
-    div().absolute().left(z(-2.)).top(z(-1.)).size(z(26.)).rounded_full().bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
+    div()
+        .absolute()
+        .left(z(-2.))
+        .top(z(-1.))
+        .size(z(26.))
+        .rounded_full()
+        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
 }
 
-pub fn activity_row<H: RailHost>(app: &H, icon_name: &'static str, users: &[Id]) -> Option<gpui::Div> {
+pub fn activity_row<H: RailHost>(
+    app: &H,
+    icon_name: &'static str,
+    users: &[Id],
+) -> Option<gpui::Div> {
     (!users.is_empty()).then(|| facepile_row(app, icon_name, users, TOOLTIP_MAX_USERS))
 }
 
-pub fn stage_facepile_row<H: RailHost>(app: &H, speakers: &[Id], listeners: usize) -> Option<gpui::Div> {
+pub fn stage_facepile_row<H: RailHost>(
+    app: &H,
+    speakers: &[Id],
+    listeners: usize,
+) -> Option<gpui::Div> {
     if speakers.is_empty() {
         return None;
     }
@@ -207,7 +291,13 @@ pub fn stage_facepile_row<H: RailHost>(app: &H, speakers: &[Id], listeners: usiz
                 .flex()
                 .items_center()
                 .bg(tok(idx::BACKGROUND_BASE_LOWEST))
-                .child(svg().path(phoenix_theme::icons::path("headphones")).size(z(16.)).flex_none().text_color(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
+                .child(
+                    svg()
+                        .path(phoenix_theme::icons::path("headphones"))
+                        .size(z(16.))
+                        .flex_none()
+                        .text_color(tok(idx::INTERACTIVE_TEXT_DEFAULT)),
+                )
                 .child(
                     div()
                         .ml(z(4.))
@@ -246,7 +336,12 @@ pub fn tooltip_rows<H: RailHost>(app: &H, state: &GuildTooltipState) -> Option<g
                         .line_height(z(16.))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(c(tok(idx::TEXT_MUTED)))
-                        .child(state.muted_until.and_then(phoenix_i18n::stamps::muted_until).unwrap_or_else(|| phoenix_i18n::t!("rail.muted"))),
+                        .child(
+                            state
+                                .muted_until
+                                .and_then(phoenix_i18n::stamps::muted_until)
+                                .unwrap_or_else(|| phoenix_i18n::t!("rail.muted")),
+                        ),
                 )
             }),
     )
@@ -261,17 +356,31 @@ pub fn guild_tooltip_name<H: RailHost>(app: &H, g: &Guild) -> AnyElement {
     let badge = match kind {
         crate::guild_badge::Kind::Staff => None,
         crate::guild_badge::Kind::Discoverable => Some(crate::guild_badge::discovery(18.)),
-        _ => crate::guild_badge::element(kind, crate::guild_badge::premium(g.boosts, g.boost_tier), 18.),
+        _ => crate::guild_badge::element(
+            kind,
+            crate::guild_badge::premium(g.boosts, g.boost_tier),
+            18.,
+        ),
     };
     div()
         .flex()
         .items_start()
         .children(badge.map(|b| div().flex_none().h(z(24.667)).pt(z(2.)).mr(z(8.)).child(b)))
-        .child(div().min_w_0().line_clamp(2).text_ellipsis().child(g.name.clone()))
+        .child(
+            div()
+                .min_w_0()
+                .line_clamp(2)
+                .text_ellipsis()
+                .child(g.name.clone()),
+        )
         .into_any_element()
 }
 
-pub fn row<H: RailHost>(id: impl Into<ElementId>, key: u64, entity: &Entity<H>) -> gpui::Stateful<gpui::Div> {
+pub fn row<H: RailHost>(
+    id: impl Into<ElementId>,
+    key: u64,
+    entity: &Entity<H>,
+) -> gpui::Stateful<gpui::Div> {
     let e = entity.clone();
     let row = track_hover(
         div()
@@ -283,11 +392,19 @@ pub fn row<H: RailHost>(id: impl Into<ElementId>, key: u64, entity: &Entity<H>) 
             .justify_center()
             .relative()
             .cursor_pointer()
-            .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| e.update(cx, |a, cx| a.press_rail_row(Id(key), cx))),
+            .on_mouse_down(gpui::MouseButton::Left, move |_, _, cx| {
+                e.update(cx, |a, cx| a.press_rail_row(Id(key), cx))
+            }),
         key,
         entity,
     );
-    phoenix_ui_kit::focus_ring::ring_inset(row, hover::key(("rail-row", key)), ICON_RADIUS, (m::server_bar_w() - ICON) / 2., 0.)
+    phoenix_ui_kit::focus_ring::ring_inset(
+        row,
+        hover::key(("rail-row", key)),
+        ICON_RADIUS,
+        (m::server_bar_w() - ICON) / 2.,
+        0.,
+    )
 }
 
 pub fn unread_dm_items<H: RailHost>(app: &H, entity: &Entity<H>) -> Vec<AnyElement> {
@@ -299,60 +416,97 @@ pub fn unread_dm_items<H: RailHost>(app: &H, entity: &Entity<H>) -> Vec<AnyEleme
             let key = id.0;
             let hover = hovered(key);
             let u = ch.voice_users.first().and_then(|u| app.user(*u));
-            let name = u.map(|u| u.display_name.clone()).unwrap_or_else(|| ch.name.clone());
+            let name = u
+                .map(|u| u.display_name.clone())
+                .unwrap_or_else(|| ch.name.clone());
             let e = entity.clone();
-            a11y::named(row(("rail-dm", id.0), key, entity).tag(move || format!("guildsnav___{}", id.0)), gpui::Role::TreeItem, || {
-                phoenix_ui_kit::a11y::channel(phoenix_ui_kit::a11y::Kind::Dm, &name, &phoenix_ui_kit::a11y::ChannelInfo { mentions: ch.mentions, unread: ch.unread, ..Default::default() })
-            })
-                .on_click(move |_, _, cx| {
-                    e.update(cx, |a, cx| {
-                        a.navigate(Nav::Home, cx);
-                        a.navigate(Nav::Channel(id), cx);
-                    })
+            a11y::named(
+                row(("rail-dm", id.0), key, entity).tag(move || format!("guildsnav___{}", id.0)),
+                gpui::Role::TreeItem,
+                || {
+                    phoenix_ui_kit::a11y::channel(
+                        phoenix_ui_kit::a11y::Kind::Dm,
+                        &name,
+                        &phoenix_ui_kit::a11y::ChannelInfo {
+                            mentions: ch.mentions,
+                            unread: ch.unread,
+                            ..Default::default()
+                        },
+                    )
+                },
+            )
+            .on_click(move |_, _, cx| {
+                e.update(cx, |a, cx| {
+                    a.navigate(Nav::Home, cx);
+                    a.navigate(Nav::Channel(id), cx);
                 })
-                .child(pill(key, app.selected_guild().is_none() && app.selected_channel() == Some(id), hover, ch.mentions > 0))
-                .child(masked(ICON, false, phoenix_ui_kit::avatar::avatar(u, ICON), voice_badge(app.dm_media(id)), count(ch.mentions)))
-                .when(hover, |d| d.child(right_tooltip(name, ICON)))
-                .into_any_element()
+            })
+            .child(pill(
+                key,
+                app.selected_guild().is_none() && app.selected_channel() == Some(id),
+                hover,
+                ch.mentions > 0,
+            ))
+            .child(masked(
+                ICON,
+                false,
+                phoenix_ui_kit::avatar::avatar(u, ICON),
+                voice_badge(app.dm_media(id)),
+                count(ch.mentions),
+            ))
+            .when(hover, |d| d.child(right_tooltip(name, ICON)))
+            .into_any_element()
         })
         .collect()
 }
 
 pub fn home<H: RailHost>(app: &H, entity: &Entity<H>) -> AnyElement {
-    let selected = app.selected_guild().is_none() && !app.side().favorites_view && !phoenix_home_ui::discovery_page::current().is_some();
+    let selected = app.selected_guild().is_none()
+        && !app.side().favorites_view
+        && !phoenix_home_ui::discovery_page::current().is_some();
     let hover = hovered(HOME_KEY);
     let pending = app.home_pending();
     let e = entity.clone();
-    a11y::named(row("home", HOME_KEY, entity).tag(|| "guildsnav___home".into()), gpui::Role::TreeItem, || phoenix_i18n::t!("a11y.direct_messages"))
-        .when(a11y::on(), |d| d.aria_selected(selected))
-        .on_click(move |_, _, cx| e.update(cx, |a, cx| a.home_click(cx)))
-        .child(pill(HOME_KEY, selected, hover, false))
-        .child(masked(
-            ICON,
-            false,
-            div()
-                .size(z(ICON))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(z(ICON_RADIUS))
-                .node("button", || "rail-home-icon".into())
-                .relative()
-                .child(hover::fade_to(
-                    hover::key(("rail-tile", HOME_KEY)),
-                    selected || hover,
-                    c(Palette::GUILD_ICON_BG),
-                    c(Palette::BLURPLE),
-                    150,
-                    hover::EASE_OUT,
-                    ICON_RADIUS,
-                ))
-                .child(hover::eased_fade(hover::key(("rail-tile", HOME_KEY)), 150, hover::EASE_OUT, svg().path("fenix-logo.svg").size(z(26.)).flex_none(), |s, t| s.text_color(hover::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)))),
-            None,
-            count(pending),
-        ))
-        .when(hover, |d| d.child(right_tooltip(app.home_label(), ICON)))
-        .into_any_element()
+    a11y::named(
+        row("home", HOME_KEY, entity).tag(|| "guildsnav___home".into()),
+        gpui::Role::TreeItem,
+        || phoenix_i18n::t!("a11y.direct_messages"),
+    )
+    .when(a11y::on(), |d| d.aria_selected(selected))
+    .on_click(move |_, _, cx| e.update(cx, |a, cx| a.home_click(cx)))
+    .child(pill(HOME_KEY, selected, hover, false))
+    .child(masked(
+        ICON,
+        false,
+        div()
+            .size(z(ICON))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded(z(ICON_RADIUS))
+            .node("button", || "rail-home-icon".into())
+            .relative()
+            .child(hover::fade_to(
+                hover::key(("rail-tile", HOME_KEY)),
+                selected || hover,
+                c(Palette::GUILD_ICON_BG),
+                c(Palette::BLURPLE),
+                150,
+                hover::EASE_OUT,
+                ICON_RADIUS,
+            ))
+            .child(hover::eased_fade(
+                hover::key(("rail-tile", HOME_KEY)),
+                150,
+                hover::EASE_OUT,
+                svg().path("fenix-logo.svg").size(z(26.)).flex_none(),
+                |s, t| s.text_color(hover::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)),
+            )),
+        None,
+        count(pending),
+    ))
+    .when(hover, |d| d.child(right_tooltip(app.home_label(), ICON)))
+    .into_any_element()
 }
 
 pub fn favorites<H: RailHost>(app: &H, entity: &Entity<H>) -> Option<AnyElement> {
@@ -367,7 +521,9 @@ pub fn favorites<H: RailHost>(app: &H, entity: &Entity<H>) -> Option<AnyElement>
         row("favorites", FAVORITES_KEY, entity)
             .tag(|| "guildsnav___favorites".into())
             .on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_favorites(cx)))
-            .on_mouse_down(gpui::MouseButton::Right, |ev, w, _| H::open_rail_menu(RailMenu::Favorites, ev.position, w))
+            .on_mouse_down(gpui::MouseButton::Right, |ev, w, _| {
+                H::open_rail_menu(RailMenu::Favorites, ev.position, w)
+            })
             .child(pill(FAVORITES_KEY, selected, hover, unread))
             .child(masked(
                 ICON,
@@ -389,23 +545,53 @@ pub fn favorites<H: RailHost>(app: &H, entity: &Entity<H>) -> Option<AnyElement>
                         hover::EASE_OUT,
                         ICON_RADIUS,
                     ))
-                    .child(hover::eased_fade(hover::key(("rail-tile", FAVORITES_KEY)), 150, hover::EASE_OUT, svg().path(phoenix_theme::icons::path("star")).size(z(20.)).flex_none(), |s, t| s.text_color(hover::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)))),
+                    .child(hover::eased_fade(
+                        hover::key(("rail-tile", FAVORITES_KEY)),
+                        150,
+                        hover::EASE_OUT,
+                        svg()
+                            .path(phoenix_theme::icons::path("star"))
+                            .size(z(20.))
+                            .flex_none(),
+                        |s, t| s.text_color(hover::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)),
+                    )),
                 None,
                 count(mentions),
             ))
-            .when(hover, |d| d.child(right_tooltip_with(phoenix_i18n::t!("fav.title"), tooltip_rows(app, &app.favorites_tooltip()), ICON)))
+            .when(hover, |d| {
+                d.child(right_tooltip_with(
+                    phoenix_i18n::t!("fav.title"),
+                    tooltip_rows(app, &app.favorites_tooltip()),
+                    ICON,
+                ))
+            })
             .into_any_element(),
     )
 }
 
-pub fn drop_target<H: RailHost>(el: gpui::Stateful<gpui::Div>, node: RailNode, folder: Option<u64>, last: bool, entity: &Entity<H>) -> gpui::Stateful<gpui::Div> {
+pub fn drop_target<H: RailHost>(
+    el: gpui::Stateful<gpui::Div>,
+    node: RailNode,
+    folder: Option<u64>,
+    last: bool,
+    entity: &Entity<H>,
+) -> gpui::Stateful<gpui::Div> {
     let drop_e = entity.clone();
     el.on_drag_move::<DraggedGuild>(move |ev, window, cx| {
         let inside = ev.bounds.contains(&ev.event.position);
         let next = if inside {
             let y = f32::from(ev.event.position.y - ev.bounds.origin.y);
-            rail_dnd::zone(ev.drag(cx).node, node, folder, last, y, f32::from(ev.bounds.size.height))
-        } else if rail_dnd::over().is_some_and(|d| d.target() == node || (last && matches!(d, RailDrop::FolderEnd(f) if Some(f) == folder))) {
+            rail_dnd::zone(
+                ev.drag(cx).node,
+                node,
+                folder,
+                last,
+                y,
+                f32::from(ev.bounds.size.height),
+            )
+        } else if rail_dnd::over().is_some_and(|d| {
+            d.target() == node || (last && matches!(d, RailDrop::FolderEnd(f) if Some(f) == folder))
+        }) {
             None
         } else {
             return;
@@ -422,14 +608,25 @@ pub fn drop_target<H: RailHost>(el: gpui::Stateful<gpui::Div>, node: RailNode, f
     .children(drop_marks(node, folder, last, ICON))
 }
 
-pub fn guild<H: RailHost>(app: &H, entity: &Entity<H>, g: &Guild, folder: Option<u64>, last: bool) -> AnyElement {
+pub fn guild<H: RailHost>(
+    app: &H,
+    entity: &Entity<H>,
+    g: &Guild,
+    folder: Option<u64>,
+    last: bool,
+) -> AnyElement {
     let id = g.id;
     let selected = app.selected_guild() == Some(id) && !app.side().favorites_view;
     let hover = hovered(id.0);
     let has_icon = matches!(g.icon, ImageRef::Url(_));
     let active = selected || hover;
     let e = entity.clone();
-    let drag = DraggedGuild { node: RailNode::Guild(id), icon: g.icon.clone(), acronym: g.acronym.clone(), folder: None };
+    let drag = DraggedGuild {
+        node: RailNode::Guild(id),
+        icon: g.icon.clone(),
+        acronym: g.acronym.clone(),
+        folder: None,
+    };
     let icon_box = div()
         .size(z(ICON))
         .flex()
@@ -437,27 +634,64 @@ pub fn guild<H: RailHost>(app: &H, entity: &Entity<H>, g: &Guild, folder: Option
         .justify_center()
         .overflow_hidden()
         .rounded(z(ICON_RADIUS))
-        .when(!has_icon, |d| d.bg(c(if active { Palette::BLURPLE } else { Palette::GUILD_ICON_BG })))
-        .text_color(if active && !has_icon { gpui::white() } else { c(Palette::TEXT_NORMAL) })
+        .when(!has_icon, |d| {
+            d.bg(c(if active {
+                Palette::BLURPLE
+            } else {
+                Palette::GUILD_ICON_BG
+            }))
+        })
+        .text_color(if active && !has_icon {
+            gpui::white()
+        } else {
+            c(Palette::TEXT_NORMAL)
+        })
         .node("button", move || format!("rail-guild-icon-{}", id.0))
         .child(guild_inner(g, ICON, [ICON_RADIUS; 4], hover));
-    drop_target(row(("guild", id.0), id.0, entity).tag(move || format!("guildsnav___{}", id.0)), RailNode::Guild(id), folder, last, entity)
-        .map(|d| a11y::named(d, gpui::Role::TreeItem, || crate::a11y::guild(&g.name, g.mentions, g.unread, app.guild_media(g.id))))
-        .when(a11y::on(), |d| d.aria_selected(selected).aria_level(if folder.is_some() { 2 } else { 1 }))
-        .on_click(move |_, _, cx| e.update(cx, |app, cx| app.navigate(Nav::Guild(id), cx)))
-        .on_mouse_down(gpui::MouseButton::Right, move |ev, w, _| {
-            H::open_rail_menu(RailMenu::Guild(id), ev.position, w)
+    drop_target(
+        row(("guild", id.0), id.0, entity).tag(move || format!("guildsnav___{}", id.0)),
+        RailNode::Guild(id),
+        folder,
+        last,
+        entity,
+    )
+    .map(|d| {
+        a11y::named(d, gpui::Role::TreeItem, || {
+            crate::a11y::guild(&g.name, g.mentions, g.unread, app.guild_media(g.id))
         })
-        .on_drag(drag, |d: &DraggedGuild, _, _, cx: &mut App| start_drag(d, cx))
-        .map(|d| {
-            if rail_dnd::dragging() == Some(RailNode::Guild(id)) {
-                return d.child(drag_placeholder(false));
-            }
-            d.child(pill(id.0, selected, hover, g.unread))
-                .child(masked(ICON, false, icon_box, voice_badge(app.guild_media(g.id)), count(g.mentions)))
-                .when(hover, |d| d.child(right_tooltip_el(guild_tooltip_name(app, g), guild_tooltip_extra(app, g), ICON)))
-        })
-        .into_any_element()
+    })
+    .when(a11y::on(), |d| {
+        d.aria_selected(selected)
+            .aria_level(if folder.is_some() { 2 } else { 1 })
+    })
+    .on_click(move |_, _, cx| e.update(cx, |app, cx| app.navigate(Nav::Guild(id), cx)))
+    .on_mouse_down(gpui::MouseButton::Right, move |ev, w, _| {
+        H::open_rail_menu(RailMenu::Guild(id), ev.position, w)
+    })
+    .on_drag(drag, |d: &DraggedGuild, _, _, cx: &mut App| {
+        start_drag(d, cx)
+    })
+    .map(|d| {
+        if rail_dnd::dragging() == Some(RailNode::Guild(id)) {
+            return d.child(drag_placeholder(false));
+        }
+        d.child(pill(id.0, selected, hover, g.unread))
+            .child(masked(
+                ICON,
+                false,
+                icon_box,
+                voice_badge(app.guild_media(g.id)),
+                count(g.mentions),
+            ))
+            .when(hover, |d| {
+                d.child(right_tooltip_el(
+                    guild_tooltip_name(app, g),
+                    guild_tooltip_extra(app, g),
+                    ICON,
+                ))
+            })
+    })
+    .into_any_element()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -474,7 +708,8 @@ pub fn folder<H: RailHost>(
     let hover = hovered(key);
     let unread = guilds.iter().any(|g| g.unread);
     let mentions: u32 = guilds.iter().map(|g| g.mentions).sum();
-    let has_selected = !app.side().favorites_view && guilds.iter().any(|g| Some(g.id) == app.selected_guild());
+    let has_selected =
+        !app.side().favorites_view && guilds.iter().any(|g| Some(g.id) == app.selected_guild());
     let e = entity.clone();
     let head_inner: AnyElement = if open {
         div()
@@ -503,8 +738,27 @@ pub fn folder<H: RailHost>(
                             .w(z(15.))
                             .h(z(15.))
                             .relative()
-                            .child(div().absolute().top_0().left_0().w(z(7.5)).h(z(4.)).rounded_tl(z(2.25)).rounded_tr(z(1.5)).bg(c(color)))
-                            .child(div().absolute().top(z(2.25)).left_0().w(z(15.)).h(z(12.75)).rounded(z(2.25)).bg(c(color))),
+                            .child(
+                                div()
+                                    .absolute()
+                                    .top_0()
+                                    .left_0()
+                                    .w(z(7.5))
+                                    .h(z(4.))
+                                    .rounded_tl(z(2.25))
+                                    .rounded_tr(z(1.5))
+                                    .bg(c(color)),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .top(z(2.25))
+                                    .left_0()
+                                    .w(z(15.))
+                                    .h(z(12.75))
+                                    .rounded(z(2.25))
+                                    .bg(c(color)),
+                            ),
                     ),
             )
             .into_any_element()
@@ -517,7 +771,9 @@ pub fn folder<H: RailHost>(
             grid = grid.child(
                 corners(div().size(z(cell)), r)
                     .overflow_hidden()
-                    .when(!matches!(g.icon, ImageRef::Url(_)), |d| d.bg(c(Palette::BG_PRIMARY)))
+                    .when(!matches!(g.icon, ImageRef::Url(_)), |d| {
+                        d.bg(c(Palette::BG_PRIMARY))
+                    })
                     .flex()
                     .items_center()
                     .justify_center()
@@ -534,35 +790,61 @@ pub fn folder<H: RailHost>(
             .child(grid)
             .into_any_element()
     };
-    let drag = DraggedGuild { node: RailNode::Folder(id), icon: ImageRef::Default(0), acronym: SharedString::default(), folder: Some(color) };
-    let header = drop_target(row(("folder", id), key, entity).tag(move || format!("guildsnav___folder-{id}")), RailNode::Folder(id), None, false, entity)
-        .on_drag(drag, |d: &DraggedGuild, _, _, cx: &mut App| start_drag(d, cx))
-        .map(|d| a11y::named(d, gpui::Role::TreeItem, || crate::a11y::folder(&name, mentions)))
-        .when(a11y::on(), |d| d.aria_expanded(open).aria_level(1))
-        .h(z(FOLDER))
-        .on_click(move |_, _, cx| e.update(cx, |a, cx| a.toggle_folder(id, cx)))
-        .on_mouse_down(gpui::MouseButton::Right, move |ev, w, _| {
-            H::open_rail_menu(RailMenu::Folder(id), ev.position, w)
+    let drag = DraggedGuild {
+        node: RailNode::Folder(id),
+        icon: ImageRef::Default(0),
+        acronym: SharedString::default(),
+        folder: Some(color),
+    };
+    let header = drop_target(
+        row(("folder", id), key, entity).tag(move || format!("guildsnav___folder-{id}")),
+        RailNode::Folder(id),
+        None,
+        false,
+        entity,
+    )
+    .on_drag(drag, |d: &DraggedGuild, _, _, cx: &mut App| {
+        start_drag(d, cx)
+    })
+    .map(|d| {
+        a11y::named(d, gpui::Role::TreeItem, || {
+            crate::a11y::folder(&name, mentions)
         })
-        .map(|d| {
-            if rail_dnd::dragging() == Some(RailNode::Folder(id)) {
-                return d.child(drag_placeholder(true));
-            }
-            d.child(pill(key, !open && has_selected, hover, !open && unread))
-                .child(masked(
-                    FOLDER,
-                    true,
-                    head_inner,
-                    if open { None } else { voice_badge(app.folder_media(&guilds.iter().map(|g| g.id).collect::<Vec<_>>())) },
-                    count(mentions).filter(|_| !open),
-                ))
-                .when(hover, |d| d.child(right_tooltip(name.clone(), FOLDER)))
-        });
+    })
+    .when(a11y::on(), |d| d.aria_expanded(open).aria_level(1))
+    .h(z(FOLDER))
+    .on_click(move |_, _, cx| e.update(cx, |a, cx| a.toggle_folder(id, cx)))
+    .on_mouse_down(gpui::MouseButton::Right, move |ev, w, _| {
+        H::open_rail_menu(RailMenu::Folder(id), ev.position, w)
+    })
+    .map(|d| {
+        if rail_dnd::dragging() == Some(RailNode::Folder(id)) {
+            return d.child(drag_placeholder(true));
+        }
+        d.child(pill(key, !open && has_selected, hover, !open && unread))
+            .child(masked(
+                FOLDER,
+                true,
+                head_inner,
+                if open {
+                    None
+                } else {
+                    voice_badge(app.folder_media(&guilds.iter().map(|g| g.id).collect::<Vec<_>>()))
+                },
+                count(mentions).filter(|_| !open),
+            ))
+            .when(hover, |d| d.child(right_tooltip(name.clone(), FOLDER)))
+    });
     if !open {
         return header.into_any_element();
     }
-    let mut body =
-        div().w_full().mt(z(gap() - FOLDER_PAD)).flex().flex_col().gap(z(gap())).pb(z(FOLDER_PAD));
+    let mut body = div()
+        .w_full()
+        .mt(z(gap() - FOLDER_PAD))
+        .flex()
+        .flex_col()
+        .gap(z(gap()))
+        .pb(z(FOLDER_PAD));
     let n = guilds.len();
     for (i, g) in guilds.iter().enumerate() {
         body = body.child(guild(app, entity, g, Some(id), i + 1 == n));
@@ -586,31 +868,59 @@ pub fn folder<H: RailHost>(
         .into_any_element()
 }
 
-pub fn action<H: RailHost>(entity: &Entity<H>, id: &'static str, i: Icon, label: SharedString) -> gpui::Stateful<gpui::Div> {
-    let key = if id == "add-server" { ADD_KEY } else { DISCOVER_KEY };
+pub fn action<H: RailHost>(
+    entity: &Entity<H>,
+    id: &'static str,
+    i: Icon,
+    label: SharedString,
+) -> gpui::Stateful<gpui::Div> {
+    let key = if id == "add-server" {
+        ADD_KEY
+    } else {
+        DISCOVER_KEY
+    };
     let hover = hovered(key);
     let selected = key == DISCOVER_KEY && phoenix_home_ui::discovery_page::current().is_some();
-    a11y::named(row(id, key, entity).tag(move || format!("guildsnav___{}", if id == "add-server" { "create-join-button" } else { "guild-discover-button" })), gpui::Role::Button, || label.clone())
-        .child(pill(key, selected, hover, false))
-        .child(
-            div()
-                .size(z(ICON))
-                .rounded(z(ICON_RADIUS))
-                .node("button", move || format!("rail-{id}-icon"))
-                .relative()
-                .child(hover::fade_to(
-                    hover::key(("rail-tile", key)),
-                    hover || selected,
-                    c(Palette::GUILD_ICON_BG),
-                    c(Palette::BLURPLE),
-                    150,
-                    hover::EASE_OUT,
-                    ICON_RADIUS,
-                ))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(hover::eased_fade(hover::key(("rail-tile", key)), 150, hover::EASE_OUT, icon(i, 20. * phoenix_theme::zoom(), c(Palette::TEXT_NORMAL)), |s, t| s.text_color(hover::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)))),
-        )
-        .when(hover, |d| d.child(right_tooltip(label, ICON)))
+    a11y::named(
+        row(id, key, entity).tag(move || {
+            format!(
+                "guildsnav___{}",
+                if id == "add-server" {
+                    "create-join-button"
+                } else {
+                    "guild-discover-button"
+                }
+            )
+        }),
+        gpui::Role::Button,
+        || label.clone(),
+    )
+    .child(pill(key, selected, hover, false))
+    .child(
+        div()
+            .size(z(ICON))
+            .rounded(z(ICON_RADIUS))
+            .node("button", move || format!("rail-{id}-icon"))
+            .relative()
+            .child(hover::fade_to(
+                hover::key(("rail-tile", key)),
+                hover || selected,
+                c(Palette::GUILD_ICON_BG),
+                c(Palette::BLURPLE),
+                150,
+                hover::EASE_OUT,
+                ICON_RADIUS,
+            ))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(hover::eased_fade(
+                hover::key(("rail-tile", key)),
+                150,
+                hover::EASE_OUT,
+                icon(i, 20. * phoenix_theme::zoom(), c(Palette::TEXT_NORMAL)),
+                |s, t| s.text_color(hover::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)),
+            )),
+    )
+    .when(hover, |d| d.child(right_tooltip(label, ICON)))
 }

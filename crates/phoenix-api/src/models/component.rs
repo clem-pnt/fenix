@@ -50,7 +50,12 @@ pub struct ComponentEmoji {
 impl ComponentEmoji {
     pub fn token(&self) -> String {
         match self.id {
-            Some(id) => format!("<{}:{}:{}>", if self.animated { "a" } else { "" }, self.name, id),
+            Some(id) => format!(
+                "<{}:{}:{}>",
+                if self.animated { "a" } else { "" },
+                self.name,
+                id
+            ),
             None => self.name.clone(),
         }
     }
@@ -62,7 +67,11 @@ pub struct Button {
     pub id: Option<u32>,
     #[serde(default)]
     pub style: ButtonStyle,
-    #[serde(default, deserialize_with = "null_default", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "null_default",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emoji: Option<ComponentEmoji>,
@@ -138,13 +147,25 @@ pub struct SelectMenu {
     pub id: Option<u32>,
     #[serde(default, deserialize_with = "null_default")]
     pub custom_id: String,
-    #[serde(default, deserialize_with = "null_default", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "null_default",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub options: Vec<SelectOption>,
-    #[serde(default, deserialize_with = "null_default", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "null_default",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub channel_types: Vec<ChannelType>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub placeholder: Option<String>,
-    #[serde(default, deserialize_with = "null_default", skip_serializing_if = "Vec::is_empty")]
+    #[serde(
+        default,
+        deserialize_with = "null_default",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub default_values: Vec<SelectDefault>,
     #[serde(default = "one")]
     pub min_values: u32,
@@ -228,7 +249,10 @@ impl UnfurledMedia {
     }
 
     pub fn fetch_url(&self) -> &str {
-        self.proxy_url.as_deref().filter(|u| !u.is_empty()).unwrap_or(&self.url)
+        self.proxy_url
+            .as_deref()
+            .filter(|u| !u.is_empty())
+            .unwrap_or(&self.url)
     }
 
     pub fn size(&self) -> Option<(u32, u32)> {
@@ -239,7 +263,9 @@ impl UnfurledMedia {
     }
 
     pub fn is_video(&self) -> bool {
-        self.content_type.as_deref().is_some_and(|c| c.starts_with("video/"))
+        self.content_type
+            .as_deref()
+            .is_some_and(|c| c.starts_with("video/"))
     }
 }
 
@@ -311,7 +337,11 @@ impl FileComponent {
             return n.to_owned();
         }
         let path = self.file.url.split(['?', '#']).next().unwrap_or_default();
-        path.trim_start_matches("attachment://").rsplit('/').next().unwrap_or_default().to_owned()
+        path.trim_start_matches("attachment://")
+            .rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .to_owned()
     }
 }
 
@@ -327,7 +357,11 @@ pub struct Separator {
 
 impl Default for Separator {
     fn default() -> Self {
-        Self { id: None, divider: true, spacing: SeparatorSpacing::Small }
+        Self {
+            id: None,
+            divider: true,
+            spacing: SeparatorSpacing::Small,
+        }
     }
 }
 
@@ -431,7 +465,9 @@ impl Component {
             13 => parse(&v).map(Self::File),
             14 => parse(&v).map(Self::Separator),
             17 => parse(&v).map(Self::Container),
-            t => SelectKind::from_type(t).and_then(|kind| parse::<SelectMenu>(&v).map(|s| Self::Select(SelectMenu { kind, ..s }))),
+            t => SelectKind::from_type(t).and_then(|kind| {
+                parse::<SelectMenu>(&v).map(|s| Self::Select(SelectMenu { kind, ..s }))
+            }),
         };
         parsed.unwrap_or(Self::Unknown(v))
     }
@@ -503,20 +539,37 @@ mod tests {
         let c: Vec<Component> = serde_json::from_value(fixture()).unwrap();
         let types: Vec<u8> = c.iter().map(Component::type_id).collect();
         assert_eq!(types, [1, 1, 1, 1, 1, 1, 17, 17, 99]);
-        let Component::ActionRow(r) = &c[0] else { panic!() };
-        let styles: Vec<ButtonStyle> = r.components.iter().map(|b| match b {
-            Component::Button(b) => b.style,
-            _ => panic!(),
-        }).collect();
+        let Component::ActionRow(r) = &c[0] else {
+            panic!()
+        };
+        let styles: Vec<ButtonStyle> = r
+            .components
+            .iter()
+            .map(|b| match b {
+                Component::Button(b) => b.style,
+                _ => panic!(),
+            })
+            .collect();
         use ButtonStyle::*;
         assert_eq!(styles, [Primary, Secondary, Success, Danger, Link, Premium]);
-        let Component::Button(b) = &r.components[0] else { panic!() };
-        assert_eq!(b.emoji.as_ref().unwrap().token(), "<a:ok:100000000000000001>");
-        let Component::Button(b) = &r.components[1] else { panic!() };
+        let Component::Button(b) = &r.components[0] else {
+            panic!()
+        };
+        assert_eq!(
+            b.emoji.as_ref().unwrap().token(),
+            "<a:ok:100000000000000001>"
+        );
+        let Component::Button(b) = &r.components[1] else {
+            panic!()
+        };
         assert!(b.disabled && b.emoji.as_ref().unwrap().token() == "🔥");
-        let Component::Button(b) = &r.components[4] else { panic!() };
+        let Component::Button(b) = &r.components[4] else {
+            panic!()
+        };
         assert_eq!(b.url.as_deref(), Some("https://example.com/"));
-        let Component::Button(b) = &r.components[5] else { panic!() };
+        let Component::Button(b) = &r.components[5] else {
+            panic!()
+        };
         assert!(b.sku_id.is_some() && b.label.is_none());
 
         let kinds: Vec<(SelectKind, u32)> = c[1..6]
@@ -527,25 +580,65 @@ mod tests {
             })
             .collect();
         use SelectKind as K;
-        assert_eq!(kinds, [(K::String, 5), (K::User, 1), (K::Role, 1), (K::Mentionable, 3), (K::Channel, 1)]);
-        let Component::Select(s) = c[1].children()[0] else { panic!() };
+        assert_eq!(
+            kinds,
+            [
+                (K::String, 5),
+                (K::User, 1),
+                (K::Role, 1),
+                (K::Mentionable, 3),
+                (K::Channel, 1)
+            ]
+        );
+        let Component::Select(s) = c[1].children()[0] else {
+            panic!()
+        };
         assert!(s.options[1].default && s.options[0].description.as_deref() == Some("first"));
-        let Component::Select(s) = c[2].children()[0] else { panic!() };
+        let Component::Select(s) = c[2].children()[0] else {
+            panic!()
+        };
         assert_eq!(s.default_values[0].kind, "user");
 
-        let Component::Container(k) = &c[6] else { panic!() };
+        let Component::Container(k) = &c[6] else {
+            panic!()
+        };
         assert_eq!(k.accent_color, Some(0xFFD700));
-        let Component::Separator(sep) = &k.components[1] else { panic!() };
+        let Component::Separator(sep) = &k.components[1] else {
+            panic!()
+        };
         assert!(sep.divider && sep.spacing == SeparatorSpacing::Small);
-        let Component::Section(sec) = &k.components[3] else { panic!() };
-        let Some(Component::Thumbnail(t)) = sec.accessory.as_deref() else { panic!() };
-        assert_eq!((t.media.fetch_url(), t.media.size()), ("https://media.example/a.png", Some((128, 128))));
-        let Component::MediaGallery(g) = &k.components[4] else { panic!() };
+        let Component::Section(sec) = &k.components[3] else {
+            panic!()
+        };
+        let Some(Component::Thumbnail(t)) = sec.accessory.as_deref() else {
+            panic!()
+        };
+        assert_eq!(
+            (t.media.fetch_url(), t.media.size()),
+            ("https://media.example/a.png", Some((128, 128)))
+        );
+        let Component::MediaGallery(g) = &k.components[4] else {
+            panic!()
+        };
         assert!(g.items[0].spoiler && g.items[0].media.size() == Some((800, 400)));
-        let Component::File(f) = &k.components[5] else { panic!() };
-        assert_eq!((f.file_name(), f.size, f.file.size()), ("transcript.html".into(), Some(40104), None));
-        assert_eq!(k.components[6], Component::Separator(Separator { id: None, divider: false, spacing: SeparatorSpacing::Large }));
-        let Component::Container(k) = &c[7] else { panic!() };
+        let Component::File(f) = &k.components[5] else {
+            panic!()
+        };
+        assert_eq!(
+            (f.file_name(), f.size, f.file.size()),
+            ("transcript.html".into(), Some(40104), None)
+        );
+        assert_eq!(
+            k.components[6],
+            Component::Separator(Separator {
+                id: None,
+                divider: false,
+                spacing: SeparatorSpacing::Large
+            })
+        );
+        let Component::Container(k) = &c[7] else {
+            panic!()
+        };
         assert!(k.spoiler && k.accent_color.is_none());
         assert!(matches!(&c[8], Component::Unknown(v) if v["future"] == true));
 
@@ -557,7 +650,8 @@ mod tests {
     #[test]
     fn round_trips() {
         let c: Vec<Component> = serde_json::from_value(fixture()).unwrap();
-        let back: Vec<Component> = serde_json::from_value(serde_json::to_value(&c).unwrap()).unwrap();
+        let back: Vec<Component> =
+            serde_json::from_value(serde_json::to_value(&c).unwrap()).unwrap();
         assert_eq!(c, back);
         let v = serde_json::to_value(&c[1]).unwrap();
         assert_eq!(v["components"][0]["type"], 3);
@@ -579,12 +673,18 @@ mod tests {
     #[test]
     fn file_name_from_url() {
         let f = FileComponent {
-            file: UnfurledMedia { url: "attachment://log.txt".into(), ..Default::default() },
+            file: UnfurledMedia {
+                url: "attachment://log.txt".into(),
+                ..Default::default()
+            },
             ..Default::default()
         };
         assert_eq!(f.file_name(), "log.txt");
         let f = FileComponent {
-            file: UnfurledMedia { url: "https://cdn.example/a/b/c.zip?ex=1".into(), ..Default::default() },
+            file: UnfurledMedia {
+                url: "https://cdn.example/a/b/c.zip?ex=1".into(),
+                ..Default::default()
+            },
             ..Default::default()
         };
         assert_eq!(f.file_name(), "c.zip");

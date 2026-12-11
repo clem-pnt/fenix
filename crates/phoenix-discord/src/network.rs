@@ -17,16 +17,18 @@ pub(super) fn watch(inner: &Arc<super::Inner>) {
     static WATCH: std::sync::Once = std::sync::Once::new();
     WATCH.call_once(|| {
         let inner = inner.clone();
-        let _ = std::thread::Builder::new().name("net-watch".into()).spawn(move || {
-            let on = move |up: bool| {
-                if let Some(s) = inner.session.lock().clone() {
-                    let _ = s.gateway.network_changed(up);
+        let _ = std::thread::Builder::new()
+            .name("net-watch".into())
+            .spawn(move || {
+                let on = move |up: bool| {
+                    if let Some(s) = inner.session.lock().clone() {
+                        let _ = s.gateway.network_changed(up);
+                    }
+                };
+                if let Err(e) = zbus::block_on(run(&on)) {
+                    tracing::info!("no network state notifier: {e}");
                 }
-            };
-            if let Err(e) = zbus::block_on(run(&on)) {
-                tracing::info!("no network state notifier: {e}");
-            }
-        });
+            });
     });
 }
 
@@ -34,11 +36,19 @@ pub(super) fn watch(inner: &Arc<super::Inner>) {
 async fn run(on: &dyn Fn(bool)) -> zbus::Result<()> {
     use futures::StreamExt;
     let conn = zbus::Connection::system().await?;
-    let proxy = zbus::Proxy::new(&conn, "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager").await?;
+    let proxy = zbus::Proxy::new(
+        &conn,
+        "org.freedesktop.NetworkManager",
+        "/org/freedesktop/NetworkManager",
+        "org.freedesktop.NetworkManager",
+    )
+    .await?;
     let mut changes = proxy.receive_signal("StateChanged").await?;
     let mut last = None;
     while let Some(m) = changes.next().await {
-        let Some(up) = m.body().deserialize::<u32>().ok().and_then(online) else { continue };
+        let Some(up) = m.body().deserialize::<u32>().ok().and_then(online) else {
+            continue;
+        };
         if last.replace(up) != Some(up) {
             on(up);
         }

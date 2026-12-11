@@ -1,5 +1,5 @@
-use serde_json::Value;
 use phoenix_model::Id;
+use serde_json::Value;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuideEmoji {
@@ -11,8 +11,14 @@ pub struct GuideEmoji {
 impl GuideEmoji {
     pub fn token(&self) -> Option<String> {
         match (self.id, self.name.as_deref()) {
-            (Some(id), n) => Some(format!("<{}:{}:{}>", if self.animated { "a" } else { "" }, n.unwrap_or("e"), id.0)),
-            (None, Some(n)) if n.is_ascii() => phoenix_text::emoji_table::by_shortcode(n).map(|i| phoenix_text::emoji_table::glyph(i).to_owned()),
+            (Some(id), n) => Some(format!(
+                "<{}:{}:{}>",
+                if self.animated { "a" } else { "" },
+                n.unwrap_or("e"),
+                id.0
+            )),
+            (None, Some(n)) if n.is_ascii() => phoenix_text::emoji_table::by_shortcode(n)
+                .map(|i| phoenix_text::emoji_table::glyph(i).to_owned()),
             (None, Some(n)) if !n.is_empty() => Some(n.to_owned()),
             _ => None,
         }
@@ -75,7 +81,6 @@ pub struct GuildGuide {
     pub profile: Option<GuildProfile>,
 }
 
-
 pub fn apply_games(games: &mut Vec<ProfileGame>, fetched: &Value) {
     let found: std::collections::HashMap<u64, &Value> = fetched
         .as_array()
@@ -84,13 +89,30 @@ pub fn apply_games(games: &mut Vec<ProfileGame>, fetched: &Value) {
         .filter_map(|g| Some((g.get("id")?.as_str()?.parse().ok()?, g)))
         .collect();
     games.retain_mut(|g| {
-        let Some(v) = found.get(&g.id) else { return false };
+        let Some(v) = found.get(&g.id) else {
+            return false;
+        };
         g.name = s(v, "name");
         let icon = v.get("media").and_then(|m| m.get("icon"));
-        g.icon = match (icon.and_then(|i| i.get("type")).and_then(Value::as_str), icon.and_then(|i| i.get("value")).and_then(Value::as_str)) {
-            (Some("hash"), Some(h)) if !h.is_empty() => Some(format!("https://cdn.discordapp.com/app-icons/{}/{h}.png?size=48", g.id)),
+        g.icon = match (
+            icon.and_then(|i| i.get("type")).and_then(Value::as_str),
+            icon.and_then(|i| i.get("value")).and_then(Value::as_str),
+        ) {
+            (Some("hash"), Some(h)) if !h.is_empty() => Some(format!(
+                "https://cdn.discordapp.com/app-icons/{}/{h}.png?size=48",
+                g.id
+            )),
             (Some("url"), Some(u)) if !u.is_empty() => Some(u.to_owned()),
-            _ => v.get("icon_hash").and_then(Value::as_str).filter(|h| !h.is_empty()).map(|h| format!("https://cdn.discordapp.com/app-icons/{}/{h}.png?size=48", g.id)),
+            _ => v
+                .get("icon_hash")
+                .and_then(Value::as_str)
+                .filter(|h| !h.is_empty())
+                .map(|h| {
+                    format!(
+                        "https://cdn.discordapp.com/app-icons/{}/{h}.png?size=48",
+                        g.id
+                    )
+                }),
         };
         true
     });
@@ -98,15 +120,23 @@ pub fn apply_games(games: &mut Vec<ProfileGame>, fetched: &Value) {
 }
 
 fn sid(v: &Value, k: &str) -> Option<Id> {
-    v.get(k).and_then(|x| x.as_str()).and_then(|x| x.parse::<u64>().ok()).map(Id)
+    v.get(k)
+        .and_then(|x| x.as_str())
+        .and_then(|x| x.parse::<u64>().ok())
+        .map(Id)
 }
 
 fn s(v: &Value, k: &str) -> String {
-    v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_owned()
+    v.get(k)
+        .and_then(|x| x.as_str())
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn emoji(v: Option<&Value>) -> GuideEmoji {
-    let Some(e) = v.filter(|e| e.is_object()) else { return GuideEmoji::default() };
+    let Some(e) = v.filter(|e| e.is_object()) else {
+        return GuideEmoji::default();
+    };
     GuideEmoji {
         id: sid(e, "id"),
         name: e.get("name").and_then(|x| x.as_str()).map(str::to_owned),
@@ -126,7 +156,8 @@ fn entries(v: &Value, k: &str) -> Vec<GuideEntry> {
                         description: s(r, "description"),
                         emoji: emoji(r.get("emoji")),
                         icon: r.get("icon").and_then(|x| x.as_str()).map(str::to_owned),
-                        action_type: r.get("action_type").and_then(|x| x.as_u64()).unwrap_or(0) as u8,
+                        action_type: r.get("action_type").and_then(|x| x.as_u64()).unwrap_or(0)
+                            as u8,
                     })
                 })
                 .collect()
@@ -141,7 +172,11 @@ pub fn parse_home_settings(v: &Value) -> GuildGuide {
         welcome_authors: welcome
             .and_then(|w| w.get("author_ids"))
             .and_then(|a| a.as_array())
-            .map(|a| a.iter().filter_map(|x| x.as_str()?.parse().ok().map(Id)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str()?.parse().ok().map(Id))
+                    .collect()
+            })
             .unwrap_or_default(),
         welcome_message: welcome.map(|w| s(w, "message")).unwrap_or_default(),
         actions: entries(v, "new_member_actions"),
@@ -152,7 +187,12 @@ pub fn parse_home_settings(v: &Value) -> GuildGuide {
 
 pub fn parse_profile(v: &Value) -> GuildProfile {
     let n = |k: &str| v.get(k).and_then(|x| x.as_u64()).unwrap_or(0);
-    let opt = |k: &str| v.get(k).and_then(|x| x.as_str()).filter(|x| !x.is_empty()).map(str::to_owned);
+    let opt = |k: &str| {
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .filter(|x| !x.is_empty())
+            .map(str::to_owned)
+    };
     let mut traits: Vec<(u64, GuideTrait)> = v
         .get("traits")
         .and_then(|a| a.as_array())
@@ -161,10 +201,22 @@ pub fn parse_profile(v: &Value) -> GuildProfile {
                 .map(|t| {
                     let e = GuideEmoji {
                         id: sid(t, "emoji_id"),
-                        name: t.get("emoji_name").and_then(|x| x.as_str()).map(str::to_owned),
-                        animated: t.get("emoji_animated").and_then(|x| x.as_bool()).unwrap_or(false),
+                        name: t
+                            .get("emoji_name")
+                            .and_then(|x| x.as_str())
+                            .map(str::to_owned),
+                        animated: t
+                            .get("emoji_animated")
+                            .and_then(|x| x.as_bool())
+                            .unwrap_or(false),
                     };
-                    (t.get("position").and_then(|x| x.as_u64()).unwrap_or(0), GuideTrait { label: s(t, "label"), emoji: e })
+                    (
+                        t.get("position").and_then(|x| x.as_u64()).unwrap_or(0),
+                        GuideTrait {
+                            label: s(t, "label"),
+                            emoji: e,
+                        },
+                    )
                 })
                 .collect()
         })
@@ -189,7 +241,11 @@ pub fn parse_profile(v: &Value) -> GuildProfile {
         features: v
             .get("features")
             .and_then(|a| a.as_array())
-            .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|x| x.as_str().map(str::to_owned))
+                    .collect()
+            })
             .unwrap_or_default(),
         games: v
             .get("game_application_ids")
@@ -201,8 +257,14 @@ pub fn parse_profile(v: &Value) -> GuildProfile {
                 let act = v.get("game_activity").and_then(|a| a.get(id.to_string()));
                 ProfileGame {
                     id,
-                    high: act.and_then(|a| a.get("activity_level")).and_then(Value::as_u64) == Some(2),
-                    score: act.and_then(|a| a.get("activity_score")).and_then(Value::as_u64).unwrap_or(0),
+                    high: act
+                        .and_then(|a| a.get("activity_level"))
+                        .and_then(Value::as_u64)
+                        == Some(2),
+                    score: act
+                        .and_then(|a| a.get("activity_score"))
+                        .and_then(Value::as_u64)
+                        .unwrap_or(0),
                     ..Default::default()
                 }
             })
@@ -220,14 +282,29 @@ mod tests {
             "game_application_ids": ["1", "2", "3"],
             "game_activity": { "2": { "activity_level": 2, "activity_score": 50 } }
         }));
-        assert_eq!(p.games.iter().map(|g| g.id).collect::<Vec<_>>(), vec![1, 2, 3]);
-        apply_games(&mut p.games, &serde_json::json!([
-            { "id": "1", "name": "A", "media": { "icon": { "type": "hash", "value": "ab" } } },
-            { "id": "2", "name": "B", "icon_hash": "cd" }
-        ]));
-        assert_eq!(p.games.iter().map(|g| (g.id, g.high)).collect::<Vec<_>>(), vec![(2, true), (1, false)]);
-        assert_eq!(p.games[1].icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/1/ab.png?size=48"));
-        assert_eq!(p.games[0].icon.as_deref(), Some("https://cdn.discordapp.com/app-icons/2/cd.png?size=48"));
+        assert_eq!(
+            p.games.iter().map(|g| g.id).collect::<Vec<_>>(),
+            vec![1, 2, 3]
+        );
+        apply_games(
+            &mut p.games,
+            &serde_json::json!([
+                { "id": "1", "name": "A", "media": { "icon": { "type": "hash", "value": "ab" } } },
+                { "id": "2", "name": "B", "icon_hash": "cd" }
+            ]),
+        );
+        assert_eq!(
+            p.games.iter().map(|g| (g.id, g.high)).collect::<Vec<_>>(),
+            vec![(2, true), (1, false)]
+        );
+        assert_eq!(
+            p.games[1].icon.as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/1/ab.png?size=48")
+        );
+        assert_eq!(
+            p.games[0].icon.as_deref(),
+            Some("https://cdn.discordapp.com/app-icons/2/cd.png?size=48")
+        );
     }
 
     #[test]

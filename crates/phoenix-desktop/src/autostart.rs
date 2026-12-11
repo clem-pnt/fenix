@@ -13,7 +13,10 @@ pub fn dir() -> Option<PathBuf> {
 
 fn exec_arg(exe: &Path) -> String {
     let s = exe.to_string_lossy();
-    if !s.chars().any(|c| c.is_whitespace() || "\"'\\><~|&;$*?#()`".contains(c)) {
+    if !s
+        .chars()
+        .any(|c| c.is_whitespace() || "\"'\\><~|&;$*?#()`".contains(c))
+    {
         return s.into_owned();
     }
     let mut out = String::with_capacity(s.len() + 2);
@@ -29,7 +32,10 @@ fn exec_arg(exe: &Path) -> String {
 }
 
 pub fn entry(exe: &Path) -> String {
-    let name = exe.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| phoenix_base::APP_ID.to_owned());
+    let name = exe
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| phoenix_base::APP_ID.to_owned());
     format!(
         "[Desktop Entry]\nType=Application\nExec={}\nHidden=false\nNoDisplay=false\nName={name}\nIcon={}\nComment=Text and voice chat for gamers.\nX-GNOME-Autostart-enabled=true\n",
         exec_arg(exe),
@@ -62,7 +68,11 @@ pub fn is_installed() -> bool {
 
 pub fn set(on: bool) {
     let Some(d) = dir() else { return };
-    let res = if on { std::env::current_exe().and_then(|exe| install_in(&d, &exe)) } else { uninstall_in(&d) };
+    let res = if on {
+        std::env::current_exe().and_then(|exe| install_in(&d, &exe))
+    } else {
+        uninstall_in(&d)
+    };
     if let Err(e) = res {
         tracing::warn!("autostart: {e}");
     }
@@ -83,7 +93,8 @@ mod tests {
     use super::*;
 
     fn temp_dir(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("phoenix-autostart-{tag}-{}", std::process::id()));
+        let d =
+            std::env::temp_dir().join(format!("phoenix-autostart-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -95,7 +106,10 @@ mod tests {
             e,
             "[Desktop Entry]\nType=Application\nExec=/opt/phoenix/fenix\nHidden=false\nNoDisplay=false\nName=fenix\nIcon=fenix\nComment=Text and voice chat for gamers.\nX-GNOME-Autostart-enabled=true\n"
         );
-        assert!(entry(Path::new("/home/a b/my \"app\"")).contains("Exec=\"/home/a b/my \\\"app\\\"\"\n"));
+        assert!(
+            entry(Path::new("/home/a b/my \"app\""))
+                .contains("Exec=\"/home/a b/my \\\"app\\\"\"\n")
+        );
     }
 
     #[test]
@@ -104,7 +118,11 @@ mod tests {
         assert!(!is_installed_in(&d));
         install_in(&d, Path::new("/usr/bin/fenix")).unwrap();
         assert!(is_installed_in(&d));
-        assert!(std::fs::read_to_string(d.join(FILE_NAME)).unwrap().contains("Exec=/usr/bin/fenix\n"));
+        assert!(
+            std::fs::read_to_string(d.join(FILE_NAME))
+                .unwrap()
+                .contains("Exec=/usr/bin/fenix\n")
+        );
         uninstall_in(&d).unwrap();
         assert!(!is_installed_in(&d));
         uninstall_in(&d).unwrap();

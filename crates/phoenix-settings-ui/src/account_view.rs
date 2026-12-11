@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use phoenix_backend::types::account::AccountInfo;
 use phoenix_theme::{c, generated::idx, tok, z};
 
@@ -15,7 +18,10 @@ pub fn mask_email(e: &str) -> String {
 
 pub fn mask_phone(p: &str) -> String {
     let n = p.chars().count();
-    p.chars().enumerate().map(|(i, ch)| if i + 4 < n { '*' } else { ch }).collect()
+    p.chars()
+        .enumerate()
+        .map(|(i, ch)| if i + 4 < n { '*' } else { ch })
+        .collect()
 }
 
 pub fn value(t: impl Into<SharedString>) -> Div {
@@ -34,11 +40,21 @@ pub fn value_chevron(v: Option<SharedString>) -> AnyElement {
         .items_center()
         .gap(z(16.))
         .children(v.map(value))
-        .child(gpui::svg().path(phoenix_theme::icons::path("mod/chevron-large-right")).size(z(24.)).text_color(c(tok(idx::INTERACTIVE_ICON_DEFAULT))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("mod/chevron-large-right"))
+                .size(z(24.))
+                .text_color(c(tok(idx::INTERACTIVE_ICON_DEFAULT))),
+        )
         .into_any_element()
 }
 
-pub fn reveal_button<H: SettingsHost>(id: &'static str, shown: bool, on: impl Fn(&mut H) + 'static, cx: &mut Context<H>) -> AnyElement {
+pub fn reveal_button<H: SettingsHost>(
+    id: &'static str,
+    shown: bool,
+    on: impl Fn(&mut H) + 'static,
+    cx: &mut Context<H>,
+) -> AnyElement {
     div()
         .id(id)
         .text_size(z(16.))
@@ -50,11 +66,21 @@ pub fn reveal_button<H: SettingsHost>(id: &'static str, shown: bool, on: impl Fn
             on(a);
             cx.notify();
         }))
-        .child(if shown { phoenix_i18n::t!("common.hide") } else { phoenix_i18n::t!("common.reveal") })
+        .child(if shown {
+            phoenix_i18n::t!("common.hide")
+        } else {
+            phoenix_i18n::t!("common.reveal")
+        })
         .into_any_element()
 }
 
-fn leading_item(icon: &'static str, bg: gpui::Hsla, title: SharedString, desc: SharedString, trailing: AnyElement) -> AnyElement {
+fn leading_item(
+    icon: &'static str,
+    bg: gpui::Hsla,
+    title: SharedString,
+    desc: SharedString,
+    trailing: AnyElement,
+) -> AnyElement {
     div()
         .flex()
         .gap(z(12.))
@@ -71,7 +97,12 @@ fn leading_item(icon: &'static str, bg: gpui::Hsla, title: SharedString, desc: S
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(24.)).text_color(c(tok(idx::TEXT_DEFAULT)))),
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path(icon))
+                            .size(z(24.))
+                            .text_color(c(tok(idx::TEXT_DEFAULT))),
+                    ),
             ),
         )
         .child(
@@ -82,7 +113,14 @@ fn leading_item(icon: &'static str, bg: gpui::Hsla, title: SharedString, desc: S
                 .flex_col()
                 .justify_center()
                 .gap(z(4.))
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(title))
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .child(title),
+                )
                 .child(linked_desc(desc)),
         )
         .child(div().flex_none().flex().items_center().child(trailing))
@@ -96,8 +134,17 @@ pub fn standing_rows<H: NestedHost>(info: &AccountInfo, cx: &mut Context<H>) -> 
             "user-circle",
             c(tok(idx::BACKGROUND_MOD_MUTED)),
             phoenix_i18n::t!("settings.account.age_group"),
-            if adult { phoenix_i18n::t!("settings.account.age_adult_d") } else { phoenix_i18n::t!("settings.account.age_teen_d") },
-            value(if adult { phoenix_i18n::t!("settings.account.age_adult") } else { phoenix_i18n::t!("settings.account.age_teen") }).into_any_element(),
+            if adult {
+                phoenix_i18n::t!("settings.account.age_adult_d")
+            } else {
+                phoenix_i18n::t!("settings.account.age_teen_d")
+            },
+            value(if adult {
+                phoenix_i18n::t!("settings.account.age_adult")
+            } else {
+                phoenix_i18n::t!("settings.account.age_teen")
+            })
+            .into_any_element(),
         ));
     }
     let mut ok = c(tok(idx::STATUS_POSITIVE));
@@ -107,15 +154,30 @@ pub fn standing_rows<H: NestedHost>(info: &AccountInfo, cx: &mut Context<H>) -> 
         div()
             .id("acct-standing")
             .cursor_pointer()
-            .on_click(cx.listener(|a, _, _, cx| crate::nested::open(a, crate::nested::Nested::Standing, cx)))
-            .child(leading_item("check", ok, phoenix_i18n::t!("settings.account.status"), state.description(), value_chevron(Some(state.label()))))
+            .on_click(cx.listener(|a, _, _, cx| {
+                crate::nested::open(a, crate::nested::Nested::Standing, cx)
+            }))
+            .child(leading_item(
+                "check",
+                ok,
+                phoenix_i18n::t!("settings.account.status"),
+                state.description(),
+                value_chevron(Some(state.label())),
+            ))
             .into_any_element(),
     );
     rows
 }
 
 pub fn owns_team(teams: &serde_json::Value, me: u64) -> bool {
-    teams.as_array().is_some_and(|a| a.iter().any(|t| t.get("owner_user_id").and_then(serde_json::Value::as_str).and_then(|s| s.parse::<u64>().ok()) == Some(me)))
+    teams.as_array().is_some_and(|a| {
+        a.iter().any(|t| {
+            t.get("owner_user_id")
+                .and_then(serde_json::Value::as_str)
+                .and_then(|s| s.parse::<u64>().ok())
+                == Some(me)
+        })
+    })
 }
 
 pub fn sessions() -> Option<usize> {

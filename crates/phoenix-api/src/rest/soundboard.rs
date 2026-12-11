@@ -6,7 +6,8 @@ use crate::models::SoundboardSound;
 
 impl RestClient {
     pub async fn soundboard_default_sounds(&self) -> Result<Vec<SoundboardSound>> {
-        self.call(Method::GET, "/soundboard-default-sounds", super::Body::None).await
+        self.call(Method::GET, "/soundboard-default-sounds", super::Body::None)
+            .await
     }
 }
 
@@ -31,13 +32,26 @@ impl TopSoundboardSounds {
 }
 
 impl RestClient {
-    pub async fn top_soundboard_sounds(&self, guild: crate::models::GuildId) -> Result<TopSoundboardSounds> {
-        self.call(Method::GET, &format!("/guilds/{}/top-soundboard-sounds", guild.0), super::Body::None).await
+    pub async fn top_soundboard_sounds(
+        &self,
+        guild: crate::models::GuildId,
+    ) -> Result<TopSoundboardSounds> {
+        self.call(
+            Method::GET,
+            &format!("/guilds/{}/top-soundboard-sounds", guild.0),
+            super::Body::None,
+        )
+        .await
     }
 
     pub async fn play_entrance_sound(&self, channel: crate::models::ChannelId) -> Result<()> {
         let body = serde_json::json!({"animation_type": 1, "animation_id": 0});
-        self.call_empty(Method::POST, &format!("/channels/{}/custom-call-sounds", channel.0), super::Body::Json(body)).await
+        self.call_empty(
+            Method::POST,
+            &format!("/channels/{}/custom-call-sounds", channel.0),
+            super::Body::Json(body),
+        )
+        .await
     }
 
     pub async fn send_soundboard_sound(
@@ -56,7 +70,12 @@ impl RestClient {
         if let Some(g) = source_guild.filter(|g| g.0 != 0) {
             body["source_guild_id"] = serde_json::Value::String(g.0.to_string());
         }
-        self.call_empty(Method::POST, &format!("/channels/{}/send-soundboard-sound", channel.0), super::Body::Json(body)).await
+        self.call_empty(
+            Method::POST,
+            &format!("/channels/{}/send-soundboard-sound", channel.0),
+            super::Body::Json(body),
+        )
+        .await
     }
 }
 
@@ -70,6 +89,9 @@ mod tests {
             r#"{"items":[{"sound_id":"3","sound_rank":2,"selections":60},{"sound_id":"9","sound_rank":1,"selections":337}]}"#,
         )
         .unwrap();
-        assert_eq!(t.ranked(), vec![crate::models::Snowflake(9), crate::models::Snowflake(3)]);
+        assert_eq!(
+            t.ranked(),
+            vec![crate::models::Snowflake(9), crate::models::Snowflake(3)]
+        );
     }
 }

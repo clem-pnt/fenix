@@ -58,7 +58,10 @@ thread_local! {
 }
 
 pub fn set_target_size_experiment(list: &[(u32, i64)]) {
-    let on = phoenix_api::rest::experiments::bucket(list, phoenix_api::rest::experiments::A11Y_TARGET_SIZE) >= 1;
+    let on = phoenix_api::rest::experiments::bucket(
+        list,
+        phoenix_api::rest::experiments::A11Y_TARGET_SIZE,
+    ) >= 1;
     ENLARGE.with(|e| e.set(Some(on)));
 }
 
@@ -101,10 +104,22 @@ mod tests {
 
     #[test]
     fn connection_icon_follows_the_client_quality_map() {
-        assert_eq!(connection_icon(Quality::Good), ("connection-fine", idx::ICON_FEEDBACK_POSITIVE));
-        assert_eq!(connection_icon(Quality::Fair), ("connection-average", idx::ICON_FEEDBACK_WARNING));
-        assert_eq!(connection_icon(Quality::Bad), ("connection-bad", idx::ICON_FEEDBACK_CRITICAL));
-        assert_eq!(connection_icon(Quality::Unknown), ("connection-unknown", idx::INTERACTIVE_ICON_DEFAULT));
+        assert_eq!(
+            connection_icon(Quality::Good),
+            ("connection-fine", idx::ICON_FEEDBACK_POSITIVE)
+        );
+        assert_eq!(
+            connection_icon(Quality::Fair),
+            ("connection-average", idx::ICON_FEEDBACK_WARNING)
+        );
+        assert_eq!(
+            connection_icon(Quality::Bad),
+            ("connection-bad", idx::ICON_FEEDBACK_CRITICAL)
+        );
+        assert_eq!(
+            connection_icon(Quality::Unknown),
+            ("connection-unknown", idx::INTERACTIVE_ICON_DEFAULT)
+        );
     }
 
     #[test]
@@ -121,7 +136,9 @@ mod tests {
 
     #[test]
     fn target_size_experiment_turns_on_for_both_enabled_buckets() {
-        let h = phoenix_api::rest::experiments::murmur3(phoenix_api::rest::experiments::A11Y_TARGET_SIZE);
+        let h = phoenix_api::rest::experiments::murmur3(
+            phoenix_api::rest::experiments::A11Y_TARGET_SIZE,
+        );
         for (bucket, on) in [(0, false), (1, true), (2, true)] {
             set_target_size_experiment(&[(h, bucket)]);
             assert_eq!(ENLARGE.with(Cell::get), Some(on));
@@ -136,7 +153,13 @@ mod tests {
         use phoenix_model::VoiceFlags;
         let (me, other) = (Id(1), Id(2));
         assert!(!channel_has_video(&[me, other]));
-        set_flags(other, VoiceFlags { video: true, ..Default::default() });
+        set_flags(
+            other,
+            VoiceFlags {
+                video: true,
+                ..Default::default()
+            },
+        );
         assert!(channel_has_video(&[me, other]));
         assert!(!channel_has_video(&[me]));
         assert!(!channel_has_video(&[]));

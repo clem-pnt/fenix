@@ -26,16 +26,22 @@ impl std::fmt::Debug for PersistentKey {
 }
 
 pub fn valid_session_id(id: &str) -> bool {
-    !id.is_empty() && id.len() <= 128 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    !id.is_empty()
+        && id.len() <= 128
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 pub fn key_id(session_id: &str, version: u32) -> Option<String> {
-    valid_session_id(session_id).then(|| format!("{session_id}-{version}-{}", u16::from(CIPHERSUITE)))
+    valid_session_id(session_id)
+        .then(|| format!("{session_id}-{version}-{}", u16::from(CIPHERSUITE)))
 }
 
 fn decode(bytes: &[u8]) -> Option<SignatureKeyPair> {
     let kp = SignatureKeyPair::tls_deserialize_exact(bytes).ok()?;
-    (kp.signature_scheme() == CIPHERSUITE.signature_algorithm() && !kp.public().is_empty()).then_some(kp)
+    (kp.signature_scheme() == CIPHERSUITE.signature_algorithm() && !kp.public().is_empty())
+        .then_some(kp)
 }
 
 pub fn load_or_create(key: &PersistentKey) -> Option<SignatureKeyPair> {
@@ -103,7 +109,10 @@ pub(crate) mod tests {
     }
 
     fn key(store: &Arc<MemStore>, session: &str) -> PersistentKey {
-        PersistentKey { store: store.clone(), session_id: session.into() }
+        PersistentKey {
+            store: store.clone(),
+            session_id: session.into(),
+        }
     }
 
     #[test]
@@ -138,7 +147,10 @@ pub(crate) mod tests {
 
     #[test]
     fn a_locked_keyring_falls_back_on_a_transient_key() {
-        let store = Arc::new(MemStore { fail: true, ..Default::default() });
+        let store = Arc::new(MemStore {
+            fail: true,
+            ..Default::default()
+        });
         assert!(load_or_create(&key(&store, "s")).is_none());
     }
 
@@ -148,7 +160,10 @@ pub(crate) mod tests {
         let id = key_id("s", KEY_VERSION).unwrap();
         store.map.lock().unwrap().insert(id.clone(), vec![1, 2, 3]);
         let kp = load_or_create(&key(&store, "s")).unwrap();
-        assert_eq!(decode(&store.map.lock().unwrap()[&id]).unwrap().public(), kp.public());
+        assert_eq!(
+            decode(&store.map.lock().unwrap()[&id]).unwrap().public(),
+            kp.public()
+        );
     }
 
     #[test]

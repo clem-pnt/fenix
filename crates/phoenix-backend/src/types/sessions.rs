@@ -45,5 +45,11 @@ pub fn parse(v: &Value) -> Vec<Session> {
 }
 
 pub fn logout_request(hashes: &[String]) -> Option<(&'static str, &'static str, Value)> {
-    (!hashes.is_empty()).then(|| ("POST", "/auth/sessions/logout", json!({ "session_id_hashes": hashes })))
+    (!hashes.is_empty()).then(|| {
+        (
+            "POST",
+            "/auth/sessions/logout",
+            json!({ "session_id_hashes": hashes }),
+        )
+    })
 }

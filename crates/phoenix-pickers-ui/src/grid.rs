@@ -1,4 +1,6 @@
-use gpui::{AnyElement, App, FontWeight, ParentElement, SharedString, Styled, div, img, prelude::*, px};
+use gpui::{
+    AnyElement, App, FontWeight, ParentElement, SharedString, Styled, div, img, prelude::*, px,
+};
 use phoenix_backend::types::pickers::GuildEmoji;
 use phoenix_media::emoji::emoji_element;
 use std::rc::Rc;
@@ -9,7 +11,10 @@ use phoenix_host::AppHost;
 use phoenix_model::{Guild, ImageRef};
 use phoenix_text::emoji_table as emoji;
 use phoenix_theme::generated::idx;
-use phoenix_ui_kit::{icon::{Icon, icon}, tag::Tag as _};
+use phoenix_ui_kit::{
+    icon::{Icon, icon},
+    tag::Tag as _,
+};
 
 pub use crate::item::PickItem;
 use crate::{
@@ -64,26 +69,46 @@ impl Grid {
     pub fn locked(&self, item: &PickItem) -> bool {
         match item {
             PickItem::Unicode(_) => false,
-            PickItem::Custom(e) => !e.available || (!self.premium && Some(e.guild) != self.current_guild),
+            PickItem::Custom(e) => {
+                !e.available || (!self.premium && Some(e.guild) != self.current_guild)
+            }
         }
     }
 
     pub fn section_locked(&self, si: usize) -> bool {
-        let Some(SectionIcon::Guild(..)) = self.sections.get(si).map(|s| &s.icon) else { return false };
+        let Some(SectionIcon::Guild(..)) = self.sections.get(si).map(|s| &s.icon) else {
+            return false;
+        };
         let first = self.sections[si].first_row;
         self.rows[first..]
             .iter()
             .take_while(|r| !matches!(r, Row::Header(h) if *h != si))
-            .find_map(|r| if let Row::Cells { start, .. } = r { self.items.get(*start) } else { None })
+            .find_map(|r| {
+                if let Row::Cells { start, .. } = r {
+                    self.items.get(*start)
+                } else {
+                    None
+                }
+            })
             .is_some_and(|it| self.locked(it))
     }
 
-    pub fn push_section(&mut self, title: SharedString, icon: SectionIcon, items: Vec<PickItem>, header: bool) {
+    pub fn push_section(
+        &mut self,
+        title: SharedString,
+        icon: SectionIcon,
+        items: Vec<PickItem>,
+        header: bool,
+    ) {
         if items.is_empty() {
             return;
         }
         let si = self.sections.len();
-        self.sections.push(Section { title, icon, first_row: self.rows.len() });
+        self.sections.push(Section {
+            title,
+            icon,
+            first_row: self.rows.len(),
+        });
         if header {
             self.rows.push(Row::Header(si));
         }
@@ -91,17 +116,26 @@ impl Grid {
         let n = items.len();
         self.items.extend(items);
         for chunk in (0..n).step_by(COLS) {
-            self.rows.push(Row::Cells { start: base + chunk, end: base + (chunk + COLS).min(n) });
+            self.rows.push(Row::Cells {
+                start: base + chunk,
+                end: base + (chunk + COLS).min(n),
+            });
         }
     }
 
     pub fn row_of(&self, item: usize) -> Option<usize> {
-        self.rows.iter().position(|r| matches!(r, Row::Cells { start, end } if (*start..*end).contains(&item)))
+        self.rows
+            .iter()
+            .position(|r| matches!(r, Row::Cells { start, end } if (*start..*end).contains(&item)))
     }
 
     pub fn vertical(&self, item: usize, down: bool) -> usize {
-        let Some(r) = self.row_of(item) else { return item };
-        let Row::Cells { start, .. } = self.rows[r] else { return item };
+        let Some(r) = self.row_of(item) else {
+            return item;
+        };
+        let Row::Cells { start, .. } = self.rows[r] else {
+            return item;
+        };
         let col = item - start;
         let mut ix = r;
         loop {
@@ -123,24 +157,39 @@ impl Grid {
     }
 
     pub fn section_at_row(&self, row: usize) -> usize {
-        self.sections.iter().rposition(|s| s.first_row <= row).unwrap_or(0)
+        self.sections
+            .iter()
+            .rposition(|s| s.first_row <= row)
+            .unwrap_or(0)
     }
 }
-
 
 pub const TOP_ROW: usize = 9;
 pub const NEWLY_ADDED_DAYS: i64 = 60;
 pub const NEWLY_ADDED_MAX: usize = 3;
 
-pub fn top_section(top_ids: &[phoenix_model::Id], guild_emojis: &[GuildEmoji], all: &[&GuildEmoji], now_ms: i64) -> (Vec<PickItem>, usize) {
+pub fn top_section(
+    top_ids: &[phoenix_model::Id],
+    guild_emojis: &[GuildEmoji],
+    all: &[&GuildEmoji],
+    now_ms: i64,
+) -> (Vec<PickItem>, usize) {
     let cutoff = ((now_ms - NEWLY_ADDED_DAYS * 86_400_000 - 1_420_070_400_000).max(0) as u64) << 22;
-    let mut newly: Vec<GuildEmoji> = guild_emojis.iter().filter(|e| e.id.0 >= cutoff).cloned().collect();
+    let mut newly: Vec<GuildEmoji> = guild_emojis
+        .iter()
+        .filter(|e| e.id.0 >= cutoff)
+        .cloned()
+        .collect();
     newly.sort_by_key(|e| std::cmp::Reverse(e.id));
     newly.truncate(NEWLY_ADDED_MAX);
     let mut top: Vec<PickItem> = top_ids
         .iter()
         .filter(|id| !newly.iter().any(|n| n.id == **id))
-        .filter_map(|id| all.iter().find(|e| e.id == *id).map(|e| PickItem::Custom((*e).clone())))
+        .filter_map(|id| {
+            all.iter()
+                .find(|e| e.id == *id)
+                .map(|e| PickItem::Custom((*e).clone()))
+        })
         .collect();
     top.truncate(TOP_ROW.saturating_sub(newly.len()));
     let n_top = top.len();
@@ -165,25 +214,51 @@ pub fn item_element_hover(item: &PickItem, tone: u8, size: f32) -> AnyElement {
 pub fn section_icon(icon: &SectionIcon) -> Option<AnyElement> {
     let fg = tk(idx::TEXT_DEFAULT);
     match icon {
-        SectionIcon::Top => Some(gpui::svg().path(phoenix_theme::icons::path("picker/trophy")).size(px(16.)).flex_none().text_color(fg).into_any_element()),
-        SectionIcon::Frequent => Some(gpui::svg().path(phoenix_theme::icons::path("picker/clock")).size(px(16.)).flex_none().text_color(fg).into_any_element()),
-        SectionIcon::Guild(ImageRef::Url(u), _) => Some(img(u.clone()).size(px(16.)).rounded(px(4.)).flex_none().into_any_element()),
+        SectionIcon::Top => Some(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("picker/trophy"))
+                .size(px(16.))
+                .flex_none()
+                .text_color(fg)
+                .into_any_element(),
+        ),
+        SectionIcon::Frequent => Some(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("picker/clock"))
+                .size(px(16.))
+                .flex_none()
+                .text_color(fg)
+                .into_any_element(),
+        ),
+        SectionIcon::Guild(ImageRef::Url(u), _) => Some(
+            img(u.clone())
+                .size(px(16.))
+                .rounded(px(4.))
+                .flex_none()
+                .into_any_element(),
+        ),
         SectionIcon::Guild(..) => None,
         SectionIcon::Category(cat) => Some(emoji_element(emoji::CATEGORY_ICON[*cat], 16.)),
     }
 }
 
 pub fn lock_badge() -> impl IntoElement {
-    div().absolute().inset_0().flex().items_center().justify_center().child(
-        div()
-            .size(px(20.))
-            .rounded(px(2.))
-            .bg(tk(idx::OPACITY_BLACK_60))
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(icon(Icon::Lock, 14., tk(idx::ICON_STRONG))),
-    )
+    div()
+        .absolute()
+        .inset_0()
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(
+            div()
+                .size(px(20.))
+                .rounded(px(2.))
+                .bg(tk(idx::OPACITY_BLACK_60))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon(Icon::Lock, 14., tk(idx::ICON_STRONG))),
+        )
 }
 
 pub fn rail() -> gpui::Stateful<gpui::Div> {
@@ -207,7 +282,9 @@ pub fn rail_shell(list: impl IntoElement, shortcut: impl IntoElement) -> gpui::D
         .h_full()
         .rounded_bl(px(8.))
         .bg(tk(idx::BACKGROUND_BASE_LOWER))
-        .when(phoenix_theme::high_contrast(), |d| d.border_r_1().border_color(tk(idx::BORDER_SUBTLE)))
+        .when(phoenix_theme::high_contrast(), |d| {
+            d.border_r_1().border_color(tk(idx::BORDER_SUBTLE))
+        })
         .flex()
         .flex_col()
         .node("navigation", || "picker-category-rail".into())
@@ -235,10 +312,23 @@ pub fn rail_pill(active: bool) -> impl IntoElement {
         .w(px(8.))
         .flex()
         .items_center()
-        .when(active, |d| d.child(div().w(px(4.)).h(px(24.)).rounded_r(px(12.)).bg(tk(idx::INTERACTIVE_TEXT_ACTIVE))))
+        .when(active, |d| {
+            d.child(
+                div()
+                    .w(px(4.))
+                    .h(px(24.))
+                    .rounded_r(px(12.))
+                    .bg(tk(idx::INTERACTIVE_TEXT_ACTIVE)),
+            )
+        })
 }
 
-pub fn rail_item(id: (&'static str, usize), guild: bool, active: bool, mb: f32) -> gpui::Stateful<gpui::Div> {
+pub fn rail_item(
+    id: (&'static str, usize),
+    guild: bool,
+    active: bool,
+    mb: f32,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .relative()
@@ -251,14 +341,19 @@ pub fn rail_item(id: (&'static str, usize), guild: bool, active: bool, mb: f32) 
         .justify_center()
         .cursor_pointer()
         .when(!guild && active, |d| d.bg(tk(idx::BACKGROUND_BASE_LOW)))
-        .when(!guild && !active, |d| d.hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER))))
+        .when(!guild && !active, |d| {
+            d.hover(|s| s.bg(tk(idx::INTERACTIVE_BACKGROUND_HOVER)))
+        })
         .node_opt("button", phoenix_ui_kit::tag::seq("picker-category-item"))
         .child(rail_pill(active))
 }
 
 pub fn rail_guild_icon(icon: &ImageRef, acronym: &SharedString) -> AnyElement {
     match icon {
-        ImageRef::Url(u) => img(u.clone()).size(px(32.)).rounded(px(8.)).into_any_element(),
+        ImageRef::Url(u) => img(u.clone())
+            .size(px(32.))
+            .rounded(px(8.))
+            .into_any_element(),
         _ => div()
             .size(px(32.))
             .rounded(px(8.))
@@ -290,7 +385,12 @@ pub fn rail_lock() -> impl IntoElement {
         .child(icon(Icon::Lock, 10., tk(idx::INTERACTIVE_TEXT_DEFAULT)))
 }
 
-pub fn inspector(graphic: Option<AnyElement>, title: Option<SharedString>, from: Option<SharedString>, trailing: Option<AnyElement>) -> gpui::Div {
+pub fn inspector(
+    graphic: Option<AnyElement>,
+    title: Option<SharedString>,
+    from: Option<SharedString>,
+    trailing: Option<AnyElement>,
+) -> gpui::Div {
     let mut text = div().ml(px(8.)).flex_1().min_w_0().flex().flex_col();
     if let Some(t) = title {
         text = text.child(
@@ -331,7 +431,15 @@ pub fn inspector(graphic: Option<AnyElement>, title: Option<SharedString>, from:
         .flex()
         .items_center()
         .node("footer", || "picker-inspector".into())
-        .children(graphic.map(|g| div().size(px(28.)).flex_none().flex().items_center().justify_center().child(g)))
+        .children(graphic.map(|g| {
+            div()
+                .size(px(28.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(g)
+        }))
         .child(text)
         .children(trailing)
 }
@@ -350,7 +458,13 @@ pub fn newly_badge() -> gpui::Div {
             gpui::linear_color_stop(gpui::rgb(0x097d8d), 0.),
             gpui::linear_color_stop(gpui::rgb(0x5ea455), 1.),
         ))
-        .child(gpui::svg().path(phoenix_theme::icons::path("picker/sparkle")).size(px(14.)).flex_none().text_color(gpui::white()))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("picker/sparkle"))
+                .size(px(14.))
+                .flex_none()
+                .text_color(gpui::white()),
+        )
         .child(
             div()
                 .text_size(px(14.))
@@ -375,7 +489,13 @@ pub fn popular_badge() -> gpui::Div {
             gpui::linear_color_stop(gpui::rgb(0xbf5151), 0.),
             gpui::linear_color_stop(gpui::rgb(0xda7e40), 1.),
         ))
-        .child(gpui::svg().path(phoenix_theme::icons::path("picker/fire")).size(px(14.)).flex_none().text_color(gpui::white()))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("picker/fire"))
+                .size(px(14.))
+                .flex_none()
+                .text_color(gpui::white()),
+        )
         .child(
             div()
                 .text_size(px(14.))
@@ -398,11 +518,20 @@ pub fn burst_label(on: bool, premium: bool, edu: bool) -> SharedString {
     }
 }
 
-pub fn burst_angle(spin: Option<(std::time::Instant, bool)>, now: std::time::Instant) -> (f32, bool) {
-    let Some((at, forward)) = spin else { return (0., false) };
+pub fn burst_angle(
+    spin: Option<(std::time::Instant, bool)>,
+    now: std::time::Instant,
+) -> (f32, bool) {
+    let Some((at, forward)) = spin else {
+        return (0., false);
+    };
     let t = now.saturating_duration_since(at).as_secs_f32();
     let done = t >= gpui::spring_settle_time(BURST_SPRING);
-    let p = if done { 1. } else { gpui::spring_progress(BURST_SPRING, t) };
+    let p = if done {
+        1.
+    } else {
+        gpui::spring_progress(BURST_SPRING, t)
+    };
     let turn = if forward { p } else { 1. - p };
     (turn * std::f32::consts::TAU, !done)
 }
@@ -412,20 +541,48 @@ pub fn education_tip(above: bool) -> AnyElement {
         .flex()
         .items_center()
         .gap(px(12.))
-        .child(gpui::svg().path(phoenix_theme::icons::path("nitro")).size(px(20.)).flex_none().text_color(tk(idx::TEXT_DEFAULT)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("nitro"))
+                .size(px(20.))
+                .flex_none()
+                .text_color(tk(idx::TEXT_DEFAULT)),
+        )
         .child(
             div()
                 .flex()
                 .flex_col()
                 .min_w_0()
-                .child(div().font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_DEFAULT)).child(phoenix_i18n::t!("picker.burst_education_title")))
-                .child(div().font_weight(FontWeight::NORMAL).text_color(tk(idx::TEXT_SUBTLE)).child(phoenix_i18n::t!("picker.burst_education_body"))),
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(tk(idx::TEXT_DEFAULT))
+                        .child(phoenix_i18n::t!("picker.burst_education_title")),
+                )
+                .child(
+                    div()
+                        .font_weight(FontWeight::NORMAL)
+                        .text_color(tk(idx::TEXT_SUBTLE))
+                        .child(phoenix_i18n::t!("picker.burst_education_body")),
+                ),
         );
     let frame = div().w(px(240.)).flex().flex_col().items_center();
     let (frame, anchor, y) = if above {
-        (frame.child(phoenix_ui_kit::tooltip::rich_card(body)).child(phoenix_ui_kit::tooltip::caret_down()), gpui::Anchor::BottomLeft, -6.)
+        (
+            frame
+                .child(phoenix_ui_kit::tooltip::rich_card(body))
+                .child(phoenix_ui_kit::tooltip::caret_down()),
+            gpui::Anchor::BottomLeft,
+            -6.,
+        )
     } else {
-        (frame.child(phoenix_ui_kit::tooltip::caret_up()).child(phoenix_ui_kit::tooltip::rich_card(body)), gpui::Anchor::TopLeft, 38.)
+        (
+            frame
+                .child(phoenix_ui_kit::tooltip::caret_up())
+                .child(phoenix_ui_kit::tooltip::rich_card(body)),
+            gpui::Anchor::TopLeft,
+            38.,
+        )
     };
     gpui::deferred(
         gpui::anchored()
@@ -449,7 +606,10 @@ pub fn build<H: AppHost>(app: &H, query: &str, reaction: bool, cx: &App) -> Grid
         .filter(|(_, e)| !e.is_empty())
         .collect();
     let mut grid = Grid {
-        guild_names: customs.iter().map(|(g, _)| (g.id, g.name.clone())).collect(),
+        guild_names: customs
+            .iter()
+            .map(|(g, _)| (g.id, g.name.clone()))
+            .collect(),
         premium: app.backend().has_premium(),
         current_guild: app.selected_guild(),
         ..Default::default()
@@ -459,38 +619,71 @@ pub fn build<H: AppHost>(app: &H, query: &str, reaction: bool, cx: &App) -> Grid
         let now = chrono::Utc::now().timestamp();
         if !reaction
             && let Some(g) = app.selected_guild()
-            && let Some(ids) = cx.try_global::<Pickers>().and_then(|p| p.top_emojis.get(&g)).map(|(_, ids)| ids.clone())
+            && let Some(ids) = cx
+                .try_global::<Pickers>()
+                .and_then(|p| p.top_emojis.get(&g))
+                .map(|(_, ids)| ids.clone())
         {
-            let own: &[GuildEmoji] = customs.iter().find(|(gg, _)| gg.id == g).map(|(_, es)| es.as_slice()).unwrap_or(&[]);
+            let own: &[GuildEmoji] = customs
+                .iter()
+                .find(|(gg, _)| gg.id == g)
+                .map(|(_, es)| es.as_slice())
+                .unwrap_or(&[]);
             let all: Vec<&GuildEmoji> = customs.iter().flat_map(|(_, es)| es.iter()).collect();
             let now_ms = chrono::Utc::now().timestamp_millis();
             let (mut items, n_top) = top_section(&ids, own, &all, now_ms);
             if !items.is_empty() {
-                let name = app.guilds().iter().find(|x| x.id == g).map(|x| x.name.clone()).unwrap_or_default();
+                let name = app
+                    .guilds()
+                    .iter()
+                    .find(|x| x.id == g)
+                    .map(|x| x.name.clone())
+                    .unwrap_or_default();
                 let newly: Vec<PickItem> = items.split_off(n_top);
-                grid.newly_newest = newly.first().and_then(|it| if let PickItem::Custom(e) = it { Some(e.id) } else { None });
+                grid.newly_newest = newly.first().and_then(|it| {
+                    if let PickItem::Custom(e) = it {
+                        Some(e.id)
+                    } else {
+                        None
+                    }
+                });
                 let prefs = cx.try_global::<Pickers>().map(|p| &p.prefs);
                 let unseen = |it: &PickItem| match (it, prefs) {
-                    (PickItem::Custom(e), Some(p)) => p.is_newer_than_last_seen(g.0, e.id.0, now_ms),
+                    (PickItem::Custom(e), Some(p)) => {
+                        p.is_newer_than_last_seen(g.0, e.id.0, now_ms)
+                    }
                     (PickItem::Custom(_), None) => true,
                     _ => false,
                 };
-                let (fresh, seen): (Vec<PickItem>, Vec<PickItem>) = newly.into_iter().partition(|it| unseen(it));
+                let (fresh, seen): (Vec<PickItem>, Vec<PickItem>) =
+                    newly.into_iter().partition(|it| unseen(it));
                 let start = grid.items.len();
                 grid.top = start..start + n_top;
                 grid.newly = start + n_top..start + n_top + seen.len() + fresh.len();
                 grid.newly_unseen = start + n_top + seen.len()..grid.newly.end;
                 items.extend(seen);
                 items.extend(fresh);
-                grid.push_section(phoenix_i18n::t!("picker.top_guild", g = name), SectionIcon::Top, items, true);
+                grid.push_section(
+                    phoenix_i18n::t!("picker.top_guild", g = name),
+                    SectionIcon::Top,
+                    items,
+                    true,
+                );
             }
         }
         let mut freq: Vec<PickItem> = Vec::new();
         if let Some(f) = cx.try_global::<Pickers>().and_then(|p| p.frecency.as_ref()) {
             for key in if reaction { &f.reactions } else { &f.emojis } {
                 let item = match key.parse::<u64>() {
-                    Ok(id) => customs.iter().flat_map(|(_, es)| es).find(|e| e.id.0 == id).cloned().map(PickItem::Custom),
-                    Err(_) => emoji::by_shortcode(key).or_else(|| emoji::index_of(key)).map(PickItem::Unicode),
+                    Ok(id) => customs
+                        .iter()
+                        .flat_map(|(_, es)| es)
+                        .find(|e| e.id.0 == id)
+                        .cloned()
+                        .map(PickItem::Custom),
+                    Err(_) => emoji::by_shortcode(key)
+                        .or_else(|| emoji::index_of(key))
+                        .map(PickItem::Unicode),
                 };
                 if let Some(it) = item
                     && !freq.contains(&it)
@@ -502,7 +695,11 @@ pub fn build<H: AppHost>(app: &H, query: &str, reaction: bool, cx: &App) -> Grid
                 }
             }
         }
-        for it in cx.try_global::<Pickers>().map(|p| p.prefs.frequent(FREQUENT, now)).unwrap_or_default() {
+        for it in cx
+            .try_global::<Pickers>()
+            .map(|p| p.prefs.frequent(FREQUENT, now))
+            .unwrap_or_default()
+        {
             if freq.len() >= FREQUENT {
                 break;
             }
@@ -510,14 +707,32 @@ pub fn build<H: AppHost>(app: &H, query: &str, reaction: bool, cx: &App) -> Grid
                 freq.push(it);
             }
         }
-        grid.push_section(phoenix_i18n::t!("picker.frequent"), SectionIcon::Frequent, freq, true);
+        grid.push_section(
+            phoenix_i18n::t!("picker.frequent"),
+            SectionIcon::Frequent,
+            freq,
+            true,
+        );
         for (g, es) in customs {
             let items = es.into_iter().map(PickItem::Custom).collect();
-            grid.push_section(g.name.clone(), SectionIcon::Guild(g.icon.clone(), g.acronym.clone()), items, true);
+            grid.push_section(
+                g.name.clone(),
+                SectionIcon::Guild(g.icon.clone(), g.acronym.clone()),
+                items,
+                true,
+            );
         }
         for cat in 0..emoji::CATEGORIES.len() {
-            let items = (0..emoji::EMOJI.len()).filter(|&i| emoji::EMOJI[i].3 as usize == cat).map(PickItem::Unicode).collect();
-            grid.push_section(phoenix_i18n::t(&format!("emoji.cat.{cat}"), &[]), SectionIcon::Category(cat), items, true);
+            let items = (0..emoji::EMOJI.len())
+                .filter(|&i| emoji::EMOJI[i].3 as usize == cat)
+                .map(PickItem::Unicode)
+                .collect();
+            grid.push_section(
+                phoenix_i18n::t(&format!("emoji.cat.{cat}"), &[]),
+                SectionIcon::Category(cat),
+                items,
+                true,
+            );
         }
     } else {
         let mut custom: Vec<(u8, GuildEmoji)> = customs
@@ -526,9 +741,17 @@ pub fn build<H: AppHost>(app: &H, query: &str, reaction: bool, cx: &App) -> Grid
             .filter_map(|e| emoji::name_score(&e.name.to_lowercase(), &q).map(|s| (s, e)))
             .collect();
         custom.sort_by_key(|(s, _)| *s);
-        let mut items: Vec<PickItem> = custom.into_iter().map(|(_, e)| PickItem::Custom(e)).collect();
+        let mut items: Vec<PickItem> = custom
+            .into_iter()
+            .map(|(_, e)| PickItem::Custom(e))
+            .collect();
         items.extend(emoji::search(&q, 300).into_iter().map(PickItem::Unicode));
-        grid.push_section(phoenix_i18n::t!("picker.results"), SectionIcon::Frequent, items, false);
+        grid.push_section(
+            phoenix_i18n::t!("picker.results"),
+            SectionIcon::Frequent,
+            items,
+            false,
+        );
     }
     grid
 }
@@ -547,7 +770,9 @@ thread_local! {
 
 pub fn render_row(ix: usize, ev: &CellEvents, cx: &mut App) -> AnyElement {
     let p = cx.global::<Pickers>();
-    let Some(op) = p.open.as_ref() else { return div().into_any_element() };
+    let Some(op) = p.open.as_ref() else {
+        return div().into_any_element();
+    };
     let tone = p.prefs.tone;
     let last_of_section = !matches!(op.grid.rows.get(ix + 1), Some(Row::Cells { .. }));
     match op.grid.rows.get(ix).copied() {
@@ -578,20 +803,29 @@ pub fn render_row(ix: usize, ev: &CellEvents, cx: &mut App) -> AnyElement {
                     .cursor_pointer()
                     .when(is_sel, |d| {
                         if phoenix_theme::is_light() {
-                            d.bg(tk(idx::BACKGROUND_BASE_LOW)).border_1().border_color(tk(idx::BORDER_SUBTLE))
+                            d.bg(tk(idx::BACKGROUND_BASE_LOW))
+                                .border_1()
+                                .border_color(tk(idx::BORDER_SUBTLE))
                         } else {
                             d.bg(tk(idx::INTERACTIVE_BACKGROUND_SELECTED))
                         }
                     })
                     .on_hover(move |h, w, cx| {
                         if is_newly {
-                            let since = HOVER_SINCE.with(|c| c.replace((*h).then(std::time::Instant::now)));
+                            let since =
+                                HOVER_SINCE.with(|c| c.replace((*h).then(std::time::Instant::now)));
                             if !*h
-                                && since.is_some_and(|t| t.elapsed() >= std::time::Duration::from_millis(250))
+                                && since.is_some_and(|t| {
+                                    t.elapsed() >= std::time::Duration::from_millis(250)
+                                })
                                 && let (Some(g), Some(n)) = (guild, newest)
                                 && cx.has_global::<Pickers>()
                             {
-                                cx.global_mut::<Pickers>().prefs.newly_acknowledge(g.0, n.0, chrono::Utc::now().timestamp_millis());
+                                cx.global_mut::<Pickers>().prefs.newly_acknowledge(
+                                    g.0,
+                                    n.0,
+                                    chrono::Utc::now().timestamp_millis(),
+                                );
                             }
                         }
                         if *h {
@@ -602,14 +836,28 @@ pub fn render_row(ix: usize, ev: &CellEvents, cx: &mut App) -> AnyElement {
                         let item = item.clone();
                         d.on_click(move |ev, w, cx| pick(item.clone(), ev.modifiers().shift, w, cx))
                     })
-                    .child(div().when(locked, |d| d.opacity(0.3)).child(item_element_hover(&item, tone, EMOJI_PX)))
+                    .child(
+                        div()
+                            .when(locked, |d| d.opacity(0.3))
+                            .child(item_element_hover(&item, tone, EMOJI_PX)),
+                    )
                     .when(locked, |d| d.child(lock_badge()))
             };
             let unseen = op.grid.newly_unseen.clone();
             let hl = unseen.start.max(start)..unseen.end.min(end);
             let badge_row = !hl.is_empty();
-            let mut row = div().flex().items_start().pl(px(8.)).when(last_of_section, |d| d.pb(px(if badge_row { NEWLY_SECTION_PB } else { 12. })));
-            let before = if badge_row { start..hl.start } else { start..end };
+            let mut row = div()
+                .flex()
+                .items_start()
+                .pl(px(8.))
+                .when(last_of_section, |d| {
+                    d.pb(px(if badge_row { NEWLY_SECTION_PB } else { 12. }))
+                });
+            let before = if badge_row {
+                start..hl.start
+            } else {
+                start..end
+            };
             for i in before {
                 row = row.child(cell(i));
             }
@@ -639,7 +887,14 @@ pub fn render_row(ix: usize, ev: &CellEvents, cx: &mut App) -> AnyElement {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(gpui::svg().path(phoenix_theme::icons::path("picker/sparkle")).size(px(12.)).mr(px(2.)).flex_none().text_color(gpui::white()))
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("picker/sparkle"))
+                            .size(px(12.))
+                            .mr(px(2.))
+                            .flex_none()
+                            .text_color(gpui::white()),
+                    )
                     .child(
                         div()
                             .text_size(px(12.))
@@ -682,15 +937,32 @@ pub fn begin_burst_education() {
     BURST_EDU.with(|e| e.set(Some(std::time::Instant::now())));
 }
 
-pub fn burst_toggle<H: 'static>(premium: bool, on: bool, room_above: bool, reduced: bool, window: &mut Window, cx: &mut Context<H>) -> AnyElement {
+pub fn burst_toggle<H: 'static>(
+    premium: bool,
+    on: bool,
+    room_above: bool,
+    reduced: bool,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let now = std::time::Instant::now();
-    let edu = BURST_EDU.with(|e| e.get()).is_some_and(|at| now.saturating_duration_since(at) >= BURST_EDU_DELAY);
+    let edu = BURST_EDU
+        .with(|e| e.get())
+        .is_some_and(|at| now.saturating_duration_since(at) >= BURST_EDU_DELAY);
     let label = burst_label(on, premium, edu);
-    let (angle, moving) = if reduced { (0., false) } else { burst_angle(BURST_SPIN.with(|s| s.get()), now) };
+    let (angle, moving) = if reduced {
+        (0., false)
+    } else {
+        burst_angle(BURST_SPIN.with(|s| s.get()), now)
+    };
     if moving {
         window.request_animation_frame();
     }
-    let fg = if on { gpui::white() } else { tk(idx::TEXT_DEFAULT) };
+    let fg = if on {
+        gpui::white()
+    } else {
+        tk(idx::TEXT_DEFAULT)
+    };
     let button = div()
         .id("burst-toggle")
         .flex_none()
@@ -699,7 +971,11 @@ pub fn burst_toggle<H: 'static>(premium: bool, on: bool, room_above: bool, reduc
         .rounded(px(phoenix_theme::generated::global::RADIUS_LG))
         .overflow_hidden()
         .cursor_pointer()
-        .bg(tk(if on { idx::BRAND_500 } else { idx::BACKGROUND_BASE_LOWEST }))
+        .bg(tk(if on {
+            idx::BRAND_500
+        } else {
+            idx::BACKGROUND_BASE_LOWEST
+        }))
         .text_color(fg)
         .when(!edu, |d| d.tooltip(phoenix_ui_kit::tooltip::tip(label)))
         .on_click(cx.listener(|_, _, window, cx| {
@@ -710,7 +986,13 @@ pub fn burst_toggle<H: 'static>(premium: bool, on: bool, room_above: bool, reduc
             }
             if let Some((was, input)) = was {
                 BURST_SPIN.with(|s| s.set(Some((std::time::Instant::now(), !was))));
-                input.update(cx, |s, cx| s.set_placeholder(crate::state::placeholder(crate::state::Tab::Emoji, true, !was), window, cx));
+                input.update(cx, |s, cx| {
+                    s.set_placeholder(
+                        crate::state::placeholder(crate::state::Tab::Emoji, true, !was),
+                        window,
+                        cx,
+                    )
+                });
             }
             reset_burst_education();
             cx.notify();
@@ -722,7 +1004,12 @@ pub fn burst_toggle<H: 'static>(premium: bool, on: bool, room_above: bool, reduc
                 .text_color(fg)
                 .with_transformation(gpui::Transformation::rotate(gpui::radians(angle))),
         );
-    div().relative().flex_none().child(button).when(edu, |d| d.child(education_tip(room_above))).into_any_element()
+    div()
+        .relative()
+        .flex_none()
+        .child(button)
+        .when(edu, |d| d.child(education_tip(room_above)))
+        .into_any_element()
 }
 
 pub fn tone_button<H: 'static>(cx: &mut Context<H>) -> AnyElement {
@@ -744,7 +1031,10 @@ pub fn tone_button<H: 'static>(cx: &mut Context<H>) -> AnyElement {
                 }
                 cx.notify();
             }))
-            .child(emoji_element(&emoji::with_tone(emoji::TONE_PREVIEW, tone), 24.)),
+            .child(emoji_element(
+                &emoji::with_tone(emoji::TONE_PREVIEW, tone),
+                24.,
+            )),
     );
     if open {
         let mut menu = div()
@@ -778,7 +1068,10 @@ pub fn tone_button<H: 'static>(cx: &mut Context<H>) -> AnyElement {
                         }
                         cx.notify();
                     }))
-                    .child(emoji_element(&emoji::with_tone(emoji::TONE_PREVIEW, t), 24.)),
+                    .child(emoji_element(
+                        &emoji::with_tone(emoji::TONE_PREVIEW, t),
+                        24.,
+                    )),
             );
         }
         el = el.child(gpui::deferred(menu).with_priority(1));
@@ -800,15 +1093,25 @@ mod tests {
         assert!((on - std::f32::consts::TAU).abs() < 1e-3);
         let (off, _) = burst_angle(Some((t0, false)), late);
         assert!(off.abs() < 1e-3);
-        let (mid, moving) = burst_angle(Some((t0, true)), t0 + std::time::Duration::from_millis(60));
+        let (mid, moving) =
+            burst_angle(Some((t0, true)), t0 + std::time::Duration::from_millis(60));
         assert!(moving && mid > 0. && mid < std::f32::consts::TAU);
     }
 
     #[test]
     fn the_burst_tooltip_follows_premium_and_education() {
-        assert_eq!(&*burst_label(true, false, false), &*phoenix_i18n::t!("picker.burst_enable"));
-        assert_eq!(&*burst_label(true, true, false), &*phoenix_i18n::t!("picker.burst_enabled"));
-        assert_eq!(&*burst_label(false, true, true), &*phoenix_i18n::t!("picker.burst_education_body"));
+        assert_eq!(
+            &*burst_label(true, false, false),
+            &*phoenix_i18n::t!("picker.burst_enable")
+        );
+        assert_eq!(
+            &*burst_label(true, true, false),
+            &*phoenix_i18n::t!("picker.burst_enabled")
+        );
+        assert_eq!(
+            &*burst_label(false, true, true),
+            &*phoenix_i18n::t!("picker.burst_education_body")
+        );
     }
 
     fn grid_of(sizes: &[usize]) -> Grid {
@@ -836,14 +1139,22 @@ mod tests {
     }
 
     fn ge(id: u64) -> GuildEmoji {
-        GuildEmoji { id: phoenix_model::Id(id), name: "e".into(), animated: false, guild: phoenix_model::Id(1), available: true }
+        GuildEmoji {
+            id: phoenix_model::Id(id),
+            name: "e".into(),
+            animated: false,
+            guild: phoenix_model::Id(1),
+            available: true,
+        }
     }
 
     #[test]
     fn top_section_mixes_top_and_newly_added_like_the_client() {
         let now_ms = 1_764_000_000_000i64;
         let snow = |ms: i64| ((ms - 1_420_070_400_000) as u64) << 22;
-        let old: Vec<GuildEmoji> = (1..=12).map(|i| ge(snow(now_ms - 400 * 86_400_000) + i)).collect();
+        let old: Vec<GuildEmoji> = (1..=12)
+            .map(|i| ge(snow(now_ms - 400 * 86_400_000) + i))
+            .collect();
         let fresh = ge(snow(now_ms - 86_400_000));
         let mut own = old.clone();
         own.push(fresh.clone());

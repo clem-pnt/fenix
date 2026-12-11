@@ -65,7 +65,8 @@ impl ScienceSession {
             }
             let weak = Arc::downgrade(&this);
             let handle = tokio::spawn(async move {
-                let mut tick = tokio::time::interval(Duration::from_secs(science::HEARTBEAT_INTERVAL_SECS));
+                let mut tick =
+                    tokio::time::interval(Duration::from_secs(science::HEARTBEAT_INTERVAL_SECS));
                 loop {
                     tick.tick().await;
                     let Some(s) = weak.upgrade() else { return };
@@ -95,10 +96,18 @@ impl ScienceSession {
 
     pub fn track_heartbeat(self: &Arc<Self>) {
         let init_ms = self.state.lock().init_ms;
-        self.track("client_heartbeat", science::heartbeat_properties(init_ms, false, 0, false));
+        self.track(
+            "client_heartbeat",
+            science::heartbeat_properties(init_ms, false, 0, false),
+        );
     }
 
-    pub fn track_channel_opened(self: &Arc<Self>, channel_id: u64, channel_type: u8, guild_id: Option<u64>) {
+    pub fn track_channel_opened(
+        self: &Arc<Self>,
+        channel_id: u64,
+        channel_type: u8,
+        guild_id: Option<u64>,
+    ) {
         let mut props = json!({
             "channel_id": channel_id.to_string(),
             "channel_type": channel_type,
@@ -119,7 +128,12 @@ impl ScienceSession {
                 }
             };
             if changed {
-                self.track_throttled("guild_viewed", format!("guild_viewed:{g}"), THROTTLE_PERIOD, json!({ "guild_id": g.to_string() }));
+                self.track_throttled(
+                    "guild_viewed",
+                    format!("guild_viewed:{g}"),
+                    THROTTLE_PERIOD,
+                    json!({ "guild_id": g.to_string() }),
+                );
             }
         }
     }
@@ -129,10 +143,21 @@ impl ScienceSession {
         if let Some(g) = guild_id {
             props["guild_id"] = json!(g.to_string());
         }
-        self.track_throttled("ack_messages", format!("ack:{channel_id}"), THROTTLE_PERIOD, props);
+        self.track_throttled(
+            "ack_messages",
+            format!("ack:{channel_id}"),
+            THROTTLE_PERIOD,
+            props,
+        );
     }
 
-    fn track_throttled(self: &Arc<Self>, kind: &'static str, key: String, period: Duration, properties: Value) {
+    fn track_throttled(
+        self: &Arc<Self>,
+        kind: &'static str,
+        key: String,
+        period: Duration,
+        properties: Value,
+    ) {
         let now = Instant::now();
         {
             let mut st = self.state.lock();
@@ -157,7 +182,14 @@ impl ScienceSession {
             st.seq += 1;
             let seq = st.seq;
             let client_uuid = self.uuid.generate(st.user_id);
-            let ev = science::event_with_meta(kind, &session, seq, Some(&client_uuid), properties, science::now_ms());
+            let ev = science::event_with_meta(
+                kind,
+                &session,
+                seq,
+                Some(&client_uuid),
+                properties,
+                science::now_ms(),
+            );
             st.queue.push(ev);
             if st.queue.len() > science::MAX_QUEUE {
                 let drop_n = st.queue.len() - science::MAX_QUEUE;
@@ -202,7 +234,11 @@ impl ScienceSession {
         if send_test_header {
             extra.push((science::SCIENCE_TEST_HEADER, science::science_test_id()));
         }
-        if let Err(e) = self.rest.track_with_headers(Some(&token), events, &extra).await {
+        if let Err(e) = self
+            .rest
+            .track_with_headers(Some(&token), events, &extra)
+            .await
+        {
             tracing::debug!(error = %e, "science batch flush failed");
         }
     }
@@ -222,13 +258,23 @@ mod tests {
     fn apply_consents_reads_usage_statistics() {
         assert_eq!(apply_consents(None), None);
         assert_eq!(apply_consents(Some(&json!({}))), None);
-        assert_eq!(science::usage_statistics_consented(&json!({"usage_statistics": {"consented": true}})), Some(true));
-        assert_eq!(science::usage_statistics_consented(&json!({"usage_statistics": {"consented": false}})), Some(false));
+        assert_eq!(
+            science::usage_statistics_consented(&json!({"usage_statistics": {"consented": true}})),
+            Some(true)
+        );
+        assert_eq!(
+            science::usage_statistics_consented(&json!({"usage_statistics": {"consented": false}})),
+            Some(false)
+        );
     }
 
     #[test]
     fn disabled_science_drops_events_without_queuing() {
-        let rest = RestClient::with_base(Some("t".into()), phoenix_api::ClientProperties::linux_desktop(), "http://127.0.0.1:9");
+        let rest = RestClient::with_base(
+            Some("t".into()),
+            phoenix_api::ClientProperties::linux_desktop(),
+            "http://127.0.0.1:9",
+        );
         let ready = api_ready::Ready {
             analytics_token: Some("tok".into()),
             ..Default::default()

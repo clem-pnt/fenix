@@ -37,11 +37,25 @@ pub fn saved_user(acct: &SavedAccount) -> User {
     }
 }
 
-pub fn targets_for(offer: bool, me: u64, demo: bool, parked: Option<u64>, saved: Vec<SavedAccount>) -> Vec<User> {
+pub fn targets_for(
+    offer: bool,
+    me: u64,
+    demo: bool,
+    parked: Option<u64>,
+    saved: Vec<SavedAccount>,
+) -> Vec<User> {
     if demo {
-        return saved.iter().filter(|a| Some(a.id) == parked).map(saved_user).collect();
+        return saved
+            .iter()
+            .filter(|a| Some(a.id) == parked)
+            .map(saved_user)
+            .collect();
     }
-    let mut out: Vec<_> = saved.iter().filter(|a| a.id != me && a.id != ID).map(saved_user).collect();
+    let mut out: Vec<_> = saved
+        .iter()
+        .filter(|a| a.id != me && a.id != ID)
+        .map(saved_user)
+        .collect();
     if offer && me != ID {
         out.push(user());
     }
@@ -106,7 +120,12 @@ mod tests {
     }
 
     fn saved(id: u64) -> SavedAccount {
-        SavedAccount { id, username: format!("u{id}"), global_name: None, avatar: None }
+        SavedAccount {
+            id,
+            username: format!("u{id}"),
+            global_name: None,
+            avatar: None,
+        }
     }
 
     #[test]
@@ -115,9 +134,18 @@ mod tests {
         let other = 500_000_000_000_000_000;
         let list = || vec![saved(real), saved(other)];
         let ids = |v: Vec<User>| v.into_iter().map(|u| u.id.0).collect::<Vec<_>>();
-        assert_eq!(ids(targets_for(true, real, false, None, list())), vec![other, ID]);
-        assert_eq!(ids(targets_for(false, real, false, None, list())), vec![other]);
-        assert_eq!(ids(targets_for(true, ID, true, Some(real), list())), vec![real]);
+        assert_eq!(
+            ids(targets_for(true, real, false, None, list())),
+            vec![other, ID]
+        );
+        assert_eq!(
+            ids(targets_for(false, real, false, None, list())),
+            vec![other]
+        );
+        assert_eq!(
+            ids(targets_for(true, ID, true, Some(real), list())),
+            vec![real]
+        );
         assert!(targets_for(true, ID, true, None, list()).is_empty());
     }
 
@@ -133,6 +161,10 @@ mod tests {
     #[test]
     fn the_demo_account_never_collides_with_a_real_snowflake() {
         assert_eq!(user().id, crate::ME);
-        assert!(phoenix_model::saved_accounts::load().iter().all(|a| a.id != ID));
+        assert!(
+            phoenix_model::saved_accounts::load()
+                .iter()
+                .all(|a| a.id != ID)
+        );
     }
 }

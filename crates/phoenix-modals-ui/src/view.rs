@@ -27,9 +27,16 @@ pub struct Simple<H: 'static, S: 'static, R> {
     exposed: bool,
 }
 
-impl<H: 'static, S: 'static, R: Fn(&H, &S, &mut Context<H>) -> AnyElement + 'static> Simple<H, S, R> {
+impl<H: 'static, S: 'static, R: Fn(&H, &S, &mut Context<H>) -> AnyElement + 'static>
+    Simple<H, S, R>
+{
     pub fn new(state: S, render: R) -> Self {
-        Self { state, render, prepare: None, exposed: false }
+        Self {
+            state,
+            render,
+            prepare: None,
+            exposed: false,
+        }
     }
 
     pub fn exposed(mut self) -> Self {
@@ -50,7 +57,9 @@ impl<H: 'static, S: 'static, R: Fn(&H, &S, &mut Context<H>) -> AnyElement + 'sta
     }
 }
 
-impl<H: 'static, S: 'static, R: Fn(&H, &S, &mut Context<H>) -> AnyElement + 'static> ModalView<H> for Simple<H, S, R> {
+impl<H: 'static, S: 'static, R: Fn(&H, &S, &mut Context<H>) -> AnyElement + 'static> ModalView<H>
+    for Simple<H, S, R>
+{
     fn prepare(&mut self, window: &mut Window, cx: &mut Context<H>) {
         if let Some(p) = self.prepare {
             p(&mut self.state, window, cx);
@@ -62,6 +71,10 @@ impl<H: 'static, S: 'static, R: Fn(&H, &S, &mut Context<H>) -> AnyElement + 'sta
     }
 
     fn state(&mut self) -> Option<&mut dyn Any> {
-        if self.exposed { Some(&mut self.state) } else { None }
+        if self.exposed {
+            Some(&mut self.state)
+        } else {
+            None
+        }
     }
 }

@@ -2,8 +2,8 @@ use std::cell::Cell;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use gpui::{
-    Bounds, Context, DispatchPhase, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent, MouseUpEvent,
-    ParentElement, Pixels, Styled, canvas, div, prelude::*,
+    Bounds, Context, DispatchPhase, InteractiveElement, IntoElement, MouseButton, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, Styled, canvas, div, prelude::*,
 };
 
 use phoenix_theme::{Palette, c, m, z, zoom};
@@ -28,11 +28,17 @@ fn path() -> Option<std::path::PathBuf> {
 }
 
 fn dom_width() -> Option<f32> {
-    std::env::var("PHX_SIDEBAR_W").ok().and_then(|v| v.trim().parse::<f32>().ok())
+    std::env::var("PHX_SIDEBAR_W")
+        .ok()
+        .and_then(|v| v.trim().parse::<f32>().ok())
 }
 
 fn load() -> f32 {
-    std::fs::read_to_string(path().unwrap_or_default()).ok().and_then(|s| s.trim().parse().ok()).map(clamp).unwrap_or(m::SIDEBAR_W)
+    std::fs::read_to_string(path().unwrap_or_default())
+        .ok()
+        .and_then(|s| s.trim().parse().ok())
+        .map(clamp)
+        .unwrap_or(m::SIDEBAR_W)
 }
 
 pub fn width() -> f32 {
@@ -80,7 +86,10 @@ pub fn handle<T: 'static>(cx: &mut Context<T>) -> impl IntoElement {
                 if phase != DispatchPhase::Bubble || !DRAG.with(Cell::get) {
                     return;
                 }
-                set((f32::from(ev.position.x) - LEFT.with(Cell::get)) / zoom(), false);
+                set(
+                    (f32::from(ev.position.x) - LEFT.with(Cell::get)) / zoom(),
+                    false,
+                );
                 let _ = w1.update(cx, |_, cx| cx.notify());
             });
             let w2 = weak.clone();

@@ -21,7 +21,13 @@ pub struct Spring {
 
 impl Spring {
     pub fn new(from: f64, target: f64) -> Self {
-        Self { from, target, vel: 0., acc: 0., last: None }
+        Self {
+            from,
+            target,
+            vel: 0.,
+            acc: 0.,
+            last: None,
+        }
     }
 
     pub fn retarget(&mut self, from: f64, target: f64) {
@@ -128,14 +134,24 @@ pub fn to_top(list: &ListState, view: EntityId, window: &mut Window, reduced: bo
     start(list, Goal::Top, -top_of(list), view, window, reduced);
 }
 
-fn start(list: &ListState, goal: Goal, by: f64, view: EntityId, window: &mut Window, reduced: bool) {
+fn start(
+    list: &ListState,
+    goal: Goal,
+    by: f64,
+    view: EntityId,
+    window: &mut Window,
+    reduced: bool,
+) {
     if reduced {
         stop();
         let list = list.clone();
         window.on_next_frame(move |window, cx| {
             list.scroll_by_notify(px(by as f32), view, window, cx);
             if goal == Goal::Top {
-                list.scroll_to(gpui::ListOffset { item_ix: 0, offset_in_item: px(0.) });
+                list.scroll_to(gpui::ListOffset {
+                    item_ix: 0,
+                    offset_in_item: px(0.),
+                });
             }
         });
         return;
@@ -148,7 +164,15 @@ fn start(list: &ListState, goal: Goal, by: f64, view: EntityId, window: &mut Win
                 run.goal = goal;
                 run.spring.retarget(run.shown, run.shown + by);
             }
-            None => *r = Some(Run { list: list.clone(), view, goal, spring: Spring::new(0., by), shown: 0. }),
+            None => {
+                *r = Some(Run {
+                    list: list.clone(),
+                    view,
+                    goal,
+                    spring: Spring::new(0., by),
+                    shown: 0.,
+                })
+            }
         }
         idle
     });
@@ -184,7 +208,10 @@ fn step(window: &mut Window, cx: &mut App) {
     if !done {
         window.on_next_frame(step);
     } else if goal == Goal::Top && top_of(&list) > 0.5 {
-        list.scroll_to(gpui::ListOffset { item_ix: 0, offset_in_item: px(0.) });
+        list.scroll_to(gpui::ListOffset {
+            item_ix: 0,
+            offset_in_item: px(0.),
+        });
         cx.notify(view);
     }
 }

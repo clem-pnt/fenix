@@ -78,7 +78,8 @@ impl State {
         if let Some(i) = e.channels.iter().position(|c| c.0 == ch) {
             let c = e.channels.remove(i);
             let unchanged = (keep_existing && !c.1.is_empty()) || c.1 == ranges;
-            e.channels.insert(0, if unchanged { c } else { (ch, ranges) });
+            e.channels
+                .insert(0, if unchanged { c } else { (ch, ranges) });
             if unchanged {
                 return false;
             }
@@ -87,7 +88,13 @@ impl State {
             e.channels.truncate(MAX_CHANNELS);
         }
         let channels = Some(e.channels.iter().cloned().collect());
-        self.enqueue(g, GuildSubscription { channels, ..Default::default() });
+        self.enqueue(
+            g,
+            GuildSubscription {
+                channels,
+                ..Default::default()
+            },
+        );
         true
     }
 
@@ -101,7 +108,13 @@ impl State {
         e.thread_lists.insert(0, thread);
         e.thread_lists.truncate(MAX_THREAD_LISTS);
         let lists = Some(e.thread_lists.clone());
-        self.enqueue(g, GuildSubscription { thread_member_lists: lists, ..Default::default() });
+        self.enqueue(
+            g,
+            GuildSubscription {
+                thread_member_lists: lists,
+                ..Default::default()
+            },
+        );
         true
     }
 
@@ -120,8 +133,12 @@ impl State {
             if keep.contains(g) || self.selected == Some(*g) {
                 continue;
             }
-            self.pending.insert(*g, GuildSubscription::cleared(e.threads));
-            *e = Guild { threads: e.threads, ..Default::default() };
+            self.pending
+                .insert(*g, GuildSubscription::cleared(e.threads));
+            *e = Guild {
+                threads: e.threads,
+                ..Default::default()
+            };
             if !e.threads {
                 gone.push(*g);
             }
@@ -145,7 +162,14 @@ impl Subscriptions {
         self.schedule(gw, queued);
     }
 
-    pub fn channel(&self, gw: &GatewayHandle, g: GuildId, ch: ChannelId, ranges: Ranges, keep_existing: bool) {
+    pub fn channel(
+        &self,
+        gw: &GatewayHandle,
+        g: GuildId,
+        ch: ChannelId,
+        ranges: Ranges,
+        keep_existing: bool,
+    ) {
         let queued = {
             let mut s = self.state.lock();
             let a = s.guild(g);
@@ -232,7 +256,10 @@ mod tests {
         let mut s = State::default();
         assert!(s.guild(Snowflake(1)));
         assert!(!s.guild(Snowflake(1)));
-        assert_eq!(take(&mut s), json!({ "1": { "typing": true, "threads": true, "activities": true } }));
+        assert_eq!(
+            take(&mut s),
+            json!({ "1": { "typing": true, "threads": true, "activities": true } })
+        );
     }
 
     #[test]
@@ -241,7 +268,10 @@ mod tests {
         let g = Snowflake(1);
         s.guild(g);
         s.channel(g, Snowflake(10), vec![FIRST_RANGE], true);
-        assert_eq!(take(&mut s), json!({ "1": { "typing": true, "threads": true, "activities": true, "channels": { "10": [[0, 99]] } } }));
+        assert_eq!(
+            take(&mut s),
+            json!({ "1": { "typing": true, "threads": true, "activities": true, "channels": { "10": [[0, 99]] } } })
+        );
         for c in 11..=15 {
             s.channel(g, Snowflake(c), vec![FIRST_RANGE], true);
         }
@@ -252,7 +282,10 @@ mod tests {
         assert!(!s.channel(g, Snowflake(13), vec![FIRST_RANGE], true));
         s.channel(g, Snowflake(13), vec![[0, 99], [100, 199]], false);
         assert!(!s.channel(g, Snowflake(13), vec![FIRST_RANGE], true));
-        assert_eq!(take(&mut s)["1"]["channels"]["13"], json!([[0, 99], [100, 199]]));
+        assert_eq!(
+            take(&mut s)["1"]["channels"]["13"],
+            json!([[0, 99], [100, 199]])
+        );
     }
 
     #[test]
@@ -293,7 +326,10 @@ mod tests {
         );
         assert!(s.guilds.contains_key(&b) && !s.guilds.contains_key(&c));
         assert!(s.guild(b));
-        assert_eq!(take(&mut s), json!({ "2": { "typing": true, "activities": true } }));
+        assert_eq!(
+            take(&mut s),
+            json!({ "2": { "typing": true, "activities": true } })
+        );
         assert!(s.channel(b, Snowflake(20), vec![FIRST_RANGE], true));
         assert_eq!(take(&mut s)["2"]["channels"], json!({ "20": [[0, 99]] }));
         assert!(!s.guild(a));
@@ -307,10 +343,16 @@ mod tests {
         for t in 1..=4 {
             assert!(s.thread_list(g, Snowflake(100 + t)));
         }
-        assert_eq!(take(&mut s)["1"]["thread_member_lists"], json!(["104", "103", "102"]));
+        assert_eq!(
+            take(&mut s)["1"]["thread_member_lists"],
+            json!(["104", "103", "102"])
+        );
         assert!(!s.thread_list(g, Snowflake(102)));
         assert!(s.pending.is_empty());
         assert!(s.thread_list(g, Snowflake(101)));
-        assert_eq!(take(&mut s)["1"]["thread_member_lists"], json!(["101", "102", "104"]));
+        assert_eq!(
+            take(&mut s)["1"]["thread_member_lists"],
+            json!(["101", "102", "104"])
+        );
     }
 }

@@ -17,7 +17,14 @@ pub const RATE: u32 = 48_000;
 const WATCH_PERIOD: Duration = Duration::from_millis(250);
 const MAX_PENDING: usize = 512;
 
-const HARDWARE_KEYS: [&str; 6] = ["device.api", "api.alsa.path", "api.alsa.card", "alsa.card", "api.bluez5.address", "device.bus"];
+const HARDWARE_KEYS: [&str; 6] = [
+    "device.api",
+    "api.alsa.path",
+    "api.alsa.card",
+    "alsa.card",
+    "api.bluez5.address",
+    "device.bus",
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
@@ -37,10 +44,18 @@ impl std::fmt::Display for Refusal {
         match self {
             Refusal::Missing(n) => write!(f, "no PipeWire/Pulse node named exactly {n:?}"),
             Refusal::Hardware(n) => write!(f, "{n:?} is a hardware device"),
-            Refusal::NotVirtual(n) => write!(f, "{n:?} is neither a null sink nor an {VIRTUAL_SOURCE_CLASS} node"),
-            Refusal::Replaced(n) => write!(f, "{n:?} now has another index than the one the stream was opened on"),
+            Refusal::NotVirtual(n) => write!(
+                f,
+                "{n:?} is neither a null sink nor an {VIRTUAL_SOURCE_CLASS} node"
+            ),
+            Refusal::Replaced(n) => write!(
+                f,
+                "{n:?} now has another index than the one the stream was opened on"
+            ),
             Refusal::NoOutput(pid) => write!(f, "no source output of process {pid} is listed"),
-            Refusal::Moved { expected, found } => write!(f, "our source output reads source {found}, not {expected}"),
+            Refusal::Moved { expected, found } => {
+                write!(f, "our source output reads source {found}, not {expected}")
+            }
             Refusal::Timeout(what) => write!(f, "{what} did not answer within {PACTL_TIMEOUT:?}"),
             Refusal::Unavailable(why) => write!(f, "node check unavailable: {why}"),
             Refusal::Unsupported => write!(f, "{ENV} is only supported on Linux with PipeWire"),
@@ -55,7 +70,11 @@ pub fn in_qa_context(present: impl Fn(&str) -> bool) -> bool {
 pub fn requested() -> Option<String> {
     let wanted = std::env::var_os(ENV)?.to_string_lossy().into_owned();
     if !in_qa_context(|k| std::env::var_os(k).is_some()) {
-        tracing::warn!("{ENV} is ignored outside a QA run ({} or {} unset), the mic stays closed", QA_CONTEXT_ENVS[0], QA_CONTEXT_ENVS[1]);
+        tracing::warn!(
+            "{ENV} is ignored outside a QA run ({} or {} unset), the mic stays closed",
+            QA_CONTEXT_ENVS[0],
+            QA_CONTEXT_ENVS[1]
+        );
         return Some(String::new());
     }
     Some(wanted)
@@ -66,11 +85,16 @@ fn prop<'a>(d: &'a Value, k: &str) -> Option<&'a str> {
 }
 
 fn is_hardware(d: &Value) -> bool {
-    HARDWARE_KEYS.iter().any(|k| prop(d, k).is_some()) || d.get("ports").and_then(Value::as_array).is_some_and(|p| !p.is_empty())
+    HARDWARE_KEYS.iter().any(|k| prop(d, k).is_some())
+        || d.get("ports")
+            .and_then(Value::as_array)
+            .is_some_and(|p| !p.is_empty())
 }
 
 fn named<'a>(list: &'a Value, wanted: &str) -> Option<&'a Value> {
-    list.as_array()?.iter().find(|d| d.get("name").and_then(Value::as_str) == Some(wanted))
+    list.as_array()?
+        .iter()
+        .find(|d| d.get("name").and_then(Value::as_str) == Some(wanted))
 }
 
 pub fn check(wanted: &str, sinks: &Value, sources: &Value) -> Result<(), Refusal> {
@@ -81,7 +105,11 @@ pub fn check(wanted: &str, sinks: &Value, sources: &Value) -> Result<(), Refusal
     if is_hardware(src) {
         return refuse(Refusal::Hardware);
     }
-    match src.get("monitor_of_sink").and_then(Value::as_str).filter(|m| !m.is_empty() && *m != "n/a") {
+    match src
+        .get("monitor_of_sink")
+        .and_then(Value::as_str)
+        .filter(|m| !m.is_empty() && *m != "n/a")
+    {
         Some(sink_name) => {
             let Some(sink) = named(sinks, sink_name) else {
                 return refuse(Refusal::Missing);
@@ -90,7 +118,11 @@ pub fn check(wanted: &str, sinks: &Value, sources: &Value) -> Result<(), Refusal
                 return refuse(Refusal::Hardware);
             }
             let null = |d: &Value| prop(d, "factory.name") == Some(NULL_SINK_FACTORY);
-            if wanted == format!("{sink_name}.monitor") && null(sink) && null(src) { Ok(()) } else { refuse(Refusal::NotVirtual) }
+            if wanted == format!("{sink_name}.monitor") && null(sink) && null(src) {
+                Ok(())
+            } else {
+                refuse(Refusal::NotVirtual)
+            }
         }
         None if prop(src, "media.class") == Some(VIRTUAL_SOURCE_CLASS) => Ok(()),
         None => refuse(Refusal::NotVirtual),
@@ -108,21 +140,44 @@ fn number(v: &Value) -> Option<u64> {
 pub fn check_outputs(outputs: &Value, pid: u32, source_index: u32) -> Result<(), Refusal> {
     let ours: Vec<&Value> = outputs
         .as_array()
-        .map(|a| a.iter().filter(|o| o.get("properties").and_then(|p| p.get("application.process.id")).and_then(number) == Some(u64::from(pid))).collect())
+        .map(|a| {
+            a.iter()
+                .filter(|o| {
+                    o.get("properties")
+                        .and_then(|p| p.get("application.process.id"))
+                        .and_then(number)
+                        == Some(u64::from(pid))
+                })
+                .collect()
+        })
         .unwrap_or_default();
     if ours.is_empty() {
         return Err(Refusal::NoOutput(pid));
     }
     for o in ours {
-        let found = o.get("source").and_then(number).and_then(|i| u32::try_from(i).ok()).unwrap_or(u32::MAX);
+        let found = o
+            .get("source")
+            .and_then(number)
+            .and_then(|i| u32::try_from(i).ok())
+            .unwrap_or(u32::MAX);
         if found != source_index {
-            return Err(Refusal::Moved { expected: source_index, found });
+            return Err(Refusal::Moved {
+                expected: source_index,
+                found,
+            });
         }
     }
     Ok(())
 }
 
-pub fn validate(wanted: &str, source_index: u32, pid: u32, sinks: &Value, sources: &Value, outputs: &Value) -> Result<(), Refusal> {
+pub fn validate(
+    wanted: &str,
+    source_index: u32,
+    pid: u32,
+    sinks: &Value,
+    sources: &Value,
+    outputs: &Value,
+) -> Result<(), Refusal> {
     check(wanted, sinks, sources)?;
     if named(sources, wanted).and_then(index_of) != Some(source_index) {
         return Err(Refusal::Replaced(wanted.to_owned()));
@@ -132,8 +187,16 @@ pub fn validate(wanted: &str, source_index: u32, pid: u32, sinks: &Value, source
 
 pub fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Result<Vec<u8>, Refusal> {
     let what = format!("{:?}", cmd.get_program());
-    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|e| Refusal::Unavailable(e.to_string()))?;
-    let mut stdout = child.stdout.take().ok_or_else(|| Refusal::Unavailable("no stdout".into()))?;
+    let mut child = cmd
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| Refusal::Unavailable(e.to_string()))?;
+    let mut stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| Refusal::Unavailable("no stdout".into()))?;
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut buf = Vec::new();
@@ -151,7 +214,10 @@ pub fn run_with_timeout(mut cmd: Command, timeout: Duration) -> Result<Vec<u8>, 
             }
         }
     };
-    let out = rx.recv_timeout(deadline.saturating_duration_since(Instant::now())).map_err(|_| Refusal::Timeout(what.clone()))?.map_err(|e| Refusal::Unavailable(e.to_string()))?;
+    let out = rx
+        .recv_timeout(deadline.saturating_duration_since(Instant::now()))
+        .map_err(|_| Refusal::Timeout(what.clone()))?
+        .map_err(|e| Refusal::Unavailable(e.to_string()))?;
     if !status.success() {
         return Err(Refusal::Unavailable(format!("{what} failed")));
     }
@@ -169,7 +235,14 @@ pub fn probe_live(wanted: &str, source_index: u32) -> Result<(), Refusal> {
     let sinks = pactl_list("sinks")?;
     let sources = pactl_list("sources")?;
     let outputs = pactl_list("source-outputs")?;
-    validate(wanted, source_index, std::process::id(), &sinks, &sources, &outputs)
+    validate(
+        wanted,
+        source_index,
+        std::process::id(),
+        &sinks,
+        &sources,
+        &outputs,
+    )
 }
 
 pub struct Gate {
@@ -181,7 +254,12 @@ pub struct Gate {
 
 impl Gate {
     pub fn new(tx: Sender<Vec<f32>>) -> Arc<Self> {
-        Arc::new(Self { epoch: Instant::now(), cut: AtomicBool::new(false), pending: Mutex::new(VecDeque::new()), tx: Mutex::new(tx) })
+        Arc::new(Self {
+            epoch: Instant::now(),
+            cut: AtomicBool::new(false),
+            pending: Mutex::new(VecDeque::new()),
+            tx: Mutex::new(tx),
+        })
     }
 
     pub fn now(&self) -> Duration {
@@ -246,18 +324,24 @@ pub fn watch_step(gate: &Gate, probe: impl FnOnce() -> Result<(), Refusal>) -> R
     }
 }
 
-pub fn watch(gate: Arc<Gate>, mut probe: impl FnMut() -> Result<(), Refusal> + Send + 'static, on_cut: impl FnOnce(&Refusal) + Send + 'static) {
+pub fn watch(
+    gate: Arc<Gate>,
+    mut probe: impl FnMut() -> Result<(), Refusal> + Send + 'static,
+    on_cut: impl FnOnce(&Refusal) + Send + 'static,
+) {
     let g = gate.clone();
-    let spawned = std::thread::Builder::new().name("qa-capture-watch".into()).spawn(move || {
-        while Arc::strong_count(&g) > 1 && !g.is_cut() {
-            if let Err(e) = watch_step(&g, &mut probe) {
-                on_cut(&e);
-                return;
+    let spawned = std::thread::Builder::new()
+        .name("qa-capture-watch".into())
+        .spawn(move || {
+            while Arc::strong_count(&g) > 1 && !g.is_cut() {
+                if let Err(e) = watch_step(&g, &mut probe) {
+                    on_cut(&e);
+                    return;
+                }
+                std::thread::sleep(WATCH_PERIOD);
             }
-            std::thread::sleep(WATCH_PERIOD);
-        }
-        g.cut();
-    });
+            g.cut();
+        });
     if spawned.is_err() {
         gate.cut();
     }
@@ -274,10 +358,12 @@ impl Drop for QaStream {
         self.gate.cut();
         #[cfg(target_os = "linux")]
         if let Some((client, stream)) = self.stream.take() {
-            let _ = std::thread::Builder::new().name("qa-capture-close".into()).spawn(move || {
-                let _ = futures_executor::block_on(stream.delete());
-                drop(client);
-            });
+            let _ = std::thread::Builder::new()
+                .name("qa-capture-close".into())
+                .spawn(move || {
+                    let _ = futures_executor::block_on(stream.delete());
+                    drop(client);
+                });
         }
     }
 }
@@ -289,8 +375,10 @@ pub fn open(wanted: &str, tx: Sender<Vec<f32>>) -> Result<QaStream, Refusal> {
     let unavailable = |e: &dyn std::fmt::Display| Refusal::Unavailable(e.to_string());
     check(wanted, &pactl_list("sinks")?, &pactl_list("sources")?)?;
     let name = CString::new(wanted).map_err(|e| unavailable(&e))?;
-    let client = pulseaudio::Client::from_env(c"phoenix-qa-capture").map_err(|e| unavailable(&e))?;
-    let info = futures_executor::block_on(client.source_info_by_name(name.clone())).map_err(|_| Refusal::Missing(wanted.to_owned()))?;
+    let client =
+        pulseaudio::Client::from_env(c"phoenix-qa-capture").map_err(|e| unavailable(&e))?;
+    let info = futures_executor::block_on(client.source_info_by_name(name.clone()))
+        .map_err(|_| Refusal::Missing(wanted.to_owned()))?;
     if info.name != name {
         return Err(Refusal::Missing(wanted.to_owned()));
     }
@@ -298,11 +386,18 @@ pub fn open(wanted: &str, tx: Sender<Vec<f32>>) -> Result<QaStream, Refusal> {
     let mut props = protocol::Props::new();
     props.set(protocol::Prop::MediaName, c"phoenix-qa-capture");
     let params = protocol::RecordStreamParams {
-        sample_spec: protocol::SampleSpec { format: protocol::SampleFormat::Float32Le, channels: 1, sample_rate: RATE },
+        sample_spec: protocol::SampleSpec {
+            format: protocol::SampleFormat::Float32Le,
+            channels: 1,
+            sample_rate: RATE,
+        },
         channel_map: protocol::ChannelMap::mono(),
         source_index: Some(index),
         source_name: None,
-        flags: protocol::stream::StreamFlags { no_move: true, ..Default::default() },
+        flags: protocol::stream::StreamFlags {
+            no_move: true,
+            ..Default::default()
+        },
         props,
         ..Default::default()
     };
@@ -315,13 +410,19 @@ pub fn open(wanted: &str, tx: Sender<Vec<f32>>) -> Result<QaStream, Refusal> {
         }
         carry.extend_from_slice(buf);
         let whole = carry.len() / 4 * 4;
-        let samples: Vec<f32> = carry[..whole].as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
+        let samples: Vec<f32> = carry[..whole]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b))
+            .collect();
         carry.drain(..whole);
         if !samples.is_empty() {
             feed.push(samples);
         }
     };
-    let stream = futures_executor::block_on(client.create_record_stream(params, sink)).map_err(|e| unavailable(&e))?;
+    let stream = futures_executor::block_on(client.create_record_stream(params, sink))
+        .map_err(|e| unavailable(&e))?;
     let owned = wanted.to_owned();
     let killer = stream.clone();
     watch(gate.clone(), move || probe_live(&owned, index), {
@@ -331,7 +432,10 @@ pub fn open(wanted: &str, tx: Sender<Vec<f32>>) -> Result<QaStream, Refusal> {
             let _ = futures_executor::block_on(killer.delete());
         }
     });
-    Ok(QaStream { gate, stream: Some((client, stream)) })
+    Ok(QaStream {
+        gate,
+        stream: Some((client, stream)),
+    })
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -374,21 +478,56 @@ mod tests {
     #[test]
     fn a_missing_node_is_refused() {
         let (sinks, sources) = lists();
-        assert_eq!(check("phoenix-qa-other.monitor", &sinks, &sources), Err(Refusal::Missing("phoenix-qa-other.monitor".into())));
-        assert_eq!(check("", &sinks, &sources), Err(Refusal::Missing(String::new())));
-        assert_eq!(check("input_default", &sinks, &sources), Err(Refusal::Missing("input_default".into())));
-        assert_eq!(check("@DEFAULT_SOURCE@", &sinks, &sources), Err(Refusal::Missing("@DEFAULT_SOURCE@".into())));
-        assert_eq!(check("phoenix-qa-src", &sinks, &sources), Err(Refusal::Missing("phoenix-qa-src".into())));
-        assert_eq!(check("phoenix-qa-src.monitor", &json!([]), &json!([])), Err(Refusal::Missing("phoenix-qa-src.monitor".into())));
+        assert_eq!(
+            check("phoenix-qa-other.monitor", &sinks, &sources),
+            Err(Refusal::Missing("phoenix-qa-other.monitor".into()))
+        );
+        assert_eq!(
+            check("", &sinks, &sources),
+            Err(Refusal::Missing(String::new()))
+        );
+        assert_eq!(
+            check("input_default", &sinks, &sources),
+            Err(Refusal::Missing("input_default".into()))
+        );
+        assert_eq!(
+            check("@DEFAULT_SOURCE@", &sinks, &sources),
+            Err(Refusal::Missing("@DEFAULT_SOURCE@".into()))
+        );
+        assert_eq!(
+            check("phoenix-qa-src", &sinks, &sources),
+            Err(Refusal::Missing("phoenix-qa-src".into()))
+        );
+        assert_eq!(
+            check("phoenix-qa-src.monitor", &json!([]), &json!([])),
+            Err(Refusal::Missing("phoenix-qa-src.monitor".into()))
+        );
         let orphan = json!([{ "name": "gone.monitor", "monitor_of_sink": "gone", "ports": [], "properties": { "factory.name": NULL_SINK_FACTORY } }]);
-        assert_eq!(check("gone.monitor", &json!([]), &orphan), Err(Refusal::Missing("gone.monitor".into())));
+        assert_eq!(
+            check("gone.monitor", &json!([]), &orphan),
+            Err(Refusal::Missing("gone.monitor".into()))
+        );
     }
 
     #[test]
     fn a_name_that_only_looks_like_the_node_is_refused() {
         let (sinks, sources) = lists();
-        for near in ["phoenix-qa-src.monito", "Phoenix-QA-src.monitor", "phoenix-qa-src.monitor ", " phoenix-qa-src.monitor", "phoenix-qa-src.monitor2", "phoenix_qa_src.monitor", "phoenix-qa", "alsa_input.pci-0000_00_1f.3", "qa-virtual"] {
-            assert_eq!(check(near, &sinks, &sources), Err(Refusal::Missing(near.into())), "{near:?}");
+        for near in [
+            "phoenix-qa-src.monito",
+            "Phoenix-QA-src.monitor",
+            "phoenix-qa-src.monitor ",
+            " phoenix-qa-src.monitor",
+            "phoenix-qa-src.monitor2",
+            "phoenix_qa_src.monitor",
+            "phoenix-qa",
+            "alsa_input.pci-0000_00_1f.3",
+            "qa-virtual",
+        ] {
+            assert_eq!(
+                check(near, &sinks, &sources),
+                Err(Refusal::Missing(near.into())),
+                "{near:?}"
+            );
         }
     }
 
@@ -396,25 +535,49 @@ mod tests {
     fn hardware_devices_are_refused_even_when_named_exactly() {
         let (sinks, sources) = lists();
         let mic = "alsa_input.pci-0000_00_1f.3.analog-stereo";
-        assert_eq!(check(mic, &sinks, &sources), Err(Refusal::Hardware(mic.into())));
+        assert_eq!(
+            check(mic, &sinks, &sources),
+            Err(Refusal::Hardware(mic.into()))
+        );
         let speaker_monitor = "alsa_output.pci-0000_00_1f.3.analog-stereo.monitor";
-        assert_eq!(check(speaker_monitor, &sinks, &sources), Err(Refusal::Hardware(speaker_monitor.into())));
+        assert_eq!(
+            check(speaker_monitor, &sinks, &sources),
+            Err(Refusal::Hardware(speaker_monitor.into()))
+        );
         let disguised = json!([alsa_source("fake-virtual", VIRTUAL_SOURCE_CLASS)]);
-        assert_eq!(check("fake-virtual", &json!([]), &disguised), Err(Refusal::Hardware("fake-virtual".into())));
+        assert_eq!(
+            check("fake-virtual", &json!([]), &disguised),
+            Err(Refusal::Hardware("fake-virtual".into()))
+        );
         let ported = json!([{ "name": "ported", "ports": [{ "name": "mic" }], "properties": { "media.class": VIRTUAL_SOURCE_CLASS } }]);
-        assert_eq!(check("ported", &json!([]), &ported), Err(Refusal::Hardware("ported".into())));
+        assert_eq!(
+            check("ported", &json!([]), &ported),
+            Err(Refusal::Hardware("ported".into()))
+        );
         let usb = json!([{ "name": "usb-mic", "ports": [], "properties": { "device.bus": "usb", "media.class": VIRTUAL_SOURCE_CLASS } }]);
-        assert_eq!(check("usb-mic", &json!([]), &usb), Err(Refusal::Hardware("usb-mic".into())));
+        assert_eq!(
+            check("usb-mic", &json!([]), &usb),
+            Err(Refusal::Hardware("usb-mic".into()))
+        );
     }
 
     #[test]
     fn nodes_that_are_neither_null_sinks_nor_virtual_sources_are_refused() {
         let (sinks, sources) = lists();
-        assert_eq!(check("other-null.monitor", &sinks, &sources), Err(Refusal::NotVirtual("other-null.monitor".into())));
+        assert_eq!(
+            check("other-null.monitor", &sinks, &sources),
+            Err(Refusal::NotVirtual("other-null.monitor".into()))
+        );
         let plain = json!([{ "name": "plain", "ports": [], "properties": { "media.class": "Audio/Source" } }]);
-        assert_eq!(check("plain", &json!([]), &plain), Err(Refusal::NotVirtual("plain".into())));
+        assert_eq!(
+            check("plain", &json!([]), &plain),
+            Err(Refusal::NotVirtual("plain".into()))
+        );
         let renamed = json!([{ "name": "trick", "monitor_of_sink": "phoenix-qa-src", "ports": [], "properties": { "factory.name": NULL_SINK_FACTORY } }]);
-        assert_eq!(check("trick", &sinks, &renamed), Err(Refusal::NotVirtual("trick".into())));
+        assert_eq!(
+            check("trick", &sinks, &renamed),
+            Err(Refusal::NotVirtual("trick".into()))
+        );
     }
 
     fn with_indexes() -> (Value, Value) {
@@ -437,10 +600,16 @@ mod tests {
     #[test]
     fn our_output_on_the_wanted_node_is_confirmed() {
         let (sinks, sources) = with_indexes();
-        let outs = json!([output(json!("4242"), QA_INDEX), output(json!("99"), MIC_INDEX)]);
+        let outs = json!([
+            output(json!("4242"), QA_INDEX),
+            output(json!("99"), MIC_INDEX)
+        ]);
         assert_eq!(validate(QA, QA_INDEX, PID, &sinks, &sources, &outs), Ok(()));
         let numeric = json!([output(json!(4242), QA_INDEX)]);
-        assert_eq!(validate(QA, QA_INDEX, PID, &sinks, &sources, &numeric), Ok(()));
+        assert_eq!(
+            validate(QA, QA_INDEX, PID, &sinks, &sources, &numeric),
+            Ok(())
+        );
     }
 
     #[test]
@@ -448,18 +617,48 @@ mod tests {
         let (sinks, sources) = with_indexes();
         let outs = json!([output(json!("4242"), MIC_INDEX)]);
         assert_eq!(check(QA, &sinks, &sources), Ok(()));
-        assert_eq!(validate(QA, QA_INDEX, PID, &sinks, &sources, &outs), Err(Refusal::Moved { expected: QA_INDEX, found: MIC_INDEX }));
-        let split = json!([output(json!("4242"), QA_INDEX), output(json!("4242"), MIC_INDEX)]);
-        assert_eq!(validate(QA, QA_INDEX, PID, &sinks, &sources, &split), Err(Refusal::Moved { expected: QA_INDEX, found: MIC_INDEX }));
+        assert_eq!(
+            validate(QA, QA_INDEX, PID, &sinks, &sources, &outs),
+            Err(Refusal::Moved {
+                expected: QA_INDEX,
+                found: MIC_INDEX
+            })
+        );
+        let split = json!([
+            output(json!("4242"), QA_INDEX),
+            output(json!("4242"), MIC_INDEX)
+        ]);
+        assert_eq!(
+            validate(QA, QA_INDEX, PID, &sinks, &sources, &split),
+            Err(Refusal::Moved {
+                expected: QA_INDEX,
+                found: MIC_INDEX
+            })
+        );
         let no_source = json!([{ "index": 7, "properties": { "application.process.id": "4242" } }]);
-        assert_eq!(validate(QA, QA_INDEX, PID, &sinks, &sources, &no_source), Err(Refusal::Moved { expected: QA_INDEX, found: u32::MAX }));
+        assert_eq!(
+            validate(QA, QA_INDEX, PID, &sinks, &sources, &no_source),
+            Err(Refusal::Moved {
+                expected: QA_INDEX,
+                found: u32::MAX
+            })
+        );
     }
 
     #[test]
     fn a_missing_output_of_our_process_is_cut() {
         let (sinks, sources) = with_indexes();
-        for outs in [json!([]), json!([output(json!("99"), QA_INDEX)]), json!([{ "index": 7, "source": QA_INDEX, "properties": {} }]), json!({})] {
-            assert_eq!(validate(QA, QA_INDEX, PID, &sinks, &sources, &outs), Err(Refusal::NoOutput(PID)), "{outs}");
+        for outs in [
+            json!([]),
+            json!([output(json!("99"), QA_INDEX)]),
+            json!([{ "index": 7, "source": QA_INDEX, "properties": {} }]),
+            json!({}),
+        ] {
+            assert_eq!(
+                validate(QA, QA_INDEX, PID, &sinks, &sources, &outs),
+                Err(Refusal::NoOutput(PID)),
+                "{outs}"
+            );
         }
     }
 
@@ -467,7 +666,10 @@ mod tests {
     fn a_node_recreated_under_the_same_name_is_cut() {
         let (sinks, sources) = with_indexes();
         let outs = json!([output(json!("4242"), 77)]);
-        assert_eq!(validate(QA, 77, PID, &sinks, &sources, &outs), Err(Refusal::Replaced(QA.into())));
+        assert_eq!(
+            validate(QA, 77, PID, &sinks, &sources, &outs),
+            Err(Refusal::Replaced(QA.into()))
+        );
     }
 
     #[test]
@@ -475,12 +677,21 @@ mod tests {
         let mut cmd = Command::new("sleep");
         cmd.arg("5");
         let start = Instant::now();
-        assert!(matches!(run_with_timeout(cmd, PACTL_TIMEOUT), Err(Refusal::Timeout(_))));
+        assert!(matches!(
+            run_with_timeout(cmd, PACTL_TIMEOUT),
+            Err(Refusal::Timeout(_))
+        ));
         assert!(start.elapsed() < Duration::from_secs(3));
         let mut ok = Command::new("echo");
         ok.arg("[]");
-        assert_eq!(run_with_timeout(ok, PACTL_TIMEOUT).ok().as_deref(), Some(&b"[]\n"[..]));
-        assert!(matches!(run_with_timeout(Command::new("false"), PACTL_TIMEOUT), Err(Refusal::Unavailable(_))));
+        assert_eq!(
+            run_with_timeout(ok, PACTL_TIMEOUT).ok().as_deref(),
+            Some(&b"[]\n"[..])
+        );
+        assert!(matches!(
+            run_with_timeout(Command::new("false"), PACTL_TIMEOUT),
+            Err(Refusal::Unavailable(_))
+        ));
     }
 
     #[test]
@@ -519,7 +730,12 @@ mod tests {
         let gate = Gate::new(tx);
         gate.push_at(Duration::from_millis(1), vec![1.0; 480]);
         gate.push_at(Duration::from_millis(2), vec![1.0; 480]);
-        let r = watch_step(&gate, || Err(Refusal::Moved { expected: QA_INDEX, found: MIC_INDEX }));
+        let r = watch_step(&gate, || {
+            Err(Refusal::Moved {
+                expected: QA_INDEX,
+                found: MIC_INDEX,
+            })
+        });
         assert!(r.is_err());
         assert_eq!(gate.pending(), 0);
         gate.confirm(Duration::from_secs(60));
@@ -540,7 +756,11 @@ mod tests {
             gate.clone(),
             move || {
                 calls += 1;
-                if calls == 1 { Ok(()) } else { Err(Refusal::NoOutput(PID)) }
+                if calls == 1 {
+                    Ok(())
+                } else {
+                    Err(Refusal::NoOutput(PID))
+                }
             },
             move |e: &Refusal| {
                 let _ = done_tx.send(e.clone());
@@ -548,7 +768,10 @@ mod tests {
         );
         std::thread::sleep(Duration::from_millis(20));
         gate.push(vec![9.0]);
-        assert_eq!(done_rx.recv_timeout(Duration::from_secs(2)).ok(), Some(Refusal::NoOutput(PID)));
+        assert_eq!(
+            done_rx.recv_timeout(Duration::from_secs(2)).ok(),
+            Some(Refusal::NoOutput(PID))
+        );
         assert!(gate.is_cut());
         assert_eq!(rx.try_recv().ok(), Some(vec![1.0]));
         assert!(rx.try_recv().is_err());

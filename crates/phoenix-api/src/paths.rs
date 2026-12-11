@@ -27,7 +27,9 @@ pub fn sandbox() {
 }
 
 fn data_dir_env() -> Option<PathBuf> {
-    std::env::var_os(DATA_DIR_ENV).filter(|d| !d.is_empty()).map(PathBuf::from)
+    std::env::var_os(DATA_DIR_ENV)
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
 }
 
 pub fn is_sandboxed() -> bool {
@@ -58,7 +60,13 @@ pub fn home() -> Option<PathBuf> {
     match sandbox_root() {
         Some(r) => Some(r),
         None => std::env::var_os("HOME")
-            .or_else(|| if cfg!(windows) { std::env::var_os("USERPROFILE") } else { None })
+            .or_else(|| {
+                if cfg!(windows) {
+                    std::env::var_os("USERPROFILE")
+                } else {
+                    None
+                }
+            })
             .filter(|h| !h.is_empty())
             .map(PathBuf::from),
     }
@@ -77,7 +85,13 @@ fn absolute_env(name: &str) -> Option<PathBuf> {
 
 pub fn config_home() -> Option<PathBuf> {
     absolute_env("XDG_CONFIG_HOME")
-        .or_else(|| if cfg!(windows) { absolute_env("APPDATA") } else { None })
+        .or_else(|| {
+            if cfg!(windows) {
+                absolute_env("APPDATA")
+            } else {
+                None
+            }
+        })
         .or_else(|| macos_home("Library/Application Support", ".config"))
         .or_else(|| Some(home()?.join(".config")))
 }
@@ -121,7 +135,12 @@ pub fn downloads_dir() -> PathBuf {
     let home = home().unwrap_or_default();
     env_dir("XDG_DOWNLOAD_DIR")
         .map(PathBuf::from)
-        .or_else(|| ["Téléchargements", "Downloads"].iter().map(|d| home.join(d)).find(|p| p.is_dir()))
+        .or_else(|| {
+            ["Téléchargements", "Downloads"]
+                .iter()
+                .map(|d| home.join(d))
+                .find(|p| p.is_dir())
+        })
         .unwrap_or(home)
 }
 
@@ -133,7 +152,10 @@ mod tests {
     fn tests_never_resolve_to_the_real_home() {
         assert!(is_sandboxed());
         let root = sandbox_root().unwrap();
-        assert!(root.starts_with(std::env::temp_dir()) || data_dir_env().is_some_and(|d| root.starts_with(d)));
+        assert!(
+            root.starts_with(std::env::temp_dir())
+                || data_dir_env().is_some_and(|d| root.starts_with(d))
+        );
         assert_eq!(home(), Some(root.clone()));
         assert_eq!(config_dir(), Some(root.join(".config").join(APP_DIR)));
         assert_eq!(cache_dir(), Some(root.join(".cache").join(APP_DIR)));
@@ -158,7 +180,9 @@ mod tests {
     #[test]
     fn each_test_thread_gets_its_own_root() {
         let here = sandbox_root().unwrap();
-        let there = std::thread::spawn(|| sandbox_root().unwrap()).join().unwrap();
+        let there = std::thread::spawn(|| sandbox_root().unwrap())
+            .join()
+            .unwrap();
         assert_ne!(here, there);
         assert!(!there.exists());
     }

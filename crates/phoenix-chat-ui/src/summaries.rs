@@ -2,7 +2,10 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use gpui::{AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px};
+use gpui::{
+    AnyElement, ClickEvent, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder, px,
+};
 use phoenix_backend::backend::Backend as _;
 use phoenix_model::{ChannelKind, Id};
 use phoenix_theme::{generated::idx, z};
@@ -36,15 +39,33 @@ fn id_of(v: &Value) -> Option<Id> {
 }
 
 pub fn parse(v: &Value) -> Vec<Summary> {
-    let list = v.get("summaries").or(Some(v)).and_then(Value::as_array).cloned().unwrap_or_default();
+    let list = v
+        .get("summaries")
+        .or(Some(v))
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default();
     let skip = list.len().saturating_sub(MAX_SUMMARIES);
     let mut out: Vec<Summary> = list
         .iter()
         .skip(skip)
         .filter_map(|s| {
-            let text = |k: &str| SharedString::from(s.get(k).and_then(Value::as_str).unwrap_or_default().to_owned());
+            let text = |k: &str| {
+                SharedString::from(
+                    s.get(k)
+                        .and_then(Value::as_str)
+                        .unwrap_or_default()
+                        .to_owned(),
+                )
+            };
             let mut people: Vec<Id> = Vec::new();
-            for p in s.get("people").and_then(Value::as_array).into_iter().flatten().filter_map(id_of) {
+            for p in s
+                .get("people")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(id_of)
+            {
                 if !people.contains(&p) {
                     people.push(p);
                 }
@@ -66,7 +87,11 @@ pub fn parse(v: &Value) -> Vec<Summary> {
 
 pub fn eligible(features: &[String], kind: ChannelKind, nsfw: bool, rules: bool) -> bool {
     let has = |f: &str| features.iter().any(|x| x == f);
-    matches!(kind, ChannelKind::Text | ChannelKind::Announcement) && !nsfw && !rules && has(FEATURE_GA) && has(FEATURE_BY_USER)
+    matches!(kind, ChannelKind::Text | ChannelKind::Announcement)
+        && !nsfw
+        && !rules
+        && has(FEATURE_GA)
+        && has(FEATURE_BY_USER)
 }
 
 pub fn pill_label(list: &[Summary]) -> SharedString {
@@ -96,14 +121,25 @@ pub trait SummariesHost: crate::panels_view::ChatPanelsHost {
     }
 }
 
-pub fn for_channel<H: SummariesHost>(app: &H, channel: Id, cx: &mut Context<H>) -> Option<Rc<Vec<Summary>>> {
+pub fn for_channel<H: SummariesHost>(
+    app: &H,
+    channel: Id,
+    cx: &mut Context<H>,
+) -> Option<Rc<Vec<Summary>>> {
     if let Some(entry) = CACHE.with(|c| c.borrow().get(&channel).cloned()) {
         return entry.filter(|l| !l.is_empty());
     }
     let ch = app.channel(channel)?;
     let guild = ch.guild?;
-    let rules = app.guild(guild).is_some_and(|g| g.rules_channel == Some(channel));
-    let ok = eligible(&app.backend().guild_features(guild), ch.kind, app.summaries_channel_nsfw(channel), rules);
+    let rules = app
+        .guild(guild)
+        .is_some_and(|g| g.rules_channel == Some(channel));
+    let ok = eligible(
+        &app.backend().guild_features(guild),
+        ch.kind,
+        app.summaries_channel_nsfw(channel),
+        rules,
+    );
     if !ok {
         CACHE.with(|c| c.borrow_mut().insert(channel, Some(Rc::new(Vec::new()))));
         return None;
@@ -134,10 +170,19 @@ fn set_open<H: 'static>(channel: Option<Id>, this: &gpui::WeakEntity<H>, cx: &mu
     let _ = this.update(cx, |_, cx| cx.notify());
 }
 
-pub fn pill<H: SummariesHost>(channel: Id, list: &[Summary], on_brand: bool, cx: &mut Context<H>) -> AnyElement {
+pub fn pill<H: SummariesHost>(
+    channel: Id,
+    list: &[Summary],
+    on_brand: bool,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let open = is_open(channel);
     let this = cx.entity().downgrade();
-    let fg = if on_brand { tk(idx::WHITE) } else { tk(idx::INTERACTIVE_TEXT_DEFAULT) };
+    let fg = if on_brand {
+        tk(idx::WHITE)
+    } else {
+        tk(idx::INTERACTIVE_TEXT_DEFAULT)
+    };
     div()
         .id("summaries-pill")
         .flex_none()
@@ -151,19 +196,65 @@ pub fn pill<H: SummariesHost>(channel: Id, list: &[Summary], on_brand: bool, cx:
         .gap(z(4.))
         .cursor_pointer()
         .text_color(fg)
-        .bg(if on_brand { gpui::hsla(0., 0., 1., if open { 0.24 } else { 0.16 }) } else { tk(idx::BACKGROUND_MOD_SUBTLE) })
-        .hover(|s| s.bg(if on_brand { gpui::hsla(0., 0., 1., 0.24) } else { tk(idx::BACKGROUND_MOD_NORMAL) }))
+        .bg(if on_brand {
+            gpui::hsla(0., 0., 1., if open { 0.24 } else { 0.16 })
+        } else {
+            tk(idx::BACKGROUND_MOD_SUBTLE)
+        })
+        .hover(|s| {
+            s.bg(if on_brand {
+                gpui::hsla(0., 0., 1., 0.24)
+            } else {
+                tk(idx::BACKGROUND_MOD_NORMAL)
+            })
+        })
         .on_click(move |_: &ClickEvent, _, cx| {
             cx.stop_propagation();
-            set_open(if is_open(channel) { None } else { Some(channel) }, &this, cx);
+            set_open(
+                if is_open(channel) {
+                    None
+                } else {
+                    Some(channel)
+                },
+                &this,
+                cx,
+            );
         })
-        .child(gpui::svg().path(phoenix_theme::icons::path("topics")).flex_none().size(z(16.)).text_color(fg))
-        .child(div().min_w_0().truncate().text_size(z(14.)).font_weight(FontWeight::MEDIUM).child(pill_label(list)))
-        .child(gpui::svg().path(phoenix_theme::icons::path("chevron")).flex_none().size(z(16.)).text_color(fg).when(open, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI)))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("topics"))
+                .flex_none()
+                .size(z(16.))
+                .text_color(fg),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .text_size(z(14.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(pill_label(list)),
+        )
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("chevron"))
+                .flex_none()
+                .size(z(16.))
+                .text_color(fg)
+                .when(open, |s| {
+                    s.with_transformation(gpui::Transformation::rotate(gpui::radians(
+                        std::f32::consts::PI,
+                    )))
+                }),
+        )
         .into_any_element()
 }
 
-pub fn standalone_bar<H: SummariesHost>(channel: Id, list: &[Summary], cx: &mut Context<H>) -> AnyElement {
+pub fn standalone_bar<H: SummariesHost>(
+    channel: Id,
+    list: &[Summary],
+    cx: &mut Context<H>,
+) -> AnyElement {
     div()
         .id("summaries-bar")
         .absolute()
@@ -190,21 +281,41 @@ fn when_text(id: Id) -> SharedString {
     if today {
         phoenix_i18n::stamps::format_time_short(ts)
     } else {
-        phoenix_i18n::t!("chat.new_since_date", date = phoenix_i18n::stamps::format_day(ts), time = phoenix_i18n::stamps::format_time_short(ts))
+        phoenix_i18n::t!(
+            "chat.new_since_date",
+            date = phoenix_i18n::stamps::format_day(ts),
+            time = phoenix_i18n::stamps::format_time_short(ts)
+        )
     }
 }
 
 fn dot() -> gpui::Div {
-    div().flex_none().size(px(4.)).mx(z(6.)).rounded_full().bg(tk(idx::TEXT_MUTED))
+    div()
+        .flex_none()
+        .size(px(4.))
+        .mx(z(6.))
+        .rounded_full()
+        .bg(tk(idx::TEXT_MUTED))
 }
 
-fn item<H: SummariesHost>(app: &H, channel: Id, guild: Option<Id>, ix: usize, s: &Summary, oldest_unread: Option<Id>, cx: &mut Context<H>) -> AnyElement {
+fn item<H: SummariesHost>(
+    app: &H,
+    channel: Id,
+    guild: Option<Id>,
+    ix: usize,
+    s: &Summary,
+    oldest_unread: Option<Id>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let this = cx.entity().downgrade();
     let start = s.start;
     let people: Vec<(Option<Id>, phoenix_model::ImageRef, SharedString)> = s
         .people
         .iter()
-        .filter_map(|u| app.member_user(guild, *u).map(|m| (Some(m.id), m.avatar.clone(), m.display_name.clone())))
+        .filter_map(|u| {
+            app.member_user(guild, *u)
+                .map(|m| (Some(m.id), m.avatar.clone(), m.display_name.clone()))
+        })
         .collect();
     let new = unread(s, oldest_unread);
     div()
@@ -223,7 +334,17 @@ fn item<H: SummariesHost>(app: &H, channel: Id, guild: Option<Id>, ix: usize, s:
                 cx.notify();
             });
         })
-        .when(new, |d| d.child(div().absolute().left(z(2.)).top(z(14.)).size(z(6.)).rounded_full().bg(tk(idx::TEXT_STRONG))))
+        .when(new, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .left(z(2.))
+                    .top(z(14.))
+                    .size(z(6.))
+                    .rounded_full()
+                    .bg(tk(idx::TEXT_STRONG)),
+            )
+        })
         .child(
             div()
                 .flex()
@@ -232,12 +353,35 @@ fn item<H: SummariesHost>(app: &H, channel: Id, guild: Option<Id>, ix: usize, s:
                 .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT))
                 .child(when_text(s.start))
                 .child(dot())
-                .child(gpui::svg().path(phoenix_theme::icons::path("chat")).flex_none().size(z(12.)).mr(z(4.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)))
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path("chat"))
+                        .flex_none()
+                        .size(z(12.))
+                        .mr(z(4.))
+                        .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)),
+                )
                 .child(s.count.to_string())
-                .when(!people.is_empty(), |d| d.child(dot()).children(crate::invite_embed::summary_avatars(&people, 3, 16.))),
+                .when(!people.is_empty(), |d| {
+                    d.child(dot())
+                        .children(crate::invite_embed::summary_avatars(&people, 3, 16.))
+                }),
         )
-        .child(div().mt(z(4.)).text_size(z(14.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(s.topic.clone()))
-        .child(div().mt(z(2.)).text_size(z(14.)).text_color(tk(idx::TEXT_DEFAULT)).child(s.short.clone()))
+        .child(
+            div()
+                .mt(z(4.))
+                .text_size(z(14.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tk(idx::TEXT_STRONG))
+                .child(s.topic.clone()),
+        )
+        .child(
+            div()
+                .mt(z(2.))
+                .text_size(z(14.))
+                .text_color(tk(idx::TEXT_DEFAULT))
+                .child(s.short.clone()),
+        )
         .into_any_element()
 }
 
@@ -249,20 +393,46 @@ fn empty() -> AnyElement {
         .px(z(16.))
         .py(z(24.))
         .gap(z(8.))
-        .child(gpui::svg().path(phoenix_theme::icons::path("topics")).size(z(28.)).text_color(tk(idx::TEXT_MUTED)))
-        .child(div().text_size(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(phoenix_i18n::t!("summaries.empty_title")))
-        .child(div().text_size(z(16.)).text_color(tk(idx::TEXT_DEFAULT)).text_center().child(phoenix_i18n::t!("summaries.empty_body")))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("topics"))
+                .size(z(28.))
+                .text_color(tk(idx::TEXT_MUTED)),
+        )
+        .child(
+            div()
+                .text_size(z(20.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tk(idx::TEXT_STRONG))
+                .child(phoenix_i18n::t!("summaries.empty_title")),
+        )
+        .child(
+            div()
+                .text_size(z(16.))
+                .text_color(tk(idx::TEXT_DEFAULT))
+                .text_center()
+                .child(phoenix_i18n::t!("summaries.empty_body")),
+        )
         .into_any_element()
 }
 
-pub fn dropdown<H: SummariesHost>(app: &H, channel: Id, list: &[Summary], cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn dropdown<H: SummariesHost>(
+    app: &H,
+    channel: Id,
+    list: &[Summary],
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     if !is_open(channel) {
         return None;
     }
     let guild = app.channel(channel).and_then(|c| c.guild);
     let oldest_unread = app.backend().last_read(channel);
     let this = cx.entity().downgrade();
-    let items: Vec<AnyElement> = list.iter().enumerate().map(|(ix, s)| item(app, channel, guild, ix, s, oldest_unread, cx)).collect();
+    let items: Vec<AnyElement> = list
+        .iter()
+        .enumerate()
+        .map(|(ix, s)| item(app, channel, guild, ix, s, oldest_unread, cx))
+        .collect();
     Some(
         div()
             .id("summaries-dropdown")
@@ -277,7 +447,13 @@ pub fn dropdown<H: SummariesHost>(app: &H, channel: Id, list: &[Summary], cx: &m
             .border_1()
             .border_color(tk(idx::BORDER_SUBTLE))
             .bg(tk(idx::BACKGROUND_SURFACE_HIGHER))
-            .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.24), offset: gpui::point(px(0.), px(8.)), blur_radius: px(16.), spread_radius: px(0.), inset: false }])
+            .shadow(vec![gpui::BoxShadow {
+                color: gpui::hsla(0., 0., 0., 0.24),
+                offset: gpui::point(px(0.), px(8.)),
+                blur_radius: px(16.),
+                spread_radius: px(0.),
+                inset: false,
+            }])
             .occlude()
             .child(
                 div()
@@ -288,8 +464,25 @@ pub fn dropdown<H: SummariesHost>(app: &H, channel: Id, list: &[Summary], cx: &m
                     .px(z(16.))
                     .border_b_1()
                     .border_color(tk(idx::BORDER_SUBTLE))
-                    .child(gpui::svg().path(phoenix_theme::icons::path("topics")).flex_none().w(z(18.)).h(z(20.)).mr(z(8.)).text_color(tk(idx::ICON_DEFAULT)))
-                    .child(div().flex_1().min_w_0().truncate().text_size(z(16.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(phoenix_i18n::t!("summaries.title")))
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("topics"))
+                            .flex_none()
+                            .w(z(18.))
+                            .h(z(20.))
+                            .mr(z(8.))
+                            .text_color(tk(idx::ICON_DEFAULT)),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(z(16.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(tk(idx::TEXT_STRONG))
+                            .child(phoenix_i18n::t!("summaries.title")),
+                    )
                     .child(
                         div()
                             .id("summaries-close")
@@ -306,10 +499,27 @@ pub fn dropdown<H: SummariesHost>(app: &H, channel: Id, list: &[Summary], cx: &m
                                 cx.stop_propagation();
                                 set_open(None, &this, cx);
                             })
-                            .child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(20.)).text_color(tk(idx::ICON_DEFAULT))),
+                            .child(
+                                gpui::svg()
+                                    .path(phoenix_theme::icons::path("close-small"))
+                                    .size(z(20.))
+                                    .text_color(tk(idx::ICON_DEFAULT)),
+                            ),
                     ),
             )
-            .child(div().id("summaries-list").flex_1().min_h_0().overflow_y_scroll().p(z(8.)).children(if items.is_empty() { vec![empty()] } else { items }))
+            .child(
+                div()
+                    .id("summaries-list")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .p(z(8.))
+                    .children(if items.is_empty() {
+                        vec![empty()]
+                    } else {
+                        items
+                    }),
+            )
             .into_any_element(),
     )
 }
@@ -330,7 +540,10 @@ mod tests {
         assert_eq!(l.len(), 2);
         assert_eq!(l[0].topic, "New");
         assert_eq!(l[1].people, vec![Id(1), Id(2)]);
-        assert_eq!(parse(&json!([{ "id": "1", "start_id": "1", "end_id": "1" }])).len(), 1);
+        assert_eq!(
+            parse(&json!([{ "id": "1", "start_id": "1", "end_id": "1" }])).len(),
+            1
+        );
         assert!(parse(&Value::Null).is_empty());
         let many: Vec<Value> = (1..=80).map(|n: u64| json!({ "id": n.to_string(), "start_id": n.to_string(), "end_id": n.to_string() })).collect();
         let l = parse(&json!({ "summaries": many }));
@@ -347,13 +560,26 @@ mod tests {
         assert!(!eligible(&both, ChannelKind::Voice, false, false));
         assert!(!eligible(&both, ChannelKind::Text, true, false));
         assert!(!eligible(&both, ChannelKind::Text, false, true));
-        assert!(!eligible(&f(&[FEATURE_GA]), ChannelKind::Text, false, false));
+        assert!(!eligible(
+            &f(&[FEATURE_GA]),
+            ChannelKind::Text,
+            false,
+            false
+        ));
         assert!(!eligible(&f(&[]), ChannelKind::Text, false, false));
     }
 
     #[test]
     fn unread_marks_summaries_ending_after_the_read_point() {
-        let s = Summary { id: Id(1), topic: "t".into(), short: "s".into(), people: vec![], start: Id(10), end: Id(20), count: 1 };
+        let s = Summary {
+            id: Id(1),
+            topic: "t".into(),
+            short: "s".into(),
+            people: vec![],
+            start: Id(10),
+            end: Id(20),
+            count: 1,
+        };
         assert!(unread(&s, Some(Id(15))));
         assert!(!unread(&s, Some(Id(20))));
         assert!(!unread(&s, None));

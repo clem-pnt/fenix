@@ -4,8 +4,15 @@ const FILE: &str = "derived_qos.json";
 
 pub(super) fn token_user(token: &str) -> Option<u64> {
     use base64::Engine;
-    let head = token.split('.').next()?.trim_end_matches('=').replace('+', "-").replace('/', "_");
-    let raw = base64::engine::general_purpose::URL_SAFE_NO_PAD.decode(head).ok()?;
+    let head = token
+        .split('.')
+        .next()?
+        .trim_end_matches('=')
+        .replace('+', "-")
+        .replace('/', "_");
+    let raw = base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(head)
+        .ok()?;
     std::str::from_utf8(&raw).ok()?.parse().ok()
 }
 
@@ -22,7 +29,10 @@ fn update(map: &mut BTreeMap<String, String>, user: u64, data: Option<&str>) -> 
 }
 
 fn read() -> BTreeMap<String, String> {
-    phoenix_base::paths::config_file(FILE).and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    phoenix_base::paths::config_file(FILE)
+        .and_then(|p| std::fs::read(p).ok())
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default()
 }
 
 pub(super) fn load(token: &str) -> Option<String> {
@@ -34,8 +44,12 @@ pub(super) fn save(user: u64, data: Option<&str>) {
     if !update(&mut map, user, data) {
         return;
     }
-    let Some(path) = phoenix_base::paths::config_file(FILE) else { return };
-    let Ok(bytes) = serde_json::to_vec(&map) else { return };
+    let Some(path) = phoenix_base::paths::config_file(FILE) else {
+        return;
+    };
+    let Ok(bytes) = serde_json::to_vec(&map) else {
+        return;
+    };
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -54,8 +68,14 @@ mod tests {
 
     #[test]
     fn the_user_id_comes_from_the_first_token_segment() {
-        assert_eq!(token_user("MTIzNDU2Nzg5MDEyMzQ1Njc4.GAAAAA.fake-signature"), Some(123456789012345678));
-        assert_eq!(token_user("MTIzNDU2Nzg5MDEyMzQ1Njc4OQ==.x.y"), Some(1234567890123456789));
+        assert_eq!(
+            token_user("MTIzNDU2Nzg5MDEyMzQ1Njc4.GAAAAA.fake-signature"),
+            Some(123456789012345678)
+        );
+        assert_eq!(
+            token_user("MTIzNDU2Nzg5MDEyMzQ1Njc4OQ==.x.y"),
+            Some(1234567890123456789)
+        );
         assert_eq!(token_user("not a token"), None);
     }
 
@@ -67,6 +87,9 @@ mod tests {
         assert!(update(&mut m, 8, Some("CgEC")));
         assert!(update(&mut m, 7, None));
         assert!(!update(&mut m, 7, None));
-        assert_eq!(m.into_iter().collect::<Vec<_>>(), vec![("8".to_owned(), "CgEC".to_owned())]);
+        assert_eq!(
+            m.into_iter().collect::<Vec<_>>(),
+            vec![("8".to_owned(), "CgEC".to_owned())]
+        );
     }
 }

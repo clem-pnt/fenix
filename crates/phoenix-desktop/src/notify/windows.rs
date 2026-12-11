@@ -12,7 +12,10 @@ pub fn registry_key() -> String {
 }
 
 pub fn registry_values(icon: &str) -> [(&'static str, &'static str, String); 2] {
-    [("DisplayName", "REG_EXPAND_SZ", DISPLAY_NAME.to_owned()), ("IconUri", "REG_EXPAND_SZ", icon.to_owned())]
+    [
+        ("DisplayName", "REG_EXPAND_SZ", DISPLAY_NAME.to_owned()),
+        ("IconUri", "REG_EXPAND_SZ", icon.to_owned()),
+    ]
 }
 
 pub fn register() {
@@ -33,7 +36,9 @@ pub fn register() {
 fn set_process_app_id() {
     use windows::{Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID, core::HSTRING};
     // SAFETY: the id is a valid, NUL-terminated wide string that outlives the call.
-    if let Err(e) = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(APP_USER_MODEL_ID)) } {
+    if let Err(e) =
+        unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(APP_USER_MODEL_ID)) }
+    {
         tracing::warn!(error = %e, "could not set the process app id");
     }
 }
@@ -41,9 +46,20 @@ fn set_process_app_id() {
 pub fn show(t: &super::Toast) {
     use tauri_winrt_notification::{IconCrop, Toast};
     let avatar = t.icon.as_deref().and_then(avatar_file);
-    let mut toast = Toast::new(APP_USER_MODEL_ID).title(&t.title).text1(&t.body).sound(None);
+    let mut toast = Toast::new(APP_USER_MODEL_ID)
+        .title(&t.title)
+        .text1(&t.body)
+        .sound(None);
     if let Some(path) = &avatar {
-        toast = toast.icon(path, if t.round { IconCrop::Circular } else { IconCrop::Square }, "");
+        toast = toast.icon(
+            path,
+            if t.round {
+                IconCrop::Circular
+            } else {
+                IconCrop::Square
+            },
+            "",
+        );
     }
     if let Err(e) = toast.show() {
         tracing::warn!(error = ?e, "could not show the toast");
@@ -71,15 +87,23 @@ fn avatar_file(url: &str) -> Option<std::path::PathBuf> {
 }
 
 pub fn shortcut_path(appdata: &std::path::Path) -> std::path::PathBuf {
-    appdata.join(r"Microsoft\Windows\Start Menu\Programs").join(format!("{DISPLAY_NAME}.lnk"))
+    appdata
+        .join(r"Microsoft\Windows\Start Menu\Programs")
+        .join(format!("{DISPLAY_NAME}.lnk"))
 }
 
 const PKEY_APP_USER_MODEL_ID: windows::Win32::Foundation::PROPERTYKEY =
-    windows::Win32::Foundation::PROPERTYKEY { fmtid: windows::core::GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3), pid: 5 };
+    windows::Win32::Foundation::PROPERTYKEY {
+        fmtid: windows::core::GUID::from_u128(0x9f4c2855_9f79_4b39_a8d0_e1d42de1d5f3),
+        pid: 5,
+    };
 
 fn write_start_shortcut() -> Result<(), String> {
     use windows::{
-        Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile, StructuredStorage::PROPVARIANT},
+        Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            CoUninitialize, IPersistFile, StructuredStorage::PROPVARIANT,
+        },
         Win32::UI::Shell::{IShellLinkW, PropertiesSystem::IPropertyStore, ShellLink},
         core::{HSTRING, Interface},
     };
@@ -104,9 +128,13 @@ fn write_start_shortcut() -> Result<(), String> {
                 link.SetIconLocation(&HSTRING::from(icon.as_os_str()), 0)?;
             }
             let store: IPropertyStore = link.cast()?;
-            store.SetValue(&PKEY_APP_USER_MODEL_ID, &PROPVARIANT::from(APP_USER_MODEL_ID))?;
+            store.SetValue(
+                &PKEY_APP_USER_MODEL_ID,
+                &PROPVARIANT::from(APP_USER_MODEL_ID),
+            )?;
             store.Commit()?;
-            link.cast::<IPersistFile>()?.Save(&HSTRING::from(path.as_os_str()), true)
+            link.cast::<IPersistFile>()?
+                .Save(&HSTRING::from(path.as_os_str()), true)
         })();
         if init.is_ok() {
             CoUninitialize();
@@ -147,25 +175,46 @@ mod tests {
 
     #[test]
     fn toasts_register_a_named_app_id_under_the_user_classes() {
-        assert_eq!(registry_key(), "HKCU\\Software\\Classes\\AppUserModelId\\ClemPnt.Fenix");
+        assert_eq!(
+            registry_key(),
+            "HKCU\\Software\\Classes\\AppUserModelId\\ClemPnt.Fenix"
+        );
         let v = registry_values("C:\\cache\\notification-icon.ico");
         assert_eq!(v[0], ("DisplayName", "REG_EXPAND_SZ", "Fenix".to_owned()));
-        assert_eq!(v[1], ("IconUri", "REG_EXPAND_SZ", "C:\\cache\\notification-icon.ico".to_owned()));
+        assert_eq!(
+            v[1],
+            (
+                "IconUri",
+                "REG_EXPAND_SZ",
+                "C:\\cache\\notification-icon.ico".to_owned()
+            )
+        );
         assert_eq!(&ICON[..4], &[0, 0, 1, 0]);
     }
 
     #[test]
     fn start_shortcut_lives_in_the_user_start_menu() {
         let p = shortcut_path(std::path::Path::new(r"C:\Users\x\AppData\Roaming"));
-        assert_eq!(p, std::path::Path::new(r"C:\Users\x\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Fenix.lnk"));
+        assert_eq!(
+            p,
+            std::path::Path::new(
+                r"C:\Users\x\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Fenix.lnk"
+            )
+        );
         assert_eq!(PKEY_APP_USER_MODEL_ID.pid, 5);
     }
 
     #[test]
     fn avatar_cache_name_is_stable_per_url() {
         let a = avatar_cache_name("https://cdn.discordapp.com/avatars/1/a.png?size=128");
-        assert_eq!(a, avatar_cache_name("https://cdn.discordapp.com/avatars/1/a.png?size=128"));
-        assert_ne!(a, avatar_cache_name("https://cdn.discordapp.com/avatars/2/b.png?size=128"));
+        assert_eq!(
+            a,
+            avatar_cache_name("https://cdn.discordapp.com/avatars/1/a.png?size=128")
+        );
+        assert_ne!(
+            a,
+            avatar_cache_name("https://cdn.discordapp.com/avatars/2/b.png?size=128")
+        );
         assert!(a.ends_with(".png") && a.len() == 20);
     }
 }

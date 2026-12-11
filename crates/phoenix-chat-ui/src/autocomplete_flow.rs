@@ -1,6 +1,9 @@
 use gpui::{App, Context, Entity, Focusable, SharedString, Window};
 use gpui_component::input::TextareaState;
-use phoenix_backend::{backend::Backend, types::pickers::{GuildEmoji, StickerData}};
+use phoenix_backend::{
+    backend::Backend,
+    types::pickers::{GuildEmoji, StickerData},
+};
 use phoenix_host::AppHost;
 use phoenix_model::{ChannelKind, Id};
 use phoenix_pickers_ui::{grid::PickItem, state::Pickers};
@@ -8,7 +11,10 @@ use phoenix_text::emoji_table::{self as emoji, name_score};
 
 use crate::{
     autocomplete::{Kind, token_at, with_stickers},
-    autocomplete_state::{Active, Autocomplete, AutocompleteHost, Item, MAX, dismiss, game_items, games_arrived, insertion},
+    autocomplete_state::{
+        Active, Autocomplete, AutocompleteHost, Item, MAX, dismiss, game_items, games_arrived,
+        insertion,
+    },
 };
 
 fn custom_emojis<H: AutocompleteHost>(app: &H) -> Vec<GuildEmoji> {
@@ -16,7 +22,10 @@ fn custom_emojis<H: AutocompleteHost>(app: &H) -> Vec<GuildEmoji> {
     if let Some(sel) = app.selected_guild() {
         guilds.sort_by_key(|g| *g != sel);
     }
-    guilds.into_iter().flat_map(|g| app.backend().guild_emojis(g)).collect()
+    guilds
+        .into_iter()
+        .flat_map(|g| app.backend().guild_emojis(g))
+        .collect()
 }
 
 pub fn suggestions<H: AutocompleteHost>(app: &H, kind: Kind, q: &str) -> Vec<Item> {
@@ -28,8 +37,16 @@ pub fn suggestions<H: AutocompleteHost>(app: &H, kind: Kind, q: &str) -> Vec<Ite
                 .filter_map(|e| name_score(&e.name.to_lowercase(), &q).map(|s| (s, e)))
                 .collect();
             custom.sort_by_key(|(s, _)| *s);
-            let mut out: Vec<Item> = custom.into_iter().take(MAX).map(|(_, e)| Item::Emoji(PickItem::Custom(e))).collect();
-            out.extend(emoji::search(&q, MAX).into_iter().map(|i| Item::Emoji(PickItem::Unicode(i))));
+            let mut out: Vec<Item> = custom
+                .into_iter()
+                .take(MAX)
+                .map(|(_, e)| Item::Emoji(PickItem::Custom(e)))
+                .collect();
+            out.extend(
+                emoji::search(&q, MAX)
+                    .into_iter()
+                    .map(|i| Item::Emoji(PickItem::Unicode(i))),
+            );
             out.truncate(MAX);
             out
         }
@@ -43,7 +60,13 @@ pub fn suggestions<H: AutocompleteHost>(app: &H, kind: Kind, q: &str) -> Vec<Ite
                 let Some(u) = app.user(id) else { return };
                 let s = [u.display_name.to_lowercase(), u.name.to_lowercase()]
                     .iter()
-                    .filter_map(|n| if q.is_empty() { Some(4) } else { name_score(n, &q) })
+                    .filter_map(|n| {
+                        if q.is_empty() {
+                            Some(4)
+                        } else {
+                            name_score(n, &q)
+                        }
+                    })
                     .min();
                 if let Some(s) = s {
                     scored.push((s, u.display_name.clone(), Item::User(id)));
@@ -53,24 +76,48 @@ pub fn suggestions<H: AutocompleteHost>(app: &H, kind: Kind, q: &str) -> Vec<Ite
                 for m in app.ac_member_ids(g) {
                     consider(m, &mut scored);
                 }
-                for m in app.selected_channel().map(|c| app.ac_recent_authors(c)).unwrap_or_default() {
+                for m in app
+                    .selected_channel()
+                    .map(|c| app.ac_recent_authors(c))
+                    .unwrap_or_default()
+                {
                     consider(m, &mut scored);
                 }
                 for r in app.guild_roles(g) {
                     if r.name == "@everyone" {
                         continue;
                     }
-                    if let Some(s) = if q.is_empty() { Some(5) } else { name_score(&r.name.to_lowercase(), &q) } {
-                        scored.push((s, r.name.clone(), Item::Role { id: r.id, name: r.name.clone(), color: r.color }));
+                    if let Some(s) = if q.is_empty() {
+                        Some(5)
+                    } else {
+                        name_score(&r.name.to_lowercase(), &q)
+                    } {
+                        scored.push((
+                            s,
+                            r.name.clone(),
+                            Item::Role {
+                                id: r.id,
+                                name: r.name.clone(),
+                                color: r.color,
+                            },
+                        ));
                     }
                 }
                 for e in ["everyone", "here"] {
                     if e.starts_with(&q) {
-                        scored.push((if q.is_empty() { 6 } else { 1 }, e.into(), Item::Everyone(e)));
+                        scored.push((
+                            if q.is_empty() { 6 } else { 1 },
+                            e.into(),
+                            Item::Everyone(e),
+                        ));
                     }
                 }
                 if game_enabled(app) && "game".starts_with(&q) {
-                    scored.push((if q.is_empty() { 6 } else { 1 }, "game".into(), Item::GameEntry));
+                    scored.push((
+                        if q.is_empty() { 6 } else { 1 },
+                        "game".into(),
+                        Item::GameEntry,
+                    ));
                 }
             } else if let Some(c) = app.selected_channel().filter(|c| app.ac_has_messages(*c)) {
                 for m in app.ac_recent_authors(c) {
@@ -82,21 +129,32 @@ pub fn suggestions<H: AutocompleteHost>(app: &H, kind: Kind, q: &str) -> Vec<Ite
             scored.into_iter().take(MAX).map(|(_, _, i)| i).collect()
         }
         Kind::Channel => {
-            let Some(g) = app.selected_guild() else { return Vec::new() };
+            let Some(g) = app.selected_guild() else {
+                return Vec::new();
+            };
             let mut scored: Vec<(u8, i32, Item)> = app
                 .ac_channel_ids(g)
                 .iter()
                 .filter_map(|id| app.channel(*id))
                 .filter(|ch| ch.kind != ChannelKind::Category)
                 .filter_map(|ch| {
-                    let s = if q.is_empty() { Some(4) } else { name_score(&ch.name.to_lowercase(), &q) }?;
+                    let s = if q.is_empty() {
+                        Some(4)
+                    } else {
+                        name_score(&ch.name.to_lowercase(), &q)
+                    }?;
                     Some((s, ch.position, Item::Channel(ch.id)))
                 })
                 .collect();
             scored.sort_by_key(|(s, p, _)| (*s, *p));
             scored.into_iter().take(MAX).map(|(_, _, i)| i).collect()
         }
-        Kind::Game => crate::game_mention::closest(&q).map(|(_, r)| r).unwrap_or_default().into_iter().map(Item::Game).collect(),
+        Kind::Game => crate::game_mention::closest(&q)
+            .map(|(_, r)| r)
+            .unwrap_or_default()
+            .into_iter()
+            .map(Item::Game)
+            .collect(),
     }
 }
 
@@ -106,33 +164,67 @@ fn sticker_matches<H: AutocompleteHost>(app: &H, q: &str, cx: &App) -> Vec<Item>
     let mut pool: Vec<(StickerData, Option<SharedString>)> = Vec::new();
     for g in app.guilds() {
         if premium || Some(g.id) == app.selected_guild() {
-            pool.extend(app.backend().guild_stickers(g.id).into_iter().map(|s| (s, Some(g.name.clone()))));
+            pool.extend(
+                app.backend()
+                    .guild_stickers(g.id)
+                    .into_iter()
+                    .map(|s| (s, Some(g.name.clone()))),
+            );
         }
     }
-    if let Some(packs) = cx.try_global::<Pickers>().and_then(|p| p.stickers.packs.as_ref()) {
+    if let Some(packs) = cx
+        .try_global::<Pickers>()
+        .and_then(|p| p.stickers.packs.as_ref())
+    {
         for pack in packs {
-            pool.extend(pack.stickers.iter().cloned().map(|s| (s, Some(pack.name.clone()))));
+            pool.extend(
+                pack.stickers
+                    .iter()
+                    .cloned()
+                    .map(|s| (s, Some(pack.name.clone()))),
+            );
         }
     }
     let mut by_name = Vec::new();
     let mut by_tag = Vec::new();
     for (data, source) in pool {
         if data.name.to_lowercase().contains(&q) {
-            by_name.push(Item::Sticker { data, source, similar: None });
-        } else if let Some(tag) = data.tags.to_lowercase().split([',', ' ']).find(|t| !t.is_empty() && t.starts_with(&q)).map(|t| SharedString::from(t.to_owned())) {
-            by_tag.push(Item::Sticker { data, source, similar: Some(tag) });
+            by_name.push(Item::Sticker {
+                data,
+                source,
+                similar: None,
+            });
+        } else if let Some(tag) = data
+            .tags
+            .to_lowercase()
+            .split([',', ' '])
+            .find(|t| !t.is_empty() && t.starts_with(&q))
+            .map(|t| SharedString::from(t.to_owned()))
+        {
+            by_tag.push(Item::Sticker {
+                data,
+                source,
+                similar: Some(tag),
+            });
         }
     }
     by_name.extend(by_tag);
     by_name
 }
 
-fn focused_edit<H: AutocompleteHost>(app: &H, window: &Window, cx: &App) -> Option<Entity<TextareaState>> {
-    app.ac_edit_input().filter(|i| i.focus_handle(cx).is_focused(window))
+fn focused_edit<H: AutocompleteHost>(
+    app: &H,
+    window: &Window,
+    cx: &App,
+) -> Option<Entity<TextareaState>> {
+    app.ac_edit_input()
+        .filter(|i| i.focus_handle(cx).is_focused(window))
 }
 
 fn target<H: AutocompleteHost>(app: &H, edit: bool) -> Entity<TextareaState> {
-    app.ac_edit_input().filter(|_| edit).unwrap_or_else(|| app.ac_composer())
+    app.ac_edit_input()
+        .filter(|_| edit)
+        .unwrap_or_else(|| app.ac_composer())
 }
 
 fn game_enabled<H: AppHost>(app: &H) -> bool {
@@ -148,20 +240,46 @@ pub fn refresh<H: AutocompleteHost>(app: &mut H, window: &mut Window, cx: &mut C
         let s = target(app, edit).read(cx);
         (s.value().to_string(), s.cursor())
     };
-    let game = game_enabled(app).then(|| crate::game_mention::query_at(&text, cursor)).flatten();
+    let game = game_enabled(app)
+        .then(|| crate::game_mention::query_at(&text, cursor))
+        .flatten();
     let next = if let Some((query, start)) = game {
-        let items = game_items(crate::game_mention::results(app, game_enabled(app), &query, |a: &mut H, cx| games_arrived(a, cx), cx));
-        Some(Active { kind: Kind::Game, query, start, end: cursor, items, selected: 0, edit })
+        let items = game_items(crate::game_mention::results(
+            app,
+            game_enabled(app),
+            &query,
+            |a: &mut H, cx| games_arrived(a, cx),
+            cx,
+        ));
+        Some(Active {
+            kind: Kind::Game,
+            query,
+            start,
+            end: cursor,
+            items,
+            selected: 0,
+            edit,
+        })
     } else {
         None
     };
-    let next = next.or_else(|| token_at(&text, cursor).and_then(|(kind, query, start)| {
-        let mut items = suggestions(app, kind, &query);
-        if kind == Kind::Emoji && app.synced().flag("ac-stickers") {
-            items = with_stickers(items, sticker_matches(app, &query, cx));
-        }
-        (!items.is_empty()).then_some(Active { kind, query, start, end: cursor, items, selected: 0, edit })
-    }));
+    let next = next.or_else(|| {
+        token_at(&text, cursor).and_then(|(kind, query, start)| {
+            let mut items = suggestions(app, kind, &query);
+            if kind == Kind::Emoji && app.synced().flag("ac-stickers") {
+                items = with_stickers(items, sticker_matches(app, &query, cx));
+            }
+            (!items.is_empty()).then_some(Active {
+                kind,
+                query,
+                start,
+                end: cursor,
+                items,
+                selected: 0,
+                edit,
+            })
+        })
+    });
     if next.as_ref().is_some_and(|a| a.kind == Kind::Emoji) && cx.has_global::<Pickers>() {
         app.ac_load_sticker_packs(cx);
     }
@@ -172,12 +290,27 @@ pub fn refresh<H: AutocompleteHost>(app: &mut H, window: &mut Window, cx: &mut C
     }
 }
 
-pub fn accept<H: AutocompleteHost>(app: &mut H, index: usize, window: &mut Window, cx: &mut Context<H>) {
-    let Some(a) = cx.try_global::<Autocomplete>().and_then(|a| a.active.as_ref()) else { return };
-    let Some(item) = a.items.get(index).cloned() else { return };
+pub fn accept<H: AutocompleteHost>(
+    app: &mut H,
+    index: usize,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
+    let Some(a) = cx
+        .try_global::<Autocomplete>()
+        .and_then(|a| a.active.as_ref())
+    else {
+        return;
+    };
+    let Some(item) = a.items.get(index).cloned() else {
+        return;
+    };
     let range = a.start..a.end;
     let area = target(app, a.edit);
-    let tone = cx.try_global::<Pickers>().map(|p| p.prefs.tone).unwrap_or(0);
+    let tone = cx
+        .try_global::<Pickers>()
+        .map(|p| p.prefs.tone)
+        .unwrap_or(0);
     if let (Item::Emoji(pi), true) = (&item, cx.has_global::<Pickers>()) {
         cx.global_mut::<Pickers>().prefs.record(pi);
     }
@@ -197,8 +330,19 @@ pub fn accept<H: AutocompleteHost>(app: &mut H, index: usize, window: &mut Windo
     cx.notify();
 }
 
-pub fn on_key<H: AutocompleteHost>(app: &mut H, key: &str, _shift: bool, window: &mut Window, cx: &mut Context<H>) -> bool {
-    let Some(a) = cx.try_global::<Autocomplete>().and_then(|a| a.active.as_ref()) else { return false };
+pub fn on_key<H: AutocompleteHost>(
+    app: &mut H,
+    key: &str,
+    _shift: bool,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> bool {
+    let Some(a) = cx
+        .try_global::<Autocomplete>()
+        .and_then(|a| a.active.as_ref())
+    else {
+        return false;
+    };
     if !target(app, a.edit).focus_handle(cx).is_focused(window) {
         return false;
     }
@@ -208,7 +352,11 @@ pub fn on_key<H: AutocompleteHost>(app: &mut H, key: &str, _shift: bool, window:
     }
     match key {
         "up" | "down" => {
-            let next = if key == "up" { (sel + n - 1) % n } else { (sel + 1) % n };
+            let next = if key == "up" {
+                (sel + n - 1) % n
+            } else {
+                (sel + 1) % n
+            };
             if let Some(a) = cx.global_mut::<Autocomplete>().active.as_mut() {
                 a.selected = next;
             }

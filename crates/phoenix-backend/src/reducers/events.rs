@@ -7,10 +7,18 @@ use crate::state::compose::ComposeState;
 
 pub fn pings_me(m: &Message, me: Id) -> bool {
     let me = me.0;
-    m.mention_everyone || m.content.contains(&format!("<@{me}>")) || m.content.contains(&format!("<@!{me}>"))
+    m.mention_everyone
+        || m.content.contains(&format!("<@{me}>"))
+        || m.content.contains(&format!("<@!{me}>"))
 }
 
-pub fn typing_start(c: &mut ComposeState, channel: Id, user: Id, nick: Option<SharedString>, now: Instant) {
+pub fn typing_start(
+    c: &mut ComposeState,
+    channel: Id,
+    user: Id,
+    nick: Option<SharedString>,
+    now: Instant,
+) {
     match nick {
         Some(n) => {
             c.typing_nicks.insert((channel, user), n);
@@ -24,10 +32,17 @@ pub fn typing_start(c: &mut ComposeState, channel: Id, user: Id, nick: Option<Sh
     list.push((user, now));
 }
 
-pub fn member_presence(members: &mut HashMap<Id, Vec<Member>>, user: Id, presence: Presence) -> bool {
+pub fn member_presence(
+    members: &mut HashMap<Id, Vec<Member>>,
+    user: Id,
+    presence: Presence,
+) -> bool {
     let mut changed = false;
     for ms in members.values_mut() {
-        for m in ms.iter_mut().filter(|m| m.user == user && m.presence != presence) {
+        for m in ms
+            .iter_mut()
+            .filter(|m| m.user == user && m.presence != presence)
+        {
             m.presence = presence;
             changed = true;
         }
@@ -35,7 +50,12 @@ pub fn member_presence(members: &mut HashMap<Id, Vec<Member>>, user: Id, presenc
     changed
 }
 
-pub fn channel_unread(channels: &mut HashMap<Id, Channel>, channel: Id, unread: bool, mentions: u32) {
+pub fn channel_unread(
+    channels: &mut HashMap<Id, Channel>,
+    channel: Id,
+    unread: bool,
+    mentions: u32,
+) {
     if let Some(c) = channels.get_mut(&channel) {
         c.unread = unread;
         c.mentions = mentions;
@@ -56,7 +76,11 @@ pub fn voice_reset(channels: &mut HashMap<Id, Channel>, guild: Id, keep: impl Fn
 }
 
 pub fn merge_users(users: &mut HashMap<Id, User>, incoming: Vec<User>) -> Vec<u64> {
-    let fresh = incoming.iter().filter(|u| !users.contains_key(&u.id)).map(|u| u.id.0).collect();
+    let fresh = incoming
+        .iter()
+        .filter(|u| !users.contains_key(&u.id))
+        .map(|u| u.id.0)
+        .collect();
     for u in incoming {
         users.insert(u.id, u);
     }
@@ -76,9 +100,17 @@ pub fn upsert_guild(guilds: &mut Vec<Guild>, guild: Guild) -> bool {
     }
 }
 
-pub fn dm_upsert(channels: &mut HashMap<Id, Channel>, mut ch: Channel, selected: bool) -> Option<Id> {
+pub fn dm_upsert(
+    channels: &mut HashMap<Id, Channel>,
+    mut ch: Channel,
+    selected: bool,
+) -> Option<Id> {
     let id = ch.id;
-    if ch.guild.is_some() || channels.get(&id).is_some_and(|existing| existing.guild.is_some()) {
+    if ch.guild.is_some()
+        || channels
+            .get(&id)
+            .is_some_and(|existing| existing.guild.is_some())
+    {
         return None;
     }
     if selected {
@@ -90,7 +122,10 @@ pub fn dm_upsert(channels: &mut HashMap<Id, Channel>, mut ch: Channel, selected:
 }
 
 pub fn dm_delete(channels: &mut HashMap<Id, Channel>, dms: &mut Vec<Id>, id: Id) -> bool {
-    if channels.get(&id).is_some_and(|channel| channel.guild.is_some()) {
+    if channels
+        .get(&id)
+        .is_some_and(|channel| channel.guild.is_some())
+    {
         return false;
     }
     dms.retain(|d| *d != id);
@@ -104,7 +139,10 @@ mod tests {
 
     #[test]
     fn pings() {
-        let m = |c: &str| Message { content: c.into(), ..Default::default() };
+        let m = |c: &str| Message {
+            content: c.into(),
+            ..Default::default()
+        };
         assert!(pings_me(&m("hi <@7>"), Id(7)));
         assert!(pings_me(&m("hi <@!7>"), Id(7)));
         assert!(!pings_me(&m("hi <@8>"), Id(7)));

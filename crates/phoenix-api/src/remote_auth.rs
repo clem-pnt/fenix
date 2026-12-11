@@ -18,7 +18,12 @@ pub const GATEWAY_URL: &str = "wss://remote-auth-gateway.discord.gg/?v=2";
 #[derive(Clone, PartialEq)]
 pub enum RemoteAuthEvent {
     Qr(String),
-    Scanned { user_id: String, discriminator: String, avatar: Option<String>, username: String },
+    Scanned {
+        user_id: String,
+        discriminator: String,
+        avatar: Option<String>,
+        username: String,
+    },
     Token(String),
     Cancelled,
 }
@@ -27,7 +32,10 @@ impl std::fmt::Debug for RemoteAuthEvent {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Qr(u) => f.debug_tuple("Qr").field(u).finish(),
-            Self::Scanned { username, .. } => f.debug_struct("Scanned").field("username", username).finish(),
+            Self::Scanned { username, .. } => f
+                .debug_struct("Scanned")
+                .field("username", username)
+                .finish(),
             Self::Token(_) => f.write_str("Token(<redacted>)"),
             Self::Cancelled => f.write_str("Cancelled"),
         }
@@ -46,11 +54,15 @@ impl Keys {
 
     pub fn generate_bits(bits: usize) -> Result<Self> {
         let mut rng = rsa::rand_core::OsRng;
-        let private = RsaPrivateKey::new(&mut rng, bits).map_err(|e| Error::Protocol(format!("rsa: {e}")))?;
+        let private =
+            RsaPrivateKey::new(&mut rng, bits).map_err(|e| Error::Protocol(format!("rsa: {e}")))?;
         let der = RsaPublicKey::from(&private)
             .to_public_key_der()
             .map_err(|e| Error::Protocol(format!("spki: {e}")))?;
-        Ok(Self { private, spki_b64: STANDARD.encode(der.as_bytes()) })
+        Ok(Self {
+            private,
+            spki_b64: STANDARD.encode(der.as_bytes()),
+        })
     }
 
     pub fn public_key_b64(&self) -> &str {
@@ -62,8 +74,12 @@ impl Keys {
     }
 
     pub fn decrypt(&self, b64: &str) -> Result<Vec<u8>> {
-        let data = STANDARD.decode(b64).map_err(|e| Error::Protocol(format!("base64: {e}")))?;
-        self.private.decrypt(Oaep::new::<Sha256>(), &data).map_err(|e| Error::Protocol(format!("rsa decrypt: {e}")))
+        let data = STANDARD
+            .decode(b64)
+            .map_err(|e| Error::Protocol(format!("base64: {e}")))?;
+        self.private
+            .decrypt(Oaep::new::<Sha256>(), &data)
+            .map_err(|e| Error::Protocol(format!("rsa decrypt: {e}")))
     }
 
     pub fn nonce_proof(&self, encrypted_nonce: &str) -> Result<String> {
@@ -112,10 +128,15 @@ pub fn handle(keys: &Keys, msg: &Value) -> Result<Step> {
     let s = |k: &str| msg.get(k).and_then(Value::as_str).unwrap_or("").to_owned();
     Ok(match op {
         "hello" => {
-            let iv = msg.get("heartbeat_interval").and_then(Value::as_u64).unwrap_or(41_250);
+            let iv = msg
+                .get("heartbeat_interval")
+                .and_then(Value::as_u64)
+                .unwrap_or(41_250);
             return Ok(Step::Heartbeat(Duration::from_millis(iv)));
         }
-        "nonce_proof" => Step::Send(json!({"op": "nonce_proof", "proof": keys.nonce_proof(&s("encrypted_nonce"))?})),
+        "nonce_proof" => Step::Send(
+            json!({"op": "nonce_proof", "proof": keys.nonce_proof(&s("encrypted_nonce"))?}),
+        ),
         "pending_remote_init" => {
             let fp = s("fingerprint");
             if fp != keys.expected_fingerprint() {
@@ -136,16 +157,27 @@ pub fn handle(keys: &Keys, msg: &Value) -> Result<Step> {
     })
 }
 
-pub async fn run(rest: RestClient, tx: mpsc::UnboundedSender<RemoteAuthEvent>, solver: Option<crate::captcha::Solver>) -> Result<()> {
+pub async fn run(
+    rest: RestClient,
+    tx: mpsc::UnboundedSender<RemoteAuthEvent>,
+    solver: Option<crate::captcha::Solver>,
+) -> Result<()> {
     let keys = tokio::task::spawn_blocking(Keys::generate)
         .await
         .map_err(|e| Error::Protocol(e.to_string()))??;
-    let mut req = GATEWAY_URL.into_client_request().map_err(|e| Error::WebSocket(Box::new(e)))?;
-    req.headers_mut().insert("Origin", "https://discord.com".parse().expect("static header"));
+    let mut req = GATEWAY_URL
+        .into_client_request()
+        .map_err(|e| Error::WebSocket(Box::new(e)))?;
+    req.headers_mut().insert(
+        "Origin",
+        "https://discord.com".parse().expect("static header"),
+    );
     if let Ok(ua) = rest.properties().user_agent().parse() {
         req.headers_mut().insert("User-Agent", ua);
     }
-    let (ws, _) = tokio_tungstenite::connect_async(req).await.map_err(|e| Error::WebSocket(Box::new(e)))?;
+    let (ws, _) = tokio_tungstenite::connect_async(req)
+        .await
+        .map_err(|e| Error::WebSocket(Box::new(e)))?;
     let (mut sink, mut stream) = ws.split();
     let mut heartbeat = tokio::time::interval(Duration::from_secs(3600));
     heartbeat.tick().await;
@@ -205,12 +237,18 @@ pub async fn run(rest: RestClient, tx: mpsc::UnboundedSender<RemoteAuthEvent>, s
     }
 }
 
-pub async fn login_ticket(rest: &RestClient, ticket: &str, solver: Option<&crate::captcha::Solver>) -> Result<String> {
+pub async fn login_ticket(
+    rest: &RestClient,
+    ticket: &str,
+    solver: Option<&crate::captcha::Solver>,
+) -> Result<String> {
     let mut solution = None;
     for _ in 0..3 {
         match rest.remote_auth_login(ticket, solution.as_ref()).await {
             Err(Error::CaptchaRequired { body, sitekey }) => {
-                let Some(solve) = solver else { return Err(Error::CaptchaRequired { body, sitekey }) };
+                let Some(solve) = solver else {
+                    return Err(Error::CaptchaRequired { body, sitekey });
+                };
                 match solve((*body).clone()).await {
                     Some(s) => solution = Some(s),
                     None => return Err(Error::CaptchaRequired { body, sitekey }),
@@ -228,7 +266,11 @@ mod tests {
 
     fn enc(keys: &Keys, data: &[u8]) -> String {
         let mut rng = rsa::rand_core::OsRng;
-        STANDARD.encode(keys.public_key().encrypt(&mut rng, Oaep::new::<Sha256>(), data).unwrap())
+        STANDARD.encode(
+            keys.public_key()
+                .encrypt(&mut rng, Oaep::new::<Sha256>(), data)
+                .unwrap(),
+        )
     }
 
     #[test]
@@ -239,28 +281,62 @@ mod tests {
             Step::Heartbeat(d) if d == Duration::from_secs(1)
         ));
         let nonce = b"hello-nonce";
-        let step = handle(&keys, &json!({"op": "nonce_proof", "encrypted_nonce": enc(&keys, nonce)})).unwrap();
-        assert_eq!(step, Step::Send(json!({"op": "nonce_proof", "proof": proof_of(nonce)})));
+        let step = handle(
+            &keys,
+            &json!({"op": "nonce_proof", "encrypted_nonce": enc(&keys, nonce)}),
+        )
+        .unwrap();
+        assert_eq!(
+            step,
+            Step::Send(json!({"op": "nonce_proof", "proof": proof_of(nonce)}))
+        );
 
         let fp = keys.expected_fingerprint();
-        let step = handle(&keys, &json!({"op": "pending_remote_init", "fingerprint": fp})).unwrap();
-        assert_eq!(step, Step::Emit(RemoteAuthEvent::Qr(format!("https://discord.com/ra/{fp}"))));
-        assert!(handle(&keys, &json!({"op": "pending_remote_init", "fingerprint": "bad"})).is_err());
+        let step = handle(
+            &keys,
+            &json!({"op": "pending_remote_init", "fingerprint": fp}),
+        )
+        .unwrap();
+        assert_eq!(
+            step,
+            Step::Emit(RemoteAuthEvent::Qr(format!("https://discord.com/ra/{fp}")))
+        );
+        assert!(
+            handle(
+                &keys,
+                &json!({"op": "pending_remote_init", "fingerprint": "bad"})
+            )
+            .is_err()
+        );
 
         let payload = enc(&keys, b"123:0:abcdef:someone");
-        let step = handle(&keys, &json!({"op": "pending_ticket", "encrypted_user_payload": payload})).unwrap();
-        assert!(matches!(step, Step::Emit(RemoteAuthEvent::Scanned { ref username, ref avatar, .. })
-            if username == "someone" && avatar.as_deref() == Some("abcdef")));
+        let step = handle(
+            &keys,
+            &json!({"op": "pending_ticket", "encrypted_user_payload": payload}),
+        )
+        .unwrap();
+        assert!(
+            matches!(step, Step::Emit(RemoteAuthEvent::Scanned { ref username, ref avatar, .. })
+            if username == "someone" && avatar.as_deref() == Some("abcdef"))
+        );
 
-        assert_eq!(handle(&keys, &json!({"op": "pending_login", "ticket": "t"})).unwrap(), Step::Ticket("t".into()));
-        assert_eq!(handle(&keys, &json!({"op": "cancel"})).unwrap(), Step::Emit(RemoteAuthEvent::Cancelled));
+        assert_eq!(
+            handle(&keys, &json!({"op": "pending_login", "ticket": "t"})).unwrap(),
+            Step::Ticket("t".into())
+        );
+        assert_eq!(
+            handle(&keys, &json!({"op": "cancel"})).unwrap(),
+            Step::Emit(RemoteAuthEvent::Cancelled)
+        );
         assert_eq!(keys.decrypt(&enc(&keys, b"tok")).unwrap(), b"tok");
     }
 
     #[test]
     fn user_payload_with_colons_in_name() {
         let e = parse_user_payload("1:0:0:a:b").unwrap();
-        assert!(matches!(e, RemoteAuthEvent::Scanned { username, avatar: None, .. } if username == "a:b"));
+        assert!(
+            matches!(e, RemoteAuthEvent::Scanned { username, avatar: None, .. } if username == "a:b")
+        );
     }
 
     #[test]

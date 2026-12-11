@@ -6,11 +6,12 @@ use std::{
 };
 
 use gpui::{
-    canvas, div, img, prelude::*, AnyElement, App, Context, Global, ImageSource, RenderImage, SharedString,
+    AnyElement, App, Context, Global, ImageSource, RenderImage, SharedString, canvas, div, img,
+    prelude::*,
 };
 
-use phoenix_backend::types::collectibles::{Anchor, Collectible, FrameSpec};
 use phoenix_backend::backend::Backend as _;
+use phoenix_backend::types::collectibles::{Anchor, Collectible, FrameSpec};
 use phoenix_host::AppHost;
 
 const MAX_W: u32 = 450;
@@ -89,7 +90,9 @@ fn decode(bytes: &[u8], still: bool) -> anyhow::Result<RenderImage> {
     } else {
         dec.apng()?.into_frames().collect_frames()?
     };
-    Ok(RenderImage::new(frames.into_iter().map(prepare).collect::<Vec<_>>()))
+    Ok(RenderImage::new(
+        frames.into_iter().map(prepare).collect::<Vec<_>>(),
+    ))
 }
 
 fn prepare(f: image::Frame) -> image::Frame {
@@ -112,7 +115,9 @@ fn frame_ms(f: &image::Frame) -> u64 {
 
 fn decode_frames(bytes: &[u8], tx: &std::sync::mpsc::SyncSender<Decoded>) {
     use image::{AnimationDecoder, codecs::png::PngDecoder};
-    let Ok(dec) = PngDecoder::new(std::io::Cursor::new(bytes)) else { return };
+    let Ok(dec) = PngDecoder::new(std::io::Cursor::new(bytes)) else {
+        return;
+    };
     if !dec.is_apng().unwrap_or(false) {
         if let Ok(img) = image::load_from_memory_with_format(bytes, image::ImageFormat::Png) {
             let f = prepare(image::Frame::new(img.into_rgba8()));
@@ -125,7 +130,10 @@ fn decode_frames(bytes: &[u8], tx: &std::sync::mpsc::SyncSender<Decoded>) {
     for f in apng.into_frames() {
         let Ok(f) = f else { return };
         let ms = frame_ms(&f);
-        if tx.send((t, t + ms, Arc::new(RenderImage::new(vec![prepare(f)])))).is_err() {
+        if tx
+            .send((t, t + ms, Arc::new(RenderImage::new(vec![prepare(f)]))))
+            .is_err()
+        {
             return;
         }
         t += ms;
@@ -134,8 +142,14 @@ fn decode_frames(bytes: &[u8], tx: &std::sync::mpsc::SyncSender<Decoded>) {
 
 fn start_stream(bytes: Arc<Vec<u8>>) -> Stream {
     let (tx, rx) = std::sync::mpsc::sync_channel(AHEAD);
-    let _ = std::thread::Builder::new().name("phoenix-fx".into()).spawn(move || decode_frames(&bytes, &tx));
-    Stream { rx, shown: None, stale: None }
+    let _ = std::thread::Builder::new()
+        .name("phoenix-fx".into())
+        .spawn(move || decode_frames(&bytes, &tx));
+    Stream {
+        rx,
+        shown: None,
+        stale: None,
+    }
 }
 
 fn effect_bytes<H: AppHost>(src: &SharedString, cx: &mut Context<H>) -> Option<Arc<Vec<u8>>> {
@@ -148,11 +162,17 @@ fn effect_bytes<H: AppHost>(src: &SharedString, cx: &mut Context<H>) -> Option<A
         };
     }
     if s.bytes.len() >= MAX_BYTES_CACHE
-        && let Some(old) = s.bytes.iter().filter(|(_, (b, _))| !matches!(b, Bytes::Loading)).min_by_key(|(_, (_, t))| *t).map(|(k, _)| k.clone())
+        && let Some(old) = s
+            .bytes
+            .iter()
+            .filter(|(_, (b, _))| !matches!(b, Bytes::Loading))
+            .min_by_key(|(_, (_, t))| *t)
+            .map(|(k, _)| k.clone())
     {
         s.bytes.remove(&old);
     }
-    s.bytes.insert(src.clone(), (Bytes::Loading, Instant::now()));
+    s.bytes
+        .insert(src.clone(), (Bytes::Loading, Instant::now()));
     let http = cx.http_client();
     let (key, fetch) = (src.clone(), src.clone());
     cx.spawn(async move |this, cx| {
@@ -168,25 +188,39 @@ fn effect_bytes<H: AppHost>(src: &SharedString, cx: &mut Context<H>) -> Option<A
     None
 }
 
-fn stream_frame<H: AppHost>(src: &SharedString, at: Option<u64>, cx: &mut Context<H>) -> Option<Arc<RenderImage>> {
+fn stream_frame<H: AppHost>(
+    src: &SharedString,
+    at: Option<u64>,
+    cx: &mut Context<H>,
+) -> Option<Arc<RenderImage>> {
     let bytes = effect_bytes(src, cx)?;
     let s = cx.default_global::<Store>();
     let mut stale = None;
     if let Some(at) = at
-        && s.streams.get(src).is_some_and(|(st, _)| st.shown.as_ref().is_some_and(|(start, _, _)| at < *start))
+        && s.streams
+            .get(src)
+            .is_some_and(|(st, _)| st.shown.as_ref().is_some_and(|(start, _, _)| at < *start))
         && let Some((old, _)) = s.streams.remove(src)
     {
         stale = old.shown.map(|(_, _, i)| i).or(old.stale);
     }
     let mut evicted_stream = Vec::new();
-    if !s.streams.contains_key(src) && s.streams.len() >= MAX_STREAMS
-        && let Some(old) = s.streams.iter().min_by_key(|(_, (_, t))| *t).map(|(k, _)| k.clone())
+    if !s.streams.contains_key(src)
+        && s.streams.len() >= MAX_STREAMS
+        && let Some(old) = s
+            .streams
+            .iter()
+            .min_by_key(|(_, (_, t))| *t)
+            .map(|(k, _)| k.clone())
         && let Some((st, _)) = s.streams.remove(&old)
     {
         evicted_stream.extend(st.shown.map(|(_, _, i)| i));
         evicted_stream.extend(st.stale);
     }
-    let (st, used) = s.streams.entry(src.clone()).or_insert_with(|| (start_stream(bytes), Instant::now()));
+    let (st, used) = s
+        .streams
+        .entry(src.clone())
+        .or_insert_with(|| (start_stream(bytes), Instant::now()));
     *used = Instant::now();
     if stale.is_some() {
         st.stale = stale;
@@ -209,7 +243,11 @@ fn stream_frame<H: AppHost>(src: &SharedString, at: Option<u64>, cx: &mut Contex
             Err(_) => break,
         }
     }
-    let out = st.shown.as_ref().map(|(_, _, i)| i.clone()).or_else(|| st.stale.clone());
+    let out = st
+        .shown
+        .as_ref()
+        .map(|(_, _, i)| i.clone())
+        .or_else(|| st.stale.clone());
     for img in dropped {
         cx.drop_image(img, None);
     }
@@ -217,16 +255,33 @@ fn stream_frame<H: AppHost>(src: &SharedString, at: Option<u64>, cx: &mut Contex
 }
 
 pub fn sweep(cx: &mut App) {
-    let Some(s) = cx.try_global::<Store>() else { return };
+    let Some(s) = cx.try_global::<Store>() else {
+        return;
+    };
     let idle = |t: &Instant| t.elapsed() > IDLE_DROP;
-    if !s.anims.values().any(|(_, t)| idle(t)) && !s.streams.values().any(|(_, t)| idle(t)) && !s.bytes.values().any(|(_, t)| idle(t)) {
+    if !s.anims.values().any(|(_, t)| idle(t))
+        && !s.streams.values().any(|(_, t)| idle(t))
+        && !s.bytes.values().any(|(_, t)| idle(t))
+    {
         return;
     }
     let s = cx.global_mut::<Store>();
-    s.bytes.retain(|_, (b, t)| matches!(b, Bytes::Loading) || !idle(t));
-    let stale: Vec<SharedString> = s.anims.iter().filter(|(_, (_, t))| idle(t)).map(|(k, _)| k.clone()).collect();
-    let mut dropped: Vec<Arc<RenderImage>> = stale.iter().filter_map(|k| s.anims.remove(k)?.0).collect();
-    let stale: Vec<SharedString> = s.streams.iter().filter(|(_, (_, t))| idle(t)).map(|(k, _)| k.clone()).collect();
+    s.bytes
+        .retain(|_, (b, t)| matches!(b, Bytes::Loading) || !idle(t));
+    let stale: Vec<SharedString> = s
+        .anims
+        .iter()
+        .filter(|(_, (_, t))| idle(t))
+        .map(|(k, _)| k.clone())
+        .collect();
+    let mut dropped: Vec<Arc<RenderImage>> =
+        stale.iter().filter_map(|k| s.anims.remove(k)?.0).collect();
+    let stale: Vec<SharedString> = s
+        .streams
+        .iter()
+        .filter(|(_, (_, t))| idle(t))
+        .map(|(k, _)| k.clone())
+        .collect();
     for k in &stale {
         if let Some((st, _)) = s.streams.remove(k) {
             dropped.extend(st.shown.map(|(_, _, i)| i));
@@ -239,15 +294,27 @@ pub fn sweep(cx: &mut App) {
     phoenix_base::memory::release_soon();
 }
 
-fn anim<H: AppHost>(src: &SharedString, still: bool, cx: &mut Context<H>) -> Option<Arc<RenderImage>> {
-    let url = &SharedString::from(if still { format!("still:{src}") } else { src.to_string() });
+fn anim<H: AppHost>(
+    src: &SharedString,
+    still: bool,
+    cx: &mut Context<H>,
+) -> Option<Arc<RenderImage>> {
+    let url = &SharedString::from(if still {
+        format!("still:{src}")
+    } else {
+        src.to_string()
+    });
     let s = cx.default_global::<Store>();
     if let Some((a, used)) = s.anims.get_mut(url) {
         *used = Instant::now();
         return a.clone();
     }
     let evicted = if s.anims.len() >= MAX_ANIMS
-        && let Some(old) = s.anims.iter().min_by_key(|(_, (_, t))| *t).map(|(k, _)| k.clone())
+        && let Some(old) = s
+            .anims
+            .iter()
+            .min_by_key(|(_, (_, t))| *t)
+            .map(|(k, _)| k.clone())
     {
         s.anims.remove(&old).and_then(|(img, _)| img)
     } else {
@@ -262,7 +329,10 @@ fn anim<H: AppHost>(src: &SharedString, still: bool, cx: &mut Context<H>) -> Opt
     let fetch_url = src.clone();
     cx.spawn(async move |this, cx| {
         let img = match crate::fetch_bytes(http, &fetch_url).await {
-            Some(bytes) => cx.background_spawn(async move { decode(&bytes, still).ok() }).await.map(Arc::new),
+            Some(bytes) => cx
+                .background_spawn(async move { decode(&bytes, still).ok() })
+                .await
+                .map(Arc::new),
             None => None,
         };
         let _ = this.update(cx, |_, cx| {
@@ -290,7 +360,13 @@ fn art_size<H: AppHost>(url: &SharedString, cx: &mut Context<H>) -> Option<(f32,
     cx.spawn(async move |this, cx| {
         let size = crate::fetch_bytes(http, &fetch)
             .await
-            .and_then(|bytes| image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format().ok()?.into_dimensions().ok())
+            .and_then(|bytes| {
+                image::ImageReader::new(std::io::Cursor::new(&bytes))
+                    .with_guessed_format()
+                    .ok()?
+                    .into_dimensions()
+                    .ok()
+            })
             .map(|(w, h)| (w as f32, h as f32));
         let _ = this.update(cx, |_, cx| {
             cx.default_global::<Store>().sizes.insert(u, size);
@@ -328,7 +404,10 @@ impl PlaybackClock {
     }
 
     fn elapsed(&self, sku: u64) -> Duration {
-        let now = self.active_elapsed + self.active_since.map_or(Duration::ZERO, |since| since.elapsed());
+        let now = self.active_elapsed
+            + self
+                .active_since
+                .map_or(Duration::ZERO, |since| since.elapsed());
         let mut effects = self.effects.borrow_mut();
         let (started, last_used) = effects.entry(sku).or_insert((now, now));
         if now - *last_used > Duration::from_secs(1) {
@@ -341,20 +420,40 @@ impl PlaybackClock {
 
 pub static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-pub fn effect<H: AppHost>(clock: &PlaybackClock, c: &Collectible, w: f32, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn effect<H: AppHost>(
+    clock: &PlaybackClock,
+    c: &Collectible,
+    w: f32,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     if DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
         return None;
     }
     effect_adjusted(clock, c, w, 0., cx)
 }
 
-pub fn effect_adjusted<H: AppHost>(clock: &PlaybackClock, c: &Collectible, w: f32, banner_adj: f32, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn effect_adjusted<H: AppHost>(
+    clock: &PlaybackClock,
+    c: &Collectible,
+    w: f32,
+    banner_adj: f32,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     let sku = c.sku;
     let z = phoenix_theme::z;
     let layer = |a: Arc<RenderImage>, id: Option<SharedString>, left: f32, top: f32| {
         let sz = a.size(0);
-        let h = if sz.width.0 > 0 { w * sz.height.0 as f32 / sz.width.0 as f32 } else { w };
-        let el = img(ImageSource::Render(a)).absolute().top(z(top)).left(z(left)).w(z(w)).h(z(h));
+        let h = if sz.width.0 > 0 {
+            w * sz.height.0 as f32 / sz.width.0 as f32
+        } else {
+            w
+        };
+        let el = img(ImageSource::Render(a))
+            .absolute()
+            .top(z(top))
+            .left(z(left))
+            .w(z(w))
+            .h(z(h));
         match id {
             Some(id) => el.id(id).into_any_element(),
             None => el.into_any_element(),
@@ -363,10 +462,18 @@ pub fn effect_adjusted<H: AppHost>(clock: &PlaybackClock, c: &Collectible, w: f3
     let mut layers: Vec<AnyElement> = Vec::new();
     let mut animating = false;
     if c.effects.is_empty() || cx.reduce_motion() {
-        let rest = c.persistent.then(|| c.static_frame.clone().zip(c.effects.first())).flatten();
+        let rest = c
+            .persistent
+            .then(|| c.static_frame.clone().zip(c.effects.first()))
+            .flatten();
         if let Some((src, l0)) = rest {
             if let Some(a) = anim(&src, true, cx) {
-                layers.push(layer(a, None, l0.x, if l0.y != 0. { l0.y } else { -banner_adj }));
+                layers.push(layer(
+                    a,
+                    None,
+                    l0.x,
+                    if l0.y != 0. { l0.y } else { -banner_adj },
+                ));
             }
         } else if let Some(src) = c.full.clone().or(c.preview.clone())
             && let Some(a) = anim(&src, true, cx)
@@ -376,7 +483,12 @@ pub fn effect_adjusted<H: AppHost>(clock: &PlaybackClock, c: &Collectible, w: f3
     } else {
         let el = clock.elapsed(sku).as_millis() as u64;
         let t = el.saturating_sub(INTRO_MS);
-        let loop_end = c.effects.iter().map(|l| l.start + l.duration).max().unwrap_or(0);
+        let loop_end = c
+            .effects
+            .iter()
+            .map(|l| l.start + l.duration)
+            .max()
+            .unwrap_or(0);
         let stopped = !c.effects.iter().any(|l| l.looping) && t >= loop_end;
         animating = !stopped && clock.active_since.is_some();
         for (i, l) in c.effects.iter().enumerate() {
@@ -386,7 +498,12 @@ pub fn effect_adjusted<H: AppHost>(clock: &PlaybackClock, c: &Collectible, w: f3
                 && let Some(src) = &c.static_frame
             {
                 if let Some(a) = anim(src, true, cx) {
-                    layers.push(layer(a, None, l.x, if l.y != 0. { l.y } else { -banner_adj }));
+                    layers.push(layer(
+                        a,
+                        None,
+                        l.x,
+                        if l.y != 0. { l.y } else { -banner_adj },
+                    ));
                 }
                 continue;
             }
@@ -404,8 +521,15 @@ pub fn effect_adjusted<H: AppHost>(clock: &PlaybackClock, c: &Collectible, w: f3
             if local >= l.duration {
                 continue;
             }
-            let Some(a) = stream_frame(&l.src, Some(local), cx) else { continue };
-            layers.push(layer(a, Some(SharedString::from(format!("pfx-{sku}-{i}-{cycle}"))), l.x, l.y - banner_adj));
+            let Some(a) = stream_frame(&l.src, Some(local), cx) else {
+                continue;
+            };
+            layers.push(layer(
+                a,
+                Some(SharedString::from(format!("pfx-{sku}-{i}-{cycle}"))),
+                l.x,
+                l.y - banner_adj,
+            ));
         }
     }
     Some(
@@ -416,23 +540,52 @@ pub fn effect_adjusted<H: AppHost>(clock: &PlaybackClock, c: &Collectible, w: f3
             .size_full()
             .overflow_hidden()
             .children(layers)
-            .when(animating, |d| d.child(canvas(|_, _, _| {}, |_, _, window, _| window.request_animation_frame()).absolute().size_0()))
+            .when(animating, |d| {
+                d.child(
+                    canvas(
+                        |_, _, _| {},
+                        |_, _, window, _| window.request_animation_frame(),
+                    )
+                    .absolute()
+                    .size_0(),
+                )
+            })
             .into_any_element(),
     )
 }
 
-pub fn frame<H: AppHost>(f: &FrameSpec, w: f32, front: bool, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn frame<H: AppHost>(
+    f: &FrameSpec,
+    w: f32,
+    front: bool,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     let k = w / f.inner_width;
     let z = phoenix_theme::z;
-    let layers: Vec<_> = f.layers.iter().enumerate().filter(|(_, l)| l.2 == front).collect();
+    let layers: Vec<_> = f
+        .layers
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| l.2 == front)
+        .collect();
     if layers.is_empty() {
         return None;
     }
     let box_w = w + 2. * f.overflow_horizontal * k;
-    let mut d = div().absolute().top_0().bottom_0().left(z(-f.overflow_horizontal * k)).w(z(box_w));
+    let mut d = div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .left(z(-f.overflow_horizontal * k))
+        .w(z(box_w));
     for (i, (url, anchor, _)) in layers {
-        let Some((iw, ih)) = art_size(url, cx) else { continue };
-        let art = phoenix_media::lru::cached(img(url.clone())).w_full().h(z(box_w * ih / iw.max(1.))).flex_none();
+        let Some((iw, ih)) = art_size(url, cx) else {
+            continue;
+        };
+        let art = phoenix_media::lru::cached(img(url.clone()))
+            .w_full()
+            .h(z(box_w * ih / iw.max(1.)))
+            .flex_none();
         if f.staple.get(i).copied().unwrap_or(false) {
             let l = div().absolute().left_0().right_0();
             let l = match anchor {
@@ -441,7 +594,14 @@ pub fn frame<H: AppHost>(f: &FrameSpec, w: f32, front: bool, cx: &mut Context<H>
             };
             d = d.child(l.child(art));
         } else {
-            let col = div().absolute().top_0().left_0().size_full().overflow_hidden().flex().flex_col();
+            let col = div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .overflow_hidden()
+                .flex()
+                .flex_col();
             let col = match anchor {
                 Anchor::Top => col.justify_start(),
                 Anchor::Center => col.justify_center(),

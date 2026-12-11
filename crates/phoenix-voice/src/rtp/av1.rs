@@ -1,5 +1,5 @@
 use super::{Depacketizer, Packetizer};
-use crate::{leb128, Error, Result};
+use crate::{Error, Result, leb128};
 
 pub const OBU_SEQUENCE_HEADER: u8 = 1;
 pub const OBU_TEMPORAL_DELIMITER: u8 = 2;
@@ -35,7 +35,10 @@ pub fn parse_obus(data: &[u8]) -> Result<Vec<Obu<'_>>> {
         } else {
             data.len() - o
         };
-        let payload = o.checked_add(len).and_then(|end| data.get(o..end)).ok_or(Error::Malformed("obu size"))?;
+        let payload = o
+            .checked_add(len)
+            .and_then(|end| data.get(o..end))
+            .ok_or(Error::Malformed("obu size"))?;
         o += len;
         let mut header = hdr.to_vec();
         header[0] &= !0x02;
@@ -47,7 +50,12 @@ pub fn parse_obus(data: &[u8]) -> Result<Vec<Obu<'_>>> {
 pub fn strip_last_obu_size(frame: &[u8]) -> Result<Vec<u8>> {
     let obus: Vec<Obu<'_>> = parse_obus(frame)?
         .into_iter()
-        .filter(|o| !matches!(o.obu_type(), OBU_TEMPORAL_DELIMITER | OBU_TILE_LIST | OBU_PADDING))
+        .filter(|o| {
+            !matches!(
+                o.obu_type(),
+                OBU_TEMPORAL_DELIMITER | OBU_TILE_LIST | OBU_PADDING
+            )
+        })
         .collect();
     let mut out = Vec::with_capacity(frame.len());
     let n = obus.len();
@@ -107,7 +115,12 @@ impl Packetizer for Av1Packetizer {
         let obus = parse_obus(frame)?;
         let elements: Vec<Vec<u8>> = obus
             .iter()
-            .filter(|o| !matches!(o.obu_type(), OBU_TEMPORAL_DELIMITER | OBU_TILE_LIST | OBU_PADDING))
+            .filter(|o| {
+                !matches!(
+                    o.obu_type(),
+                    OBU_TEMPORAL_DELIMITER | OBU_TILE_LIST | OBU_PADDING
+                )
+            })
             .map(|o| {
                 let mut e = o.header.clone();
                 e.extend_from_slice(o.payload);
@@ -198,7 +211,11 @@ impl Depacketizer for Av1Depacketizer {
                 o += n;
                 l as usize
             };
-            elements.push(o.checked_add(len).and_then(|end| p.get(o..end)).ok_or(Error::Malformed("av1 element"))?);
+            elements.push(
+                o.checked_add(len)
+                    .and_then(|end| p.get(o..end))
+                    .ok_or(Error::Malformed("av1 element"))?,
+            );
             o += len;
         }
         if !z && !self.partial.is_empty() {

@@ -4,8 +4,8 @@ use gpui::{
 };
 use phoenix_backend::guard::GuardedWrite;
 use phoenix_backend::perms::{ADMINISTRATOR, MANAGE_GUILD, MANAGE_MESSAGES};
-use phoenix_model::{Id, Message};
 use phoenix_modals_ui::host::ModalsHost;
+use phoenix_model::{Id, Message};
 use phoenix_text::richtext::{RBlock, RenderedMessage, RichText};
 use phoenix_theme::{Palette, c, generated::idx, z};
 
@@ -18,9 +18,21 @@ use crate::tk;
 
 pub trait AutomodHost: SysHost + MessageExtHost + ChatHost + ModalsHost {
     fn automod_blocks(&self, channel: Id, src: &str, base: Hsla) -> Vec<RBlock>;
-    fn automod_highlight(&self, msg: &Message, segments: &[(String, bool)], base: Hsla, bg: Hsla) -> RichText;
+    fn automod_highlight(
+        &self,
+        msg: &Message,
+        segments: &[(String, bool)],
+        base: Hsla,
+        bg: Hsla,
+    ) -> RichText;
     fn automod_toast(&mut self, msg: SharedString, cx: &mut Context<Self>);
-    fn automod_tag(chip: Div, id: (&'static str, u64), guild: Option<Id>, tag: &(SharedString, Option<SharedString>), entity: Entity<Self>) -> AnyElement;
+    fn automod_tag(
+        chip: Div,
+        id: (&'static str, u64),
+        guild: Option<Id>,
+        tag: &(SharedString, Option<SharedString>),
+        entity: Entity<Self>,
+    ) -> AnyElement;
     fn from_now(secs: i64) -> String;
 }
 
@@ -173,8 +185,8 @@ fn flagged_message<H: AutomodHost>(
         tk(idx::TEXT_DEFAULT),
         tk(idx::YELLOW_300).opacity(0.3),
     );
-    let content =
-        (!rich.text.is_empty()).then(|| crate::rich_body::rich(entity, msg.id, CONTENT_BLOCK, &rich, None));
+    let content = (!rich.text.is_empty())
+        .then(|| crate::rich_body::rich(entity, msg.id, CONTENT_BLOCK, &rich, None));
     let row: Vec<AnyElement> = footer_row
         .into_iter()
         .map(|f| match f {
@@ -249,8 +261,8 @@ fn message_card<H: AutomodHost>(
 ) -> AnyElement {
     let code = phoenix_i18n::locale();
     let guild = app.channel_guild(msg.channel);
-    let manage = app.has_permission(guild, MANAGE_MESSAGES)
-        || app.has_permission(guild, ADMINISTRATOR);
+    let manage =
+        app.has_permission(guild, MANAGE_MESSAGES) || app.has_permission(guild, ADMINISTRATOR);
     let b = buttons(d, manage);
     let embed_ch = d.get("channel_id").and_then(|v| v.parse::<u64>().ok());
     let mid = msg.id.0;
@@ -339,7 +351,8 @@ fn message_card<H: AutomodHost>(
         r,
         group,
         vec![
-            name_header::<H>(header_text(app, entity, msg, d), r.time_full.clone()).into_any_element(),
+            name_header::<H>(header_text(app, entity, msg, d), r.time_full.clone())
+                .into_any_element(),
             flagged_message(app, entity, msg, d, foot, reason),
             div()
                 .rounded_b(z(8.))
@@ -364,9 +377,7 @@ fn message_card<H: AutomodHost>(
 }
 
 fn ago<H: AutomodHost>(ts: chrono::DateTime<chrono::FixedOffset>) -> String {
-    H::from_now(
-        chrono::Utc::now().signed_duration_since(ts).num_seconds(),
-    )
+    H::from_now(chrono::Utc::now().signed_duration_since(ts).num_seconds())
 }
 
 fn notification_card<H: AutomodHost>(
@@ -399,8 +410,8 @@ fn notification_card<H: AutomodHost>(
                 );
                 muted_body(phoenix_i18n::t("sys.am_began", &[("dt", &dt)]))
             });
-            let show = app.has_permission(guild, MANAGE_GUILD)
-                || app.has_permission(guild, ADMINISTRATOR);
+            let show =
+                app.has_permission(guild, MANAGE_GUILD) || app.has_permission(guild, ADMINISTRATOR);
             let footer = show.then(|| {
                 let e = entity.clone();
                 div()
@@ -413,11 +424,12 @@ fn notification_card<H: AutomodHost>(
                     ))
                     .child(dot())
                     .child(footer_action(
-                        text_button(("am-resolve", mid), phoenix_i18n::t!(rc.resolve), true).on_click(
-                            move |_, _, cx| {
-                                e.update(cx, |a, cx| a.automod_toast(phoenix_i18n::t!("acct.blocked"), cx));
-                            },
-                        ),
+                        text_button(("am-resolve", mid), phoenix_i18n::t!(rc.resolve), true)
+                            .on_click(move |_, _, cx| {
+                                e.update(cx, |a, cx| {
+                                    a.automod_toast(phoenix_i18n::t!("acct.blocked"), cx)
+                                });
+                            }),
                     ))
                     .into_any_element()
             });
@@ -458,26 +470,24 @@ fn notification_card<H: AutomodHost>(
                     )
                     .on_click(move |_, _, cx| {
                         e1.update(cx, |a, cx| {
-                            a.blocked_write(
-                                GuardedWrite::automod_clear_mention_raid(
-                                    gid,
-                                ),
-                                cx,
-                            )
+                            a.blocked_write(GuardedWrite::automod_clear_mention_raid(gid), cx)
                         });
                     }),
                 ))
                 .child(dot())
                 .child(footer_action(
-                    text_button(("am-configure", mid), phoenix_i18n::t!("sys.am_configure"), true)
-                        .on_click(move |_, _, cx| {
-                            if let Some(g) = guild {
-                                let section = phoenix_modals_ui::server_settings::section_index(
-                                    "menu.gs.safety",
-                                );
-                                e2.update(cx, |a, cx| a.open_server_settings(g, section, cx));
-                            }
-                        }),
+                    text_button(
+                        ("am-configure", mid),
+                        phoenix_i18n::t!("sys.am_configure"),
+                        true,
+                    )
+                    .on_click(move |_, _, cx| {
+                        if let Some(g) = guild {
+                            let section =
+                                phoenix_modals_ui::server_settings::section_index("menu.gs.safety");
+                            e2.update(cx, |a, cx| a.open_server_settings(g, section, cx));
+                        }
+                    }),
                 ))
                 .into_any_element();
             card(
@@ -509,7 +519,10 @@ fn notification_card<H: AutomodHost>(
                         .flex()
                         .items_center()
                         .gap(z(4.))
-                        .child(small(phoenix_i18n::t!("sys.am_enabled_by"), idx::TEXT_DEFAULT))
+                        .child(small(
+                            phoenix_i18n::t!("sys.am_enabled_by"),
+                            idx::TEXT_DEFAULT,
+                        ))
                         .child(
                             div()
                                 .id(("am-enabled-by", mid))
@@ -517,11 +530,10 @@ fn notification_card<H: AutomodHost>(
                                 .items_center()
                                 .cursor_pointer()
                                 .on_click(crate::message_ext::open_user(entity, uid, msg.channel))
-                                .child(
-                                    div()
-                                        .size(z(16.))
-                                        .child(phoenix_ui_kit::avatar::avatar(Some(user), f32::from(z(16.)))),
-                                )
+                                .child(div().size(z(16.)).child(phoenix_ui_kit::avatar::avatar(
+                                    Some(user),
+                                    f32::from(z(16.)),
+                                )))
                                 .child(
                                     div()
                                         .text_size(z(12.))
@@ -537,9 +549,7 @@ fn notification_card<H: AutomodHost>(
             sub.push(dot().into_any_element());
             sub.push(
                 small(
-                    H::from_now(
-                        chrono::Utc::now().timestamp() - msg.timestamp,
-                    ),
+                    H::from_now(chrono::Utc::now().timestamp() - msg.timestamp),
                     idx::TEXT_DEFAULT,
                 )
                 .into_any_element(),

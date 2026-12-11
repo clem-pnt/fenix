@@ -1,6 +1,9 @@
 use std::cell::Cell;
 
-use gpui::{AnyElement, Context, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled, Window, div, img, prelude::*, rgb, rgba};
+use gpui::{
+    AnyElement, Context, FontWeight, Hsla, IntoElement, ParentElement, SharedString, Styled,
+    Window, div, img, prelude::*, rgb, rgba,
+};
 
 use phoenix_backend::backend::Backend as _;
 use phoenix_model::Id;
@@ -35,18 +38,109 @@ pub struct PerkRow {
 }
 
 pub const PERK_ROWS: [PerkRow; 12] = [
-    PerkRow { label: "boost.t.emoji", values: [Cell4::Count(50), Cell4::Count(100), Cell4::Count(150), Cell4::Count(250)] },
-    PerkRow { label: "boost.t.stickers", values: [Cell4::Count(5), Cell4::Count(15), Cell4::Count(30), Cell4::Count(60)] },
-    PerkRow { label: "boost.t.soundboard", values: [Cell4::Count(8), Cell4::Count(24), Cell4::Count(36), Cell4::Count(48)] },
-    PerkRow { label: "boost.t.stream", values: [Cell4::Res(720, 30), Cell4::Res(720, 60), Cell4::Res(1440, 60), Cell4::Res(1440, 60)] },
-    PerkRow { label: "boost.t.audio", values: [Cell4::Kbps(96), Cell4::Kbps(128), Cell4::Kbps(256), Cell4::Kbps(384)] },
-    PerkRow { label: "boost.t.upload", values: [Cell4::Mb(10), Cell4::Mb(10), Cell4::Mb(50), Cell4::Mb(100)] },
-    PerkRow { label: "boost.t.stage", values: [Cell4::Count(50), Cell4::Count(50), Cell4::Count(150), Cell4::Count(300)] },
-    PerkRow { label: "boost.t.animated_icon", values: [Cell4::Bool(false), Cell4::Bool(true), Cell4::Bool(true), Cell4::Bool(true)] },
-    PerkRow { label: "boost.t.invite_bg", values: [Cell4::Bool(false), Cell4::Bool(true), Cell4::Bool(true), Cell4::Bool(true)] },
-    PerkRow { label: "boost.t.banner", values: [Cell4::Bool(false), Cell4::Bool(false), Cell4::Static, Cell4::Animated] },
-    PerkRow { label: "boost.t.role_icons", values: [Cell4::Bool(false), Cell4::Bool(false), Cell4::Bool(true), Cell4::Bool(true)] },
-    PerkRow { label: "boost.t.vanity", values: [Cell4::Bool(false), Cell4::Bool(false), Cell4::Bool(false), Cell4::Bool(true)] },
+    PerkRow {
+        label: "boost.t.emoji",
+        values: [
+            Cell4::Count(50),
+            Cell4::Count(100),
+            Cell4::Count(150),
+            Cell4::Count(250),
+        ],
+    },
+    PerkRow {
+        label: "boost.t.stickers",
+        values: [
+            Cell4::Count(5),
+            Cell4::Count(15),
+            Cell4::Count(30),
+            Cell4::Count(60),
+        ],
+    },
+    PerkRow {
+        label: "boost.t.soundboard",
+        values: [
+            Cell4::Count(8),
+            Cell4::Count(24),
+            Cell4::Count(36),
+            Cell4::Count(48),
+        ],
+    },
+    PerkRow {
+        label: "boost.t.stream",
+        values: [
+            Cell4::Res(720, 30),
+            Cell4::Res(720, 60),
+            Cell4::Res(1440, 60),
+            Cell4::Res(1440, 60),
+        ],
+    },
+    PerkRow {
+        label: "boost.t.audio",
+        values: [
+            Cell4::Kbps(96),
+            Cell4::Kbps(128),
+            Cell4::Kbps(256),
+            Cell4::Kbps(384),
+        ],
+    },
+    PerkRow {
+        label: "boost.t.upload",
+        values: [Cell4::Mb(10), Cell4::Mb(10), Cell4::Mb(50), Cell4::Mb(100)],
+    },
+    PerkRow {
+        label: "boost.t.stage",
+        values: [
+            Cell4::Count(50),
+            Cell4::Count(50),
+            Cell4::Count(150),
+            Cell4::Count(300),
+        ],
+    },
+    PerkRow {
+        label: "boost.t.animated_icon",
+        values: [
+            Cell4::Bool(false),
+            Cell4::Bool(true),
+            Cell4::Bool(true),
+            Cell4::Bool(true),
+        ],
+    },
+    PerkRow {
+        label: "boost.t.invite_bg",
+        values: [
+            Cell4::Bool(false),
+            Cell4::Bool(true),
+            Cell4::Bool(true),
+            Cell4::Bool(true),
+        ],
+    },
+    PerkRow {
+        label: "boost.t.banner",
+        values: [
+            Cell4::Bool(false),
+            Cell4::Bool(false),
+            Cell4::Static,
+            Cell4::Animated,
+        ],
+    },
+    PerkRow {
+        label: "boost.t.role_icons",
+        values: [
+            Cell4::Bool(false),
+            Cell4::Bool(false),
+            Cell4::Bool(true),
+            Cell4::Bool(true),
+        ],
+    },
+    PerkRow {
+        label: "boost.t.vanity",
+        values: [
+            Cell4::Bool(false),
+            Cell4::Bool(false),
+            Cell4::Bool(false),
+            Cell4::Bool(true),
+        ],
+    },
 ];
 
 pub const FAQ: [(&str, &str); 9] = [
@@ -73,7 +167,9 @@ pub fn cell_text(v: Cell4) -> Option<SharedString> {
         Cell4::Count(n) => n.to_string().into(),
         Cell4::Kbps(n) => phoenix_i18n::t!("boost.t.kbps", bitrate = n),
         Cell4::Mb(n) => phoenix_i18n::t!("boost.t.mb", size = n),
-        Cell4::Res(r, f) => phoenix_i18n::t!("boost.t.res", resolution = format!("{r}p"), framerate = f),
+        Cell4::Res(r, f) => {
+            phoenix_i18n::t!("boost.t.res", resolution = format!("{r}p"), framerate = f)
+        }
         Cell4::Static => phoenix_i18n::t!("boost.t.static"),
         Cell4::Animated => phoenix_i18n::t!("boost.t.animated"),
     })
@@ -102,8 +198,19 @@ fn tk(i: usize) -> Hsla {
     c(tok(i))
 }
 
-fn text(size: f32, line: f32, weight: FontWeight, color: Hsla, s: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(color).child(s.into())
+fn text(
+    size: f32,
+    line: f32,
+    weight: FontWeight,
+    color: Hsla,
+    s: impl Into<SharedString>,
+) -> gpui::Div {
+    div()
+        .text_size(z(size))
+        .line_height(z(line))
+        .font_weight(weight)
+        .text_color(color)
+        .child(s.into())
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,29 +223,68 @@ pub const TIERS: [(u8, &[Perk]); 3] = [
     (
         1,
         &[
-            Perk { icon: "chat/add-reaction", key: "boost.perk.emoji" },
-            Perk { icon: "voice/soundboard", key: "boost.perk.soundboard" },
-            Perk { icon: "gif", key: "boost.perk.animated_icon" },
-            Perk { icon: "headphones", key: "boost.perk.audio" },
+            Perk {
+                icon: "chat/add-reaction",
+                key: "boost.perk.emoji",
+            },
+            Perk {
+                icon: "voice/soundboard",
+                key: "boost.perk.soundboard",
+            },
+            Perk {
+                icon: "gif",
+                key: "boost.perk.animated_icon",
+            },
+            Perk {
+                icon: "headphones",
+                key: "boost.perk.audio",
+            },
         ],
     ),
     (
         2,
         &[
-            Perk { icon: "voice/screen", key: "boost.perk.hd_stream" },
-            Perk { icon: "chat/upload", key: "boost.perk.upload_50" },
-            Perk { icon: "settings/shield-user", key: "boost.perk.role_icons" },
-            Perk { icon: "images", key: "boost.perk.banner" },
+            Perk {
+                icon: "voice/screen",
+                key: "boost.perk.hd_stream",
+            },
+            Perk {
+                icon: "chat/upload",
+                key: "boost.perk.upload_50",
+            },
+            Perk {
+                icon: "settings/shield-user",
+                key: "boost.perk.role_icons",
+            },
+            Perk {
+                icon: "images",
+                key: "boost.perk.banner",
+            },
         ],
     ),
     (
         3,
         &[
-            Perk { icon: "star", key: "boost.perk.vanity" },
-            Perk { icon: "chat/upload", key: "boost.perk.upload_100" },
-            Perk { icon: "headphones", key: "boost.perk.audio_max" },
-            Perk { icon: "gif", key: "boost.perk.animated_banner" },
-            Perk { icon: "stage", key: "boost.perk.stage" },
+            Perk {
+                icon: "star",
+                key: "boost.perk.vanity",
+            },
+            Perk {
+                icon: "chat/upload",
+                key: "boost.perk.upload_100",
+            },
+            Perk {
+                icon: "headphones",
+                key: "boost.perk.audio_max",
+            },
+            Perk {
+                icon: "gif",
+                key: "boost.perk.animated_banner",
+            },
+            Perk {
+                icon: "stage",
+                key: "boost.perk.stage",
+            },
         ],
     ),
 ];
@@ -161,7 +307,10 @@ pub fn perk_text(key: &str) -> SharedString {
 }
 
 fn gem(size: f32, color: Hsla) -> gpui::Svg {
-    gpui::svg().path(phoenix_theme::icons::path("boost")).size(z(size)).text_color(color)
+    gpui::svg()
+        .path(phoenix_theme::icons::path("boost"))
+        .size(z(size))
+        .text_color(color)
 }
 
 fn tier_card(tier: u8, perks: &[Perk], active: bool) -> AnyElement {
@@ -176,7 +325,11 @@ fn tier_card(tier: u8, perks: &[Perk], active: bool) -> AnyElement {
             b = b.right(z(24.)).rounded_r(z(100.));
         }
         if active {
-            b.bg(gpui::linear_gradient(90., gpui::linear_color_stop(rgb(0xff4ebb), 0.), gpui::linear_color_stop(rgba(0xff4ebb66), 1.)))
+            b.bg(gpui::linear_gradient(
+                90.,
+                gpui::linear_color_stop(rgb(0xff4ebb), 0.),
+                gpui::linear_color_stop(rgba(0xff4ebb66), 1.),
+            ))
         } else {
             b.bg(rgb(0x474464))
         }
@@ -206,11 +359,17 @@ fn tier_card(tier: u8, perks: &[Perk], active: bool) -> AnyElement {
                 .justify_center()
                 .child(img(TIER_ICONS[(tier as usize).saturating_sub(1).min(2)]).size(z(24.))),
         );
-    let title = text(24., 30., FontWeight::SEMIBOLD, if active { tk(idx::TEXT_STRONG) } else { muted }, phoenix_i18n::t!(match tier {
-        1 => "boost.level1",
-        2 => "boost.level2",
-        _ => "boost.level3",
-    }))
+    let title = text(
+        24.,
+        30.,
+        FontWeight::SEMIBOLD,
+        if active { tk(idx::TEXT_STRONG) } else { muted },
+        phoenix_i18n::t!(match tier {
+            1 => "boost.level1",
+            2 => "boost.level2",
+            _ => "boost.level3",
+        }),
+    )
     .flex_none();
     let badge = div()
         .h(z(30.))
@@ -222,7 +381,13 @@ fn tier_card(tier: u8, perks: &[Perk], active: bool) -> AnyElement {
         .gap(z(4.))
         .text_color(rgb(0xaaaab1))
         .child(gem(12., rgb(0xaaaab1).into()))
-        .child(text(16., 20., FontWeight::MEDIUM, rgb(0xaaaab1).into(), boosts_label(TIER_BOOSTS[tier as usize])));
+        .child(text(
+            16.,
+            20.,
+            FontWeight::MEDIUM,
+            rgb(0xaaaab1).into(),
+            boosts_label(TIER_BOOSTS[tier as usize]),
+        ));
     let mut list = div().flex().flex_col().gap(z(12.));
     for p in perks.iter().take(4) {
         let col = if active { tk(idx::TEXT_DEFAULT) } else { muted };
@@ -231,11 +396,23 @@ fn tier_card(tier: u8, perks: &[Perk], active: bool) -> AnyElement {
                 .flex()
                 .items_center()
                 .gap(z(8.))
-                .child(gpui::svg().path(phoenix_theme::icons::path(p.icon)).flex_none().size(z(20.)).text_color(col))
+                .child(
+                    gpui::svg()
+                        .path(phoenix_theme::icons::path(p.icon))
+                        .flex_none()
+                        .size(z(20.))
+                        .text_color(col),
+                )
                 .child(text(16., 20., FontWeight::MEDIUM, col, perk_text(p.key))),
         );
     }
-    list = list.child(text(16., 20., FontWeight::MEDIUM, muted, phoenix_i18n::t!("boost.and_more")));
+    list = list.child(text(
+        16.,
+        20.,
+        FontWeight::MEDIUM,
+        muted,
+        phoenix_i18n::t!("boost.and_more"),
+    ));
     div()
         .flex_1()
         .min_w_0()
@@ -244,11 +421,30 @@ fn tier_card(tier: u8, perks: &[Perk], active: bool) -> AnyElement {
         .overflow_hidden()
         .rounded(z(16.))
         .border_1()
-        .border_color(if active { gpui::hsla(240. / 360., 0.04, 0.61, 0.04) } else { tk(idx::BORDER_SUBTLE) })
+        .border_color(if active {
+            gpui::hsla(240. / 360., 0.04, 0.61, 0.04)
+        } else {
+            tk(idx::BORDER_SUBTLE)
+        })
         .bg(tk(idx::BACKGROUND_MOD_SUBTLE))
         .shadow_sm()
         .child(div().relative().h(z(64.)).child(bar).child(gem_box))
-        .child(div().p(z(24.)).flex().flex_col().gap(z(12.)).child(div().flex().items_center().justify_between().child(title).child(badge)).child(list))
+        .child(
+            div()
+                .p(z(24.))
+                .flex()
+                .flex_col()
+                .gap(z(12.))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(title)
+                        .child(badge),
+                )
+                .child(list),
+        )
         .into_any_element()
 }
 
@@ -258,22 +454,103 @@ fn section_heading(t: SharedString) -> gpui::Div {
 
 fn value_cell(v: Cell4, boosted: bool) -> AnyElement {
     match v {
-        Cell4::Bool(true) => gpui::svg().path(phoenix_theme::icons::path("check")).size(z(24.)).text_color(tk(idx::TEXT_STRONG)).into_any_element(),
-        Cell4::Bool(false) => gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(24.)).text_color(tk(idx::INTERACTIVE_MUTED)).into_any_element(),
-        _ => text(16., 20., if boosted { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM }, if boosted { tk(idx::TEXT_STRONG) } else { tk(idx::TEXT_MUTED) }, cell_text(v).unwrap_or_default()).into_any_element(),
+        Cell4::Bool(true) => gpui::svg()
+            .path(phoenix_theme::icons::path("check"))
+            .size(z(24.))
+            .text_color(tk(idx::TEXT_STRONG))
+            .into_any_element(),
+        Cell4::Bool(false) => gpui::svg()
+            .path(phoenix_theme::icons::path("close-small"))
+            .size(z(24.))
+            .text_color(tk(idx::INTERACTIVE_MUTED))
+            .into_any_element(),
+        _ => text(
+            16.,
+            20.,
+            if boosted {
+                FontWeight::SEMIBOLD
+            } else {
+                FontWeight::MEDIUM
+            },
+            if boosted {
+                tk(idx::TEXT_STRONG)
+            } else {
+                tk(idx::TEXT_MUTED)
+            },
+            cell_text(v).unwrap_or_default(),
+        )
+        .into_any_element(),
     }
 }
 
 fn perks_table(current: u8) -> AnyElement {
     let cell = || div().flex_1().min_w_0().px(z(16.));
-    let tier_cell = || cell().flex().flex_col().items_center().justify_center().text_center();
-    let mut header = div().w_full().flex().items_start().py(z(16.)).border_b_1().border_color(tk(idx::BORDER_NORMAL)).child(cell().child(text(20., 24., FontWeight::SEMIBOLD, tk(idx::TEXT_DEFAULT), phoenix_i18n::t!("boost.t.perks"))));
-    for (n, key) in ["boost.t.unboosted", "boost.level1", "boost.level2", "boost.level3"].iter().enumerate() {
-        header = header.child(tier_cell().child(text(20., 24., FontWeight::SEMIBOLD, tk(idx::TEXT_DEFAULT), phoenix_i18n::t!(key))).child(text(14., 18., FontWeight::MEDIUM, tk(idx::TEXT_MUTED), boosts_label(TIER_BOOSTS[n]))));
+    let tier_cell = || {
+        cell()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .text_center()
+    };
+    let mut header = div()
+        .w_full()
+        .flex()
+        .items_start()
+        .py(z(16.))
+        .border_b_1()
+        .border_color(tk(idx::BORDER_NORMAL))
+        .child(cell().child(text(
+            20.,
+            24.,
+            FontWeight::SEMIBOLD,
+            tk(idx::TEXT_DEFAULT),
+            phoenix_i18n::t!("boost.t.perks"),
+        )));
+    for (n, key) in [
+        "boost.t.unboosted",
+        "boost.level1",
+        "boost.level2",
+        "boost.level3",
+    ]
+    .iter()
+    .enumerate()
+    {
+        header = header.child(
+            tier_cell()
+                .child(text(
+                    20.,
+                    24.,
+                    FontWeight::SEMIBOLD,
+                    tk(idx::TEXT_DEFAULT),
+                    phoenix_i18n::t!(key),
+                ))
+                .child(text(
+                    14.,
+                    18.,
+                    FontWeight::MEDIUM,
+                    tk(idx::TEXT_MUTED),
+                    boosts_label(TIER_BOOSTS[n]),
+                )),
+        );
     }
     let mut table = div().w_full().flex().flex_col().child(header);
     for (i, row) in PERK_ROWS.iter().enumerate() {
-        let mut r = div().w_full().flex().items_center().py(z(16.)).when(i + 1 < PERK_ROWS.len(), |d| d.border_b_1().border_color(tk(idx::BORDER_NORMAL))).child(cell().child(text(16., 20., FontWeight::MEDIUM, tk(idx::TEXT_MUTED), phoenix_i18n::t!(row.label))));
+        let mut r = div()
+            .w_full()
+            .flex()
+            .items_center()
+            .py(z(16.))
+            .when(i + 1 < PERK_ROWS.len(), |d| {
+                d.border_b_1().border_color(tk(idx::BORDER_NORMAL))
+            })
+            .child(cell().child(text(
+                16.,
+                20.,
+                FontWeight::MEDIUM,
+                tk(idx::TEXT_MUTED),
+                phoenix_i18n::t!(row.label),
+            )));
         for (n, v) in row.values.iter().enumerate() {
             r = r.child(tier_cell().child(value_cell(*v, n > 0)));
         }
@@ -292,14 +569,30 @@ fn perks_table(current: u8) -> AnyElement {
         .border_2()
         .border_color(pink)
         .child(
-            div().absolute().top(z(-12.)).left_0().right_0().flex().justify_center().child(
-                div()
-                    .px(z(8.))
-                    .py(z(4.))
-                    .rounded(z(4.))
-                    .bg(pink)
-                    .child(text(12., 16., FontWeight::SEMIBOLD, gpui::white(), if current >= 3 { phoenix_i18n::t!("boost.t.current") } else { phoenix_i18n::t!("boost.t.recommended") }.to_uppercase()).whitespace_nowrap()),
-            ),
+            div()
+                .absolute()
+                .top(z(-12.))
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(
+                    div().px(z(8.)).py(z(4.)).rounded(z(4.)).bg(pink).child(
+                        text(
+                            12.,
+                            16.,
+                            FontWeight::SEMIBOLD,
+                            gpui::white(),
+                            if current >= 3 {
+                                phoenix_i18n::t!("boost.t.current")
+                            } else {
+                                phoenix_i18n::t!("boost.t.recommended")
+                            }
+                            .to_uppercase(),
+                        )
+                        .whitespace_nowrap(),
+                    ),
+                ),
         );
     div()
         .w_full()
@@ -331,7 +624,13 @@ fn community() -> AnyElement {
             .child(icon)
             .child(text(16., 20., FontWeight::MEDIUM, tk(idx::TEXT_MUTED), t).text_center())
     };
-    let svg = |p: &'static str| gpui::svg().path(phoenix_theme::icons::path(p)).size(z(48.)).text_color(tk(idx::ICON_MUTED)).into_any_element();
+    let svg = |p: &'static str| {
+        gpui::svg()
+            .path(phoenix_theme::icons::path(p))
+            .size(z(48.))
+            .text_color(tk(idx::ICON_MUTED))
+            .into_any_element()
+    };
     div()
         .w_full()
         .my(z(80.))
@@ -346,8 +645,14 @@ fn community() -> AnyElement {
                 .flex()
                 .gap(z(24.))
                 .child(card(svg("boost"), phoenix_i18n::t!("boost.c.icon")))
-                .child(card(img(PROFILE_BADGE_ART).size(z(48.)).into_any_element(), phoenix_i18n::t!("boost.c.badge")))
-                .child(card(svg("settings/shield-user"), phoenix_i18n::t!("boost.c.role")))
+                .child(card(
+                    img(PROFILE_BADGE_ART).size(z(48.)).into_any_element(),
+                    phoenix_i18n::t!("boost.c.badge"),
+                ))
+                .child(card(
+                    svg("settings/shield-user"),
+                    phoenix_i18n::t!("boost.c.role"),
+                ))
                 .child(card(svg("heart"), phoenix_i18n::t!("boost.c.support"))),
         )
         .into_any_element()
@@ -372,8 +677,14 @@ fn faq() -> AnyElement {
                 .flex()
                 .flex_col()
                 .gap(z(4.))
-                .when(on, |d| d.bg(tk(idx::BACKGROUND_SURFACE_HIGHEST)).border_color(tk(idx::BORDER_STRONG)))
-                .when(!on, |d| d.bg(tk(idx::BACKGROUND_BASE_LOW)).border_color(tk(idx::BORDER_SUBTLE)))
+                .when(on, |d| {
+                    d.bg(tk(idx::BACKGROUND_SURFACE_HIGHEST))
+                        .border_color(tk(idx::BORDER_STRONG))
+                })
+                .when(!on, |d| {
+                    d.bg(tk(idx::BACKGROUND_BASE_LOW))
+                        .border_color(tk(idx::BORDER_SUBTLE))
+                })
                 .on_click(move |_, w, _| {
                     FAQ_OPEN.with(|f| f.set(if f.get() == Some(i) { None } else { Some(i) }));
                     w.refresh();
@@ -385,9 +696,19 @@ fn faq() -> AnyElement {
                         .items_center()
                         .gap(z(12.))
                         .child(
-                            text(16., 20., FontWeight::SEMIBOLD, if on { tk(idx::TEXT_DEFAULT) } else { tk(idx::TEXT_MUTED) }, phoenix_i18n::t!(q))
-                                .flex_1()
-                                .group_hover(group, |s| s.text_color(tk(idx::TEXT_DEFAULT))),
+                            text(
+                                16.,
+                                20.,
+                                FontWeight::SEMIBOLD,
+                                if on {
+                                    tk(idx::TEXT_DEFAULT)
+                                } else {
+                                    tk(idx::TEXT_MUTED)
+                                },
+                                phoenix_i18n::t!(q),
+                            )
+                            .flex_1()
+                            .group_hover(group, |s| s.text_color(tk(idx::TEXT_DEFAULT))),
                         )
                         .child(
                             gpui::svg()
@@ -395,13 +716,36 @@ fn faq() -> AnyElement {
                                 .size(z(18.))
                                 .flex_none()
                                 .text_color(tk(idx::INTERACTIVE_ICON_DEFAULT))
-                                .when(on, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI)))),
+                                .when(on, |s| {
+                                    s.with_transformation(gpui::Transformation::rotate(
+                                        gpui::radians(std::f32::consts::PI),
+                                    ))
+                                }),
                         ),
                 )
-                .when(on, |d| d.child(text(14., 18., FontWeight::MEDIUM, tk(idx::TEXT_MUTED), phoenix_i18n::t!(a)).pt(z(8.)))),
+                .when(on, |d| {
+                    d.child(
+                        text(
+                            14.,
+                            18.,
+                            FontWeight::MEDIUM,
+                            tk(idx::TEXT_MUTED),
+                            phoenix_i18n::t!(a),
+                        )
+                        .pt(z(8.)),
+                    )
+                }),
         );
     }
-    div().w_full().flex().flex_col().items_start().child(section_heading(phoenix_i18n::t!("boost.faq.heading")).w_full()).child(div().h(z(32.))).child(list).into_any_element()
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .items_start()
+        .child(section_heading(phoenix_i18n::t!("boost.faq.heading")).w_full())
+        .child(div().h(z(32.)))
+        .child(list)
+        .into_any_element()
 }
 
 fn unavailable_notice() -> AnyElement {
@@ -420,8 +764,17 @@ fn unavailable_notice() -> AnyElement {
                 .border_2()
                 .border_color(gpui::white())
                 .tag(|| "boost-unavailable".into())
-                .child(text(16., 20., FontWeight::MEDIUM, gpui::white(), phoenix_i18n::t!("boost.unavailable").to_uppercase()))
-                .tip(phoenix_i18n::t!("boost.unavailable_tip", name = phoenix_i18n::t!("sp.su.squad"))),
+                .child(text(
+                    16.,
+                    20.,
+                    FontWeight::MEDIUM,
+                    gpui::white(),
+                    phoenix_i18n::t!("boost.unavailable").to_uppercase(),
+                ))
+                .tip(phoenix_i18n::t!(
+                    "boost.unavailable_tip",
+                    name = phoenix_i18n::t!("sp.su.squad")
+                )),
         )
         .into_any_element()
 }
@@ -430,7 +783,11 @@ pub trait BoostHost: crate::Host {
     fn stub(&mut self, what: &str, cx: &mut Context<Self>);
 }
 
-pub fn render<H: BoostHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> Option<AnyElement> {
+pub fn render<H: BoostHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> Option<AnyElement> {
     let gid = OPEN.with(|o| o.get())?;
     let g = app.guilds().iter().find(|x| x.id == gid)?;
     let white = gpui::white();
@@ -443,34 +800,102 @@ pub fn render<H: BoostHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .border_1()
         .border_color(gpui::hsla(0., 0., 1., 0.16))
         .shadow_sm()
-        .child(phoenix_ui_kit::guild_icon::guild_icon(Some(&g.icon), &g.name, f32::from(z(70.))));
+        .child(phoenix_ui_kit::guild_icon::guild_icon(
+            Some(&g.icon),
+            &g.name,
+            f32::from(z(70.)),
+        ));
     let count = div()
         .flex()
         .items_center()
         .gap(z(2.))
         .tag(|| "boost-count".into())
-        .child(gem(18., if g.boosts > 0 { pink } else { gpui::hsla(0., 0., 1., 0.6) }).flex_none())
-        .child(text(16., 20., FontWeight::SEMIBOLD, white, boosts_label(g.boosts)));
+        .child(
+            gem(
+                18.,
+                if g.boosts > 0 {
+                    pink
+                } else {
+                    gpui::hsla(0., 0., 1., 0.6)
+                },
+            )
+            .flex_none(),
+        )
+        .child(text(
+            16.,
+            20.,
+            FontWeight::SEMIBOLD,
+            white,
+            boosts_label(g.boosts),
+        ));
     let server = div()
         .flex()
         .flex_col()
         .items_center()
         .gap(z(12.))
         .child(icon)
-        .child(div().flex().flex_col().items_center().gap(z(4.)).child(text(20., 24., FontWeight::SEMIBOLD, white, g.name.clone()).tag(|| "boost-guild-name".into())).child(count));
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(z(4.))
+                .child(
+                    text(20., 24., FontWeight::SEMIBOLD, white, g.name.clone())
+                        .tag(|| "boost-guild-name".into()),
+                )
+                .child(count),
+        );
     let group_member = app.backend().premium_group_member();
-    let disable = |b: gpui::Stateful<gpui::Div>| b.opacity(0.5).child(div().absolute().top_0().left_0().right_0().bottom_0().occlude().cursor_not_allowed());
-    let boost_btn = phoenix_ui_kit::controls::button_icon("boost-layer-cta", "boost", phoenix_i18n::t!("boost.cta"), phoenix_ui_kit::controls::BtnKind::Expressive);
-    let boost_btn = if group_member { disable(boost_btn) } else { boost_btn.on_click(cx.listener(|a, _, _, cx| a.stub(&phoenix_i18n::t!("boost.cta"), cx))) };
+    let disable = |b: gpui::Stateful<gpui::Div>| {
+        b.opacity(0.5).child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .right_0()
+                .bottom_0()
+                .occlude()
+                .cursor_not_allowed(),
+        )
+    };
+    let boost_btn = phoenix_ui_kit::controls::button_icon(
+        "boost-layer-cta",
+        "boost",
+        phoenix_i18n::t!("boost.cta"),
+        phoenix_ui_kit::controls::BtnKind::Expressive,
+    );
+    let boost_btn = if group_member {
+        disable(boost_btn)
+    } else {
+        boost_btn.on_click(cx.listener(|a, _, _, cx| a.stub(&phoenix_i18n::t!("boost.cta"), cx)))
+    };
     let tier2 = app.backend().premium_tier2();
-    let nitro_label = if tier2 { phoenix_i18n::t!("boost.gift_nitro") } else { phoenix_i18n::t!("boost.get_nitro") };
+    let nitro_label = if tier2 {
+        phoenix_i18n::t!("boost.gift_nitro")
+    } else {
+        phoenix_i18n::t!("boost.get_nitro")
+    };
     let nl = nitro_label.clone();
     let nitro_btn = if tier2 {
-        phoenix_ui_kit::controls::button_icon("boost-layer-nitro", "gift", nitro_label, phoenix_ui_kit::controls::BtnKind::Secondary)
+        phoenix_ui_kit::controls::button_icon(
+            "boost-layer-nitro",
+            "gift",
+            nitro_label,
+            phoenix_ui_kit::controls::BtnKind::Secondary,
+        )
     } else {
-        phoenix_ui_kit::controls::button("boost-layer-nitro", nitro_label, phoenix_ui_kit::controls::BtnKind::Secondary)
+        phoenix_ui_kit::controls::button(
+            "boost-layer-nitro",
+            nitro_label,
+            phoenix_ui_kit::controls::BtnKind::Secondary,
+        )
     };
-    let nitro_btn = if group_member && !tier2 { disable(nitro_btn) } else { nitro_btn.on_click(cx.listener(move |a, _, _, cx| a.stub(&nl, cx))) };
+    let nitro_btn = if group_member && !tier2 {
+        disable(nitro_btn)
+    } else {
+        nitro_btn.on_click(cx.listener(move |a, _, _, cx| a.stub(&nl, cx)))
+    };
     let hero = div()
         .flex()
         .flex_col()
@@ -483,14 +908,30 @@ pub fn render<H: BoostHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
                 .text_size(z(42.))
                 .line_height(z(46.2))
                 .font_weight(FontWeight::BOLD)
-                .font_family(phoenix_text::fonts::display_family(phoenix_text::fonts::NITRO))
+                .font_family(phoenix_text::fonts::display_family(
+                    phoenix_text::fonts::NITRO,
+                ))
                 .text_color(tk(idx::TEXT_STRONG))
                 .tag(|| "boost-heading".into())
                 .child(phoenix_i18n::t!("boost.heading").to_uppercase()),
         )
         .children(group_member.then(unavailable_notice))
-        .child(div().flex().justify_center().gap(z(12.)).child(boost_btn).child(nitro_btn));
-    let top = div().flex().flex_col().items_center().gap(z(24.)).mb(z(40.)).child(server).child(hero);
+        .child(
+            div()
+                .flex()
+                .justify_center()
+                .gap(z(12.))
+                .child(boost_btn)
+                .child(nitro_btn),
+        );
+    let top = div()
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap(z(24.))
+        .mb(z(40.))
+        .child(server)
+        .child(hero);
     let mut cards = div().w_full().flex().gap(z(24.));
     if vw <= STACK_BELOW {
         cards = cards.flex_col();
@@ -506,30 +947,59 @@ pub fn render<H: BoostHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .min_h(z(1280.))
         .overflow_hidden()
         .child(
-            div().absolute().inset_0().bg(tk(idx::BACKGROUND_BASE_LOWEST)).child(div().absolute().inset_0().bg(gpui::linear_gradient(
-                180.,
-                gpui::linear_color_stop(rgba(0x9c59d199), 0.),
-                gpui::linear_color_stop(rgba(0x9c59d100), 0.8),
-            ))),
-        )
-        .child(img(HEADER_IMAGE).w_full().object_fit(gpui::ObjectFit::Cover));
-    let video = div()
-        .w_full()
-        .flex()
-        .justify_center()
-        .mb(z(40.))
-        .child(
             div()
-                .relative()
-                .w(z(772.))
-                .h(z(435.))
-                .rounded(z(16.))
-                .overflow_hidden()
-                .border_1()
-                .border_color(tk(idx::BORDER_SUBTLE))
-                .child(img(VIDEO_THUMB).size_full().object_fit(gpui::ObjectFit::Cover))
-                .child(div().absolute().inset_0().flex().items_center().justify_center().child(div().size(z(76.)).rounded_full().bg(gpui::white()).flex().items_center().justify_center().child(gpui::svg().path(phoenix_theme::icons::path("play")).size(z(36.)).text_color(gpui::black())))),
+                .absolute()
+                .inset_0()
+                .bg(tk(idx::BACKGROUND_BASE_LOWEST))
+                .child(div().absolute().inset_0().bg(gpui::linear_gradient(
+                    180.,
+                    gpui::linear_color_stop(rgba(0x9c59d199), 0.),
+                    gpui::linear_color_stop(rgba(0x9c59d100), 0.8),
+                ))),
+        )
+        .child(
+            img(HEADER_IMAGE)
+                .w_full()
+                .object_fit(gpui::ObjectFit::Cover),
         );
+    let video = div().w_full().flex().justify_center().mb(z(40.)).child(
+        div()
+            .relative()
+            .w(z(772.))
+            .h(z(435.))
+            .rounded(z(16.))
+            .overflow_hidden()
+            .border_1()
+            .border_color(tk(idx::BORDER_SUBTLE))
+            .child(
+                img(VIDEO_THUMB)
+                    .size_full()
+                    .object_fit(gpui::ObjectFit::Cover),
+            )
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .size(z(76.))
+                            .rounded_full()
+                            .bg(gpui::white())
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(
+                                gpui::svg()
+                                    .path(phoenix_theme::icons::path("play"))
+                                    .size(z(36.))
+                                    .text_color(gpui::black()),
+                            ),
+                    ),
+            ),
+    );
     let content = div()
         .relative()
         .w_full()
@@ -554,7 +1024,14 @@ pub fn render<H: BoostHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
             .overflow_y_scroll()
             .track_scroll(s)
             .bg(tk(idx::BACKGROUND_BASE_LOWEST))
-            .child(div().relative().w_full().child(background).child(content).child(div().h(z(120.))))
+            .child(
+                div()
+                    .relative()
+                    .w_full()
+                    .child(background)
+                    .child(content)
+                    .child(div().h(z(120.))),
+            )
     });
     let close_btn = div()
         .id("boost-layer-close")
@@ -570,17 +1047,27 @@ pub fn render<H: BoostHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .items_center()
         .justify_center()
         .cursor_pointer()
-        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("common.close")))
+        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+            "common.close"
+        )))
         .on_click(cx.listener(|_, _, _, cx| {
             close();
             cx.notify();
         }))
-        .child(gpui::svg().path(phoenix_theme::icons::path("close-small")).size(z(24.)).text_color(tk(idx::ICON_DEFAULT)));
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("close-small"))
+                .size(z(24.))
+                .text_color(tk(idx::ICON_DEFAULT)),
+        );
     let keys = gpui::canvas(
         |_, _, _| (),
         |_, _, w, _| {
             w.on_key_event(|ev: &gpui::KeyDownEvent, phase, w, cx| {
-                if phase == gpui::DispatchPhase::Capture && ev.keystroke.key == "escape" && is_open() {
+                if phase == gpui::DispatchPhase::Capture
+                    && ev.keystroke.key == "escape"
+                    && is_open()
+                {
                     close();
                     w.refresh();
                     cx.stop_propagation();
@@ -591,9 +1078,19 @@ pub fn render<H: BoostHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
     .absolute()
     .size_0();
     Some(
-        phoenix_media::lru::deferred_full(div().id("boost-layer").absolute().inset_0().occlude().tag(|| "boost-layer".into()).child(scroller).child(close_btn).child(keys))
-            .with_priority(5)
-            .into_any_element(),
+        phoenix_media::lru::deferred_full(
+            div()
+                .id("boost-layer")
+                .absolute()
+                .inset_0()
+                .occlude()
+                .tag(|| "boost-layer".into())
+                .child(scroller)
+                .child(close_btn)
+                .child(keys),
+        )
+        .with_priority(5)
+        .into_any_element(),
     )
 }
 
@@ -619,11 +1116,37 @@ mod tests {
 
     #[test]
     fn perks_table_matches_the_client_limits() {
-        assert_eq!(PERK_ROWS[0].values, [Cell4::Count(50), Cell4::Count(100), Cell4::Count(150), Cell4::Count(250)]);
+        assert_eq!(
+            PERK_ROWS[0].values,
+            [
+                Cell4::Count(50),
+                Cell4::Count(100),
+                Cell4::Count(150),
+                Cell4::Count(250)
+            ]
+        );
         assert_eq!(PERK_ROWS[9].values[3], Cell4::Animated);
-        assert_eq!(PERK_ROWS[11].values, [Cell4::Bool(false), Cell4::Bool(false), Cell4::Bool(false), Cell4::Bool(true)]);
-        assert_eq!((recommended_tier(0), recommended_tier(1), recommended_tier(2), recommended_tier(3)), (2, 2, 3, 3));
-        assert!(cell_text(Cell4::Res(720, 30)).is_some_and(|t| t.contains("720p") && t.contains("30")));
+        assert_eq!(
+            PERK_ROWS[11].values,
+            [
+                Cell4::Bool(false),
+                Cell4::Bool(false),
+                Cell4::Bool(false),
+                Cell4::Bool(true)
+            ]
+        );
+        assert_eq!(
+            (
+                recommended_tier(0),
+                recommended_tier(1),
+                recommended_tier(2),
+                recommended_tier(3)
+            ),
+            (2, 2, 3, 3)
+        );
+        assert!(
+            cell_text(Cell4::Res(720, 30)).is_some_and(|t| t.contains("720p") && t.contains("30"))
+        );
         assert!(cell_text(Cell4::Kbps(384)).is_some_and(|t| t.contains("384")));
         assert!(cell_text(Cell4::Bool(true)).is_none());
         assert_eq!(FAQ.len(), 9);

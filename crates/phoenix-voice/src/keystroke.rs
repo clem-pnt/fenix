@@ -10,7 +10,10 @@ pub fn split(stroke: &str) -> (&str, &str) {
 }
 
 pub fn is_modifier(part: &str) -> bool {
-    matches!(part, "ctrl" | "alt" | "shift" | "cmd" | "win" | "super" | "platform")
+    matches!(
+        part,
+        "ctrl" | "alt" | "shift" | "cmd" | "win" | "super" | "platform"
+    )
 }
 
 #[cfg(test)]

@@ -2,18 +2,27 @@ use phoenix_api::gateway::{GatewayEvent, MemberListItem, MemberListOp, parse_dis
 use phoenix_api::models::*;
 
 fn fixture(name: &str) -> String {
-    std::fs::read_to_string(format!("{}/tests/fixtures/{name}", env!("CARGO_MANIFEST_DIR"))).unwrap()
+    std::fs::read_to_string(format!(
+        "{}/tests/fixtures/{name}",
+        env!("CARGO_MANIFEST_DIR")
+    ))
+    .unwrap()
 }
 
 #[test]
 fn ready_user_account_shape() {
-    let GatewayEvent::Ready(r) = parse_dispatch("READY", &fixture("ready_user.json")) else { panic!("not ready") };
+    let GatewayEvent::Ready(r) = parse_dispatch("READY", &fixture("ready_user.json")) else {
+        panic!("not ready")
+    };
     assert_eq!(r.user.username, "phoenix");
     assert_eq!(r.user.display_name(), "Phoenix");
     assert_eq!(r.user.mfa_enabled, Some(true));
     assert_eq!(r.session_id, "6e1a7b5f0c9d4e2f");
     assert_eq!(r.analytics_token.as_deref(), Some("xyz"));
-    assert_eq!(r.resume_gateway_url.as_deref(), Some("wss://gateway-us-east1-b.discord.gg"));
+    assert_eq!(
+        r.resume_gateway_url.as_deref(),
+        Some("wss://gateway-us-east1-b.discord.gg")
+    );
     assert_eq!(r.users.len(), 2);
     assert_eq!(r.users[1].tag(), "bob#4242");
 
@@ -42,11 +51,22 @@ fn ready_user_account_shape() {
     );
     let general = &g.channels[1];
     assert_eq!(general.parent_id, Some(Snowflake(400000000000000000)));
-    assert_eq!(general.permission_overwrites[0].deny, Permissions::SEND_MESSAGES);
+    assert_eq!(
+        general.permission_overwrites[0].deny,
+        Permissions::SEND_MESSAGES
+    );
     assert_eq!(general.permission_overwrites[0].kind, OverwriteType::Role);
     let forum = &g.channels[3];
     assert_eq!(forum.available_tags[0].name, "solved");
-    assert_eq!(forum.default_reaction_emoji.as_ref().unwrap().emoji_name.as_deref(), Some("👍"));
+    assert_eq!(
+        forum
+            .default_reaction_emoji
+            .as_ref()
+            .unwrap()
+            .emoji_name
+            .as_deref(),
+        Some("👍")
+    );
     let thread = &g.threads[0];
     assert!(thread.kind.is_thread());
     assert!(!thread.thread_metadata.as_ref().unwrap().archived);
@@ -83,7 +103,10 @@ fn message_full() {
     let m: Message = serde_json::from_str(&fixture("message_create.json")).unwrap();
     assert_eq!(m.kind, MessageType::Reply);
     assert!(m.is_reply());
-    assert_eq!(m.author.avatar_url(64), "https://cdn.discordapp.com/avatars/200000000000000003/bobhash.png?size=64");
+    assert_eq!(
+        m.author.avatar_url(64),
+        "https://cdn.discordapp.com/avatars/200000000000000003/bobhash.png?size=64"
+    );
     assert_eq!(m.member.as_ref().unwrap().nick.as_deref(), Some("Bobby"));
     assert!(m.mentions_user(Snowflake(200000000000000002)));
     assert!(m.mentions[0].member.is_some());
@@ -104,7 +127,10 @@ fn message_full() {
     assert_eq!(m.embeds[1].video.as_ref().unwrap().width, Some(200));
 
     assert_eq!(m.reactions[0].emoji.route_form(), "🦀");
-    assert_eq!(m.reactions[1].emoji.route_form(), "ferris:600000000000000001");
+    assert_eq!(
+        m.reactions[1].emoji.route_form(),
+        "ferris:600000000000000001"
+    );
     assert_eq!(m.reactions[0].count_details.burst, 1);
 
     assert_eq!(m.sticker_items[1].format_type, StickerFormat::Lottie);
@@ -142,16 +168,22 @@ fn reaction_local_apply() {
 
 #[test]
 fn member_list_update() {
-    let GatewayEvent::GuildMemberListUpdate(l) = parse_dispatch("GUILD_MEMBER_LIST_UPDATE", &fixture("member_list_update.json"))
-    else {
+    let GatewayEvent::GuildMemberListUpdate(l) = parse_dispatch(
+        "GUILD_MEMBER_LIST_UPDATE",
+        &fixture("member_list_update.json"),
+    ) else {
         panic!()
     };
     assert_eq!(l.online_count, 210);
     assert_eq!(l.ops.len(), 4);
-    let MemberListOp::Sync { range, items } = &l.ops[0] else { panic!() };
+    let MemberListOp::Sync { range, items } = &l.ops[0] else {
+        panic!()
+    };
     assert_eq!(*range, [0, 99]);
     assert!(matches!(&items[0], MemberListItem::Group { count: 3, .. }));
-    let MemberListItem::Member(mm) = &items[1] else { panic!() };
+    let MemberListItem::Member(mm) = &items[1] else {
+        panic!()
+    };
     assert_eq!(mm.member.user_id(), Some(Snowflake(200000000000000002)));
     assert_eq!(mm.presence.as_ref().unwrap()["status"], "online");
     assert!(matches!(l.ops[2], MemberListOp::Delete { index: 5 }));
@@ -159,9 +191,10 @@ fn member_list_update() {
 
 #[test]
 fn voice_events() {
-    let GatewayEvent::VoiceServerUpdate(v) =
-        parse_dispatch("VOICE_SERVER_UPDATE", r#"{"token":"t0k","guild_id":"1","endpoint":"c-cdg07.discord.media:443"}"#)
-    else {
+    let GatewayEvent::VoiceServerUpdate(v) = parse_dispatch(
+        "VOICE_SERVER_UPDATE",
+        r#"{"token":"t0k","guild_id":"1","endpoint":"c-cdg07.discord.media:443"}"#,
+    ) else {
         panic!()
     };
     assert_eq!(v.endpoint.as_deref(), Some("c-cdg07.discord.media:443"));
@@ -184,13 +217,19 @@ fn unknown_and_malformed_dispatch_pass_through() {
         }
         e => panic!("{e:?}"),
     }
-    assert!(matches!(parse_dispatch("MESSAGE_DELETE", r#"{"nope":true}"#), GatewayEvent::Unknown { .. }));
+    assert!(matches!(
+        parse_dispatch("MESSAGE_DELETE", r#"{"nope":true}"#),
+        GatewayEvent::Unknown { .. }
+    ));
 }
 
 #[test]
 fn snowflake_time() {
     let id = Snowflake(700000000000000051);
-    assert_eq!(Snowflake::from_timestamp_ms(id.timestamp_ms()).timestamp_ms(), id.timestamp_ms());
+    assert_eq!(
+        Snowflake::from_timestamp_ms(id.timestamp_ms()).timestamp_ms(),
+        id.timestamp_ms()
+    );
 }
 
 #[test]
@@ -224,7 +263,9 @@ fn ready_with_the_client_capabilities_parses() {
         "sessions": [], "qos_token": "CgEB", "country_code": "FR", "geo_ordered_rtc_regions": ["rotterdam"],
         "consents": {}, "tutorial": null, "notification_settings": {"flags": 0}, "game_relationships": [], "linked_users": []
     }"#;
-    let GatewayEvent::Ready(r) = parse_dispatch("READY", raw) else { panic!("not ready") };
+    let GatewayEvent::Ready(r) = parse_dispatch("READY", raw) else {
+        panic!("not ready")
+    };
     assert!(r.user_settings.is_none());
     assert_eq!(r.user_settings_proto.as_deref(), Some("WgIKAA=="));
     assert_eq!(r.qos_token.as_deref(), Some("CgEB"));
@@ -233,9 +274,16 @@ fn ready_with_the_client_capabilities_parses() {
     assert_eq!(g.owner_id(), Some(Snowflake(101)));
     assert_eq!(g.properties.premium_subscription_count, Some(7));
     assert_eq!(g.properties.max_members, None);
-    assert_eq!(g.properties.profile.as_ref().and_then(|p| p.tag.as_deref()), Some("APT"));
+    assert_eq!(
+        g.properties.profile.as_ref().and_then(|p| p.tag.as_deref()),
+        Some("APT")
+    );
     assert_eq!(g.channels.len(), 2);
-    assert!(g.channels.iter().all(|c| c.guild_id == Some(Snowflake(300))));
+    assert!(
+        g.channels
+            .iter()
+            .all(|c| c.guild_id == Some(Snowflake(300)))
+    );
     assert_eq!(r.merged_members[0][0].user_id(), Some(Snowflake(100)));
     assert_eq!(r.users[0].username, "alice");
 }

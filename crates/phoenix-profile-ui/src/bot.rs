@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Pixels, SharedString, Styled, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, IntoElement, ParentElement, Pixels, SharedString, Styled,
+    div, prelude::*, px,
+};
 
 use phoenix_host::AppHost;
 use phoenix_model::{Id, ImageRef};
@@ -20,7 +23,12 @@ pub trait BotHost: AppHost {
     fn bot_member_since(&self, uid: Id, guild: Option<Id>) -> Option<Div>;
     fn bot_streamer_hides_info(&self) -> bool;
     fn bot_mutual_guild(&self, gid: Id) -> Option<(ImageRef, SharedString)>;
-    fn open_bot_overflow(uid: Id, guild: Option<Id>, pos: gpui::Point<Pixels>, window: &mut gpui::Window);
+    fn open_bot_overflow(
+        uid: Id,
+        guild: Option<Id>,
+        pos: gpui::Point<Pixels>,
+        window: &mut gpui::Window,
+    );
     fn bot_message_user(&mut self, uid: Id, cx: &mut Context<Self>);
     fn bot_add_app(&mut self, app_id: u64, window: &mut gpui::Window, cx: &mut Context<Self>);
     fn bot_open_guild(&mut self, gid: Id, cx: &mut Context<Self>);
@@ -49,16 +57,34 @@ pub fn height(vh: f32) -> f32 {
 }
 
 pub fn tabs(mutual: usize) -> [(u8, SharedString); 3] {
-    let servers = if mutual == 0 { phoenix_i18n::t!("profile.tab_no_mutual_servers") } else { phoenix_i18n::t!("profile.mutual_servers", n = mutual) };
-    [(TAB_BIO, phoenix_i18n::t!("profile.bot_bio")), (TAB_SERVERS, servers), (TAB_DATA, phoenix_i18n::t!("profile.bot_data_access"))]
+    let servers = if mutual == 0 {
+        phoenix_i18n::t!("profile.tab_no_mutual_servers")
+    } else {
+        phoenix_i18n::t!("profile.mutual_servers", n = mutual)
+    };
+    [
+        (TAB_BIO, phoenix_i18n::t!("profile.bot_bio")),
+        (TAB_SERVERS, servers),
+        (TAB_DATA, phoenix_i18n::t!("profile.bot_data_access")),
+    ]
 }
 
 fn heading(t: SharedString) -> Div {
-    div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_DEFAULT))).child(t)
+    div()
+        .text_size(z(12.))
+        .line_height(z(16.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(c(tok(idx::TEXT_DEFAULT)))
+        .child(t)
 }
 
 fn section(t: SharedString, body: impl IntoElement) -> Div {
-    div().flex().flex_col().gap(z(8.)).child(heading(t)).child(body)
+    div()
+        .flex()
+        .flex_col()
+        .gap(z(8.))
+        .child(heading(t))
+        .child(body)
 }
 
 fn secondary(id: impl Into<gpui::ElementId>) -> gpui::Stateful<Div> {
@@ -83,7 +109,13 @@ fn secondary(id: impl Into<gpui::ElementId>) -> gpui::Stateful<Div> {
         .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
 }
 
-pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixels>, cx: &mut Context<H>) -> Div {
+pub fn card<H: BotHost>(
+    app: &H,
+    uid: Id,
+    guild: Option<Id>,
+    vp: gpui::Size<Pixels>,
+    cx: &mut Context<H>,
+) -> Div {
     let i = app.bot_identity(uid, guild);
     let prof = app.profile(uid);
     let e = cx.entity();
@@ -108,8 +140,15 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
             .items_center()
             .justify_center()
             .cursor_pointer()
-            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("profile.more")))
-            .child(gpui::svg().path(phoenix_theme::icons::path("more-horizontal")).size(z(16.)).text_color(gpui::white()))
+            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                "profile.more"
+            )))
+            .child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("more-horizontal"))
+                    .size(z(16.))
+                    .text_color(gpui::white()),
+            )
             .on_click(move |ev, w, cx| {
                 H::open_bot_overflow(uid, guild, ev.position(), w);
                 e.update(cx, |_, cx| cx.notify());
@@ -119,13 +158,25 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
     let message = {
         let e = e.clone();
         secondary(("bot-profile-message", uid.0))
-            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("pe.send_message")))
-            .child(gpui::svg().path(phoenix_theme::icons::path("chat")).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
+            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                "pe.send_message"
+            )))
+            .child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("chat"))
+                    .size(z(16.))
+                    .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))),
+            )
             .on_click(move |_, _, cx| e.update(cx, |a, cx| a.bot_message_user(uid, cx)))
     };
     let add_app = secondary(("bot-profile-add-app", uid.0))
         .px(z(11.))
-        .child(gpui::svg().path(phoenix_theme::icons::path("plus")).size(z(16.)).text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("plus"))
+                .size(z(16.))
+                .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))),
+        )
         .child(phoenix_i18n::t!("profile.add_app"))
         .on_click(cx.listener(move |a, _, window, cx| a.bot_add_app(uid.0, window, cx)));
 
@@ -141,17 +192,37 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
                 .absolute()
                 .left(z(24. - RING))
                 .top(z(-68. - RING))
-                .when_some(app.user(uid).and_then(|u| crate::header::avatar_viewer(u, i.display.clone())), |d, open| {
-                    d.cursor_pointer().tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("profile.view_avatar"))).on_click(open)
-                })
+                .when_some(
+                    app.user(uid)
+                        .and_then(|u| crate::header::avatar_viewer(u, i.display.clone())),
+                    |d, open| {
+                        d.cursor_pointer()
+                            .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                                "profile.view_avatar"
+                            )))
+                            .on_click(open)
+                    },
+                )
                 .child(app.bot_avatar(uid, guild, AVATAR, RING, ring)),
         )
-        .child(div().pt(z(16.)).flex().items_center().justify_end().gap(z(8.)).child(message).child(add_app));
+        .child(
+            div()
+                .pt(z(16.))
+                .flex()
+                .items_center()
+                .justify_end()
+                .gap(z(8.))
+                .child(message)
+                .child(add_app),
+        );
 
-    let username = i.user_name.clone().map(|u| match prof.and_then(|p| p.discriminator.clone()) {
-        Some(d) => SharedString::from(format!("{u}#{d}")),
-        None => u,
-    });
+    let username = i
+        .user_name
+        .clone()
+        .map(|u| match prof.and_then(|p| p.discriminator.clone()) {
+            Some(d) => SharedString::from(format!("{u}#{d}")),
+            None => u,
+        });
     let info = div()
         .mx(z(16.))
         .mt(z(16.))
@@ -169,7 +240,14 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
                 .child(H::bot_name_label(i.display.clone(), 24.))
                 .child(app.bot_tag(uid, guild)),
         )
-        .children(username.map(|n| div().mt(z(8.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_STRONG))).child(n)));
+        .children(username.map(|n| {
+            div()
+                .mt(z(8.))
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(n)
+        }));
 
     let tab = |n: u8, t: SharedString| {
         let on = sel == n;
@@ -185,8 +263,15 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
             .text_size(z(14.))
             .line_height(z(14.))
             .font_weight(FontWeight::SEMIBOLD)
-            .text_color(c(if on { tok(idx::TEXT_STRONG) } else { tok(idx::TEXT_SUBTLE) }))
-            .when(!on, |d| d.cursor_pointer().hover(|s| s.text_color(c(tok(idx::TEXT_STRONG)))))
+            .text_color(c(if on {
+                tok(idx::TEXT_STRONG)
+            } else {
+                tok(idx::TEXT_SUBTLE)
+            }))
+            .when(!on, |d| {
+                d.cursor_pointer()
+                    .hover(|s| s.text_color(c(tok(idx::TEXT_STRONG))))
+            })
             .on_click(move |_, window, _| {
                 set_tab(n);
                 window.refresh();
@@ -201,7 +286,11 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
                     .h(z(2.))
                     .rounded_t(z(2.))
                     .when(on, |d| d.bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))
-                    .when(!on, |d| d.group_hover(SharedString::from(format!("bot-tab-{n}")), |s| s.bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))),
+                    .when(!on, |d| {
+                        d.group_hover(SharedString::from(format!("bot-tab-{n}")), |s| {
+                            s.bg(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))
+                        })
+                    }),
             )
     };
     let bar = div()
@@ -219,10 +308,19 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
             let ids = prof.map(|p| p.mutual_guild_ids.clone()).unwrap_or_default();
             panel = panel.p(z(12.)).gap(z(0.));
             if ids.is_empty() {
-                panel = panel.child(div().p(z(4.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(phoenix_i18n::t!("profile.bot_no_mutual_servers")));
+                panel = panel.child(
+                    div()
+                        .p(z(4.))
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .text_color(c(tok(idx::TEXT_MUTED)))
+                        .child(phoenix_i18n::t!("profile.bot_no_mutual_servers")),
+                );
             }
             for gid in ids {
-                let Some((icon, name)) = app.bot_mutual_guild(gid) else { continue };
+                let Some((icon, name)) = app.bot_mutual_guild(gid) else {
+                    continue;
+                };
                 let e3 = e.clone();
                 panel = panel.child(
                     div()
@@ -235,16 +333,33 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
                         .rounded(z(4.))
                         .cursor_pointer()
                         .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
-                        .child(phoenix_ui_kit::guild_icon::guild_icon(Some(&icon), &name, 40.))
-                        .child(div().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_DEFAULT))).child(name.clone()))
-                        .on_click(move |_, _, cx| {
-                            e3.update(cx, |a, cx| a.bot_open_guild(gid, cx))
-                        }),
+                        .child(phoenix_ui_kit::guild_icon::guild_icon(
+                            Some(&icon),
+                            &name,
+                            40.,
+                        ))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(z(16.))
+                                .line_height(z(20.))
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(c(tok(idx::TEXT_DEFAULT)))
+                                .child(name.clone()),
+                        )
+                        .on_click(move |_, _, cx| e3.update(cx, |a, cx| a.bot_open_guild(gid, cx))),
                 );
             }
         }
         TAB_DATA => {
-            panel = panel.child(div().text_size(z(12.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_DEFAULT))).child(phoenix_i18n::t!("profile.bot_data_access_text")));
+            panel = panel.child(
+                div()
+                    .text_size(z(12.))
+                    .line_height(z(16.))
+                    .text_color(c(tok(idx::TEXT_DEFAULT)))
+                    .child(phoenix_i18n::t!("profile.bot_data_access_text")),
+            );
         }
         _ => {
             if let Some(p) = prof.filter(|p| !p.bio.is_empty()) {
@@ -254,7 +369,12 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
             if let Some(row) = app.bot_member_since(uid, guild) {
                 panel = panel.child(section(phoenix_i18n::t!("profile.created_on"), row));
             }
-            if crate::note::shown(crate::note::Surface::FullProfile, false, false, app.bot_streamer_hides_info()) {
+            if crate::note::shown(
+                crate::note::Surface::FullProfile,
+                false,
+                false,
+                app.bot_streamer_hides_info(),
+            ) {
                 let note = prof.map(|p| p.note.clone()).unwrap_or_default();
                 panel = panel.child(section(
                     phoenix_i18n::t!("profile.note_title"),
@@ -288,7 +408,14 @@ pub fn card<H: BotHost>(app: &H, uid: Id, guild: Option<Id>, vp: gpui::Size<Pixe
                 .flex()
                 .flex_col()
                 .child(bar)
-                .child(div().id(("bot-profile-panel", uid.0)).flex_1().min_h_0().overflow_y_scroll().child(panel)),
+                .child(
+                    div()
+                        .id(("bot-profile-panel", uid.0))
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .child(panel),
+                ),
         )
 }
 
@@ -303,6 +430,9 @@ mod tests {
         let t = tabs(1);
         assert_eq!(t[0].0, TAB_BIO);
         assert_eq!(t[1].1, phoenix_i18n::t!("profile.mutual_servers", n = 1));
-        assert_eq!(tabs(0)[1].1, phoenix_i18n::t!("profile.tab_no_mutual_servers"));
+        assert_eq!(
+            tabs(0)[1].1,
+            phoenix_i18n::t!("profile.tab_no_mutual_servers")
+        );
     }
 }

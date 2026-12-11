@@ -74,7 +74,6 @@ pub struct Draft {
 
 thread_local!(pub static DRAFTS: RefCell<HashMap<Id, Draft>> = RefCell::new(HashMap::new()));
 
-
 pub fn perm(v: Option<&Value>) -> u64 {
     v.and_then(|p| {
         p.as_str()
@@ -122,7 +121,11 @@ pub fn chans(list: &Value, guild_id: &str, everyone: u64) -> Vec<Chan> {
         .map(|c| {
             let kind = c.get("type").and_then(Value::as_u64).unwrap_or(0);
             let p = channel_perms(c, guild_id, everyone);
-            let need = if is_voice(kind) { VIEW_CHANNEL | CONNECT } else { VIEW_CHANNEL };
+            let need = if is_voice(kind) {
+                VIEW_CHANNEL | CONNECT
+            } else {
+                VIEW_CHANNEL
+            };
             let public = p & need == need;
             let denied = c
                 .get("permission_overwrites")
@@ -177,7 +180,12 @@ pub fn edit(guild: Id, f: impl FnOnce(&mut Draft)) {
 }
 
 pub fn home_draft(guild: Id) -> Option<Value> {
-    DRAFTS.with(|d| d.borrow().get(&guild).filter(|x| x.home_loaded).map(|x| x.home.clone()))
+    DRAFTS.with(|d| {
+        d.borrow()
+            .get(&guild)
+            .filter(|x| x.home_loaded)
+            .map(|x| x.home.clone())
+    })
 }
 
 pub fn edit_home(guild: Id, f: impl FnOnce(&mut Value)) {
@@ -192,7 +200,12 @@ pub fn edit_home(guild: Id, f: impl FnOnce(&mut Value)) {
 }
 
 pub fn prompts_draft(guild: Id) -> Vec<Prompt> {
-    DRAFTS.with(|d| d.borrow().get(&guild).map(|x| x.prompts.clone()).unwrap_or_default())
+    DRAFTS.with(|d| {
+        d.borrow()
+            .get(&guild)
+            .map(|x| x.prompts.clone())
+            .unwrap_or_default()
+    })
 }
 
 pub fn edit_prompt(guild: Id, id: &str, f: impl FnOnce(&mut Prompt)) {
@@ -217,7 +230,8 @@ pub fn can_manage<H: crate::Host>(app: &H, guild: &Value) -> bool {
         return false;
     };
     let p = app.backend().guild_permissions(g);
-    phoenix_backend::perms::has_perm(p, MANAGE_GUILD) && phoenix_backend::perms::has_perm(p, MANAGE_ROLES)
+    phoenix_backend::perms::has_perm(p, MANAGE_GUILD)
+        && phoenix_backend::perms::has_perm(p, MANAGE_ROLES)
 }
 
 pub fn channel_icon(kind: u64, public: bool) -> &'static str {
@@ -262,4 +276,3 @@ pub fn emoji(e: &Value) -> AnyElement {
         _ => div().into_any_element(),
     }
 }
-

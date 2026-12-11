@@ -1,4 +1,7 @@
-use gpui::{AnyElement, App, ClickEvent, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString, Styled, Window, div, prelude::*};
+use gpui::{
+    AnyElement, App, ClickEvent, FontWeight, IntoElement, ParentElement, RenderOnce, SharedString,
+    Styled, Window, div, prelude::*,
+};
 use phoenix_model::{Id, Reaction};
 use phoenix_theme::{generated::idx, high_contrast, is_light, z};
 use phoenix_ui_kit::hover::{EASE, fade_layer_pressed, set_hover};
@@ -11,7 +14,12 @@ type Callback = Box<dyn Fn(&mut Window, &mut App)>;
 type HoverCallback = Box<dyn Fn(bool, &mut Window, &mut App)>;
 
 pub fn count_label(n: u32) -> gpui::Div {
-    div().text_size(z(16.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).w(z(12. * n.to_string().len() as f32)).text_center()
+    div()
+        .text_size(z(16.))
+        .line_height(z(16.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .w(z(12. * n.to_string().len() as f32))
+        .text_center()
 }
 
 #[derive(IntoElement)]
@@ -22,7 +30,10 @@ pub struct AddReaction {
 
 impl AddReaction {
     pub fn new(on_click: impl Fn(&mut Window, &mut App) + 'static) -> Self {
-        Self { node_id: None, on_click: Box::new(on_click) }
+        Self {
+            node_id: None,
+            on_click: Box::new(on_click),
+        }
     }
 
     pub fn node_id(mut self, id: Option<String>) -> Self {
@@ -41,15 +52,33 @@ impl RenderOnce for AddReaction {
             .px(z(7.))
             .rounded(z(8.))
             .border_1()
-            .border_color(if hc { tk(idx::BORDER_SUBTLE) } else { gpui::transparent_black() })
+            .border_color(if hc {
+                tk(idx::BORDER_SUBTLE)
+            } else {
+                gpui::transparent_black()
+            })
             .flex()
             .items_center()
             .bg(tk(idx::REACTION_BACKGROUND_DEFAULT))
             .node_opt("button", self.node_id)
             .cursor_pointer()
-            .hover(move |s| s.bg(tk(idx::REACTION_BACKGROUND_HOVER)).border_color(tk(if hc { idx::BORDER_STRONG } else { idx::REACTION_BORDER_HOVER })))
-            .active(|s| s.bg(tk(idx::REACTION_BACKGROUND_ACTIVE)).border_color(tk(idx::REACTION_BORDER_ACTIVE)))
-            .child(icon(ChatIcon::AddReaction, 18., tk(idx::REACTION_TEXT_DEFAULT)))
+            .hover(move |s| {
+                s.bg(tk(idx::REACTION_BACKGROUND_HOVER))
+                    .border_color(tk(if hc {
+                        idx::BORDER_STRONG
+                    } else {
+                        idx::REACTION_BORDER_HOVER
+                    }))
+            })
+            .active(|s| {
+                s.bg(tk(idx::REACTION_BACKGROUND_ACTIVE))
+                    .border_color(tk(idx::REACTION_BORDER_ACTIVE))
+            })
+            .child(icon(
+                ChatIcon::AddReaction,
+                18.,
+                tk(idx::REACTION_TEXT_DEFAULT),
+            ))
             .on_click(move |_: &ClickEvent, w, cx| f(w, cx))
     }
 }
@@ -69,8 +98,25 @@ pub struct ReactionPill {
 }
 
 impl ReactionPill {
-    pub fn new(ix: usize, reaction: Reaction, fade_key: u64, label: SharedString, probe: gpui::AnyElement) -> Self {
-        Self { ix, node_id: None, reaction, fade_key, label, probe, tip: None, read_only: false, on_hover: Box::new(|_, _, _| {}), on_click: Box::new(|_, _| {}) }
+    pub fn new(
+        ix: usize,
+        reaction: Reaction,
+        fade_key: u64,
+        label: SharedString,
+        probe: gpui::AnyElement,
+    ) -> Self {
+        Self {
+            ix,
+            node_id: None,
+            reaction,
+            fade_key,
+            label,
+            probe,
+            tip: None,
+            read_only: false,
+            on_hover: Box::new(|_, _, _| {}),
+            on_click: Box::new(|_, _| {}),
+        }
     }
 
     pub fn node_id(mut self, id: Option<String>) -> Self {
@@ -121,7 +167,8 @@ impl RenderOnce for ReactionPill {
                 if is_light() {
                     d.bg(tk(idx::BRAND_160)).border_color(tk(idx::BRAND_500))
                 } else {
-                    d.bg(tk(idx::REACTION_BACKGROUND_REACTED_DEFAULT)).border_color(tk(idx::REACTION_BORDER_REACTED_DEFAULT))
+                    d.bg(tk(idx::REACTION_BACKGROUND_REACTED_DEFAULT))
+                        .border_color(tk(idx::REACTION_BORDER_REACTED_DEFAULT))
                 }
             })
             .when(!r.me, |d| {
@@ -134,15 +181,38 @@ impl RenderOnce for ReactionPill {
                     EASE,
                     8.,
                 ))
-                .border_color(if hc { tk(idx::BORDER_SUBTLE) } else { gpui::transparent_black() })
-                .hover(move |s| s.border_color(tk(if hc { idx::BORDER_STRONG } else { idx::REACTION_BORDER_HOVER })))
+                .border_color(if hc {
+                    tk(idx::BORDER_SUBTLE)
+                } else {
+                    gpui::transparent_black()
+                })
+                .hover(move |s| {
+                    s.border_color(tk(if hc {
+                        idx::BORDER_STRONG
+                    } else {
+                        idx::REACTION_BORDER_HOVER
+                    }))
+                })
             })
-            .active(|s| s.bg(tk(idx::REACTION_BACKGROUND_ACTIVE)).border_color(tk(idx::REACTION_BORDER_ACTIVE)))
+            .active(|s| {
+                s.bg(tk(idx::REACTION_BACKGROUND_ACTIVE))
+                    .border_color(tk(idx::REACTION_BORDER_ACTIVE))
+            })
             .node_opt("reaction", self.node_id)
-            .map(|d| if self.read_only { d.cursor_not_allowed() } else { d.cursor_pointer() })
+            .map(|d| {
+                if self.read_only {
+                    d.cursor_not_allowed()
+                } else {
+                    d.cursor_pointer()
+                }
+            })
             .group("reaction")
             .child(self.probe)
-            .child(div().my(z(2.)).child(phoenix_media::emoji::emoji_element(&r.emoji, 20.)))
+            .child(
+                div()
+                    .my(z(2.))
+                    .child(phoenix_media::emoji::emoji_element(&r.emoji, 20.)),
+            )
             .child(
                 count_label(r.count)
                     .text_color(tk(match (r.me, is_light()) {
@@ -178,9 +248,23 @@ pub struct BurstPillProps {
     pub read_only: bool,
 }
 
-pub fn burst_pill(p: BurstPillProps, on_hover: impl Fn(bool, bool, &mut Window, &mut App) + 'static, on_click: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
+pub fn burst_pill(
+    p: BurstPillProps,
+    on_hover: impl Fn(bool, bool, &mut Window, &mut App) + 'static,
+    on_click: impl Fn(&mut Window, &mut App) + 'static,
+) -> AnyElement {
     use crate::burst;
-    let BurstPillProps { channel: ch, msg: id, ix, reaction, fade_key, label, probe, tip, read_only } = p;
+    let BurstPillProps {
+        channel: ch,
+        msg: id,
+        ix,
+        reaction,
+        fade_key,
+        label,
+        probe,
+        tip,
+        read_only,
+    } = p;
     let r = &reaction;
     let hc = high_contrast();
     let pal = burst::palette(&r.burst_colors, !is_light());
@@ -192,11 +276,22 @@ pub fn burst_pill(p: BurstPillProps, on_hover: impl Fn(bool, bool, &mut Window, 
     let hide = playing.is_some();
     let emoji_el = div()
         .my(z(2.))
-        .children(playing.as_ref().map(|(img, at)| burst::overlay(img.clone(), *at, 20.)))
-        .child(div().when(hide, |d| d.opacity(0.)).child(phoenix_media::emoji::emoji_element(&r.emoji, 20.)));
+        .children(
+            playing
+                .as_ref()
+                .map(|(img, at)| burst::overlay(img.clone(), *at, 20.)),
+        )
+        .child(
+            div()
+                .when(hide, |d| d.opacity(0.))
+                .child(phoenix_media::emoji::emoji_element(&r.emoji, 20.)),
+        );
     let hovered = phoenix_ui_kit::hover::hovered(fade_key);
     let me_burst = r.me_burst;
-    let shake = match playing.as_ref().map(|(_, at)| at.elapsed().as_secs_f32() / 0.5) {
+    let shake = match playing
+        .as_ref()
+        .map(|(_, at)| at.elapsed().as_secs_f32() / 0.5)
+    {
         Some(t) if t < 1. && !phoenix_base::prefs::reduced_motion() => Some(burst::shake_at(t)),
         _ => None,
     };
@@ -206,16 +301,29 @@ pub fn burst_pill(p: BurstPillProps, on_hover: impl Fn(bool, bool, &mut Window, 
             if me_burst {
                 p.background_rgba(1.).into()
             } else if hovered {
-                tk(if hc { idx::BORDER_STRONG } else { idx::REACTION_BORDER_HOVER })
+                tk(if hc {
+                    idx::BORDER_STRONG
+                } else {
+                    idx::REACTION_BORDER_HOVER
+                })
             } else if hc {
                 tk(idx::BORDER_SUBTLE)
             } else {
                 gpui::transparent_black()
             },
         ),
-        None if me_burst => (tk(idx::REACTION_BACKGROUND_REACTED_DEFAULT), tk(idx::REACTION_BORDER_REACTED_DEFAULT)),
-        None if hovered => (tk(idx::REACTION_BACKGROUND_HOVER), tk(idx::REACTION_BORDER_HOVER)),
-        None => (tk(idx::REACTION_BACKGROUND_DEFAULT), gpui::transparent_black()),
+        None if me_burst => (
+            tk(idx::REACTION_BACKGROUND_REACTED_DEFAULT),
+            tk(idx::REACTION_BORDER_REACTED_DEFAULT),
+        ),
+        None if hovered => (
+            tk(idx::REACTION_BACKGROUND_HOVER),
+            tk(idx::REACTION_BORDER_HOVER),
+        ),
+        None => (
+            tk(idx::REACTION_BACKGROUND_DEFAULT),
+            gpui::transparent_black(),
+        ),
     };
     let pill = div()
         .id(("reaction-burst", ix))
@@ -228,20 +336,34 @@ pub fn burst_pill(p: BurstPillProps, on_hover: impl Fn(bool, bool, &mut Window, 
         .items_center()
         .gap(z(6.))
         .border_1()
-        .map(|d| if read_only { d.cursor_not_allowed() } else { d.cursor_pointer() })
+        .map(|d| {
+            if read_only {
+                d.cursor_not_allowed()
+            } else {
+                d.cursor_pointer()
+            }
+        })
         .child(probe)
         .children(pal.map(|p| burst::glow(p.accent_rgba(0.35))))
         .map(|d| match shake {
-            Some((_, _, deg)) => d.border_color(gpui::transparent_black()).child(burst::tilted(fill, edge, deg)),
+            Some((_, _, deg)) => d
+                .border_color(gpui::transparent_black())
+                .child(burst::tilted(fill, edge, deg)),
             None => d.bg(fill).border_color(edge),
         })
-        .node("reaction", move || format!("message-reaction-burst-{}-{ix}", id.0))
+        .node("reaction", move || {
+            format!("message-reaction-burst-{}-{ix}", id.0)
+        })
         .child(emoji_el)
         .child(
             count_label(r.burst_count)
                 .map(|d| match pal {
                     Some(p) => d.text_color(p.accent_rgba(1.)),
-                    None => d.text_color(tk(if me_burst { idx::REACTION_TEXT_REACTED_DEFAULT } else { idx::TEXT_SUBTLE })),
+                    None => d.text_color(tk(if me_burst {
+                        idx::REACTION_TEXT_REACTED_DEFAULT
+                    } else {
+                        idx::TEXT_SUBTLE
+                    })),
                 })
                 .child(SharedString::from(r.burst_count.to_string())),
         )

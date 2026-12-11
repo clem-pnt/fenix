@@ -49,7 +49,11 @@ pub struct SemVer {
 
 impl SemVer {
     pub fn parse(raw: &str) -> Option<Self> {
-        let s = raw.trim().strip_prefix('v').or_else(|| raw.trim().strip_prefix('V')).unwrap_or(raw.trim());
+        let s = raw
+            .trim()
+            .strip_prefix('v')
+            .or_else(|| raw.trim().strip_prefix('V'))
+            .unwrap_or(raw.trim());
         let s = s.split('+').next()?;
         let (core, pre_str) = match s.split_once('-') {
             Some((c, p)) => (c, Some(p)),
@@ -82,11 +86,21 @@ impl SemVer {
             }
             None => None,
         };
-        Some(Self { major, minor, patch, pre })
+        Some(Self {
+            major,
+            minor,
+            patch,
+            pre,
+        })
     }
 
     pub fn current() -> Self {
-        Self::parse(env!("CARGO_PKG_VERSION")).unwrap_or(Self { major: 0, minor: 0, patch: 0, pre: None })
+        Self::parse(env!("CARGO_PKG_VERSION")).unwrap_or(Self {
+            major: 0,
+            minor: 0,
+            patch: 0,
+            pre: None,
+        })
     }
 
     pub fn is_prerelease(&self) -> bool {
@@ -145,7 +159,9 @@ impl Platform {
             if std::env::var_os("APPIMAGE").is_some() {
                 return Platform::LinuxAppImage;
             }
-            let in_usr = std::env::current_exe().ok().is_some_and(|p| p.starts_with("/usr/"));
+            let in_usr = std::env::current_exe()
+                .ok()
+                .is_some_and(|p| p.starts_with("/usr/"));
             if in_usr && Path::new("/usr/bin/dpkg").exists() {
                 return Platform::LinuxDeb;
             }
@@ -181,17 +197,29 @@ pub fn select_asset(assets: &[ReleaseAsset], platform: Platform) -> Option<Relea
     let find_any = |needles: &[&str]| -> Option<ReleaseAsset> {
         for needle in needles {
             let n = needle.to_ascii_lowercase();
-            if let Some(a) = assets.iter().find(|a| a.name.to_ascii_lowercase().ends_with(&n)) {
+            if let Some(a) = assets
+                .iter()
+                .find(|a| a.name.to_ascii_lowercase().ends_with(&n))
+            {
                 return Some(a.clone());
             }
         }
         None
     };
     match platform {
-        Platform::WindowsX64 => find_any(&["windows-x86_64.exe", ".exe", "windows-x86_64.zip", ".zip"]),
-        Platform::LinuxAppImage => find_any(&["x86_64.appimage", ".appimage", "linux-x86_64.tar.gz"]),
+        Platform::WindowsX64 => {
+            find_any(&["windows-x86_64.exe", ".exe", "windows-x86_64.zip", ".zip"])
+        }
+        Platform::LinuxAppImage => {
+            find_any(&["x86_64.appimage", ".appimage", "linux-x86_64.tar.gz"])
+        }
         Platform::LinuxDeb => find_any(&["amd64.deb", ".deb", "linux-x86_64.tar.gz"]),
-        Platform::LinuxTarGz => find_any(&["linux-x86_64.tar.gz", ".tar.gz", "x86_64.appimage", ".appimage"]),
+        Platform::LinuxTarGz => find_any(&[
+            "linux-x86_64.tar.gz",
+            ".tar.gz",
+            "x86_64.appimage",
+            ".appimage",
+        ]),
         Platform::MacOsUniversal => find_any(&["macos-universal.dmg", ".dmg"]),
     }
 }
@@ -199,7 +227,10 @@ pub fn select_asset(assets: &[ReleaseAsset], platform: Platform) -> Option<Relea
 pub fn find_sha256sums(assets: &[ReleaseAsset]) -> Option<String> {
     assets
         .iter()
-        .find(|a| a.name.eq_ignore_ascii_case("SHA256SUMS.txt") || a.name.eq_ignore_ascii_case("SHA256SUMS"))
+        .find(|a| {
+            a.name.eq_ignore_ascii_case("SHA256SUMS.txt")
+                || a.name.eq_ignore_ascii_case("SHA256SUMS")
+        })
         .map(|a| a.download_url.clone())
 }
 
@@ -214,7 +245,10 @@ pub fn parse_sha256sums(text: &str, filename: &str) -> Option<String> {
         let rest = parts.next()?.trim();
         let name = rest.strip_prefix('*').unwrap_or(rest).trim();
         let base = name.rsplit('/').next().unwrap_or(name);
-        if (name == filename || base == filename) && hash.len() == 64 && hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        if (name == filename || base == filename)
+            && hash.len() == 64
+            && hash.bytes().all(|b| b.is_ascii_hexdigit())
+        {
             return Some(hash.to_ascii_lowercase());
         }
     }
@@ -239,19 +273,34 @@ pub fn verify_sha256(bytes: &[u8], expected_hex: &str) -> bool {
     sha256_hex(bytes).eq_ignore_ascii_case(expected)
 }
 
-pub fn parse_releases_json(json: &str, current: &SemVer, include_prerelease: bool, platform: Platform) -> Option<ReleaseInfo> {
-    let items = serde_json::from_str::<Value>(json).ok()?.as_array()?.clone();
+pub fn parse_releases_json(
+    json: &str,
+    current: &SemVer,
+    include_prerelease: bool,
+    platform: Platform,
+) -> Option<ReleaseInfo> {
+    let items = serde_json::from_str::<Value>(json)
+        .ok()?
+        .as_array()?
+        .clone();
     let allow_pre = include_prerelease || current.is_prerelease();
     let mut best: Option<(SemVer, ReleaseInfo)> = None;
     for item in items {
         if item.get("draft").and_then(Value::as_bool).unwrap_or(false) {
             continue;
         }
-        let tag = item.get("tag_name").and_then(Value::as_str).unwrap_or_default();
+        let tag = item
+            .get("tag_name")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let Some(ver) = SemVer::parse(tag) else {
             continue;
         };
-        let is_pre = item.get("prerelease").and_then(Value::as_bool).unwrap_or(false) || ver.is_prerelease();
+        let is_pre = item
+            .get("prerelease")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+            || ver.is_prerelease();
         if is_pre && !allow_pre {
             continue;
         }
@@ -275,10 +324,27 @@ pub fn parse_releases_json(json: &str, current: &SemVer, include_prerelease: boo
             .unwrap_or_default();
         let asset = select_asset(&assets, platform);
         let sha256sums_url = find_sha256sums(&assets);
-        let name = item.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(tag).to_owned();
-        let body = item.get("body").and_then(Value::as_str).unwrap_or_default().to_owned();
-        let html_url = item.get("html_url").and_then(Value::as_str).unwrap_or(RELEASES_PAGE_URL).to_owned();
-        let published_at = item.get("published_at").and_then(Value::as_str).unwrap_or_default().to_owned();
+        let name = item
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(tag)
+            .to_owned();
+        let body = item
+            .get("body")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let html_url = item
+            .get("html_url")
+            .and_then(Value::as_str)
+            .unwrap_or(RELEASES_PAGE_URL)
+            .to_owned();
+        let published_at = item
+            .get("published_at")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
         let info = ReleaseInfo {
             tag: tag.to_owned(),
             name,
@@ -318,10 +384,20 @@ pub enum UpdateStatus {
     Checking,
     UpToDate,
     Available(ReleaseInfo),
-    Downloading { release: ReleaseInfo, downloaded: u64, total: u64 },
+    Downloading {
+        release: ReleaseInfo,
+        downloaded: u64,
+        total: u64,
+    },
     Verifying(ReleaseInfo),
-    ReadyToRestart { release: ReleaseInfo, path: PathBuf },
-    Installed { release: ReleaseInfo, path: PathBuf },
+    ReadyToRestart {
+        release: ReleaseInfo,
+        path: PathBuf,
+    },
+    Installed {
+        release: ReleaseInfo,
+        path: PathBuf,
+    },
     Error(String),
 }
 
@@ -358,7 +434,9 @@ fn set_status(next: UpdateStatus, on_change: &dyn Fn()) {
 pub fn status() -> UpdateStatus {
     let remote = state().read().clone();
     match remote {
-        UpdateStatus::Downloading { .. } | UpdateStatus::Verifying(_) | UpdateStatus::ReadyToRestart { .. } => remote,
+        UpdateStatus::Downloading { .. }
+        | UpdateStatus::Verifying(_)
+        | UpdateStatus::ReadyToRestart { .. } => remote,
         _ => crate::local_update::ready().unwrap_or(remote),
     }
 }
@@ -394,10 +472,15 @@ fn check_disabled(flag: Option<std::ffi::OsString>) -> bool {
 }
 
 pub fn check_now(include_beta: bool, on_change: Arc<dyn Fn() + Send + Sync>) {
-    if MOCKED.load(AtomicOrdering::Relaxed) || check_disabled(std::env::var_os("PHX_NO_UPDATE_CHECK")) {
+    if MOCKED.load(AtomicOrdering::Relaxed)
+        || check_disabled(std::env::var_os("PHX_NO_UPDATE_CHECK"))
+    {
         return;
     }
-    if matches!(status(), UpdateStatus::Checking | UpdateStatus::Downloading { .. } | UpdateStatus::Verifying(_)) {
+    if matches!(
+        status(),
+        UpdateStatus::Checking | UpdateStatus::Downloading { .. } | UpdateStatus::Verifying(_)
+    ) {
         return;
     }
     set_status(UpdateStatus::Checking, &*on_change);
@@ -430,7 +513,8 @@ pub fn check_now(include_beta: bool, on_change: Arc<dyn Fn() + Send + Sync>) {
 }
 
 fn updates_dir() -> Result<PathBuf, String> {
-    let base = phoenix_base::paths::cache_dir().ok_or_else(|| "cache directory unavailable".to_owned())?;
+    let base =
+        phoenix_base::paths::cache_dir().ok_or_else(|| "cache directory unavailable".to_owned())?;
     let dir = base.join("updates");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
@@ -444,7 +528,11 @@ fn open_path_in_os(path: &Path) {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
-        let _ = std::process::Command::new("cmd").args(["/C", "start", ""]).arg(path).creation_flags(0x0800_0000).spawn();
+        let _ = std::process::Command::new("cmd")
+            .args(["/C", "start", ""])
+            .arg(path)
+            .creation_flags(0x0800_0000)
+            .spawn();
     }
 }
 
@@ -470,14 +558,27 @@ fn try_atomic_replace_appimage(downloaded: &Path) -> Option<PathBuf> {
 
 pub fn download_and_install(release: ReleaseInfo, on_change: Arc<dyn Fn() + Send + Sync>) {
     let Some(asset) = release.asset.clone() else {
-        set_status(UpdateStatus::Error("no compatible asset for this platform".to_owned()), &*on_change);
+        set_status(
+            UpdateStatus::Error("no compatible asset for this platform".to_owned()),
+            &*on_change,
+        );
         return;
     };
     let Some(sums_url) = release.sha256sums_url.clone() else {
-        set_status(UpdateStatus::Error("release is missing a SHA256 checksum file".to_owned()), &*on_change);
+        set_status(
+            UpdateStatus::Error("release is missing a SHA256 checksum file".to_owned()),
+            &*on_change,
+        );
         return;
     };
-    set_status(UpdateStatus::Downloading { release: release.clone(), downloaded: 0, total: asset.size }, &*on_change);
+    set_status(
+        UpdateStatus::Downloading {
+            release: release.clone(),
+            downloaded: 0,
+            total: asset.size,
+        },
+        &*on_change,
+    );
     std::thread::spawn(move || {
         let on_c = on_change.clone();
         let rel = release.clone();
@@ -496,7 +597,10 @@ pub fn download_and_install(release: ReleaseInfo, on_change: Arc<dyn Fn() + Send
                 .await
                 .map_err(|e| format!("could not fetch SHA256 checksums: {e}"))?;
             if !sums_resp.status().is_success() {
-                return Err(format!("could not fetch SHA256 checksums: HTTP {}", sums_resp.status().as_u16()));
+                return Err(format!(
+                    "could not fetch SHA256 checksums: HTTP {}",
+                    sums_resp.status().as_u16()
+                ));
             }
             let sums_text = sums_resp
                 .text()
@@ -504,7 +608,11 @@ pub fn download_and_install(release: ReleaseInfo, on_change: Arc<dyn Fn() + Send
                 .map_err(|e| format!("could not read SHA256 checksums: {e}"))?;
             let expected = parse_sha256sums(&sums_text, &asset.name)
                 .ok_or_else(|| format!("missing valid SHA256 checksum for {}", asset.name))?;
-            let mut resp = client.get(&asset.download_url).send().await.map_err(|e| e.to_string())?;
+            let mut resp = client
+                .get(&asset.download_url)
+                .send()
+                .await
+                .map_err(|e| e.to_string())?;
             if !resp.status().is_success() {
                 return Err(format!("HTTP {}", resp.status().as_u16()));
             }
@@ -519,7 +627,14 @@ pub fn download_and_install(release: ReleaseInfo, on_change: Arc<dyn Fn() + Send
                 downloaded += chunk.len() as u64;
                 if downloaded - last_reported >= 128 * 1024 || downloaded == total {
                     last_reported = downloaded;
-                    set_status(UpdateStatus::Downloading { release: rel.clone(), downloaded, total }, &*on_c);
+                    set_status(
+                        UpdateStatus::Downloading {
+                            release: rel.clone(),
+                            downloaded,
+                            total,
+                        },
+                        &*on_c,
+                    );
                 }
             }
             file.flush().map_err(|e| e.to_string())?;
@@ -538,7 +653,13 @@ pub fn download_and_install(release: ReleaseInfo, on_change: Arc<dyn Fn() + Send
         match res {
             Ok(path) => {
                 if let Some(replaced) = try_atomic_replace_appimage(&path) {
-                    set_status(UpdateStatus::ReadyToRestart { release, path: replaced }, &*on_change);
+                    set_status(
+                        UpdateStatus::ReadyToRestart {
+                            release,
+                            path: replaced,
+                        },
+                        &*on_change,
+                    );
                 } else {
                     open_path_in_os(&path);
                     set_status(UpdateStatus::Installed { release, path }, &*on_change);
@@ -552,7 +673,11 @@ pub fn download_and_install(release: ReleaseInfo, on_change: Arc<dyn Fn() + Send
 pub const RESTART_ENV: &str = "PHOENIX_RESTART_FROM";
 
 pub fn wait_for_restarted_instance() -> bool {
-    let Some(pid) = std::env::var(RESTART_ENV).ok().and_then(|v| v.parse::<u32>().ok()).filter(|p| *p != std::process::id()) else {
+    let Some(pid) = std::env::var(RESTART_ENV)
+        .ok()
+        .and_then(|v| v.parse::<u32>().ok())
+        .filter(|p| *p != std::process::id())
+    else {
         return false;
     };
     let deadline = std::time::Instant::now() + Duration::from_secs(10);
@@ -563,13 +688,17 @@ pub fn wait_for_restarted_instance() -> bool {
 }
 
 fn process_alive(pid: u32) -> bool {
-    std::fs::read_to_string(format!("/proc/{pid}/stat")).ok().as_deref().and_then(stat_state).is_some_and(|c| c != 'Z' && c != 'X')
+    std::fs::read_to_string(format!("/proc/{pid}/stat"))
+        .ok()
+        .as_deref()
+        .and_then(stat_state)
+        .is_some_and(|c| c != 'Z' && c != 'X')
 }
 
 fn stat_state(stat: &str) -> Option<char> {
-    stat.rsplit_once(')').and_then(|(_, rest)| rest.trim_start().chars().next())
+    stat.rsplit_once(')')
+        .and_then(|(_, rest)| rest.trim_start().chars().next())
 }
-
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangelogEntry {
@@ -597,18 +726,28 @@ pub fn parse_changelog(json: &str) -> Vec<ChangelogEntry> {
     let Ok(Value::Array(items)) = serde_json::from_str::<Value>(json) else {
         return Vec::new();
     };
-    let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let s = |v: &Value, k: &str| {
+        v.get(k)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
     items
         .iter()
         .filter(|i| !i.get("draft").and_then(Value::as_bool).unwrap_or(false))
         .map(|i| {
             let tag = s(i, "tag_name");
-            let name = Some(s(i, "name")).filter(|n| !n.is_empty()).unwrap_or_else(|| tag.clone());
+            let name = Some(s(i, "name"))
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| tag.clone());
             ChangelogEntry {
                 name,
                 body: s(i, "body").replace("\r\n", "\n"),
                 published_at: s(i, "published_at"),
-                prerelease: i.get("prerelease").and_then(Value::as_bool).unwrap_or(false),
+                prerelease: i
+                    .get("prerelease")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
                 tag,
             }
         })
@@ -640,7 +779,12 @@ pub fn spawn_changelog<T: 'static>(cx: &mut gpui::Context<T>) {
     let (tx, rx) = futures::channel::oneshot::channel::<Changelog>();
     std::thread::spawn(move || {
         let res = phoenix_base::net::block_on(async {
-            let resp = http_client()?.get(RELEASES_API_URL).header("Accept", "application/vnd.github+json").send().await.map_err(|e| e.to_string())?;
+            let resp = http_client()?
+                .get(RELEASES_API_URL)
+                .header("Accept", "application/vnd.github+json")
+                .send()
+                .await
+                .map_err(|e| e.to_string())?;
             if !resp.status().is_success() {
                 return Err(format!("HTTP {}", resp.status().as_u16()));
             }
@@ -680,7 +824,10 @@ pub fn spawn_install<T: 'static>(release: ReleaseInfo, cx: &mut gpui::Context<T>
 mod tests {
     #[test]
     fn a_restart_waits_only_for_a_live_previous_instance() {
-        assert_eq!(super::stat_state("4242 (discord (phx)) Z 1 4242"), Some('Z'));
+        assert_eq!(
+            super::stat_state("4242 (discord (phx)) Z 1 4242"),
+            Some('Z')
+        );
         assert_eq!(super::stat_state("7 (phoenix) S 1 7"), Some('S'));
         assert_eq!(super::stat_state("garbage"), None);
         if cfg!(target_os = "linux") {
@@ -738,31 +885,90 @@ mod tests {
         assert!(v("0.1.0-beta.3.2") > v("0.1.0-beta.3"));
         assert!(SemVer::current() >= v("0.1.0-beta.3.3"));
         let json = r#"[{"tag_name":"v0.1.0-beta.3.2","draft":false,"prerelease":true,"body":"","html_url":"https://example/b332","assets":[]}]"#;
-        assert!(parse_releases_json(json, &v("0.1.0-beta.3.3"), true, Platform::LinuxAppImage).is_none());
+        assert!(
+            parse_releases_json(json, &v("0.1.0-beta.3.3"), true, Platform::LinuxAppImage)
+                .is_none()
+        );
     }
 
     #[test]
     fn artifact_selection_matches_each_os() {
         let assets = vec![
-            ReleaseAsset { name: "fenix-0.2.0-windows-x86_64.exe".into(), download_url: "u/win.exe".into(), size: 10 },
-            ReleaseAsset { name: "fenix-0.2.0-windows-x86_64.zip".into(), download_url: "u/win.zip".into(), size: 11 },
-            ReleaseAsset { name: "fenix-0.2.0-x86_64.AppImage".into(), download_url: "u/appimage".into(), size: 12 },
-            ReleaseAsset { name: "fenix-0.2.0-amd64.deb".into(), download_url: "u/deb".into(), size: 13 },
-            ReleaseAsset { name: "fenix-0.2.0-linux-x86_64.tar.gz".into(), download_url: "u/tar.gz".into(), size: 14 },
-            ReleaseAsset { name: "fenix-0.2.0-macos-universal.dmg".into(), download_url: "u/dmg".into(), size: 15 },
-            ReleaseAsset { name: "SHA256SUMS.txt".into(), download_url: "u/sums".into(), size: 16 },
+            ReleaseAsset {
+                name: "fenix-0.2.0-windows-x86_64.exe".into(),
+                download_url: "u/win.exe".into(),
+                size: 10,
+            },
+            ReleaseAsset {
+                name: "fenix-0.2.0-windows-x86_64.zip".into(),
+                download_url: "u/win.zip".into(),
+                size: 11,
+            },
+            ReleaseAsset {
+                name: "fenix-0.2.0-x86_64.AppImage".into(),
+                download_url: "u/appimage".into(),
+                size: 12,
+            },
+            ReleaseAsset {
+                name: "fenix-0.2.0-amd64.deb".into(),
+                download_url: "u/deb".into(),
+                size: 13,
+            },
+            ReleaseAsset {
+                name: "fenix-0.2.0-linux-x86_64.tar.gz".into(),
+                download_url: "u/tar.gz".into(),
+                size: 14,
+            },
+            ReleaseAsset {
+                name: "fenix-0.2.0-macos-universal.dmg".into(),
+                download_url: "u/dmg".into(),
+                size: 15,
+            },
+            ReleaseAsset {
+                name: "SHA256SUMS.txt".into(),
+                download_url: "u/sums".into(),
+                size: 16,
+            },
         ];
-        assert_eq!(select_asset(&assets, Platform::WindowsX64).unwrap().download_url, "u/win.exe");
-        assert_eq!(select_asset(&assets, Platform::LinuxAppImage).unwrap().download_url, "u/appimage");
-        assert_eq!(select_asset(&assets, Platform::LinuxDeb).unwrap().download_url, "u/deb");
-        assert_eq!(select_asset(&assets, Platform::LinuxTarGz).unwrap().download_url, "u/tar.gz");
-        assert_eq!(select_asset(&assets, Platform::MacOsUniversal).unwrap().download_url, "u/dmg");
+        assert_eq!(
+            select_asset(&assets, Platform::WindowsX64)
+                .unwrap()
+                .download_url,
+            "u/win.exe"
+        );
+        assert_eq!(
+            select_asset(&assets, Platform::LinuxAppImage)
+                .unwrap()
+                .download_url,
+            "u/appimage"
+        );
+        assert_eq!(
+            select_asset(&assets, Platform::LinuxDeb)
+                .unwrap()
+                .download_url,
+            "u/deb"
+        );
+        assert_eq!(
+            select_asset(&assets, Platform::LinuxTarGz)
+                .unwrap()
+                .download_url,
+            "u/tar.gz"
+        );
+        assert_eq!(
+            select_asset(&assets, Platform::MacOsUniversal)
+                .unwrap()
+                .download_url,
+            "u/dmg"
+        );
         assert_eq!(find_sha256sums(&assets).as_deref(), Some("u/sums"));
     }
 
     #[test]
     fn sha256_known_vector() {
-        assert_eq!(sha256_hex(b"abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[test]
@@ -778,7 +984,10 @@ mod tests {
         let sums = format!(
             "# checksums\n{digest}  dist/fenix-0.2.0-x86_64.AppImage\n0000000000000000000000000000000000000000000000000000000000000000 *other.zip\n"
         );
-        assert_eq!(parse_sha256sums(&sums, "fenix-0.2.0-x86_64.AppImage").as_deref(), Some(digest.as_str()));
+        assert_eq!(
+            parse_sha256sums(&sums, "fenix-0.2.0-x86_64.AppImage").as_deref(),
+            Some(digest.as_str())
+        );
         assert_eq!(
             parse_sha256sums(&sums, "other.zip").as_deref(),
             Some("0000000000000000000000000000000000000000000000000000000000000000")
@@ -796,10 +1005,12 @@ mod tests {
         let stable = SemVer::parse("0.1.0").unwrap();
         let beta = SemVer::parse("0.1.0-beta.1").unwrap();
 
-        let r_stable_no_beta = parse_releases_json(json, &stable, false, Platform::LinuxAppImage).unwrap();
+        let r_stable_no_beta =
+            parse_releases_json(json, &stable, false, Platform::LinuxAppImage).unwrap();
         assert_eq!(r_stable_no_beta.tag, "v0.1.5");
 
-        let r_stable_with_beta = parse_releases_json(json, &stable, true, Platform::LinuxAppImage).unwrap();
+        let r_stable_with_beta =
+            parse_releases_json(json, &stable, true, Platform::LinuxAppImage).unwrap();
         assert_eq!(r_stable_with_beta.tag, "v0.2.0-beta.2");
 
         let r_beta_user = parse_releases_json(json, &beta, false, Platform::LinuxAppImage).unwrap();

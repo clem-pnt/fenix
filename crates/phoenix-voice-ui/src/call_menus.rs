@@ -137,7 +137,11 @@ pub struct MoreCtx {
 pub fn more_layout(c: MoreCtx) -> Vec<MoreEntry> {
     use MoreEntry as M;
     let mut groups: Vec<Vec<MoreEntry>> = Vec::new();
-    groups.push(if !c.stage && !c.private && c.can_invite { vec![M::InviteFriends] } else { vec![] });
+    groups.push(if !c.stage && !c.private && c.can_invite {
+        vec![M::InviteFriends]
+    } else {
+        vec![]
+    });
     let mut view = Vec::new();
     if !c.remote && !c.stage {
         view.push(M::GridView);
@@ -158,7 +162,11 @@ pub fn more_layout(c: MoreCtx) -> Vec<MoreEntry> {
         settings.push(M::Region);
     }
     groups.push(settings);
-    groups.push(if c.stream_selected { vec![M::ReportStream] } else { vec![] });
+    groups.push(if c.stream_selected {
+        vec![M::ReportStream]
+    } else {
+        vec![]
+    });
     let mut out = Vec::new();
     for g in groups.into_iter().filter(|g| !g.is_empty()) {
         if !out.is_empty() {

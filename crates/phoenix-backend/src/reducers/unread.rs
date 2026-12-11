@@ -13,7 +13,9 @@ pub fn call_voice_state(calls: &mut HashMap<Id, Vec<Id>>, dm: Option<Id>, user: 
 }
 
 pub fn first_unread(msgs: &[Message], last: Id, me: Id) -> Option<Id> {
-    msgs.iter().find(|m| m.id > last && m.author != me).map(|m| m.id)
+    msgs.iter()
+        .find(|m| m.id > last && m.author != me)
+        .map(|m| m.id)
 }
 
 #[cfg(test)]
@@ -35,7 +37,11 @@ mod moved_tests {
 
     #[test]
     fn unread_marker_skips_own() {
-        let mk = |id, author| Message { id: Id(id), author: Id(author), ..Default::default() };
+        let mk = |id, author| Message {
+            id: Id(id),
+            author: Id(author),
+            ..Default::default()
+        };
         let msgs = [mk(1, 5), mk(2, 1), mk(3, 5)];
         assert_eq!(first_unread(&msgs, Id(1), Id(1)), Some(Id(3)));
         assert_eq!(first_unread(&msgs, Id(3), Id(1)), None);

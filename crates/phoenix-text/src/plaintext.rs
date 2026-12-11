@@ -387,7 +387,6 @@ pub const LANGUAGES: &[&str] = &[
     "zep",
 ];
 
-
 pub const MARKDOWN: &[&str] = &["markdown", "md", "mkd", "mkdown"];
 pub const RANGE: &str = "bytes=0-50000";
 pub const COLLAPSED_LINES: usize = 6;
@@ -414,7 +413,9 @@ pub struct Entry {
 
 impl Entry {
     pub fn language(&self, filename: &str) -> String {
-        self.language.clone().unwrap_or_else(|| extension(filename).to_owned())
+        self.language
+            .clone()
+            .unwrap_or_else(|| extension(filename).to_owned())
     }
 
     pub fn renders_markdown(&self, filename: &str) -> bool {
@@ -424,17 +425,33 @@ impl Entry {
 
 pub fn filter_languages(query: &str) -> Vec<&'static str> {
     let q = query.trim().to_lowercase();
-    LANGUAGES.iter().copied().filter(|l| q.is_empty() || l.contains(q.as_str())).collect()
+    LANGUAGES
+        .iter()
+        .copied()
+        .filter(|l| q.is_empty() || l.contains(q.as_str()))
+        .collect()
 }
 
 pub fn remaining(content_range: Option<&str>, received: u64) -> u64 {
-    content_range.and_then(|r| r.rsplit('/').next()).and_then(|t| t.parse::<u64>().ok()).map_or(0, |total| total.saturating_sub(received))
+    content_range
+        .and_then(|r| r.rsplit('/').next())
+        .and_then(|t| t.parse::<u64>().ok())
+        .map_or(0, |total| total.saturating_sub(received))
 }
 
 pub fn visible(text: &str, expanded: bool, bytes_left: u64) -> (String, Option<(bool, usize)>) {
     let lines: Vec<&str> = text.split('\n').collect();
-    let limit = if expanded { EXPANDED_LINES } else { COLLAPSED_LINES };
-    let shown = lines.iter().take(limit).copied().collect::<Vec<_>>().join("\n");
+    let limit = if expanded {
+        EXPANDED_LINES
+    } else {
+        COLLAPSED_LINES
+    };
+    let shown = lines
+        .iter()
+        .take(limit)
+        .copied()
+        .collect::<Vec<_>>()
+        .join("\n");
     let whole = bytes_left == 0;
     let more = lines.len().saturating_sub(limit);
     let notice = if whole && expanded && more > 0 {
@@ -461,7 +478,10 @@ mod tests {
 
     #[test]
     fn fetched_text_drops_the_characters_the_client_strips() {
-        assert_eq!(sanitize("a\r\nb\tc\u{FEFF}d\u{200B}e\u{00A0}f\u{3164}g\u{2028}h"), "a\nb\tcdefgh");
+        assert_eq!(
+            sanitize("a\r\nb\tc\u{FEFF}d\u{200B}e\u{00A0}f\u{3164}g\u{2028}h"),
+            "a\nb\tcdefgh"
+        );
         assert_eq!(sanitize("fn main() {\n    x\n}"), "fn main() {\n    x\n}");
     }
 
@@ -477,7 +497,10 @@ mod tests {
 
     #[test]
     fn language_choice_drives_highlight_and_markdown() {
-        let mut e = Entry { markdown: true, ..Default::default() };
+        let mut e = Entry {
+            markdown: true,
+            ..Default::default()
+        };
         assert_eq!(e.language("notes.md"), "md");
         assert!(e.renders_markdown("notes.md"));
         assert!(!e.renders_markdown("main.rs"));
@@ -495,7 +518,10 @@ mod tests {
 
     #[test]
     fn collapsed_view_keeps_six_lines() {
-        let text = (1..=10).map(|n| n.to_string()).collect::<Vec<_>>().join("\n");
+        let text = (1..=10)
+            .map(|n| n.to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
         let (shown, notice) = visible(&text, false, 0);
         assert_eq!(shown.lines().count(), 6);
         assert_eq!(notice, Some((true, 4)));

@@ -1,6 +1,9 @@
 use std::cell::{Cell, RefCell};
 
-use gpui::{AnimationExt as _, AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div, img, prelude::*};
+use gpui::{
+    AnimationExt as _, AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString,
+    Styled, Window, div, img, prelude::*,
+};
 use serde_json::Value;
 
 use phoenix_theme::{generated::idx, z};
@@ -93,59 +96,98 @@ pub fn days_of(v: &Value) -> Vec<DayOffer> {
 }
 
 pub fn has_sequenced_offer(promos: &Value) -> bool {
-    promos.get("promotions").and_then(Value::as_array).into_iter().flatten().any(|p| {
-        p.pointer("/tenant_metadata/collectibles/type").and_then(Value::as_str) == Some(SEQUENCED_OFFER)
-    })
+    promos
+        .get("promotions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .any(|p| {
+            p.pointer("/tenant_metadata/collectibles/type")
+                .and_then(Value::as_str)
+                == Some(SEQUENCED_OFFER)
+        })
 }
 
 pub fn open_position(promos: &Value, collection: &str, now: i64) -> Option<u32> {
-    promos.get("promotions").and_then(Value::as_array).into_iter().flatten().find_map(|p| {
-        let meta = p.get("tenant_metadata")?.get("collectibles")?;
-        if meta.get("type")?.as_str()? != SEQUENCED_OFFER || meta.get("collection_id")?.as_str()? != collection || !active(p, now) {
-            return None;
-        }
-        u32::try_from(meta.get("position")?.as_u64()?).ok()
-    })
+    promos
+        .get("promotions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find_map(|p| {
+            let meta = p.get("tenant_metadata")?.get("collectibles")?;
+            if meta.get("type")?.as_str()? != SEQUENCED_OFFER
+                || meta.get("collection_id")?.as_str()? != collection
+                || !active(p, now)
+            {
+                return None;
+            }
+            u32::try_from(meta.get("position")?.as_u64()?).ok()
+        })
 }
 
 fn active(p: &Value, now: i64) -> bool {
-    rfc3339(p.get("starts_at")).is_none_or(|s| s <= now) && rfc3339(p.get("ends_at")).is_none_or(|e| e > now)
+    rfc3339(p.get("starts_at")).is_none_or(|s| s <= now)
+        && rfc3339(p.get("ends_at")).is_none_or(|e| e > now)
 }
 
 pub fn sequenced_sale(promos: &Value, b: &Value, now: i64) -> Option<CollectionSale> {
     let category = b.get("category_sku_id")?.as_str()?;
-    promos.get("promotions").and_then(Value::as_array).into_iter().flatten().find_map(|p| {
-        let meta = p.get("tenant_metadata")?.get("collectibles")?;
-        if meta.get("type")?.as_str()? != SEQUENCED_OFFER || meta.get("collection_id")?.as_str()? != category {
-            return None;
-        }
-        let ends_at = rfc3339(p.get("ends_at"))?;
-        if !active(p, now) {
-            return None;
-        }
-        let style = match meta.get("countdown_style").and_then(Value::as_str) {
-            Some("LIGHT") => CountdownStyle::Light,
-            Some("GRADIENT_V1") => CountdownStyle::GradientV1,
-            Some("TRANSPARENT") => CountdownStyle::Transparent,
-            _ => CountdownStyle::Dark,
-        };
-        Some(CollectionSale {
-            collection_name: b.get("name").and_then(Value::as_str).unwrap_or_default().to_owned().into(),
-            category: category.parse().ok(),
-            percent_off: 0,
-            ends_at,
-            style,
-            show_cta: meta.get("show_countdown_cta").and_then(Value::as_bool).unwrap_or(true),
-            align_left: meta.get("countdown_position").and_then(Value::as_str) == Some("LEFT"),
-            daily: true,
+    promos
+        .get("promotions")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find_map(|p| {
+            let meta = p.get("tenant_metadata")?.get("collectibles")?;
+            if meta.get("type")?.as_str()? != SEQUENCED_OFFER
+                || meta.get("collection_id")?.as_str()? != category
+            {
+                return None;
+            }
+            let ends_at = rfc3339(p.get("ends_at"))?;
+            if !active(p, now) {
+                return None;
+            }
+            let style = match meta.get("countdown_style").and_then(Value::as_str) {
+                Some("LIGHT") => CountdownStyle::Light,
+                Some("GRADIENT_V1") => CountdownStyle::GradientV1,
+                Some("TRANSPARENT") => CountdownStyle::Transparent,
+                _ => CountdownStyle::Dark,
+            };
+            Some(CollectionSale {
+                collection_name: b
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+                    .into(),
+                category: category.parse().ok(),
+                percent_off: 0,
+                ends_at,
+                style,
+                show_cta: meta
+                    .get("show_countdown_cta")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true),
+                align_left: meta.get("countdown_position").and_then(Value::as_str) == Some("LEFT"),
+                daily: true,
+            })
         })
-    })
 }
 
 pub fn category_products(home: &Value, catalog: &Value, category: &str) -> Option<Vec<u64>> {
-    categories(home).chain(categories(catalog)).find(|c| c.get("sku_id").and_then(Value::as_str) == Some(category)).map(|c| {
-        c.get("products").and_then(Value::as_array).into_iter().flatten().filter_map(|p| p.get("sku_id")?.as_str()?.parse().ok()).collect()
-    })
+    categories(home)
+        .chain(categories(catalog))
+        .find(|c| c.get("sku_id").and_then(Value::as_str) == Some(category))
+        .map(|c| {
+            c.get("products")
+                .and_then(Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|p| p.get("sku_id")?.as_str()?.parse().ok())
+                .collect()
+        })
 }
 
 pub fn expired(offers: &Value, has_open: bool, now: i64) -> bool {
@@ -155,7 +197,14 @@ pub fn expired(offers: &Value, has_open: bool, now: i64) -> bool {
     }
 }
 
-pub fn parse_daily(offers: &Value, promos: &Value, home: &Value, catalog: &Value, b: &Value, now: i64) -> Option<Daily> {
+pub fn parse_daily(
+    offers: &Value,
+    promos: &Value,
+    home: &Value,
+    catalog: &Value,
+    b: &Value,
+    now: i64,
+) -> Option<Daily> {
     let category = b.get("category_sku_id")?.as_str()?;
     if offers.get("collection_id")?.as_str()? != category {
         return None;
@@ -169,7 +218,14 @@ pub fn parse_daily(offers: &Value, promos: &Value, home: &Value, catalog: &Value
         collection: category.parse().ok()?,
         starts_at: rfc3339(offers.get("starts_at")),
         open,
-        help_article: offers.get("help_center_article_id").and_then(|v| v.as_str().map(str::to_owned).or_else(|| v.as_u64().map(|n| n.to_string()))).map(Into::into),
+        help_article: offers
+            .get("help_center_article_id")
+            .and_then(|v| {
+                v.as_str()
+                    .map(str::to_owned)
+                    .or_else(|| v.as_u64().map(|n| n.to_string()))
+            })
+            .map(Into::into),
         days,
         products: category_products(home, catalog, category)?,
     })
@@ -180,7 +236,12 @@ pub fn hint_position(days: &[DayOffer], open: Option<u32>) -> Option<u32> {
     days.iter().map(|d| d.day).filter(|&d| d > floor).min()
 }
 
-pub fn tile_state(day: u32, open: Option<u32>, hint: Option<u32>, open_revealed: bool) -> TileState {
+pub fn tile_state(
+    day: u32,
+    open: Option<u32>,
+    hint: Option<u32>,
+    open_revealed: bool,
+) -> TileState {
     if Some(day) == hint {
         return TileState::Hint;
     }
@@ -208,7 +269,11 @@ pub fn with_reveal(keys: &[String], user: u64, collection: u64, day: u32) -> Vec
         return keys.to_vec();
     }
     let prefix = format!("{user}:{collection}:");
-    keys.iter().filter(|k| k.starts_with(&prefix)).cloned().chain(std::iter::once(key)).collect()
+    keys.iter()
+        .filter(|k| k.starts_with(&prefix))
+        .cloned()
+        .chain(std::iter::once(key))
+        .collect()
 }
 
 fn reveals() -> Vec<String> {
@@ -242,7 +307,8 @@ pub fn reveal(user: u64, collection: u64, day: u32) {
 }
 
 pub fn initial_index(days: &[DayOffer], open: Option<u32>) -> usize {
-    open.and_then(|o| days.iter().position(|d| d.day == o)).map_or(0, |i| i.saturating_sub(1))
+    open.and_then(|o| days.iter().position(|d| d.day == o))
+        .map_or(0, |i| i.saturating_sub(1))
 }
 
 pub fn fit(inner: f32) -> usize {
@@ -299,10 +365,26 @@ pub fn measure_copy(window: &Window) {
     let mut font = phoenix_text::richtext::ui_font();
     font.weight = FontWeight::SEMIBOLD;
     let width = |t: &str| {
-        let run = gpui::TextRun { len: t.len(), font: font.clone(), color: gpui::black(), background_color: None, underline: None, strikethrough: None };
-        f32::from(window.text_system().layout_line(t, gpui::px(16.), &[run], None).width)
+        let run = gpui::TextRun {
+            len: t.len(),
+            font: font.clone(),
+            color: gpui::black(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        f32::from(
+            window
+                .text_system()
+                .layout_line(t, gpui::px(16.), &[run], None)
+                .width,
+        )
     };
-    let words: Vec<f32> = copy.split(' ').filter(|w| !w.is_empty()).map(width).collect();
+    let words: Vec<f32> = copy
+        .split(' ')
+        .filter(|w| !w.is_empty())
+        .map(width)
+        .collect();
     COPY_LINES.with(|l| l.set(wrap_lines(&words, width(" "), COPY_W)));
     COPY_MEASURED.with(|m| *m.borrow_mut() = Some(copy));
 }
@@ -317,7 +399,11 @@ pub fn reveal_date(code: &str, starts_at: Option<i64>, day: u32) -> Option<Strin
         let dot = if short == long { "" } else { "." };
         format!("{short}{dot} {}", local.day())
     } else {
-        format!("{} {}", local.day(), phoenix_i18n::intl::month_name(code, local.month(), true))
+        format!(
+            "{} {}",
+            local.day(),
+            phoenix_i18n::intl::month_name(code, local.month(), true)
+        )
     })
 }
 
@@ -344,14 +430,21 @@ fn day_number(day: u32, dim: bool) -> impl IntoElement {
                 .text_size(z(80.))
                 .line_height(z(80.))
                 .font_weight(FontWeight::BOLD)
-                .font_family(phoenix_text::fonts::display_family(phoenix_text::fonts::NITRO))
+                .font_family(phoenix_text::fonts::display_family(
+                    phoenix_text::fonts::NITRO,
+                ))
                 .text_color(gpui::rgb(DAY_FILL))
                 .child(day.to_string()),
         )
 }
 
 fn door_fill(d: gpui::Div) -> gpui::Div {
-    d.bg(gpui::linear_gradient(180., gpui::linear_color_stop(gpui::rgb(DOOR_TOP), 0.), gpui::linear_color_stop(gpui::rgb(DOOR_BOTTOM), 1.))).shadow(vec![gpui::BoxShadow {
+    d.bg(gpui::linear_gradient(
+        180.,
+        gpui::linear_color_stop(gpui::rgb(DOOR_TOP), 0.),
+        gpui::linear_color_stop(gpui::rgb(DOOR_BOTTOM), 1.),
+    ))
+    .shadow(vec![gpui::BoxShadow {
         color: gpui::white().opacity(0.3),
         offset: gpui::point(z(0.), z(0.)),
         blur_radius: z(10.4),
@@ -361,7 +454,12 @@ fn door_fill(d: gpui::Div) -> gpui::Div {
 }
 
 fn asset(u: &SharedString) -> AnyElement {
-    img(u.to_string()).absolute().inset_0().size_full().object_fit(gpui::ObjectFit::Cover).into_any_element()
+    img(u.to_string())
+        .absolute()
+        .inset_0()
+        .size_full()
+        .object_fit(gpui::ObjectFit::Cover)
+        .into_any_element()
 }
 
 fn overlay_primary(id: SharedString, label: SharedString) -> gpui::Stateful<gpui::Div> {
@@ -387,7 +485,8 @@ fn overlay_primary(id: SharedString, label: SharedString) -> gpui::Stateful<gpui
 
 fn locked_tile(d: &DayOffer, hint: bool, starts_at: Option<i64>, block: usize) -> AnyElement {
     let group: SharedString = format!("shop-day-{block}-{}", d.day).into();
-    let label = reveal_date(phoenix_i18n::locale(), starts_at, d.day).map(|date| phoenix_i18n::t!("shop.daily_reveal_on", date = date));
+    let label = reveal_date(phoenix_i18n::locale(), starts_at, d.day)
+        .map(|date| phoenix_i18n::t!("shop.daily_reveal_on", date = date));
     door_fill(div())
         .id(group.clone())
         .group(group.clone())
@@ -441,11 +540,21 @@ fn door(d: &DayOffer, group: Option<SharedString>) -> gpui::Div {
         .when(!d.large, |el| el.child(day_number(d.day, false)))
 }
 
-fn openable_tile<H: ShopHost>(d: &DayOffer, collection: u64, user: u64, block: usize, cx: &mut Context<H>) -> AnyElement {
+fn openable_tile<H: ShopHost>(
+    d: &DayOffer,
+    collection: u64,
+    user: u64,
+    block: usize,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let group: SharedString = format!("shop-day-{block}-{}", d.day).into();
     let day = d.day;
     let idle = d.idle.is_some();
-    let button = overlay_primary(format!("shop-day-reveal-{block}-{day}").into(), phoenix_i18n::t!("shop.daily_reveal")).on_click(cx.listener(move |_, _, _, cx| {
+    let button = overlay_primary(
+        format!("shop-day-reveal-{block}-{day}").into(),
+        phoenix_i18n::t!("shop.daily_reveal"),
+    )
+    .on_click(cx.listener(move |_, _, _, cx| {
         cx.stop_propagation();
         reveal(user, collection, day);
         if !phoenix_base::prefs::reduced_motion() {
@@ -459,7 +568,14 @@ fn openable_tile<H: ShopHost>(d: &DayOffer, collection: u64, user: u64, block: u
         .relative()
         .size_full()
         .rounded(z(8.))
-        .children(d.idle.as_ref().map(|u| img(u.to_string()).absolute().inset_0().size_full().rounded(z(8.)).object_fit(gpui::ObjectFit::Cover)))
+        .children(d.idle.as_ref().map(|u| {
+            img(u.to_string())
+                .absolute()
+                .inset_0()
+                .size_full()
+                .rounded(z(8.))
+                .object_fit(gpui::ObjectFit::Cover)
+        }))
         .child(
             div()
                 .relative()
@@ -472,12 +588,36 @@ fn openable_tile<H: ShopHost>(d: &DayOffer, collection: u64, user: u64, block: u
                     div()
                         .p(z(12.))
                         .when(!idle && !d.large, |el| el.bg(tk(idx::BACKGROUND_BRAND)))
-                        .when(d.large, |el| el.absolute().left_0().right_0().bottom_0().p(z(8.)).flex().flex_col().items_start())
-                        .when(d.large, |el| el.child(div().relative().h(z(85.)).mb(z(9.5)).child(day_number(day, false))))
+                        .when(d.large, |el| {
+                            el.absolute()
+                                .left_0()
+                                .right_0()
+                                .bottom_0()
+                                .p(z(8.))
+                                .flex()
+                                .flex_col()
+                                .items_start()
+                        })
+                        .when(d.large, |el| {
+                            el.child(
+                                div()
+                                    .relative()
+                                    .h(z(85.))
+                                    .mb(z(9.5))
+                                    .child(day_number(day, false)),
+                            )
+                        })
                         .child(button),
                 ),
         )
-        .child(div().absolute().inset_0().rounded(z(8.)).border_2().border_color(tk(idx::BORDER_SUBTLE)))
+        .child(
+            div()
+                .absolute()
+                .inset_0()
+                .rounded(z(8.))
+                .border_2()
+                .border_color(tk(idx::BORDER_SUBTLE)),
+        )
         .into_any_element()
 }
 
@@ -509,17 +649,41 @@ fn sliding_door(d: &DayOffer, block: usize, started: std::time::Instant) -> Opti
     )
 }
 
-pub fn tile<H: ShopHost>(app: &H, home: &Home, daily: &Daily, d: &DayOffer, hint: Option<u32>, block: usize, cx: &mut Context<H>) -> AnyElement {
+pub fn tile<H: ShopHost>(
+    app: &H,
+    home: &Home,
+    daily: &Daily,
+    d: &DayOffer,
+    hint: Option<u32>,
+    block: usize,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let user = app.me().id.0;
-    let state = tile_state(d.day, daily.open, hint, daily.open == Some(d.day) && is_revealed(user, daily.collection, d.day));
+    let state = tile_state(
+        d.day,
+        daily.open,
+        hint,
+        daily.open == Some(d.day) && is_revealed(user, daily.collection, d.day),
+    );
     let body = match state {
         TileState::Revealed => {
             let card = daily
                 .products
                 .get(d.day.saturating_sub(1) as usize)
                 .and_then(|sku| home.cards.get(sku))
-                .map(|k| crate::page::card(app, k, CARD_SIZE, crate::collection::CAROUSEL_SCOPE + block, cx));
-            let slide = SLIDING.with(|s| *s.borrow()).filter(|(c, day, _)| *c == daily.collection && *day == d.day).and_then(|(_, _, at)| sliding_door(d, block, at));
+                .map(|k| {
+                    crate::page::card(
+                        app,
+                        k,
+                        CARD_SIZE,
+                        crate::collection::CAROUSEL_SCOPE + block,
+                        cx,
+                    )
+                });
+            let slide = SLIDING
+                .with(|s| *s.borrow())
+                .filter(|(c, day, _)| *c == daily.collection && *day == d.day)
+                .and_then(|(_, _, at)| sliding_door(d, block, at));
             if slide.is_none() {
                 SLIDING.with(|s| {
                     let mut s = s.borrow_mut();
@@ -528,7 +692,12 @@ pub fn tile<H: ShopHost>(app: &H, home: &Home, daily: &Daily, d: &DayOffer, hint
                     }
                 });
             }
-            div().relative().size_full().children(card).children(slide).into_any_element()
+            div()
+                .relative()
+                .size_full()
+                .children(card)
+                .children(slide)
+                .into_any_element()
         }
         TileState::Openable => openable_tile(d, daily.collection, user, block, cx),
         TileState::Hint => locked_tile(d, true, daily.starts_at, block),
@@ -554,16 +723,32 @@ fn offer_header<H: ShopHost>(daily: &Daily, cx: &mut Context<H>) -> AnyElement {
         .flex()
         .items_center()
         .gap(z(4.))
-        .child(div().text_size(z(20.)).line_height(z(24.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_STRONG)).child(phoenix_i18n::t!("shop.daily_deals")))
+        .child(
+            div()
+                .text_size(z(20.))
+                .line_height(z(24.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(tk(idx::TEXT_STRONG))
+                .child(phoenix_i18n::t!("shop.daily_deals")),
+        )
         .when_some(help, |d, id| {
-            let url = format!("https://support.discord.com/hc/{}/articles/{id}", phoenix_i18n::locale().to_lowercase());
+            let url = format!(
+                "https://support.discord.com/hc/{}/articles/{id}",
+                phoenix_i18n::locale().to_lowercase()
+            );
             d.child(
                 div()
                     .id("shop-daily-help")
                     .flex()
                     .cursor_pointer()
                     .on_click(move |_, _, cx| cx.open_url(&url))
-                    .child(gpui::svg().path(phoenix_theme::icons::path("info")).size(z(18.)).flex_none().text_color(tk(idx::ICON_OVERLAY_LIGHT))),
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("info"))
+                            .size(z(18.))
+                            .flex_none()
+                            .text_color(tk(idx::ICON_OVERLAY_LIGHT)),
+                    ),
             )
         });
     let view_all = div()
@@ -603,13 +788,25 @@ fn offer_header<H: ShopHost>(daily: &Daily, cx: &mut Context<H>) -> AnyElement {
         .into_any_element()
 }
 
-pub fn carousel<H: ShopHost>(app: &H, home: &Home, block: usize, daily: &Daily, inner: f32, cx: &mut Context<H>) -> AnyElement {
+pub fn carousel<H: ShopHost>(
+    app: &H,
+    home: &Home,
+    block: usize,
+    daily: &Daily,
+    inner: f32,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let n = fit(inner);
     let len = daily.days.len();
     let initial = initial_index(&daily.days, daily.open).min(len.saturating_sub(n));
     let first = crate::page::carousel_index(block, initial).min(len.saturating_sub(n));
     let hint = hint_position(&daily.days, daily.open);
-    let mut row = div().absolute().top_0().left(z(row_x(first))).flex().gap(z(TILE_GAP));
+    let mut row = div()
+        .absolute()
+        .top_0()
+        .left(z(row_x(first)))
+        .flex()
+        .gap(z(TILE_GAP));
     for d in daily.days.iter().skip(first).take(n + 1) {
         row = row.child(tile(app, home, daily, d, hint, block, cx));
     }
@@ -628,9 +825,35 @@ pub fn carousel<H: ShopHost>(app: &H, home: &Home, block: usize, daily: &Daily, 
                 .left(z(-LIST_BLEED))
                 .right(z(-LIST_BLEED))
                 .overflow_hidden()
-                .child(div().absolute().top(z(LIST_BLEED)).left(z(LIST_BLEED)).right(z(LIST_BLEED)).h(z(CARD_SIZE)).child(row))
-                .when(first > 0, |d| d.child(crate::page::carousel_arrow(format!("shop-prev-{block}").into(), "nav/back", true, block, (len, n, initial), cx)))
-                .when(first + n < len, |d| d.child(crate::page::carousel_arrow(format!("shop-next-{block}").into(), "nav/forward", false, block, (len, n, initial), cx))),
+                .child(
+                    div()
+                        .absolute()
+                        .top(z(LIST_BLEED))
+                        .left(z(LIST_BLEED))
+                        .right(z(LIST_BLEED))
+                        .h(z(CARD_SIZE))
+                        .child(row),
+                )
+                .when(first > 0, |d| {
+                    d.child(crate::page::carousel_arrow(
+                        format!("shop-prev-{block}").into(),
+                        "nav/back",
+                        true,
+                        block,
+                        (len, n, initial),
+                        cx,
+                    ))
+                })
+                .when(first + n < len, |d| {
+                    d.child(crate::page::carousel_arrow(
+                        format!("shop-next-{block}").into(),
+                        "nav/forward",
+                        false,
+                        block,
+                        (len, n, initial),
+                        cx,
+                    ))
+                }),
         )
         .into_any_element()
 }
@@ -659,23 +882,34 @@ mod tests {
     }
 
     fn now() -> i64 {
-        chrono::DateTime::parse_from_rfc3339("2026-12-09T13:19:00+00:00").unwrap().timestamp()
+        chrono::DateTime::parse_from_rfc3339("2026-12-09T13:19:00+00:00")
+            .unwrap()
+            .timestamp()
     }
 
     #[test]
     fn the_client_tile_states_follow_the_open_day() {
         let days = days_of(&offers());
-        assert_eq!(days.iter().map(|d| d.day).collect::<Vec<_>>(), (1..=12).collect::<Vec<_>>());
+        assert_eq!(
+            days.iter().map(|d| d.day).collect::<Vec<_>>(),
+            (1..=12).collect::<Vec<_>>()
+        );
         assert!(days[11].large && !days[0].large);
         let hint = hint_position(&days, Some(8));
         assert_eq!(hint, Some(9));
-        let states: Vec<TileState> = days.iter().map(|d| tile_state(d.day, Some(8), hint, false)).collect();
+        let states: Vec<TileState> = days
+            .iter()
+            .map(|d| tile_state(d.day, Some(8), hint, false))
+            .collect();
         assert_eq!(&states[..7], &[TileState::Revealed; 7]);
         assert_eq!(states[7], TileState::Openable);
         assert_eq!(states[8], TileState::Hint);
         assert_eq!(&states[9..], &[TileState::Locked; 3]);
         assert_eq!(tile_state(8, Some(8), hint, true), TileState::Revealed);
-        assert_eq!(tile_state(1, None, hint_position(&days, None), false), TileState::Hint);
+        assert_eq!(
+            tile_state(1, None, hint_position(&days, None), false),
+            TileState::Hint
+        );
         assert_eq!(tile_state(2, None, Some(1), false), TileState::Locked);
         assert_eq!(initial_index(&days, Some(8)), 6);
         assert_eq!(initial_index(&days, None), 0);
@@ -685,22 +919,51 @@ mod tests {
     fn the_daily_block_needs_the_offers_the_open_day_and_the_category() {
         let b = json!({"type": 0, "category_sku_id": "77", "name": "12 Days"});
         let home = json!({"categories": [{"sku_id": "77", "products": [{"sku_id": "1"}, {"sku_id": "2"}]}]});
-        let d = parse_daily(&offers(), &promos(8, "2026-12-09T17:00:00+00:00"), &home, &Value::Null, &b, now()).expect("daily");
-        assert_eq!((d.collection, d.open, d.products.clone()), (77, Some(8), vec![1, 2]));
+        let d = parse_daily(
+            &offers(),
+            &promos(8, "2026-12-09T17:00:00+00:00"),
+            &home,
+            &Value::Null,
+            &b,
+            now(),
+        )
+        .expect("daily");
+        assert_eq!(
+            (d.collection, d.open, d.products.clone()),
+            (77, Some(8), vec![1, 2])
+        );
         assert_eq!(d.help_article.as_deref(), Some("4242"));
-        assert!(parse_daily(&offers(), &promos(8, "2026-12-09T17:00:00+00:00"), &Value::Null, &Value::Null, &b, now()).is_none());
+        assert!(
+            parse_daily(
+                &offers(),
+                &promos(8, "2026-12-09T17:00:00+00:00"),
+                &Value::Null,
+                &Value::Null,
+                &b,
+                now()
+            )
+            .is_none()
+        );
         let other = json!({"type": 0, "category_sku_id": "78"});
         assert!(parse_daily(&offers(), &Value::Null, &home, &Value::Null, &other, now()).is_none());
-        let late = chrono::DateTime::parse_from_rfc3339("2026-12-14T00:00:00+00:00").unwrap().timestamp();
+        let late = chrono::DateTime::parse_from_rfc3339("2026-12-14T00:00:00+00:00")
+            .unwrap()
+            .timestamp();
         assert!(parse_daily(&offers(), &Value::Null, &home, &Value::Null, &b, late).is_none());
-        let s = sequenced_sale(&promos(8, "2026-12-09T17:00:00+00:00"), &b, now()).expect("countdown");
+        let s =
+            sequenced_sale(&promos(8, "2026-12-09T17:00:00+00:00"), &b, now()).expect("countdown");
         assert!(s.daily && s.align_left && !s.show_cta && s.style == CountdownStyle::Transparent);
         assert!(sequenced_sale(&promos(8, "2026-12-09T13:00:00+00:00"), &b, now()).is_none());
     }
 
     #[test]
     fn the_promotion_hero_is_as_tall_as_the_dump() {
-        let s = sequenced_sale(&promos(8, "2026-12-09T17:00:00+00:00"), &json!({"category_sku_id": "77"}), now()).unwrap();
+        let s = sequenced_sale(
+            &promos(8, "2026-12-09T17:00:00+00:00"),
+            &json!({"category_sku_id": "77"}),
+            now(),
+        )
+        .unwrap();
         assert_eq!(header_h(Some(&s), 2), 223.);
         assert_eq!(hero_h(Some(&s), 2), 572.);
         assert_eq!(fit(832.667), 3);
@@ -712,7 +975,10 @@ mod tests {
     #[test]
     fn a_reveal_keeps_only_the_same_collection() {
         let keys = vec!["1:77:7".to_owned(), "1:66:3".to_owned()];
-        assert_eq!(with_reveal(&keys, 1, 77, 8), vec!["1:77:7".to_owned(), "1:77:8".to_owned()]);
+        assert_eq!(
+            with_reveal(&keys, 1, 77, 8),
+            vec!["1:77:7".to_owned(), "1:77:8".to_owned()]
+        );
         assert_eq!(with_reveal(&keys, 1, 77, 7), keys);
     }
 }

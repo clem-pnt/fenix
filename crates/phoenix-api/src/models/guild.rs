@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 
-use super::{Channel, ChannelId, EmojiId, GuildId, Member, Permissions, Role, RoleId, User, UserId, VoiceState, CDN_BASE, null_default};
+use super::{
+    CDN_BASE, Channel, ChannelId, EmojiId, GuildId, Member, Permissions, Role, RoleId, User,
+    UserId, VoiceState, null_default,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct Emoji {
@@ -178,7 +181,12 @@ pub struct Guild {
 impl From<RawGuild> for Guild {
     fn from(r: RawGuild) -> Self {
         let boosts = r.top.premium_subscription_count;
-        let (profile, incidents, owner, rules_channel) = (r.top.profile.clone(), r.top.incidents_data.clone(), r.top.owner_id, r.top.rules_channel_id);
+        let (profile, incidents, owner, rules_channel) = (
+            r.top.profile.clone(),
+            r.top.incidents_data.clone(),
+            r.top.owner_id,
+            r.top.rules_channel_id,
+        );
         let mut properties = r.properties.unwrap_or(r.top);
         properties.premium_subscription_count = properties.premium_subscription_count.or(boosts);
         properties.profile = properties.profile.or(profile);
@@ -270,9 +278,15 @@ mod tests {
         }))
         .unwrap();
         let p = g.properties.profile.unwrap();
-        assert_eq!((p.tag.as_deref(), p.badge.as_deref()), (Some("GLAD"), Some("4f56")));
+        assert_eq!(
+            (p.tag.as_deref(), p.badge.as_deref()),
+            (Some("GLAD"), Some("4f56"))
+        );
         let i = g.properties.incidents_data.unwrap();
-        assert_eq!(i.invites_disabled_until.as_deref(), Some("2026-01-23T19:31:24.511000+00:00"));
+        assert_eq!(
+            i.invites_disabled_until.as_deref(),
+            Some("2026-01-23T19:31:24.511000+00:00")
+        );
         assert!(i.dms_disabled_until.is_none() && i.raid_detected_at.is_none());
     }
 
@@ -285,13 +299,18 @@ mod tests {
             "incidents_data": { "dms_disabled_until": "2026-01-23T19:31:24.511000+00:00" }
         }))
         .unwrap();
-        assert_eq!(g.properties.profile.and_then(|p| p.tag).as_deref(), Some("GLAD"));
+        assert_eq!(
+            g.properties.profile.and_then(|p| p.tag).as_deref(),
+            Some("GLAD")
+        );
         assert!(g.properties.incidents_data.is_some());
     }
 
     #[test]
     fn rest_guild_with_null_profile_has_no_tag() {
-        let g: Guild = serde_json::from_value(serde_json::json!({ "id": "5", "name": "G", "profile": null })).unwrap();
+        let g: Guild =
+            serde_json::from_value(serde_json::json!({ "id": "5", "name": "G", "profile": null }))
+                .unwrap();
         assert!(g.properties.profile.is_none() && g.properties.incidents_data.is_none());
     }
 
@@ -301,7 +320,8 @@ mod tests {
             "id": "1",
             "owner_id": "2",
             "properties": { "name": "Fixture" }
-        })).unwrap();
+        }))
+        .unwrap();
         assert_eq!(guild.owner_id().map(|owner| owner.0), Some(2));
     }
 
@@ -312,8 +332,12 @@ mod tests {
             "owner_id": "2",
             "rules_channel_id": "3",
             "properties": { "name": "Fixture" }
-        })).unwrap();
+        }))
+        .unwrap();
         assert_eq!(guild.owner_id().map(|owner| owner.0), Some(2));
-        assert_eq!(guild.properties.rules_channel_id.map(|channel| channel.0), Some(3));
+        assert_eq!(
+            guild.properties.rules_channel_id.map(|channel| channel.0),
+            Some(3)
+        );
     }
 }

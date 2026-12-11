@@ -1,13 +1,13 @@
 pub mod actions_mock;
 pub mod admin_mock;
 pub mod captcha_mock;
-pub mod profile_mock;
-pub mod register_mock;
 pub mod demo_account;
 pub mod demo_commands;
 pub mod demo_media;
 pub mod forum_mock;
 pub mod parity;
+pub mod profile_mock;
+pub mod register_mock;
 pub mod server_mock;
 pub mod showcase;
 pub mod stage;
@@ -18,8 +18,8 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use phoenix_backend::backend::*;
 use crate::demo_media::PEOPLE as NAMES;
+use phoenix_backend::backend::*;
 use phoenix_model::*;
 
 pub const ME: Id = Id(1);
@@ -29,7 +29,12 @@ pub const WAVE_DM_PEER: usize = 8;
 pub fn wave_dm() -> Id {
     static ID: std::sync::OnceLock<Id> = std::sync::OnceLock::new();
     *ID.get_or_init(|| {
-        let ms = fixed_now().map(|t| t as u64 * 1000).unwrap_or_else(|| SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0));
+        let ms = fixed_now().map(|t| t as u64 * 1000).unwrap_or_else(|| {
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0)
+        });
         Id(ms.saturating_sub(1_420_070_400_000 + 3_600_000) << 22)
     })
 }
@@ -37,7 +42,10 @@ pub fn wave_dm() -> Id {
 struct Lcg(u64);
 impl Lcg {
     fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        self.0 = self
+            .0
+            .wrapping_mul(6364136223846793005)
+            .wrapping_add(1442695040888963407);
         self.0 >> 33
     }
     fn pick<'a, T>(&mut self, v: &'a [T]) -> &'a T {
@@ -136,7 +144,12 @@ fn with_reply_preview(history: &[Message], id: Id) -> Option<Message> {
 }
 
 pub fn now() -> i64 {
-    fixed_now().unwrap_or_else(|| SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0))
+    fixed_now().unwrap_or_else(|| {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0)
+    })
 }
 
 fn dm_peer_state() -> Option<String> {
@@ -146,10 +159,16 @@ fn dm_peer_state() -> Option<String> {
 pub const GROUP_DM: Id = Id(950);
 
 fn group_dm_extra() -> Option<(Id, phoenix_backend::types::home::ChannelExtra)> {
-    let mode = std::env::var("PHX_MOCK_GROUP_DM").ok().or_else(|| parity::group_call().then(String::new))?;
+    let mode = std::env::var("PHX_MOCK_GROUP_DM")
+        .ok()
+        .or_else(|| parity::group_call().then(String::new))?;
     let own = mode == "own";
     let call = mode.is_empty();
-    let members = if call { parity::call_members() } else { vec![Id(2), Id(5), Id(4), Id(16), Id(18), Id(19)] };
+    let members = if call {
+        parity::call_members()
+    } else {
+        vec![Id(2), Id(5), Id(4), Id(16), Id(18), Id(19)]
+    };
     Some((
         GROUP_DM,
         phoenix_backend::types::home::ChannelExtra {
@@ -164,7 +183,15 @@ fn group_dm_extra() -> Option<(Id, phoenix_backend::types::home::ChannelExtra)> 
 }
 
 fn spoiler_extra() -> Option<(Id, phoenix_backend::types::home::ChannelExtra)> {
-    std::env::var_os("PHX_MOCK_SPOILER").map(|_| (Id(1010), phoenix_backend::types::home::ChannelExtra { spoiler: true, ..Default::default() }))
+    std::env::var_os("PHX_MOCK_SPOILER").map(|_| {
+        (
+            Id(1010),
+            phoenix_backend::types::home::ChannelExtra {
+                spoiler: true,
+                ..Default::default()
+            },
+        )
+    })
 }
 
 pub(crate) fn user(i: usize) -> User {
@@ -188,7 +215,11 @@ pub(crate) fn user(i: usize) -> User {
             _ => (i % 5 == 1).then(|| (17, 1, Vec::new())),
         },
         decoration: std::env::var("PHX_MOCK_DECO").ok().map(Into::into),
-        flags: if i == 1 && dm_peer_state().as_deref() == Some("provisional") { User::PROVISIONAL_ACCOUNT } else { 0 },
+        flags: if i == 1 && dm_peer_state().as_deref() == Some("provisional") {
+            User::PROVISIONAL_ACCOUNT
+        } else {
+            0
+        },
     }
 }
 
@@ -223,9 +254,19 @@ impl MockBackend {
                 acronym: acronym(name),
                 icon: ImageRef::Default((gi % 5) as u8),
                 unread: gi % 3 == 1,
-                mentions: if gi == 3 { 4 } else if gi == 5 { 1 } else { 0 },
+                mentions: if gi == 3 {
+                    4
+                } else if gi == 5 {
+                    1
+                } else {
+                    0
+                },
                 banner_color: *banner,
-                owner: Some(if gi == 1 && !parity::not_owned(gid) { ME } else { Id(2) }),
+                owner: Some(if gi == 1 && !parity::not_owned(gid) {
+                    ME
+                } else {
+                    Id(2)
+                }),
                 discoverable: gi == 0,
                 community: true,
                 boosts: [18, 3, 0, 7, 1, 14][gi % 6],
@@ -302,7 +343,12 @@ impl MockBackend {
                         parent: Some(cat_id),
                         name: (*cn).into(),
                         topic: match *cn {
-                            "general" => Some(format!("General chat for {name}. Be nice! https://example.com/rules").into()),
+                            "general" => Some(
+                                format!(
+                                    "General chat for {name}. Be nice! https://example.com/rules"
+                                )
+                                .into(),
+                            ),
                             "help" => Some("Ask questions, get answers".into()),
                             _ => None,
                         },
@@ -317,10 +363,20 @@ impl MockBackend {
                 }
             }
             if gi == 0
-                && let Some(parent) = channels.iter().find(|c| c.guild == Some(gid) && c.name.as_ref() == "Text Channels").map(|c| c.id)
+                && let Some(parent) = channels
+                    .iter()
+                    .find(|c| c.guild == Some(gid) && c.name.as_ref() == "Text Channels")
+                    .map(|c| c.id)
             {
-                let at = channels.iter().find(|c| c.guild == Some(gid) && c.name.as_ref() == "memes").map(|c| c.position).unwrap_or(pos);
-                for c in channels.iter_mut().filter(|c| c.guild == Some(gid) && c.position > at) {
+                let at = channels
+                    .iter()
+                    .find(|c| c.guild == Some(gid) && c.name.as_ref() == "memes")
+                    .map(|c| c.position)
+                    .unwrap_or(pos);
+                for c in channels
+                    .iter_mut()
+                    .filter(|c| c.guild == Some(gid) && c.position > at)
+                {
                     c.position += 1;
                 }
                 channels.push(Channel {
@@ -338,9 +394,36 @@ impl MockBackend {
                 });
             }
             let role_list = vec![
-                Role { id: Id(gid.0 * 10 + 1), name: "Admin".into(), color: Some(0xE74C3C), position: 3, hoist: true, icon: None, managed: false, connection: false },
-                Role { id: Id(gid.0 * 10 + 2), name: "Moderator".into(), color: Some(0x3498DB), position: 2, hoist: true, icon: None, managed: false, connection: false },
-                Role { id: Id(gid.0 * 10 + 3), name: "Contributor".into(), color: Some(0x2ECC71), position: 1, hoist: true, icon: None, managed: false, connection: false },
+                Role {
+                    id: Id(gid.0 * 10 + 1),
+                    name: "Admin".into(),
+                    color: Some(0xE74C3C),
+                    position: 3,
+                    hoist: true,
+                    icon: None,
+                    managed: false,
+                    connection: false,
+                },
+                Role {
+                    id: Id(gid.0 * 10 + 2),
+                    name: "Moderator".into(),
+                    color: Some(0x3498DB),
+                    position: 2,
+                    hoist: true,
+                    icon: None,
+                    managed: false,
+                    connection: false,
+                },
+                Role {
+                    id: Id(gid.0 * 10 + 3),
+                    name: "Contributor".into(),
+                    color: Some(0x2ECC71),
+                    position: 1,
+                    hoist: true,
+                    icon: None,
+                    managed: false,
+                    connection: false,
+                },
             ];
             let mut ms = Vec::new();
             for u in &users {
@@ -360,14 +443,26 @@ impl MockBackend {
                     _ => Presence::Online,
                 };
                 let activity = match rng.next() % 5 {
-                    0 => Some(phoenix_i18n::t_in(&locale, "activity.playing_n", &[("n", "Rust")])),
-                    1 => Some(phoenix_i18n::t_in(&locale, "activity.listening_n", &[("n", "Spotify")])),
+                    0 => Some(phoenix_i18n::t_in(
+                        &locale,
+                        "activity.playing_n",
+                        &[("n", "Rust")],
+                    )),
+                    1 => Some(phoenix_i18n::t_in(
+                        &locale,
+                        "activity.listening_n",
+                        &[("n", "Spotify")],
+                    )),
                     _ => None,
                 };
                 ms.push(Member {
                     user: u.id,
                     roles: role_ids,
-                    presence: if u.id == ME { Presence::Online } else { presence },
+                    presence: if u.id == ME {
+                        Presence::Online
+                    } else {
+                        presence
+                    },
                     activity,
                     nick: None,
                     avatar: None,
@@ -383,11 +478,22 @@ impl MockBackend {
         }
         let mut users = users;
         let mut settings = phoenix_backend::types::synced::SyncedSettings::default();
-        if let Some(d) = std::env::var("PHX_MOCK_DENSITY").ok().and_then(|d| phoenix_theme::Density::from_key(&d)) {
+        if let Some(d) = std::env::var("PHX_MOCK_DENSITY")
+            .ok()
+            .and_then(|d| phoenix_theme::Density::from_key(&d))
+        {
             settings.density = d;
         }
         if let Some(p) = parity::load() {
-            parity::apply(p, &mut users, &mut guilds, &mut channels, &mut roles, &mut members, &mut settings);
+            parity::apply(
+                p,
+                &mut users,
+                &mut guilds,
+                &mut channels,
+                &mut roles,
+                &mut members,
+                &mut settings,
+            );
             if parity::streaming() {
                 parity::add_streamer(&mut users, &mut roles, &mut members);
             }
@@ -432,18 +538,32 @@ impl MockBackend {
     }
 
     pub fn captcha_replays(&self) -> Vec<Vec<(&'static str, String)>> {
-        self.inner.lock().map(|i| i.captcha_replays.clone()).unwrap_or_default()
+        self.inner
+            .lock()
+            .map(|i| i.captcha_replays.clone())
+            .unwrap_or_default()
     }
 
     pub fn sent_uploads(&self) -> Vec<Vec<Upload>> {
-        self.inner.lock().map(|i| i.sent_uploads.clone()).unwrap_or_default()
+        self.inner
+            .lock()
+            .map(|i| i.sent_uploads.clone())
+            .unwrap_or_default()
     }
 
     pub fn acked_channels(&self) -> Vec<Id> {
-        self.inner.lock().map(|i| i.acked_channels.clone()).unwrap_or_default()
+        self.inner
+            .lock()
+            .map(|i| i.acked_channels.clone())
+            .unwrap_or_default()
     }
 
-    fn send_message_now(&self, channel: Id, content: String, reply_to: Option<Id>) -> BoxFuture<Message> {
+    fn send_message_now(
+        &self,
+        channel: Id,
+        content: String,
+        reply_to: Option<Id>,
+    ) -> BoxFuture<Message> {
         let inner = self.inner.clone();
         let msg = {
             let Ok(mut i) = inner.lock() else {
@@ -466,7 +586,11 @@ impl MockBackend {
             m
         };
         if content.to_lowercase().contains("wumpus") || content.ends_with('?') {
-            self.emit_later(Duration::from_millis(400), move || AppEvent::TypingStart { channel, user: Id(2), nick: None });
+            self.emit_later(Duration::from_millis(400), move || AppEvent::TypingStart {
+                channel,
+                user: Id(2),
+                nick: None,
+            });
             let inner2 = self.inner.clone();
             let reply_to = msg.id;
             self.emit_later(Duration::from_millis(2600), move || {
@@ -477,11 +601,18 @@ impl MockBackend {
                     author: Id(2),
                     timestamp: now(),
                     edited: false,
-                    content: "*wumpus noises* — this is a **mock** reply from the fake backend".into(),
+                    content: "*wumpus noises* — this is a **mock** reply from the fake backend"
+                        .into(),
                     reply_to: Some(reply_to),
                     embeds: vec![],
                     attachments: vec![],
-                    reactions: vec![Reaction { emoji: "💜".into(), count: 1, me: false, emoji_id: None, ..Default::default() }],
+                    reactions: vec![Reaction {
+                        emoji: "💜".into(),
+                        count: 1,
+                        me: false,
+                        emoji_id: None,
+                        ..Default::default()
+                    }],
                     ..Default::default()
                 })
             });
@@ -491,7 +622,10 @@ impl MockBackend {
     }
 
     pub fn synchronous() -> Self {
-        Self { latency: Duration::ZERO, ..Self::new() }
+        Self {
+            latency: Duration::ZERO,
+            ..Self::new()
+        }
     }
 
     fn history(inner: &mut Inner, channel: Id) -> &[Message] {
@@ -500,7 +634,10 @@ impl MockBackend {
         }
         if !inner.history.contains_key(&channel) {
             let users: Vec<Id> = inner.users.iter().map(|u| u.id).collect();
-            let media = media_posts(&users).into_iter().find(|p| p.thread == channel).and_then(|p| p.first_message);
+            let media = media_posts(&users)
+                .into_iter()
+                .find(|p| p.thread == channel)
+                .and_then(|p| p.first_message);
             let mut h = match media {
                 Some(first) => vec![first],
                 None => match forum_mock::thread_history(&users, channel) {
@@ -508,17 +645,26 @@ impl MockBackend {
                     None => Self::generate_history(inner, channel),
                 },
             };
-            if inner.channels.iter().any(|c| c.id == channel && c.guild == Some(Id(101)) && c.name.as_ref() == "off-topic")
-                && let Some(m) = h.last_mut()
+            if inner.channels.iter().any(|c| {
+                c.id == channel && c.guild == Some(Id(101)) && c.name.as_ref() == "off-topic"
+            }) && let Some(m) = h.last_mut()
             {
                 m.content = format!("come hang out https://discord.gg/{DEMO_INVITE}").into();
             }
-            if let Some(guild) = inner.channels.iter().find(|c| c.id == channel && c.name.as_ref() == "general").and_then(|c| c.guild)
+            if let Some(guild) = inner
+                .channels
+                .iter()
+                .find(|c| c.id == channel && c.name.as_ref() == "general")
+                .and_then(|c| c.guild)
                 && h.len() > 10
             {
                 let target = h[h.len() - 10].id;
                 let at = h.len() - 2;
-                h[at].content = format!("see the message above https://discord.com/channels/{}/{}/{}", guild.0, channel.0, target.0).into();
+                h[at].content = format!(
+                    "see the message above https://discord.com/channels/{}/{}/{}",
+                    guild.0, channel.0, target.0
+                )
+                .into();
                 h[at].embeds.clear();
             }
             inner.history.insert(channel, h);
@@ -540,7 +686,13 @@ impl MockBackend {
             ts += (rng.next() % 300) as i64 + 5;
             if rng.next().is_multiple_of(3) {
                 author = match peer {
-                    Some(p) => if rng.next().is_multiple_of(2) { ME } else { p },
+                    Some(p) => {
+                        if rng.next().is_multiple_of(2) {
+                            ME
+                        } else {
+                            p
+                        }
+                    }
                     None => rng.pick(&inner.users).id,
                 };
             }
@@ -563,9 +715,21 @@ impl MockBackend {
                 m.reply_mentions_author = rng.next().is_multiple_of(2);
             }
             if rng.next().is_multiple_of(9) {
-                m.reactions.push(Reaction { emoji: "👍".into(), count: 1 + (rng.next() % 5) as u32, me: rng.next().is_multiple_of(2), emoji_id: None, ..Default::default() });
+                m.reactions.push(Reaction {
+                    emoji: "👍".into(),
+                    count: 1 + (rng.next() % 5) as u32,
+                    me: rng.next().is_multiple_of(2),
+                    emoji_id: None,
+                    ..Default::default()
+                });
                 if rng.next().is_multiple_of(2) {
-                    m.reactions.push(Reaction { emoji: "🔥".into(), count: 1 + (rng.next() % 3) as u32, me: false, emoji_id: None, ..Default::default() });
+                    m.reactions.push(Reaction {
+                        emoji: "🔥".into(),
+                        count: 1 + (rng.next() % 3) as u32,
+                        me: false,
+                        emoji_id: None,
+                        ..Default::default()
+                    });
                 }
             }
             if m.content.contains("github.com") {
@@ -631,12 +795,34 @@ impl MockBackend {
             for a in crate::demo_media::viewer_samples() {
                 ts += 60;
                 inner.next_id += 1;
-                out.push(Message { id: Id(inner.next_id), channel, author: Id(2), timestamp: ts, attachments: vec![a], ..Default::default() });
+                out.push(Message {
+                    id: Id(inner.next_id),
+                    channel,
+                    author: Id(2),
+                    timestamp: ts,
+                    attachments: vec![a],
+                    ..Default::default()
+                });
             }
         }
-        if let Some(ch) = inner.channels.iter().find(|c| c.id == channel && c.name == "showcase" && c.guild == inner.guilds.first().map(|g| g.id)) {
-            let (guild, general) = (ch.guild.unwrap_or_default(), inner.channels.iter().find(|c| c.guild == ch.guild && c.name == "general").map_or(channel, |c| c.id));
-            out.extend(crate::showcase::messages(channel, guild, general, &mut inner.next_id, ts));
+        if let Some(ch) = inner.channels.iter().find(|c| {
+            c.id == channel && c.name == "showcase" && c.guild == inner.guilds.first().map(|g| g.id)
+        }) {
+            let (guild, general) = (
+                ch.guild.unwrap_or_default(),
+                inner
+                    .channels
+                    .iter()
+                    .find(|c| c.guild == ch.guild && c.name == "general")
+                    .map_or(channel, |c| c.id),
+            );
+            out.extend(crate::showcase::messages(
+                channel,
+                guild,
+                general,
+                &mut inner.next_id,
+                ts,
+            ));
         }
         let last = out.last().map_or(ts, |m| m.timestamp);
         out.extend(parity::messages(channel, last));
@@ -679,7 +865,9 @@ impl MockBackend {
         };
         i.history.entry(channel).or_default().push(m.clone());
         drop(i);
-        self.emit_later(Duration::from_millis(120), move || AppEvent::MessageCreate(m));
+        self.emit_later(Duration::from_millis(120), move || {
+            AppEvent::MessageCreate(m)
+        });
         self.delayed(|| ())
     }
 
@@ -711,7 +899,14 @@ pub fn safety_classification() -> u64 {
 fn safety_samples(channel: Id, next_id: &mut u64, ts: i64) -> Vec<Message> {
     let embed = |kind: &str, fields: &[(&str, String)]| Embed {
         kind: Some(kind.to_owned().into()),
-        fields: fields.iter().map(|(n, v)| phoenix_model::EmbedField { name: (*n).into(), value: v.clone().into(), inline: false }).collect(),
+        fields: fields
+            .iter()
+            .map(|(n, v)| phoenix_model::EmbedField {
+                name: (*n).into(),
+                value: v.clone().into(),
+                inline: false,
+            })
+            .collect(),
         ..Default::default()
     };
     let secs = (ts - 3 * 86_400) as f64;
@@ -721,35 +916,61 @@ fn safety_samples(channel: Id, next_id: &mut u64, ts: i64) -> Vec<Message> {
             &[
                 ("icon_type", "danger".into()),
                 ("header", "We took action on your account".into()),
-                ("body", "One of your messages broke the Community Guidelines.".into()),
+                (
+                    "body",
+                    "One of your messages broke the Community Guidelines.".into(),
+                ),
                 ("timestamp", format!("{secs}")),
                 ("theme", "danger".into()),
                 ("ctas", "policy_violation_detail,learn_more_link".into()),
-                ("learn_more_link", "https://support.discord.com/hc/articles/18210965981847".into()),
+                (
+                    "learn_more_link",
+                    "https://support.discord.com/hc/articles/18210965981847".into(),
+                ),
                 ("classification_id", safety_classification().to_string()),
             ],
         ),
-        embed("safety_policy_notice", &[("classification_id", safety_classification().to_string()), ("incident_time", format!("{secs}"))]),
+        embed(
+            "safety_policy_notice",
+            &[
+                ("classification_id", safety_classification().to_string()),
+                ("incident_time", format!("{secs}")),
+            ],
+        ),
     ];
     cards
         .into_iter()
         .enumerate()
         .map(|(i, e)| {
             *next_id += 1;
-            Message { id: Id(*next_id), channel, author: Id(8), timestamp: ts + 60 * (i as i64 + 1), embeds: vec![e], ..Default::default() }
+            Message {
+                id: Id(*next_id),
+                channel,
+                author: Id(8),
+                timestamp: ts + 60 * (i as i64 + 1),
+                embeds: vec![e],
+                ..Default::default()
+            }
         })
         .collect()
 }
 
-pub fn mock_safety_hub(now: chrono::DateTime<chrono::Utc>) -> phoenix_backend::backend::SuspendedHub {
+pub fn mock_safety_hub(
+    now: chrono::DateTime<chrono::Utc>,
+) -> phoenix_backend::backend::SuspendedHub {
     phoenix_backend::backend::SuspendedHub {
         state: 200,
         violations: vec![phoenix_backend::backend::Violation {
             id: safety_classification(),
             description: "Spam".into(),
             expires: Some(now + chrono::Duration::days(87)),
-            explainer_link: Some("https://discord.com/safety/platform-manipulation-policy-explainer".to_owned()),
-            flagged: Some(phoenix_backend::backend::FlaggedMessage { content: "Free Nitro for everyone, claim it here before it runs out!".into(), attachments: Vec::new() }),
+            explainer_link: Some(
+                "https://discord.com/safety/platform-manipulation-policy-explainer".to_owned(),
+            ),
+            flagged: Some(phoenix_backend::backend::FlaggedMessage {
+                content: "Free Nitro for everyone, claim it here before it runs out!".into(),
+                attachments: Vec::new(),
+            }),
             ..Default::default()
         }],
         appeal_eligible: true,
@@ -760,21 +981,41 @@ pub fn mock_safety_hub(now: chrono::DateTime<chrono::Utc>) -> phoenix_backend::b
 
 pub const LOUNGE: [Id; 3] = [Id(3), Id(4), Id(7)];
 
-pub fn mock_suspended_hub(who: &str, now: chrono::DateTime<chrono::Utc>) -> Option<phoenix_backend::backend::SuspendedHub> {
-    let snowflake = |at: chrono::DateTime<chrono::Utc>| ((at.timestamp_millis() - 1_420_070_400_000).max(0) as u64) << 22;
+pub fn mock_suspended_hub(
+    who: &str,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Option<phoenix_backend::backend::SuspendedHub> {
+    let snowflake = |at: chrono::DateTime<chrono::Utc>| {
+        ((at.timestamp_millis() - 1_420_070_400_000).max(0) as u64) << 22
+    };
     let day = chrono::Duration::days(1);
-    let v = |at, description: &str, expires, guild: Option<(&str, bool)>| phoenix_backend::backend::Violation {
-        id: snowflake(at),
-        description: description.into(),
-        expires: Some(expires),
-        guild: guild.map(|(n, o)| (n.to_owned(), o)),
-        explainer_link: Some("https://discord.com/safety/platform-manipulation-policy-explainer".to_owned()),
+    let v = |at, description: &str, expires, guild: Option<(&str, bool)>| {
+        phoenix_backend::backend::Violation {
+            id: snowflake(at),
+            description: description.into(),
+            expires: Some(expires),
+            guild: guild.map(|(n, o)| (n.to_owned(), o)),
+            explainer_link: Some(
+                "https://discord.com/safety/platform-manipulation-policy-explainer".to_owned(),
+            ),
+            ..Default::default()
+        }
+    };
+    let hub = |violations| phoenix_backend::backend::SuspendedHub {
+        appeal_eligible: true,
+        state: 500,
+        violations,
+        username: "phoenix".into(),
         ..Default::default()
     };
-    let hub = |violations| phoenix_backend::backend::SuspendedHub { appeal_eligible: true, state: 500, violations, username: "phoenix".into(), ..Default::default() };
     match who {
         "suspended@phoenix.demo" => {
-            let mut spam = v(now - chrono::Duration::hours(3), "Spam", now + day * 90, None);
+            let mut spam = v(
+                now - chrono::Duration::hours(3),
+                "Spam",
+                now + day * 90,
+                None,
+            );
             spam.flagged = Some(phoenix_backend::backend::FlaggedMessage {
                 content: "Free Nitro for everyone, claim it here before it runs out!".into(),
                 attachments: vec!["nitro.png".into()],
@@ -784,7 +1025,12 @@ pub fn mock_suspended_hub(who: &str, now: chrono::DateTime<chrono::Utc>) -> Opti
                 ..hub(vec![
                     spam,
                     v(now - day * 12, "Harassment", now + day * 60, None),
-                    v(now - day * 40, "Raids", now + day * 30, Some(("Phoenix Lounge", true))),
+                    v(
+                        now - day * 40,
+                        "Raids",
+                        now + day * 30,
+                        Some(("Phoenix Lounge", true)),
+                    ),
                     v(now - day * 200, "Self-bots", now + day * 10, None),
                     v(now - day * 300, "Spam", now - day * 120, None),
                 ])
@@ -793,7 +1039,10 @@ pub fn mock_suspended_hub(who: &str, now: chrono::DateTime<chrono::Utc>) -> Opti
         "coppa@phoenix.demo" | "underage@phoenix.demo" => {
             let mut age = v(now - day * 2, "Underage user", now + day * 365, None);
             age.coppa = true;
-            Some(phoenix_backend::backend::SuspendedHub { underage_decided: who == "underage@phoenix.demo", ..hub(vec![age]) })
+            Some(phoenix_backend::backend::SuspendedHub {
+                underage_decided: who == "underage@phoenix.demo",
+                ..hub(vec![age])
+            })
         }
         _ => None,
     }
@@ -806,15 +1055,33 @@ pub fn mock_mfa(login: &str) -> Option<phoenix_backend::types::auth::MfaOptions>
         return None;
     }
     match name {
-        "mfa" => Some(MfaOptions { totp: true, sms: true, backup: true, webauthn: true }),
-        "totp" => Some(MfaOptions { totp: true, backup: true, ..Default::default() }),
-        "sms" => Some(MfaOptions { sms: true, ..Default::default() }),
-        "key" => Some(MfaOptions { webauthn: true, ..Default::default() }),
+        "mfa" => Some(MfaOptions {
+            totp: true,
+            sms: true,
+            backup: true,
+            webauthn: true,
+        }),
+        "totp" => Some(MfaOptions {
+            totp: true,
+            backup: true,
+            ..Default::default()
+        }),
+        "sms" => Some(MfaOptions {
+            sms: true,
+            ..Default::default()
+        }),
+        "key" => Some(MfaOptions {
+            webauthn: true,
+            ..Default::default()
+        }),
         _ => None,
     }
 }
 
-pub fn mock_mfa_check(method: phoenix_backend::types::auth::MfaMethod, code: &str) -> Result<(), String> {
+pub fn mock_mfa_check(
+    method: phoenix_backend::types::auth::MfaMethod,
+    code: &str,
+) -> Result<(), String> {
     use phoenix_backend::types::auth::MfaMethod;
     match (method, code) {
         (MfaMethod::Totp | MfaMethod::Sms, "123456") | (MfaMethod::Backup, "abcd1234") => Ok(()),
@@ -825,7 +1092,11 @@ pub fn mock_mfa_check(method: phoenix_backend::types::auth::MfaMethod, code: &st
 
 const DEMO_TAG_GUILD: Id = Id(100);
 pub const MEDIA_CHANNEL: Id = Id(9_160_000);
-const MEDIA_TAGS: [(u64, &str); 3] = [(9_160_101, "Screenshots"), (9_160_102, "Art"), (9_160_103, "Setups")];
+const MEDIA_TAGS: [(u64, &str); 3] = [
+    (9_160_101, "Screenshots"),
+    (9_160_102, "Art"),
+    (9_160_103, "Setups"),
+];
 
 fn media_posts(users: &[Id]) -> Vec<phoenix_backend::types::commands::ForumPost> {
     let people = crate::demo_media::PEOPLE;
@@ -836,7 +1107,11 @@ fn media_posts(users: &[Id]) -> Vec<phoenix_backend::types::commands::ForumPost>
         Attachment {
             id: Id(9_160_500 + k as u64),
             filename: format!("{}.{ext}", p.name).into(),
-            url: format!("{}/avatars/{id}/{hash}.{ext}?size=1024", phoenix_api::models::CDN_BASE).into(),
+            url: format!(
+                "{}/avatars/{id}/{hash}.{ext}?size=1024",
+                phoenix_api::models::CDN_BASE
+            )
+            .into(),
             width: 1024,
             height: 1024,
             is_image: true,
@@ -847,7 +1122,12 @@ fn media_posts(users: &[Id]) -> Vec<phoenix_backend::types::commands::ForumPost>
     let posts: [(&str, &[usize], &[u64], u32); 6] = [
         ("My new desk setup", &[0], &[9_160_103], 14),
         ("Fan art of the Phoenix logo", &[1, 2], &[9_160_102], 6),
-        ("Screenshot dump from last weekend", &[3, 4, 5, 6, 7, 8], &[9_160_101], 22),
+        (
+            "Screenshot dump from last weekend",
+            &[3, 4, 5, 6, 7, 8],
+            &[9_160_101],
+            22,
+        ),
         ("Animated avatar test", &[people.len() - 1], &[9_160_102], 3),
         ("Three angles", &[9, 10, 11], &[9_160_101, 9_160_103], 9),
         ("Sunset", &[12], &[], 1),
@@ -888,47 +1168,97 @@ pub const DEMO_THREAD: Id = Id(9_170_000);
 
 fn demo_thread(channels: &[Channel]) -> Option<Channel> {
     std::env::var_os("PHX_MOCK_THREAD")?;
-    let parent = channels.iter().find(|c| c.id == Id(1006) && c.kind == ChannelKind::Text)?;
-    Some(Channel { id: DEMO_THREAD, parent: Some(parent.id), name: "Build notes".into(), topic: None, position: 0, unread: false, muted: false, mentions: 0, voice_users: vec![], ..parent.clone() })
+    let parent = channels
+        .iter()
+        .find(|c| c.id == Id(1006) && c.kind == ChannelKind::Text)?;
+    Some(Channel {
+        id: DEMO_THREAD,
+        parent: Some(parent.id),
+        name: "Build notes".into(),
+        topic: None,
+        position: 0,
+        unread: false,
+        muted: false,
+        mentions: 0,
+        voice_users: vec![],
+        ..parent.clone()
+    })
 }
 
 fn other_active_threads(parent: &Channel) -> Vec<Channel> {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
-    ["release notes draft", "bug triage for the voice panel", "weekend game night", "screenshots"]
-        .iter()
-        .enumerate()
-        .map(|(i, name)| Channel {
-            id: Id((now.saturating_sub(1_420_070_400_000 + (i as u64 + 1) * 2_700_000)) << 22),
-            parent: Some(parent.id),
-            name: (*name).into(),
-            topic: None,
-            position: 0,
-            unread: false,
-            muted: false,
-            mentions: 0,
-            voice_users: vec![],
-            ..parent.clone()
-        })
-        .collect()
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64);
+    [
+        "release notes draft",
+        "bug triage for the voice panel",
+        "weekend game night",
+        "screenshots",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, name)| Channel {
+        id: Id((now.saturating_sub(1_420_070_400_000 + (i as u64 + 1) * 2_700_000)) << 22),
+        parent: Some(parent.id),
+        name: (*name).into(),
+        topic: None,
+        position: 0,
+        unread: false,
+        muted: false,
+        mentions: 0,
+        voice_users: vec![],
+        ..parent.clone()
+    })
+    .collect()
 }
 
 const DEMO_INVITE: &str = "phoenix-demo";
 
-const DEMO_WISHLIST: [(&str, &str, &str); 3] = [("3", "Fall Leaves", "2026-10-02T12:00:00+00:00"), ("5", "Ramen", "2026-11-25T12:00:00+00:00"), ("6", "Koi Pond", "2026-11-27T12:00:00+00:00")];
+const DEMO_WISHLIST: [(&str, &str, &str); 3] = [
+    ("3", "Fall Leaves", "2026-10-02T12:00:00+00:00"),
+    ("5", "Ramen", "2026-11-25T12:00:00+00:00"),
+    ("6", "Koi Pond", "2026-11-27T12:00:00+00:00"),
+];
 
-const DEMO_EMOJIS: [(u64, &str); 3] = [(1572196395941892188, "a_Kanna1"), (1572196427612815391, "a_Kanna2"), (1572196459565158461, "a_Kanna3")];
+const DEMO_EMOJIS: [(u64, &str); 3] = [
+    (1572196395941892188, "a_Kanna1"),
+    (1572196427612815391, "a_Kanna2"),
+    (1572196459565158461, "a_Kanna3"),
+];
 
-const DEMO_GIF_CATEGORIES: [&str; 6] = ["Happy", "Thumbs Up", "Excited", "Dance", "Thank You", "Hello"];
+const DEMO_GIF_CATEGORIES: [&str; 6] = [
+    "Happy",
+    "Thumbs Up",
+    "Excited",
+    "Dance",
+    "Thank You",
+    "Hello",
+];
 
 fn demo_gifs() -> Vec<phoenix_backend::types::pickers::GifItem> {
     let item = |url: String| {
         let url: gpui::SharedString = url.into();
-        phoenix_backend::types::pickers::GifItem { url: url.clone(), preview: url, width: 160, height: 160 }
+        phoenix_backend::types::pickers::GifItem {
+            url: url.clone(),
+            preview: url,
+            width: 160,
+            height: 160,
+        }
     };
     DEMO_EMOJIS
         .iter()
-        .map(|(id, _)| item(format!("{}/emojis/{id}.webp?size=160&animated=true", phoenix_api::models::CDN_BASE)))
-        .chain(NAMES.iter().filter(|p| p.avatar.1.starts_with("a_")).map(|p| item(p.avatar_url())))
+        .map(|(id, _)| {
+            item(format!(
+                "{}/emojis/{id}.webp?size=160&animated=true",
+                phoenix_api::models::CDN_BASE
+            ))
+        })
+        .chain(
+            NAMES
+                .iter()
+                .filter(|p| p.avatar.1.starts_with("a_"))
+                .map(|p| item(p.avatar_url())),
+        )
         .collect()
 }
 
@@ -975,14 +1305,33 @@ impl Backend for MockBackend {
         }
         DEMO_EMOJIS
             .iter()
-            .map(|&(id, name)| phoenix_backend::types::pickers::GuildEmoji { id: Id(id), name: name.into(), animated: true, guild, available: true })
+            .map(|&(id, name)| phoenix_backend::types::pickers::GuildEmoji {
+                id: Id(id),
+                name: name.into(),
+                animated: true,
+                guild,
+                available: true,
+            })
             .chain(parity::reaction_emojis(guild))
             .collect()
     }
     fn expression_frecency(&self) -> BoxFuture<phoenix_backend::types::pickers::Frecency> {
-        let emojis = DEMO_EMOJIS.iter().rev().map(|(id, _)| id.to_string().into()).collect();
-        let reactions = parity::reaction_keys().into_iter().map(Into::into).collect();
-        Box::pin(async move { Ok(phoenix_backend::types::pickers::Frecency { emojis, reactions, ..Default::default() }) })
+        let emojis = DEMO_EMOJIS
+            .iter()
+            .rev()
+            .map(|(id, _)| id.to_string().into())
+            .collect();
+        let reactions = parity::reaction_keys()
+            .into_iter()
+            .map(Into::into)
+            .collect();
+        Box::pin(async move {
+            Ok(phoenix_backend::types::pickers::Frecency {
+                emojis,
+                reactions,
+                ..Default::default()
+            })
+        })
     }
     fn gif_trending(&self) -> BoxFuture<phoenix_backend::types::pickers::GifHome> {
         let gifs = demo_gifs();
@@ -991,7 +1340,12 @@ impl Backend for MockBackend {
             categories: DEMO_GIF_CATEGORIES
                 .iter()
                 .zip(gifs.iter().cycle())
-                .map(|(name, g)| phoenix_backend::types::pickers::GifCategoryTile { name: (*name).into(), preview: g.preview.clone() })
+                .map(
+                    |(name, g)| phoenix_backend::types::pickers::GifCategoryTile {
+                        name: (*name).into(),
+                        preview: g.preview.clone(),
+                    },
+                )
                 .collect(),
         };
         Box::pin(async move { Ok(home) })
@@ -1000,12 +1354,18 @@ impl Backend for MockBackend {
         let gifs = demo_gifs();
         Box::pin(async move { Ok(gifs) })
     }
-    fn gif_search(&self, query: String) -> BoxFuture<Vec<phoenix_backend::types::pickers::GifItem>> {
+    fn gif_search(
+        &self,
+        query: String,
+    ) -> BoxFuture<Vec<phoenix_backend::types::pickers::GifItem>> {
         let gifs = demo_gif_search(&query);
         Box::pin(async move { Ok(gifs) })
     }
 
-    fn nav(&self, req: phoenix_backend::types::home::NavRequest) -> BoxFuture<phoenix_backend::types::home::NavReply> {
+    fn nav(
+        &self,
+        req: phoenix_backend::types::home::NavRequest,
+    ) -> BoxFuture<phoenix_backend::types::home::NavReply> {
         use phoenix_backend::types::home::InvitePreview;
         use phoenix_backend::types::home::NavReply;
         use phoenix_backend::types::home::NavRequest;
@@ -1013,8 +1373,14 @@ impl Backend for MockBackend {
             NavRequest::FetchInvite(code) if code == DEMO_INVITE => {
                 let inner = self.inner.clone();
                 self.delayed(move || {
-                    let guild = inner.lock().ok().and_then(|i| i.guilds.iter().find(|g| g.id == Id(102)).map(|g| (g.id, g.name.clone(), g.icon.clone())));
-                    let (id, name, icon) = guild.unwrap_or((Id(102), "Fenix".into(), ImageRef::Default(2)));
+                    let guild = inner.lock().ok().and_then(|i| {
+                        i.guilds
+                            .iter()
+                            .find(|g| g.id == Id(102))
+                            .map(|g| (g.id, g.name.clone(), g.icon.clone()))
+                    });
+                    let (id, name, icon) =
+                        guild.unwrap_or((Id(102), "Fenix".into(), ImageRef::Default(2)));
                     NavReply::Invite(Box::new(InvitePreview {
                         code: code.into(),
                         guild: Some(id),
@@ -1029,11 +1395,21 @@ impl Backend for MockBackend {
             NavRequest::MessageRequestPreviews(ids) => {
                 let inner = self.inner.clone();
                 self.delayed(move || {
-                    let Ok(mut i) = inner.lock() else { return NavReply::Previews(Vec::new()) };
-                    NavReply::Previews(ids.iter().map(|c| (*c, Self::history(&mut i, *c).last().cloned())).collect())
+                    let Ok(mut i) = inner.lock() else {
+                        return NavReply::Previews(Vec::new());
+                    };
+                    NavReply::Previews(
+                        ids.iter()
+                            .map(|c| (*c, Self::history(&mut i, *c).last().cloned()))
+                            .collect(),
+                    )
                 })
             }
-            _ => Box::pin(async { Err(BackendError(phoenix_i18n::t!("backend.offline").to_string())) }),
+            _ => Box::pin(async {
+                Err(BackendError(
+                    phoenix_i18n::t!("backend.offline").to_string(),
+                ))
+            }),
         }
     }
     fn is_media_channel(&self, channel: Id) -> bool {
@@ -1042,10 +1418,26 @@ impl Backend for MockBackend {
 
     fn forum_tags(&self, forum: Id) -> Vec<phoenix_backend::types::commands::ForumTag> {
         if forum != MEDIA_CHANNEL {
-            let forum_kind = self.inner.lock().is_ok_and(|i| i.channels.iter().any(|c| c.id == forum && c.kind == ChannelKind::Forum));
-            return if forum_kind { forum_mock::help_tags() } else { Vec::new() };
+            let forum_kind = self.inner.lock().is_ok_and(|i| {
+                i.channels
+                    .iter()
+                    .any(|c| c.id == forum && c.kind == ChannelKind::Forum)
+            });
+            return if forum_kind {
+                forum_mock::help_tags()
+            } else {
+                Vec::new()
+            };
         }
-        MEDIA_TAGS.iter().map(|(id, name)| phoenix_backend::types::commands::ForumTag { id: Id(*id), name: (*name).into(), emoji: None, moderated: false }).collect()
+        MEDIA_TAGS
+            .iter()
+            .map(|(id, name)| phoenix_backend::types::commands::ForumTag {
+                id: Id(*id),
+                name: (*name).into(),
+                emoji: None,
+                moderated: false,
+            })
+            .collect()
     }
 
     fn load_settings(&self) -> BoxFuture<phoenix_backend::types::synced::SyncedSettings> {
@@ -1053,7 +1445,10 @@ impl Backend for MockBackend {
         Box::pin(async move { Ok(settings) })
     }
 
-    fn save_settings(&self, patch: phoenix_backend::types::synced::SettingsPatch) -> BoxFuture<phoenix_backend::types::synced::SyncedSettings> {
+    fn save_settings(
+        &self,
+        patch: phoenix_backend::types::synced::SettingsPatch,
+    ) -> BoxFuture<phoenix_backend::types::synced::SyncedSettings> {
         let mut inner = self.inner.lock().unwrap();
         inner.settings.apply(&patch);
         let settings = inner.settings.clone();
@@ -1065,8 +1460,33 @@ impl Backend for MockBackend {
         Box::pin(async move { Ok(list) })
     }
     fn voice_regions(&self) -> BoxFuture<Vec<(gpui::SharedString, gpui::SharedString)>> {
-        let regions = ["Atlanta", "Brazil", "Hong Kong", "India", "Japan", "Rotterdam", "Russia", "Singapore", "South Africa", "Sydney", "US Central", "US East", "US South", "US West"];
-        Box::pin(async move { Ok(regions.iter().map(|n| (gpui::SharedString::from(n.to_lowercase().replace(' ', "-")), gpui::SharedString::from(*n))).collect()) })
+        let regions = [
+            "Atlanta",
+            "Brazil",
+            "Hong Kong",
+            "India",
+            "Japan",
+            "Rotterdam",
+            "Russia",
+            "Singapore",
+            "South Africa",
+            "Sydney",
+            "US Central",
+            "US East",
+            "US South",
+            "US West",
+        ];
+        Box::pin(async move {
+            Ok(regions
+                .iter()
+                .map(|n| {
+                    (
+                        gpui::SharedString::from(n.to_lowercase().replace(' ', "-")),
+                        gpui::SharedString::from(*n),
+                    )
+                })
+                .collect())
+        })
     }
     fn activity_shelf(&self, _guild: Option<Id>) -> BoxFuture<serde_json::Value> {
         let act = |id: u64, rank: i64| serde_json::json!({"application_id": id.to_string(), "shelf_rank": rank});
@@ -1092,9 +1512,7 @@ impl Backend for MockBackend {
         Box::pin(async move { Ok(v) })
     }
     fn app_directory_collections(&self, _locale: String) -> BoxFuture<serde_json::Value> {
-        let app = |id: u64, name: &str, desc: &str, pos: i64| {
-            serde_json::json!({"type": 1, "position": pos, "application": {"id": id.to_string(), "name": name, "description": desc}})
-        };
+        let app = |id: u64, name: &str, desc: &str, pos: i64| serde_json::json!({"type": 1, "position": pos, "application": {"id": id.to_string(), "name": name, "description": desc}});
         let v = serde_json::json!([
             {"title": "Promoted", "type": 5, "position": 1, "application_directory_collection_items": [
                 app(9001, "Pixel Garden", "Grow a shared garden with friends.", 1),
@@ -1117,7 +1535,8 @@ impl Backend for MockBackend {
         Box::pin(async move { Ok(v) })
     }
     fn notify_prefs(&self) -> Option<Arc<phoenix_backend::types::notify_prefs::NotifyPrefs>> {
-        static PREFS: std::sync::OnceLock<Arc<phoenix_backend::types::notify_prefs::NotifyPrefs>> = std::sync::OnceLock::new();
+        static PREFS: std::sync::OnceLock<Arc<phoenix_backend::types::notify_prefs::NotifyPrefs>> =
+            std::sync::OnceLock::new();
         Some(PREFS.get_or_init(|| {
             let mut p = phoenix_backend::types::notify_prefs::NotifyPrefs::default();
             p.update(&serde_json::json!({
@@ -1136,34 +1555,88 @@ impl Backend for MockBackend {
         }).clone())
     }
     fn games(&self, ids: Vec<u64>) -> BoxFuture<Vec<phoenix_backend::types::profile_games::Game>> {
-        let games = ids.into_iter().filter(|i| *i == 50).map(|id| phoenix_backend::types::profile_games::Game { id, name: "Ferris Quest".into(), cover: None, icon: Some(NAMES[5].avatar_url().into()) }).collect();
+        let games = ids
+            .into_iter()
+            .filter(|i| *i == 50)
+            .map(|id| phoenix_backend::types::profile_games::Game {
+                id,
+                name: "Ferris Quest".into(),
+                cover: None,
+                icon: Some(NAMES[5].avatar_url().into()),
+            })
+            .collect();
         Box::pin(async move { Ok(games) })
     }
-    fn profile_widgets(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::profile_widgets::AppWidget>> {
-        let widgets: Vec<_> = (user == ME).then(parity::account_widget).flatten().into_iter().collect();
+    fn profile_widgets(
+        &self,
+        user: Id,
+    ) -> BoxFuture<Vec<phoenix_backend::types::profile_widgets::AppWidget>> {
+        let widgets: Vec<_> = (user == ME)
+            .then(parity::account_widget)
+            .flatten()
+            .into_iter()
+            .collect();
         Box::pin(async move { Ok(widgets) })
     }
-    fn game_widgets(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::profile_games::GameWidget>> {
+    fn game_widgets(
+        &self,
+        user: Id,
+    ) -> BoxFuture<Vec<phoenix_backend::types::profile_games::GameWidget>> {
         use phoenix_backend::types::profile_games::Game;
         use phoenix_backend::types::profile_games::GameWidget;
         use phoenix_backend::types::profile_games::Kind;
-        let g = |id: u64, n: &str| Game { id, name: n.to_owned().into(), cover: None, icon: None };
-        let icon = |id: u64, n: &str, who: usize| Game { icon: Some(NAMES[who].avatar_url().into()), ..g(id, n) };
+        let g = |id: u64, n: &str| Game {
+            id,
+            name: n.to_owned().into(),
+            cover: None,
+            icon: None,
+        };
+        let icon = |id: u64, n: &str, who: usize| Game {
+            icon: Some(NAMES[who].avatar_url().into()),
+            ..g(id, n)
+        };
         let widgets = if user == Id(2) {
             vec![
-                GameWidget { kind: Kind::Favorite, games: vec![icon(1, "Ferris Quest", 3)], order: 0 },
-                GameWidget { kind: Kind::Current, games: vec![icon(2, "Crab Kart", 5), icon(3, "Borrow Checker", 6)], order: 1 },
-                GameWidget { kind: Kind::WantToPlay, games: vec![icon(5, "Lifetime Legends", 7), g(6, "Cargo Cult")], order: 2 },
+                GameWidget {
+                    kind: Kind::Favorite,
+                    games: vec![icon(1, "Ferris Quest", 3)],
+                    order: 0,
+                },
+                GameWidget {
+                    kind: Kind::Current,
+                    games: vec![icon(2, "Crab Kart", 5), icon(3, "Borrow Checker", 6)],
+                    order: 1,
+                },
+                GameWidget {
+                    kind: Kind::WantToPlay,
+                    games: vec![icon(5, "Lifetime Legends", 7), g(6, "Cargo Cult")],
+                    order: 2,
+                },
                 GameWidget {
                     kind: Kind::Played,
-                    games: vec![icon(4, "Rustlings", 4), icon(7, "Unsafe Island", 2), g(8, "Trait Bound"), g(9, "Macro Maze"), g(10, "Async Odyssey"), g(11, "Pin Project")],
+                    games: vec![
+                        icon(4, "Rustlings", 4),
+                        icon(7, "Unsafe Island", 2),
+                        g(8, "Trait Bound"),
+                        g(9, "Macro Maze"),
+                        g(10, "Async Odyssey"),
+                        g(11, "Pin Project"),
+                    ],
                     order: 3,
                 },
             ]
         } else {
             vec![
-                GameWidget { kind: Kind::Favorite, games: vec![g(1, "Ferris Quest")], order: 1 },
-                GameWidget { kind: Kind::Played, games: vec![g(2, "Crab Kart"), g(3, "Borrow Checker"), g(4, "Rustlings")], order: 2 },
+                GameWidget {
+                    kind: Kind::Favorite,
+                    games: vec![g(1, "Ferris Quest")],
+                    order: 1,
+                },
+                GameWidget {
+                    kind: Kind::Played,
+                    games: vec![g(2, "Crab Kart"), g(3, "Borrow Checker"), g(4, "Rustlings")],
+                    order: 2,
+                },
             ]
         };
         Box::pin(async move { Ok(widgets) })
@@ -1173,15 +1646,28 @@ impl Backend for MockBackend {
         use phoenix_backend::types::wishlist::parse_ms;
         let it = |sku: &str, name: &str, at: &str| WishItem {
             name: name.to_owned().into(),
-            image: sku.parse::<usize>().ok().map(|i| NAMES[i % NAMES.len()].avatar_url().into()),
+            image: sku
+                .parse::<usize>()
+                .ok()
+                .map(|i| NAMES[i % NAMES.len()].avatar_url().into()),
             sku: sku.to_owned().into(),
             wishlist: "7".into(),
             added_at: parse_ms(at),
         };
-        let items = if user == Id(2) { DEMO_WISHLIST.iter().map(|(sku, name, at)| it(sku, name, at)).collect() } else { Vec::new() };
+        let items = if user == Id(2) {
+            DEMO_WISHLIST
+                .iter()
+                .map(|(sku, name, at)| it(sku, name, at))
+                .collect()
+        } else {
+            Vec::new()
+        };
         Box::pin(async move { Ok(items) })
     }
-    fn storefront_skus(&self, skus: Vec<u64>) -> BoxFuture<Vec<phoenix_api::rest::collectibles::LookSku>> {
+    fn storefront_skus(
+        &self,
+        skus: Vec<u64>,
+    ) -> BoxFuture<Vec<phoenix_api::rest::collectibles::LookSku>> {
         let found = DEMO_WISHLIST
             .iter()
             .filter_map(|(sku, name, _)| {
@@ -1201,8 +1687,14 @@ impl Backend for MockBackend {
         Box::pin(async move { Ok(found) })
     }
     fn wishlist_acked(&self, user: Id) -> BoxFuture<Option<i64>> {
-        let seen = if parity::load().is_some() { "2026-12-01T00:00:00+00:00" } else { "2026-11-01T00:00:00+00:00" };
-        let at = (user == Id(2)).then(|| phoenix_backend::types::wishlist::parse_ms(seen)).flatten();
+        let seen = if parity::load().is_some() {
+            "2026-12-01T00:00:00+00:00"
+        } else {
+            "2026-11-01T00:00:00+00:00"
+        };
+        let at = (user == Id(2))
+            .then(|| phoenix_backend::types::wishlist::parse_ms(seen))
+            .flatten();
         Box::pin(async move { Ok(at) })
     }
     fn nitro_tier(&self) -> Option<u8> {
@@ -1214,36 +1706,50 @@ impl Backend for MockBackend {
     }
     fn soundboard_default_sounds(&self) -> BoxFuture<Vec<SoundboardSound>> {
         Box::pin(async {
-            Ok([(1, "quack", "🦆"), (2, "airhorn", "🔊"), (3, "cricket", "🦗"), (4, "golf clap", "👏"), (5, "sad horn", "🎺"), (7, "ba dum tss", "🥁")]
-                .into_iter()
-                .map(|(id, name, emoji)| SoundboardSound {
-                    id: Id(id),
-                    name: Some(name.into()),
-                    emoji_name: Some(emoji.into()),
-                    available: true,
-                    volume: 1.,
-                    ..Default::default()
-                })
-                .collect())
+            Ok([
+                (1, "quack", "🦆"),
+                (2, "airhorn", "🔊"),
+                (3, "cricket", "🦗"),
+                (4, "golf clap", "👏"),
+                (5, "sad horn", "🎺"),
+                (7, "ba dum tss", "🥁"),
+            ]
+            .into_iter()
+            .map(|(id, name, emoji)| SoundboardSound {
+                id: Id(id),
+                name: Some(name.into()),
+                emoji_name: Some(emoji.into()),
+                available: true,
+                volume: 1.,
+                ..Default::default()
+            })
+            .collect())
         })
     }
 
     fn request_soundboard_sounds(&self, guilds: Vec<Id>) {
         for guild in guilds {
-            let sounds = [(901, "Synth chime", "🎵"), (902, "Door bell", "🔔"), (903, "Applause", "👏"), (904, "Drum roll", "🥁")]
-                .into_iter()
-                .map(|(id, name, emoji)| SoundboardSound {
-                    id: Id(guild.0.wrapping_mul(1_000).wrapping_add(id)),
-                    guild: Some(guild),
-                    name: Some(name.into()),
-                    emoji_name: Some(emoji.into()),
-                    available: true,
-                    volume: 1.,
-                    user: Some(Id(2)),
-                    ..Default::default()
-                })
-                .collect();
-            self.emit_later(Duration::from_millis(60), move || AppEvent::SoundboardSounds { guild, sounds });
+            let sounds = [
+                (901, "Synth chime", "🎵"),
+                (902, "Door bell", "🔔"),
+                (903, "Applause", "👏"),
+                (904, "Drum roll", "🥁"),
+            ]
+            .into_iter()
+            .map(|(id, name, emoji)| SoundboardSound {
+                id: Id(guild.0.wrapping_mul(1_000).wrapping_add(id)),
+                guild: Some(guild),
+                name: Some(name.into()),
+                emoji_name: Some(emoji.into()),
+                available: true,
+                volume: 1.,
+                user: Some(Id(2)),
+                ..Default::default()
+            })
+            .collect();
+            self.emit_later(Duration::from_millis(60), move || {
+                AppEvent::SoundboardSounds { guild, sounds }
+            });
         }
     }
 
@@ -1251,16 +1757,31 @@ impl Backend for MockBackend {
         self.delayed(|| ())
     }
 
-    fn user_profile(&self, user: Id, _guild: Option<Id>) -> BoxFuture<phoenix_backend::types::presence::Profile> {
+    fn user_profile(
+        &self,
+        user: Id,
+        _guild: Option<Id>,
+    ) -> BoxFuture<phoenix_backend::types::presence::Profile> {
         let private = user == Id(2) && dm_peer_state().as_deref() == Some("private");
-        let users: Vec<User> = self.inner.lock().map(|i| i.users.clone()).unwrap_or_default();
+        let users: Vec<User> = self
+            .inner
+            .lock()
+            .map(|i| i.users.clone())
+            .unwrap_or_default();
         Box::pin(async move {
             if private {
-                Ok(phoenix_backend::types::presence::Profile { user, private: true, created: 1_600_000_000, ..Default::default() })
+                Ok(phoenix_backend::types::presence::Profile {
+                    user,
+                    private: true,
+                    created: 1_600_000_000,
+                    ..Default::default()
+                })
             } else if users.iter().any(|u| u.id == user) {
                 Ok(profile_mock::profile(user, &users))
             } else {
-                Err(BackendError(phoenix_i18n::t!("backend.profiles_unavailable").to_string()))
+                Err(BackendError(
+                    phoenix_i18n::t!("backend.profiles_unavailable").to_string(),
+                ))
             }
         })
     }
@@ -1322,36 +1843,75 @@ impl Backend for MockBackend {
         Box::pin(async move { Ok((app.0 > 1).then(|| format!("Phoenix Demo App {}", app.0))) })
     }
     fn billing(&self) -> BoxFuture<Option<phoenix_backend::types::billing::Billing>> {
-        let n: usize = std::env::var("PHX_MOCK_BILLING").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
-        if n == 0 && let Some(b) = crate::parity::billing() {
+        let n: usize = std::env::var("PHX_MOCK_BILLING")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
+        if n == 0
+            && let Some(b) = crate::parity::billing()
+        {
             return Box::pin(async move { Ok(Some(b)) });
         }
         Box::pin(async move {
             Ok((n > 0).then(|| phoenix_backend::types::billing::Billing {
                 country: Some("US".into()),
-                sources: (0..n).map(|i| phoenix_backend::types::billing::Source { brand: "PayPal".into(), sub: "demo@example.com".into(), default: i == 0 }).collect(),
+                sources: (0..n)
+                    .map(|i| phoenix_backend::types::billing::Source {
+                        brand: "PayPal".into(),
+                        sub: "demo@example.com".into(),
+                        default: i == 0,
+                    })
+                    .collect(),
                 ..Default::default()
             }))
         })
     }
     fn subscriptions(&self) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
-        
         let has_nitro = self.nitro_tier() == Some(2);
-        let users: Vec<User> = self.inner.lock().map(|i| i.users.iter().take(6).cloned().collect()).unwrap_or_default();
+        let users: Vec<User> = self
+            .inner
+            .lock()
+            .map(|i| i.users.iter().take(6).cloned().collect())
+            .unwrap_or_default();
         Box::pin(async move {
-            let mut members: Vec<phoenix_backend::types::subscriptions::Member> = users.into_iter().enumerate().map(|(k, user)| phoenix_backend::types::subscriptions::Member { owner: k == 1, me: user.id == ME, user }).collect();
+            let mut members: Vec<phoenix_backend::types::subscriptions::Member> = users
+                .into_iter()
+                .enumerate()
+                .map(|(k, user)| phoenix_backend::types::subscriptions::Member {
+                    owner: k == 1,
+                    me: user.id == ME,
+                    user,
+                })
+                .collect();
             members.sort_by_key(|m| !m.owner);
-            let credits = vec![phoenix_backend::types::subscriptions::Credit { plan: "sp.su.plan_basic_month", tier: 0, months: 1 }];
-            let personal = has_nitro.then(|| phoenix_backend::types::subscriptions::Subscription {
-                plan: "sp.su.plan_nitro_month",
-                tier: 2,
-                period_end: chrono::DateTime::from_timestamp(now() + 30 * 86_400, 0).map(|d| d.fixed_offset()),
-                canceled: false,
-            }).into_iter().collect();
-            Ok(Some(phoenix_backend::types::subscriptions::Subs { squad: has_nitro.then_some(phoenix_backend::types::subscriptions::Squad { members }), credits, personal: Some(personal) }))
+            let credits = vec![phoenix_backend::types::subscriptions::Credit {
+                plan: "sp.su.plan_basic_month",
+                tier: 0,
+                months: 1,
+            }];
+            let personal = has_nitro
+                .then(|| phoenix_backend::types::subscriptions::Subscription {
+                    plan: "sp.su.plan_nitro_month",
+                    tier: 2,
+                    period_end: chrono::DateTime::from_timestamp(now() + 30 * 86_400, 0)
+                        .map(|d| d.fixed_offset()),
+                    canceled: false,
+                })
+                .into_iter()
+                .collect();
+            Ok(Some(phoenix_backend::types::subscriptions::Subs {
+                squad: has_nitro
+                    .then_some(phoenix_backend::types::subscriptions::Squad { members }),
+                credits,
+                personal: Some(personal),
+            }))
         })
     }
-    fn update_profile(&self, _guild: Option<Id>, _patch: phoenix_backend::types::profile_editor::ProfilePatch) -> BoxFuture<()> {
+    fn update_profile(
+        &self,
+        _guild: Option<Id>,
+        _patch: phoenix_backend::types::profile_editor::ProfilePatch,
+    ) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
     }
     fn set_event_sink(&self, sink: EventSink) {
@@ -1365,7 +1925,11 @@ impl Backend for MockBackend {
     }
 
     fn mfa_options(&self) -> phoenix_backend::types::auth::MfaOptions {
-        self.inner.lock().ok().and_then(|i| i.mfa).unwrap_or_default()
+        self.inner
+            .lock()
+            .ok()
+            .and_then(|i| i.mfa)
+            .unwrap_or_default()
     }
 
     fn reset_mfa(&self) {
@@ -1400,8 +1964,12 @@ impl Backend for MockBackend {
         Box::pin(async move {
             wait.await?;
             match who.as_deref() {
-                Some(w) => mock_suspended_hub(w, chrono::Utc::now()).ok_or_else(|| BackendError(phoenix_backend::backend::SUSPENDED_EXPIRED.into())),
-                None => Err(BackendError(phoenix_backend::backend::SUSPENDED_EXPIRED.into())),
+                Some(w) => mock_suspended_hub(w, chrono::Utc::now()).ok_or_else(|| {
+                    BackendError(phoenix_backend::backend::SUSPENDED_EXPIRED.into())
+                }),
+                None => Err(BackendError(
+                    phoenix_backend::backend::SUSPENDED_EXPIRED.into(),
+                )),
             }
         })
     }
@@ -1420,22 +1988,42 @@ impl Backend for MockBackend {
         let wait = self.delayed(|| ());
         Box::pin(async move {
             wait.await?;
-            if violation == safety_classification() { Ok(()) } else { Err(BackendError(phoenix_i18n::t!("login.appeal.error").to_string())) }
+            if violation == safety_classification() {
+                Ok(())
+            } else {
+                Err(BackendError(
+                    phoenix_i18n::t!("login.appeal.error").to_string(),
+                ))
+            }
         })
     }
 
-    fn request_stream(&self, _channel: Id, _target: Id, _application_id: Option<String>, _party: Option<String>, _session: Option<String>) -> BoxFuture<()> {
+    fn request_stream(
+        &self,
+        _channel: Id,
+        _target: Id,
+        _application_id: Option<String>,
+        _party: Option<String>,
+        _session: Option<String>,
+    ) -> BoxFuture<()> {
         self.delayed(|| ())
     }
 
-    fn request_suspended_review(&self, _violation: u64, _signal: Option<u8>, _note: String) -> BoxFuture<()> {
+    fn request_suspended_review(
+        &self,
+        _violation: u64,
+        _signal: Option<u8>,
+        _note: String,
+    ) -> BoxFuture<()> {
         let who = self.inner.lock().ok().and_then(|i| i.suspended.clone());
         let wait = self.delayed(|| ());
         Box::pin(async move {
             wait.await?;
             match who.as_deref() {
                 Some("suspended@phoenix.demo" | "coppa@phoenix.demo") => Ok(()),
-                _ => Err(BackendError(phoenix_i18n::t!("login.appeal.error").to_string())),
+                _ => Err(BackendError(
+                    phoenix_i18n::t!("login.appeal.error").to_string(),
+                )),
             }
         })
     }
@@ -1444,7 +2032,10 @@ impl Backend for MockBackend {
         self.delayed(register_mock::location_metadata)
     }
 
-    fn register(&self, req: phoenix_backend::types::auth::RegisterRequest) -> BoxFuture<Result<ReadyData, phoenix_backend::types::auth::RegisterFailure>> {
+    fn register(
+        &self,
+        req: phoenix_backend::types::auth::RegisterRequest,
+    ) -> BoxFuture<Result<ReadyData, phoenix_backend::types::auth::RegisterFailure>> {
         if let Some(fail) = register_mock::check(&req, chrono::Local::now().date_naive()) {
             return self.delayed(move || Err(fail));
         }
@@ -1456,7 +2047,11 @@ impl Backend for MockBackend {
         self.delayed(|| "+*******1234".to_owned())
     }
 
-    fn login_mfa(&self, method: phoenix_backend::types::auth::MfaMethod, code: String) -> BoxFuture<ReadyData> {
+    fn login_mfa(
+        &self,
+        method: phoenix_backend::types::auth::MfaMethod,
+        code: String,
+    ) -> BoxFuture<ReadyData> {
         if let Err(e) = mock_mfa_check(method, &code) {
             let wait = self.delayed(|| ());
             return Box::pin(async move {
@@ -1477,12 +2072,25 @@ impl Backend for MockBackend {
     fn login(&self, creds: Credentials) -> BoxFuture<ReadyData> {
         let inner = self.inner.clone();
         let ip_ok = inner.lock().is_ok_and(|i| i.ip_authorized);
-        if let Credentials::Password { login, undelete, .. } = &creds
+        if let Credentials::Password {
+            login, undelete, ..
+        } = &creds
             && let Some(status) = match login.as_str() {
-                "disabled@phoenix.demo" if !undelete => Some(phoenix_backend::backend::AccountStatus::Disabled),
-                "deleted@phoenix.demo" if !undelete => Some(phoenix_backend::backend::AccountStatus::ScheduledForDeletion),
-                "location@phoenix.demo" if !ip_ok => Some(phoenix_backend::backend::AccountStatus::PhoneAuthorization),
-                "suspended@phoenix.demo" | "suspended-expired@phoenix.demo" | "coppa@phoenix.demo" | "underage@phoenix.demo" => Some(phoenix_backend::backend::AccountStatus::Suspended),
+                "disabled@phoenix.demo" if !undelete => {
+                    Some(phoenix_backend::backend::AccountStatus::Disabled)
+                }
+                "deleted@phoenix.demo" if !undelete => {
+                    Some(phoenix_backend::backend::AccountStatus::ScheduledForDeletion)
+                }
+                "location@phoenix.demo" if !ip_ok => {
+                    Some(phoenix_backend::backend::AccountStatus::PhoneAuthorization)
+                }
+                "suspended@phoenix.demo"
+                | "suspended-expired@phoenix.demo"
+                | "coppa@phoenix.demo"
+                | "underage@phoenix.demo" => {
+                    Some(phoenix_backend::backend::AccountStatus::Suspended)
+                }
                 _ => None,
             }
         {
@@ -1507,7 +2115,9 @@ impl Backend for MockBackend {
                 Err(BackendError::fields(Some(msg.clone()), Some(msg)))
             });
         }
-        if let Credentials::Password { login, password, .. } = &creds
+        if let Credentials::Password {
+            login, password, ..
+        } = &creds
             && !password.is_empty()
             && let Some(opts) = mock_mfa(login)
         {
@@ -1522,7 +2132,9 @@ impl Backend for MockBackend {
         }
         let ok = match &creds {
             Credentials::Token(t) => !t.trim().is_empty(),
-            Credentials::Password { login, password, .. } => !login.is_empty() && !password.is_empty(),
+            Credentials::Password {
+                login, password, ..
+            } => !login.is_empty() && !password.is_empty(),
         };
         if ok {
             let peer = dm_peer_state();
@@ -1531,8 +2143,12 @@ impl Backend for MockBackend {
                 .map(|n| phoenix_backend::types::home::Relationship {
                     user: Id(n + 1),
                     kind: match n {
-                        1 if peer.as_deref() == Some("incoming") => phoenix_backend::types::home::RelationshipKind::Incoming,
-                        12 if parity::load().is_none() => phoenix_backend::types::home::RelationshipKind::Incoming,
+                        1 if peer.as_deref() == Some("incoming") => {
+                            phoenix_backend::types::home::RelationshipKind::Incoming
+                        }
+                        12 if parity::load().is_none() => {
+                            phoenix_backend::types::home::RelationshipKind::Incoming
+                        }
                         12 | 13 => phoenix_backend::types::home::RelationshipKind::Outgoing,
                         _ => phoenix_backend::types::home::RelationshipKind::Friend,
                     },
@@ -1544,14 +2160,40 @@ impl Backend for MockBackend {
                 })
                 .collect();
             if matches!(peer.as_deref(), Some("game" | "provisional")) {
-                self.emit_later(Duration::from_millis(35), || AppEvent::Nav(phoenix_backend::types::home::NavEvent::GameRequests(vec![(Id(2), Id(50))])));
+                self.emit_later(Duration::from_millis(35), || {
+                    AppEvent::Nav(phoenix_backend::types::home::NavEvent::GameRequests(vec![
+                        (Id(2), Id(50)),
+                    ]))
+                });
             }
             let thread = inner.lock().ok().and_then(|i| demo_thread(&i.channels));
             let folders = if std::env::var("PHX_MOCK_FOLDERS").is_ok_and(|v| v == "first") {
-                let rest: Vec<Id> = inner.lock().map(|i| i.guilds.iter().map(|g| g.id).filter(|g| !(100..104).contains(&g.0)).collect()).unwrap_or_default();
-                std::iter::once(phoenix_backend::types::home::GuildFolder { id: Some(1), name: None, color: None, guilds: (100..104).map(Id).collect() })
-                    .chain(rest.into_iter().map(|g| phoenix_backend::types::home::GuildFolder { id: None, name: None, color: None, guilds: vec![g] }))
-                    .collect()
+                let rest: Vec<Id> = inner
+                    .lock()
+                    .map(|i| {
+                        i.guilds
+                            .iter()
+                            .map(|g| g.id)
+                            .filter(|g| !(100..104).contains(&g.0))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                std::iter::once(phoenix_backend::types::home::GuildFolder {
+                    id: Some(1),
+                    name: None,
+                    color: None,
+                    guilds: (100..104).map(Id).collect(),
+                })
+                .chain(
+                    rest.into_iter()
+                        .map(|g| phoenix_backend::types::home::GuildFolder {
+                            id: None,
+                            name: None,
+                            color: None,
+                            guilds: vec![g],
+                        }),
+                )
+                .collect()
             } else if std::env::var_os("PHX_MOCK_FOLDERS").is_some() {
                 vec![
                     phoenix_backend::types::home::GuildFolder {
@@ -1560,7 +2202,12 @@ impl Backend for MockBackend {
                         color: Some(0x5865F2),
                         guilds: (104..108).map(Id).collect(),
                     },
-                    phoenix_backend::types::home::GuildFolder { id: Some(2), name: None, color: None, guilds: vec![Id(108), Id(109)] },
+                    phoenix_backend::types::home::GuildFolder {
+                        id: Some(2),
+                        name: None,
+                        color: None,
+                        guilds: vec![Id(108), Id(109)],
+                    },
                 ]
             } else {
                 vec![]
@@ -1570,30 +2217,70 @@ impl Backend for MockBackend {
                     relationships: rels,
                     folders,
                     threads: thread.into_iter().collect(),
-                    extras: group_dm_extra().into_iter().chain(spoiler_extra()).collect(),
-                    message_requests: if mock_requests() { vec![REQUEST_DM] } else { vec![] },
-                    spam_requests: if mock_requests() { vec![SPAM_DM] } else { vec![] },
+                    extras: group_dm_extra()
+                        .into_iter()
+                        .chain(spoiler_extra())
+                        .collect(),
+                    message_requests: if mock_requests() {
+                        vec![REQUEST_DM]
+                    } else {
+                        vec![]
+                    },
+                    spam_requests: if mock_requests() {
+                        vec![SPAM_DM]
+                    } else {
+                        vec![]
+                    },
                 })
             });
-            let general = inner.lock().ok().and_then(|i| i.channels.iter().find(|c| c.name.as_ref() == "general" && c.guild.is_some()).cloned());
+            let general = inner.lock().ok().and_then(|i| {
+                i.channels
+                    .iter()
+                    .find(|c| c.name.as_ref() == "general" && c.guild.is_some())
+                    .cloned()
+            });
             if let Some(general) = general.filter(|_| parity::load().is_none()) {
                 for t in other_active_threads(&general) {
-                    self.emit_later(Duration::from_millis(40), move || AppEvent::Nav(phoenix_backend::types::home::NavEvent::ThreadActive(t)));
+                    self.emit_later(Duration::from_millis(40), move || {
+                        AppEvent::Nav(phoenix_backend::types::home::NavEvent::ThreadActive(t))
+                    });
                 }
             }
         }
         if ok && parity::group_call() {
-            self.emit_later(Duration::from_millis(45), || AppEvent::VoiceStateUpdate { guild: None, channel: Some(GROUP_DM), user: ME, own: true });
-            self.emit_later(Duration::from_millis(50), || AppEvent::Voice(phoenix_backend::types::voice::VoiceUiEvent::Status(phoenix_backend::types::voice::VoiceStatus::Connected)));
+            self.emit_later(Duration::from_millis(45), || AppEvent::VoiceStateUpdate {
+                guild: None,
+                channel: Some(GROUP_DM),
+                user: ME,
+                own: true,
+            });
+            self.emit_later(Duration::from_millis(50), || {
+                AppEvent::Voice(phoenix_backend::types::voice::VoiceUiEvent::Status(
+                    phoenix_backend::types::voice::VoiceStatus::Connected,
+                ))
+            });
         }
         if ok && parity::streaming() {
-            let flags = phoenix_model::VoiceFlags { stream: true, ..Default::default() };
-            self.emit_later(Duration::from_millis(40), move || AppEvent::VoiceFlags { user: parity::STREAMER, flags });
+            let flags = phoenix_model::VoiceFlags {
+                stream: true,
+                ..Default::default()
+            };
+            self.emit_later(Duration::from_millis(40), move || AppEvent::VoiceFlags {
+                user: parity::STREAMER,
+                flags,
+            });
         }
-        let stage = if ok && crate::stage::enabled() { self.stage_channel() } else { None };
+        let stage = if ok && crate::stage::enabled() {
+            self.stage_channel()
+        } else {
+            None
+        };
         if let Some(stage) = stage {
             for (user, flags) in crate::stage::seed(stage) {
-                self.emit_later(Duration::from_millis(40), move || AppEvent::VoiceFlags { user, flags });
+                self.emit_later(Duration::from_millis(40), move || AppEvent::VoiceFlags {
+                    user,
+                    flags,
+                });
             }
         }
         Box::pin(async move {
@@ -1606,7 +2293,11 @@ impl Backend for MockBackend {
                 .chain(i.users.get(WAVE_DM_PEER))
                 .enumerate()
                 .map(|(n, u)| Channel {
-                    id: if n + 1 == WAVE_DM_PEER { wave_dm() } else { Id(900 + n as u64) },
+                    id: if n + 1 == WAVE_DM_PEER {
+                        wave_dm()
+                    } else {
+                        Id(900 + n as u64)
+                    },
                     guild: None,
                     parent: None,
                     name: u.display_name.clone(),
@@ -1623,7 +2314,12 @@ impl Backend for MockBackend {
                     guild: None,
                     parent: None,
                     name: ex.group_name.clone().unwrap_or_else(|| {
-                        let names: Vec<&str> = ex.members.iter().filter_map(|m| i.users.iter().find(|u| u.id == *m)).map(|u| u.display_name.as_ref()).collect();
+                        let names: Vec<&str> = ex
+                            .members
+                            .iter()
+                            .filter_map(|m| i.users.iter().find(|u| u.id == *m))
+                            .map(|u| u.display_name.as_ref())
+                            .collect();
                         names.join(", ").into()
                     }),
                     topic: None,
@@ -1683,10 +2379,25 @@ impl Backend for MockBackend {
 
     fn select_guild(&self, guild: Option<Id>) -> BoxFuture<()> {
         if let Some(g) = guild {
-            let members = self.inner.lock().ok().and_then(|i| i.members.get(&g).cloned());
+            let members = self
+                .inner
+                .lock()
+                .ok()
+                .and_then(|i| i.members.get(&g).cloned());
             if let Some(members) = members {
-                let playing: Vec<Id> = members.iter().filter(|m| m.presence != Presence::Offline && !(m.user == ME && crate::parity::load().is_some())).map(|m| m.user).take(3).collect();
-                self.emit_later(Duration::from_millis(60), move || AppEvent::GuildMembers { guild: g, members });
+                let playing: Vec<Id> = members
+                    .iter()
+                    .filter(|m| {
+                        m.presence != Presence::Offline
+                            && !(m.user == ME && crate::parity::load().is_some())
+                    })
+                    .map(|m| m.user)
+                    .take(3)
+                    .collect();
+                self.emit_later(Duration::from_millis(60), move || AppEvent::GuildMembers {
+                    guild: g,
+                    members,
+                });
                 if let Some(text) = parity::custom_status() {
                     let activities = vec![phoenix_backend::types::presence::Activity {
                         kind: phoenix_backend::types::presence::ActivityKind::Custom,
@@ -1705,7 +2416,10 @@ impl Backend for MockBackend {
                         ..Default::default()
                     }];
                     let user = parity::TARGET;
-                    self.emit_later(Duration::from_millis(80), move || AppEvent::Activities { user, activities });
+                    self.emit_later(Duration::from_millis(80), move || AppEvent::Activities {
+                        user,
+                        activities,
+                    });
                     return Box::pin(async { Ok(()) });
                 }
                 let games = ["Hearts of Iron IV", "Fortnite", "VALORANT"];
@@ -1724,7 +2438,10 @@ impl Backend for MockBackend {
                             flags: 48,
                             ..Default::default()
                         }];
-                        self.emit_later(Duration::from_millis(80), move || AppEvent::Activities { user, activities });
+                        self.emit_later(Duration::from_millis(80), move || AppEvent::Activities {
+                            user,
+                            activities,
+                        });
                         continue;
                     }
                     let activities = vec![phoenix_backend::types::presence::Activity {
@@ -1736,7 +2453,9 @@ impl Backend for MockBackend {
                         display_type: None,
                         image: None,
                         start: Some((now() - 86_400 * (2 - k as i64).max(1)) * 1000),
-                        application_id: LOUNGE.contains(&user).then(|| format!("{}", 1_400_000_000_000_000_000u64 + k as u64).into()),
+                        application_id: LOUNGE
+                            .contains(&user)
+                            .then(|| format!("{}", 1_400_000_000_000_000_000u64 + k as u64).into()),
                         party: Some("demo-party".into()),
                         platform: None,
                         flags: 0,
@@ -1745,11 +2464,18 @@ impl Backend for MockBackend {
                             _ => Some("Competitive".into()),
                         },
                         party_size: Some(if k == 0 { (2, 4) } else { (3, 5) }),
-                        buttons: if k == 0 { vec!["Join the campaign".into(), "Mod list".into()] } else { vec!["Watch the match".into()] },
+                        buttons: if k == 0 {
+                            vec!["Join the campaign".into(), "Mod list".into()]
+                        } else {
+                            vec!["Watch the match".into()]
+                        },
                         session_id: Some("demo-session".into()),
                         ..Default::default()
                     }];
-                    self.emit_later(Duration::from_millis(80), move || AppEvent::Activities { user, activities });
+                    self.emit_later(Duration::from_millis(80), move || AppEvent::Activities {
+                        user,
+                        activities,
+                    });
                 }
             }
         }
@@ -1767,10 +2493,17 @@ impl Backend for MockBackend {
         Box::pin(async { Ok(()) })
     }
 
-    fn load_messages(&self, channel: Id, before: Option<Id>, limit: u32) -> BoxFuture<Vec<Message>> {
+    fn load_messages(
+        &self,
+        channel: Id,
+        before: Option<Id>,
+        limit: u32,
+    ) -> BoxFuture<Vec<Message>> {
         let inner = self.inner.clone();
         self.delayed(move || {
-            let Ok(mut i) = inner.lock() else { return vec![] };
+            let Ok(mut i) = inner.lock() else {
+                return vec![];
+            };
             let h = Self::history(&mut i, channel);
             let end = before
                 .and_then(|b| h.iter().position(|m| m.id == b))
@@ -1786,11 +2519,17 @@ impl Backend for MockBackend {
         }
         let inner = self.inner.clone();
         self.delayed(move || {
-            let Ok(mut i) = inner.lock() else { return vec![] };
+            let Ok(mut i) = inner.lock() else {
+                return vec![];
+            };
             let h = Self::history(&mut i, channel);
             let (HistoryAt::Around(id) | HistoryAt::After(id)) = at;
             let pos = h.iter().position(|m| m.id.0 >= id.0).unwrap_or(h.len());
-            let start = if matches!(at, HistoryAt::Around(_)) { pos.saturating_sub(limit as usize / 2) } else { pos };
+            let start = if matches!(at, HistoryAt::Around(_)) {
+                pos.saturating_sub(limit as usize / 2)
+            } else {
+                pos
+            };
             h[start..(start + limit as usize).min(h.len())].to_vec()
         })
     }
@@ -1799,14 +2538,33 @@ impl Backend for MockBackend {
         if !mock_unreads() {
             return Vec::new();
         }
-        let Ok(mut i) = self.inner.lock() else { return Vec::new() };
-        let showcase = guild_order.first().and_then(|g| i.channels.iter().find(|c| c.guild == Some(*g) && c.name == "showcase")).map(|c| (c.id, c.guild));
+        let Ok(mut i) = self.inner.lock() else {
+            return Vec::new();
+        };
+        let showcase = guild_order
+            .first()
+            .and_then(|g| {
+                i.channels
+                    .iter()
+                    .find(|c| c.guild == Some(*g) && c.name == "showcase")
+            })
+            .map(|c| (c.id, c.guild));
         let picks: Vec<(Id, Option<Id>)> = showcase
             .into_iter()
-            .chain(guild_order.iter().flat_map(|g| i.channels.iter().filter(move |c| c.guild == Some(*g) && c.kind == ChannelKind::Text).take(2).map(|c| (c.id, c.guild))))
+            .chain(guild_order.iter().flat_map(|g| {
+                i.channels
+                    .iter()
+                    .filter(move |c| c.guild == Some(*g) && c.kind == ChannelKind::Text)
+                    .take(2)
+                    .map(|c| (c.id, c.guild))
+            }))
             .take(6)
             .collect();
-        let tagged = i.users.iter().find(|u| u.tag.is_some() && u.id != Id(2)).map_or(Id(1), |u| u.id);
+        let tagged = i
+            .users
+            .iter()
+            .find(|u| u.tag.is_some() && u.id != Id(2))
+            .map_or(Id(1), |u| u.id);
         if let Some(&(first, _)) = picks.first() {
             Self::history(&mut i, first);
             if let Some(h) = i.history.get_mut(&first)
@@ -1818,7 +2576,10 @@ impl Backend for MockBackend {
                     id: Id(last.id.0 - 1),
                     channel: first,
                     author: tagged,
-                    attachments: vec![phoenix_model::Attachment { kind: phoenix_model::AttachmentKind::Sticker(Default::default()), ..Default::default() }],
+                    attachments: vec![phoenix_model::Attachment {
+                        kind: phoenix_model::AttachmentKind::Sticker(Default::default()),
+                        ..Default::default()
+                    }],
                     ..Default::default()
                 };
                 if last.author == tagged {
@@ -1872,7 +2633,11 @@ impl Backend for MockBackend {
                     filename: f.filename.clone().into(),
                     size: f.bytes.len() as u64,
                     is_image: image,
-                    kind: if image { AttachmentKind::Image } else { AttachmentKind::File },
+                    kind: if image {
+                        AttachmentKind::Image
+                    } else {
+                        AttachmentKind::File
+                    },
                     ..Default::default()
                 }
             })
@@ -1890,7 +2655,10 @@ impl Backend for MockBackend {
                 m.flags |= phoenix_model::SUPPRESS_NOTIFICATIONS;
             }
             if let Ok(mut i) = inner.lock()
-                && let Some(h) = i.history.get_mut(&channel).and_then(|h| h.iter_mut().find(|x| x.id == m.id))
+                && let Some(h) = i
+                    .history
+                    .get_mut(&channel)
+                    .and_then(|h| h.iter_mut().find(|x| x.id == m.id))
             {
                 h.attachments = m.attachments.clone();
                 h.flags = m.flags;
@@ -1903,7 +2671,13 @@ impl Backend for MockBackend {
         Box::pin(async { Ok(Some(114_444)) })
     }
 
-    fn send_voice_message(&self, channel: Id, voice: phoenix_backend::backend::VoiceUpload, reply: Option<(Id, bool)>, nonce: u64) -> BoxFuture<Message> {
+    fn send_voice_message(
+        &self,
+        channel: Id,
+        voice: phoenix_backend::backend::VoiceUpload,
+        reply: Option<(Id, bool)>,
+        nonce: u64,
+    ) -> BoxFuture<Message> {
         let _ = nonce;
         let inner = self.inner.clone();
         Box::pin(async move {
@@ -1916,7 +2690,10 @@ impl Backend for MockBackend {
                 url: format!("data:audio/ogg;mock,{}", id.0).into(),
                 size: voice.ogg.len() as u64,
                 kind: AttachmentKind::Audio,
-                voice: Some(phoenix_model::VoiceMeta { duration_secs: voice.duration_secs, waveform: voice.waveform.into() }),
+                voice: Some(phoenix_model::VoiceMeta {
+                    duration_secs: voice.duration_secs,
+                    waveform: voice.waveform.into(),
+                }),
                 ..Default::default()
             };
             let m = Message {
@@ -1934,12 +2711,19 @@ impl Backend for MockBackend {
         })
     }
 
-    fn send_message(&self, channel: Id, content: String, reply_to: Option<Id>) -> BoxFuture<Message> {
+    fn send_message(
+        &self,
+        channel: Id,
+        content: String,
+        reply_to: Option<Id>,
+    ) -> BoxFuture<Message> {
         if captcha_mock::wants(&content) {
             let this = self.clone();
             return Box::pin(async move {
                 let Some(solution) = captcha_mock::solve().await else {
-                    return Err(BackendError(phoenix_i18n::t!("login.captcha_failed").to_string()));
+                    return Err(BackendError(
+                        phoenix_i18n::t!("login.captcha_failed").to_string(),
+                    ));
                 };
                 if let Ok(mut i) = this.inner.lock() {
                     i.captcha_replays.push(solution.headers());
@@ -1987,21 +2771,30 @@ impl Backend for MockBackend {
     }
 
     fn join_voice(&self, channel: Option<Id>) -> BoxFuture<()> {
-        self.emit_later(Duration::from_millis(50), move || AppEvent::VoiceStateUpdate {
-            guild: None,
-            channel,
-            user: ME,
-            own: true,
+        self.emit_later(Duration::from_millis(50), move || {
+            AppEvent::VoiceStateUpdate {
+                guild: None,
+                channel,
+                user: ME,
+                own: true,
+            }
         });
         if channel.is_some() && crate::stage::enabled() && channel == self.stage_channel() {
             let flags = crate::stage::join(ME);
-            self.emit_later(Duration::from_millis(55), move || AppEvent::VoiceFlags { user: ME, flags });
+            self.emit_later(Duration::from_millis(55), move || AppEvent::VoiceFlags {
+                user: ME,
+                flags,
+            });
         }
         if channel.is_some() {
             self.emit_later(Duration::from_millis(60), || {
-                AppEvent::Voice(phoenix_backend::types::voice::VoiceUiEvent::Status(phoenix_backend::types::voice::VoiceStatus::Connected))
+                AppEvent::Voice(phoenix_backend::types::voice::VoiceUiEvent::Status(
+                    phoenix_backend::types::voice::VoiceStatus::Connected,
+                ))
             });
-            self.emit_later(Duration::from_millis(70), || AppEvent::Voice(phoenix_backend::types::voice::VoiceUiEvent::Ping(38)));
+            self.emit_later(Duration::from_millis(70), || {
+                AppEvent::Voice(phoenix_backend::types::voice::VoiceUiEvent::Ping(38))
+            });
         }
         Box::pin(async { Ok(()) })
     }
@@ -2009,20 +2802,36 @@ impl Backend for MockBackend {
         if let Some(h) = self.inner.lock().unwrap().history.get_mut(&channel) {
             h.retain(|m| m.id != id);
         }
-        self.emit_later(Duration::from_millis(20), move || AppEvent::MessageDelete { channel, id });
+        self.emit_later(Duration::from_millis(20), move || AppEvent::MessageDelete {
+            channel,
+            id,
+        });
         Box::pin(async { Ok(()) })
     }
-    fn action(&self, req: phoenix_backend::types::actions::ActionRequest) -> BoxFuture<phoenix_backend::types::actions::ActionReply> {
+    fn action(
+        &self,
+        req: phoenix_backend::types::actions::ActionRequest,
+    ) -> BoxFuture<phoenix_backend::types::actions::ActionReply> {
         if let phoenix_backend::types::actions::ActionRequest::Stage(call) = &req
             && crate::stage::enabled()
         {
             for (user, flags) in crate::stage::on_call(ME, call) {
-                self.emit_later(Duration::from_millis(30), move || AppEvent::VoiceFlags { user, flags });
+                self.emit_later(Duration::from_millis(30), move || AppEvent::VoiceFlags {
+                    user,
+                    flags,
+                });
             }
         }
-        if let phoenix_backend::types::actions::ActionRequest::CreateThread { channel, msg, .. } = &req {
+        if let phoenix_backend::types::actions::ActionRequest::CreateThread {
+            channel, msg, ..
+        } = &req
+        {
             let mut i = self.inner.lock().unwrap();
-            let starter = i.history.get(channel).and_then(|h| h.iter().find(|m| m.id == *msg)).cloned();
+            let starter = i
+                .history
+                .get(channel)
+                .and_then(|h| h.iter().find(|m| m.id == *msg))
+                .cloned();
             if let Some(mut s) = starter {
                 s.channel = *msg;
                 s.thread = None;
@@ -2040,15 +2849,32 @@ impl Backend for MockBackend {
             }
             phoenix_backend::types::actions::ActionRequest::Reminders => {
                 let i = self.inner.lock().unwrap();
-                let msgs = i.reminders.iter().filter_map(|(c, m)| i.history.get(c).and_then(|h| with_reply_preview(h, *m))).collect();
-                return Box::pin(async move { Ok(phoenix_backend::types::actions::ActionReply::Messages(msgs)) });
+                let msgs = i
+                    .reminders
+                    .iter()
+                    .filter_map(|(c, m)| i.history.get(c).and_then(|h| with_reply_preview(h, *m)))
+                    .collect();
+                return Box::pin(async move {
+                    Ok(phoenix_backend::types::actions::ActionReply::Messages(msgs))
+                });
             }
             _ => {}
         }
-        if let phoenix_backend::types::actions::ActionRequest::Forward { from, msg, guild, to, comment } = &req {
+        if let phoenix_backend::types::actions::ActionRequest::Forward {
+            from,
+            msg,
+            guild,
+            to,
+            comment,
+        } = &req
+        {
             let mut created = Vec::new();
             let mut i = self.inner.lock().unwrap();
-            let source = i.history.get(from).and_then(|h| h.iter().find(|m| m.id == *msg)).cloned();
+            let source = i
+                .history
+                .get(from)
+                .and_then(|h| h.iter().find(|m| m.id == *msg))
+                .cloned();
             if let Some(src) = source {
                 for &channel in to {
                     Self::history(&mut i, channel);
@@ -2060,19 +2886,35 @@ impl Backend for MockBackend {
                         content: src.content.clone(),
                         embeds: src.embeds.clone(),
                         attachments: src.attachments.clone(),
-                        forward: Some(Forward { guild: *guild, channel: *from, timestamp: src.timestamp }),
+                        forward: Some(Forward {
+                            guild: *guild,
+                            channel: *from,
+                            timestamp: src.timestamp,
+                        }),
                         ..Default::default()
                     }];
                     if !comment.trim().is_empty() {
-                        sent.push(Message { id: i.live_id(), channel, author: ME, timestamp: now(), content: comment.trim().to_string().into(), ..Default::default() });
+                        sent.push(Message {
+                            id: i.live_id(),
+                            channel,
+                            author: ME,
+                            timestamp: now(),
+                            content: comment.trim().to_string().into(),
+                            ..Default::default()
+                        });
                     }
-                    i.history.entry(channel).or_default().extend(sent.iter().cloned());
+                    i.history
+                        .entry(channel)
+                        .or_default()
+                        .extend(sent.iter().cloned());
                     created.extend(sent);
                 }
             }
             drop(i);
             for m in created {
-                self.emit_later(Duration::from_millis(30), move || AppEvent::MessageCreate(m));
+                self.emit_later(Duration::from_millis(30), move || {
+                    AppEvent::MessageCreate(m)
+                });
             }
         }
         let (users, guild_name) = {
@@ -2080,14 +2922,24 @@ impl Backend for MockBackend {
             use phoenix_backend::types::actions::ActionRequest as R;
             let i = self.inner.lock().unwrap();
             let guild = match &req {
-                R::Admin(C::Guild { guild } | C::GuildProfile { guild }) | R::AdminMfa(C::Guild { guild } | C::GuildProfile { guild }, _, _) => Some(guild.0),
+                R::Admin(C::Guild { guild } | C::GuildProfile { guild })
+                | R::AdminMfa(C::Guild { guild } | C::GuildProfile { guild }, _, _) => {
+                    Some(guild.0)
+                }
                 _ => None,
             };
-            (i.users.clone(), guild.and_then(|g| i.guilds.iter().find(|x| x.id.0 == g)).map(|g| g.name.to_string()))
+            (
+                i.users.clone(),
+                guild
+                    .and_then(|g| i.guilds.iter().find(|x| x.id.0 == g))
+                    .map(|g| g.name.to_string()),
+            )
         };
         Box::pin(async move {
             let mut reply = crate::actions_mock::reply(req, users);
-            if let (Ok(phoenix_backend::types::actions::ActionReply::Json(v)), Some(name)) = (&mut reply, guild_name) {
+            if let (Ok(phoenix_backend::types::actions::ActionReply::Json(v)), Some(name)) =
+                (&mut reply, guild_name)
+            {
                 v["name"] = serde_json::Value::String(name);
             }
             reply
@@ -2095,11 +2947,19 @@ impl Backend for MockBackend {
     }
 
     fn channel_permissions(&self, channel: Id) -> Option<u64> {
-        (crate::stage::enabled() && self.stage_channel() == Some(channel)).then_some(phoenix_backend::stage::STAGE_MODERATOR | phoenix_backend::stage::REQUEST_TO_SPEAK | phoenix_backend::stage::MENTION_EVERYONE)
+        (crate::stage::enabled() && self.stage_channel() == Some(channel)).then_some(
+            phoenix_backend::stage::STAGE_MODERATOR
+                | phoenix_backend::stage::REQUEST_TO_SPEAK
+                | phoenix_backend::stage::MENTION_EVERYONE,
+        )
     }
 
     fn everyone_overwrite(&self, channel: Id) -> Option<(u64, u64, u64)> {
-        (crate::stage::enabled() && self.stage_channel() == Some(channel)).then_some((phoenix_backend::stage::REQUEST_TO_SPEAK, phoenix_backend::stage::REQUEST_TO_SPEAK, 0))
+        (crate::stage::enabled() && self.stage_channel() == Some(channel)).then_some((
+            phoenix_backend::stage::REQUEST_TO_SPEAK,
+            phoenix_backend::stage::REQUEST_TO_SPEAK,
+            0,
+        ))
     }
 
     fn guild_features(&self, guild: Id) -> Vec<String> {
@@ -2154,13 +3014,20 @@ impl Backend for MockBackend {
     }
 
     fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)> {
-        (guild == DEMO_TAG_GUILD).then(|| (crate::demo_media::SERVER_TAG.to_owned(), Some(crate::demo_media::SERVER_TAG_BADGE.to_owned())))
+        (guild == DEMO_TAG_GUILD).then(|| {
+            (
+                crate::demo_media::SERVER_TAG.to_owned(),
+                Some(crate::demo_media::SERVER_TAG_BADGE.to_owned()),
+            )
+        })
     }
 
     fn load_pins(&self, channel: Id) -> BoxFuture<Vec<Message>> {
         let inner = self.inner.clone();
         self.delayed(move || {
-            let Ok(mut i) = inner.lock() else { return vec![] };
+            let Ok(mut i) = inner.lock() else {
+                return vec![];
+            };
             if !i.history.contains_key(&channel) {
                 let h = Self::generate_history(&mut i, channel);
                 i.history.insert(channel, h);
@@ -2171,20 +3038,35 @@ impl Backend for MockBackend {
                 .filter(|m| !m.content.is_empty())
                 .step_by(4)
                 .take(3)
-                .map(|m| Message { pinned: true, ..m.clone() })
+                .map(|m| Message {
+                    pinned: true,
+                    ..m.clone()
+                })
                 .collect()
         })
     }
 
-    fn search_messages(&self, req: phoenix_backend::types::search::SearchRequest) -> BoxFuture<phoenix_backend::types::search::SearchPage> {
+    fn search_messages(
+        &self,
+        req: phoenix_backend::types::search::SearchRequest,
+    ) -> BoxFuture<phoenix_backend::types::search::SearchPage> {
         let inner = self.inner.clone();
         self.delayed(move || {
-            let Ok(i) = inner.lock() else { return Default::default() };
-            forum_mock::search(&i.history, |c| i.channels.iter().find(|x| x.id == c).and_then(|x| x.guild), &req)
+            let Ok(i) = inner.lock() else {
+                return Default::default();
+            };
+            forum_mock::search(
+                &i.history,
+                |c| i.channels.iter().find(|x| x.id == c).and_then(|x| x.guild),
+                &req,
+            )
         })
     }
 
-    fn parity(&self, req: phoenix_backend::types::commands::ParityRequest) -> BoxFuture<phoenix_backend::types::commands::ParityReply> {
+    fn parity(
+        &self,
+        req: phoenix_backend::types::commands::ParityRequest,
+    ) -> BoxFuture<phoenix_backend::types::commands::ParityReply> {
         use phoenix_backend::types::commands::ForumPost;
         use phoenix_backend::types::commands::ParityReply;
         use phoenix_backend::types::commands::ParityRequest;
@@ -2192,12 +3074,28 @@ impl Backend for MockBackend {
             ParityRequest::ForumPosts { forum, .. } if forum == MEDIA_CHANNEL => {
                 let inner = self.inner.clone();
                 self.delayed(move || {
-                    let users: Vec<Id> = inner.lock().map(|i| i.users.iter().map(|u| u.id).collect()).unwrap_or_default();
-                    ParityReply::ForumPosts { posts: media_posts(&users), has_more: false }
+                    let users: Vec<Id> = inner
+                        .lock()
+                        .map(|i| i.users.iter().map(|u| u.id).collect())
+                        .unwrap_or_default();
+                    ParityReply::ForumPosts {
+                        posts: media_posts(&users),
+                        has_more: false,
+                    }
                 })
             }
-            ParityRequest::Commands { guild: None, channel } => {
-                let bot = self.inner.lock().ok().and_then(|i| channel.0.checked_sub(900).and_then(|n| i.users.get(n as usize + 1)).filter(|u| u.bot).map(|u| u.id));
+            ParityRequest::Commands {
+                guild: None,
+                channel,
+            } => {
+                let bot = self.inner.lock().ok().and_then(|i| {
+                    channel
+                        .0
+                        .checked_sub(900)
+                        .and_then(|n| i.users.get(n as usize + 1))
+                        .filter(|u| u.bot)
+                        .map(|u| u.id)
+                });
                 let list = bot.map(demo_commands::list).unwrap_or_default();
                 Box::pin(async move { Ok(ParityReply::Commands(list)) })
             }
@@ -2205,16 +3103,35 @@ impl Backend for MockBackend {
                 let entries = parity::feed(now());
                 Box::pin(async move { Ok(ParityReply::Inventory(entries)) })
             }
-            ParityRequest::ArchivedThreads { channel } if channel == MEDIA_CHANNEL => Box::pin(async { Ok(ParityReply::ForumPosts { posts: vec![], has_more: false }) }),
+            ParityRequest::ArchivedThreads { channel } if channel == MEDIA_CHANNEL => {
+                Box::pin(async {
+                    Ok(ParityReply::ForumPosts {
+                        posts: vec![],
+                        has_more: false,
+                    })
+                })
+            }
             ParityRequest::ArchivedThreads { channel } => {
                 let inner = self.inner.clone();
                 self.delayed(move || {
-                    let Ok(mut i) = inner.lock() else { return ParityReply::ForumPosts { posts: vec![], has_more: false } };
+                    let Ok(mut i) = inner.lock() else {
+                        return ParityReply::ForumPosts {
+                            posts: vec![],
+                            has_more: false,
+                        };
+                    };
                     if let Some(posts) = i.archived.get(&channel) {
-                        return ParityReply::ForumPosts { posts: posts.clone(), has_more: false };
+                        return ParityReply::ForumPosts {
+                            posts: posts.clone(),
+                            has_more: false,
+                        };
                     }
                     let users: Vec<Id> = i.users.iter().map(|u| u.id).collect();
-                    let titles = ["wayland fractional scaling", "release checklist", "gpui text rendering"];
+                    let titles = [
+                        "wayland fractional scaling",
+                        "release checklist",
+                        "gpui text rendering",
+                    ];
                     let mut posts = Vec::new();
                     for (k, title) in titles.iter().enumerate() {
                         i.next_id += 1;
@@ -2234,13 +3151,25 @@ impl Backend for MockBackend {
                         });
                     }
                     i.archived.insert(channel, posts.clone());
-                    ParityReply::ForumPosts { posts, has_more: false }
+                    ParityReply::ForumPosts {
+                        posts,
+                        has_more: false,
+                    }
                 })
             }
             ParityRequest::FetchThread { id } => {
                 let found = self.inner.lock().ok().and_then(|i| {
-                    let (parent, post) = i.archived.iter().find_map(|(c, posts)| posts.iter().find(|p| p.thread == id).map(|p| (*c, p.clone())))?;
-                    let guild = i.channels.iter().find(|c| c.id == parent).and_then(|c| c.guild);
+                    let (parent, post) = i.archived.iter().find_map(|(c, posts)| {
+                        posts
+                            .iter()
+                            .find(|p| p.thread == id)
+                            .map(|p| (*c, p.clone()))
+                    })?;
+                    let guild = i
+                        .channels
+                        .iter()
+                        .find(|c| c.id == parent)
+                        .and_then(|c| c.guild);
                     Some(Channel {
                         id,
                         guild,
@@ -2257,21 +3186,51 @@ impl Backend for MockBackend {
                 });
                 match found {
                     Some(ch) => self.delayed(move || ParityReply::Thread(ch)),
-                    None => Box::pin(async { Err(phoenix_backend::backend::BackendError("Not available offline.".into())) }),
+                    None => Box::pin(async {
+                        Err(phoenix_backend::backend::BackendError(
+                            "Not available offline.".into(),
+                        ))
+                    }),
                 }
             }
-            ParityRequest::ForumPosts { forum, tags, offset, by_creation, archived: false, match_all } => {
+            ParityRequest::ForumPosts {
+                forum,
+                tags,
+                offset,
+                by_creation,
+                archived: false,
+                match_all,
+            } => {
                 let inner = self.inner.clone();
                 self.delayed(move || {
-                    let Ok(i) = inner.lock() else { return ParityReply::ForumPosts { posts: vec![], has_more: false } };
+                    let Ok(i) = inner.lock() else {
+                        return ParityReply::ForumPosts {
+                            posts: vec![],
+                            has_more: false,
+                        };
+                    };
                     let users: Vec<Id> = i.users.iter().map(|u| u.id).collect();
                     let mut all = forum_mock::help_posts(&users);
                     all.extend(i.posts.get(&forum).cloned().unwrap_or_default());
-                    ParityReply::ForumPosts { posts: forum_mock::list_posts(all, &tags, match_all, by_creation, offset), has_more: false }
+                    ParityReply::ForumPosts {
+                        posts: forum_mock::list_posts(all, &tags, match_all, by_creation, offset),
+                        has_more: false,
+                    }
                 })
             }
-            ParityRequest::ForumPosts { .. } => Box::pin(async { Ok(ParityReply::ForumPosts { posts: vec![], has_more: false }) }),
-            ParityRequest::CreatePost { forum, title, content, tags, .. } => {
+            ParityRequest::ForumPosts { .. } => Box::pin(async {
+                Ok(ParityReply::ForumPosts {
+                    posts: vec![],
+                    has_more: false,
+                })
+            }),
+            ParityRequest::CreatePost {
+                forum,
+                title,
+                content,
+                tags,
+                ..
+            } => {
                 let inner = self.inner.clone();
                 self.delayed(move || {
                     let (post, first) = forum_mock::new_post(&title, &content, tags);
@@ -2283,15 +3242,34 @@ impl Backend for MockBackend {
                     ParityReply::Channel(thread)
                 })
             }
-            ParityRequest::Mentions { before, guild, everyone, .. } => {
+            ParityRequest::Mentions {
+                before,
+                guild,
+                everyone,
+                ..
+            } => {
                 let inner = self.inner.clone();
                 self.delayed(move || {
-                    let Ok(i) = inner.lock() else { return ParityReply::Messages(vec![]) };
-                    ParityReply::Messages(forum_mock::mentions(&i.history, |c| i.channels.iter().find(|x| x.id == c).and_then(|x| x.guild), before, guild, everyone))
+                    let Ok(i) = inner.lock() else {
+                        return ParityReply::Messages(vec![]);
+                    };
+                    ParityReply::Messages(forum_mock::mentions(
+                        &i.history,
+                        |c| i.channels.iter().find(|x| x.id == c).and_then(|x| x.guild),
+                        before,
+                        guild,
+                        everyone,
+                    ))
                 })
             }
-            ParityRequest::SetSaved { channel, message, saved } => {
-                let Ok(mut i) = self.inner.lock() else { return Box::pin(async { Err(BackendError("poisoned".into())) }) };
+            ParityRequest::SetSaved {
+                channel,
+                message,
+                saved,
+            } => {
+                let Ok(mut i) = self.inner.lock() else {
+                    return Box::pin(async { Err(BackendError("poisoned".into())) });
+                };
                 i.saved.retain(|&(_, m)| m != message);
                 if !saved {
                     i.reminders.retain(|&(_, m)| m != message);
@@ -2304,19 +3282,35 @@ impl Backend for MockBackend {
             ParityRequest::SavedMessages => {
                 let inner = self.inner.clone();
                 self.delayed(move || {
-                    let Ok(i) = inner.lock() else { return ParityReply::Messages(vec![]) };
-                    let msgs = i.saved.iter().filter_map(|(c, m)| i.history.get(c).and_then(|h| with_reply_preview(h, *m))).collect();
+                    let Ok(i) = inner.lock() else {
+                        return ParityReply::Messages(vec![]);
+                    };
+                    let msgs = i
+                        .saved
+                        .iter()
+                        .filter_map(|(c, m)| {
+                            i.history.get(c).and_then(|h| with_reply_preview(h, *m))
+                        })
+                        .collect();
                     ParityReply::Messages(msgs)
                 })
             }
-            ParityRequest::ScheduledMessages => Box::pin(async { Ok(ParityReply::Messages(vec![])) }),
+            ParityRequest::ScheduledMessages => {
+                Box::pin(async { Ok(ParityReply::Messages(vec![])) })
+            }
             ParityRequest::CreateGroupDm(picked) => {
-                let Ok(mut i) = self.inner.lock() else { return Box::pin(async { Err(BackendError("poisoned".into())) }) };
+                let Ok(mut i) = self.inner.lock() else {
+                    return Box::pin(async { Err(BackendError("poisoned".into())) });
+                };
                 let (ch, extra) = forum_mock::group_dm(&i.users, &picked);
                 let id = ch.id;
                 i.history.insert(id, Vec::new());
                 drop(i);
-                self.emit_later(Duration::from_millis(20), move || AppEvent::Nav(phoenix_backend::types::home::NavEvent::Extras(vec![(id, extra)])));
+                self.emit_later(Duration::from_millis(20), move || {
+                    AppEvent::Nav(phoenix_backend::types::home::NavEvent::Extras(vec![(
+                        id, extra,
+                    )]))
+                });
                 self.emit_later(Duration::from_millis(40), move || AppEvent::DmUpsert(ch));
                 Box::pin(async move { Ok(ParityReply::Channel(id)) })
             }
@@ -2344,22 +3338,50 @@ impl Backend for MockBackend {
                 ]))
             }),
             ParityRequest::ServerGuide { guild } => {
-                let chans: Vec<Id> = self.inner.lock().map(|i| i.channels.iter().filter(|c| c.guild == Some(guild) && c.kind == phoenix_model::ChannelKind::Text).map(|c| c.id).take(2).collect()).unwrap_or_default();
+                let chans: Vec<Id> = self
+                    .inner
+                    .lock()
+                    .map(|i| {
+                        i.channels
+                            .iter()
+                            .filter(|c| {
+                                c.guild == Some(guild) && c.kind == phoenix_model::ChannelKind::Text
+                            })
+                            .map(|c| c.id)
+                            .take(2)
+                            .collect()
+                    })
+                    .unwrap_or_default();
                 Box::pin(async move {
                     use phoenix_backend::types::guide::GuideEmoji;
                     use phoenix_backend::types::guide::GuideEntry;
                     use phoenix_backend::types::guide::GuideTrait;
                     use phoenix_backend::types::guide::GuildGuide;
                     use phoenix_backend::types::guide::GuildProfile;
-                    let entry = |channel: Id, title: &str, description: &str| GuideEntry { channel, title: title.into(), description: description.into(), ..Default::default() };
+                    let entry = |channel: Id, title: &str, description: &str| GuideEntry {
+                        channel,
+                        title: title.into(),
+                        description: description.into(),
+                        ..Default::default()
+                    };
                     let mut resources = Vec::new();
                     if let Some(&c) = chans.first() {
                         resources.push(entry(c, "Start here", "Welcome to **Phoenix Lounge**. Read the rules and pick your roles to unlock the rest of the server."));
                     }
                     if let Some(&c) = chans.get(1) {
-                        resources.push(entry(c, "Frequently asked questions", "Answers to the questions newcomers ask the most."));
+                        resources.push(entry(
+                            c,
+                            "Frequently asked questions",
+                            "Answers to the questions newcomers ask the most.",
+                        ));
                     }
-                    let tr = |label: &str, emoji: &str| GuideTrait { label: label.into(), emoji: GuideEmoji { name: Some(emoji.into()), ..Default::default() } };
+                    let tr = |label: &str, emoji: &str| GuideTrait {
+                        label: label.into(),
+                        emoji: GuideEmoji {
+                            name: Some(emoji.into()),
+                            ..Default::default()
+                        },
+                    };
                     Ok(ParityReply::Guide(Box::new(GuildGuide {
                         enabled: true,
                         resources,
@@ -2375,17 +3397,61 @@ impl Backend for MockBackend {
                     })))
                 })
             }
-            ParityRequest::CreatePoll { channel, question, answers, hours, multi } => {
+            ParityRequest::CreatePoll {
+                channel,
+                question,
+                answers,
+                hours,
+                multi,
+            } => {
                 use phoenix_discord::message_store::{self as store, Parts, PollAnswer, PollView};
-                let Ok(mut i) = self.inner.lock() else { return Box::pin(async { Err(BackendError("poisoned".into())) }) };
-                let m = Message { id: i.live_id(), channel, author: ME, timestamp: now(), ..Default::default() };
+                let Ok(mut i) = self.inner.lock() else {
+                    return Box::pin(async { Err(BackendError("poisoned".into())) });
+                };
+                let m = Message {
+                    id: i.live_id(),
+                    channel,
+                    author: ME,
+                    timestamp: now(),
+                    ..Default::default()
+                };
                 i.history.entry(channel).or_default().push(m.clone());
                 drop(i);
-                let answers = answers.into_iter().enumerate().map(|(n, (text, emoji))| PollAnswer { id: n as u32 + 1, text, emoji: emoji.map(|(id, name)| store::Emoji { name, id: id.map(|i| i.0), animated: false }), count: 0, me: false }).collect();
-                let poll = PollView { question, answers, multi, expiry: Some(now() + i64::from(hours) * 3600), finalized: false };
-                store::insert(m.id, Parts { app: Id(0), flags: 0, components: vec![], poll: Some(poll) });
+                let answers = answers
+                    .into_iter()
+                    .enumerate()
+                    .map(|(n, (text, emoji))| PollAnswer {
+                        id: n as u32 + 1,
+                        text,
+                        emoji: emoji.map(|(id, name)| store::Emoji {
+                            name,
+                            id: id.map(|i| i.0),
+                            animated: false,
+                        }),
+                        count: 0,
+                        me: false,
+                    })
+                    .collect();
+                let poll = PollView {
+                    question,
+                    answers,
+                    multi,
+                    expiry: Some(now() + i64::from(hours) * 3600),
+                    finalized: false,
+                };
+                store::insert(
+                    m.id,
+                    Parts {
+                        app: Id(0),
+                        flags: 0,
+                        components: vec![],
+                        poll: Some(poll),
+                    },
+                );
                 let out = m.clone();
-                self.emit_later(Duration::from_millis(20), move || AppEvent::MessageCreate(out));
+                self.emit_later(Duration::from_millis(20), move || {
+                    AppEvent::MessageCreate(out)
+                });
                 Box::pin(async move { Ok(ParityReply::Messages(vec![m])) })
             }
             ParityRequest::VotePoll { .. } => Box::pin(async { Ok(ParityReply::Done) }),
@@ -2393,19 +3459,30 @@ impl Backend for MockBackend {
                 phoenix_discord::message_store::update_poll(message, |p| p.finalized = true);
                 Box::pin(async { Ok(ParityReply::Done) })
             }
-            _ => Box::pin(async { Err(phoenix_backend::backend::BackendError("Not available offline.".into())) }),
+            _ => Box::pin(async {
+                Err(phoenix_backend::backend::BackendError(
+                    "Not available offline.".into(),
+                ))
+            }),
         }
     }
 
     fn guild_profile(&self, guild: Id) -> BoxFuture<phoenix_backend::types::guide::GuildProfile> {
-        let g = self.inner.lock().ok().and_then(|i| i.guilds.iter().find(|g| g.id == guild).cloned());
+        let g = self
+            .inner
+            .lock()
+            .ok()
+            .and_then(|i| i.guilds.iter().find(|g| g.id == guild).cloned());
         Box::pin(async move {
             use phoenix_backend::types::guide::GuideEmoji;
             use phoenix_backend::types::guide::GuideTrait;
             use phoenix_backend::types::guide::GuildProfile;
             let tr = |label: &str, emoji: &str| GuideTrait {
                 label: label.into(),
-                emoji: GuideEmoji { name: Some(emoji.into()), ..Default::default() },
+                emoji: GuideEmoji {
+                    name: Some(emoji.into()),
+                    ..Default::default()
+                },
             };
             let (name, tag, desc, members, online, color) = if let Some(g) = g {
                 (
@@ -2418,15 +3495,23 @@ impl Backend for MockBackend {
                 )
             } else {
                 let p = NAMES.iter().find(|p| p.tag.is_some_and(|t| t.0 == guild.0));
-                let tag_str = p.and_then(|p| p.tag).map(|t| t.1.to_owned()).unwrap_or_else(|| "TAG".to_owned());
-                let badge_str = Some(p.and_then(|p| p.tag).map_or(crate::demo_media::SERVER_TAG_BADGE, |t| t.2).to_owned());
+                let tag_str = p
+                    .and_then(|p| p.tag)
+                    .map(|t| t.1.to_owned())
+                    .unwrap_or_else(|| "TAG".to_owned());
+                let badge_str = Some(
+                    p.and_then(|p| p.tag)
+                        .map_or(crate::demo_media::SERVER_TAG_BADGE, |t| t.2)
+                        .to_owned(),
+                );
                 return Ok(GuildProfile {
                     id: guild,
                     name: format!("{tag_str} Community"),
                     visibility: 1,
                     member_count: 14_820,
                     online_count: 2_340,
-                    description: "Official community server for fans, builders, and friends.".into(),
+                    description: "Official community server for fans, builders, and friends."
+                        .into(),
                     tag: Some(tag_str),
                     badge_hash: badge_str,
                     traits: vec![tr("Gaming", "🎮"), tr("Creative", "🎨"), tr("Chill", "✨")],
@@ -2442,7 +3527,9 @@ impl Backend for MockBackend {
                 member_count: members,
                 online_count: online,
                 description: desc,
-                badge_hash: tag.as_ref().map(|_| crate::demo_media::SERVER_TAG_BADGE.to_owned()),
+                badge_hash: tag
+                    .as_ref()
+                    .map(|_| crate::demo_media::SERVER_TAG_BADGE.to_owned()),
                 tag,
                 traits: vec![tr("Rust", "🦀"), tr("GPUI", "⚡"), tr("Open source", "📦")],
                 brand_color_primary: color,
@@ -2500,13 +3587,22 @@ mod tests {
         let b = MockBackend::synchronous();
         let ch = Id(4242);
         phoenix_api::captcha::set_global(None);
-        assert!(futures::executor::block_on(b.send_message(ch, "!captcha hello".into(), None)).is_err());
+        assert!(
+            futures::executor::block_on(b.send_message(ch, "!captcha hello".into(), None)).is_err()
+        );
         assert!(b.captcha_replays().is_empty());
         phoenix_api::captcha::set_global(Some(phoenix_api::captcha::solver(|body| async move {
-            assert_eq!(body.captcha_sitekey.as_deref(), Some(captcha_mock::TEST_SITEKEY));
-            Some(phoenix_api::rest::CaptchaSolution::from_challenge("P1_mock".into(), &body))
+            assert_eq!(
+                body.captcha_sitekey.as_deref(),
+                Some(captcha_mock::TEST_SITEKEY)
+            );
+            Some(phoenix_api::rest::CaptchaSolution::from_challenge(
+                "P1_mock".into(),
+                &body,
+            ))
         })));
-        let m = futures::executor::block_on(b.send_message(ch, "!captcha hello".into(), None)).unwrap();
+        let m =
+            futures::executor::block_on(b.send_message(ch, "!captcha hello".into(), None)).unwrap();
         phoenix_api::captcha::set_global(None);
         assert_eq!(m.content.as_ref(), "!captcha hello");
         let replays = b.captcha_replays();
@@ -2520,19 +3616,43 @@ mod tests {
         for i in 0..NAMES.len() * 2 {
             let u = user(i);
             if let Some((tag, badge)) = &u.tag {
-                assert!(badge.as_ref().is_some_and(|b| !b.is_empty()), "demo user {} shows tag {tag} without a badge", u.name);
-                assert!(u.tag_guild.is_some(), "demo user {} has a tag without a guild", u.name);
+                assert!(
+                    badge.as_ref().is_some_and(|b| !b.is_empty()),
+                    "demo user {} shows tag {tag} without a badge",
+                    u.name
+                );
+                assert!(
+                    u.tag_guild.is_some(),
+                    "demo user {} has a tag without a guild",
+                    u.name
+                );
             }
         }
         let b = MockBackend::new();
-        let guilds: Vec<Id> = b.inner.lock().unwrap().guilds.iter().map(|g| g.id).chain([DEMO_TAG_GUILD, Id(424242)]).collect();
+        let guilds: Vec<Id> = b
+            .inner
+            .lock()
+            .unwrap()
+            .guilds
+            .iter()
+            .map(|g| g.id)
+            .chain([DEMO_TAG_GUILD, Id(424242)])
+            .collect();
         for g in guilds {
             if let Some((tag, badge)) = b.guild_tag(g) {
-                assert!(badge.is_some_and(|b| !b.is_empty()), "demo guild {} has tag {tag} without a badge", g.0);
+                assert!(
+                    badge.is_some_and(|b| !b.is_empty()),
+                    "demo guild {} has tag {tag} without a badge",
+                    g.0
+                );
             }
             let prof = futures::executor::block_on(b.guild_profile(g)).unwrap();
             if let Some(tag) = &prof.tag {
-                assert!(prof.badge_hash.as_ref().is_some_and(|h| !h.is_empty()), "demo guild profile {} has tag {tag} without a badge", g.0);
+                assert!(
+                    prof.badge_hash.as_ref().is_some_and(|h| !h.is_empty()),
+                    "demo guild profile {} has tag {tag} without a badge",
+                    g.0
+                );
             }
         }
         assert!(b.guild_tag(DEMO_TAG_GUILD).is_some());
@@ -2540,30 +3660,76 @@ mod tests {
 
     #[test]
     fn demo_server_badge_resolves_to_a_real_cdn_badge() {
-        let fake = phoenix_backend::rest::guild_tag::badge_url(DEMO_TAG_GUILD, crate::demo_media::SERVER_TAG_BADGE, 32);
-        assert_eq!(crate::demo_media::alias(&fake), Some(crate::demo_media::server_badge_url(32)));
-        assert_eq!(crate::demo_media::alias(&crate::demo_media::server_badge_url(16)), None);
+        let fake = phoenix_backend::rest::guild_tag::badge_url(
+            DEMO_TAG_GUILD,
+            crate::demo_media::SERVER_TAG_BADGE,
+            32,
+        );
+        assert_eq!(
+            crate::demo_media::alias(&fake),
+            Some(crate::demo_media::server_badge_url(32))
+        );
+        assert_eq!(
+            crate::demo_media::alias(&crate::demo_media::server_badge_url(16)),
+            None
+        );
     }
 
     #[test]
     fn settings_writes_apply_offline() {
         let b = MockBackend::new();
         let m = Default::default();
-        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto("data-sponsored", phoenix_backend::types::synced_map::bool_wire(&m, "data-sponsored", false)))).unwrap();
+        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto(
+            "data-sponsored",
+            phoenix_backend::types::synced_map::bool_wire(&m, "data-sponsored", false),
+        )))
+        .unwrap();
         assert!(!s.flag("data-sponsored"));
-        assert!(phoenix_backend::types::synced_map::disabled(&s.proto, s.compact, "data-third"));
-        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto("share-profile", phoenix_backend::types::synced_map::pick_wire("share-profile", 2)))).unwrap();
+        assert!(phoenix_backend::types::synced_map::disabled(
+            &s.proto,
+            s.compact,
+            "data-third"
+        ));
+        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto(
+            "share-profile",
+            phoenix_backend::types::synced_map::pick_wire("share-profile", 2),
+        )))
+        .unwrap();
         assert_eq!(s.pick("share-profile"), 2);
-        assert_eq!(s.proto.get("share-profile"), Some(&1), "FRIENDS_ONLY on the wire");
-        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto("push-delay", phoenix_backend::types::synced_map::pick_wire("push-delay", 9)))).unwrap();
+        assert_eq!(
+            s.proto.get("share-profile"),
+            Some(&1),
+            "FRIENDS_ONLY on the wire"
+        );
+        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Proto(
+            "push-delay",
+            phoenix_backend::types::synced_map::pick_wire("push-delay", 9),
+        )))
+        .unwrap();
         assert_eq!(s.proto.get("push-delay"), Some(&600));
-        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Rest("e-tips", true))).unwrap();
+        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Rest("e-tips", true)))
+            .unwrap();
         assert!(s.flag("e-tips"));
-        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Rest("e-family", true))).unwrap();
-        let s2 = futures::executor::block_on(b.save_settings(SettingsPatch::UnsubscribeMarketing)).unwrap();
-        assert!(phoenix_backend::types::synced_map::MARKETING_EMAILS.iter().all(|id| !s2.flag(id)));
+        let s = futures::executor::block_on(b.save_settings(SettingsPatch::Rest("e-family", true)))
+            .unwrap();
+        let s2 = futures::executor::block_on(b.save_settings(SettingsPatch::UnsubscribeMarketing))
+            .unwrap();
+        assert!(
+            phoenix_backend::types::synced_map::MARKETING_EMAILS
+                .iter()
+                .all(|id| !s2.flag(id))
+        );
         assert!(s.flag("e-family") && s2.flag("e-family"));
-        assert_eq!(phoenix_backend::types::synced_map::marketing_categories(), ["communication", "social", "updates_and_announcements", "tips", "recommendations_and_events"]);
+        assert_eq!(
+            phoenix_backend::types::synced_map::marketing_categories(),
+            [
+                "communication",
+                "social",
+                "updates_and_announcements",
+                "tips",
+                "recommendations_and_events"
+            ]
+        );
     }
 
     #[test]
@@ -2571,33 +3737,80 @@ mod tests {
         use phoenix_backend::types::auth::MfaMethod;
         use phoenix_backend::types::auth::MfaOptions;
         let b = MockBackend::synchronous();
-        let pw = |login: &str| Credentials::Password { login: login.into(), password: "pw".into(), undelete: false };
+        let pw = |login: &str| Credentials::Password {
+            login: login.into(),
+            password: "pw".into(),
+            undelete: false,
+        };
         let first = futures::executor::block_on(b.login(pw("totp@phoenix.demo")));
         assert_eq!(first.err().map(|e| e.0), Some(String::new()));
         assert!(b.needs_mfa());
-        assert_eq!(b.mfa_options(), MfaOptions { totp: true, backup: true, ..Default::default() });
+        assert_eq!(
+            b.mfa_options(),
+            MfaOptions {
+                totp: true,
+                backup: true,
+                ..Default::default()
+            }
+        );
         let wrong = futures::executor::block_on(b.login_mfa(MfaMethod::Totp, "000000".into()));
-        assert_eq!(wrong.err().map(|e| e.0).as_deref(), Some("Invalid two-factor code"));
+        assert_eq!(
+            wrong.err().map(|e| e.0).as_deref(),
+            Some("Invalid two-factor code")
+        );
         assert!(b.needs_mfa());
-        assert_eq!(futures::executor::block_on(b.send_mfa_sms()).unwrap(), "+*******1234");
-        assert!(futures::executor::block_on(b.login_mfa(MfaMethod::Backup, "abcd1234".into())).is_ok());
+        assert_eq!(
+            futures::executor::block_on(b.send_mfa_sms()).unwrap(),
+            "+*******1234"
+        );
+        assert!(
+            futures::executor::block_on(b.login_mfa(MfaMethod::Backup, "abcd1234".into())).is_ok()
+        );
         assert!(!b.needs_mfa());
         assert!(mock_mfa("someone@example.com").is_none());
-        assert_eq!(mock_mfa("key@phoenix.demo").map(|o| o.methods()), Some(vec![MfaMethod::Webauthn]));
+        assert_eq!(
+            mock_mfa("key@phoenix.demo").map(|o| o.methods()),
+            Some(vec![MfaMethod::Webauthn])
+        );
     }
 
     #[test]
     fn mock_phone_and_suspended_logins() {
         use phoenix_backend::backend::AccountStatus;
         let b = MockBackend::synchronous();
-        let pw = |login: &str| Credentials::Password { login: login.into(), password: "pw".into(), undelete: false };
-        let phone = futures::executor::block_on(b.login(pw("location@phoenix.demo"))).err().unwrap();
-        assert_eq!(phone.account_status(), Some(AccountStatus::PhoneAuthorization));
-        assert_eq!(futures::executor::block_on(b.authorize_ip("location@phoenix.demo".into(), "000000".into())).err().unwrap().0, "Invalid verification code");
-        assert!(futures::executor::block_on(b.resend_phone_code("location@phoenix.demo".into())).is_ok());
-        futures::executor::block_on(b.authorize_ip("location@phoenix.demo".into(), "123456".into())).unwrap();
+        let pw = |login: &str| Credentials::Password {
+            login: login.into(),
+            password: "pw".into(),
+            undelete: false,
+        };
+        let phone = futures::executor::block_on(b.login(pw("location@phoenix.demo")))
+            .err()
+            .unwrap();
+        assert_eq!(
+            phone.account_status(),
+            Some(AccountStatus::PhoneAuthorization)
+        );
+        assert_eq!(
+            futures::executor::block_on(
+                b.authorize_ip("location@phoenix.demo".into(), "000000".into())
+            )
+            .err()
+            .unwrap()
+            .0,
+            "Invalid verification code"
+        );
+        assert!(
+            futures::executor::block_on(b.resend_phone_code("location@phoenix.demo".into()))
+                .is_ok()
+        );
+        futures::executor::block_on(
+            b.authorize_ip("location@phoenix.demo".into(), "123456".into()),
+        )
+        .unwrap();
         assert!(futures::executor::block_on(b.login(pw("location@phoenix.demo"))).is_ok());
-        let suspended = futures::executor::block_on(b.login(pw("suspended@phoenix.demo"))).err().unwrap();
+        let suspended = futures::executor::block_on(b.login(pw("suspended@phoenix.demo")))
+            .err()
+            .unwrap();
         assert_eq!(suspended.account_status(), Some(AccountStatus::Suspended));
         let hub = futures::executor::block_on(b.suspended_hub()).unwrap();
         assert_eq!(hub.state, 500);
@@ -2605,19 +3818,57 @@ mod tests {
         assert_eq!((active.len(), expired.len()), (4, 1));
         assert!(active.windows(2).all(|w| w[0].id > w[1].id));
         assert!(hub.appeal_eligible && hub.dsa_eligible);
-        assert!(active[0].flagged.is_some() && !active[0].appeal_window_expired(chrono::Utc::now()));
+        assert!(
+            active[0].flagged.is_some() && !active[0].appeal_window_expired(chrono::Utc::now())
+        );
         assert!(active[3].appeal_window_expired(chrono::Utc::now()));
-        futures::executor::block_on(b.request_suspended_review(active[0].id, Some(3), "note".into())).unwrap();
+        futures::executor::block_on(b.request_suspended_review(
+            active[0].id,
+            Some(3),
+            "note".into(),
+        ))
+        .unwrap();
         b.close_suspended();
-        assert!(futures::executor::block_on(b.request_suspended_review(active[0].id, Some(0), String::new())).is_err());
-        assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, phoenix_backend::backend::SUSPENDED_EXPIRED);
-        futures::executor::block_on(b.login(pw("underage@phoenix.demo"))).err().unwrap();
+        assert!(
+            futures::executor::block_on(b.request_suspended_review(
+                active[0].id,
+                Some(0),
+                String::new()
+            ))
+            .is_err()
+        );
+        assert_eq!(
+            futures::executor::block_on(b.suspended_hub())
+                .err()
+                .unwrap()
+                .0,
+            phoenix_backend::backend::SUSPENDED_EXPIRED
+        );
+        futures::executor::block_on(b.login(pw("underage@phoenix.demo")))
+            .err()
+            .unwrap();
         let hub = futures::executor::block_on(b.suspended_hub()).unwrap();
         assert!(hub.underage_decided && hub.violations[0].coppa);
-        futures::executor::block_on(b.login(pw("suspended-expired@phoenix.demo"))).err().unwrap();
-        assert_eq!(futures::executor::block_on(b.suspended_hub()).err().unwrap().0, phoenix_backend::backend::SUSPENDED_EXPIRED);
-        assert_eq!(AccountStatus::from_code(70007), Some(AccountStatus::PhoneAuthorization));
-        for s in [AccountStatus::Disabled, AccountStatus::ScheduledForDeletion, AccountStatus::PhoneAuthorization, AccountStatus::Suspended] {
+        futures::executor::block_on(b.login(pw("suspended-expired@phoenix.demo")))
+            .err()
+            .unwrap();
+        assert_eq!(
+            futures::executor::block_on(b.suspended_hub())
+                .err()
+                .unwrap()
+                .0,
+            phoenix_backend::backend::SUSPENDED_EXPIRED
+        );
+        assert_eq!(
+            AccountStatus::from_code(70007),
+            Some(AccountStatus::PhoneAuthorization)
+        );
+        for s in [
+            AccountStatus::Disabled,
+            AccountStatus::ScheduledForDeletion,
+            AccountStatus::PhoneAuthorization,
+            AccountStatus::Suspended,
+        ] {
             assert_eq!(BackendError::account(s).account_status(), Some(s));
         }
     }
@@ -2626,15 +3877,32 @@ mod tests {
     fn mock_account_status_screens() {
         use phoenix_backend::backend::AccountStatus;
         let b = MockBackend::synchronous();
-        let pw = |login: &str, undelete| Credentials::Password { login: login.into(), password: "pw".into(), undelete };
-        let disabled = futures::executor::block_on(b.login(pw("disabled@phoenix.demo", false))).err().unwrap();
+        let pw = |login: &str, undelete| Credentials::Password {
+            login: login.into(),
+            password: "pw".into(),
+            undelete,
+        };
+        let disabled = futures::executor::block_on(b.login(pw("disabled@phoenix.demo", false)))
+            .err()
+            .unwrap();
         assert_eq!(disabled.account_status(), Some(AccountStatus::Disabled));
         assert!(futures::executor::block_on(b.login(pw("disabled@phoenix.demo", true))).is_ok());
-        let deleted = futures::executor::block_on(b.login(pw("deleted@phoenix.demo", false))).err().unwrap();
-        assert_eq!(deleted.account_status(), Some(AccountStatus::ScheduledForDeletion));
+        let deleted = futures::executor::block_on(b.login(pw("deleted@phoenix.demo", false)))
+            .err()
+            .unwrap();
+        assert_eq!(
+            deleted.account_status(),
+            Some(AccountStatus::ScheduledForDeletion)
+        );
         assert!(futures::executor::block_on(b.login(pw("deleted@phoenix.demo", true))).is_ok());
-        assert_eq!(AccountStatus::from_code(20011), Some(AccountStatus::ScheduledForDeletion));
-        assert_eq!(AccountStatus::from_code(20013), Some(AccountStatus::Disabled));
+        assert_eq!(
+            AccountStatus::from_code(20011),
+            Some(AccountStatus::ScheduledForDeletion)
+        );
+        assert_eq!(
+            AccountStatus::from_code(20013),
+            Some(AccountStatus::Disabled)
+        );
         assert_eq!(AccountStatus::from_code(50035), None);
         assert_eq!(BackendError("disabled".into()).account_status(), None);
     }
@@ -2646,9 +3914,22 @@ mod tests {
         assert!(!b.is_media_channel(Id(1)));
         assert_eq!(b.forum_tags(MEDIA_CHANNEL).len(), 3);
         let posts = media_posts(&[Id(1), Id(2), Id(3)]);
-        assert!(posts.iter().all(|p| p.first_message.as_ref().is_some_and(|m| !m.attachments.is_empty())));
-        assert!(posts.iter().any(|p| p.first_message.as_ref().is_some_and(|m| m.attachments.len() > 4)));
-        assert!(posts.iter().flat_map(|p| p.first_message.iter().flat_map(|m| m.attachments.iter())).any(phoenix_backend::file_types::is_gif));
+        assert!(posts.iter().all(|p| {
+            p.first_message
+                .as_ref()
+                .is_some_and(|m| !m.attachments.is_empty())
+        }));
+        assert!(posts.iter().any(|p| {
+            p.first_message
+                .as_ref()
+                .is_some_and(|m| m.attachments.len() > 4)
+        }));
+        assert!(
+            posts
+                .iter()
+                .flat_map(|p| p.first_message.iter().flat_map(|m| m.attachments.iter()))
+                .any(phoenix_backend::file_types::is_gif)
+        );
         let mut i = b.inner.lock().unwrap();
         let opened = MockBackend::history(&mut i, posts[1].thread);
         assert_eq!(opened.len(), 1);
@@ -2659,6 +3940,9 @@ mod tests {
     fn the_demo_backend_refuses_guarded_writes() {
         let b = MockBackend::new();
         let w = phoenix_api::rest::guard::GuardedWrite::change_password("a", "b");
-        assert!(futures::executor::block_on(phoenix_backend::backend::Backend::guarded_write(&b, w)).is_err());
+        assert!(
+            futures::executor::block_on(phoenix_backend::backend::Backend::guarded_write(&b, w))
+                .is_err()
+        );
     }
 }

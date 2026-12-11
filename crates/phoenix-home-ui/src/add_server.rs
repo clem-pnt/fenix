@@ -1,7 +1,8 @@
 use std::cell::RefCell;
 
 use gpui::{
-    AnyElement, Context, Entity, FontWeight, ParentElement, SharedString, Styled, Window, div, prelude::*, svg,
+    AnyElement, Context, Entity, FontWeight, ParentElement, SharedString, Styled, Window, div,
+    prelude::*, svg,
 };
 use gpui_component::input::{Input, InputEvent, InputState};
 
@@ -9,9 +10,15 @@ use phoenix_backend::types::home::{NavReply, NavRequest};
 use phoenix_model::Id;
 use phoenix_theme::{Palette, c, ca, generated::idx, tok, z};
 
-use crate::{invite::{self, InviteHost}, state::Overlay};
+use crate::{
+    invite::{self, InviteHost},
+    state::Overlay,
+};
+pub use phoenix_backend::rest::add_server::{
+    CREATE, TEMPLATES, TemplateSpec, create_guild_body, create_guild_body_for_locale,
+    plain_create_guild_body, template_spec_payload, tpl_ch,
+};
 use phoenix_ui_kit::tag::Tag as _;
-pub use phoenix_backend::rest::add_server::{TemplateSpec, CREATE, TEMPLATES, tpl_ch, template_spec_payload, create_guild_body_for_locale, plain_create_guild_body, create_guild_body};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Step {
@@ -61,7 +68,11 @@ pub fn current_step() -> Step {
 pub fn default_server_name(username: &str, is_fr: bool) -> String {
     let u = username.trim();
     if u.is_empty() {
-        if is_fr { "Mon serveur".to_owned() } else { "My Server".to_owned() }
+        if is_fr {
+            "Mon serveur".to_owned()
+        } else {
+            "My Server".to_owned()
+        }
     } else if is_fr {
         format!("Serveur de {u}")
     } else {
@@ -69,7 +80,11 @@ pub fn default_server_name(username: &str, is_fr: bool) -> String {
     }
 }
 
-fn ensure_name_input<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> Entity<InputState> {
+fn ensure_name_input<H: AddServerHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> Entity<InputState> {
     if let Some(existing) = STATE.with(|s| s.borrow().name_input.clone()) {
         return existing;
     }
@@ -85,14 +100,18 @@ fn ensure_name_input<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Co
     input
 }
 
-    pub fn open<H: AddServerHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
+pub fn open<H: AddServerHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
     reset();
     let input = cx.new(|cx| InputState::new(window, cx).placeholder("https://discord.gg/hTKzmak"));
-    let sub = cx.subscribe_in(&input, window, |this: &mut H, _, ev: &InputEvent, _w, cx| match ev {
-        InputEvent::Change => invite::preview_invite(this, cx),
-        InputEvent::PressEnter { .. } => invite::join_invite(this, cx),
-        _ => {}
-    });
+    let sub = cx.subscribe_in(
+        &input,
+        window,
+        |this: &mut H, _, ev: &InputEvent, _w, cx| match ev {
+            InputEvent::Change => invite::preview_invite(this, cx),
+            InputEvent::PressEnter { .. } => invite::join_invite(this, cx),
+            _ => {}
+        },
+    );
     app.show_overlay(Overlay::JoinServer, cx);
     app.nav_mut().subs = vec![sub];
     app.nav_mut().invite_input = Some(input);
@@ -101,8 +120,17 @@ fn ensure_name_input<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Co
 pub fn submit_create_guild<H: AddServerHost>(app: &mut H, cx: &mut Context<H>) {
     let (name, template, community, icon) = STATE.with(|s| {
         let st = s.borrow();
-        let name = st.name_input.as_ref().map(|i| i.read(cx).value().to_string()).unwrap_or_default();
-        (name, st.template.map(str::to_owned), st.community, st.icon.clone())
+        let name = st
+            .name_input
+            .as_ref()
+            .map(|i| i.read(cx).value().to_string())
+            .unwrap_or_default();
+        (
+            name,
+            st.template.map(str::to_owned),
+            st.community,
+            st.icon.clone(),
+        )
     });
     if name.trim().is_empty() || app.nav().busy {
         return;
@@ -110,14 +138,22 @@ pub fn submit_create_guild<H: AddServerHost>(app: &mut H, cx: &mut Context<H>) {
     app.nav_mut().busy = true;
     STATE.with(|s| s.borrow_mut().create_error = None);
     app.nav_request(
-        NavRequest::CreateGuild { name: name.trim().to_owned(), icon, template, community },
+        NavRequest::CreateGuild {
+            name: name.trim().to_owned(),
+            icon,
+            template,
+            community,
+        },
         cx,
         |this, res, cx| {
             this.nav_mut().busy = false;
             match res {
                 Ok(reply) => {
                     if let NavReply::Json(guild) = reply
-                        && let Some(id) = guild.get("id").and_then(serde_json::Value::as_str).and_then(|id| id.parse().ok())
+                        && let Some(id) = guild
+                            .get("id")
+                            .and_then(serde_json::Value::as_str)
+                            .and_then(|id| id.parse().ok())
                     {
                         this.record_guild_creation(Id(id));
                     }
@@ -185,7 +221,12 @@ fn option_row(id: &'static str, icon_name: &str, label: SharedString) -> gpui::S
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(svg().path(phoenix_theme::icons::path(icon_name)).size(z(20.)).text_color(c(Palette::TEXT_HEADER))),
+                .child(
+                    svg()
+                        .path(phoenix_theme::icons::path(icon_name))
+                        .size(z(20.))
+                        .text_color(c(Palette::TEXT_HEADER)),
+                ),
         )
         .child(
             div()
@@ -197,7 +238,12 @@ fn option_row(id: &'static str, icon_name: &str, label: SharedString) -> gpui::S
                 .text_ellipsis()
                 .child(label),
         )
-        .child(svg().path(phoenix_theme::icons::path("chevron-right")).size(z(18.)).text_color(c(Palette::INTERACTIVE)))
+        .child(
+            svg()
+                .path(phoenix_theme::icons::path("chevron-right"))
+                .size(z(18.))
+                .text_color(c(Palette::INTERACTIVE)),
+        )
 }
 
 fn template_row(id: &'static str, t: TemplateSpec) -> gpui::Stateful<gpui::Div> {
@@ -214,7 +260,13 @@ fn template_row(id: &'static str, t: TemplateSpec) -> gpui::Stateful<gpui::Div> 
         .cursor_pointer()
         .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))))
         .active(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_ACTIVE))))
-        .child(div().m(z(16.)).size(z(20.)).flex_none().child(gpui::img(SharedString::from(t.icon)).size(z(20.))))
+        .child(
+            div()
+                .m(z(16.))
+                .size(z(20.))
+                .flex_none()
+                .child(gpui::img(SharedString::from(t.icon)).size(z(20.))),
+        )
         .child(
             div()
                 .min_w_0()
@@ -225,10 +277,21 @@ fn template_row(id: &'static str, t: TemplateSpec) -> gpui::Stateful<gpui::Div> 
                 .text_ellipsis()
                 .child(phoenix_i18n::t!(t.label_key)),
         )
-        .child(div().ml_auto().mr(z(16.)).size(z(20.)).flex_none().child(gpui::img(SharedString::from(ROW_ARROW)).size(z(20.))))
+        .child(
+            div()
+                .ml_auto()
+                .mr(z(16.))
+                .size(z(20.))
+                .flex_none()
+                .child(gpui::img(SharedString::from(ROW_ARROW)).size(z(20.))),
+        )
 }
 
-fn back_btn<H: AddServerHost>(id: &'static str, to: Step, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
+fn back_btn<H: AddServerHost>(
+    id: &'static str,
+    to: Step,
+    cx: &mut Context<H>,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .h(z(38.))
@@ -281,9 +344,16 @@ fn upload_badge<H: AddServerHost>(cx: &mut Context<H>) -> gpui::Stateful<gpui::D
         .justify_center()
         .cursor_pointer()
         .on_click(cx.listener(|_, _, _, cx| {
-            phoenix_modals_ui::file_pick::pick(&phoenix_modals_ui::file_pick::IMAGES, cx, |_, path, _| set_icon(phoenix_modals_ui::file_pick::data_uri(&path)))
+            phoenix_modals_ui::file_pick::pick(
+                &phoenix_modals_ui::file_pick::IMAGES,
+                cx,
+                |_, path, _| set_icon(phoenix_modals_ui::file_pick::data_uri(&path)),
+            )
         }));
-    if let Some(image) = icon().as_deref().and_then(phoenix_modals_ui::file_pick::decode) {
+    if let Some(image) = icon()
+        .as_deref()
+        .and_then(phoenix_modals_ui::file_pick::decode)
+    {
         box_el = box_el.child(gpui::img(image).size(z(80.)).rounded_full());
     } else if let Some(art) = phoenix_theme::icons::art::guild_upload() {
         box_el = box_el.child(
@@ -310,7 +380,12 @@ fn upload_badge<H: AddServerHost>(cx: &mut Context<H>) -> gpui::Stateful<gpui::D
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(svg().path(format!("local/{}", art.plus.to_string_lossy())).size(z(24.)).text_color(gpui::white())),
+                        .child(
+                            svg()
+                                .path(format!("local/{}", art.plus.to_string_lossy()))
+                                .size(z(24.))
+                                .text_color(gpui::white()),
+                        ),
                 ),
         );
     } else {
@@ -333,7 +408,11 @@ fn upload_badge<H: AddServerHost>(cx: &mut Context<H>) -> gpui::Stateful<gpui::D
     box_el
 }
 
-pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> gpui::Div {
+pub fn render_step<H: AddServerHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> gpui::Div {
     match current_step() {
         Step::Templates => {
             let mut list = div()
@@ -347,16 +426,16 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
                 .overflow_y_scroll()
                 .flex()
                 .flex_col()
-                .child(template_row("tpl-own", CREATE).on_click(cx.listener(
-                    |_, _, _, cx| {
+                .child(
+                    template_row("tpl-own", CREATE).on_click(cx.listener(|_, _, _, cx| {
                         STATE.with(|s| {
                             let mut st = s.borrow_mut();
                             st.template = None;
                             st.step = Step::Intent;
                         });
                         cx.notify();
-                    },
-                )))
+                    })),
+                )
                 .child(
                     div()
                         .mt(z(16.))
@@ -383,7 +462,11 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
             div()
                 .flex()
                 .flex_col()
-                .child(header(phoenix_i18n::t!("add_server.title"), phoenix_i18n::t!("add_server.subtitle"), 16.))
+                .child(header(
+                    phoenix_i18n::t!("add_server.title"),
+                    phoenix_i18n::t!("add_server.subtitle"),
+                    16.,
+                ))
                 .child(list)
                 .child(
                     div()
@@ -432,7 +515,11 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
         Step::Intent => div()
             .flex()
             .flex_col()
-            .child(header(phoenix_i18n::t!("add_server.intent_title"), phoenix_i18n::t!("add_server.intent_sub"), 16.))
+            .child(header(
+                phoenix_i18n::t!("add_server.intent_title"),
+                phoenix_i18n::t!("add_server.intent_sub"),
+                16.,
+            ))
             .child(
                 div()
                     .mt(z(24.))
@@ -440,28 +527,34 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
                     .flex()
                     .flex_col()
                     .child(
-                        option_row("intent-friends", "friends", phoenix_i18n::t!("add_server.intent_friends")).on_click(
-                            cx.listener(|_, _, _, cx| {
-                                STATE.with(|s| {
-                                    let mut st = s.borrow_mut();
-                                    st.community = Some(false);
-                                    st.step = Step::Customize;
-                                });
-                                cx.notify();
-                            }),
-                        ),
+                        option_row(
+                            "intent-friends",
+                            "friends",
+                            phoenix_i18n::t!("add_server.intent_friends"),
+                        )
+                        .on_click(cx.listener(|_, _, _, cx| {
+                            STATE.with(|s| {
+                                let mut st = s.borrow_mut();
+                                st.community = Some(false);
+                                st.step = Step::Customize;
+                            });
+                            cx.notify();
+                        })),
                     )
                     .child(
-                        option_row("intent-comm", "globe", phoenix_i18n::t!("add_server.intent_community")).on_click(
-                            cx.listener(|_, _, _, cx| {
-                                STATE.with(|s| {
-                                    let mut st = s.borrow_mut();
-                                    st.community = Some(true);
-                                    st.step = Step::Customize;
-                                });
-                                cx.notify();
-                            }),
-                        ),
+                        option_row(
+                            "intent-comm",
+                            "globe",
+                            phoenix_i18n::t!("add_server.intent_community"),
+                        )
+                        .on_click(cx.listener(|_, _, _, cx| {
+                            STATE.with(|s| {
+                                let mut st = s.borrow_mut();
+                                st.community = Some(true);
+                                st.step = Step::Customize;
+                            });
+                            cx.notify();
+                        })),
                     )
                     .child(
                         div()
@@ -500,7 +593,11 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
             div()
                 .flex()
                 .flex_col()
-                .child(header(phoenix_i18n::t!("add_server.custom_title"), phoenix_i18n::t!("add_server.custom_sub"), 24.))
+                .child(header(
+                    phoenix_i18n::t!("add_server.custom_title"),
+                    phoenix_i18n::t!("add_server.custom_sub"),
+                    24.,
+                ))
                 .child(upload_badge(cx))
                 .child(
                     div()
@@ -531,7 +628,13 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
                                 .child(Input::new(&name_input).appearance(false).bordered(false)),
                         )
                         .when_some(err, |d, e| {
-                            d.child(div().mt(z(6.)).text_size(z(12.)).text_color(c(Palette::RED)).child(e))
+                            d.child(
+                                div()
+                                    .mt(z(6.))
+                                    .text_size(z(12.))
+                                    .text_color(c(Palette::RED))
+                                    .child(e),
+                            )
                         })
                         .child(
                             div()
@@ -550,8 +653,12 @@ pub fn render_step<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Cont
                         .justify_between()
                         .child(back_btn("custom-back", Step::Intent, cx))
                         .child(
-                            primary_btn("custom-create", phoenix_i18n::t!("common.create"), empty || busy)
-                                .on_click(cx.listener(|a, _, _, cx| submit_create_guild(a, cx))),
+                            primary_btn(
+                                "custom-create",
+                                phoenix_i18n::t!("common.create"),
+                                empty || busy,
+                            )
+                            .on_click(cx.listener(|a, _, _, cx| submit_create_guild(a, cx))),
                         ),
                 )
         }
@@ -614,7 +721,11 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                 .text_size(z(16.))
                 .line_height(z(20.))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(c(if is_err { Palette::RED } else { Palette::TEXT_MUTED }))
+                .text_color(c(if is_err {
+                    Palette::RED
+                } else {
+                    Palette::TEXT_MUTED
+                }))
                 .child(phoenix_i18n::t!("invite.link")),
         )
         .child(
@@ -624,7 +735,11 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                 .rounded(z(8.))
                 .bg(c(Palette::BG_TERTIARY))
                 .border_1()
-                .border_color(if is_err { c(Palette::RED) } else { ca(0xFFFFFF1A) })
+                .border_color(if is_err {
+                    c(Palette::RED)
+                } else {
+                    ca(0xFFFFFF1A)
+                })
                 .flex()
                 .items_center()
                 .text_size(z(15.))
@@ -634,7 +749,13 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
         );
     body = match preview {
         Some(Ok(p)) => body.child(invite::preview_card(&p)),
-        Some(Err(e)) => body.child(div().mt(z(8.)).text_size(z(12.)).text_color(c(Palette::RED)).child(e)),
+        Some(Err(e)) => body.child(
+            div()
+                .mt(z(8.))
+                .text_size(z(12.))
+                .text_color(c(Palette::RED))
+                .child(e),
+        ),
         None => body
             .child(
                 div()
@@ -682,7 +803,12 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(svg().path(phoenix_theme::icons::path("compass")).size(z(22.)).text_color(gpui::white())),
+                    .child(
+                        svg()
+                            .path(phoenix_theme::icons::path("compass"))
+                            .size(z(22.))
+                            .text_color(gpui::white()),
+                    ),
             )
             .child(
                 div()
@@ -706,29 +832,47 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                             .child(phoenix_i18n::t!("add_server.no_invite_sub")),
                     ),
             )
-            .child(svg().path(phoenix_theme::icons::path("chevron-right")).size(z(18.)).text_color(c(Palette::INTERACTIVE))),
-    );
-    div().flex().flex_col().child(join_header).child(body).child(
-        div()
-            .py(z(16.))
-            .px(z(24.))
-            .bg(c(Palette::BG_SECONDARY))
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(back_btn("join-back", Step::Templates, cx))
             .child(
-                primary_btn(
-                    "join-go",
-                    if busy { phoenix_i18n::t!("invite.joining") } else { phoenix_i18n::t!("invite.join") },
-                    busy,
-                )
-                .on_click(cx.listener(|a, _, _, cx| invite::join_invite(a, cx))),
+                svg()
+                    .path(phoenix_theme::icons::path("chevron-right"))
+                    .size(z(18.))
+                    .text_color(c(Palette::INTERACTIVE)),
             ),
-    )
+    );
+    div()
+        .flex()
+        .flex_col()
+        .child(join_header)
+        .child(body)
+        .child(
+            div()
+                .py(z(16.))
+                .px(z(24.))
+                .bg(c(Palette::BG_SECONDARY))
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(back_btn("join-back", Step::Templates, cx))
+                .child(
+                    primary_btn(
+                        "join-go",
+                        if busy {
+                            phoenix_i18n::t!("invite.joining")
+                        } else {
+                            phoenix_i18n::t!("invite.join")
+                        },
+                        busy,
+                    )
+                    .on_click(cx.listener(|a, _, _, cx| invite::join_invite(a, cx))),
+                ),
+        )
 }
 
-pub fn render_modal<H: AddServerHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -> AnyElement {
+pub fn render_modal<H: AddServerHost>(
+    app: &H,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let inner = render_step(app, window, cx);
     invite::modal("add-server-modal", cx, inner)
 }
@@ -748,7 +892,8 @@ mod tests {
     #[test]
     fn create_guild_is_a_normal_action_outside_the_write_guard() {
         let src = include_str!("../../phoenix-discord/src/nav.rs");
-        let arm = &src[src.find("NavRequest::CreateGuild {").unwrap()..src.find("NavRequest::FetchOnboarding").unwrap()];
+        let arm = &src[src.find("NavRequest::CreateGuild {").unwrap()
+            ..src.find("NavRequest::FetchOnboarding").unwrap()];
         assert!(!arm.contains("guarded_write"));
         assert!(arm.contains("plain_create_guild_body"));
     }

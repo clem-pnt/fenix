@@ -1,8 +1,10 @@
 use std::cell::RefCell;
 
 use gpui::{
-    Anchor, AnchoredPositionMode, AnyElement, App, Context, ElementId, Entity, FontWeight, ImageSource, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, anchored, deferred, div, img, point, prelude::FluentBuilder,
+    Anchor, AnchoredPositionMode, AnyElement, App, Context, ElementId, Entity, FontWeight,
+    ImageSource, InteractiveElement, IntoElement, ParentElement, SharedString,
+    StatefulInteractiveElement, Styled, anchored, deferred, div, img, point,
+    prelude::FluentBuilder,
 };
 
 use phoenix_backend::backend::Backend as _;
@@ -68,7 +70,13 @@ pub fn close() -> bool {
 pub fn parse_source(v: &serde_json::Value) -> Option<Source> {
     match v.get("type")?.as_str()? {
         "GUILD" => parse_guild(v.get("guild")?).map(Source::Guild),
-        "APPLICATION" => Some(Source::Application(v.get("application")?.get("name")?.as_str()?.to_owned().into())),
+        "APPLICATION" => Some(Source::Application(
+            v.get("application")?
+                .get("name")?
+                .as_str()?
+                .to_owned()
+                .into(),
+        )),
         "PACK" => Some(Source::Pack),
         _ => None,
     }
@@ -76,9 +84,21 @@ pub fn parse_source(v: &serde_json::Value) -> Option<Source> {
 
 pub fn parse_guild(g: &serde_json::Value) -> Option<SourceGuild> {
     let id: u64 = g.get("id")?.as_str()?.parse().ok()?;
-    let icon = g.get("icon").and_then(|i| i.as_str()).map(|h| SharedString::from(format!("https://cdn.discordapp.com/icons/{id}/{h}.webp?size=64")));
-    let discoverable = g.get("features").and_then(|f| f.as_array()).is_some_and(|f| f.iter().any(|x| x.as_str() == Some("DISCOVERABLE")));
-    let list = |k: &str| g.get(k).and_then(|e| e.as_array()).cloned().unwrap_or_default();
+    let icon = g.get("icon").and_then(|i| i.as_str()).map(|h| {
+        SharedString::from(format!(
+            "https://cdn.discordapp.com/icons/{id}/{h}.webp?size=64"
+        ))
+    });
+    let discoverable = g
+        .get("features")
+        .and_then(|f| f.as_array())
+        .is_some_and(|f| f.iter().any(|x| x.as_str() == Some("DISCOVERABLE")));
+    let list = |k: &str| {
+        g.get(k)
+            .and_then(|e| e.as_array())
+            .cloned()
+            .unwrap_or_default()
+    };
     let emojis = list("emojis")
         .iter()
         .filter_map(|e| {
@@ -89,7 +109,10 @@ pub fn parse_guild(g: &serde_json::Value) -> Option<SourceGuild> {
             })
         })
         .collect();
-    let stickers = list("stickers").iter().filter_map(crate::sticker_popout::parse_sticker).collect();
+    let stickers = list("stickers")
+        .iter()
+        .filter_map(crate::sticker_popout::parse_sticker)
+        .collect();
     Some(SourceGuild {
         id,
         name: g.get("name")?.as_str()?.to_owned().into(),
@@ -112,7 +135,12 @@ pub fn cta(premium: bool, joined: bool, discoverable: bool) -> Cta {
     }
 }
 
-pub fn description(premium: bool, joined: bool, from_current: bool, discoverable: bool) -> SharedString {
+pub fn description(
+    premium: bool,
+    joined: bool,
+    from_current: bool,
+    discoverable: bool,
+) -> SharedString {
     match (premium, joined) {
         (true, true) if from_current => phoenix_i18n::t!("emoji.popout.desc_current_premium"),
         (true, true) => phoenix_i18n::t!("emoji.popout.desc_joined_premium"),
@@ -126,7 +154,12 @@ pub fn description(premium: bool, joined: bool, from_current: bool, discoverable
 }
 
 fn joined_guild<H: PopoutHost>(app: &H, emoji: u64) -> Option<Id> {
-    app.guilds().iter().map(|g| g.id).find(|g| app.backend().guild_emojis(*g).iter().any(|e| e.id.0 == emoji))
+    app.guilds().iter().map(|g| g.id).find(|g| {
+        app.backend()
+            .guild_emojis(*g)
+            .iter()
+            .any(|e| e.id.0 == emoji)
+    })
 }
 
 pub fn local_source<H: PopoutHost>(app: &H, gid: Id) -> Option<SourceGuild> {
@@ -145,7 +178,12 @@ pub fn local_source<H: PopoutHost>(app: &H, gid: Id) -> Option<SourceGuild> {
     })
 }
 
-pub fn toggle<H: PopoutHost>(app: &mut H, key: SharedString, token: SharedString, cx: &mut Context<H>) {
+pub fn toggle<H: PopoutHost>(
+    app: &mut H,
+    key: SharedString,
+    token: SharedString,
+    cx: &mut Context<H>,
+) {
     if is_open(&key) {
         close();
         cx.notify();
@@ -155,7 +193,18 @@ pub fn toggle<H: PopoutHost>(app: &mut H, key: SharedString, token: SharedString
     let name = phoenix_ui_kit::emoji_text::emoji_tip(&token);
     let premium = app.backend().has_premium();
     let current = app.selected_guild();
-    let mut st = Open { key: key.clone(), token, name, custom: custom.clone(), loading: false, source: None, joined: false, from_current: false, premium, more: false };
+    let mut st = Open {
+        key: key.clone(),
+        token,
+        name,
+        custom: custom.clone(),
+        loading: false,
+        source: None,
+        joined: false,
+        from_current: false,
+        premium,
+        more: false,
+    };
     if let Some(e) = &custom {
         let joined = joined_guild(app, e.id);
         st.joined = joined.is_some();
@@ -202,8 +251,19 @@ pub fn toggle<H: PopoutHost>(app: &mut H, key: SharedString, token: SharedString
     .detach();
 }
 
-pub fn text(size: f32, line: f32, weight: FontWeight, color: usize, s: impl Into<SharedString>) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(s.into())
+pub fn text(
+    size: f32,
+    line: f32,
+    weight: FontWeight,
+    color: usize,
+    s: impl Into<SharedString>,
+) -> gpui::Div {
+    div()
+        .text_size(z(size))
+        .line_height(z(line))
+        .font_weight(weight)
+        .text_color(c(tok(color)))
+        .child(s.into())
 }
 
 pub fn container() -> gpui::Stateful<gpui::Div> {
@@ -225,7 +285,16 @@ pub fn container() -> gpui::Stateful<gpui::Div> {
 }
 
 pub fn skeleton() -> gpui::Div {
-    let bar = |x: f32, y: f32, w: f32, h: f32| div().absolute().left(z(x)).top(z(y)).w(z(w)).h(z(h)).rounded(z(4.)).bg(c(tok(idx::PRIMARY_600)));
+    let bar = |x: f32, y: f32, w: f32, h: f32| {
+        div()
+            .absolute()
+            .left(z(x))
+            .top(z(y))
+            .w(z(w))
+            .h(z(h))
+            .rounded(z(4.))
+            .bg(c(tok(idx::PRIMARY_600)))
+    };
     div()
         .relative()
         .m(z(16.))
@@ -237,14 +306,39 @@ pub fn skeleton() -> gpui::Div {
         .child(bar(74., 60., 121., 18.))
 }
 
-fn emoji_section(token: &SharedString, name: SharedString, desc: Option<SharedString>, link: Option<AnyElement>, cta: Option<AnyElement>) -> gpui::Div {
-    asset_section(phoenix_media::emoji::emoji_element(token, f32::from(z(48.))), name, desc, link, cta)
+fn emoji_section(
+    token: &SharedString,
+    name: SharedString,
+    desc: Option<SharedString>,
+    link: Option<AnyElement>,
+    cta: Option<AnyElement>,
+) -> gpui::Div {
+    asset_section(
+        phoenix_media::emoji::emoji_element(token, f32::from(z(48.))),
+        name,
+        desc,
+        link,
+        cta,
+    )
 }
 
-pub fn asset_section(asset: AnyElement, name: SharedString, desc: Option<SharedString>, link: Option<AnyElement>, cta: Option<AnyElement>) -> gpui::Div {
+pub fn asset_section(
+    asset: AnyElement,
+    name: SharedString,
+    desc: Option<SharedString>,
+    link: Option<AnyElement>,
+    cta: Option<AnyElement>,
+) -> gpui::Div {
     let row = div()
         .flex()
-        .child(div().mt(z(4.)).mr(z(10.)).size(z(48.)).flex_none().child(asset))
+        .child(
+            div()
+                .mt(z(4.))
+                .mr(z(10.))
+                .size(z(48.))
+                .flex_none()
+                .child(asset),
+        )
         .child(
             div()
                 .flex()
@@ -252,14 +346,28 @@ pub fn asset_section(asset: AnyElement, name: SharedString, desc: Option<SharedS
                 .justify_center()
                 .flex_1()
                 .min_w_0()
-                .child(text(16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT, name))
-                .when_some(desc, |d, t| d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, t)))
+                .child(text(
+                    16.,
+                    20.,
+                    FontWeight::SEMIBOLD,
+                    idx::TEXT_DEFAULT,
+                    name,
+                ))
+                .when_some(desc, |d, t| {
+                    d.child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, t))
+                })
                 .children(link),
         );
     div().p(z(16.)).child(row).children(cta)
 }
 
-fn go_guild<H: PopoutHost>(app: &mut H, g: u64, discoverable: bool, joined: bool, cx: &mut Context<H>) {
+fn go_guild<H: PopoutHost>(
+    app: &mut H,
+    g: u64,
+    discoverable: bool,
+    joined: bool,
+    cx: &mut Context<H>,
+) {
     if discoverable {
         close();
         app.lurk_guild(g, cx);
@@ -302,11 +410,20 @@ pub fn acronym_icon(name: &str) -> gpui::Div {
         .child(phoenix_model::acronym(name))
 }
 
-pub fn guild_row<H: PopoutHost>(entity: &Entity<H>, g: &SourceGuild, joined: bool, join_in_top: bool) -> gpui::Div {
+pub fn guild_row<H: PopoutHost>(
+    entity: &Entity<H>,
+    g: &SourceGuild,
+    joined: bool,
+    join_in_top: bool,
+) -> gpui::Div {
     let clickable = joined || g.discoverable;
     let (gid, disc) = (g.id, g.discoverable);
     let icon = match &g.icon {
-        Some(u) => img(ImageSource::from(u.clone())).mt(z(1.)).size(z(30.)).rounded_full().into_any_element(),
+        Some(u) => img(ImageSource::from(u.clone()))
+            .mt(z(1.))
+            .size(z(30.))
+            .rounded_full()
+            .into_any_element(),
         None => acronym_icon(&g.name).into_any_element(),
     };
     let e1 = entity.clone();
@@ -331,14 +448,30 @@ pub fn guild_row<H: PopoutHost>(entity: &Entity<H>, g: &SourceGuild, joined: boo
         .text_color(c(tok(idx::TEXT_STRONG)))
         .child(g.name.clone())
         .when(clickable, |d| {
-            d.cursor_pointer().hover(|s| s.underline()).on_click(move |_, _, cx: &mut App| {
-                e2.update(cx, |a, cx| go_guild(a, gid, disc, joined, cx));
-            })
+            d.cursor_pointer()
+                .hover(|s| s.underline())
+                .on_click(move |_, _, cx: &mut App| {
+                    e2.update(cx, |a, cx| go_guild(a, gid, disc, joined, cx));
+                })
         });
     let status = match g.presence.filter(|_| g.discoverable) {
         Some(n) => {
-            let online = text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("emoji.popout.online", n = phoenix_home_ui::discovery::group_digits(n)));
-            let dot = div().mx(z(8.)).size(z(4.)).flex_none().rounded_full().bg(c(tok(idx::BACKGROUND_MOD_MUTED)));
+            let online = text(
+                12.,
+                16.,
+                FontWeight::NORMAL,
+                idx::TEXT_DEFAULT,
+                phoenix_i18n::t!(
+                    "emoji.popout.online",
+                    n = phoenix_home_ui::discovery::group_digits(n)
+                ),
+            );
+            let dot = div()
+                .mx(z(8.))
+                .size(z(4.))
+                .flex_none()
+                .rounded_full()
+                .bg(c(tok(idx::BACKGROUND_MOD_MUTED)));
             let tail = if !join_in_top && !joined {
                 let e3 = entity.clone();
                 div()
@@ -354,70 +487,137 @@ pub fn guild_row<H: PopoutHost>(entity: &Entity<H>, g: &SourceGuild, joined: boo
                     })
                     .into_any_element()
             } else {
-                text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("emoji.popout.discoverable")).into_any_element()
+                text(
+                    12.,
+                    16.,
+                    FontWeight::NORMAL,
+                    idx::TEXT_DEFAULT,
+                    phoenix_i18n::t!("emoji.popout.discoverable"),
+                )
+                .into_any_element()
             };
-            div().flex().items_center().child(online).child(dot).child(tail)
+            div()
+                .flex()
+                .items_center()
+                .child(online)
+                .child(dot)
+                .child(tail)
         }
-        None => div().flex().items_center().child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("emoji.popout.invite_only"))),
+        None => div().flex().items_center().child(text(
+            12.,
+            16.,
+            FontWeight::NORMAL,
+            idx::TEXT_DEFAULT,
+            phoenix_i18n::t!("emoji.popout.invite_only"),
+        )),
     };
-    div()
-        .flex()
-        .items_center()
-        .child(icon)
-        .child(div().ml(z(8.)).flex().flex_col().min_w_0().flex_1().child(div().flex().items_center().min_w_0().child(name)).child(status))
+    div().flex().items_center().child(icon).child(
+        div()
+            .ml(z(8.))
+            .flex()
+            .flex_col()
+            .min_w_0()
+            .flex_1()
+            .child(div().flex().items_center().min_w_0().child(name))
+            .child(status),
+    )
 }
 
-pub fn cta_button<H: PopoutHost>(entity: &Entity<H>, kind: Cta, guild: Option<u64>) -> Option<AnyElement> {
+pub fn cta_button<H: PopoutHost>(
+    entity: &Entity<H>,
+    kind: Cta,
+    guild: Option<u64>,
+) -> Option<AnyElement> {
     let e = entity.clone();
     let b = match kind {
-        Cta::GetPremium => button_sm("emoji-pop-nitro", SharedString::default(), BtnKind::Expressive)
-            .gap(z(4.))
-            .child(gpui::svg().path(phoenix_theme::icons::path("nitro")).flex_none().size(z(16.)).text_color(c(tok(idx::CONTROL_EXPRESSIVE_TEXT_DEFAULT))))
-            .child(phoenix_i18n::t!("emoji.popout.get_nitro"))
-            .on_click(move |_, _, cx: &mut App| {
-                e.update(cx, |a, cx| {
-                    close();
-                    a.open_nitro_upsell(cx);
-                });
-            }),
+        Cta::GetPremium => button_sm(
+            "emoji-pop-nitro",
+            SharedString::default(),
+            BtnKind::Expressive,
+        )
+        .gap(z(4.))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("nitro"))
+                .flex_none()
+                .size(z(16.))
+                .text_color(c(tok(idx::CONTROL_EXPRESSIVE_TEXT_DEFAULT))),
+        )
+        .child(phoenix_i18n::t!("emoji.popout.get_nitro"))
+        .on_click(move |_, _, cx: &mut App| {
+            e.update(cx, |a, cx| {
+                close();
+                a.open_nitro_upsell(cx);
+            });
+        }),
         Cta::JoinGuild => {
             let g = guild?;
-            button_sm("emoji-pop-join", phoenix_i18n::t!("emoji.popout.join"), BtnKind::Primary).on_click(move |_, _, cx: &mut App| {
+            button_sm(
+                "emoji-pop-join",
+                phoenix_i18n::t!("emoji.popout.join"),
+                BtnKind::Primary,
+            )
+            .on_click(move |_, _, cx: &mut App| {
                 e.update(cx, |a, cx| join(a, g, cx));
             })
         }
         Cta::Unavailable => return None,
     };
-    Some(div().mt(z(16.)).w_full().child(b.w_full()).into_any_element())
+    Some(
+        div()
+            .mt(z(16.))
+            .w_full()
+            .child(b.w_full())
+            .into_any_element(),
+    )
 }
 
 fn learn_more<H: PopoutHost>(entity: &Entity<H>, desc: SharedString) -> AnyElement {
     inline_link(entity, "emoji-pop-learn-more", format!("{desc} "), "")
 }
 
-pub fn inline_link<H: PopoutHost>(entity: &Entity<H>, id: &'static str, pre: String, post: &str) -> AnyElement {
+pub fn inline_link<H: PopoutHost>(
+    entity: &Entity<H>,
+    id: &'static str,
+    pre: String,
+    post: &str,
+) -> AnyElement {
     let e = entity.clone();
     let link = phoenix_i18n::t!("emoji.popout.learn_more");
     let start = pre.len();
     let range = start..start + link.len();
-    let style = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
-    let styled = gpui::StyledText::new(format!("{pre}{link}{post}")).with_highlights(vec![(range.clone(), style)]);
+    let style = gpui::HighlightStyle {
+        color: Some(c(tok(idx::TEXT_LINK))),
+        ..Default::default()
+    };
+    let styled = gpui::StyledText::new(format!("{pre}{link}{post}"))
+        .with_highlights(vec![(range.clone(), style)]);
     div()
         .text_size(z(14.))
         .line_height(z(18.))
         .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .child(gpui::InteractiveText::new(id, styled).on_click(vec![range], move |_, _, cx| {
-            e.update(cx, |a, cx| {
-                close();
-                a.open_nitro_upsell(cx);
-            });
-        }))
+        .child(
+            gpui::InteractiveText::new(id, styled).on_click(vec![range], move |_, _, cx| {
+                e.update(cx, |a, cx| {
+                    close();
+                    a.open_nitro_upsell(cx);
+                });
+            }),
+        )
         .into_any_element()
 }
 
 fn body<H: PopoutHost>(entity: &Entity<H>, o: &Open) -> AnyElement {
     if o.custom.is_none() {
-        return container().child(emoji_section(&o.token, o.name.clone(), Some(phoenix_i18n::t!("emoji.popout.default")), None, None)).into_any_element();
+        return container()
+            .child(emoji_section(
+                &o.token,
+                o.name.clone(),
+                Some(phoenix_i18n::t!("emoji.popout.default")),
+                None,
+                None,
+            ))
+            .into_any_element();
     }
     if o.loading {
         return container().child(skeleton()).into_any_element();
@@ -428,24 +628,55 @@ fn body<H: PopoutHost>(entity: &Entity<H>, o: &Open) -> AnyElement {
     };
     let discoverable = guild.is_some_and(|g| g.discoverable);
     let (kind, desc) = match &o.source {
-        Some(Source::Application(n)) => (Cta::Unavailable, Some(phoenix_i18n::t!("emoji.popout.desc_app", app = n.clone()))),
+        Some(Source::Application(n)) => (
+            Cta::Unavailable,
+            Some(phoenix_i18n::t!("emoji.popout.desc_app", app = n.clone())),
+        ),
         Some(Source::Pack) => (Cta::Unavailable, None),
-        _ => (cta(o.premium, o.joined, discoverable), Some(description(o.premium, o.joined, o.from_current, discoverable))),
+        _ => (
+            cta(o.premium, o.joined, discoverable),
+            Some(description(
+                o.premium,
+                o.joined,
+                o.from_current,
+                discoverable,
+            )),
+        ),
     };
-    let inline = !o.premium && !o.joined && !discoverable && !matches!(o.source, Some(Source::Application(_)) | Some(Source::Pack));
+    let inline = !o.premium
+        && !o.joined
+        && !discoverable
+        && !matches!(o.source, Some(Source::Application(_)) | Some(Source::Pack));
     let (desc, link) = match desc {
         Some(d) if inline => (None, Some(learn_more(entity, d))),
         d => (d, None),
     };
-    let top = emoji_section(&o.token, o.name.clone(), desc, link, cta_button(entity, kind, guild.map(|g| g.id)));
+    let top = emoji_section(
+        &o.token,
+        o.name.clone(),
+        desc,
+        link,
+        cta_button(entity, kind, guild.map(|g| g.id)),
+    );
     let show_guild = discoverable || (o.joined && !o.from_current) || guild.is_some();
     let mut card = container().child(top);
     if let Some(g) = guild.filter(|_| show_guild) {
         let more = !o.joined && discoverable && g.emojis.len() > 1;
-        let title = if o.joined { phoenix_i18n::t!("emoji.popout.from") } else { phoenix_i18n::t!("emoji.popout.get_from") };
+        let title = if o.joined {
+            phoenix_i18n::t!("emoji.popout.from")
+        } else {
+            phoenix_i18n::t!("emoji.popout.get_from")
+        };
         let e = entity.clone();
         let expanded = o.more;
-        let others: Vec<CustomEmoji> = g.emojis.iter().take(13).filter(|x| Some(x.id) != o.custom.as_ref().map(|c| c.id)).take(12).cloned().collect();
+        let others: Vec<CustomEmoji> = g
+            .emojis
+            .iter()
+            .take(13)
+            .filter(|x| Some(x.id) != o.custom.as_ref().map(|c| c.id))
+            .take(12)
+            .cloned()
+            .collect();
         card = card.child(
             div()
                 .p(z(16.))
@@ -473,7 +704,13 @@ fn body<H: PopoutHost>(entity: &Entity<H>, o: &Open) -> AnyElement {
                                     .size(z(16.))
                                     .flex_none()
                                     .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
-                                    .with_transformation(gpui::Transformation::rotate(gpui::radians(if expanded { 0. } else { -std::f32::consts::FRAC_PI_2 }))),
+                                    .with_transformation(gpui::Transformation::rotate(
+                                        gpui::radians(if expanded {
+                                            0.
+                                        } else {
+                                            -std::f32::consts::FRAC_PI_2
+                                        }),
+                                    )),
                             )
                             .on_click(move |_, _, cx: &mut App| {
                                 OPEN.with_borrow_mut(|o| {
@@ -485,17 +722,34 @@ fn body<H: PopoutHost>(entity: &Entity<H>, o: &Open) -> AnyElement {
                             }),
                     )
                     .when(expanded, |d| {
-                        d.child(div().mt(z(4.)).flex().flex_wrap().items_center().children(others.iter().map(|x| {
-                            use phoenix_ui_kit::tooltip::Tipped as _;
-                            let tok_s: SharedString = format!("<{}:{}:{}>", if x.animated { "a" } else { "" }, x.name, x.id).into();
-                            div()
-                                .mx(z(2.))
-                                .my(z(4.))
-                                .size(z(32.))
-                                .flex_none()
-                                .child(phoenix_media::emoji::emoji_element(&tok_s, f32::from(z(32.))))
-                                .tip_delayed(phoenix_ui_kit::tooltip::Body::Plain(format!(":{}:", x.name).into()), phoenix_ui_kit::tooltip::Side::Top, 300)
-                        })))
+                        d.child(div().mt(z(4.)).flex().flex_wrap().items_center().children(
+                            others.iter().map(|x| {
+                                use phoenix_ui_kit::tooltip::Tipped as _;
+                                let tok_s: SharedString = format!(
+                                    "<{}:{}:{}>",
+                                    if x.animated { "a" } else { "" },
+                                    x.name,
+                                    x.id
+                                )
+                                .into();
+                                div()
+                                    .mx(z(2.))
+                                    .my(z(4.))
+                                    .size(z(32.))
+                                    .flex_none()
+                                    .child(phoenix_media::emoji::emoji_element(
+                                        &tok_s,
+                                        f32::from(z(32.)),
+                                    ))
+                                    .tip_delayed(
+                                        phoenix_ui_kit::tooltip::Body::Plain(
+                                            format!(":{}:", x.name).into(),
+                                        ),
+                                        phoenix_ui_kit::tooltip::Side::Top,
+                                        300,
+                                    )
+                            }),
+                        ))
                     })
                 }),
         );
@@ -504,16 +758,21 @@ fn body<H: PopoutHost>(entity: &Entity<H>, o: &Open) -> AnyElement {
 }
 
 pub fn popout<H: PopoutHost>(entity: &Entity<H>, key: &str) -> Option<AnyElement> {
-    let o = OPEN.with_borrow(|o| o.clone()).filter(|o| o.key.as_ref() == key)?;
+    let o = OPEN
+        .with_borrow(|o| o.clone())
+        .filter(|o| o.key.as_ref() == key)?;
     Some(anchor_right(body(entity, &o)))
 }
 
 pub fn anchor_right(content: AnyElement) -> AnyElement {
-    let card = div().id("emoji-popout-wrap").child(content).on_mouse_down_out(move |_, window, _| {
-        if close() {
-            window.refresh();
-        }
-    });
+    let card = div()
+        .id("emoji-popout-wrap")
+        .child(content)
+        .on_mouse_down_out(move |_, window, _| {
+            if close() {
+                window.refresh();
+            }
+        });
     div()
         .absolute()
         .left(gpui::relative(1.))
@@ -549,12 +808,27 @@ mod tests {
     #[test]
     fn source_payload_is_parsed() {
         let v = serde_json::json!({"type": "GUILD", "guild": {"id": "42", "name": "Club", "icon": "ab", "features": ["DISCOVERABLE"], "approximate_presence_count": 1234, "emojis": [{"id": "7", "name": "wave", "animated": true}]}});
-        let Some(Source::Guild(g)) = parse_source(&v) else { panic!() };
+        let Some(Source::Guild(g)) = parse_source(&v) else {
+            panic!()
+        };
         assert_eq!(g.id, 42);
         assert!(g.discoverable);
         assert_eq!(g.presence, Some(1234));
-        assert_eq!(g.icon.as_deref(), Some("https://cdn.discordapp.com/icons/42/ab.webp?size=64"));
-        assert_eq!(g.emojis, vec![CustomEmoji { name: "wave".into(), id: 7, animated: true }]);
-        assert_eq!(parse_source(&serde_json::json!({"type": "PACK", "pack": null})), Some(Source::Pack));
+        assert_eq!(
+            g.icon.as_deref(),
+            Some("https://cdn.discordapp.com/icons/42/ab.webp?size=64")
+        );
+        assert_eq!(
+            g.emojis,
+            vec![CustomEmoji {
+                name: "wave".into(),
+                id: 7,
+                animated: true
+            }]
+        );
+        assert_eq!(
+            parse_source(&serde_json::json!({"type": "PACK", "pack": null})),
+            Some(Source::Pack)
+        );
     }
 }

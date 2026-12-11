@@ -187,11 +187,23 @@ pub fn visit(channel: Id) {
 }
 
 pub fn history_step(back: bool) -> Option<Id> {
-    with(|s| if back { s.history.back() } else { s.history.forward() })
+    with(|s| {
+        if back {
+            s.history.back()
+        } else {
+            s.history.forward()
+        }
+    })
 }
 
 pub fn history_can(back: bool) -> bool {
-    with(|s| if back { !s.history.past.is_empty() } else { !s.history.future.is_empty() })
+    with(|s| {
+        if back {
+            !s.history.past.is_empty()
+        } else {
+            !s.history.future.is_empty()
+        }
+    })
 }
 
 pub fn last_guild() -> Option<Id> {
@@ -210,8 +222,15 @@ mod tests {
         let ks = gpui::Keystroke::parse(k).unwrap();
         let keymap = cx.key_bindings();
         let keymap = keymap.borrow();
-        let hit = keymap.bindings().find(|b| b.keystrokes().len() == 1 && b.keystrokes()[0].inner().modifiers == ks.modifiers && b.keystrokes()[0].inner().key == ks.key);
-        hit.unwrap_or_else(|| panic!("{k} not bound")).action().name().to_string()
+        let hit = keymap.bindings().find(|b| {
+            b.keystrokes().len() == 1
+                && b.keystrokes()[0].inner().modifiers == ks.modifiers
+                && b.keystrokes()[0].inner().key == ks.key
+        });
+        hit.unwrap_or_else(|| panic!("{k} not bound"))
+            .action()
+            .name()
+            .to_string()
     }
 
     #[test]
@@ -219,7 +238,12 @@ mod tests {
         let cx = gpui::TestAppContext::single();
         cx.update(|cx| {
             bind_keys(cx, "PhoenixApp");
-            for (k, name) in [("ctrl-=", "ZoomIn"), ("ctrl-+", "ZoomIn"), ("ctrl--", "ZoomOut"), ("ctrl-0", "ZoomReset")] {
+            for (k, name) in [
+                ("ctrl-=", "ZoomIn"),
+                ("ctrl-+", "ZoomIn"),
+                ("ctrl--", "ZoomOut"),
+                ("ctrl-0", "ZoomReset"),
+            ] {
                 let hit = bound(cx, k);
                 assert!(hit.ends_with(name), "{k} -> {hit}");
             }

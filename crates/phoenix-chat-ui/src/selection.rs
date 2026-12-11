@@ -3,8 +3,9 @@ use std::collections::BTreeMap;
 use std::ops::Range;
 
 use gpui::{
-    App, Bounds, DispatchPhase, HighlightStyle, Hsla, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, SharedString,
-    Styled, TextLayout, TextRun, Window, canvas,
+    App, Bounds, DispatchPhase, HighlightStyle, Hsla, IntoElement, MouseButton, MouseDownEvent,
+    MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, Point, SharedString, Styled, TextLayout,
+    TextRun, Window, canvas,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -106,7 +107,10 @@ pub fn begin_frame(channel: Option<u64>, kept: impl Fn(gpui::EntityId) -> bool) 
     let changed = SEL.with(|s| {
         let mut s = s.borrow_mut();
         if s.channel != channel {
-            *s = Sel { channel, ..Sel::default() };
+            *s = Sel {
+                channel,
+                ..Sel::default()
+            };
             true
         } else {
             false
@@ -121,21 +125,56 @@ pub fn note(msg: u64, block: usize, text: SharedString, emoji: &[(Range<usize>, 
     let swaps = emoji
         .iter()
         .map(|(r, token)| {
-            let shown = phoenix_media::emoji::parse_custom(token).map_or_else(|| token.clone(), |e| SharedString::from(format!(":{}:", e.name)));
+            let shown = phoenix_media::emoji::parse_custom(token).map_or_else(
+                || token.clone(),
+                |e| SharedString::from(format!(":{}:", e.name)),
+            );
             (r.clone(), shown)
         })
         .collect();
-    TEXTS.with(|t| t.borrow_mut().insert((msg, block), Block { text, swaps, inline: false, glue_next: false }));
+    TEXTS.with(|t| {
+        t.borrow_mut().insert(
+            (msg, block),
+            Block {
+                text,
+                swaps,
+                inline: false,
+                glue_next: false,
+            },
+        )
+    });
 }
 
-fn put(t: &mut BTreeMap<(u64, usize), Block>, msg: u64, block: usize, text: Option<SharedString>, inline: bool, glue_next: bool) {
+fn put(
+    t: &mut BTreeMap<(u64, usize), Block>,
+    msg: u64,
+    block: usize,
+    text: Option<SharedString>,
+    inline: bool,
+    glue_next: bool,
+) {
     match text {
-        Some(text) => t.insert((msg, block), Block { text, swaps: Vec::new(), inline, glue_next }),
+        Some(text) => t.insert(
+            (msg, block),
+            Block {
+                text,
+                swaps: Vec::new(),
+                inline,
+                glue_next,
+            },
+        ),
         None => t.remove(&(msg, block)),
     };
 }
 
-fn put_framed(t: &mut BTreeMap<(u64, usize), Block>, msg: u64, block: usize, framed: Option<(&str, &str, &str)>, inline: bool, glue_next: bool) {
+fn put_framed(
+    t: &mut BTreeMap<(u64, usize), Block>,
+    msg: u64,
+    block: usize,
+    framed: Option<(&str, &str, &str)>,
+    inline: bool,
+    glue_next: bool,
+) {
     let Some((pre, mid, post)) = framed else {
         t.remove(&(msg, block));
         return;
@@ -144,10 +183,20 @@ fn put_framed(t: &mut BTreeMap<(u64, usize), Block>, msg: u64, block: usize, fra
         b.inline == inline
             && b.glue_next == glue_next
             && b.swaps.is_empty()
-            && b.text.strip_prefix(pre).and_then(|r| r.strip_suffix(post)).is_some_and(|m| m == mid)
+            && b.text
+                .strip_prefix(pre)
+                .and_then(|r| r.strip_suffix(post))
+                .is_some_and(|m| m == mid)
     });
     if !same {
-        put(t, msg, block, Some(format!("{pre}{mid}{post}").into()), inline, glue_next);
+        put(
+            t,
+            msg,
+            block,
+            Some(format!("{pre}{mid}{post}").into()),
+            inline,
+            glue_next,
+        );
     }
 }
 
@@ -155,9 +204,23 @@ pub fn note_header(msg: u64, tag: Option<&str>, time: &SharedString, compact: bo
     let time: &str = time;
     TEXTS.with(|t| {
         let t = &mut *t.borrow_mut();
-        put_framed(t, msg, TAG_BLOCK, tag.map(|tag| (" [", tag, "], ")), true, false);
+        put_framed(
+            t,
+            msg,
+            TAG_BLOCK,
+            tag.map(|tag| (" [", tag, "], ")),
+            true,
+            false,
+        );
         if compact {
-            put_framed(t, msg, COMPACT_TIME_BLOCK, Some(("[", time, "] ")), false, true);
+            put_framed(
+                t,
+                msg,
+                COMPACT_TIME_BLOCK,
+                Some(("[", time, "] ")),
+                false,
+                true,
+            );
             put(t, msg, TIME_BLOCK, None, true, false);
             put(t, msg, COLON_BLOCK, Some(": ".into()), true, true);
         } else {
@@ -169,7 +232,16 @@ pub fn note_header(msg: u64, tag: Option<&str>, time: &SharedString, compact: bo
 }
 
 pub fn note_reply(msg: u64, tag: Option<&str>) {
-    TEXTS.with(|t| put_framed(&mut t.borrow_mut(), msg, REPLY_BLOCK, tag.map(|tag| (" [", tag, "], ")), false, false));
+    TEXTS.with(|t| {
+        put_framed(
+            &mut t.borrow_mut(),
+            msg,
+            REPLY_BLOCK,
+            tag.map(|tag| (" [", tag, "], ")),
+            false,
+            false,
+        )
+    });
 }
 
 pub fn note_inline(msg: u64, block: usize, text: SharedString) {
@@ -177,17 +249,44 @@ pub fn note_inline(msg: u64, block: usize, text: SharedString) {
 }
 
 pub fn note_image(msg: u64, index: usize, alt: SharedString) {
-    TEXTS.with(|t| put(&mut t.borrow_mut(), msg, ATTACH_BASE + index, Some(alt), false, false));
+    TEXTS.with(|t| {
+        put(
+            &mut t.borrow_mut(),
+            msg,
+            ATTACH_BASE + index,
+            Some(alt),
+            false,
+            false,
+        )
+    });
 }
 
-pub fn selectable(msg: u64, block: usize, start: usize, text: SharedString, font: gpui::Font, color: Hsla) -> gpui::AnyElement {
+pub fn selectable(
+    msg: u64,
+    block: usize,
+    start: usize,
+    text: SharedString,
+    font: gpui::Font,
+    color: Hsla,
+) -> gpui::AnyElement {
     let len = text.len();
     let st = selectable_text(msg, block, start, text, font, color);
     let probe = probe(st.layout().clone(), msg, block, start, len);
-    gpui::div().relative().child(st).child(probe).into_any_element()
+    gpui::div()
+        .relative()
+        .child(st)
+        .child(probe)
+        .into_any_element()
 }
 
-pub fn selectable_parts(msg: u64, block: usize, start: usize, text: SharedString, font: gpui::Font, color: Hsla) -> [gpui::AnyElement; 2] {
+pub fn selectable_parts(
+    msg: u64,
+    block: usize,
+    start: usize,
+    text: SharedString,
+    font: gpui::Font,
+    color: Hsla,
+) -> [gpui::AnyElement; 2] {
     let len = text.len();
     let st = selectable_text(msg, block, start, text, font, color);
     let probe = probe(st.layout().clone(), msg, block, start, len);
@@ -198,28 +297,71 @@ pub fn inherited(msg: u64, block: usize, start: usize, text: SharedString) -> gp
     let len = text.len();
     let st = inherited_text(msg, block, start, text);
     let probe = probe(st.layout().clone(), msg, block, start, len);
-    gpui::div().relative().child(st).child(probe).into_any_element()
+    gpui::div()
+        .relative()
+        .child(st)
+        .child(probe)
+        .into_any_element()
 }
 
-pub fn inherited_text(msg: u64, block: usize, start: usize, text: SharedString) -> gpui::StyledText {
+pub fn inherited_text(
+    msg: u64,
+    block: usize,
+    start: usize,
+    text: SharedString,
+) -> gpui::StyledText {
     let len = text.len();
-    let bg = HighlightStyle { background_color: Some(selection_bg()), ..Default::default() };
+    let bg = HighlightStyle {
+        background_color: Some(selection_bg()),
+        ..Default::default()
+    };
     gpui::StyledText::new(text).with_highlights(range_in(msg, block, start, len).map(|r| (r, bg)))
 }
 
-pub fn selectable_text(msg: u64, block: usize, start: usize, text: SharedString, font: gpui::Font, color: Hsla) -> gpui::StyledText {
+pub fn selectable_text(
+    msg: u64,
+    block: usize,
+    start: usize,
+    text: SharedString,
+    font: gpui::Font,
+    color: Hsla,
+) -> gpui::StyledText {
     let len = text.len();
-    let run = TextRun { len, font, color, background_color: None, underline: None, strikethrough: None };
+    let run = TextRun {
+        len,
+        font,
+        color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
     gpui::StyledText::new(text).with_runs(highlight(msg, block, start, len, vec![run]))
 }
 
-pub fn probe_with(layout: TextLayout, msg: u64, block: usize, start: usize, len: usize, also: impl Fn(Bounds<Pixels>) + 'static) -> impl IntoElement {
+pub fn probe_with(
+    layout: TextLayout,
+    msg: u64,
+    block: usize,
+    start: usize,
+    len: usize,
+    also: impl Fn(Bounds<Pixels>) + 'static,
+) -> impl IntoElement {
     canvas(
         move |b, window, _| {
             also(b);
             let bounds = layout.bounds();
             let view = window.current_view();
-            CELLS.with(|c| c.borrow_mut().push(Cell { msg, block, start, len, bounds, layout: layout.clone(), view }));
+            CELLS.with(|c| {
+                c.borrow_mut().push(Cell {
+                    msg,
+                    block,
+                    start,
+                    len,
+                    bounds,
+                    layout: layout.clone(),
+                    view,
+                })
+            });
         },
         |_, _, _, _| {},
     )
@@ -229,10 +371,21 @@ pub fn probe_with(layout: TextLayout, msg: u64, block: usize, start: usize, len:
 
 pub fn ghost(msg: u64, block: usize, text: SharedString) -> gpui::AnyElement {
     let len = text.len();
-    let bg = HighlightStyle { background_color: Some(selection_bg()), ..Default::default() };
-    let st = gpui::StyledText::new(text).with_highlights(range_in(msg, block, 0, len).map(|r| (r, bg)));
+    let bg = HighlightStyle {
+        background_color: Some(selection_bg()),
+        ..Default::default()
+    };
+    let st =
+        gpui::StyledText::new(text).with_highlights(range_in(msg, block, 0, len).map(|r| (r, bg)));
     let probe = probe(st.layout().clone(), msg, block, 0, len);
-    gpui::div().absolute().top_0().left_0().text_color(gpui::transparent_black()).child(st).child(probe).into_any_element()
+    gpui::div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .text_color(gpui::transparent_black())
+        .child(st)
+        .child(probe)
+        .into_any_element()
 }
 
 pub fn spanned(msg: u64, block: usize) -> bool {
@@ -289,7 +442,11 @@ pub fn range_in(msg: u64, block: usize, start: usize, len: usize) -> Option<Rang
         return None;
     }
     let from = if key == (a.msg, a.block) { a.ix } else { 0 };
-    let to = if key == (b.msg, b.block) { b.ix } else { usize::MAX };
+    let to = if key == (b.msg, b.block) {
+        b.ix
+    } else {
+        usize::MAX
+    };
     let lo = from.max(start);
     let hi = to.min(start + len);
     (lo < hi).then(|| lo - start..hi - start)
@@ -304,7 +461,12 @@ pub fn paint_runs(runs: &[TextRun], range: Range<usize>, bg: Hsla) -> Vec<TextRu
     let mut at = 0;
     for run in runs {
         let end = at + run.len;
-        let cuts = [at, range.start.clamp(at, end), range.end.clamp(at, end), end];
+        let cuts = [
+            at,
+            range.start.clamp(at, end),
+            range.end.clamp(at, end),
+            end,
+        ];
         for w in cuts.windows(2) {
             if w[1] > w[0] {
                 let mut piece = run.clone();
@@ -320,19 +482,41 @@ pub fn paint_runs(runs: &[TextRun], range: Range<usize>, bg: Hsla) -> Vec<TextRu
     out
 }
 
-pub fn highlight(msg: u64, block: usize, start: usize, len: usize, runs: Vec<TextRun>) -> Vec<TextRun> {
+pub fn highlight(
+    msg: u64,
+    block: usize,
+    start: usize,
+    len: usize,
+    runs: Vec<TextRun>,
+) -> Vec<TextRun> {
     match range_in(msg, block, start, len) {
         Some(r) => paint_runs(&runs, r, selection_bg()),
         None => runs,
     }
 }
 
-pub fn probe(layout: TextLayout, msg: u64, block: usize, start: usize, len: usize) -> impl IntoElement {
+pub fn probe(
+    layout: TextLayout,
+    msg: u64,
+    block: usize,
+    start: usize,
+    len: usize,
+) -> impl IntoElement {
     canvas(
         move |_, window, _| {
             let bounds = layout.bounds();
             let view = window.current_view();
-            CELLS.with(|c| c.borrow_mut().push(Cell { msg, block, start, len, bounds, layout: layout.clone(), view }));
+            CELLS.with(|c| {
+                c.borrow_mut().push(Cell {
+                    msg,
+                    block,
+                    start,
+                    len,
+                    bounds,
+                    layout: layout.clone(),
+                    view,
+                })
+            });
         },
         |_, _, _, _| {},
     )
@@ -342,14 +526,26 @@ pub fn probe(layout: TextLayout, msg: u64, block: usize, start: usize, len: usiz
     .size_0()
 }
 
-pub fn probe_all(msg: u64, block: usize, parts: Vec<(TextLayout, usize, usize)>) -> impl IntoElement {
+pub fn probe_all(
+    msg: u64,
+    block: usize,
+    parts: Vec<(TextLayout, usize, usize)>,
+) -> impl IntoElement {
     canvas(
         move |_, window, _| {
             let view = window.current_view();
             CELLS.with(|c| {
                 let mut c = c.borrow_mut();
                 for (layout, start, len) in &parts {
-                    c.push(Cell { msg, block, start: *start, len: *len, bounds: layout.bounds(), layout: layout.clone(), view });
+                    c.push(Cell {
+                        msg,
+                        block,
+                        start: *start,
+                        len: *len,
+                        bounds: layout.bounds(),
+                        layout: layout.clone(),
+                        view,
+                    });
                 }
             });
         },
@@ -365,11 +561,20 @@ fn cell_pos(c: &Cell, p: Point<Pixels>) -> Pos {
     let ix = match c.layout.index_for_position(p) {
         Ok(i) | Err(i) => i,
     };
-    Pos { msg: c.msg, block: c.block, ix: c.start + ix.min(c.len) }
+    Pos {
+        msg: c.msg,
+        block: c.block,
+        ix: c.start + ix.min(c.len),
+    }
 }
 
 fn exact(p: Point<Pixels>) -> Option<(Cell, Pos)> {
-    CELLS.with(|c| c.borrow().iter().find(|c| c.bounds.contains(&p)).map(|c| (c.clone(), cell_pos(c, p))))
+    CELLS.with(|c| {
+        c.borrow()
+            .iter()
+            .find(|c| c.bounds.contains(&p))
+            .map(|c| (c.clone(), cell_pos(c, p)))
+    })
 }
 
 pub fn nearest_in(cells: &[(Pos, Bounds<Pixels>, Pos)], p: Point<Pixels>) -> Option<Pos> {
@@ -394,7 +599,21 @@ fn nearest(p: Point<Pixels>) -> Option<Pos> {
     let cells: Vec<(Pos, Bounds<Pixels>, Pos)> = CELLS.with(|c| {
         c.borrow()
             .iter()
-            .map(|c| (Pos { msg: c.msg, block: c.block, ix: c.start }, c.bounds, Pos { msg: c.msg, block: c.block, ix: c.start + c.len }))
+            .map(|c| {
+                (
+                    Pos {
+                        msg: c.msg,
+                        block: c.block,
+                        ix: c.start,
+                    },
+                    c.bounds,
+                    Pos {
+                        msg: c.msg,
+                        block: c.block,
+                        ix: c.start + c.len,
+                    },
+                )
+            })
             .collect()
     });
     nearest_in(&cells, p)
@@ -403,8 +622,16 @@ fn nearest(p: Point<Pixels>) -> Option<Pos> {
 pub fn word_at(text: &str, ix: usize) -> Range<usize> {
     let ix = ix.min(text.len());
     let is_word = |c: char| c.is_alphanumeric() || c == '_';
-    let start = text[..ix].char_indices().rev().take_while(|(_, c)| is_word(*c)).last().map_or(ix, |(i, _)| i);
-    let end = text[ix..].char_indices().find(|(_, c)| !is_word(*c)).map_or(text.len(), |(i, _)| ix + i);
+    let start = text[..ix]
+        .char_indices()
+        .rev()
+        .take_while(|(_, c)| is_word(*c))
+        .last()
+        .map_or(ix, |(i, _)| i);
+    let end = text[ix..]
+        .char_indices()
+        .find(|(_, c)| !is_word(*c))
+        .map_or(text.len(), |(i, _)| ix + i);
     if start == end {
         let next = text[ix..].chars().next().map_or(0, char::len_utf8);
         return ix..ix + next;
@@ -472,7 +699,10 @@ pub fn listener(list: gpui::ListState) -> impl IntoElement {
                 && let Some(step) = autoscroll_step(area, p)
             {
                 list.scroll_by(step);
-                let inside = gpui::point(p.x, p.y.clamp(area.top() + gpui::px(1.), area.bottom() - gpui::px(1.)));
+                let inside = gpui::point(
+                    p.x,
+                    p.y.clamp(area.top() + gpui::px(1.), area.bottom() - gpui::px(1.)),
+                );
                 if let Some(pos) = nearest(inside) {
                     set_focus(pos);
                 }
@@ -486,7 +716,11 @@ pub fn listener(list: gpui::ListState) -> impl IntoElement {
                     return;
                 }
                 POINTER.with(|p| *p.borrow_mut() = Some(ev.position));
-                let scrolling = AREA.with(|a| a.borrow().and_then(|b| autoscroll_step(b, ev.position)).is_some());
+                let scrolling = AREA.with(|a| {
+                    a.borrow()
+                        .and_then(|b| autoscroll_step(b, ev.position))
+                        .is_some()
+                });
                 if scrolling {
                     w.refresh();
                     return;
@@ -525,7 +759,11 @@ fn slice(b: &Block, from: usize, to: usize) -> String {
     let from = from.min(to);
     let mut out = String::new();
     let mut at = from;
-    for (r, shown) in b.swaps.iter().filter(|(r, _)| r.start >= from && r.end <= to) {
+    for (r, shown) in b
+        .swaps
+        .iter()
+        .filter(|(r, _)| r.start >= from && r.end <= to)
+    {
         if r.start < at {
             continue;
         }
@@ -543,8 +781,16 @@ pub fn selected_text() -> Option<String> {
         t.borrow()
             .range((a.msg, a.block)..=(b.msg, b.block))
             .map(|(&(msg, block), blk)| {
-                let from = if (msg, block) == (a.msg, a.block) { a.ix } else { 0 };
-                let to = if (msg, block) == (b.msg, b.block) { b.ix } else { usize::MAX };
+                let from = if (msg, block) == (a.msg, a.block) {
+                    a.ix
+                } else {
+                    0
+                };
+                let to = if (msg, block) == (b.msg, b.block) {
+                    b.ix
+                } else {
+                    usize::MAX
+                };
                 (blk.inline, blk.glue_next, slice(blk, from, to))
             })
             .collect()
@@ -576,7 +822,18 @@ pub fn google_url(text: &str) -> String {
     let mut q = String::new();
     for b in text.bytes() {
         match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')' => q.push(b as char),
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'!'
+            | b'~'
+            | b'*'
+            | b'\''
+            | b'('
+            | b')' => q.push(b as char),
             _ => q.push_str(&format!("%{b:02X}")),
         }
     }
@@ -585,7 +842,14 @@ pub fn google_url(text: &str) -> String {
 
 #[cfg(test)]
 pub fn set_for_test(channel: Option<u64>, anchor: Pos, focus: Pos) {
-    SEL.with(|s| *s.borrow_mut() = Sel { anchor: Some(anchor), focus: Some(focus), drag: false, channel });
+    SEL.with(|s| {
+        *s.borrow_mut() = Sel {
+            anchor: Some(anchor),
+            focus: Some(focus),
+            drag: false,
+            channel,
+        }
+    });
 }
 
 #[cfg(test)]
@@ -600,7 +864,12 @@ mod tests {
     fn copies_across_messages_in_order_and_names_custom_emoji() {
         begin_frame(Some(1), |_| false);
         note(10, 0, "hello world".into(), &[]);
-        note(11, 0, "a <:wave:42> b".into(), &[(2..12, "<:wave:42>".into())]);
+        note(
+            11,
+            0,
+            "a <:wave:42> b".into(),
+            &[(2..12, "<:wave:42>".into())],
+        );
         note(12, 0, "last".into(), &[]);
         set_for_test(Some(1), p(12, 0, 2), p(10, 0, 6));
         assert_eq!(selected_text().as_deref(), Some("world\na :wave: b\nla"));
@@ -614,10 +883,22 @@ mod tests {
 
     #[test]
     fn autoscroll_only_past_the_list_edges_and_capped() {
-        let area = Bounds { origin: gpui::point(gpui::px(0.), gpui::px(100.)), size: gpui::size(gpui::px(500.), gpui::px(400.)) };
-        assert_eq!(autoscroll_step(area, gpui::point(gpui::px(10.), gpui::px(300.))), None);
-        assert_eq!(autoscroll_step(area, gpui::point(gpui::px(10.), gpui::px(90.))), Some(gpui::px(-5.)));
-        assert_eq!(autoscroll_step(area, gpui::point(gpui::px(10.), gpui::px(700.))), Some(gpui::px(40.)));
+        let area = Bounds {
+            origin: gpui::point(gpui::px(0.), gpui::px(100.)),
+            size: gpui::size(gpui::px(500.), gpui::px(400.)),
+        };
+        assert_eq!(
+            autoscroll_step(area, gpui::point(gpui::px(10.), gpui::px(300.))),
+            None
+        );
+        assert_eq!(
+            autoscroll_step(area, gpui::point(gpui::px(10.), gpui::px(90.))),
+            Some(gpui::px(-5.))
+        );
+        assert_eq!(
+            autoscroll_step(area, gpui::point(gpui::px(10.), gpui::px(700.))),
+            Some(gpui::px(40.))
+        );
     }
 
     #[test]
@@ -625,12 +906,22 @@ mod tests {
         assert_eq!(word_at("salut les amis", 7), 6..9);
         assert_eq!(word_at("salut les amis", 5), 0..5);
         assert_eq!(line_at("un\ndeux trois\nquatre", 5), 3..13);
-        assert_eq!(google_url("é a&b"), "https://www.google.com/search?q=%C3%A9%20a%26b");
+        assert_eq!(
+            google_url("é a&b"),
+            "https://www.google.com/search?q=%C3%A9%20a%26b"
+        );
     }
 
     #[test]
     fn highlight_splits_runs_at_the_selection_edges() {
-        let run = |len: usize| TextRun { len, font: gpui::font("x"), color: gpui::black(), background_color: None, underline: None, strikethrough: None };
+        let run = |len: usize| TextRun {
+            len,
+            font: gpui::font("x"),
+            color: gpui::black(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
         let out = paint_runs(&[run(4), run(4)], 2..6, gpui::white());
         let lens: Vec<usize> = out.iter().map(|r| r.len).collect();
         assert_eq!(lens, vec![2, 2, 2, 2]);
@@ -640,11 +931,27 @@ mod tests {
 
     #[test]
     fn dragging_past_the_text_lands_on_the_cell_before_the_pointer() {
-        let b = |x: f32, y: f32| Bounds { origin: gpui::point(gpui::px(x), gpui::px(y)), size: gpui::size(gpui::px(40.), gpui::px(20.)) };
-        let cells = vec![(p(1, 0, 0), b(0., 0.), p(1, 0, 5)), (p(1, 0, 6), b(50., 0.), p(1, 0, 11)), (p(2, 0, 0), b(0., 30.), p(2, 0, 4))];
-        assert_eq!(nearest_in(&cells, gpui::point(gpui::px(200.), gpui::px(10.))), Some(p(1, 0, 11)));
-        assert_eq!(nearest_in(&cells, gpui::point(gpui::px(200.), gpui::px(60.))), Some(p(2, 0, 4)));
-        assert_eq!(nearest_in(&cells, gpui::point(gpui::px(-5.), gpui::px(-5.))), Some(p(1, 0, 0)));
+        let b = |x: f32, y: f32| Bounds {
+            origin: gpui::point(gpui::px(x), gpui::px(y)),
+            size: gpui::size(gpui::px(40.), gpui::px(20.)),
+        };
+        let cells = vec![
+            (p(1, 0, 0), b(0., 0.), p(1, 0, 5)),
+            (p(1, 0, 6), b(50., 0.), p(1, 0, 11)),
+            (p(2, 0, 0), b(0., 30.), p(2, 0, 4)),
+        ];
+        assert_eq!(
+            nearest_in(&cells, gpui::point(gpui::px(200.), gpui::px(10.))),
+            Some(p(1, 0, 11))
+        );
+        assert_eq!(
+            nearest_in(&cells, gpui::point(gpui::px(200.), gpui::px(60.))),
+            Some(p(2, 0, 4))
+        );
+        assert_eq!(
+            nearest_in(&cells, gpui::point(gpui::px(-5.), gpui::px(-5.))),
+            Some(p(1, 0, 0))
+        );
     }
 
     #[test]
@@ -654,8 +961,15 @@ mod tests {
         note(100, BODY_BASE, "hello".into(), &[]);
         note(100, EMBED_BASE + 1, "Embed Title".into(), &[]);
         note(100, EMBED_BASE + 10, "Embed Desc".into(), &[]);
-        set_for_test(Some(7), p(100, AUTHOR_BLOCK, 0), p(100, EMBED_BASE + 10, 10));
-        assert_eq!(selected_text().as_deref(), Some("Alice\nhello\nEmbed Title\nEmbed Desc"));
+        set_for_test(
+            Some(7),
+            p(100, AUTHOR_BLOCK, 0),
+            p(100, EMBED_BASE + 10, 10),
+        );
+        assert_eq!(
+            selected_text().as_deref(),
+            Some("Alice\nhello\nEmbed Title\nEmbed Desc")
+        );
     }
 
     #[test]
@@ -672,9 +986,20 @@ mod tests {
         note(5, e + EMBED_AUTHOR, "Author".into(), &[]);
         note(5, e + EMBED_PROVIDER, "Provider".into(), &[]);
         note(5, AUTHOR_BLOCK, "Bot".into(), &[]);
-        set_for_test(Some(11), p(5, AUTHOR_BLOCK, 0), p(5, e + EMBED_FOOTER + 2, 10));
-        assert_eq!(selected_text().as_deref(), Some("Bot\nProvider\nAuthor\nTitle\nDesc\nName\nValue\nFooter\u{2022}08/12/2026"));
-        set_for_test(Some(11), p(5, e + EMBED_AUTHOR, 2), p(5, e + EMBED_TITLE, 3));
+        set_for_test(
+            Some(11),
+            p(5, AUTHOR_BLOCK, 0),
+            p(5, e + EMBED_FOOTER + 2, 10),
+        );
+        assert_eq!(
+            selected_text().as_deref(),
+            Some("Bot\nProvider\nAuthor\nTitle\nDesc\nName\nValue\nFooter\u{2022}08/12/2026")
+        );
+        set_for_test(
+            Some(11),
+            p(5, e + EMBED_AUTHOR, 2),
+            p(5, e + EMBED_TITLE, 3),
+        );
         assert_eq!(selected_text().as_deref(), Some("thor\nTit"));
         assert_eq!(range_in(5, e + EMBED_AUTHOR, 0, 6), Some(2..6));
     }
@@ -685,15 +1010,28 @@ mod tests {
         note(1, AUTHOR_BLOCK, "./3ds".into(), &[]);
         note_header(1, None, &"23:07".into(), false);
         note(1, BODY_BASE, "Broooooo it’s very goood".into(), &[]);
-        note(2, BODY_BASE, "<:on_firee:9>".into(), &[(0..13, "<:on_firee:9>".into())]);
+        note(
+            2,
+            BODY_BASE,
+            "<:on_firee:9>".into(),
+            &[(0..13, "<:on_firee:9>".into())],
+        );
         note_reply(3, Some("GLAD"));
         note(3, AUTHOR_BLOCK, "Clem".into(), &[]);
         note_header(3, Some("ROOT"), &"23:11".into(), false);
         note(3, BODY_BASE, "1:1 Discord".into(), &[]);
         set_for_test(Some(8), p(1, AUTHOR_BLOCK, 0), p(3, BODY_BASE, 3));
-        assert_eq!(selected_text().as_deref(), Some("./3ds — 23:07\nBroooooo it’s very goood\n:on_firee:\n [GLAD], \nClem [ROOT],  — 23:11\n1:1"));
+        assert_eq!(
+            selected_text().as_deref(),
+            Some(
+                "./3ds — 23:07\nBroooooo it’s very goood\n:on_firee:\n [GLAD], \nClem [ROOT],  — 23:11\n1:1"
+            )
+        );
         set_for_test(Some(8), p(1, BODY_BASE, 9), p(3, AUTHOR_BLOCK, 4));
-        assert_eq!(selected_text().as_deref(), Some("it’s very goood\n:on_firee:\n [GLAD], \nClem"));
+        assert_eq!(
+            selected_text().as_deref(),
+            Some("it’s very goood\n:on_firee:\n [GLAD], \nClem")
+        );
     }
 
     #[test]
@@ -707,7 +1045,10 @@ mod tests {
         note_header(2, None, &"23:12".into(), true);
         note(2, BODY_BASE, "ok".into(), &[]);
         set_for_test(Some(9), p(1, COMPACT_TIME_BLOCK, 0), p(2, BODY_BASE, 2));
-        assert_eq!(selected_text().as_deref(), Some("[23:11] Clem [ROOT], : hi\nImage\n[23:12] Yohan: ok"));
+        assert_eq!(
+            selected_text().as_deref(),
+            Some("[23:11] Clem [ROOT], : hi\nImage\n[23:12] Yohan: ok")
+        );
         set_for_test(Some(9), p(1, TAG_BLOCK, 2), p(1, BODY_BASE, 2));
         assert_eq!(selected_text().as_deref(), Some("ROOT], : hi"));
         assert!(spanned(1, TAG_BLOCK));
@@ -716,7 +1057,10 @@ mod tests {
 
     #[test]
     fn html_flavour_escapes_and_breaks_lines() {
-        assert_eq!(html_for("a <b>\n& c"), "<meta charset='utf-8'>a &lt;b&gt;<br>&amp; c");
+        assert_eq!(
+            html_for("a <b>\n& c"),
+            "<meta charset='utf-8'>a &lt;b&gt;<br>&amp; c"
+        );
     }
 
     #[test]
@@ -731,10 +1075,16 @@ mod tests {
         note(50, EMBED_BASE + EMBED_FOOTER, "v1.0".into(), &[]);
         note_inline(50, EMBED_BASE + EMBED_FOOTER + 1, "\u{2022}".into());
         note_inline(50, EMBED_BASE + EMBED_FOOTER + 2, "Today at 14:00".into());
-        set_for_test(Some(10), p(50, AUTHOR_BLOCK, 0), p(50, EMBED_BASE + EMBED_FOOTER + 2, "Today at 14:00".len()));
+        set_for_test(
+            Some(10),
+            p(50, AUTHOR_BLOCK, 0),
+            p(50, EMBED_BASE + EMBED_FOOTER + 2, "Today at 14:00".len()),
+        );
         assert_eq!(
             selected_text().as_deref(),
-            Some("Bob\ncheck this\nGitHub\n🎉 Octocat\nRelease\nDetails\nv1.0\u{2022}Today at 14:00")
+            Some(
+                "Bob\ncheck this\nGitHub\n🎉 Octocat\nRelease\nDetails\nv1.0\u{2022}Today at 14:00"
+            )
         );
     }
 }

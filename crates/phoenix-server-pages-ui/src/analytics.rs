@@ -17,7 +17,11 @@ pub fn weekly(v: &Value, key: &str) -> Option<(f64, Option<f64>)> {
 
 pub fn local_number(x: f64, decimals: usize) -> String {
     let s = format!("{x:.decimals$}");
-    if phoenix_i18n::decimal(0.5, 1).contains(',') { s.replace('.', ",") } else { s }
+    if phoenix_i18n::decimal(0.5, 1).contains(',') {
+        s.replace('.', ",")
+    } else {
+        s
+    }
 }
 
 pub fn window_at(end: chrono::DateTime<chrono::Utc>) -> (String, String) {
@@ -28,7 +32,11 @@ pub fn window_at(end: chrono::DateTime<chrono::Utc>) -> (String, String) {
 
 fn window(guild: Id) -> (String, String) {
     let key = (guild, "analytics-window".to_owned());
-    if let Some((a, b)) = super::with(|s| s.text.get(&key).and_then(|v| v.split_once('|').map(|(a, b)| (a.to_owned(), b.to_owned())))) {
+    if let Some((a, b)) = super::with(|s| {
+        s.text
+            .get(&key)
+            .and_then(|v| v.split_once('|').map(|(a, b)| (a.to_owned(), b.to_owned())))
+    }) {
         return (a, b);
     }
     let (a, b) = window_at(chrono::Utc::now());
@@ -51,7 +59,23 @@ fn trend(delta: Option<f64>) -> gpui::Div {
         .items_center()
         .gap(z(5.))
         .children(arrow.map(|(n, c)| super::icon(n, 14., c)))
-        .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.since_last_week", pct = local_number(d.abs(), if d.abs().fract().abs() < f64::EPSILON { 0 } else { 1 }))))
+        .child(text(
+            12.,
+            16.,
+            FontWeight::NORMAL,
+            idx::TEXT_DEFAULT,
+            phoenix_i18n::t!(
+                "gs2.since_last_week",
+                pct = local_number(
+                    d.abs(),
+                    if d.abs().fract().abs() < f64::EPSILON {
+                        0
+                    } else {
+                        1
+                    }
+                )
+            ),
+        ))
 }
 
 fn stat(title_key: &str, value: String, delta: Option<f64>, info: bool, left: bool) -> gpui::Div {
@@ -68,8 +92,29 @@ fn stat(title_key: &str, value: String, delta: Option<f64>, info: bool, left: bo
         .border_color(t(idx::BORDER_SUBTLE))
         .flex()
         .flex_col()
-        .child(div().flex().items_center().gap(z(6.)).child(text(16., 20., FontWeight::MEDIUM, idx::TEXT_STRONG, phoenix_i18n::t!(title_key))).when(info, |d| d.child(super::icon("info", 16., idx::ICON_DEFAULT))))
-        .child(div().mt(z(8.)).child(text(20., 24., FontWeight::SEMIBOLD, idx::TEXT_STRONG, value)))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(z(6.))
+                .child(text(
+                    16.,
+                    20.,
+                    FontWeight::MEDIUM,
+                    idx::TEXT_STRONG,
+                    phoenix_i18n::t!(title_key),
+                ))
+                .when(info, |d| {
+                    d.child(super::icon("info", 16., idx::ICON_DEFAULT))
+                }),
+        )
+        .child(div().mt(z(8.)).child(text(
+            20.,
+            24.,
+            FontWeight::SEMIBOLD,
+            idx::TEXT_STRONG,
+            value,
+        )))
         .child(trend(delta))
 }
 
@@ -79,14 +124,31 @@ pub fn portal_url(guild: Id) -> String {
 
 pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElement {
     let (start, end) = window(guild);
-    let call = |kind| ServerCall::Analytics { guild: sf(guild), kind, start: start.clone(), end: end.clone() };
+    let call = |kind| ServerCall::Analytics {
+        guild: sf(guild),
+        kind,
+        start: start.clone(),
+        end: end.clone(),
+    };
     let eng = fetch(app, guild, call(AnalyticsKind::Engagement), cx);
     let growth = fetch(app, guild, call(AnalyticsKind::Growth), cx);
     let ret = fetch(app, guild, call(AnalyticsKind::Retention), cx);
     let mut p = page()
         .child(title(phoenix_i18n::t!("menu.gs.analytics")))
-        .child(div().mt(z(8.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.analytics_lead"))))
-        .child(div().mt(z(14.)).child(text(16., 20., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.analytics_lead2"))))
+        .child(div().mt(z(8.)).child(text(
+            16.,
+            20.,
+            FontWeight::NORMAL,
+            idx::TEXT_DEFAULT,
+            phoenix_i18n::t!("gs2.analytics_lead"),
+        )))
+        .child(div().mt(z(14.)).child(text(
+            16.,
+            20.,
+            FontWeight::NORMAL,
+            idx::TEXT_DEFAULT,
+            phoenix_i18n::t!("gs2.analytics_lead2"),
+        )))
         .child(
             div()
                 .mt(z(56.))
@@ -94,21 +156,72 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
                 .flex_col()
                 .items_center()
                 .gap(z(20.))
-                .child(div().w(z(350.)).text_center().child(text(14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT, phoenix_i18n::t!("gs2.analytics_external"))))
-                .child(button("gs2-analytics-open", phoenix_i18n::t!("gs2.analytics_open"), BtnKind::Primary).on_click(move |_, _, cx| cx.open_url(&portal_url(guild)))),
+                .child(div().w(z(350.)).text_center().child(text(
+                    14.,
+                    18.,
+                    FontWeight::NORMAL,
+                    idx::TEXT_DEFAULT,
+                    phoenix_i18n::t!("gs2.analytics_external"),
+                )))
+                .child(
+                    button(
+                        "gs2-analytics-open",
+                        phoenix_i18n::t!("gs2.analytics_open"),
+                        BtnKind::Primary,
+                    )
+                    .on_click(move |_, _, cx| cx.open_url(&portal_url(guild))),
+                ),
         );
-    let (Some(eng), Some(growth), Some(ret)) = (eng, growth, ret) else { return p.child(super::loading()).into_any_element() };
+    let (Some(eng), Some(growth), Some(ret)) = (eng, growth, ret) else {
+        return p.child(super::loading()).into_any_element();
+    };
     let v = weekly(&eng, "visitors");
     let c = weekly(&eng, "communicators");
     let n = weekly(&growth, "new_members");
     let r = weekly(&ret, "pct_retained");
-    let num = |x: Option<(f64, Option<f64>)>| x.map(|(v, _)| local_number(v, 0)).unwrap_or_else(|| "-".into());
-    p = p.child(div().mt(z(46.)).flex().child(stat("gs2.weekly_visitors", num(v), v.and_then(|x| x.1), true, true)).child(stat("gs2.weekly_communicators", num(c), c.and_then(|x| x.1), true, false))).child(
-        div()
-            .flex()
-            .child(stat("gs2.weekly_new_members", num(n), n.and_then(|x| x.1), false, true))
-            .child(stat("gs2.weekly_retention", r.map(|(v, _)| format!("{}%", local_number(v, 1))).unwrap_or_else(|| "-".into()), r.and_then(|x| x.1), true, false)),
-    );
+    let num = |x: Option<(f64, Option<f64>)>| {
+        x.map(|(v, _)| local_number(v, 0))
+            .unwrap_or_else(|| "-".into())
+    };
+    p = p
+        .child(
+            div()
+                .mt(z(46.))
+                .flex()
+                .child(stat(
+                    "gs2.weekly_visitors",
+                    num(v),
+                    v.and_then(|x| x.1),
+                    true,
+                    true,
+                ))
+                .child(stat(
+                    "gs2.weekly_communicators",
+                    num(c),
+                    c.and_then(|x| x.1),
+                    true,
+                    false,
+                )),
+        )
+        .child(
+            div()
+                .flex()
+                .child(stat(
+                    "gs2.weekly_new_members",
+                    num(n),
+                    n.and_then(|x| x.1),
+                    false,
+                    true,
+                ))
+                .child(stat(
+                    "gs2.weekly_retention",
+                    r.map(|(v, _)| format!("{}%", local_number(v, 1)))
+                        .unwrap_or_else(|| "-".into()),
+                    r.and_then(|x| x.1),
+                    true,
+                    false,
+                )),
+        );
     p.into_any_element()
 }
 
@@ -136,7 +249,15 @@ mod tests {
         let a = window(Id(77));
         std::thread::sleep(std::time::Duration::from_millis(3));
         assert_eq!(window(Id(77)), a);
-        let end = chrono::DateTime::parse_from_rfc3339("2026-11-25T02:01:56.019Z").unwrap().with_timezone(&chrono::Utc);
-        assert_eq!(window_at(end), ("2026-10-10T02:01:56.019Z".to_owned(), "2026-11-25T02:01:56.019Z".to_owned()));
+        let end = chrono::DateTime::parse_from_rfc3339("2026-11-25T02:01:56.019Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        assert_eq!(
+            window_at(end),
+            (
+                "2026-10-10T02:01:56.019Z".to_owned(),
+                "2026-11-25T02:01:56.019Z".to_owned()
+            )
+        );
     }
 }

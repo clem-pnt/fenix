@@ -32,9 +32,23 @@ pub trait UserMenuHost: MenusHost {
     fn can_manage_user(&self, guild: Id, user: Id) -> bool;
     fn voice_menu(&self, user: Id, guild: Option<Id>, e: &Entity<Self>) -> VoiceMenu;
     fn local_voice_items(&self, user: Id, tile: bool, cx: &mut Context<Self>) -> Vec<MenuItem>;
-    fn app_command_items(&self, e: &Entity<Self>, user: Id, guild: Id, dismiss: Dismiss, cx: &mut Context<Self>) -> Vec<MenuItem>;
+    fn app_command_items(
+        &self,
+        e: &Entity<Self>,
+        user: Id,
+        guild: Id,
+        dismiss: Dismiss,
+        cx: &mut Context<Self>,
+    ) -> Vec<MenuItem>;
     fn moderation_items(&self, user: Id, guild: Option<Id>, e: &Entity<Self>) -> Vec<MenuItem>;
-    fn open_profile_at(&mut self, user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>);
+    fn open_profile_at(
+        &mut self,
+        user: Id,
+        guild: Option<Id>,
+        pos: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    );
     fn open_friend_nickname(&mut self, user: Id, cx: &mut Context<Self>);
     fn open_nickname(&mut self, guild: Id, user: Option<Id>, cx: &mut Context<Self>);
     fn friend_menu_action(&mut self, user: Id, cx: &mut Context<Self>);
@@ -64,29 +78,59 @@ pub fn close() -> bool {
 }
 
 pub fn open(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
-    OPEN.with(|o| *o.borrow_mut() = Some(Open { user, guild, pos, tile: false, media: false }));
+    OPEN.with(|o| {
+        *o.borrow_mut() = Some(Open {
+            user,
+            guild,
+            pos,
+            tile: false,
+            media: false,
+        })
+    });
     window.refresh();
 }
 
 pub fn open_media(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
-    OPEN.with(|o| *o.borrow_mut() = Some(Open { user, guild, pos, tile: false, media: true }));
+    OPEN.with(|o| {
+        *o.borrow_mut() = Some(Open {
+            user,
+            guild,
+            pos,
+            tile: false,
+            media: true,
+        })
+    });
     window.refresh();
 }
 
 pub fn open_tile(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
-    OPEN.with(|o| *o.borrow_mut() = Some(Open { user, guild, pos, tile: true, media: true }));
+    OPEN.with(|o| {
+        *o.borrow_mut() = Some(Open {
+            user,
+            guild,
+            pos,
+            tile: true,
+            media: true,
+        })
+    });
     window.refresh();
 }
 
 fn act<H: UserMenuHost>(e: &Entity<H>, label: SharedString, f: Act<H>) -> MenuItem {
     let e = e.clone();
-    MenuItem::action(label, None, move |ev, w, cx: &mut App| e.update(cx, |a, cx| f(a, ev, w, cx)))
+    MenuItem::action(label, None, move |ev, w, cx: &mut App| {
+        e.update(cx, |a, cx| f(a, ev, w, cx))
+    })
 }
 
 fn copy_id(u: Id) -> MenuItem {
-    MenuItem::action(phoenix_i18n::t!("common.copy_user_id"), Some(phoenix_theme::icons::path("id")), move |_, _, cx: &mut App| {
-        cx.write_to_clipboard(gpui::ClipboardItem::new_string(u.0.to_string()))
-    })
+    MenuItem::action(
+        phoenix_i18n::t!("common.copy_user_id"),
+        Some(phoenix_theme::icons::path("id")),
+        move |_, _, cx: &mut App| {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(u.0.to_string()))
+        },
+    )
 }
 
 pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement> {
@@ -103,26 +147,50 @@ pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
     }
     let voice = app.voice_menu(u, g, &e);
     let mut items = Vec::new();
-    items.push(act(&e, phoenix_i18n::t!("menu.profile"), Rc::new(move |a: &mut H, _, _, cx| a.open_profile_modal(u, cx))));
+    items.push(act(
+        &e,
+        phoenix_i18n::t!("menu.profile"),
+        Rc::new(move |a: &mut H, _, _, cx| a.open_profile_modal(u, cx)),
+    ));
     if app.selected_channel().is_some() {
-        items.push(act(&e, phoenix_i18n::t!("menu.mention"), Rc::new(move |a: &mut H, _, w, cx| a.insert_mention(format!("<@{}>", u.0), w, cx))));
+        items.push(act(
+            &e,
+            phoenix_i18n::t!("menu.mention"),
+            Rc::new(move |a: &mut H, _, w, cx| a.insert_mention(format!("<@{}>", u.0), w, cx)),
+        ));
     }
     if !me {
-        items.push(act(&e, phoenix_i18n::t!("menu.send_message"), Rc::new(move |a: &mut H, _, _, cx| a.message_user(u, cx))));
+        items.push(act(
+            &e,
+            phoenix_i18n::t!("menu.send_message"),
+            Rc::new(move |a: &mut H, _, _, cx| a.message_user(u, cx)),
+        ));
     }
     let rel = app.relation(u);
     let bot = app.user(u).is_some_and(|x| x.bot);
     if !me && !bot && rel.friend && !rel.blocked {
-        items.push(act(&e, phoenix_i18n::t!("menu.start_call"), Rc::new(move |a: &mut H, _, _, cx| a.open_call_ui(u, cx))));
+        items.push(act(
+            &e,
+            phoenix_i18n::t!("menu.start_call"),
+            Rc::new(move |a: &mut H, _, _, cx| a.open_call_ui(u, cx)),
+        ));
     }
     if !me && !app.streamer_hides_info() {
         items.push(
-            act(&e, phoenix_i18n::t!(app.note_label(u)), Rc::new(move |a: &mut H, ev, w, cx| a.open_profile_at(u, g, ev.position(), w, cx)))
-                .with_subtext(phoenix_i18n::t!("menu.note_subtext")),
+            act(
+                &e,
+                phoenix_i18n::t!(app.note_label(u)),
+                Rc::new(move |a: &mut H, ev, w, cx| a.open_profile_at(u, g, ev.position(), w, cx)),
+            )
+            .with_subtext(phoenix_i18n::t!("menu.note_subtext")),
         );
     }
     if !me && rel.friend {
-        items.push(act(&e, phoenix_modals_ui::nickname::friend_title(rel.nicknamed), Rc::new(move |a: &mut H, _, _, cx| a.open_friend_nickname(u, cx))));
+        items.push(act(
+            &e,
+            phoenix_modals_ui::nickname::friend_title(rel.nicknamed),
+            Rc::new(move |a: &mut H, _, _, cx| a.open_friend_nickname(u, cx)),
+        ));
     }
     if let Some(w) = voice.watch {
         items.push(w);
@@ -138,13 +206,29 @@ pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
     }
     if let Some(gid) = g {
         if me {
-            items.push(act(&e, phoenix_i18n::t!("menu.edit_server_profile"), Rc::new(move |a: &mut H, _, _, cx| a.open_server_profile(gid, cx))));
+            items.push(act(
+                &e,
+                phoenix_i18n::t!("menu.edit_server_profile"),
+                Rc::new(move |a: &mut H, _, _, cx| a.open_server_profile(gid, cx)),
+            ));
         } else if app.has_permission(Some(gid), MANAGE_NICKNAMES) && app.can_manage_user(gid, u) {
-            items.push(act(&e, phoenix_i18n::t!("menu.change_nickname"), Rc::new(move |a: &mut H, _, _, cx| a.open_nickname(gid, Some(u), cx))));
+            items.push(act(
+                &e,
+                phoenix_i18n::t!("menu.change_nickname"),
+                Rc::new(move |a: &mut H, _, _, cx| a.open_nickname(gid, Some(u), cx)),
+            ));
         }
         let apps = app.app_command_items(&e, u, gid, dismiss.clone(), cx);
-        let apps = if apps.is_empty() { vec![MenuItem::disabled(phoenix_i18n::t!("menu.apps_none"), None)] } else { apps };
-        items.push(MenuItem::submenu_with_icon(phoenix_i18n::t!("menu.apps"), "apps", apps));
+        let apps = if apps.is_empty() {
+            vec![MenuItem::disabled(phoenix_i18n::t!("menu.apps_none"), None)]
+        } else {
+            apps
+        };
+        items.push(MenuItem::submenu_with_icon(
+            phoenix_i18n::t!("menu.apps"),
+            "apps",
+            apps,
+        ));
     }
     if !me {
         if !bot {
@@ -154,27 +238,57 @@ pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
                 .filter(|x| Some(x.id) != g)
                 .map(|x| {
                     let gid = x.id;
-                    act(&e, x.name.clone(), Rc::new(move |a: &mut H, _, _, cx| a.open_invite_people(gid, cx)))
+                    act(
+                        &e,
+                        x.name.clone(),
+                        Rc::new(move |a: &mut H, _, _, cx| a.open_invite_people(gid, cx)),
+                    )
                 })
                 .collect();
             if !invites.is_empty() {
-                items.push(MenuItem::submenu(phoenix_i18n::t!("menu.invite_to_server"), invites));
+                items.push(MenuItem::submenu(
+                    phoenix_i18n::t!("menu.invite_to_server"),
+                    invites,
+                ));
             }
             if rel.friend {
-                items.push(act(&e, phoenix_i18n::t!("menu.remove_friend"), Rc::new(move |a: &mut H, _, _, cx| a.confirm_remove_friend(u, cx))));
+                items.push(act(
+                    &e,
+                    phoenix_i18n::t!("menu.remove_friend"),
+                    Rc::new(move |a: &mut H, _, _, cx| a.confirm_remove_friend(u, cx)),
+                ));
             } else if rel.pending {
-                items.push(MenuItem::disabled(phoenix_i18n::t!("friends.request_sent_menu"), None));
+                items.push(MenuItem::disabled(
+                    phoenix_i18n::t!("friends.request_sent_menu"),
+                    None,
+                ));
             } else if rel.blocked {
                 items.push(MenuItem::disabled(phoenix_i18n::t!("friends.add"), None));
             } else {
-                items.push(act(&e, phoenix_i18n::t!("friends.add"), Rc::new(move |a: &mut H, _, _, cx| a.friend_menu_action(u, cx))));
+                items.push(act(
+                    &e,
+                    phoenix_i18n::t!("friends.add"),
+                    Rc::new(move |a: &mut H, _, _, cx| a.friend_menu_action(u, cx)),
+                ));
             }
         }
         if rel.blocked {
-            items.push(act(&e, phoenix_i18n::t!("friends.unblock"), Rc::new(move |a: &mut H, _, _, cx| a.unblock_user(u, cx))));
+            items.push(act(
+                &e,
+                phoenix_i18n::t!("friends.unblock"),
+                Rc::new(move |a: &mut H, _, _, cx| a.unblock_user(u, cx)),
+            ));
         } else {
-            let ign = if app.user_ignored(u) { "menu.unignore" } else { "menu.ignore" };
-            items.push(act(&e, phoenix_i18n::t!(ign), Rc::new(move |a: &mut H, _, _, cx| a.request_ignore(u, cx))));
+            let ign = if app.user_ignored(u) {
+                "menu.unignore"
+            } else {
+                "menu.ignore"
+            };
+            items.push(act(
+                &e,
+                phoenix_i18n::t!(ign),
+                Rc::new(move |a: &mut H, _, _, cx| a.request_ignore(u, cx)),
+            ));
             items.push(MenuItem::danger(phoenix_i18n::t!("menu.block"), None, {
                 let e = e.clone();
                 move |_, _, cx: &mut App| e.update(cx, |a, cx| a.confirm_block(u, cx))
@@ -185,7 +299,11 @@ pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
     if let Some(gid) = g {
         let manage = app.has_permission(Some(gid), MANAGE_ROLES);
         let has = app.member_roles(gid, u);
-        let mut roles: Vec<&Role> = app.guild_roles(gid).iter().filter(|r| r.id != gid && (manage || has.contains(&r.id))).collect();
+        let mut roles: Vec<&Role> = app
+            .guild_roles(gid)
+            .iter()
+            .filter(|r| r.id != gid && (manage || has.contains(&r.id)))
+            .collect();
         roles.sort_by_key(|r| -r.position);
         let rows: Vec<MenuItem> = roles
             .into_iter()
@@ -196,8 +314,10 @@ pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
                 if locked && !on {
                     return None;
                 }
-                let row = MenuItem::check(r.name.clone(), on, move |_, _, cx: &mut App| e.update(cx, |a, cx| a.set_member_role(gid, u, role, !on, cx)))
-                    .with_dot(r.color.unwrap_or(ROLE_DEFAULT));
+                let row = MenuItem::check(r.name.clone(), on, move |_, _, cx: &mut App| {
+                    e.update(cx, |a, cx| a.set_member_role(gid, u, role, !on, cx))
+                })
+                .with_dot(r.color.unwrap_or(ROLE_DEFAULT));
                 Some(if locked { row.as_disabled() } else { row })
             })
             .collect();
@@ -219,7 +339,9 @@ pub fn render<H: UserMenuHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
             moderation.push(MenuItem::Separator);
             1
         } else {
-            let has_mod_view = moderation.get(1).is_some_and(|m| matches!(m, MenuItem::Action { danger: false, .. }));
+            let has_mod_view = moderation
+                .get(1)
+                .is_some_and(|m| matches!(m, MenuItem::Action { danger: false, .. }));
             1 + has_mod_view as usize
         };
         moderation.splice(at..at, voice.mods);

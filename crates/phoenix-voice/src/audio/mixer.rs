@@ -49,7 +49,12 @@ impl Track {
             plc_run: 0,
             conceal_left: 0,
             last_push: Instant::now(),
-            stats: TrackStats { ssrc, level_db: -100.0, peak_db: -100.0, ..Default::default() },
+            stats: TrackStats {
+                ssrc,
+                level_db: -100.0,
+                peak_db: -100.0,
+                ..Default::default()
+            },
         })
     }
 
@@ -88,7 +93,11 @@ impl Track {
     fn next_frame(&mut self) -> Option<Vec<i16>> {
         if self.conceal_left > 0 {
             self.conceal_left -= 1;
-            return if self.conceal_left == 0 { self.recover() } else { self.conceal() };
+            return if self.conceal_left == 0 {
+                self.recover()
+            } else {
+                self.conceal()
+            };
         }
         if !self.playing {
             if self.jitter.len() < PREBUFFER {
@@ -117,7 +126,11 @@ impl Track {
                 let n = count.clamp(1, MAX_PLC as u16);
                 self.stats.dropped += u64::from(count.saturating_sub(n));
                 self.conceal_left = n - 1;
-                if self.conceal_left == 0 { self.recover() } else { self.conceal() }
+                if self.conceal_left == 0 {
+                    self.recover()
+                } else {
+                    self.conceal()
+                }
             }
             None if self.jitter.skip_to_available() => {
                 self.plc_run = 0;
@@ -143,7 +156,11 @@ pub struct Mixer {
 
 impl Default for Mixer {
     fn default() -> Self {
-        Self { tracks: HashMap::new(), output_level_db: -100.0, output_peak_db: -100.0 }
+        Self {
+            tracks: HashMap::new(),
+            output_level_db: -100.0,
+            output_peak_db: -100.0,
+        }
     }
 }
 
@@ -161,7 +178,12 @@ impl Mixer {
         }
         t.last_push = Instant::now();
         t.stats.received += 1;
-        if !t.jitter.push(JitterPacket { sequence: a.sequence, timestamp: a.timestamp, marker: false, payload: a.opus }) {
+        if !t.jitter.push(JitterPacket {
+            sequence: a.sequence,
+            timestamp: a.timestamp,
+            marker: false,
+            payload: a.opus,
+        }) {
             t.stats.late += 1;
         }
     }
@@ -194,7 +216,8 @@ impl Mixer {
     pub fn mix_frame(&mut self, control: &AudioControl) -> Vec<f32> {
         let mut acc = vec![0f32; FRAME_SAMPLES * 2];
         let now = Instant::now();
-        self.tracks.retain(|_, t| now.duration_since(t.last_push) < IDLE_DROP);
+        self.tracks
+            .retain(|_, t| now.duration_since(t.last_push) < IDLE_DROP);
         let deaf = control.deafened() || control.mic_test_active();
         for (uid, t) in self.tracks.iter_mut() {
             let Some(pcm) = t.next_frame() else {
@@ -225,11 +248,20 @@ mod tests {
     use crate::media::opus::OpusEncoder;
 
     fn tone(freq: f32, amp: f32) -> Vec<i16> {
-        (0..FRAME_SAMPLES * 2).map(|i| ((i / 2) as f32 * freq * std::f32::consts::TAU / 48_000.0).sin() * amp).map(|s| s as i16).collect()
+        (0..FRAME_SAMPLES * 2)
+            .map(|i| ((i / 2) as f32 * freq * std::f32::consts::TAU / 48_000.0).sin() * amp)
+            .map(|s| s as i16)
+            .collect()
     }
 
     fn packet(enc: &mut OpusEncoder, pcm: &[i16], user: u64, ssrc: u32, seq: u16) -> AudioIn {
-        AudioIn { user_id: user, ssrc, sequence: seq, timestamp: seq as u32 * 960, opus: enc.encode(pcm).unwrap() }
+        AudioIn {
+            user_id: user,
+            ssrc,
+            sequence: seq,
+            timestamp: seq as u32 * 960,
+            opus: enc.encode(pcm).unwrap(),
+        }
     }
 
     fn energy(f: &[f32]) -> f32 {
@@ -261,7 +293,10 @@ mod tests {
         }
         assert!(m.output_level_db() < -90.0 && m.output_peak_db() > -40.0);
         m.reset_peaks();
-        assert_eq!((m.output_peak_db(), m.stats()[0].1.peak_db), (-100.0, -100.0));
+        assert_eq!(
+            (m.output_peak_db(), m.stats()[0].1.peak_db),
+            (-100.0, -100.0)
+        );
     }
 
     #[test]
@@ -313,7 +348,10 @@ mod tests {
             }
             (0..6).map(|_| energy(&m.mix_frame(c))).sum::<f32>()
         };
-        (solo(owner, &mut va, &voice), solo(owner | crate::audio::STREAM_USER_BIT, &mut sa, &stream))
+        (
+            solo(owner, &mut va, &voice),
+            solo(owner | crate::audio::STREAM_USER_BIT, &mut sa, &stream),
+        )
     }
 
     #[test]
@@ -326,9 +364,15 @@ mod tests {
         let c = AudioControl::default();
         assert_eq!(c.stream_volume(42), crate::audio::STREAM_DEFAULT_VOLUME);
         let (voice, stream) = voice_and_stream(&c);
-        assert!((voice / voice_full - 1.0).abs() < 0.01, "{voice} vs {voice_full}");
+        assert!(
+            (voice / voice_full - 1.0).abs() < 0.01,
+            "{voice} vs {voice_full}"
+        );
         let want = crate::audio::STREAM_DEFAULT_VOLUME.powi(2);
-        assert!((stream / stream_full - want).abs() < want * 0.1, "{stream} vs {stream_full}");
+        assert!(
+            (stream / stream_full - want).abs() < want * 0.1,
+            "{stream} vs {stream_full}"
+        );
 
         c.set_stream_muted(42, true);
         let (voice, stream) = voice_and_stream(&c);
@@ -340,7 +384,10 @@ mod tests {
         c.set_stream_volume(42, 0.5);
         let (voice, stream) = voice_and_stream(&c);
         assert_eq!(voice, 0.0);
-        assert!((stream / stream_full - 0.25).abs() < 0.03, "{stream} vs {stream_full}");
+        assert!(
+            (stream / stream_full - 0.25).abs() < 0.03,
+            "{stream} vs {stream_full}"
+        );
 
         c.set_stream_volume(42, 9.0);
         assert_eq!(c.stream_volume(42), 2.0);
@@ -410,7 +457,11 @@ mod tests {
         m.mix_frame(&c);
         let s = m.stats()[0].1;
         assert_eq!(s.received, 16);
-        assert_eq!((s.recovered, s.concealed, s.decoded, s.dropped), (2, 2, 16, 0), "{s:?}");
+        assert_eq!(
+            (s.recovered, s.concealed, s.decoded, s.dropped),
+            (2, 2, 16, 0),
+            "{s:?}"
+        );
     }
 
     #[test]

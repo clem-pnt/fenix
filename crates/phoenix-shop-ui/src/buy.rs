@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 use phoenix_api::rest::collectibles::LookSku;
 use phoenix_backend::backend::Backend as _;
 use phoenix_model::Id;
@@ -30,7 +33,11 @@ pub fn first_step(gift: bool) -> Step {
 }
 
 pub fn steps(gift: bool) -> Vec<Step> {
-    if gift { vec![Step::Gift, Step::Review] } else { vec![Step::Review] }
+    if gift {
+        vec![Step::Gift, Step::Review]
+    } else {
+        vec![Step::Review]
+    }
 }
 
 pub struct Invoice {
@@ -42,10 +49,18 @@ pub struct Invoice {
 pub fn demo_invoice(l: &LookSku, premium: bool, balance: Option<u64>) -> Option<Invoice> {
     let k = card_of_look(l)?;
     Some(match shown_price(&k, premium, balance)? {
-        Shown::Fiat { price, .. } => Invoice { subtotal: format_price(price.0, price.1, &price.2), tax: format_price(0, price.1, &price.2), total: format_price(price.0, price.1, &price.2) },
+        Shown::Fiat { price, .. } => Invoice {
+            subtotal: format_price(price.0, price.1, &price.2),
+            tax: format_price(0, price.1, &price.2),
+            total: format_price(price.0, price.1, &price.2),
+        },
         Shown::Orbs(o) => {
             let v = phoenix_i18n::t!("shop.orbs_amount", n = o).to_string();
-            Invoice { subtotal: v.clone(), tax: phoenix_i18n::t!("shop.orbs_amount", n = 0).to_string(), total: v }
+            Invoice {
+                subtotal: v.clone(),
+                tax: phoenix_i18n::t!("shop.orbs_amount", n = 0).to_string(),
+                total: v,
+            }
         }
     })
 }
@@ -86,7 +101,12 @@ fn breadcrumbs(s: &State) -> impl IntoElement {
     let mut row = div().flex().items_center().gap(z(8.)).mb(z(16.));
     for (i, st) in all.iter().enumerate() {
         if i > 0 {
-            row = row.child(gpui::svg().path(phoenix_theme::icons::path("chevron-right")).size(z(16.)).text_color(c(tok(idx::ICON_MUTED))));
+            row = row.child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("chevron-right"))
+                    .size(z(16.))
+                    .text_color(c(tok(idx::ICON_MUTED))),
+            );
         }
         let on = *st == s.step;
         let label = match st {
@@ -97,8 +117,16 @@ fn breadcrumbs(s: &State) -> impl IntoElement {
             div()
                 .text_size(z(14.))
                 .line_height(z(18.))
-                .font_weight(if on { FontWeight::SEMIBOLD } else { FontWeight::MEDIUM })
-                .text_color(c(tok(if on { idx::TEXT_STRONG } else { idx::TEXT_MUTED })))
+                .font_weight(if on {
+                    FontWeight::SEMIBOLD
+                } else {
+                    FontWeight::MEDIUM
+                })
+                .text_color(c(tok(if on {
+                    idx::TEXT_STRONG
+                } else {
+                    idx::TEXT_MUTED
+                })))
                 .child(label),
         );
     }
@@ -106,8 +134,16 @@ fn breadcrumbs(s: &State) -> impl IntoElement {
 }
 
 fn line(label: SharedString, value: String, strong: bool) -> impl IntoElement {
-    let col = c(tok(if strong { idx::TEXT_STRONG } else { idx::TEXT_DEFAULT }));
-    let w = if strong { FontWeight::SEMIBOLD } else { FontWeight::NORMAL };
+    let col = c(tok(if strong {
+        idx::TEXT_STRONG
+    } else {
+        idx::TEXT_DEFAULT
+    }));
+    let w = if strong {
+        FontWeight::SEMIBOLD
+    } else {
+        FontWeight::NORMAL
+    };
     div()
         .flex()
         .justify_between()
@@ -121,7 +157,13 @@ fn line(label: SharedString, value: String, strong: bool) -> impl IntoElement {
 }
 
 fn heading(t: SharedString) -> impl IntoElement {
-    div().mb(z(8.)).text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_MUTED))).child(t.to_uppercase())
+    div()
+        .mb(z(8.))
+        .text_size(z(12.))
+        .line_height(z(16.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(c(tok(idx::TEXT_MUTED)))
+        .child(t.to_uppercase())
 }
 
 pub fn render<H: ShopHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElement {
@@ -138,25 +180,63 @@ pub fn render<H: ShopHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElemen
         .flex()
         .items_center()
         .gap(z(12.))
-        .child(div().size(z(48.)).flex_none().flex().items_center().justify_center().child(crate::look::preview(&s.look)))
+        .child(
+            div()
+                .size(z(48.))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(crate::look::preview(&s.look)),
+        )
         .child(
             div()
                 .flex_1()
                 .min_w_0()
                 .flex()
                 .flex_col()
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).truncate().child(SharedString::from(s.look.name.clone())))
-                .children(crate::look::type_label(s.look.kind).map(|t| div().text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_MUTED))).child(t))),
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(c(tok(idx::TEXT_STRONG)))
+                        .truncate()
+                        .child(SharedString::from(s.look.name.clone())),
+                )
+                .children(crate::look::type_label(s.look.kind).map(|t| {
+                    div()
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .text_color(c(tok(idx::TEXT_MUTED)))
+                        .child(t)
+                })),
         )
-        .children(price.clone().map(|p| div().flex_none().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(c(tok(idx::TEXT_STRONG))).child(p)));
+        .children(price.clone().map(|p| {
+            div()
+                .flex_none()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(p)
+        }));
     let mut body = div().flex().flex_col().pt(z(4.)).child(breadcrumbs(s));
     if s.step == Step::Gift {
         let friends: Vec<Id> = app.shop_friends();
-        let mut list = div().id("shop-gift-friends").max_h(z(FRIENDS_MAX_H)).overflow_y_scroll().flex().flex_col().gap(z(2.));
+        let mut list = div()
+            .id("shop-gift-friends")
+            .max_h(z(FRIENDS_MAX_H))
+            .overflow_y_scroll()
+            .flex()
+            .flex_col()
+            .gap(z(2.));
         for (i, uid) in friends.into_iter().enumerate() {
             let u = app.user(uid);
             let selected = s.recipient == Some(uid);
-            let name = u.map(|u| u.display_name.clone()).unwrap_or_else(|| SharedString::from(uid.0.to_string()));
+            let name = u
+                .map(|u| u.display_name.clone())
+                .unwrap_or_else(|| SharedString::from(uid.0.to_string()));
             list = list.child(
                 div()
                     .id(("shop-gift-friend", i))
@@ -174,10 +254,23 @@ pub fn render<H: ShopHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElemen
                         cx.notify();
                     }))
                     .child(phoenix_ui_kit::avatar::avatar(u, 24.))
-                    .child(div().flex_1().min_w_0().truncate().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))).child(name)),
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(z(16.))
+                            .line_height(z(20.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))
+                            .child(name),
+                    ),
             );
         }
-        body = body.child(product).child(heading(phoenix_i18n::t!("shop.gift_recipient"))).child(list);
+        body = body
+            .child(product)
+            .child(heading(phoenix_i18n::t!("shop.gift_recipient")))
+            .child(list);
     } else {
         let payment = div()
             .flex()
@@ -193,7 +286,13 @@ pub fn render<H: ShopHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElemen
                     .text_color(c(tok(idx::TEXT_DEFAULT)))
                     .child(phoenix_i18n::t!("shop.no_purchase_notice")),
             );
-        let left = div().flex_1().min_w_0().flex().flex_col().child(product).child(payment);
+        let left = div()
+            .flex_1()
+            .min_w_0()
+            .flex()
+            .flex_col()
+            .child(product)
+            .child(payment);
         let inv = demo_invoice(&s.look, premium, balance);
         let summary = div()
             .id("shop-invoice-preview")
@@ -218,8 +317,21 @@ pub fn render<H: ShopHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElemen
                     .child(div().h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))))
                     .child(line(phoenix_i18n::t!("shop.total_today"), v.total, true))
             }))
-            .child(div().text_size(z(12.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_MUTED))).child(phoenix_i18n::t!("shop.demo_invoice")));
-        body = body.child(div().flex().gap(z(16.)).items_start().child(left).child(summary));
+            .child(
+                div()
+                    .text_size(z(12.))
+                    .line_height(z(16.))
+                    .text_color(c(tok(idx::TEXT_MUTED)))
+                    .child(phoenix_i18n::t!("shop.demo_invoice")),
+            );
+        body = body.child(
+            div()
+                .flex()
+                .gap(z(16.))
+                .items_start()
+                .child(left)
+                .child(summary),
+        );
     }
     let ok = can_advance(s);
     let close = phoenix_modals_ui::card::close_action(cx);
@@ -235,15 +347,26 @@ pub fn render<H: ShopHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElemen
         .flex()
         .gap(z(8.))
         .child(if back {
-            button("shop-purchase-back", phoenix_i18n::t!("shop.back"), BtnKind::Secondary)
-                .flex_1()
-                .on_click(cx.listener(|_, _, _, cx| {
-                    set_step::<H>(Step::Gift);
-                    cx.notify();
-                }))
-                .into_any_element()
+            button(
+                "shop-purchase-back",
+                phoenix_i18n::t!("shop.back"),
+                BtnKind::Secondary,
+            )
+            .flex_1()
+            .on_click(cx.listener(|_, _, _, cx| {
+                set_step::<H>(Step::Gift);
+                cx.notify();
+            }))
+            .into_any_element()
         } else {
-            button("shop-purchase-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary).flex_1().on_click(move |_, w, cx| close(w, cx)).into_any_element()
+            button(
+                "shop-purchase-cancel",
+                phoenix_i18n::t!("common.cancel"),
+                BtnKind::Secondary,
+            )
+            .flex_1()
+            .on_click(move |_, w, cx| close(w, cx))
+            .into_any_element()
         })
         .child(
             button("shop-purchase-confirm", confirm, BtnKind::Primary)
@@ -261,9 +384,24 @@ pub fn render<H: ShopHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElemen
                 })),
         )
         .into_any_element();
-    let title = if s.gift { phoenix_i18n::t!("shop.gift_item") } else { SharedString::from(s.look.name.clone()) };
-    let width = if s.step == Step::Review { REVIEW_WIDTH } else { WIDTH };
-    phoenix_modals_ui::card::card(width, title, None, body.into_any_element(), Some(footer), cx)
+    let title = if s.gift {
+        phoenix_i18n::t!("shop.gift_item")
+    } else {
+        SharedString::from(s.look.name.clone())
+    };
+    let width = if s.step == Step::Review {
+        REVIEW_WIDTH
+    } else {
+        WIDTH
+    };
+    phoenix_modals_ui::card::card(
+        width,
+        title,
+        None,
+        body.into_any_element(),
+        Some(footer),
+        cx,
+    )
 }
 
 #[cfg(test)]
@@ -273,7 +411,16 @@ mod tests {
     use serde_json::json;
 
     fn look(prices: serde_json::Value) -> LookSku {
-        LookSku { sku: 5, kind: 0, name: "Bunny".into(), shoppable: true, item: json!({}), summary: String::new(), background: None, prices }
+        LookSku {
+            sku: 5,
+            kind: 0,
+            name: "Bunny".into(),
+            shoppable: true,
+            item: json!({}),
+            summary: String::new(),
+            background: None,
+            prices,
+        }
     }
 
     #[test]
@@ -284,13 +431,21 @@ mod tests {
         }));
         assert_eq!(charge(&l, false, None), Some((599, "eur".into())));
         assert_eq!(charge(&l, true, Some(10)), Some((449, "eur".into())));
-        assert_eq!(charge(&l, false, Some(5000)), Some((1200, ORB_CURRENCY.into())));
+        assert_eq!(
+            charge(&l, false, Some(5000)),
+            Some((1200, ORB_CURRENCY.into()))
+        );
         assert_eq!(charge(&look(serde_json::Value::Null), false, None), None);
     }
 
     #[test]
     fn gifts_need_a_recipient() {
-        let mut s = State { look: look(serde_json::Value::Null), gift: true, recipient: None, step: Step::Gift };
+        let mut s = State {
+            look: look(serde_json::Value::Null),
+            gift: true,
+            recipient: None,
+            step: Step::Gift,
+        };
         assert!(!can_confirm(&s));
         s.recipient = Some(Id(3));
         assert!(can_confirm(&s));
@@ -304,7 +459,12 @@ mod tests {
         assert_eq!(steps(true), vec![Step::Gift, Step::Review]);
         assert_eq!(steps(false), vec![Step::Review]);
         assert_eq!(first_step(true), Step::Gift);
-        let mut s = State { look: look(serde_json::Value::Null), gift: true, recipient: None, step: Step::Gift };
+        let mut s = State {
+            look: look(serde_json::Value::Null),
+            gift: true,
+            recipient: None,
+            step: Step::Gift,
+        };
         assert!(!can_advance(&s));
         s.recipient = Some(Id(3));
         assert!(can_advance(&s));
@@ -312,7 +472,9 @@ mod tests {
 
     #[test]
     fn the_demo_invoice_totals_the_shown_price() {
-        let l = look(json!({"0": {"country_prices": {"prices": [{"amount": 599, "currency": "eur", "exponent": 2}]}}}));
+        let l = look(
+            json!({"0": {"country_prices": {"prices": [{"amount": 599, "currency": "eur", "exponent": 2}]}}}),
+        );
         let v = demo_invoice(&l, false, None).unwrap();
         assert_eq!(v.subtotal, v.total);
         assert_ne!(v.tax, v.total);

@@ -16,7 +16,11 @@ impl Default for ZlibStream {
 
 impl ZlibStream {
     pub fn new() -> Self {
-        Self { inflater: Decompress::new(true), pending: Vec::new(), out: Vec::with_capacity(64 * 1024) }
+        Self {
+            inflater: Decompress::new(true),
+            pending: Vec::new(),
+            out: Vec::with_capacity(64 * 1024),
+        }
     }
 
     pub fn push(&mut self, frame: &[u8]) -> Result<Option<String>, String> {
@@ -64,7 +68,9 @@ impl Default for ZlibEncoder {
 
 impl ZlibEncoder {
     pub fn new() -> Self {
-        Self { deflater: flate2::Compress::new(flate2::Compression::default(), true) }
+        Self {
+            deflater: flate2::Compress::new(flate2::Compression::default(), true),
+        }
     }
 
     pub fn encode(&mut self, data: &[u8]) -> Vec<u8> {
@@ -98,7 +104,10 @@ mod tests {
         assert_eq!(&a[a.len() - 4..], &SUFFIX);
         let (x, y) = a.split_at(a.len() / 2);
         assert_eq!(dec.push(x).unwrap(), None);
-        assert_eq!(dec.push(y).unwrap().unwrap(), r#"{"op":10,"d":{"heartbeat_interval":41250}}"#);
+        assert_eq!(
+            dec.push(y).unwrap().unwrap(),
+            r#"{"op":10,"d":{"heartbeat_interval":41250}}"#
+        );
         let big = format!(r#"{{"t":"X","d":"{}"}}"#, "abc".repeat(50_000));
         let b = enc.encode(big.as_bytes());
         assert_eq!(dec.push(&b).unwrap().unwrap(), big);

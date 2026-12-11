@@ -23,12 +23,21 @@ pub trait ShortcutNavHost: DeepLinkHost {
 }
 
 fn texty(kind: ChannelKind) -> bool {
-    !matches!(kind, ChannelKind::Voice | ChannelKind::Stage | ChannelKind::Category)
+    !matches!(
+        kind,
+        ChannelKind::Voice | ChannelKind::Stage | ChannelKind::Category
+    )
 }
 
 pub fn channels<H: ShortcutNavHost>(app: &H) -> Vec<Id> {
-    let Some(g) = app.sel().guild else { return app.nav_dms().to_vec() };
-    let ok = |id: &Id| app.nav_channel(*id).is_some_and(|c| c.guild == Some(g) && (texty(c.kind) || app.vc().voice_channel == Some(*id)));
+    let Some(g) = app.sel().guild else {
+        return app.nav_dms().to_vec();
+    };
+    let ok = |id: &Id| {
+        app.nav_channel(*id).is_some_and(|c| {
+            c.guild == Some(g) && (texty(c.kind) || app.vc().voice_channel == Some(*id))
+        })
+    };
     let rows: Vec<Id> = app
         .nav_sidebar_rows()
         .iter()
@@ -38,7 +47,15 @@ pub fn channels<H: ShortcutNavHost>(app: &H) -> Vec<Id> {
         })
         .filter(ok)
         .collect();
-    if rows.is_empty() { app.nav_guild_channels(g).iter().copied().filter(ok).collect() } else { rows }
+    if rows.is_empty() {
+        app.nav_guild_channels(g)
+            .iter()
+            .copied()
+            .filter(ok)
+            .collect()
+    } else {
+        rows
+    }
 }
 
 pub fn rail<H: ShortcutNavHost>(app: &H) -> Vec<Option<Id>> {
@@ -51,7 +68,12 @@ pub fn all_channels<H: ShortcutNavHost>(app: &H) -> Vec<Id> {
         match g {
             _ if g == app.sel().guild => out.extend(channels(app)),
             None => out.extend(app.nav_dms().iter().copied()),
-            Some(g) => out.extend(app.nav_guild_channels(g).iter().copied().filter(|id| app.nav_channel(*id).is_some_and(|c| texty(c.kind)))),
+            Some(g) => out.extend(
+                app.nav_guild_channels(g)
+                    .iter()
+                    .copied()
+                    .filter(|id| app.nav_channel(*id).is_some_and(|c| texty(c.kind))),
+            ),
         }
     }
     out
@@ -68,9 +90,22 @@ pub fn step_channel<H: ShortcutNavHost>(app: &mut H, step: i32, cx: &mut Context
     }
 }
 
-pub fn step_unread<H: ShortcutNavHost>(app: &mut H, step: i32, mentions_only: bool, cx: &mut Context<H>) {
+pub fn step_unread<H: ShortcutNavHost>(
+    app: &mut H,
+    step: i32,
+    mentions_only: bool,
+    cx: &mut Context<H>,
+) {
     let list = all_channels(app);
-    let pred = |id: Id| app.nav_channel(id).is_some_and(|c| if mentions_only { c.mentions > 0 } else { (c.unread && !c.muted) || c.mentions > 0 });
+    let pred = |id: Id| {
+        app.nav_channel(id).is_some_and(|c| {
+            if mentions_only {
+                c.mentions > 0
+            } else {
+                (c.unread && !c.muted) || c.mentions > 0
+            }
+        })
+    };
     if let Some(id) = seek(&list, app.sel().channel, step, pred) {
         goto_channel(app, id, cx);
     }
@@ -105,13 +140,27 @@ pub fn history_step<H: ShortcutNavHost>(app: &mut H, back: bool, cx: &mut Contex
 
 pub fn copy_channel_link<H: ShortcutNavHost>(app: &H, cx: &mut Context<H>) {
     let Some(ch) = app.sel().channel else { return };
-    let guild = app.nav_channel(ch).and_then(|c| c.guild).map_or("@me".to_string(), |g| g.0.to_string());
-    cx.write_to_clipboard(ClipboardItem::new_string(format!("https://discord.com/channels/{guild}/{}", ch.0)));
+    let guild = app
+        .nav_channel(ch)
+        .and_then(|c| c.guild)
+        .map_or("@me".to_string(), |g| g.0.to_string());
+    cx.write_to_clipboard(ClipboardItem::new_string(format!(
+        "https://discord.com/channels/{guild}/{}",
+        ch.0
+    )));
 }
 
 pub fn toggle_all_categories<H: ShortcutNavHost>(app: &mut H, cx: &mut Context<H>) {
     let Some(g) = app.sel().guild else { return };
-    let cats: Vec<Id> = app.nav_guild_channels(g).iter().copied().filter(|c| app.nav_channel(*c).is_some_and(|c| c.kind == ChannelKind::Category)).collect();
+    let cats: Vec<Id> = app
+        .nav_guild_channels(g)
+        .iter()
+        .copied()
+        .filter(|c| {
+            app.nav_channel(*c)
+                .is_some_and(|c| c.kind == ChannelKind::Category)
+        })
+        .collect();
     if crate::shortcuts::collapse_all_target(&cats, &app.nav_side().collapsed) {
         app.nav_side_mut().collapsed.extend(cats);
     } else {
@@ -125,13 +174,21 @@ pub fn toggle_all_categories<H: ShortcutNavHost>(app: &mut H, cx: &mut Context<H
 }
 
 pub fn jump_to_voice_guild<H: ShortcutNavHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(v) = app.vc().voice_channel else { return };
+    let Some(v) = app.vc().voice_channel else {
+        return;
+    };
     let guild = app.nav_channel(v).and_then(|c| c.guild);
     if app.sel().guild != guild || app.nav_side().favorites_view {
         app.select_guild(guild, cx);
     }
-    if let Some(ix) = app.nav_sidebar_rows().iter().position(|r| matches!(r, SidebarRow::Channel(id) if *id == v)) {
-        app.sidebar_lists().sidebar_list.scroll_to_reveal_item(ix + 1);
+    if let Some(ix) = app
+        .nav_sidebar_rows()
+        .iter()
+        .position(|r| matches!(r, SidebarRow::Channel(id) if *id == v))
+    {
+        app.sidebar_lists()
+            .sidebar_list
+            .scroll_to_reveal_item(ix + 1);
     }
     cx.notify();
 }

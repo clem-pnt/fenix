@@ -1,8 +1,8 @@
-use crate::types::events::GuildEvent;
-use serde_json::Value;
 use crate::backend::ReadyData;
+use crate::types::events::GuildEvent;
 use phoenix_model::Id;
 use phoenix_model::Message;
+use serde_json::Value;
 
 #[derive(Clone, Debug, Default)]
 pub struct SlashCommand {
@@ -23,7 +23,11 @@ pub struct SlashCommand {
 
 impl SlashCommand {
     pub fn options(&self) -> &[Value] {
-        self.leaf.get("options").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
+        self.leaf
+            .get("options")
+            .and_then(Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
     }
 
     pub fn builtin(&self) -> bool {
@@ -94,7 +98,12 @@ impl ForumSettings {
                 .default_reaction_emoji
                 .as_ref()
                 .filter(|r| r.emoji_id.is_some() || r.emoji_name.is_some())
-                .map(|r| (r.emoji_id.map(|e| Id(e.0)), r.emoji_name.clone().unwrap_or_default())),
+                .map(|r| {
+                    (
+                        r.emoji_id.map(|e| Id(e.0)),
+                        r.emoji_name.clone().unwrap_or_default(),
+                    )
+                }),
             guidelines: c.topic.clone().filter(|t| !t.trim().is_empty()),
         }
     }
@@ -114,20 +123,49 @@ pub struct PostFile {
 
 impl PostFile {
     pub fn new(path: std::path::PathBuf) -> Self {
-        Self { path, ..Default::default() }
+        Self {
+            path,
+            ..Default::default()
+        }
     }
 
     pub fn filename(&self) -> String {
-        self.name.clone().unwrap_or_else(|| self.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into()))
+        self.name.clone().unwrap_or_else(|| {
+            self.path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_else(|| "file".into())
+        })
     }
 }
 
 #[derive(Clone, Debug)]
 pub enum ParityRequest {
-    Commands { guild: Option<Id>, channel: Id },
-    RunCommand { guild: Option<Id>, channel: Id, command: Value, options: Value, nonce: u64 },
-    Autocomplete { guild: Option<Id>, channel: Id, command: Value, options: Value, nonce: u64 },
-    ContextCommand { guild: Option<Id>, channel: Id, command: Value, target: Id, nonce: u64 },
+    Commands {
+        guild: Option<Id>,
+        channel: Id,
+    },
+    RunCommand {
+        guild: Option<Id>,
+        channel: Id,
+        command: Value,
+        options: Value,
+        nonce: u64,
+    },
+    Autocomplete {
+        guild: Option<Id>,
+        channel: Id,
+        command: Value,
+        options: Value,
+        nonce: u64,
+    },
+    ContextCommand {
+        guild: Option<Id>,
+        channel: Id,
+        command: Value,
+        target: Id,
+        nonce: u64,
+    },
     Component {
         guild: Option<Id>,
         channel: Id,
@@ -138,28 +176,88 @@ pub enum ParityRequest {
         kind: u8,
         values: Option<Vec<String>>,
     },
-    ModalSubmit { guild: Option<Id>, channel: Id, app: Id, modal: Id, custom_id: String, fields: Vec<(String, String)> },
-    Mentions { before: Option<Id>, guild: Option<Id>, everyone: bool, roles: bool },
+    ModalSubmit {
+        guild: Option<Id>,
+        channel: Id,
+        app: Id,
+        modal: Id,
+        custom_id: String,
+        fields: Vec<(String, String)>,
+    },
+    Mentions {
+        before: Option<Id>,
+        guild: Option<Id>,
+        everyone: bool,
+        roles: bool,
+    },
     DismissMention(Id),
     RefreshAttachmentUrl(String),
     SavedMessages,
     ScheduledMessages,
     ContentInventory,
-    SetSaved { channel: Id, message: Id, saved: bool },
-    VotePoll { channel: Id, message: Id, answers: Vec<u32> },
-    CreatePoll { channel: Id, question: String, answers: Vec<PollAnswerDraft>, hours: u32, multi: bool },
-    EndPoll { channel: Id, message: Id },
-    ForumPosts { forum: Id, tags: Vec<Id>, offset: u32, by_creation: bool, archived: bool, match_all: bool },
-    CreatePost { forum: Id, title: String, content: String, tags: Vec<Id>, files: Vec<PostFile> },
-    Moderate { guild: Id, user: Id, action: ModAction, reason: Option<String> },
-    BulkDelete { channel: Id, messages: Vec<Id> },
+    SetSaved {
+        channel: Id,
+        message: Id,
+        saved: bool,
+    },
+    VotePoll {
+        channel: Id,
+        message: Id,
+        answers: Vec<u32>,
+    },
+    CreatePoll {
+        channel: Id,
+        question: String,
+        answers: Vec<PollAnswerDraft>,
+        hours: u32,
+        multi: bool,
+    },
+    EndPoll {
+        channel: Id,
+        message: Id,
+    },
+    ForumPosts {
+        forum: Id,
+        tags: Vec<Id>,
+        offset: u32,
+        by_creation: bool,
+        archived: bool,
+        match_all: bool,
+    },
+    CreatePost {
+        forum: Id,
+        title: String,
+        content: String,
+        tags: Vec<Id>,
+        files: Vec<PostFile>,
+    },
+    Moderate {
+        guild: Id,
+        user: Id,
+        action: ModAction,
+        reason: Option<String>,
+    },
+    BulkDelete {
+        channel: Id,
+        messages: Vec<Id>,
+    },
     CreateGroupDm(Vec<Id>),
     GuildFolders(Vec<FolderSync>),
-    ArchivedThreads { channel: Id },
-    ScheduledEvents { guild: Id },
-    Onboarding { guild: Id },
-    ServerGuide { guild: Id },
-    FetchThread { id: Id },
+    ArchivedThreads {
+        channel: Id,
+    },
+    ScheduledEvents {
+        guild: Id,
+    },
+    Onboarding {
+        guild: Id,
+    },
+    ServerGuide {
+        guild: Id,
+    },
+    FetchThread {
+        id: Id,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -205,7 +303,10 @@ pub enum ParityReply {
     Done,
     Commands(Vec<SlashCommand>),
     Messages(Vec<Message>),
-    ForumPosts { posts: Vec<ForumPost>, has_more: bool },
+    ForumPosts {
+        posts: Vec<ForumPost>,
+        has_more: bool,
+    },
     Channel(Id),
     Inventory(Vec<InventoryEntry>),
     Events(Vec<GuildEvent>),

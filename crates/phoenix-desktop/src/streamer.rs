@@ -1,6 +1,9 @@
 use std::{path::Path, time::Duration};
 
-use gpui::{AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, WeakEntity, div, svg};
+use gpui::{
+    AnyElement, App, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, WeakEntity, div, svg,
+};
 use phoenix_backend::types::local_prefs::LocalPrefs;
 use phoenix_i18n::t;
 use phoenix_theme::{c, generated::idx, icons, m, tok, z};
@@ -11,22 +14,44 @@ pub trait StreamerHost: Sized + 'static {
 }
 
 pub const TOOLS: &[(&str, &[&str])] = &[
-    ("OBS", &["obs/obs.exe", "obs32.exe", "obs64.exe", "OBS.app", "obs"]),
-    ("XSplit", &["XSplit.Gamecaster.exe", "XSplit.Core.exe", "Gamecaster.exe"]),
+    (
+        "OBS",
+        &["obs/obs.exe", "obs32.exe", "obs64.exe", "OBS.app", "obs"],
+    ),
+    (
+        "XSplit",
+        &["XSplit.Gamecaster.exe", "XSplit.Core.exe", "Gamecaster.exe"],
+    ),
     ("Bebo", &["bebo.exe"]),
-    ("Streamlabs Desktop", &["Streamlabs OBS.exe", "Streamlabs Desktop.exe", "Streamlabs Desktop.app"]),
+    (
+        "Streamlabs Desktop",
+        &[
+            "Streamlabs OBS.exe",
+            "Streamlabs Desktop.exe",
+            "Streamlabs Desktop.app",
+        ],
+    ),
     ("Twitch Studio", &["TwitchStudio.exe", "Twitch Studio.app"]),
 ];
 
 const POLL: Duration = Duration::from_secs(5);
 
 fn executables() -> impl Iterator<Item = String> {
-    TOOLS.iter().flat_map(|(_, exes)| exes.iter()).map(|e| e.to_lowercase())
+    TOOLS
+        .iter()
+        .flat_map(|(_, exes)| exes.iter())
+        .map(|e| e.to_lowercase())
 }
 
 pub fn is_streamer_tool(exe_path: &str) -> bool {
     let lower = exe_path.to_lowercase();
-    let base = lower.rsplit('/').next().unwrap_or_default().rsplit('\\').next().unwrap_or_default();
+    let base = lower
+        .rsplit('/')
+        .next()
+        .unwrap_or_default()
+        .rsplit('\\')
+        .next()
+        .unwrap_or_default();
     if executables().any(|e| e == base) {
         return true;
     }
@@ -41,7 +66,11 @@ pub fn is_streamer_tool(exe_path: &str) -> bool {
 fn candidates(dir: &Path) -> Vec<String> {
     let mut out = Vec::new();
     if let Ok(exe) = std::fs::read_link(dir.join("exe")) {
-        out.push(exe.to_string_lossy().trim_end_matches(" (deleted)").to_owned());
+        out.push(
+            exe.to_string_lossy()
+                .trim_end_matches(" (deleted)")
+                .to_owned(),
+        );
     }
     if let Ok(cmd) = std::fs::read(dir.join("cmdline"))
         && let Some(arg0) = cmd.split(|b| *b == 0).next().filter(|a| !a.is_empty())
@@ -69,7 +98,12 @@ impl Scanner {
         self.passes = self.passes.wrapping_add(1);
         let mut next = std::collections::HashMap::with_capacity(self.seen.len());
         for e in entries.flatten() {
-            let Some(pid) = e.file_name().to_str().filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).and_then(|n| n.parse::<u32>().ok()) else {
+            let Some(pid) = e
+                .file_name()
+                .to_str()
+                .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+                .and_then(|n| n.parse::<u32>().ok())
+            else {
                 continue;
             };
             let hit = match self.seen.get(&pid) {
@@ -86,10 +120,16 @@ impl Scanner {
 const FULL_EVERY: u32 = 12;
 
 pub fn scan(proc_root: &Path) -> usize {
-    let Ok(entries) = std::fs::read_dir(proc_root) else { return 0 };
+    let Ok(entries) = std::fs::read_dir(proc_root) else {
+        return 0;
+    };
     entries
         .flatten()
-        .filter(|e| e.file_name().to_str().is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())))
+        .filter(|e| {
+            e.file_name()
+                .to_str()
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        })
         .filter(|e| candidates(&e.path()).iter().any(|c| is_streamer_tool(c)))
         .count()
 }
@@ -118,9 +158,12 @@ pub fn on_tools_changed<H: StreamerHost>(app: &mut H, count: usize, cx: &mut Con
 }
 
 pub fn disable<H: StreamerHost>(app: &mut H, cx: &mut Context<H>) {
-    app.update_local(|p| {
-        p.ui.insert("streamer".into(), 0);
-    }, cx);
+    app.update_local(
+        |p| {
+            p.ui.insert("streamer".into(), 0);
+        },
+        cx,
+    );
 }
 
 pub const NOTICE_H: f32 = 37.;
@@ -140,7 +183,12 @@ pub fn notice<H: StreamerHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElemen
         .items_center()
         .cursor_pointer()
         .on_click(cx.listener(|a, _, _, cx| disable(a, cx)))
-        .child(svg().path(icons::path("close-small")).size(z(18.)).text_color(white));
+        .child(
+            svg()
+                .path(icons::path("close-small"))
+                .size(z(18.))
+                .text_color(white),
+        );
     let button = div()
         .id("streamer-notice-disable")
         .ml(z(10.))
@@ -193,7 +241,10 @@ pub fn watch<H: StreamerHost>(app: WeakEntity<H>, cx: &mut App) {
         let mut last = 0;
         let mut scanner = Scanner::default();
         loop {
-            let Ok(auto) = app.read_with(cx, |a, _| a.streamer_prefs().flag("streamer-auto", true)) else { break };
+            let Ok(auto) = app.read_with(cx, |a, _| a.streamer_prefs().flag("streamer-auto", true))
+            else {
+                break;
+            };
             if !auto {
                 cx.background_executor().timer(POLL).await;
                 continue;
@@ -208,7 +259,10 @@ pub fn watch<H: StreamerHost>(app: WeakEntity<H>, cx: &mut App) {
             scanner = s;
             if count != last {
                 last = count;
-                if app.update(cx, |a, cx| on_tools_changed(a, count, cx)).is_err() {
+                if app
+                    .update(cx, |a, cx| on_tools_changed(a, count, cx))
+                    .is_err()
+                {
                     break;
                 }
             }
@@ -227,8 +281,12 @@ mod tests {
         assert!(is_streamer_tool("/usr/bin/obs"));
         assert!(is_streamer_tool("/app/bin/obs"));
         assert!(is_streamer_tool("obs"));
-        assert!(is_streamer_tool("C:\\Program Files\\XSplit\\XSplit.Core.exe"));
-        assert!(is_streamer_tool("/home/u/.wine/drive_c/Program Files/obs-studio/bin/64bit/obs64.exe"));
+        assert!(is_streamer_tool(
+            "C:\\Program Files\\XSplit\\XSplit.Core.exe"
+        ));
+        assert!(is_streamer_tool(
+            "/home/u/.wine/drive_c/Program Files/obs-studio/bin/64bit/obs64.exe"
+        ));
         assert!(is_streamer_tool("/games/obs/obs.exe"));
         assert!(!is_streamer_tool("Z:\\games\\obs\\obs.exe"));
         assert!(!is_streamer_tool("/usr/bin/obs-browser-page"));

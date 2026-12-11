@@ -1,6 +1,9 @@
 use std::{cell::RefCell, collections::HashMap, time::Duration};
 
-use gpui::{Animation, AnimationExt, AnyElement, App, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder};
+use gpui::{
+    Animation, AnimationExt, AnyElement, App, Entity, FontWeight, InteractiveElement, IntoElement,
+    ParentElement, SharedString, StatefulInteractiveElement, Styled, div, prelude::FluentBuilder,
+};
 
 use phoenix_backend::role_gradient::RoleGradient;
 use phoenix_i18n::t;
@@ -10,7 +13,14 @@ use phoenix_theme::{c, fz, generated::idx, tok, z};
 use crate::message_ext::{self, MessageExtHost};
 
 pub trait CommandHost: MessageExtHost {
-    fn role_name_text(text: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<RoleGradient>, show_effect: bool) -> AnyElement;
+    fn role_name_text(
+        text: SharedString,
+        user: Option<&User>,
+        size: f32,
+        in_guild: bool,
+        gradient: Option<RoleGradient>,
+        show_effect: bool,
+    ) -> AnyElement;
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -64,10 +74,22 @@ pub fn take(nonce: u64) -> Option<Pending> {
 }
 
 pub fn nonce_for_interaction(id: Id) -> Option<u64> {
-    PENDING.with_borrow(|m| m.iter().find(|(_, p)| p.interaction == Some(id)).map(|(n, _)| *n))
+    PENDING.with_borrow(|m| {
+        m.iter()
+            .find(|(_, p)| p.interaction == Some(id))
+            .map(|(n, _)| *n)
+    })
 }
 
-pub fn placeholder<H: CommandHost>(app: &H, channel: Id, nonce: u64, bot: Id, name: &str, command_type: u8, target: Option<Id>) -> Message {
+pub fn placeholder<H: CommandHost>(
+    app: &H,
+    channel: Id,
+    nonce: u64,
+    bot: Id,
+    name: &str,
+    command_type: u8,
+    target: Option<Id>,
+) -> Message {
     Message {
         id: Id(nonce),
         channel,
@@ -77,7 +99,13 @@ pub fn placeholder<H: CommandHost>(app: &H, channel: Id, nonce: u64, bot: Id, na
         send_state: SendState::Sending,
         type_id: if command_type == 1 { 20 } else { 23 },
         application_id: Some(bot),
-        interaction: Some(CommandUse { id: Id(0), user: app.me().id, name: name.to_owned().into(), command_type, target }),
+        interaction: Some(CommandUse {
+            id: Id(0),
+            user: app.me().id,
+            name: name.to_owned().into(),
+            command_type,
+            target,
+        }),
         ..Default::default()
     }
 }
@@ -85,7 +113,8 @@ pub fn placeholder<H: CommandHost>(app: &H, channel: Id, nonce: u64, bot: Id, na
 pub const LOADING_TTL_MS: u64 = 900_000;
 
 fn timed_out(msg: &Message, now_ms: u64) -> bool {
-    msg.flags & FLAG_LOADING != 0 && phoenix_api::models::Snowflake(msg.id.0).timestamp_ms() + LOADING_TTL_MS < now_ms
+    msg.flags & FLAG_LOADING != 0
+        && phoenix_api::models::Snowflake(msg.id.0).timestamp_ms() + LOADING_TTL_MS < now_ms
 }
 
 pub enum Status {
@@ -101,7 +130,9 @@ pub fn status<H: CommandHost>(app: &H, msg: &Message) -> Option<Status> {
     {
         return Some(match p.phase {
             Phase::Sending => Status::Busy(t!("slash.sending")),
-            Phase::Created => Status::Busy(t!("slash.thinking", app = author().unwrap_or(p.app_name))),
+            Phase::Created => {
+                Status::Busy(t!("slash.thinking", app = author().unwrap_or(p.app_name)))
+            }
             Phase::Failed(Some(e)) => Status::Error(e.into()),
             Phase::Failed(None) => Status::Error(t!("slash.interaction_failed")),
         });
@@ -109,35 +140,64 @@ pub fn status<H: CommandHost>(app: &H, msg: &Message) -> Option<Status> {
     if msg.flags & FLAG_LOADING == 0 || msg.interaction.is_none() {
         return None;
     }
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
     if timed_out(msg, now) {
         return Some(Status::Error(t!("slash.no_response")));
     }
-    Some(Status::Busy(t!("slash.thinking", app = author().unwrap_or_default())))
+    Some(Status::Busy(t!(
+        "slash.thinking",
+        app = author().unwrap_or_default()
+    )))
 }
 
 fn dots() -> AnyElement {
     let (period, steps) = crate::composer::dot_timing(phoenix_base::prefs::reduced_motion());
     let dot = |i: usize| {
-        div().size(z(7.)).flex().items_center().justify_center().child(
-            div().rounded_full().bg(c(tok(idx::TEXT_DEFAULT))).with_animation(
-                ("cmd-dot", i),
-                Animation::new(Duration::from_millis(period)).repeat(),
-                move |d, t| {
-                    let (o, s) = crate::composer::dot_frame(i, t, steps);
-                    d.size(z(7. * s)).opacity(o)
-                },
-            ),
-        )
+        div()
+            .size(z(7.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .rounded_full()
+                    .bg(c(tok(idx::TEXT_DEFAULT)))
+                    .with_animation(
+                        ("cmd-dot", i),
+                        Animation::new(Duration::from_millis(period)).repeat(),
+                        move |d, t| {
+                            let (o, s) = crate::composer::dot_frame(i, t, steps);
+                            d.size(z(7. * s)).opacity(o)
+                        },
+                    ),
+            )
     };
-    div().flex_none().mr(z(8.)).flex().items_center().gap(z(2.)).child(dot(0)).child(dot(1)).child(dot(2)).into_any_element()
+    div()
+        .flex_none()
+        .mr(z(8.))
+        .flex()
+        .items_center()
+        .gap(z(2.))
+        .child(dot(0))
+        .child(dot(1))
+        .child(dot(2))
+        .into_any_element()
 }
 
 pub fn status_line(st: Status) -> AnyElement {
     let (lead, text, color) = match st {
         Status::Busy(t) => (dots(), t, idx::TEXT_DEFAULT),
         Status::Error(t) => (
-            gpui::svg().path(phoenix_theme::icons::path("settings/circle-error")).size(z(12.)).flex_none().mr(z(8.)).text_color(c(tok(idx::ICON_FEEDBACK_CRITICAL))).into_any_element(),
+            gpui::svg()
+                .path(phoenix_theme::icons::path("settings/circle-error"))
+                .size(z(12.))
+                .flex_none()
+                .mr(z(8.))
+                .text_color(c(tok(idx::ICON_FEEDBACK_CRITICAL)))
+                .into_any_element(),
             t,
             idx::TEXT_FEEDBACK_CRITICAL,
         ),
@@ -147,20 +207,48 @@ pub fn status_line(st: Status) -> AnyElement {
         .flex()
         .items_center()
         .child(lead)
-        .child(div().text_size(fz(16.)).line_height(fz(20.)).text_color(c(tok(color))).child(text))
+        .child(
+            div()
+                .text_size(fz(16.))
+                .line_height(fz(20.))
+                .text_color(c(tok(color)))
+                .child(text),
+        )
         .into_any_element()
 }
 
-pub fn header<H: CommandHost>(app: &H, entity: &Entity<H>, msg: &Message, cu: &CommandUse, compact: bool, cx: &App) -> gpui::Div {
+pub fn header<H: CommandHost>(
+    app: &H,
+    entity: &Entity<H>,
+    msg: &Message,
+    cu: &CommandUse,
+    compact: bool,
+    cx: &App,
+) -> gpui::Div {
     let _ = cx;
     let user = app.member_user(app.selected_guild(), cu.user);
     let user = user.as_deref();
-    let nick = app.member_nick(cu.user).or_else(|| user.map(|u| u.display_name.clone())).unwrap_or_else(|| t!("common.unknown"));
+    let nick = app
+        .member_nick(cu.user)
+        .or_else(|| user.map(|u| u.display_name.clone()))
+        .unwrap_or_else(|| t!("common.unknown"));
     let (role_color, role_gradient) = app.author_role_style(cu.user);
-    let color = role_color.map(c).unwrap_or_else(|| c(tok(idx::TEXT_STRONG)));
-    let (lead, tail) = t!("slash.used").split_once("{cmd}").map(|(a, b)| (a.to_owned(), b.to_owned())).unwrap_or_default();
-    let target = cu.target.and_then(|t| app.user(t)).map(|u| app.member_nick(u.id).unwrap_or_else(|| u.display_name.clone()));
-    let name: SharedString = if cu.command_type == 1 { format!("/{}", cu.name).into() } else { cu.name.clone() };
+    let color = role_color
+        .map(c)
+        .unwrap_or_else(|| c(tok(idx::TEXT_STRONG)));
+    let (lead, tail) = t!("slash.used")
+        .split_once("{cmd}")
+        .map(|(a, b)| (a.to_owned(), b.to_owned()))
+        .unwrap_or_default();
+    let target = cu.target.and_then(|t| app.user(t)).map(|u| {
+        app.member_nick(u.id)
+            .unwrap_or_else(|| u.display_name.clone())
+    });
+    let name: SharedString = if cu.command_type == 1 {
+        format!("/{}", cu.name).into()
+    } else {
+        cu.name.clone()
+    };
     div()
         .relative()
         .h(fz(if compact { 20. } else { 18. }))
@@ -185,16 +273,44 @@ pub fn header<H: CommandHost>(app: &H, entity: &Entity<H>, msg: &Message, cu: &C
                 .rounded_tl(z(6.))
                 .border_color(c(tok(idx::SPINE_DEFAULT))),
         )
-        .when(!compact, |d| d.child(div().flex_none().mr(z(4.)).child(phoenix_ui_kit::avatar::avatar(user, 16.))))
+        .when(!compact, |d| {
+            d.child(
+                div()
+                    .flex_none()
+                    .mr(z(4.))
+                    .child(phoenix_ui_kit::avatar::avatar(user, 16.)),
+            )
+        })
         .child(
-            phoenix_text::fonts::styled_name(div().flex_none().mr(z(4.)).font_weight(FontWeight::MEDIUM).text_color(color).opacity(0.64), user, false)
-                .id(("cmd-user", msg.id.0))
-                .cursor_pointer()
-                .hover(|s| s.underline())
-                .on_click(message_ext::open_user(entity, cu.user, msg.channel))
-                .child(H::role_name_text(nick, user, 14., app.selected_guild().is_some(), role_gradient, false)),
+            phoenix_text::fonts::styled_name(
+                div()
+                    .flex_none()
+                    .mr(z(4.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(color)
+                    .opacity(0.64),
+                user,
+                false,
+            )
+            .id(("cmd-user", msg.id.0))
+            .cursor_pointer()
+            .hover(|s| s.underline())
+            .on_click(message_ext::open_user(entity, cu.user, msg.channel))
+            .child(H::role_name_text(
+                nick,
+                user,
+                14.,
+                app.selected_guild().is_some(),
+                role_gradient,
+                false,
+            )),
         )
-        .child(div().flex_none().mr(z(4.)).child(SharedString::from(lead.trim().to_owned())))
+        .child(
+            div()
+                .flex_none()
+                .mr(z(4.))
+                .child(SharedString::from(lead.trim().to_owned())),
+        )
         .child(
             div()
                 .flex_none()
@@ -204,9 +320,22 @@ pub fn header<H: CommandHost>(app: &H, entity: &Entity<H>, msg: &Message, cu: &C
                 .child(name),
         )
         .when_some(target, |d, t| {
-            d.child(div().flex_none().mx(z(2.)).child(" › ")).child(div().flex_none().font_weight(FontWeight::MEDIUM).opacity(0.64).child(t))
+            d.child(div().flex_none().mx(z(2.)).child(" › ")).child(
+                div()
+                    .flex_none()
+                    .font_weight(FontWeight::MEDIUM)
+                    .opacity(0.64)
+                    .child(t),
+            )
         })
-        .when(!tail.trim().is_empty(), |d| d.child(div().flex_none().ml(z(4.)).child(SharedString::from(tail.trim().to_owned()))))
+        .when(!tail.trim().is_empty(), |d| {
+            d.child(
+                div()
+                    .flex_none()
+                    .ml(z(4.))
+                    .child(SharedString::from(tail.trim().to_owned())),
+            )
+        })
 }
 
 pub fn dismiss_button<H: CommandHost>(entity: &Entity<H>, msg: &Message) -> Option<AnyElement> {
@@ -241,8 +370,19 @@ mod tests {
 
     #[test]
     fn phases_follow_the_gateway() {
-        track(5, Pending { channel: Id(1), app_name: "Bot".into(), phase: Phase::Sending, interaction: None });
-        assert_eq!(set_interaction(5, Id(9)).map(|p| p.phase), Some(Phase::Created));
+        track(
+            5,
+            Pending {
+                channel: Id(1),
+                app_name: "Bot".into(),
+                phase: Phase::Sending,
+                interaction: None,
+            },
+        );
+        assert_eq!(
+            set_interaction(5, Id(9)).map(|p| p.phase),
+            Some(Phase::Created)
+        );
         assert_eq!(nonce_for_interaction(Id(9)), Some(5));
         assert!(set_phase(5, Phase::Failed(None)).is_some());
         assert!(take(5).is_some());
@@ -253,7 +393,11 @@ mod tests {
     fn loading_messages_time_out_after_15_minutes() {
         let base = 1_700_000_000_000;
         let id = phoenix_api::models::Snowflake::from_timestamp_ms(base);
-        let m = Message { id: Id(id.0), flags: FLAG_LOADING, ..Default::default() };
+        let m = Message {
+            id: Id(id.0),
+            flags: FLAG_LOADING,
+            ..Default::default()
+        };
         assert!(!timed_out(&m, base + LOADING_TTL_MS));
         assert!(timed_out(&m, base + 1 + LOADING_TTL_MS));
     }

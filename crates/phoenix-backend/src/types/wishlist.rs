@@ -11,28 +11,50 @@ pub struct WishItem {
 }
 
 pub fn parse_ms(s: &str) -> Option<i64> {
-    chrono::DateTime::parse_from_rfc3339(s).ok().map(|d| d.timestamp_millis())
+    chrono::DateTime::parse_from_rfc3339(s)
+        .ok()
+        .map(|d| d.timestamp_millis())
 }
 
 pub fn acked_at(profile: &Value) -> Option<i64> {
-    profile.pointer("/profile_read_state/sections/wishlist/acked_at").and_then(Value::as_str).and_then(parse_ms)
+    profile
+        .pointer("/profile_read_state/sections/wishlist/acked_at")
+        .and_then(Value::as_str)
+        .and_then(parse_ms)
 }
 
 pub fn new_count(items: &[WishItem], acked: Option<i64>) -> usize {
     let Some(acked) = acked else { return 0 };
-    items.iter().filter(|it| it.added_at.is_some_and(|a| a > acked)).count()
+    items
+        .iter()
+        .filter(|it| it.added_at.is_some_and(|a| a > acked))
+        .count()
 }
 
 pub fn first_id(profile: &Value) -> Option<String> {
-    profile.get("wishlist_settings")?.as_object()?.keys().next().cloned()
+    profile
+        .get("wishlist_settings")?
+        .as_object()?
+        .keys()
+        .next()
+        .cloned()
 }
 
 fn str_at<'a>(v: &'a Value, paths: &[&str]) -> Option<&'a str> {
-    paths.iter().find_map(|p| v.pointer(p).and_then(Value::as_str).filter(|s| !s.is_empty()))
+    paths.iter().find_map(|p| {
+        v.pointer(p)
+            .and_then(Value::as_str)
+            .filter(|s| !s.is_empty())
+    })
 }
 
 pub fn items(v: &Value) -> Vec<WishItem> {
-    let wishlist: SharedString = v.get("id").and_then(Value::as_str).unwrap_or_default().to_owned().into();
+    let wishlist: SharedString = v
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned()
+        .into();
     v.get("wishlist_items")
         .and_then(Value::as_array)
         .into_iter()
@@ -40,9 +62,17 @@ pub fn items(v: &Value) -> Vec<WishItem> {
         .filter_map(|it| {
             let name = str_at(it, &["/sku_name", "/sku/name"]).unwrap_or_default();
             let sku = str_at(it, &["/sku_id", "/sku/id"])?;
-            let image = Some(SharedString::from(format!("https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/static")));
+            let image = Some(SharedString::from(format!(
+                "https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/static"
+            )));
             let added_at = str_at(it, &["/added_at"]).and_then(parse_ms);
-            Some(WishItem { name: name.to_owned().into(), image, sku: sku.to_owned().into(), wishlist: wishlist.clone(), added_at })
+            Some(WishItem {
+                name: name.to_owned().into(),
+                image,
+                sku: sku.to_owned().into(),
+                wishlist: wishlist.clone(),
+                added_at,
+            })
         })
         .collect()
 }
@@ -53,10 +83,16 @@ mod tests {
 
     #[test]
     fn reads_first_wishlist_id_and_items() {
-        assert_eq!(super::first_id(&json!({"wishlist_settings": {"42": {}}})).as_deref(), Some("42"));
+        assert_eq!(
+            super::first_id(&json!({"wishlist_settings": {"42": {}}})).as_deref(),
+            Some("42")
+        );
         let v = json!({"id": "9", "wishlist_items": [{"sku_id": "7", "sku_name": "Crown"}]});
         let it = &super::items(&v)[0];
-        assert_eq!((it.name.as_ref(), it.sku.as_ref(), it.wishlist.as_ref()), ("Crown", "7", "9"));
+        assert_eq!(
+            (it.name.as_ref(), it.sku.as_ref(), it.wishlist.as_ref()),
+            ("Crown", "7", "9")
+        );
     }
 
     #[test]

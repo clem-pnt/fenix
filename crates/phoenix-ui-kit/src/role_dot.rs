@@ -1,8 +1,9 @@
 use std::time::{Duration, Instant};
 
 use gpui::{
-    App, Bounds, Element, ElementId, GlobalElementId, GradientScroll, Hsla, InspectorElementId, IntoElement, LayoutId, Pixels,
-    Rgba, Style, TextGradient, TransformationMatrix, Window, point, size,
+    App, Bounds, Element, ElementId, GlobalElementId, GradientScroll, Hsla, InspectorElementId,
+    IntoElement, LayoutId, Pixels, Rgba, Style, TextGradient, TransformationMatrix, Window, point,
+    size,
 };
 
 use phoenix_theme::generated::idx;
@@ -28,21 +29,45 @@ pub fn reflect_stops(colors: &[u32]) -> Vec<(u32, f32)> {
         return colors.iter().map(|&c| (c, 0.)).collect();
     }
     let step = 0.5 / (n - 1) as f32;
-    let forward = colors.iter().enumerate().map(|(i, &c)| (c, i as f32 * step));
-    let back = colors.iter().rev().skip(1).enumerate().map(|(i, &c)| (c, 0.5 + (i + 1) as f32 * step));
+    let forward = colors
+        .iter()
+        .enumerate()
+        .map(|(i, &c)| (c, i as f32 * step));
+    let back = colors
+        .iter()
+        .rev()
+        .skip(1)
+        .enumerate()
+        .map(|(i, &c)| (c, 0.5 + (i + 1) as f32 * step));
     forward.chain(back).collect()
 }
 
-pub fn dot_gradient(colors: &[u32], bbox: Bounds<Pixels>, alpha: f32, scroll: Option<Instant>) -> Option<TextGradient> {
+pub fn dot_gradient(
+    colors: &[u32],
+    bbox: Bounds<Pixels>,
+    alpha: f32,
+    scroll: Option<Instant>,
+) -> Option<TextGradient> {
     if colors.len() < 2 {
         return None;
     }
     let w = bbox.size.width;
     let tile = Bounds::new(bbox.origin, size(w * 2., bbox.size.height));
-    let g = reflect_stops(colors).into_iter().fold(TextGradient::new(90., tile).repeat_x(true), |g, (c, at)| {
-        g.stop(Rgba { a: alpha, ..gpui::rgb(c) }, at)
-    });
-    Some(g.scroll(scroll.map(|start| GradientScroll::new(f32::from(w) * 2. / DOT_SCROLL.as_secs_f32(), start, None))))
+    let g = reflect_stops(colors).into_iter().fold(
+        TextGradient::new(90., tile).repeat_x(true),
+        |g, (c, at)| {
+            g.stop(
+                Rgba {
+                    a: alpha,
+                    ..gpui::rgb(c)
+                },
+                at,
+            )
+        },
+    );
+    Some(g.scroll(scroll.map(|start| {
+        GradientScroll::new(f32::from(w) * 2. / DOT_SCROLL.as_secs_f32(), start, None)
+    })))
 }
 
 pub struct RoleDot {
@@ -52,8 +77,19 @@ pub struct RoleDot {
     size: Pixels,
 }
 
-pub fn role_dot(id: impl Into<ElementId>, color: u32, gradient: Option<[u32; 3]>, hovered: bool, size: Pixels) -> RoleDot {
-    RoleDot { id: id.into(), colors: dot_colors(color, gradient), hovered, size }
+pub fn role_dot(
+    id: impl Into<ElementId>,
+    color: u32,
+    gradient: Option<[u32; 3]>,
+    hovered: bool,
+    size: Pixels,
+) -> RoleDot {
+    RoleDot {
+        id: id.into(),
+        colors: dot_colors(color, gradient),
+        hovered,
+        size,
+    }
 }
 
 impl IntoElement for RoleDot {
@@ -111,7 +147,9 @@ impl Element for RoleDot {
         window: &mut Window,
         cx: &mut App,
     ) {
-        let Some(&first) = self.colors.first() else { return };
+        let Some(&first) = self.colors.first() else {
+            return;
+        };
         let mounted = id.map_or_else(Instant::now, |id| {
             window.with_element_state::<Instant, _>(id, |s, _| {
                 let s = s.unwrap_or_else(Instant::now);
@@ -119,17 +157,56 @@ impl Element for RoleDot {
             })
         });
         let unit = bounds.size.width / 20.;
-        let circle = |r: f32| Bounds::new(point(bounds.origin.x + unit * (10. - r), bounds.origin.y + unit * (10. - r)), size(unit * 2. * r, unit * 2. * r));
+        let circle = |r: f32| {
+            Bounds::new(
+                point(
+                    bounds.origin.x + unit * (10. - r),
+                    bounds.origin.y + unit * (10. - r),
+                ),
+                size(unit * 2. * r, unit * 2. * r),
+            )
+        };
         let svg = |window: &mut Window, key: &'static str, data: &'static str, color: Hsla| {
-            let _ = window.paint_svg(bounds, key.into(), Some(data.as_bytes()), TransformationMatrix::unit(), color, cx);
+            let _ = window.paint_svg(
+                bounds,
+                key.into(),
+                Some(data.as_bytes()),
+                TransformationMatrix::unit(),
+                color,
+                cx,
+            );
         };
         let solid: Hsla = gpui::rgb(first).into();
-        svg(window, "phoenix-role-dot-background", BACKGROUND, phoenix_theme::c(phoenix_theme::tok(idx::BACKGROUND_MOD_NORMAL)));
-        svg(window, "phoenix-role-dot-6", CIRCLE_6, phoenix_theme::c(phoenix_theme::tok(idx::TEXT_STRONG)));
+        svg(
+            window,
+            "phoenix-role-dot-background",
+            BACKGROUND,
+            phoenix_theme::c(phoenix_theme::tok(idx::BACKGROUND_MOD_NORMAL)),
+        );
+        svg(
+            window,
+            "phoenix-role-dot-6",
+            CIRCLE_6,
+            phoenix_theme::c(phoenix_theme::tok(idx::TEXT_STRONG)),
+        );
         let ring = dot_gradient(&self.colors, circle(6.), RING_OPACITY, None);
-        window.with_text_gradient(ring.as_ref(), |window| svg(window, "phoenix-role-dot-6", CIRCLE_6, solid.opacity(RING_OPACITY)));
-        let inner = dot_gradient(&self.colors, circle(5.), 1., self.hovered.then_some(mounted));
-        window.with_text_gradient(inner.as_ref(), |window| svg(window, "phoenix-role-dot-5", CIRCLE_5, solid));
+        window.with_text_gradient(ring.as_ref(), |window| {
+            svg(
+                window,
+                "phoenix-role-dot-6",
+                CIRCLE_6,
+                solid.opacity(RING_OPACITY),
+            )
+        });
+        let inner = dot_gradient(
+            &self.colors,
+            circle(5.),
+            1.,
+            self.hovered.then_some(mounted),
+        );
+        window.with_text_gradient(inner.as_ref(), |window| {
+            svg(window, "phoenix-role-dot-5", CIRCLE_5, solid)
+        });
     }
 }
 
@@ -141,7 +218,10 @@ mod tests {
     #[test]
     fn reflected_stops_mirror_the_role_colours_over_two_widths() {
         assert_eq!(reflect_stops(&[1, 2]), vec![(1, 0.), (2, 0.5), (1, 1.)]);
-        assert_eq!(reflect_stops(&[1, 2, 3]), vec![(1, 0.), (2, 0.25), (3, 0.5), (2, 0.75), (1, 1.)]);
+        assert_eq!(
+            reflect_stops(&[1, 2, 3]),
+            vec![(1, 0.), (2, 0.25), (3, 0.5), (2, 0.75), (1, 1.)]
+        );
         assert_eq!(dot_colors(7, Some([1, 2, 1])), vec![1, 2]);
         assert_eq!(dot_colors(7, Some([1, 2, 3])), vec![1, 2, 3]);
         assert_eq!(dot_colors(7, None), vec![7]);

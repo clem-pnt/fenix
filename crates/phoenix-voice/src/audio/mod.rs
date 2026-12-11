@@ -1,22 +1,22 @@
-pub mod dsp;
-#[cfg(feature = "opus")]
-pub mod mixer;
 #[cfg(feature = "audio")]
 pub mod device;
+pub mod dsp;
+#[cfg(feature = "audio")]
+pub mod effects;
+#[cfg(feature = "opus")]
+pub mod mixer;
+pub mod ogg;
+#[cfg(feature = "audio")]
+pub mod ogg_opus;
+#[cfg(feature = "audio")]
+pub mod processing;
 #[cfg(feature = "audio")]
 pub mod pulse;
 #[cfg(feature = "audio")]
-pub mod effects;
-#[cfg(feature = "audio")]
 pub mod qa_capture;
-#[cfg(feature = "audio")]
-pub mod processing;
-pub mod ogg;
 pub mod silence;
 #[cfg(feature = "audio")]
 pub mod voice_message;
-#[cfg(feature = "audio")]
-pub mod ogg_opus;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, Ordering};
@@ -133,7 +133,8 @@ impl AudioControl {
         load_f32(&self.gate_threshold_db)
     }
     pub fn set_gate(&self, threshold_db: Option<f32>) {
-        self.gate_automatic.store(threshold_db.is_none(), Ordering::Relaxed);
+        self.gate_automatic
+            .store(threshold_db.is_none(), Ordering::Relaxed);
         if let Some(t) = threshold_db {
             store_f32(&self.gate_threshold_db, t.clamp(-100.0, 0.0));
         }
@@ -151,7 +152,10 @@ impl AudioControl {
         lock(&self.user_volume).insert(user, v.clamp(0.0, 2.0));
     }
     pub fn stream_volume(&self, owner: u64) -> f32 {
-        lock(&self.stream_volume).get(&owner).copied().unwrap_or(STREAM_DEFAULT_VOLUME)
+        lock(&self.stream_volume)
+            .get(&owner)
+            .copied()
+            .unwrap_or(STREAM_DEFAULT_VOLUME)
     }
     pub fn set_stream_volume(&self, owner: u64, v: f32) {
         lock(&self.stream_volume).insert(owner, v.clamp(0.0, 2.0));
@@ -170,7 +174,11 @@ impl AudioControl {
     pub fn track_gain(&self, track: u64) -> f32 {
         if track & STREAM_USER_BIT != 0 {
             let owner = track & !STREAM_USER_BIT;
-            return if self.stream_muted(owner) { 0.0 } else { self.stream_volume(owner) };
+            return if self.stream_muted(owner) {
+                0.0
+            } else {
+                self.stream_volume(owner)
+            };
         }
         self.user_volume(track) * self.priority_gain(track)
     }
@@ -187,7 +195,11 @@ impl AudioControl {
     }
     pub fn priority_gain(&self, user: u64) -> f32 {
         let s = lock(&self.priority_speakers);
-        if user & STREAM_USER_BIT == 0 && !s.is_empty() && !s.contains(&user) { PRIORITY_SPEAKER_DUCKING } else { 1.0 }
+        if user & STREAM_USER_BIT == 0 && !s.is_empty() && !s.contains(&user) {
+            PRIORITY_SPEAKER_DUCKING
+        } else {
+            1.0
+        }
     }
     pub fn noise_suppression(&self) -> bool {
         self.noise_suppression.load(Ordering::Relaxed)
@@ -254,7 +266,14 @@ impl AudioControl {
         self.input_detected_once.load(Ordering::Relaxed)
     }
     pub fn set_input_detected(&self, v: Option<bool>) {
-        self.input_detected.store(match v { Some(true) => 1, Some(false) => 2, None => 0 }, Ordering::Relaxed);
+        self.input_detected.store(
+            match v {
+                Some(true) => 1,
+                Some(false) => 2,
+                None => 0,
+            },
+            Ordering::Relaxed,
+        );
         if v == Some(true) {
             self.input_detected_once.store(true, Ordering::Relaxed);
         }

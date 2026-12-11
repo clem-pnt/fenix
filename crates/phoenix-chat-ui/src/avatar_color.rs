@@ -9,7 +9,8 @@ thread_local! {
 }
 
 fn sample_url(avatar: &str) -> Option<String> {
-    if !avatar.contains("/avatars/") && !avatar.contains("/guilds/") && !avatar.contains("/icons/") {
+    if !avatar.contains("/avatars/") && !avatar.contains("/guilds/") && !avatar.contains("/icons/")
+    {
         return None;
     }
     let (base, _) = avatar.split_once('?').unwrap_or((avatar, ""));
@@ -27,7 +28,9 @@ pub fn ensure(avatar: &str, cx: &mut App) {
 }
 
 pub fn ensure_with(avatar: &str, cx: &mut App, done: impl FnOnce(&mut App) + 'static) {
-    let Some(url) = sample_url(avatar) else { return };
+    let Some(url) = sample_url(avatar) else {
+        return;
+    };
     let fresh = CACHE.with(|c| {
         let mut c = c.borrow_mut();
         if c.contains_key(&url) {
@@ -42,12 +45,19 @@ pub fn ensure_with(avatar: &str, cx: &mut App, done: impl FnOnce(&mut App) + 'st
     }
     let http = cx.http_client();
     cx.spawn(async move |cx| {
-        let Ok(mut resp) = http.get(&url, Default::default(), true).await else { return };
+        let Ok(mut resp) = http.get(&url, Default::default(), true).await else {
+            return;
+        };
         let mut bytes = Vec::new();
         if resp.body_mut().read_to_end(&mut bytes).await.is_err() {
             return;
         }
-        let Some(rgb) = cx.background_spawn(async move { dominant_png(&bytes) }).await else { return };
+        let Some(rgb) = cx
+            .background_spawn(async move { dominant_png(&bytes) })
+            .await
+        else {
+            return;
+        };
         cx.update(|cx| {
             CACHE.with(|c| c.borrow_mut().insert(url, Some(rgb)));
             cx.refresh_windows();
@@ -58,7 +68,9 @@ pub fn ensure_with(avatar: &str, cx: &mut App, done: impl FnOnce(&mut App) + 'st
 }
 
 pub fn dominant_png(bytes: &[u8]) -> Option<u32> {
-    let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png).ok()?.to_rgba8();
+    let img = image::load_from_memory_with_format(bytes, image::ImageFormat::Png)
+        .ok()?
+        .to_rgba8();
     let px: Vec<[u8; 3]> = img
         .pixels()
         .step_by(10)
@@ -98,12 +110,16 @@ pub fn tint(url: &str, cx: &mut App) -> Option<[u8; 3]> {
     let http = cx.http_client();
     let url = url.to_owned();
     cx.spawn(async move |cx| {
-        let Ok(mut resp) = http.get(&url, Default::default(), true).await else { return };
+        let Ok(mut resp) = http.get(&url, Default::default(), true).await else {
+            return;
+        };
         let mut bytes = Vec::new();
         if resp.body_mut().read_to_end(&mut bytes).await.is_err() {
             return;
         }
-        let Some(t) = cx.background_spawn(async move { tint_of(&bytes) }).await else { return };
+        let Some(t) = cx.background_spawn(async move { tint_of(&bytes) }).await else {
+            return;
+        };
         cx.update(|cx| {
             TINTS.with(|c| c.borrow_mut().insert(url, Some(t)));
             cx.refresh_windows();
@@ -133,12 +149,16 @@ pub fn ensure_palette(url: &str, cx: &mut App) {
     let http = cx.http_client();
     let url = url.to_owned();
     cx.spawn(async move |cx| {
-        let Ok(mut resp) = http.get(&url, Default::default(), true).await else { return };
+        let Ok(mut resp) = http.get(&url, Default::default(), true).await else {
+            return;
+        };
         let mut bytes = Vec::new();
         if resp.body_mut().read_to_end(&mut bytes).await.is_err() {
             return;
         }
-        let Some(p) = cx.background_spawn(async move { palette_of(&bytes) }).await else { return };
+        let Some(p) = cx.background_spawn(async move { palette_of(&bytes) }).await else {
+            return;
+        };
         cx.update(|cx| {
             PALETTES.with(|c| c.borrow_mut().insert(url, Some(p)));
             cx.refresh_windows();
@@ -160,7 +180,11 @@ fn fixed1(x: f64) -> f64 {
 }
 
 pub fn shades(rgb: [u8; 3], count: usize) -> Vec<[u8; 3]> {
-    let (r, g, b) = (f64::from(rgb[0]) / 255., f64::from(rgb[1]) / 255., f64::from(rgb[2]) / 255.);
+    let (r, g, b) = (
+        f64::from(rgb[0]) / 255.,
+        f64::from(rgb[1]) / 255.,
+        f64::from(rgb[2]) / 255.,
+    );
     let min = r.min(g).min(b);
     let max = r.max(g).max(b);
     let delta = max - min;
@@ -178,7 +202,13 @@ pub fn shades(rgb: [u8; 3], count: usize) -> Vec<[u8; 3]> {
         hue += 360.;
     }
     let mid = (max + min) / 2.;
-    let mut sat = fixed1(100. * if delta == 0. { 0. } else { delta / (1. - (2. * mid - 1.).abs()) });
+    let mut sat = fixed1(
+        100. * if delta == 0. {
+            0.
+        } else {
+            delta / (1. - (2. * mid - 1.).abs())
+        },
+    );
     let mut light = fixed1(100. * mid);
     if sat < 30. {
         sat += 30.;
@@ -206,7 +236,9 @@ fn hsl_rgb(h: f64, s: f64, l: f64) -> [u8; 3] {
     let a = s * l.min(1. - l) / 100.;
     let f = |n: f64| {
         let k = (n + h / 30.) % 12.;
-        (255. * (l - a * (k - 3.).min(9. - k).clamp(-1., 1.))).round().clamp(0., 255.) as u8
+        (255. * (l - a * (k - 3.).min(9. - k).clamp(-1., 1.)))
+            .round()
+            .clamp(0., 255.) as u8
     };
     [f(0.), f(8.), f(4.)]
 }
@@ -230,7 +262,9 @@ struct VBox {
 
 impl VBox {
     fn volume(&self) -> i64 {
-        i64::from(self.r2 - self.r1 + 1) * i64::from(self.g2 - self.g1 + 1) * i64::from(self.b2 - self.b1 + 1)
+        i64::from(self.r2 - self.r1 + 1)
+            * i64::from(self.g2 - self.g1 + 1)
+            * i64::from(self.b2 - self.b1 + 1)
     }
     fn count(&self, h: &[u32]) -> i64 {
         let mut n = 0i64;
@@ -262,7 +296,11 @@ impl VBox {
             [c(rs / tot), c(gs / tot), c(bs / tot)]
         } else {
             let m = |a: i32, b: i32| c(mult * f64::from(a + b + 1) / 2.);
-            [m(self.r1, self.r2), m(self.g1, self.g2), m(self.b1, self.b2)]
+            [
+                m(self.r1, self.r2),
+                m(self.g1, self.g2),
+                m(self.b1, self.b2),
+            ]
         }
     }
 }
@@ -310,7 +348,13 @@ fn median_cut(h: &[u32], v: &VBox) -> Option<Vec<VBox>> {
         total += sum;
         partial[i as usize] = Some(total);
     }
-    let p = |k: i32| if (0..34).contains(&k) { partial[k as usize].unwrap_or(0) } else { 0 };
+    let p = |k: i32| {
+        if (0..34).contains(&k) {
+            partial[k as usize].unwrap_or(0)
+        } else {
+            0
+        }
+    };
     let look = |k: i32| total - p(k);
     for i in lo..=hi {
         if (p(i) as f64) > total as f64 / 2. {
@@ -383,11 +427,26 @@ pub fn palette(px: &[[u8; 3]], max: usize) -> Vec<[u8; 3]> {
     }
     let mut h = vec![0u32; 1 << (3 * SIG)];
     for p in px {
-        h[ix(i32::from(p[0] >> SHIFT), i32::from(p[1] >> SHIFT), i32::from(p[2] >> SHIFT))] += 1;
+        h[ix(
+            i32::from(p[0] >> SHIFT),
+            i32::from(p[1] >> SHIFT),
+            i32::from(p[2] >> SHIFT),
+        )] += 1;
     }
-    let mut v = VBox { r1: 1_000_000, r2: 0, g1: 1_000_000, g2: 0, b1: 1_000_000, b2: 0 };
+    let mut v = VBox {
+        r1: 1_000_000,
+        r2: 0,
+        g1: 1_000_000,
+        g2: 0,
+        b1: 1_000_000,
+        b2: 0,
+    };
     for p in px {
-        let (r, g, b) = (i32::from(p[0] >> SHIFT), i32::from(p[1] >> SHIFT), i32::from(p[2] >> SHIFT));
+        let (r, g, b) = (
+            i32::from(p[0] >> SHIFT),
+            i32::from(p[1] >> SHIFT),
+            i32::from(p[2] >> SHIFT),
+        );
         if r < v.r1 {
             v.r1 = r
         } else if r > v.r2 {
@@ -431,9 +490,15 @@ mod tests {
 
     #[test]
     fn shades_rotate_the_hue_like_the_client() {
-        assert_eq!(shades([255, 0, 0], 3), vec![[128, 0, 255], [0, 255, 255], [128, 255, 0]]);
+        assert_eq!(
+            shades([255, 0, 0], 3),
+            vec![[128, 0, 255], [0, 255, 255], [128, 255, 0]]
+        );
         assert_eq!(shades([10, 10, 10], 1), vec![[34, 63, 63]]);
-        assert_eq!(shades([88, 101, 242], 3), vec![[88, 242, 152], [242, 229, 88], [242, 88, 178]]);
+        assert_eq!(
+            shades([88, 101, 242], 3),
+            vec![[88, 242, 152], [242, 229, 88], [242, 88, 178]]
+        );
     }
 
     #[test]

@@ -4,15 +4,16 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use gpui::{
-    AnyElement, App, Bounds, DispatchPhase, FocusHandle, FontWeight, Hitbox, HitboxBehavior, Hsla, InteractiveElement, IntoElement,
-    KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement, Pixels, SharedString, StatefulInteractiveElement,
-    Styled, Window, div, prelude::*, px, svg,
+    AnyElement, App, Bounds, DispatchPhase, FocusHandle, FontWeight, Hitbox, HitboxBehavior, Hsla,
+    InteractiveElement, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, ParentElement, Pixels, SharedString, StatefulInteractiveElement, Styled, Window,
+    div, prelude::*, px, svg,
 };
-use phoenix_voice::audio::effects::{self, Handle, Pcm};
-use phoenix_voice::audio::voice_message::{self as vm, Recorder, Recording};
 use phoenix_model::{Id, VoiceMeta};
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::hover::{cubic_bezier, mix};
+use phoenix_voice::audio::effects::{self, Handle, Pcm};
+use phoenix_voice::audio::voice_message::{self as vm, Recorder, Recording};
 
 use crate::frac_in;
 
@@ -66,11 +67,18 @@ pub struct Bar {
 
 impl Bar {
     pub fn new(v: f32) -> Self {
-        Self { value: v, last: v, start: None, reset: false }
+        Self {
+            value: v,
+            last: v,
+            start: None,
+            reset: false,
+        }
     }
 
     pub fn current(&mut self, now: Instant) -> f32 {
-        let Some(s) = self.start else { return self.value };
+        let Some(s) = self.start else {
+            return self.value;
+        };
         let e = ms_between(s, now);
         let down = self.value < self.last;
         let d = if down { 150. } else { 500. };
@@ -78,7 +86,11 @@ impl Bar {
             self.start = None;
             return self.value;
         }
-        if down { ease_out_quint(e, self.last, self.value, d) } else { ease_out_back(e, self.last, self.value, d, 4.) }
+        if down {
+            ease_out_quint(e, self.last, self.value, d)
+        } else {
+            ease_out_back(e, self.last, self.value, d, 4.)
+        }
     }
 
     pub fn animate_to(&mut self, v: f32, now: Instant) {
@@ -216,7 +228,12 @@ pub fn set_call_hooks(h: CallHooks) {
 }
 
 pub fn call_hooks() -> &'static CallHooks {
-    CALL_HOOKS.get_or_init(|| CallHooks { toggle_mute: |_, _| {}, set_slider: |_, _, _| {}, slider: |_, _| 1., muted: |_, _| false })
+    CALL_HOOKS.get_or_init(|| CallHooks {
+        toggle_mute: |_, _| {},
+        set_slider: |_, _, _| {},
+        slider: |_, _| 1.,
+        muted: |_, _| false,
+    })
 }
 
 pub fn store(cx: &mut App) -> &mut Store {
@@ -240,11 +257,19 @@ pub fn ease_out_quint(t: f32, from: f32, to: f32, d: f32) -> f32 {
 }
 
 pub fn perceptual(amplitude: f32) -> f32 {
-    if amplitude <= 0. { 0. } else { amplitude.min(1.).powf(1. / 2.8) }
+    if amplitude <= 0. {
+        0.
+    } else {
+        amplitude.min(1.).powf(1. / 2.8)
+    }
 }
 
 pub fn amplitude(perceptual: f32) -> f32 {
-    if perceptual <= 0. { 0. } else { perceptual.min(1.).powf(2.8) }
+    if perceptual <= 0. {
+        0.
+    } else {
+        perceptual.min(1.).powf(2.8)
+    }
 }
 
 pub fn bump(cx: &mut App, ms: u64) {
@@ -265,7 +290,10 @@ pub fn waveform_b64(samples: &[u8]) -> String {
 }
 
 pub fn decode_waveform(b64: &str) -> Vec<f32> {
-    base64::engine::general_purpose::STANDARD.decode(b64.trim()).map(|v| v.iter().map(|&b| f32::from(b) / 255.).collect()).unwrap_or_default()
+    base64::engine::general_purpose::STANDARD
+        .decode(b64.trim())
+        .map(|v| v.iter().map(|&b| f32::from(b) / 255.).collect())
+        .unwrap_or_default()
 }
 
 pub fn canvas_width(duration: f64) -> f32 {
@@ -307,7 +335,9 @@ pub fn fit_waveform(v: &[f32], n: usize, fluid: bool) -> Vec<f32> {
 }
 
 pub fn active(cx: &App, channel: Id) -> bool {
-    cx.try_global::<Store>().and_then(|s| s.draft.as_ref()).is_some_and(|d| d.channel == channel)
+    cx.try_global::<Store>()
+        .and_then(|s| s.draft.as_ref())
+        .is_some_and(|d| d.channel == channel)
 }
 
 pub fn take_recorder(cx: &mut App, channel: Id) -> Option<(Recorder, u64)> {
@@ -338,11 +368,18 @@ pub fn is_attachment(key: &str) -> bool {
 }
 
 pub fn normal_rate_ix() -> usize {
-    vm::PLAYBACK_RATES.iter().position(|r| (r - 1.).abs() < 1e-3).unwrap_or(0)
+    vm::PLAYBACK_RATES
+        .iter()
+        .position(|r| (r - 1.).abs() < 1e-3)
+        .unwrap_or(0)
 }
 
 pub fn rate_ix_for(st: &Store, key: &str) -> usize {
-    if is_attachment(key) { normal_rate_ix() } else { st.rate_ix }
+    if is_attachment(key) {
+        normal_rate_ix()
+    } else {
+        st.rate_ix
+    }
 }
 
 pub fn file_name(url: &str) -> String {
@@ -370,7 +407,9 @@ pub fn discard(cx: &mut App, channel: Id) {
     let key = draft_key(channel);
     let st = store(cx);
     forget_key(st, &key);
-    let Some(d) = st.draft.take_if(|d| d.channel == channel) else { return };
+    let Some(d) = st.draft.take_if(|d| d.channel == channel) else {
+        return;
+    };
     if let Phase::Recording(r) = d.phase {
         cx.background_spawn(async move { r.cancel() }).detach();
     }
@@ -384,7 +423,9 @@ pub fn ensure_ticker(cx: &mut App) {
     st.ticking = true;
     cx.spawn(async move |cx| {
         loop {
-            cx.background_executor().timer(Duration::from_millis(16)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(16))
+                .await;
             if !cx.update(tick) {
                 break;
             }
@@ -410,7 +451,12 @@ pub fn tick(cx: &mut App) -> bool {
             st.ended.insert(key, now);
         }
     }
-    let done: Vec<SharedString> = st.ended.iter().filter(|(_, at)| ms_between(**at, now) >= 500.).map(|(k, _)| k.clone()).collect();
+    let done: Vec<SharedString> = st
+        .ended
+        .iter()
+        .filter(|(_, at)| ms_between(**at, now) >= 500.)
+        .map(|(k, _)| k.clone())
+        .collect();
     for k in done {
         st.ended.remove(&k);
         st.positions.remove(&k);
@@ -423,7 +469,12 @@ pub fn tick(cx: &mut App) -> bool {
     if st.anim_until.is_some_and(|t| now >= t) {
         st.anim_until = None;
     }
-    let recording = st.draft.as_ref().is_some_and(|d| matches!(d.phase, Phase::Requesting | Phase::Recording(_) | Phase::Finalizing));
+    let recording = st.draft.as_ref().is_some_and(|d| {
+        matches!(
+            d.phase,
+            Phase::Requesting | Phase::Recording(_) | Phase::Finalizing
+        )
+    });
     let busy = st.playing.is_some()
         || recording
         || st.want.is_some()
@@ -450,11 +501,18 @@ pub fn watch_view(view: gpui::EntityId, cx: &mut App) {
 }
 
 pub fn view_tracker() -> AnyElement {
-    gpui::canvas(|_, _, _| {}, |_, _, window, cx| watch_view(window.current_view(), cx)).absolute().size_0().into_any_element()
+    gpui::canvas(
+        |_, _, _| {},
+        |_, _, window, cx| watch_view(window.current_view(), cx),
+    )
+    .absolute()
+    .size_0()
+    .into_any_element()
 }
 
 pub fn audio_for(cx: &App, key: &SharedString) -> Option<Audio> {
-    cx.try_global::<Store>().and_then(|s| s.audio.get(key).cloned())
+    cx.try_global::<Store>()
+        .and_then(|s| s.audio.get(key).cloned())
 }
 
 pub fn ensure_loaded(key: &SharedString, url: &SharedString, cx: &mut App) {
@@ -476,7 +534,14 @@ pub fn ensure_loaded(key: &SharedString, url: &SharedString, cx: &mut App) {
         let att = is_attachment(&k);
         let name = file_name(&u);
         let pcm = if ok {
-            cx.background_spawn(async move { if att { phoenix_media::audio_file::decode(&bytes, &name) } else { vm::decode_ogg(&bytes).ok() } }).await
+            cx.background_spawn(async move {
+                if att {
+                    phoenix_media::audio_file::decode(&bytes, &name)
+                } else {
+                    vm::decode_ogg(&bytes).ok()
+                }
+            })
+            .await
         } else {
             None
         };
@@ -486,7 +551,10 @@ pub fn ensure_loaded(key: &SharedString, url: &SharedString, cx: &mut App) {
             if let Some(p) = pcm.as_ref().filter(|_| att) {
                 st.meta.insert(k.clone(), Some(p.duration().as_secs_f32()));
             }
-            st.audio.insert(k.clone(), pcm.map_or(Audio::Failed, |p| Audio::Ready(Arc::new(p))));
+            st.audio.insert(
+                k.clone(),
+                pcm.map_or(Audio::Failed, |p| Audio::Ready(Arc::new(p))),
+            );
             if st.want.as_ref() == Some(&k) {
                 st.want = None;
                 if !failed {
@@ -510,7 +578,9 @@ pub fn pause(cx: &mut App) {
 
 pub fn stretched(key: &SharedString, ix: usize, cx: &mut App) -> Option<Arc<Pcm>> {
     let st = store(cx);
-    let Some(Audio::Ready(pcm)) = st.audio.get(key).cloned() else { return None };
+    let Some(Audio::Ready(pcm)) = st.audio.get(key).cloned() else {
+        return None;
+    };
     let rate = vm::PLAYBACK_RATES[ix];
     if (rate - 1.).abs() < 1e-3 {
         return Some(pcm);
@@ -522,7 +592,15 @@ pub fn stretched(key: &SharedString, ix: usize, cx: &mut App) -> Option<Arc<Pcm>
     let k = key.clone();
     cx.spawn(async move |cx| {
         let src = pcm.clone();
-        let out = cx.background_spawn(async move { Pcm { rate: src.rate, channels: 1, samples: vm::time_stretch(&src.samples, rate, src.rate) } }).await;
+        let out = cx
+            .background_spawn(async move {
+                Pcm {
+                    rate: src.rate,
+                    channels: 1,
+                    samples: vm::time_stretch(&src.samples, rate, src.rate),
+                }
+            })
+            .await;
         cx.update(|cx| {
             let st = store(cx);
             st.stretched.insert((k.clone(), ix), Arc::new(out));
@@ -537,15 +615,23 @@ pub fn stretched(key: &SharedString, ix: usize, cx: &mut App) -> Option<Arc<Pcm>
 }
 
 pub fn effective_volume(st: &Store, key: &SharedString) -> f32 {
-    if st.muted.contains(key) { 0. } else { st.volume.clamp(0., 1.) }
+    if st.muted.contains(key) {
+        0.
+    } else {
+        st.volume.clamp(0., 1.)
+    }
 }
 
 pub fn start_playback(key: &SharedString, cx: &mut App) {
     pause(cx);
-    let Some(Audio::Ready(pcm)) = audio_for(cx, key) else { return };
+    let Some(Audio::Ready(pcm)) = audio_for(cx, key) else {
+        return;
+    };
     let duration = pcm.duration().as_secs_f32();
     let ix = rate_ix_for(store(cx), key);
-    let Some(src) = stretched(key, ix, cx) else { return };
+    let Some(src) = stretched(key, ix, cx) else {
+        return;
+    };
     let st = store(cx);
     st.ended.remove(key);
     let mut from = st.positions.get(key).copied().unwrap_or(0.);
@@ -555,17 +641,40 @@ pub fn start_playback(key: &SharedString, cx: &mut App) {
     let rate = vm::PLAYBACK_RATES[ix];
     let ch = usize::from(src.channels.max(1));
     let off = ((from / rate) * src.rate as f32) as usize * ch;
-    let samples = src.samples.get(off..).map(<[f32]>::to_vec).unwrap_or_default();
+    let samples = src
+        .samples
+        .get(off..)
+        .map(<[f32]>::to_vec)
+        .unwrap_or_default();
     let volume = effective_volume(st, key);
-    let handle = effects::play(Arc::new(Pcm { rate: src.rate, channels: src.channels, samples }), volume, false);
+    let handle = effects::play(
+        Arc::new(Pcm {
+            rate: src.rate,
+            channels: src.channels,
+            samples,
+        }),
+        volume,
+        false,
+    );
     let st = store(cx);
     st.positions.insert(key.clone(), from);
-    st.playing = Some(Playing { key: key.clone(), handle, from, at: Instant::now(), rate, duration });
+    st.playing = Some(Playing {
+        key: key.clone(),
+        handle,
+        from,
+        at: Instant::now(),
+        rate,
+        duration,
+    });
     ensure_ticker(cx);
 }
 
 pub fn toggle(key: &SharedString, url: Option<&SharedString>, cx: &mut App) {
-    if cx.try_global::<Store>().and_then(|s| s.playing.as_ref()).is_some_and(|p| &p.key == key) {
+    if cx
+        .try_global::<Store>()
+        .and_then(|s| s.playing.as_ref())
+        .is_some_and(|p| &p.key == key)
+    {
         pause(cx);
         bump(cx, 520);
         return;
@@ -587,21 +696,38 @@ pub fn toggle(key: &SharedString, url: Option<&SharedString>, cx: &mut App) {
 pub fn seek_to(key: &SharedString, frac: f32, duration: f32, cx: &mut App) {
     let st = store(cx);
     st.ended.remove(key);
-    st.positions.insert(key.clone(), frac.clamp(0., 1.) * duration);
+    st.positions
+        .insert(key.clone(), frac.clamp(0., 1.) * duration);
 }
 
-pub fn seek_start(key: &SharedString, frac: f32, duration: f32, bounds: Bounds<Pixels>, cx: &mut App) {
-    let playing = cx.try_global::<Store>().and_then(|s| s.playing.as_ref()).is_some_and(|p| &p.key == key);
+pub fn seek_start(
+    key: &SharedString,
+    frac: f32,
+    duration: f32,
+    bounds: Bounds<Pixels>,
+    cx: &mut App,
+) {
+    let playing = cx
+        .try_global::<Store>()
+        .and_then(|s| s.playing.as_ref())
+        .is_some_and(|p| &p.key == key);
     if playing {
         pause(cx);
     }
-    store(cx).seek = Some(Seek { key: key.clone(), duration, resume: playing, bounds });
+    store(cx).seek = Some(Seek {
+        key: key.clone(),
+        duration,
+        resume: playing,
+        bounds,
+    });
     seek_to(key, frac, duration, cx);
     ensure_ticker(cx);
 }
 
 pub fn seek_end(cx: &mut App) {
-    let Some(s) = store(cx).seek.take() else { return };
+    let Some(s) = store(cx).seek.take() else {
+        return;
+    };
     let pos = store(cx).positions.get(&s.key).copied().unwrap_or(0.);
     if pos >= s.duration - 0.01 && s.key.starts_with(DRAFT_PREFIX) {
         store(cx).positions.remove(&s.key);
@@ -619,7 +745,9 @@ pub fn seek_end(cx: &mut App) {
 }
 
 pub fn cycle_rate(cx: &mut App) {
-    let playing = cx.try_global::<Store>().and_then(|s| s.playing.as_ref().map(|p| p.key.clone()));
+    let playing = cx
+        .try_global::<Store>()
+        .and_then(|s| s.playing.as_ref().map(|p| p.key.clone()));
     if playing.is_some() {
         pause(cx);
     }
@@ -639,7 +767,9 @@ pub fn apply_volume(cx: &mut App) {
 
 pub fn persist_volume(cx: &mut App) {
     let v = store(cx).volume;
-    let Some(f) = store(cx).persist.take() else { return };
+    let Some(f) = store(cx).persist.take() else {
+        return;
+    };
     f(v, cx);
     store(cx).persist = Some(f);
 }
@@ -687,7 +817,8 @@ pub fn set_slider(key: &SharedString, value: f32, cx: &mut App) {
 }
 
 pub fn media_volume(cx: &App) -> f32 {
-    cx.try_global::<Store>().map_or(1., |s| s.volume.clamp(0., 1.))
+    cx.try_global::<Store>()
+        .map_or(1., |s| s.volume.clamp(0., 1.))
 }
 
 pub fn set_media_volume(v: f32, cx: &mut App) {
@@ -700,7 +831,13 @@ pub fn slider_value(cx: &App, key: &SharedString) -> f32 {
     if let Some((user, stream)) = call_target(key) {
         return (call_hooks().slider)(user, stream);
     }
-    cx.try_global::<Store>().map_or(1., |s| if s.muted.contains(key) { 0. } else { perceptual(s.volume) })
+    cx.try_global::<Store>().map_or(1., |s| {
+        if s.muted.contains(key) {
+            0.
+        } else {
+            perceptual(s.volume)
+        }
+    })
 }
 
 pub fn rate_label(rate: f32) -> String {
@@ -715,14 +852,32 @@ pub struct View {
 }
 
 pub fn view(cx: &App, key: &SharedString) -> View {
-    let Some(st) = cx.try_global::<Store>() else { return View { current: 0., playing: false, played: false } };
+    let Some(st) = cx.try_global::<Store>() else {
+        return View {
+            current: 0.,
+            playing: false,
+            played: false,
+        };
+    };
     if let Some(p) = st.playing.as_ref().filter(|p| &p.key == key) {
-        return View { current: p.position(), playing: true, played: true };
+        return View {
+            current: p.position(),
+            playing: true,
+            played: true,
+        };
     }
     let dragging = st.seek.as_ref().is_some_and(|s| &s.key == key && s.resume);
     match st.positions.get(key) {
-        Some(&pos) => View { current: pos, playing: dragging, played: true },
-        None => View { current: 0., playing: dragging, played: false },
+        Some(&pos) => View {
+            current: pos,
+            playing: dragging,
+            played: true,
+        },
+        None => View {
+            current: 0.,
+            playing: dragging,
+            played: false,
+        },
     }
 }
 
@@ -735,7 +890,11 @@ pub struct WaveColors {
 
 pub fn wave_colors(played: bool, playing: bool) -> WaveColors {
     let muted = c(tok(idx::BACKGROUND_MOD_MUTED));
-    let bg = if playing { c(tok(idx::BRAND_430)) } else { muted };
+    let bg = if playing {
+        c(tok(idx::BRAND_430))
+    } else {
+        muted
+    };
     let active = if playing {
         c(tok(idx::WHITE))
     } else if played {
@@ -743,8 +902,16 @@ pub fn wave_colors(played: bool, playing: bool) -> WaveColors {
     } else {
         c(tok(idx::INTERACTIVE_TEXT_DEFAULT))
     };
-    let inactive = if played { bg } else { c(tok(idx::INTERACTIVE_TEXT_DEFAULT)) };
-    WaveColors { bg, active, inactive }
+    let inactive = if played {
+        bg
+    } else {
+        c(tok(idx::INTERACTIVE_TEXT_DEFAULT))
+    };
+    WaveColors {
+        bg,
+        active,
+        inactive,
+    }
 }
 
 pub fn opaque(h: Hsla) -> Hsla {
@@ -752,7 +919,11 @@ pub fn opaque(h: Hsla) -> Hsla {
 }
 
 pub fn hex_lerp(from: Hsla, to: Hsla, t: f32) -> Hsla {
-    if t >= 1. { to } else { mix(opaque(from), opaque(to), t.max(0.)) }
+    if t >= 1. {
+        to
+    } else {
+        mix(opaque(from), opaque(to), t.max(0.))
+    }
 }
 
 pub fn ripple_target(playing: bool) -> f32 {
@@ -783,18 +954,35 @@ pub fn look_wave(l: &Look, now: Instant) -> WaveColors {
     match l.wave_at {
         Some(at) => {
             let t = (ms_between(at, now) / 200.).min(1.);
-            WaveColors { bg: hex_lerp(l.wave_from.bg, to.bg, t), active: hex_lerp(l.wave_from.active, to.active, t), inactive: hex_lerp(l.wave_from.inactive, to.inactive, t) }
+            WaveColors {
+                bg: hex_lerp(l.wave_from.bg, to.bg, t),
+                active: hex_lerp(l.wave_from.active, to.active, t),
+                inactive: hex_lerp(l.wave_from.inactive, to.inactive, t),
+            }
         }
         None => to,
     }
 }
 
-pub fn update_look(cx: &mut App, key: &SharedString, played: bool, playing: bool, brand: bool) -> Look {
+pub fn update_look(
+    cx: &mut App,
+    key: &SharedString,
+    played: bool,
+    playing: bool,
+    brand: bool,
+) -> Look {
     let now = Instant::now();
     let wave = (played, playing && brand);
     let st = store(cx);
     let prev = st.looks.get(key).copied();
-    let mut l = prev.unwrap_or(Look { wave, wave_at: None, wave_from: wave_colors(wave.0, wave.1), playing, play_at: None, ripple_from: ripple_target(playing) });
+    let mut l = prev.unwrap_or(Look {
+        wave,
+        wave_at: None,
+        wave_from: wave_colors(wave.0, wave.1),
+        playing,
+        play_at: None,
+        ripple_from: ripple_target(playing),
+    });
     let mut changed = false;
     if l.wave != wave {
         l.wave_from = look_wave(&l, now);
@@ -829,7 +1017,13 @@ pub fn set_hovered(cx: &mut App, id: &SharedString, over: bool) {
     }
 }
 
-pub fn hover_out(left_ms: Option<f32>, hovered: bool, hover: Hsla, rest: Hsla, ease: fn(f32) -> f32) -> Hsla {
+pub fn hover_out(
+    left_ms: Option<f32>,
+    hovered: bool,
+    hover: Hsla,
+    rest: Hsla,
+    ease: fn(f32) -> f32,
+) -> Hsla {
     if hovered {
         return hover;
     }
@@ -839,26 +1033,52 @@ pub fn hover_out(left_ms: Option<f32>, hovered: bool, hover: Hsla, rest: Hsla, e
     }
 }
 
-pub fn hover_fade(cx: &App, id: &SharedString, hover: Hsla, rest: Hsla, ease: fn(f32) -> f32) -> Hsla {
-    let Some(st) = cx.try_global::<Store>() else { return rest };
+pub fn hover_fade(
+    cx: &App,
+    id: &SharedString,
+    hover: Hsla,
+    rest: Hsla,
+    ease: fn(f32) -> f32,
+) -> Hsla {
+    let Some(st) = cx.try_global::<Store>() else {
+        return rest;
+    };
     let left = st.left.get(id).map(|at| ms_between(*at, Instant::now()));
     hover_out(left, st.hovered.contains(id), hover, rest, ease)
 }
 
 pub fn fade_shown(f: &Fade, now: Instant, ms: f32, ease: fn(f32) -> f32) -> Hsla {
     let t = ms_between(f.at, now) / ms;
-    if t >= 1. { f.to } else { mix(f.from, f.to, ease(t.max(0.))) }
+    if t >= 1. {
+        f.to
+    } else {
+        mix(f.from, f.to, ease(t.max(0.)))
+    }
 }
 
 pub fn faded(cx: &mut App, id: &'static str, target: Hsla, ms: f32, ease: fn(f32) -> f32) -> Hsla {
     let now = Instant::now();
     let st = store(cx);
     let (shown, restart) = match st.fades.get(id).copied() {
-        None => (target, Some(Fade { from: target, to: target, at: now })),
+        None => (
+            target,
+            Some(Fade {
+                from: target,
+                to: target,
+                at: now,
+            }),
+        ),
         Some(f) if f.to == target => (fade_shown(&f, now, ms, ease), None),
         Some(f) => {
             let from = fade_shown(&f, now, ms, ease);
-            (from, Some(Fade { from, to: target, at: now }))
+            (
+                from,
+                Some(Fade {
+                    from,
+                    to: target,
+                    at: now,
+                }),
+            )
         }
     };
     if let Some(f) = restart {
@@ -871,17 +1091,33 @@ pub fn faded(cx: &mut App, id: &'static str, target: Hsla, ms: f32, ease: fn(f32
     shown
 }
 
-pub fn state_mix(cx: &App, key: &SharedString, playing: bool, rest: Hsla, on: Hsla, ease: fn(f32) -> f32) -> Hsla {
+pub fn state_mix(
+    cx: &App,
+    key: &SharedString,
+    playing: bool,
+    rest: Hsla,
+    on: Hsla,
+    ease: fn(f32) -> f32,
+) -> Hsla {
     let now = Instant::now();
     let target = if playing { on } else { rest };
-    let Some(l) = cx.try_global::<Store>().and_then(|s| s.looks.get(key).copied()) else { return target };
+    let Some(l) = cx
+        .try_global::<Store>()
+        .and_then(|s| s.looks.get(key).copied())
+    else {
+        return target;
+    };
     if l.playing != playing {
         return if playing { rest } else { on };
     }
     match l.play_at {
         Some(at) if ms_between(at, now) < 200. => {
             let t = ease(ms_between(at, now) / 200.);
-            if playing { mix(rest, on, t) } else { mix(on, rest, t) }
+            if playing {
+                mix(rest, on, t)
+            } else {
+                mix(on, rest, t)
+            }
         }
         _ => target,
     }
@@ -894,12 +1130,18 @@ pub fn bar_quad(window: &mut Window, b: Bounds<Pixels>, x: f32, h: f32, color: H
     let bw = f32::from(z(2.));
     let top = (f32::from(b.size.height) - h) / 2.;
     let o = gpui::point(b.origin.x + px(x), b.origin.y + px(top));
-    window.paint_quad(gpui::fill(Bounds::new(o, gpui::size(px(bw), px(h))), color).corner_radii(z(1.)));
+    window.paint_quad(
+        gpui::fill(Bounds::new(o, gpui::size(px(bw), px(h))), color).corner_radii(z(1.)),
+    );
 }
 
 pub fn mount_factor(elapsed: Option<f32>, i: usize, n: usize) -> f32 {
     let Some(l) = elapsed else { return 1. };
-    let delay = if n > 1 { i as f32 / (n - 1) as f32 * 60. } else { 0. };
+    let delay = if n > 1 {
+        i as f32 / (n - 1) as f32 * 60.
+    } else {
+        0.
+    };
     let t = (l - delay).clamp(0., 100.);
     ease_out_back(t, 0., 1., 100., 2.).max(0.)
 }
@@ -920,7 +1162,17 @@ pub fn wave_canvas(w: Wave) -> gpui::Canvas<Hitbox> {
     gpui::canvas(
         |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
         move |b, hitbox, window, cx| {
-            let Wave { key, values, fluid, played, frac, playing, brand, entrance, duration } = w;
+            let Wave {
+                key,
+                values,
+                fluid,
+                played,
+                frac,
+                playing,
+                brand,
+                entrance,
+                duration,
+            } = w;
             let now = Instant::now();
             let look = update_look(cx, &key, played, playing, brand);
             let colors = look_wave(&look, now);
@@ -928,13 +1180,21 @@ pub fn wave_canvas(w: Wave) -> gpui::Canvas<Hitbox> {
             let width = f32::from(b.size.width);
             let n = ((width + f32::from(z(4.))) / pitch).floor().max(0.) as usize;
             let vals = fit_waveform(&values, n, fluid);
-            let upto = if played { (frac * n as f32).round().clamp(0., n as f32) as usize } else { n };
+            let upto = if played {
+                (frac * n as f32).round().clamp(0., n as f32) as usize
+            } else {
+                n
+            };
             let elapsed = entrance.map(|e| ms_between(e, now)).filter(|e| *e < 160.);
             let (k22, k24, k2) = (f32::from(z(22.)), f32::from(z(24.)), f32::from(z(2.)));
             let st = store(cx);
             let bars = st.bars.entry(key.clone()).or_default();
             if bars.len() != n {
-                *bars = vals.iter().enumerate().map(|(i, v)| Bar::new(if i < upto { *v } else { 0. })).collect();
+                *bars = vals
+                    .iter()
+                    .enumerate()
+                    .map(|(i, v)| Bar::new(if i < upto { *v } else { 0. }))
+                    .collect();
             }
             for (i, bar) in bars.iter_mut().enumerate() {
                 if i < upto {
@@ -963,19 +1223,31 @@ pub fn wave_canvas(w: Wave) -> gpui::Canvas<Hitbox> {
             }
             let k = key.clone();
             window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left && hitbox.is_hovered(window) {
+                if phase == DispatchPhase::Bubble
+                    && e.button == MouseButton::Left
+                    && hitbox.is_hovered(window)
+                {
                     cx.stop_propagation();
                     seek_start(&k, frac_in(b, e.position.x), duration, b, cx);
                     window.refresh();
                 }
             });
-            if cx.try_global::<Store>().and_then(|s| s.seek.as_ref()).is_some_and(|s| s.key == key) {
-                let drag_b = cx.try_global::<Store>().and_then(|s| s.seek.as_ref()).map_or(b, |s| s.bounds);
+            if cx
+                .try_global::<Store>()
+                .and_then(|s| s.seek.as_ref())
+                .is_some_and(|s| s.key == key)
+            {
+                let drag_b = cx
+                    .try_global::<Store>()
+                    .and_then(|s| s.seek.as_ref())
+                    .map_or(b, |s| s.bounds);
                 window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
                     if phase == DispatchPhase::Capture {
                         return;
                     }
-                    let Some(s) = cx.try_global::<Store>().and_then(|s| s.seek.as_ref()) else { return };
+                    let Some(s) = cx.try_global::<Store>().and_then(|s| s.seek.as_ref()) else {
+                        return;
+                    };
                     let (k, d) = (s.key.clone(), s.duration);
                     seek_to(&k, frac_in(drag_b, e.position.x), d, cx);
                     window.refresh();
@@ -997,7 +1269,16 @@ pub fn paint_ripple(window: &mut Window, b: Bounds<Pixels>, p: f32, reduced: boo
     if reduced || p >= 1. {
         let a = if reduced { p } else { 1. };
         if a > 0. {
-            window.paint_quad(gpui::fill(inner, Hsla { a: color.a * a, ..color }).corner_radii(px(radius)));
+            window.paint_quad(
+                gpui::fill(
+                    inner,
+                    Hsla {
+                        a: color.a * a,
+                        ..color
+                    },
+                )
+                .corner_radii(px(radius)),
+            );
         }
         return;
     }
@@ -1028,7 +1309,10 @@ pub fn paint_ripple(window: &mut Window, b: Bounds<Pixels>, p: f32, reduced: boo
             }
             if x1 > x0 {
                 let o = gpui::point(inner.origin.x + px(x0), inner.origin.y + px(y));
-                window.paint_quad(gpui::fill(Bounds::new(o, gpui::size(px(x1 - x0), px(step.min(h - y)))), color));
+                window.paint_quad(gpui::fill(
+                    Bounds::new(o, gpui::size(px(x1 - x0), px(step.min(h - y)))),
+                    color,
+                ));
             }
         }
         y += step;
@@ -1039,7 +1323,12 @@ pub fn ripple_canvas(key: SharedString, reduced: bool) -> gpui::Canvas<()> {
     gpui::canvas(
         |_, _, _| (),
         move |b, _, window, cx| {
-            let Some(l) = cx.try_global::<Store>().and_then(|s| s.looks.get(&key).copied()) else { return };
+            let Some(l) = cx
+                .try_global::<Store>()
+                .and_then(|s| s.looks.get(&key).copied())
+            else {
+                return;
+            };
             let now = Instant::now();
             let p = if reduced {
                 match l.play_at {
@@ -1057,7 +1346,14 @@ pub fn ripple_canvas(key: SharedString, reduced: bool) -> gpui::Canvas<()> {
     )
 }
 
-pub fn live_wave(levels: Vec<f32>, elapsed_ms: f32, recording: bool, reduced: bool, collapse_ms: Option<f32>, color: Hsla) -> gpui::Canvas<()> {
+pub fn live_wave(
+    levels: Vec<f32>,
+    elapsed_ms: f32,
+    recording: bool,
+    reduced: bool,
+    collapse_ms: Option<f32>,
+    color: Hsla,
+) -> gpui::Canvas<()> {
     gpui::canvas(
         |_, _, _| (),
         move |b, _, window, _| {
@@ -1075,7 +1371,11 @@ pub fn live_wave(levels: Vec<f32>, elapsed_ms: f32, recording: bool, reduced: bo
             }
             let tail = &targets[targets.len().saturating_sub(n)..];
             let pad = n - tail.len();
-            let offset = if recording && !reduced { pitch * (1. - (elapsed_ms % 48.) / 48.) } else { 0. };
+            let offset = if recording && !reduced {
+                pitch * (1. - (elapsed_ms % 48.) / 48.)
+            } else {
+                0.
+            };
             let x0 = w - n as f32 * pitch + offset;
             let (k22, k2) = (f32::from(z(22.)), f32::from(z(2.)));
             let fade = 0.12 * w;
@@ -1089,24 +1389,49 @@ pub fn live_wave(levels: Vec<f32>, elapsed_ms: f32, recording: bool, reduced: bo
                     Some((target, _)) if reduced => target,
                     Some((target, at)) => {
                         let e = (elapsed_ms - at).max(0.);
-                        if e >= 500. || target == 0. { target } else { ease_out_back(e, 0., target, 500., 4.).max(0.) }
+                        if e >= 500. || target == 0. {
+                            target
+                        } else {
+                            ease_out_back(e, 0., target, 500., 4.).max(0.)
+                        }
                     }
                 };
                 let a = collapse_ms.map_or(0., |cm| {
-                    let r = if n > 1 { i as f32 / (n - 1) as f32 * 40. } else { 0. };
+                    let r = if n > 1 {
+                        i as f32 / (n - 1) as f32 * 40.
+                    } else {
+                        0.
+                    };
                     ((cm - r) / 60.).clamp(0., 1.)
                 });
                 let h = v * (1. - a * a) * k22 + k2;
-                let mask = if fade > 0. { ((x + f32::from(z(1.))) / fade).clamp(0., 1.) } else { 1. };
+                let mask = if fade > 0. {
+                    ((x + f32::from(z(1.))) / fade).clamp(0., 1.)
+                } else {
+                    1.
+                };
                 if mask > 0. {
-                    bar_quad(window, b, x, h, Hsla { a: color.a * mask, ..color });
+                    bar_quad(
+                        window,
+                        b,
+                        x,
+                        h,
+                        Hsla {
+                            a: color.a * mask,
+                            ..color
+                        },
+                    );
                 }
             }
         },
     )
 }
 
-pub fn chat_button(id: impl Into<SharedString>, icon: &'static str, tip: SharedString) -> gpui::Stateful<gpui::Div> {
+pub fn chat_button(
+    id: impl Into<SharedString>,
+    icon: &'static str,
+    tip: SharedString,
+) -> gpui::Stateful<gpui::Div> {
     let id: SharedString = id.into();
     let group: SharedString = format!("vm-{id}").into();
     div()
@@ -1132,7 +1457,13 @@ pub fn chat_button(id: impl Into<SharedString>, icon: &'static str, tip: SharedS
 }
 
 pub fn timer_text(text: String, color: Hsla) -> gpui::Div {
-    div().flex_none().min_w(z(32.)).text_size(z(14.)).line_height(z(18.)).text_color(color).child(SharedString::from(text))
+    div()
+        .flex_none()
+        .min_w(z(32.))
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .text_color(color)
+        .child(SharedString::from(text))
 }
 
 pub fn ring_key(part: &str, key: &SharedString) -> u64 {
@@ -1151,9 +1482,16 @@ pub fn volume_slider(key: SharedString, left: f32, cx: &App) -> AnyElement {
     let now = Instant::now();
     let (bar_hover, bar_at) = cx
         .try_global::<Store>()
-        .and_then(|s| s.vol_bar.as_ref().filter(|(k, _, _)| *k == key).map(|(_, h, at)| (*h, Some(*at))))
+        .and_then(|s| {
+            s.vol_bar
+                .as_ref()
+                .filter(|(k, _, _)| *k == key)
+                .map(|(_, h, at)| (*h, Some(*at)))
+        })
         .unwrap_or((false, None));
-    let dragging = cx.try_global::<Store>().is_some_and(|s| s.vol_drag.as_ref().is_some_and(|(k, _)| *k == key));
+    let dragging = cx
+        .try_global::<Store>()
+        .is_some_and(|s| s.vol_drag.as_ref().is_some_and(|(k, _)| *k == key));
     let lit = bar_hover || dragging;
     let grow = match bar_at {
         Some(at) if ms_between(at, now) < 250. => {
@@ -1175,30 +1513,67 @@ pub fn volume_slider(key: SharedString, left: f32, cx: &App) -> AnyElement {
         move |b, hitbox, window, cx| {
             let x0 = b.origin.x;
             let y0 = b.origin.y;
-            let (tx, ty, tw, th) = (f32::from(z(4.)), f32::from(z(8.)), f32::from(z(6.)), f32::from(z(72.)));
+            let (tx, ty, tw, th) = (
+                f32::from(z(4.)),
+                f32::from(z(8.)),
+                f32::from(z(6.)),
+                f32::from(z(72.)),
+            );
             let edge = f32::from(z(3.));
-            let track_b = Bounds::new(gpui::point(x0 + px(tx), y0 + px(ty - edge)), gpui::size(px(tw), px(th + 2. * edge)));
+            let track_b = Bounds::new(
+                gpui::point(x0 + px(tx), y0 + px(ty - edge)),
+                gpui::size(px(tw), px(th + 2. * edge)),
+            );
             if lit {
-                let sh = Bounds::new(gpui::point(track_b.origin.x + z(1.), track_b.origin.y), track_b.size);
-                window.paint_quad(gpui::fill(sh, c(tok(idx::OPACITY_BLACK_28))).corner_radii(px(edge)));
+                let sh = Bounds::new(
+                    gpui::point(track_b.origin.x + z(1.), track_b.origin.y),
+                    track_b.size,
+                );
+                window.paint_quad(
+                    gpui::fill(sh, c(tok(idx::OPACITY_BLACK_28))).corner_radii(px(edge)),
+                );
             }
             let base = c(tok(idx::PRIMARY_300));
-            window.paint_quad(gpui::fill(track_b, Hsla { a: base.a * 0.3, ..base }).corner_radii(px(edge)));
+            window.paint_quad(
+                gpui::fill(
+                    track_b,
+                    Hsla {
+                        a: base.a * 0.3,
+                        ..base
+                    },
+                )
+                .corner_radii(px(edge)),
+            );
             let fill_h = value * th;
-            let prog = Bounds::new(gpui::point(x0 + px(tx), y0 + px(ty + th - fill_h - edge)), gpui::size(px(tw), px(fill_h + 2. * edge)));
+            let prog = Bounds::new(
+                gpui::point(x0 + px(tx), y0 + px(ty + th - fill_h - edge)),
+                gpui::size(px(tw), px(fill_h + 2. * edge)),
+            );
             window.paint_quad(gpui::fill(prog, c(tok(idx::BRAND_500))).corner_radii(px(edge)));
             if grow > 0. {
                 let d = f32::from(z(10.)) * grow;
                 let (gx, gy) = (tx + tw / 2., ty + th - fill_h);
-                let gb = Bounds::new(gpui::point(x0 + px(gx - d / 2.), y0 + px(gy - d / 2.)), gpui::size(px(d), px(d)));
-                let col = mix(c(tok(idx::BRAND_500)), c(tok(idx::BRAND_560)), if lit { grow } else { 0. });
+                let gb = Bounds::new(
+                    gpui::point(x0 + px(gx - d / 2.), y0 + px(gy - d / 2.)),
+                    gpui::size(px(d), px(d)),
+                );
+                let col = mix(
+                    c(tok(idx::BRAND_500)),
+                    c(tok(idx::BRAND_560)),
+                    if lit { grow } else { 0. },
+                );
                 window.paint_quad(gpui::fill(gb, col).corner_radii(px(d / 2.)));
             }
             let pill_h = f32::from(b.size.height);
-            let value_at = move |y: Pixels| ((f32::from(b.origin.y) + pill_h - f32::from(y)) / pill_h.max(1.)).clamp(0., 1.);
+            let value_at = move |y: Pixels| {
+                ((f32::from(b.origin.y) + pill_h - f32::from(y)) / pill_h.max(1.)).clamp(0., 1.)
+            };
             let k = k_down.clone();
             window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left && hitbox.is_hovered(window) {
+                if phase == DispatchPhase::Bubble
+                    && e.button == MouseButton::Left
+                    && hitbox.is_hovered(window)
+                {
                     cx.stop_propagation();
                     store(cx).vol_drag = Some((k.clone(), b));
                     set_slider(&k, value_at(e.position.y), cx);
@@ -1206,7 +1581,10 @@ pub fn volume_slider(key: SharedString, left: f32, cx: &App) -> AnyElement {
                     window.refresh();
                 }
             });
-            if cx.try_global::<Store>().is_some_and(|s| s.vol_drag.as_ref().is_some_and(|(kk, _)| *kk == k_down)) {
+            if cx
+                .try_global::<Store>()
+                .is_some_and(|s| s.vol_drag.as_ref().is_some_and(|(kk, _)| *kk == k_down))
+            {
                 let k2 = k_down.clone();
                 window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
                     if phase == DispatchPhase::Bubble {
@@ -1250,7 +1628,11 @@ pub fn volume_slider(key: SharedString, left: f32, cx: &App) -> AnyElement {
                     .cursor_pointer()
                     .on_hover(move |over, window, cx| {
                         let st = store(cx);
-                        let prev = st.vol_bar.as_ref().filter(|(k, _, _)| *k == k_bar).is_some_and(|(_, h, _)| *h);
+                        let prev = st
+                            .vol_bar
+                            .as_ref()
+                            .filter(|(k, _, _)| *k == k_bar)
+                            .is_some_and(|(_, h, _)| *h);
                         if prev != *over {
                             st.vol_bar = Some((k_bar.clone(), *over, Instant::now()));
                             bump(cx, 270);
@@ -1269,8 +1651,10 @@ pub fn call_volume(user: Id, stream: bool, cx: &App) -> AnyElement {
     let value = slider_value(cx, &key);
     let muted = (call_hooks().muted)(user, stream);
     let vol_open = cx.try_global::<Store>().is_some_and(|s| {
-        let open = s.vol_open.as_ref() == Some(&key) && s.vol_hide_at.is_none_or(|t| Instant::now() < t);
-        open || s.vol_drag.as_ref().is_some_and(|(k, _)| *k == key) || s.vol_keys.as_ref() == Some(&key)
+        let open =
+            s.vol_open.as_ref() == Some(&key) && s.vol_hide_at.is_none_or(|t| Instant::now() < t);
+        open || s.vol_drag.as_ref().is_some_and(|(k, _)| *k == key)
+            || s.vol_keys.as_ref() == Some(&key)
     });
     let (k_click, k_enter, k_keys) = (key.clone(), key.clone(), key.clone());
     let id = |s: &str| gpui::ElementId::Name(format!("{s}-{key}").into());
@@ -1285,7 +1669,13 @@ pub fn call_volume(user: Id, stream: bool, cx: &App) -> AnyElement {
                 .id(id("callvolbtn"))
                 .size(z(24.))
                 .cursor_pointer()
-                .child(svg().path(phoenix_theme::icons::path(volume_icon(muted, value))).size(z(24.)).flex_none().text_color(c(tok(idx::WHITE))))
+                .child(
+                    svg()
+                        .path(phoenix_theme::icons::path(volume_icon(muted, value)))
+                        .size(z(24.))
+                        .flex_none()
+                        .text_color(c(tok(idx::WHITE))),
+                )
                 .on_click(move |_, window, cx| {
                     toggle_mute(&k_click, cx);
                     window.refresh();
@@ -1305,7 +1695,11 @@ pub fn call_volume(user: Id, stream: bool, cx: &App) -> AnyElement {
                         st.vol_keys = Some(k_keys.clone());
                     } else {
                         let cur = slider_value(cx, &k_keys);
-                        let next = if k == "up" { (cur + 0.05).min(1.) } else { (cur - 0.05).max(0.) };
+                        let next = if k == "up" {
+                            (cur + 0.05).min(1.)
+                        } else {
+                            (cur - 0.05).max(0.)
+                        };
                         set_slider(&k_keys, next, cx);
                     }
                     window.refresh();
@@ -1317,7 +1711,9 @@ pub fn call_volume(user: Id, stream: bool, cx: &App) -> AnyElement {
                 _ => {}
             }
         })
-        .when(vol_open, |d| d.child(volume_slider(key.clone(), CALL_SLIDER_LEFT, cx)))
+        .when(vol_open, |d| {
+            d.child(volume_slider(key.clone(), CALL_SLIDER_LEFT, cx))
+        })
         .into_any_element()
 }
 
@@ -1365,11 +1761,17 @@ pub fn player(url: &SharedString, meta: &VoiceMeta, cx: &App) -> AnyElement {
     let duration = duration.max(0.001);
     let v = view(cx, &key);
     let rate_ix = cx.try_global::<Store>().map_or(1, |s| s.rate_ix);
-    let muted = cx.try_global::<Store>().is_some_and(|s| s.muted.contains(&key));
+    let muted = cx
+        .try_global::<Store>()
+        .is_some_and(|s| s.muted.contains(&key));
     let slider = slider_value(cx, &key);
     let reduced = phoenix_base::prefs::reduced_motion();
     let values = decode_waveform(&meta.waveform);
-    let shown = if v.played { (duration - v.current).max(0.).ceil() } else { duration.ceil() };
+    let shown = if v.played {
+        (duration - v.current).max(0.).ceil()
+    } else {
+        duration.ceil()
+    };
     let white = c(tok(idx::WHITE));
     let (k1, k_vol) = (key.clone(), key.clone());
     let u = url.clone();
@@ -1377,31 +1779,89 @@ pub fn player(url: &SharedString, meta: &VoiceMeta, cx: &App) -> AnyElement {
     let play_bg = if v.playing {
         gpui::Background::from(white)
     } else {
-        gpui::linear_gradient(151.11, gpui::linear_color_stop(c(tok(idx::BRAND_460)), 0.1655), gpui::linear_color_stop(c(tok(idx::BRAND_560)), 1.0436))
+        gpui::linear_gradient(
+            151.11,
+            gpui::linear_color_stop(c(tok(idx::BRAND_460)), 0.1655),
+            gpui::linear_color_stop(c(tok(idx::BRAND_560)), 1.0436),
+        )
     };
-    let play_hover = gpui::linear_gradient(151.11, gpui::linear_color_stop(c(tok(idx::BRAND_400)), 0.1778), gpui::linear_color_stop(c(tok(idx::BRAND_460)), 0.8222));
+    let play_hover = gpui::linear_gradient(
+        151.11,
+        gpui::linear_color_stop(c(tok(idx::BRAND_400)), 0.1778),
+        gpui::linear_color_stop(c(tok(idx::BRAND_460)), 0.8222),
+    );
     let vol_open = cx.try_global::<Store>().is_some_and(|s| {
-        let open = s.vol_open.as_ref() == Some(&key) && s.vol_hide_at.is_none_or(|t| Instant::now() < t);
-        open || s.vol_drag.as_ref().is_some_and(|(k, _)| *k == key) || s.vol_keys.as_ref() == Some(&key)
+        let open =
+            s.vol_open.as_ref() == Some(&key) && s.vol_hide_at.is_none_or(|t| Instant::now() < t);
+        open || s.vol_drag.as_ref().is_some_and(|(k, _)| *k == key)
+            || s.vol_keys.as_ref() == Some(&key)
     });
-    let vol_color = state_mix(cx, &key, v.playing, c(tok(idx::INTERACTIVE_TEXT_DEFAULT)), c(tok(idx::BRAND_200)), ease_in_out);
-    let vol_hover_fg = if v.playing { white } else { c(tok(idx::INTERACTIVE_TEXT_HOVER)) };
-    let vol_active = if v.playing { c(tok(idx::BRAND_200)) } else { c(tok(idx::INTERACTIVE_TEXT_ACTIVE)) };
+    let vol_color = state_mix(
+        cx,
+        &key,
+        v.playing,
+        c(tok(idx::INTERACTIVE_TEXT_DEFAULT)),
+        c(tok(idx::BRAND_200)),
+        ease_in_out,
+    );
+    let vol_hover_fg = if v.playing {
+        white
+    } else {
+        c(tok(idx::INTERACTIVE_TEXT_HOVER))
+    };
+    let vol_active = if v.playing {
+        c(tok(idx::BRAND_200))
+    } else {
+        c(tok(idx::INTERACTIVE_TEXT_ACTIVE))
+    };
     let rate_group: SharedString = format!("vm-rate-{key}").into();
     let vol_group: SharedString = format!("vm-vol-{key}").into();
     let play_group: SharedString = format!("vm-play-{key}").into();
-    let rate_bg = state_mix(cx, &key, v.playing, c(tok(idx::BACKGROUND_MOD_SUBTLE)), c(tok(idx::INTERACTIVE_BACKGROUND_ACTIVE)), ease_in);
-    let rate_fg = state_mix(cx, &key, v.playing, c(tok(idx::INTERACTIVE_TEXT_DEFAULT)), c(tok(idx::BRAND_200)), ease_in);
-    let rate_hover_fg = if v.playing { white } else { c(tok(idx::INTERACTIVE_TEXT_ACTIVE)) };
-    let duration_color = state_mix(cx, &key, v.playing, c(tok(idx::INTERACTIVE_TEXT_DEFAULT)), white, ease_in_out);
+    let rate_bg = state_mix(
+        cx,
+        &key,
+        v.playing,
+        c(tok(idx::BACKGROUND_MOD_SUBTLE)),
+        c(tok(idx::INTERACTIVE_BACKGROUND_ACTIVE)),
+        ease_in,
+    );
+    let rate_fg = state_mix(
+        cx,
+        &key,
+        v.playing,
+        c(tok(idx::INTERACTIVE_TEXT_DEFAULT)),
+        c(tok(idx::BRAND_200)),
+        ease_in,
+    );
+    let rate_hover_fg = if v.playing {
+        white
+    } else {
+        c(tok(idx::INTERACTIVE_TEXT_ACTIVE))
+    };
+    let duration_color = state_mix(
+        cx,
+        &key,
+        v.playing,
+        c(tok(idx::INTERACTIVE_TEXT_DEFAULT)),
+        white,
+        ease_in_out,
+    );
     let rate_hover_bg = c(tok(idx::INTERACTIVE_BACKGROUND_HOVER));
     let rate_id: SharedString = format!("rate-{key}").into();
     let vol_id: SharedString = format!("vol-{key}").into();
     let rate_bg = hover_fade(cx, &rate_id, rate_hover_bg, rate_bg, ease_in);
     let rate_fg = hover_fade(cx, &rate_id, rate_hover_fg, rate_fg, ease_in);
     let vol_color = hover_fade(cx, &vol_id, vol_hover_fg, vol_color, ease_in_out);
-    let pressed_bg = if v.playing { gpui::Background::from(c(tok(idx::BRAND_360))) } else { play_bg };
-    let (icon_rest, icon_pressed) = if v.playing { (c(tok(idx::BRAND_500)), c(tok(idx::BRAND_500))) } else { (white, c(tok(idx::BRAND_360))) };
+    let pressed_bg = if v.playing {
+        gpui::Background::from(c(tok(idx::BRAND_360)))
+    } else {
+        play_bg
+    };
+    let (icon_rest, icon_pressed) = if v.playing {
+        (c(tok(idx::BRAND_500)), c(tok(idx::BRAND_500)))
+    } else {
+        (white, c(tok(idx::BRAND_360)))
+    };
     let play = div()
         .id(id("play"))
         .group(play_group.clone())
@@ -1427,7 +1887,9 @@ pub fn player(url: &SharedString, meta: &VoiceMeta, cx: &App) -> AnyElement {
                 .rounded_full()
                 .overflow_hidden()
                 .bg(play_bg)
-                .when(!v.playing, |d| d.group_hover(play_group.clone(), move |s| s.bg(play_hover)))
+                .when(!v.playing, |d| {
+                    d.group_hover(play_group.clone(), move |s| s.bg(play_hover))
+                })
                 .group_active(play_group.clone(), move |s| s.size(z(28.)).bg(pressed_bg))
                 .when(!v.playing, |d| {
                     d.child(
@@ -1438,17 +1900,25 @@ pub fn player(url: &SharedString, meta: &VoiceMeta, cx: &App) -> AnyElement {
                             .left_0()
                             .size_full()
                             .rounded_full()
-                            .group_active(play_group.clone(), |s| s.bg(gpui::hsla(0., 0., 0., 0.2))),
+                            .group_active(play_group.clone(), |s| {
+                                s.bg(gpui::hsla(0., 0., 0., 0.2))
+                            }),
                     )
                 })
                 .child(
                     svg()
-                        .path(phoenix_theme::icons::path(if v.playing { "pause" } else { "play" }))
+                        .path(phoenix_theme::icons::path(if v.playing {
+                            "pause"
+                        } else {
+                            "play"
+                        }))
                         .size(z(18.))
                         .flex_none()
                         .text_color(icon_rest)
                         .id("vm-play-icon")
-                        .group_active(play_group.clone(), move |s| s.size(z(15.75)).text_color(icon_pressed)),
+                        .group_active(play_group.clone(), move |s| {
+                            s.size(z(15.75)).text_color(icon_pressed)
+                        }),
                 ),
         )
         .on_click(move |_, window, cx| {
@@ -1473,7 +1943,9 @@ pub fn player(url: &SharedString, meta: &VoiceMeta, cx: &App) -> AnyElement {
                 .text_color(rate_fg)
                 .flex()
                 .justify_center()
-                .group_hover(rate_group, move |s| s.bg(rate_hover_bg).text_color(rate_hover_fg))
+                .group_hover(rate_group, move |s| {
+                    s.bg(rate_hover_bg).text_color(rate_hover_fg)
+                })
                 .child(SharedString::from(rate_label(vm::PLAYBACK_RATES[rate_ix]))),
         )
         .on_hover(move |over, window, cx| {
@@ -1530,7 +2002,11 @@ pub fn player(url: &SharedString, meta: &VoiceMeta, cx: &App) -> AnyElement {
                         st.vol_keys = Some(k_keys.clone());
                     } else {
                         let cur = slider_value(cx, &k_keys);
-                        let next = if k == "up" { (cur + 0.05).min(1.) } else { (cur - 0.05).max(0.) };
+                        let next = if k == "up" {
+                            (cur + 0.05).min(1.)
+                        } else {
+                            (cur - 0.05).max(0.)
+                        };
                         set_slider(&k_keys, next, cx);
                     }
                     window.refresh();
@@ -1545,7 +2021,9 @@ pub fn player(url: &SharedString, meta: &VoiceMeta, cx: &App) -> AnyElement {
                 _ => {}
             }
         })
-        .when(vol_open, |d| d.child(volume_slider(key.clone(), VOICE_SLIDER_LEFT, cx)));
+        .when(vol_open, |d| {
+            d.child(volume_slider(key.clone(), VOICE_SLIDER_LEFT, cx))
+        });
     div()
         .id(id("player"))
         .mt(z(4.))
@@ -1573,22 +2051,34 @@ pub fn player(url: &SharedString, meta: &VoiceMeta, cx: &App) -> AnyElement {
                 .border_color(c(tok(idx::BORDER_SUBTLE)))
                 .child(ripple_canvas(key.clone(), reduced).size_full()),
         )
-        .child(phoenix_ui_kit::focus_ring::ring(play, ring_key("play", &key), 16.))
+        .child(phoenix_ui_kit::focus_ring::ring(
+            play,
+            ring_key("play", &key),
+            16.,
+        ))
         .child(
-            div().id(id("wave")).relative().flex_none().w(z(canvas_width(f64::from(duration)))).h(z(32.)).my(z(-4.)).cursor_pointer().child(
-                wave_canvas(Wave {
-                    key: key.clone(),
-                    values,
-                    fluid: false,
-                    played: v.played,
-                    frac: v.current / duration,
-                    playing: v.playing,
-                    brand: true,
-                    entrance: None,
-                    duration,
-                })
-                .size_full(),
-            ),
+            div()
+                .id(id("wave"))
+                .relative()
+                .flex_none()
+                .w(z(canvas_width(f64::from(duration))))
+                .h(z(32.))
+                .my(z(-4.))
+                .cursor_pointer()
+                .child(
+                    wave_canvas(Wave {
+                        key: key.clone(),
+                        values,
+                        fluid: false,
+                        played: v.played,
+                        frac: v.current / duration,
+                        playing: v.playing,
+                        brand: true,
+                        entrance: None,
+                        duration,
+                    })
+                    .size_full(),
+                ),
         )
         .child(
             div()
@@ -1599,8 +2089,16 @@ pub fn player(url: &SharedString, meta: &VoiceMeta, cx: &App) -> AnyElement {
                 .text_color(duration_color)
                 .child(SharedString::from(format_secs(shown as u64))),
         )
-        .child(phoenix_ui_kit::focus_ring::ring(rate, ring_key("rate", &key), 4.))
-        .child(phoenix_ui_kit::focus_ring::ring(vol, ring_key("vol", &key), 4.))
+        .child(phoenix_ui_kit::focus_ring::ring(
+            rate,
+            ring_key("rate", &key),
+            4.,
+        ))
+        .child(phoenix_ui_kit::focus_ring::ring(
+            vol,
+            ring_key("vol", &key),
+            4.,
+        ))
         .child(view_tracker())
         .into_any_element()
 }
@@ -1617,7 +2115,11 @@ pub fn flow_text(text: &str) -> Vec<AnyElement> {
     text.split(' ')
         .filter(|w| !w.is_empty())
         .map(|w| {
-            div().flex_none().whitespace_nowrap().child(SharedString::from(format!("{w}\u{a0}"))).into_any_element()
+            div()
+                .flex_none()
+                .whitespace_nowrap()
+                .child(SharedString::from(format!("{w}\u{a0}")))
+                .into_any_element()
         })
         .collect()
 }
@@ -1634,17 +2136,29 @@ pub fn ensure_metadata(url: &SharedString, cx: &mut App) {
     cx.spawn(async move |cx| {
         use futures::AsyncReadExt;
         use gpui::http_client::{AsyncBody, Request};
-        let req = Request::builder().uri(u.as_str()).header("Range", phoenix_media::audio_file::METADATA_RANGE).body(AsyncBody::default());
+        let req = Request::builder()
+            .uri(u.as_str())
+            .header("Range", phoenix_media::audio_file::METADATA_RANGE)
+            .body(AsyncBody::default());
         let mut bytes = Vec::new();
         let ok = match req {
             Ok(req) => match http.send(req).await {
-                Ok(r) if r.status().is_success() => r.into_body().read_to_end(&mut bytes).await.is_ok(),
+                Ok(r) if r.status().is_success() => {
+                    r.into_body().read_to_end(&mut bytes).await.is_ok()
+                }
                 _ => false,
             },
             Err(_) => false,
         };
         let name = file_name(&u);
-        let secs = if ok { cx.background_spawn(async move { phoenix_media::audio_file::probe_duration(&bytes, &name) }).await } else { None };
+        let secs = if ok {
+            cx.background_spawn(
+                async move { phoenix_media::audio_file::probe_duration(&bytes, &name) },
+            )
+            .await
+        } else {
+            None
+        };
         cx.update(|cx| {
             if let Some(d) = secs {
                 let st = store(cx);
@@ -1667,7 +2181,14 @@ pub struct AttachmentView {
 
 pub fn attachment_view(cx: &App, url: &str) -> AttachmentView {
     let key = attachment_key(url);
-    let Some(st) = cx.try_global::<Store>() else { return AttachmentView { current: None, duration: None, playing: false, ended: false } };
+    let Some(st) = cx.try_global::<Store>() else {
+        return AttachmentView {
+            current: None,
+            duration: None,
+            playing: false,
+            ended: false,
+        };
+    };
     let duration = match st.audio.get(&key) {
         Some(Audio::Ready(p)) => Some(p.duration().as_secs_f32()),
         _ => st.meta.get(&key).copied().flatten(),
@@ -1675,11 +2196,19 @@ pub fn attachment_view(cx: &App, url: &str) -> AttachmentView {
     let v = view(cx, &key);
     let current = duration.map(|d| v.current.min(d));
     let ended = !v.playing && duration.is_some_and(|d| v.played && v.current >= d - 0.01);
-    AttachmentView { current, duration, playing: v.playing, ended }
+    AttachmentView {
+        current,
+        duration,
+        playing: v.playing,
+        ended,
+    }
 }
 
 pub fn playback(cx: &App) -> Option<f32> {
-    cx.try_global::<Store>()?.playing.as_ref().map(Playing::position)
+    cx.try_global::<Store>()?
+        .playing
+        .as_ref()
+        .map(Playing::position)
 }
 
 pub fn attachment_icon(v: &AttachmentView) -> &'static str {
@@ -1701,7 +2230,12 @@ pub fn control(id: String, icon: &'static str) -> gpui::Stateful<gpui::Div> {
     control_sized(id, icon, 24., 16.)
 }
 
-pub fn control_sized(id: String, icon: &'static str, size: f32, glyph: f32) -> gpui::Stateful<gpui::Div> {
+pub fn control_sized(
+    id: String,
+    icon: &'static str,
+    size: f32,
+    glyph: f32,
+) -> gpui::Stateful<gpui::Div> {
     let group = SharedString::from(id);
     div()
         .id(gpui::ElementId::Name(group.clone()))
@@ -1711,12 +2245,31 @@ pub fn control_sized(id: String, icon: &'static str, size: f32, glyph: f32) -> g
         .p(z(4.))
         .cursor_pointer()
         .active(|s| s.mt(z(1.)).mb(z(-1.)))
-        .child(svg().path(phoenix_theme::icons::path(icon)).flex_none().size(z(glyph)).text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))).group_hover(group, |s| s.text_color(gpui::white())))
+        .child(
+            svg()
+                .path(phoenix_theme::icons::path(icon))
+                .flex_none()
+                .size(z(glyph))
+                .text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))
+                .group_hover(group, |s| s.text_color(gpui::white())),
+        )
 }
 
-pub fn attachment_track(key: SharedString, frac: f32, duration: Option<f32>, cx: &App) -> gpui::Canvas<Hitbox> {
-    let hover = cx.try_global::<Store>().and_then(|s| s.track_hover.clone()).filter(|(k, _)| *k == key).map(|(_, f)| f);
-    let dragging = cx.try_global::<Store>().and_then(|s| s.seek.as_ref()).is_some_and(|s| s.key == key);
+pub fn attachment_track(
+    key: SharedString,
+    frac: f32,
+    duration: Option<f32>,
+    cx: &App,
+) -> gpui::Canvas<Hitbox> {
+    let hover = cx
+        .try_global::<Store>()
+        .and_then(|s| s.track_hover.clone())
+        .filter(|(k, _)| *k == key)
+        .map(|(_, f)| f);
+    let dragging = cx
+        .try_global::<Store>()
+        .and_then(|s| s.seek.as_ref())
+        .is_some_and(|s| s.key == key);
     gpui::canvas(
         |b, window, _| window.insert_hitbox(b, HitboxBehavior::Normal),
         move |b, hitbox, window, cx| {
@@ -1726,23 +2279,49 @@ pub fn attachment_track(key: SharedString, frac: f32, duration: Option<f32>, cx:
             let y = f32::from(b.origin.y) + (f32::from(b.size.height) - h6) / 2.;
             let x0 = f32::from(b.origin.x);
             let base = c(tok(idx::PRIMARY_300));
-            let bar = Bounds::new(gpui::point(px(x0 - edge), px(y)), gpui::size(px(w + 2. * edge), px(h6)));
+            let bar = Bounds::new(
+                gpui::point(px(x0 - edge), px(y)),
+                gpui::size(px(w + 2. * edge), px(h6)),
+            );
             let lit = hover.is_some() || dragging;
             if lit {
                 let sh = Bounds::new(gpui::point(bar.origin.x, bar.origin.y + z(1.)), bar.size);
-                window.paint_quad(gpui::fill(sh, c(tok(idx::OPACITY_BLACK_28))).corner_radii(px(edge)));
+                window.paint_quad(
+                    gpui::fill(sh, c(tok(idx::OPACITY_BLACK_28))).corner_radii(px(edge)),
+                );
             }
-            window.paint_quad(gpui::fill(bar, Hsla { a: base.a * 0.3, ..base }).corner_radii(px(edge)));
+            window.paint_quad(
+                gpui::fill(
+                    bar,
+                    Hsla {
+                        a: base.a * 0.3,
+                        ..base
+                    },
+                )
+                .corner_radii(px(edge)),
+            );
             if let Some(hf) = hover.filter(|_| !dragging) {
                 let pv = Bounds::new(bar.origin, gpui::size(px(w * hf + 2. * edge), px(h6)));
-                window.paint_quad(gpui::fill(pv, Hsla { a: 0.3, ..gpui::white() }).corner_radii(px(edge)));
+                window.paint_quad(
+                    gpui::fill(
+                        pv,
+                        Hsla {
+                            a: 0.3,
+                            ..gpui::white()
+                        },
+                    )
+                    .corner_radii(px(edge)),
+                );
             }
             let prog = Bounds::new(bar.origin, gpui::size(px(w * frac + 2. * edge), px(h6)));
             window.paint_quad(gpui::fill(prog, c(tok(idx::BRAND_500))).corner_radii(px(edge)));
             if lit {
                 let d = f32::from(z(10.));
                 let gx = x0 + w * frac;
-                let gb = Bounds::new(gpui::point(px(gx - d / 2.), px(y + h6 / 2. - d / 2.)), gpui::size(px(d), px(d)));
+                let gb = Bounds::new(
+                    gpui::point(px(gx - d / 2.), px(y + h6 / 2. - d / 2.)),
+                    gpui::size(px(d), px(d)),
+                );
                 window.paint_quad(gpui::fill(gb, c(tok(idx::BRAND_560))).corner_radii(px(d / 2.)));
             }
             let (k, hb) = (key.clone(), hitbox.clone());
@@ -1762,19 +2341,31 @@ pub fn attachment_track(key: SharedString, frac: f32, duration: Option<f32>, cx:
             let Some(duration) = duration else { return };
             let k = key.clone();
             window.on_mouse_event(move |e: &MouseDownEvent, phase, window, cx| {
-                if phase == DispatchPhase::Bubble && e.button == MouseButton::Left && hitbox.is_hovered(window) {
+                if phase == DispatchPhase::Bubble
+                    && e.button == MouseButton::Left
+                    && hitbox.is_hovered(window)
+                {
                     cx.stop_propagation();
                     seek_start(&k, frac_in(b, e.position.x), duration, b, cx);
                     window.refresh();
                 }
             });
-            if cx.try_global::<Store>().and_then(|s| s.seek.as_ref()).is_some_and(|s| s.key == key) {
-                let drag_b = cx.try_global::<Store>().and_then(|s| s.seek.as_ref()).map_or(b, |s| s.bounds);
+            if cx
+                .try_global::<Store>()
+                .and_then(|s| s.seek.as_ref())
+                .is_some_and(|s| s.key == key)
+            {
+                let drag_b = cx
+                    .try_global::<Store>()
+                    .and_then(|s| s.seek.as_ref())
+                    .map_or(b, |s| s.bounds);
                 window.on_mouse_event(move |e: &MouseMoveEvent, phase, window, cx| {
                     if phase == DispatchPhase::Capture {
                         return;
                     }
-                    let Some(s) = cx.try_global::<Store>().and_then(|s| s.seek.as_ref()) else { return };
+                    let Some(s) = cx.try_global::<Store>().and_then(|s| s.seek.as_ref()) else {
+                        return;
+                    };
                     let (k, d) = (s.key.clone(), s.duration);
                     seek_to(&k, frac_in(drag_b, e.position.x), d, cx);
                     window.refresh();
@@ -1818,7 +2409,8 @@ pub fn track_bubble(text: String, frac: f32) -> AnyElement {
                     gpui::canvas(
                         |_, _, _| {},
                         |b, _, window, _| {
-                            let (x, y, w, h) = (b.origin.x, b.origin.y, b.size.width, b.size.height);
+                            let (x, y, w, h) =
+                                (b.origin.x, b.origin.y, b.size.width, b.size.height);
                             let mut pb = gpui::PathBuilder::fill();
                             pb.move_to(gpui::point(x, y));
                             pb.line_to(gpui::point(x + w, y));
@@ -1837,15 +2429,26 @@ pub fn track_bubble(text: String, frac: f32) -> AnyElement {
 }
 
 pub fn media_key_volume(cx: &App, key: &SharedString) -> f32 {
-    cx.try_global::<Store>().map_or(1., |s| effective_volume(s, key))
+    cx.try_global::<Store>()
+        .map_or(1., |s| effective_volume(s, key))
 }
 
-pub fn media_volume_control(key: SharedString, id: String, size: f32, glyph: f32, cx: &App) -> AnyElement {
-    let muted = cx.try_global::<Store>().is_some_and(|s| s.muted.contains(&key));
+pub fn media_volume_control(
+    key: SharedString,
+    id: String,
+    size: f32,
+    glyph: f32,
+    cx: &App,
+) -> AnyElement {
+    let muted = cx
+        .try_global::<Store>()
+        .is_some_and(|s| s.muted.contains(&key));
     let slider = slider_value(cx, &key);
     let vol_open = cx.try_global::<Store>().is_some_and(|s| {
-        let open = s.vol_open.as_ref() == Some(&key) && s.vol_hide_at.is_none_or(|t| Instant::now() < t);
-        open || s.vol_drag.as_ref().is_some_and(|(k, _)| *k == key) || s.vol_keys.as_ref() == Some(&key)
+        let open =
+            s.vol_open.as_ref() == Some(&key) && s.vol_hide_at.is_none_or(|t| Instant::now() < t);
+        open || s.vol_drag.as_ref().is_some_and(|(k, _)| *k == key)
+            || s.vol_keys.as_ref() == Some(&key)
     });
     let (k_mute, k_enter, k_keys) = (key.clone(), key.clone(), key.clone());
     div()
@@ -1853,10 +2456,18 @@ pub fn media_volume_control(key: SharedString, id: String, size: f32, glyph: f32
         .relative()
         .flex_none()
         .size(z(size))
-        .child(control_sized(format!("{id}-volbtn"), volume_icon(muted, slider), size, glyph).on_click(move |_, window, cx| {
-            toggle_mute(&k_mute, cx);
-            window.refresh();
-        }))
+        .child(
+            control_sized(
+                format!("{id}-volbtn"),
+                volume_icon(muted, slider),
+                size,
+                glyph,
+            )
+            .on_click(move |_, window, cx| {
+                toggle_mute(&k_mute, cx);
+                window.refresh();
+            }),
+        )
         .on_hover(move |over, window, cx| {
             vol_hover(&k_enter, Some(*over), None, cx);
             window.refresh();
@@ -1866,34 +2477,51 @@ pub fn media_volume_control(key: SharedString, id: String, size: f32, glyph: f32
             if k == "up" || k == "down" {
                 cx.stop_propagation();
                 let cur = slider_value(cx, &k_keys);
-                let next = if k == "up" { (cur + 0.05).min(1.) } else { (cur - 0.05).max(0.) };
+                let next = if k == "up" {
+                    (cur + 0.05).min(1.)
+                } else {
+                    (cur - 0.05).max(0.)
+                };
                 set_slider(&k_keys, next, cx);
                 window.refresh();
             }
         })
-        .when(vol_open, |d| d.child(volume_slider(key, ATTACHMENT_SLIDER_LEFT, cx)))
+        .when(vol_open, |d| {
+            d.child(volume_slider(key, ATTACHMENT_SLIDER_LEFT, cx))
+        })
         .into_any_element()
 }
 
 pub fn attachment_controls(url: &SharedString, cx: &App) -> AnyElement {
     let key = attachment_key(url);
     let v = attachment_view(cx, url);
-    let (cur, dur) = phoenix_media::audio_file::duration_text(v.current.map(f64::from), v.duration.map(f64::from));
+    let (cur, dur) = phoenix_media::audio_file::duration_text(
+        v.current.map(f64::from),
+        v.duration.map(f64::from),
+    );
     let frac = match (v.current, v.duration) {
         (Some(c), Some(d)) if d > 0. => (c / d).clamp(0., 1.),
         _ => 0.,
     };
-    let hover = cx.try_global::<Store>().and_then(|s| s.track_hover.clone()).filter(|(k, _)| *k == key).map(|(_, f)| f);
-    let dragging = cx.try_global::<Store>().and_then(|s| s.seek.as_ref()).is_some_and(|s| s.key == key);
+    let hover = cx
+        .try_global::<Store>()
+        .and_then(|s| s.track_hover.clone())
+        .filter(|(k, _)| *k == key)
+        .map(|(_, f)| f);
+    let dragging = cx
+        .try_global::<Store>()
+        .and_then(|s| s.seek.as_ref())
+        .is_some_and(|s| s.key == key);
     let bubble = match (if dragging { Some(frac) } else { hover }, v.duration) {
         (Some(f), Some(d)) => Some((phoenix_media::audio_file::format_time(f64::from(f * d)), f)),
         _ => None,
     };
     let u1 = url.clone();
-    let play = control(format!("aplay-{url}"), attachment_icon(&v)).on_click(move |_, window, cx| {
-        attachment_toggle(&u1, cx);
-        window.refresh();
-    });
+    let play =
+        control(format!("aplay-{url}"), attachment_icon(&v)).on_click(move |_, window, cx| {
+            attachment_toggle(&u1, cx);
+            window.refresh();
+        });
     let time = div()
         .flex_none()
         .whitespace_nowrap()
@@ -1956,7 +2584,10 @@ mod tests {
     #[test]
     fn rate_labels() {
         let l: Vec<String> = vm::PLAYBACK_RATES.iter().map(|&r| rate_label(r)).collect();
-        assert_eq!(l, ["0.75X", "1X", "1.5X", "2X"].map(|s| s.strip_prefix('0').unwrap_or(s).to_string()));
+        assert_eq!(
+            l,
+            ["0.75X", "1X", "1.5X", "2X"].map(|s| s.strip_prefix('0').unwrap_or(s).to_string())
+        );
         assert_eq!(rate_label(0.75), ".75X");
     }
 
@@ -2042,17 +2673,37 @@ mod tests {
         assert_eq!(hover_out(Some(0.), false, hover, rest, ease_in), hover);
         let mid = hover_out(Some(100.), false, hover, rest, ease_in);
         assert!(mid.l > 0. && mid.l < 1.);
-        assert_eq!(hover_out(Some(HOVER_OUT_MS), false, hover, rest, ease_in), rest);
+        assert_eq!(
+            hover_out(Some(HOVER_OUT_MS), false, hover, rest, ease_in),
+            rest
+        );
         assert_eq!(hover_out(None, false, hover, rest, ease_in), rest);
     }
 
     #[test]
     fn send_colour_fades_over_250_ms() {
         let now = Instant::now();
-        let f = Fade { from: gpui::hsla(0., 0., 0., 1.), to: gpui::hsla(0., 0., 1., 1.), at: now };
+        let f = Fade {
+            from: gpui::hsla(0., 0., 0., 1.),
+            to: gpui::hsla(0., 0., 1., 1.),
+            at: now,
+        };
         assert_eq!(fade_shown(&f, now, SEND_FADE_MS, ease_in_out), f.from);
-        let half = fade_shown(&f, now + Duration::from_millis(125), SEND_FADE_MS, ease_in_out);
+        let half = fade_shown(
+            &f,
+            now + Duration::from_millis(125),
+            SEND_FADE_MS,
+            ease_in_out,
+        );
         assert!((half.l - 0.5).abs() < 0.05, "{half:?}");
-        assert_eq!(fade_shown(&f, now + Duration::from_millis(250), SEND_FADE_MS, ease_in_out), f.to);
+        assert_eq!(
+            fade_shown(
+                &f,
+                now + Duration::from_millis(250),
+                SEND_FADE_MS,
+                ease_in_out
+            ),
+            f.to
+        );
     }
 }

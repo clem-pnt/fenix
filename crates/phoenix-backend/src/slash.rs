@@ -13,7 +13,11 @@ pub const NUMBER: u64 = 10;
 pub const ATTACHMENT: u64 = 11;
 
 pub fn options(schema: &Value) -> &[Value] {
-    schema.get("options").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
+    schema
+        .get("options")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .unwrap_or(&[])
 }
 
 pub fn kind(o: &Value) -> u64 {
@@ -33,15 +37,23 @@ pub fn required(o: &Value) -> bool {
 }
 
 pub fn autocomplete(o: &Value) -> bool {
-    o.get("autocomplete").and_then(Value::as_bool).unwrap_or(false)
+    o.get("autocomplete")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
 }
 
 pub fn choices(o: &Value) -> Option<&[Value]> {
-    o.get("choices").and_then(Value::as_array).map(Vec::as_slice).filter(|c| !c.is_empty())
+    o.get("choices")
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .filter(|c| !c.is_empty())
 }
 
 pub fn choice_name(c: &Value) -> &str {
-    c.get("name_localized").and_then(Value::as_str).or_else(|| c.get("name").and_then(Value::as_str)).unwrap_or("")
+    c.get("name_localized")
+        .and_then(Value::as_str)
+        .or_else(|| c.get("name").and_then(Value::as_str))
+        .unwrap_or("")
 }
 
 pub fn leaves(cmd: &Value) -> Vec<(Vec<(u64, String)>, Value)> {
@@ -55,7 +67,10 @@ pub fn leaves(cmd: &Value) -> Vec<(Vec<(u64, String)>, Value)> {
             SUB => out.push((vec![(SUB, name(o).to_owned())], o.clone())),
             GROUP => {
                 for s in options(o).iter().filter(|s| kind(s) == SUB) {
-                    out.push((vec![(GROUP, name(o).to_owned()), (SUB, name(s).to_owned())], s.clone()));
+                    out.push((
+                        vec![(GROUP, name(o).to_owned()), (SUB, name(s).to_owned())],
+                        s.clone(),
+                    ));
                 }
             }
             _ => {}
@@ -74,7 +89,9 @@ pub fn display_name(cmd: &Value, path: &[(u64, String)]) -> String {
 }
 
 pub fn is_key(k: &str) -> bool {
-    !k.is_empty() && k.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-')
+    !k.is_empty()
+        && k.chars()
+            .all(|c| c.is_alphanumeric() || c == '_' || c == '-')
 }
 
 pub fn pairs(args: &str) -> Vec<(String, String)> {
@@ -98,7 +115,10 @@ pub fn pairs(args: &str) -> Vec<(String, String)> {
     out
 }
 
-pub fn key_spans(args: &str, offset: usize) -> Vec<(std::ops::Range<usize>, std::ops::Range<usize>, String)> {
+pub fn key_spans(
+    args: &str,
+    offset: usize,
+) -> Vec<(std::ops::Range<usize>, std::ops::Range<usize>, String)> {
     let mut out: Vec<(std::ops::Range<usize>, std::ops::Range<usize>, String)> = Vec::new();
     let mut at = 0;
     for word in args.split(' ') {
@@ -109,7 +129,11 @@ pub fn key_spans(args: &str, offset: usize) -> Vec<(std::ops::Range<usize>, std:
             if let Some(last) = out.last_mut() {
                 last.1.end = (start - 1).max(last.1.start);
             }
-            out.push((start..start + k.len() + 1, start + k.len() + 1..offset + args.len(), k.to_lowercase()));
+            out.push((
+                start..start + k.len() + 1,
+                start + k.len() + 1..offset + args.len(),
+                k.to_lowercase(),
+            ));
         }
         at += word.len() + 1;
     }
@@ -117,7 +141,11 @@ pub fn key_spans(args: &str, offset: usize) -> Vec<(std::ops::Range<usize>, std:
 }
 
 fn snowflake(v: &str) -> Option<String> {
-    let s = v.trim().trim_start_matches('<').trim_end_matches('>').trim_start_matches(['@', '#', '&', '!']);
+    let s = v
+        .trim()
+        .trim_start_matches('<')
+        .trim_end_matches('>')
+        .trim_start_matches(['@', '#', '&', '!']);
     (!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())).then(|| s.to_owned())
 }
 
@@ -145,7 +173,11 @@ pub fn invalid_message(o: &Value) -> String {
 }
 
 fn num_text(v: f64) -> String {
-    if v.fract() == 0.0 { format!("{}", v as i64) } else { format!("{v}") }
+    if v.fract() == 0.0 {
+        format!("{}", v as i64)
+    } else {
+        format!("{v}")
+    }
 }
 
 fn range_error(o: &Value, v: f64) -> Option<String> {
@@ -156,13 +188,17 @@ fn range_error(o: &Value, v: f64) -> Option<String> {
     if !low && !high {
         return None;
     }
-    Some(match (min, max) {
-        (Some(a), Some(b)) => phoenix_i18n::t!("slash.err_num_range", min = num_text(a), max = num_text(b)),
-        (Some(a), None) => phoenix_i18n::t!("slash.err_num_min", min = num_text(a)),
-        (None, Some(b)) => phoenix_i18n::t!("slash.err_num_max", max = num_text(b)),
-        _ => unreachable!(),
-    }
-    .to_string())
+    Some(
+        match (min, max) {
+            (Some(a), Some(b)) => {
+                phoenix_i18n::t!("slash.err_num_range", min = num_text(a), max = num_text(b))
+            }
+            (Some(a), None) => phoenix_i18n::t!("slash.err_num_min", min = num_text(a)),
+            (None, Some(b)) => phoenix_i18n::t!("slash.err_num_max", max = num_text(b)),
+            _ => unreachable!(),
+        }
+        .to_string(),
+    )
 }
 
 fn length_error(o: &Value, v: &str) -> Option<String> {
@@ -172,14 +208,16 @@ fn length_error(o: &Value, v: &str) -> Option<String> {
     if !min.is_some_and(|m| n < m) && !max.is_some_and(|m| n > m) {
         return None;
     }
-    Some(match (min, max) {
-        (Some(a), Some(b)) if a == b => phoenix_i18n::t!("slash.err_len_exact", n = a),
-        (Some(a), Some(b)) => phoenix_i18n::t!("slash.err_len_range", min = a, max = b),
-        (Some(a), None) => phoenix_i18n::t!("slash.err_len_min", min = a),
-        (None, Some(b)) => phoenix_i18n::t!("slash.err_len_max", max = b),
-        _ => unreachable!(),
-    }
-    .to_string())
+    Some(
+        match (min, max) {
+            (Some(a), Some(b)) if a == b => phoenix_i18n::t!("slash.err_len_exact", n = a),
+            (Some(a), Some(b)) => phoenix_i18n::t!("slash.err_len_range", min = a, max = b),
+            (Some(a), None) => phoenix_i18n::t!("slash.err_len_min", min = a),
+            (None, Some(b)) => phoenix_i18n::t!("slash.err_len_max", max = b),
+            _ => unreachable!(),
+        }
+        .to_string(),
+    )
 }
 
 fn choice_value(o: &Value, raw: &str) -> Option<Value> {
@@ -187,7 +225,18 @@ fn choice_value(o: &Value, raw: &str) -> Option<Value> {
     let t = raw.trim();
     cs.iter()
         .find(|c| choice_name(c) == t || c.get("name").and_then(Value::as_str) == Some(t))
-        .or_else(|| cs.iter().find(|c| c.get("value").map(|v| v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string())).as_deref() == Some(t)))
+        .or_else(|| {
+            cs.iter().find(|c| {
+                c.get("value")
+                    .map(|v| {
+                        v.as_str()
+                            .map(str::to_owned)
+                            .unwrap_or_else(|| v.to_string())
+                    })
+                    .as_deref()
+                    == Some(t)
+            })
+        })
         .and_then(|c| c.get("value").cloned())
 }
 
@@ -254,7 +303,11 @@ pub fn typed(o: &Value, raw: &str, auto: &[(String, Value)]) -> Result<Value, St
     })
 }
 
-pub fn leaf_values(leaf: &Value, args: &str, auto: &[(String, Value)]) -> Result<Vec<Value>, OptError> {
+pub fn leaf_values(
+    leaf: &Value,
+    args: &str,
+    auto: &[(String, Value)],
+) -> Result<Vec<Value>, OptError> {
     let opts = options(leaf);
     let mut given = pairs(args);
     if let Some((k, _)) = given.first_mut()
@@ -262,7 +315,12 @@ pub fn leaf_values(leaf: &Value, args: &str, auto: &[(String, Value)]) -> Result
     {
         match opts.iter().find(|o| required(o)).or(opts.first()) {
             Some(o) => *k = name(o).to_owned(),
-            None => return Err(OptError { option: String::new(), message: phoenix_i18n::t!("slash.no_options").into() }),
+            None => {
+                return Err(OptError {
+                    option: String::new(),
+                    message: phoenix_i18n::t!("slash.no_options").into(),
+                });
+            }
         }
     }
     let mut out = Vec::new();
@@ -271,20 +329,36 @@ pub fn leaf_values(leaf: &Value, args: &str, auto: &[(String, Value)]) -> Result
             Some(i) => {
                 let (_, v) = given.remove(i);
                 if v.trim().is_empty() {
-                    let message = if required(o) { phoenix_i18n::t!("slash.err_required").to_string() } else { invalid_message(o) };
-                    return Err(OptError { option: name(o).to_owned(), message });
+                    let message = if required(o) {
+                        phoenix_i18n::t!("slash.err_required").to_string()
+                    } else {
+                        invalid_message(o)
+                    };
+                    return Err(OptError {
+                        option: name(o).to_owned(),
+                        message,
+                    });
                 }
-                let value = typed(o, &v, auto).map_err(|message| OptError { option: name(o).to_owned(), message })?;
+                let value = typed(o, &v, auto).map_err(|message| OptError {
+                    option: name(o).to_owned(),
+                    message,
+                })?;
                 out.push(json!({ "type": kind(o), "name": name(o), "value": value }));
             }
             None if required(o) => {
-                return Err(OptError { option: name(o).to_owned(), message: phoenix_i18n::t!("slash.err_required").into() });
+                return Err(OptError {
+                    option: name(o).to_owned(),
+                    message: phoenix_i18n::t!("slash.err_required").into(),
+                });
             }
             None => {}
         }
     }
     if let Some((k, _)) = given.first() {
-        return Err(OptError { option: k.clone(), message: phoenix_i18n::t!("slash.err_unknown", name = k).into() });
+        return Err(OptError {
+            option: k.clone(),
+            message: phoenix_i18n::t!("slash.err_unknown", name = k).into(),
+        });
     }
     Ok(out)
 }
@@ -301,18 +375,30 @@ pub fn build_options(schema: &Value, args: &str) -> Result<Value, String> {
     let rest = args.trim();
     let leaves = leaves(schema);
     if leaves.len() == 1 && leaves[0].0.is_empty() {
-        return leaf_values(&leaves[0].1, rest, &[]).map(Value::Array).map_err(|e| e.message);
+        return leaf_values(&leaves[0].1, rest, &[])
+            .map(Value::Array)
+            .map_err(|e| e.message);
     }
     let words: Vec<&str> = rest.split_whitespace().collect();
     for (path, leaf) in &leaves {
         if words.len() >= path.len() && path.iter().zip(&words).all(|((_, p), w)| p == w) {
-            let skip: usize = words[..path.len()].iter().map(|w| w.len()).sum::<usize>() + path.len();
+            let skip: usize =
+                words[..path.len()].iter().map(|w| w.len()).sum::<usize>() + path.len();
             let tail = rest.get(skip.min(rest.len())..).unwrap_or("");
-            return leaf_values(leaf, tail, &[]).map(|v| wrap(path, v)).map_err(|e| e.message);
+            return leaf_values(leaf, tail, &[])
+                .map(|v| wrap(path, v))
+                .map_err(|e| e.message);
         }
     }
-    let names: Vec<String> = leaves.iter().map(|(p, _)| p.iter().map(|x| x.1.as_str()).collect::<Vec<_>>().join(" ")).collect();
-    Err(format!("{}: {}", phoenix_i18n::t!("slash.pick_sub"), names.join(", ")))
+    let names: Vec<String> = leaves
+        .iter()
+        .map(|(p, _)| p.iter().map(|x| x.1.as_str()).collect::<Vec<_>>().join(" "))
+        .collect();
+    Err(format!(
+        "{}: {}",
+        phoenix_i18n::t!("slash.pick_sub"),
+        names.join(", ")
+    ))
 }
 
 pub fn split_invocation(text: &str) -> Option<(&str, &str)> {
@@ -321,7 +407,11 @@ pub fn split_invocation(text: &str) -> Option<(&str, &str)> {
     (!n.is_empty()).then_some((n, rest))
 }
 
-pub fn match_command<'a, T>(text: &'a str, cmds: &'a [T], display: impl Fn(&T) -> &str) -> Option<(&'a T, &'a str)> {
+pub fn match_command<'a, T>(
+    text: &'a str,
+    cmds: &'a [T],
+    display: impl Fn(&T) -> &str,
+) -> Option<(&'a T, &'a str)> {
     let t = text.strip_prefix('/')?;
     let mut best: Option<(&T, &str)> = None;
     for c in cmds {
@@ -359,7 +449,14 @@ pub fn score(name: &str, description: &str, opts: &[Value], q: &str) -> Option<u
         return Some(0);
     }
     let (first, rest) = q.split_once(' ').unwrap_or((q.as_str(), ""));
-    if n.starts_with(first) && n.split(' ').skip(1).collect::<Vec<_>>().join(" ").starts_with(rest) && q.contains(' ') {
+    if n.starts_with(first)
+        && n.split(' ')
+            .skip(1)
+            .collect::<Vec<_>>()
+            .join(" ")
+            .starts_with(rest)
+        && q.contains(' ')
+    {
         return Some(1);
     }
     if n.contains(&q) {
@@ -400,10 +497,13 @@ mod tests {
     #[test]
     fn flat_options() {
         let o = build_options(&schema(), "user:<@!42> reason:being very rude days:3").unwrap();
-        assert_eq!(o, json!([
+        assert_eq!(
+            o,
+            json!([
             {"type":6,"name":"user","value":"42"},
             {"type":3,"name":"reason","value":"being very rude"},
-            {"type":4,"name":"days","value":3}]));
+            {"type":4,"name":"days","value":3}])
+        );
         assert_eq!(build_options(&schema(), "<@7>").unwrap()[0]["value"], "7");
         assert!(build_options(&schema(), "reason:x").is_err());
         assert!(build_options(&schema(), "user:1 days:x").is_err());
@@ -417,14 +517,22 @@ mod tests {
         let s = json!({"name":"list","options":[
             {"type":1,"name":"add","options":[{"type":3,"name":"item","required":true}]},
             {"type":2,"name":"cfg","options":[{"type":1,"name":"set","options":[{"type":5,"name":"on","required":true}]}]}]});
-        assert_eq!(build_options(&s, "add item:milk").unwrap(), json!([{"type":1,"name":"add","options":[{"type":3,"name":"item","value":"milk"}]}]));
+        assert_eq!(
+            build_options(&s, "add item:milk").unwrap(),
+            json!([{"type":1,"name":"add","options":[{"type":3,"name":"item","value":"milk"}]}])
+        );
         assert_eq!(
             build_options(&s, "cfg set on:True").unwrap(),
             json!([{"type":2,"name":"cfg","options":[{"type":1,"name":"set","options":[{"type":5,"name":"on","value":true}]}]}])
         );
         assert!(build_options(&s, "").is_err());
         let l = leaves(&s);
-        assert_eq!(l.iter().map(|(p, _)| display_name(&s, p)).collect::<Vec<_>>(), ["list add", "list cfg set"]);
+        assert_eq!(
+            l.iter()
+                .map(|(p, _)| display_name(&s, p))
+                .collect::<Vec<_>>(),
+            ["list add", "list cfg set"]
+        );
         assert_eq!(split_invocation("/ping"), Some(("ping", "")));
         assert_eq!(split_invocation("hi"), None);
     }
@@ -437,16 +545,25 @@ mod tests {
         let s = json!({"type":3,"name":"q","max_length":3});
         assert!(typed(&s, "abcd", &[]).is_err());
         let a = json!({"type":3,"name":"c","autocomplete":true});
-        assert_eq!(typed(&a, "Help", &[("Help".into(), json!("help"))]), Ok(json!("help")));
+        assert_eq!(
+            typed(&a, "Help", &[("Help".into(), json!("help"))]),
+            Ok(json!("help"))
+        );
     }
 
     #[test]
     fn longest_command_wins() {
         let cmds = ["info", "info activity", "id"];
-        assert_eq!(match_command("/info activity user:1", &cmds, |c| c), Some((&"info activity", "user:1")));
+        assert_eq!(
+            match_command("/info activity user:1", &cmds, |c| c),
+            Some((&"info activity", "user:1"))
+        );
         assert_eq!(match_command("/info", &cmds, |c| c), Some((&"info", "")));
         assert_eq!(match_command("/inf", &cmds, |c| c), None);
-        assert_eq!(option_at("member:<@1> role:ad", 19), Some(("role".into(), "ad".into())));
+        assert_eq!(
+            option_at("member:<@1> role:ad", 19),
+            Some(("role".into(), "ad".into()))
+        );
         assert_eq!(option_at("member:", 7), Some(("member".into(), "".into())));
         assert_eq!(option_at("", 0), None);
     }

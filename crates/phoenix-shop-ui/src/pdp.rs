@@ -1,12 +1,15 @@
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ObjectFit, ParentElement, SharedString, Styled, div, img, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ObjectFit, ParentElement, SharedString, Styled,
+    div, img, prelude::*,
+};
 use phoenix_api::rest::collectibles::LookSku;
 use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::collectibles::Kind;
 use phoenix_theme::{generated::idx, z};
 
 use crate::host::ShopHost;
-pub use crate::model::kind;
 use crate::model::card_of_look;
+pub use crate::model::kind;
 use crate::page::tk;
 
 pub const MODAL_W: f32 = 960.;
@@ -25,38 +28,66 @@ pub fn price(l: &LookSku, premium: bool) -> Option<Price> {
     let card = card_of_look(l)?;
     let base = card.base.clone();
     match (premium, card.nitro.clone(), base) {
-        (true, Some(n), Some(b)) if n.0 < b.0 => Some(Price { shown: n, former: Some(b), nitro: true }),
-        (true, Some(n), None) => Some(Price { shown: n, former: None, nitro: true }),
-        (_, _, Some(b)) => Some(Price { shown: b, former: None, nitro: false }),
+        (true, Some(n), Some(b)) if n.0 < b.0 => Some(Price {
+            shown: n,
+            former: Some(b),
+            nitro: true,
+        }),
+        (true, Some(n), None) => Some(Price {
+            shown: n,
+            former: None,
+            nitro: true,
+        }),
+        (_, _, Some(b)) => Some(Price {
+            shown: b,
+            former: None,
+            nitro: false,
+        }),
         _ => None,
     }
 }
 
 pub fn modal_width(viewport_w: f32) -> f32 {
-    if viewport_w > 0. { MODAL_W.min(viewport_w - 32.) } else { MODAL_W }
+    if viewport_w > 0. {
+        MODAL_W.min(viewport_w - 32.)
+    } else {
+        MODAL_W
+    }
 }
 
 pub fn fmt(p: &(i64, u32, String)) -> String {
     crate::model::format_price(p.0, p.1, &p.2)
 }
 
-
 fn avatar_with_deco<H: ShopHost>(app: &H, l: &LookSku, size: f32) -> AnyElement {
-    let deco = phoenix_model::deco::url(&l.item).or_else(|| phoenix_backend::types::collectibles::item_preview(Kind::Decoration, &l.item));
+    let deco = phoenix_model::deco::url(&l.item)
+        .or_else(|| phoenix_backend::types::collectibles::item_preview(Kind::Decoration, &l.item));
     let d = size * 1.2;
     div()
         .relative()
         .size(z(d))
         .flex_none()
-        .child(div().absolute().left(z((d - size) / 2.)).top(z((d - size) / 2.)).child(phoenix_ui_kit::avatar::avatar(Some(app.me()), size)))
+        .child(
+            div()
+                .absolute()
+                .left(z((d - size) / 2.))
+                .top(z((d - size) / 2.))
+                .child(phoenix_ui_kit::avatar::avatar(Some(app.me()), size)),
+        )
         .children(deco.map(|u| img(u).absolute().left_0().top_0().size(z(d))))
         .into_any_element()
 }
 
 fn left_preview<H: ShopHost>(app: &H, l: &LookSku) -> AnyElement {
-    let url = kind(l.kind).and_then(|k| phoenix_backend::types::collectibles::item_preview(k, &l.item));
+    let url =
+        kind(l.kind).and_then(|k| phoenix_backend::types::collectibles::item_preview(k, &l.item));
     match kind(l.kind) {
-        Some(Kind::Decoration) => div().flex().items_center().justify_center().child(avatar_with_deco(app, l, PREVIEW_AVATAR)).into_any_element(),
+        Some(Kind::Decoration) => div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(avatar_with_deco(app, l, PREVIEW_AVATAR))
+            .into_any_element(),
         Some(Kind::Effect) => div()
             .w(z(127.))
             .h(z(246.))
@@ -66,7 +97,12 @@ fn left_preview<H: ShopHost>(app: &H, l: &LookSku) -> AnyElement {
             .bg(tk(idx::BACKGROUND_MOD_STRONG))
             .children(url.map(|u| img(u).size_full().object_fit(ObjectFit::Cover)))
             .into_any_element(),
-        Some(Kind::Frame) => div().w(z(132.)).h(z(246.)).relative().children(url.map(|u| img(u).size_full().object_fit(ObjectFit::Contain))).into_any_element(),
+        Some(Kind::Frame) => div()
+            .w(z(132.))
+            .h(z(246.))
+            .relative()
+            .children(url.map(|u| img(u).size_full().object_fit(ObjectFit::Contain)))
+            .into_any_element(),
         Some(Kind::Nameplate) => div()
             .w(z(260.))
             .h(z(56.))
@@ -84,7 +120,14 @@ fn price_tag(p: &Price) -> AnyElement {
         .flex()
         .items_end()
         .children(p.former.as_ref().map(|f| {
-            div().mr(z(8.)).text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::MEDIUM).text_color(tk(idx::TEXT_MUTED)).line_through().child(fmt(f))
+            div()
+                .mr(z(8.))
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(tk(idx::TEXT_MUTED))
+                .line_through()
+                .child(fmt(f))
         }))
         .child(
             div()
@@ -92,8 +135,22 @@ fn price_tag(p: &Price) -> AnyElement {
                 .items_center()
                 .gap(z(4.))
                 .text_color(tk(idx::TEXT_DEFAULT))
-                .when(p.nitro, |d| d.child(gpui::svg().path(phoenix_theme::icons::path("nitro")).size(z(16.)).flex_none().text_color(tk(idx::TEXT_DEFAULT))))
-                .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).child(fmt(&p.shown))),
+                .when(p.nitro, |d| {
+                    d.child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("nitro"))
+                            .size(z(16.))
+                            .flex_none()
+                            .text_color(tk(idx::TEXT_DEFAULT)),
+                    )
+                })
+                .child(
+                    div()
+                        .text_size(z(16.))
+                        .line_height(z(20.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(fmt(&p.shown)),
+                ),
         )
         .into_any_element()
 }
@@ -110,8 +167,16 @@ fn overlay_icon_button(id: &'static str, icon: &'static str) -> gpui::Stateful<g
         .bg(tk(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_DEFAULT))
         .border_1()
         .border_color(tk(idx::CONTROL_OVERLAY_SECONDARY_BORDER_DEFAULT))
-        .hover(|s| s.bg(tk(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER)).border_color(tk(idx::CONTROL_OVERLAY_SECONDARY_BORDER_HOVER)))
-        .child(gpui::svg().path(phoenix_theme::icons::path(icon)).size(z(18.)).text_color(tk(idx::CONTROL_OVERLAY_SECONDARY_ICON_DEFAULT)))
+        .hover(|s| {
+            s.bg(tk(idx::CONTROL_OVERLAY_SECONDARY_BACKGROUND_HOVER))
+                .border_color(tk(idx::CONTROL_OVERLAY_SECONDARY_BORDER_HOVER))
+        })
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(icon))
+                .size(z(18.))
+                .text_color(tk(idx::CONTROL_OVERLAY_SECONDARY_ICON_DEFAULT)),
+        )
 }
 
 pub fn render<H: ShopHost>(app: &H, l: &LookSku, cx: &mut Context<H>) -> AnyElement {
@@ -127,8 +192,22 @@ pub fn render<H: ShopHost>(app: &H, l: &LookSku, cx: &mut Context<H>) -> AnyElem
         .pb(z(24.))
         .flex()
         .flex_col()
-        .child(div().mb(z(4.)).text_size(z(24.)).line_height(z(32.)).font_weight(FontWeight::SEMIBOLD).text_color(tk(idx::TEXT_STRONG)).child(SharedString::from(l.name.clone())))
-        .child(div().text_size(z(14.)).line_height(z(18.)).text_color(tk(idx::TEXT_DEFAULT)).child(SharedString::from(l.summary.clone())));
+        .child(
+            div()
+                .mb(z(4.))
+                .text_size(z(24.))
+                .line_height(z(32.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(tk(idx::TEXT_STRONG))
+                .child(SharedString::from(l.name.clone())),
+        )
+        .child(
+            div()
+                .text_size(z(14.))
+                .line_height(z(18.))
+                .text_color(tk(idx::TEXT_DEFAULT))
+                .child(SharedString::from(l.summary.clone())),
+        );
     let pricing = div()
         .flex_none()
         .flex()
@@ -140,18 +219,37 @@ pub fn render<H: ShopHost>(app: &H, l: &LookSku, cx: &mut Context<H>) -> AnyElem
                 .flex()
                 .gap(z(8.))
                 .child(
-                    phoenix_ui_kit::controls::button("pdp-buy", buy_label, phoenix_ui_kit::controls::BtnKind::Primary)
-                        .flex_1()
-                        .when(!l.shoppable, |d| d.opacity(0.5).cursor_not_allowed())
-                        .when(l.shoppable, |d| d.on_click(cx.listener(move |a, _, _, cx| a.open_shop_purchase(buy_look.clone(), false, cx)))),
+                    phoenix_ui_kit::controls::button(
+                        "pdp-buy",
+                        buy_label,
+                        phoenix_ui_kit::controls::BtnKind::Primary,
+                    )
+                    .flex_1()
+                    .when(!l.shoppable, |d| d.opacity(0.5).cursor_not_allowed())
+                    .when(l.shoppable, |d| {
+                        d.on_click(cx.listener(move |a, _, _, cx| {
+                            a.open_shop_purchase(buy_look.clone(), false, cx)
+                        }))
+                    }),
                 )
                 .child(
-                    phoenix_ui_kit::controls::button("pdp-gift", SharedString::default(), phoenix_ui_kit::controls::BtnKind::Primary)
-                        .flex_none()
-                        .w(z(40.))
-                        .px(z(0.))
-                        .child(gpui::svg().path(phoenix_theme::icons::path("gift")).size(z(20.)).text_color(gpui::white()))
-                        .on_click(cx.listener(move |a, _, _, cx| a.open_shop_purchase(gift_look.clone(), true, cx))),
+                    phoenix_ui_kit::controls::button(
+                        "pdp-gift",
+                        SharedString::default(),
+                        phoenix_ui_kit::controls::BtnKind::Primary,
+                    )
+                    .flex_none()
+                    .w(z(40.))
+                    .px(z(0.))
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("gift"))
+                            .size(z(20.))
+                            .text_color(gpui::white()),
+                    )
+                    .on_click(cx.listener(move |a, _, _, cx| {
+                        a.open_shop_purchase(gift_look.clone(), true, cx)
+                    })),
                 ),
         );
     let rail = div()
@@ -163,10 +261,20 @@ pub fn render<H: ShopHost>(app: &H, l: &LookSku, cx: &mut Context<H>) -> AnyElem
         .flex()
         .flex_col()
         .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .child(div().flex_1().min_h(z(207.)).overflow_hidden().flex().items_center().justify_center().child(left_preview(app, l)))
+        .child(
+            div()
+                .flex_1()
+                .min_h(z(207.))
+                .overflow_hidden()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(left_preview(app, l)),
+        )
         .child(info)
         .child(pricing);
-    let close = overlay_icon_button("pdp-close", "close").on_click(cx.listener(|a, _, _, cx| a.close_modal(cx)));
+    let close = overlay_icon_button("pdp-close", "close")
+        .on_click(cx.listener(|a, _, _, cx| a.close_modal(cx)));
     let big = match kind(l.kind) {
         Some(Kind::Decoration) => avatar_with_deco(app, l, 200.),
         _ => left_preview(app, l),
@@ -178,9 +286,35 @@ pub fn render<H: ShopHost>(app: &H, l: &LookSku, cx: &mut Context<H>) -> AnyElem
         .relative()
         .overflow_hidden()
         .bg(tk(idx::BACKGROUND_SURFACE_HIGHEST))
-        .children(l.background.clone().map(|u| img(SharedString::from(u)).absolute().top_0().left_0().size_full().object_fit(ObjectFit::Cover)))
-        .child(div().absolute().top_0().left_0().size_full().flex().items_center().justify_center().child(big))
-        .child(div().absolute().top(z(16.)).right(z(16.)).flex().items_start().gap(z(10.)).child(close));
+        .children(l.background.clone().map(|u| {
+            img(SharedString::from(u))
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .object_fit(ObjectFit::Cover)
+        }))
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(big),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(z(16.))
+                .right(z(16.))
+                .flex()
+                .items_start()
+                .gap(z(10.))
+                .child(close),
+        );
     let w = modal_width(phoenix_ui_kit::viewport::viewport_w_css());
     let el = div()
         .id("shop-pdp")
@@ -191,11 +325,21 @@ pub fn render<H: ShopHost>(app: &H, l: &LookSku, cx: &mut Context<H>) -> AnyElem
         .border_1()
         .border_color(tk(idx::BORDER_SUBTLE))
         .bg(tk(idx::BACKGROUND_SURFACE_HIGH))
-        .shadow(vec![gpui::BoxShadow { color: gpui::hsla(0., 0., 0., 0.24), offset: gpui::point(z(0.), z(12.)), blur_radius: z(24.), spread_radius: z(0.), inset: false }])
+        .shadow(vec![gpui::BoxShadow {
+            color: gpui::hsla(0., 0., 0., 0.24),
+            offset: gpui::point(z(0.), z(12.)),
+            blur_radius: z(24.),
+            spread_radius: z(0.),
+            inset: false,
+        }])
         .flex()
         .child(rail)
         .child(right);
-    phoenix_ui_kit::modal::frame("shop-pdp-modal", phoenix_modals_ui::card::close_action(cx), el)
+    phoenix_ui_kit::modal::frame(
+        "shop-pdp-modal",
+        phoenix_modals_ui::card::close_action(cx),
+        el,
+    )
 }
 
 #[cfg(test)]
@@ -204,7 +348,16 @@ mod tests {
     use serde_json::json;
 
     fn look(prices: serde_json::Value) -> LookSku {
-        LookSku { sku: 5, kind: 0, name: "Bunny".into(), shoppable: true, item: json!({"asset": "a"}), summary: String::new(), background: None, prices }
+        LookSku {
+            sku: 5,
+            kind: 0,
+            name: "Bunny".into(),
+            shoppable: true,
+            item: json!({"asset": "a"}),
+            summary: String::new(),
+            background: None,
+            prices,
+        }
     }
 
     fn tier(amount: i64) -> serde_json::Value {

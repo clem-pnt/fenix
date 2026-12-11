@@ -7,14 +7,14 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, Context, Entity, FontWeight, ImageSource, ParentElement, RenderImage, SharedString,
-    Styled, div, img, prelude::*,
+    AnyElement, App, Context, Entity, FontWeight, ImageSource, ParentElement, RenderImage,
+    SharedString, Styled, div, img, prelude::*,
 };
+use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::{
     guide::ProfileGame,
     home::{InviteKind, InvitePreview, NavReply, NavRequest},
 };
-use phoenix_backend::backend::Backend as _;
 use phoenix_model::{Id, ImageRef};
 use phoenix_theme::{generated::idx, tok, z};
 use phoenix_ui_kit::controls::{BtnKind, button_sm};
@@ -23,7 +23,13 @@ use crate::invite_kit::*;
 
 pub trait InviteHost: crate::host::ChatHost {
     fn refresh_invite(&self, needle: &str);
-    fn invite_accept(&mut self, code: String, guild: Option<Id>, channel: Option<Id>, cx: &mut Context<Self>);
+    fn invite_accept(
+        &mut self,
+        code: String,
+        guild: Option<Id>,
+        channel: Option<Id>,
+        cx: &mut Context<Self>,
+    );
     fn invite_goto(&mut self, guild: Id, channel: Option<Id>, cx: &mut Context<Self>);
     fn invite_open_dm(&mut self, user: Id, cx: &mut Context<Self>);
     fn invite_is_friend(&self, user: Id) -> bool;
@@ -128,7 +134,11 @@ pub fn render<H: InviteHost>(
                 State::Invalid => invalid(own),
                 State::Ready(p) => card(app, entity, &p, own),
             };
-            if i == 0 { el } else { div().mt(z(2.)).child(el).into_any_element() }
+            if i == 0 {
+                el
+            } else {
+                div().mt(z(2.)).child(el).into_any_element()
+            }
         })
         .collect()
 }
@@ -237,7 +247,11 @@ fn game_icon(guild: u64, g: &ProfileGame, tip: bool) -> gpui::Stateful<gpui::Div
                 .border_color(tk(idx::BORDER_MUTED))
                 .overflow_hidden()
                 .when_some(g.icon.clone(), |d, u| {
-                    d.child(img(ImageSource::from(SharedString::from(u))).size_full().object_fit(gpui::ObjectFit::Contain))
+                    d.child(
+                        img(ImageSource::from(SharedString::from(u)))
+                            .size_full()
+                            .object_fit(gpui::ObjectFit::Contain),
+                    )
                 }),
         )
         .when(g.high, |d| {
@@ -252,10 +266,19 @@ fn game_icon(guild: u64, g: &ProfileGame, tip: bool) -> gpui::Stateful<gpui::Div
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(gpui::svg().path(phoenix_theme::icons::path("picker/fire")).size(z(10.)).text_color(tk(idx::ORANGE_330))),
+                    .child(
+                        gpui::svg()
+                            .path(phoenix_theme::icons::path("picker/fire"))
+                            .size(z(10.))
+                            .text_color(tk(idx::ORANGE_330)),
+                    ),
             )
         });
-    if tip { el.tip(SharedString::from(g.name.clone())) } else { el }
+    if tip {
+        el.tip(SharedString::from(g.name.clone()))
+    } else {
+        el
+    }
 }
 
 fn games_row(guild: u64, games: &[ProfileGame]) -> Option<AnyElement> {
@@ -269,7 +292,10 @@ fn games_row(guild: u64, games: &[ProfileGame]) -> Option<AnyElement> {
                     .items_center()
                     .gap(z(8.))
                     .child(game_icon(guild, first, false))
-                    .child(text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT).child(SharedString::from(first.name.clone()))),
+                    .child(
+                        text(14., 18., FontWeight::MEDIUM, idx::TEXT_DEFAULT)
+                            .child(SharedString::from(first.name.clone())),
+                    ),
             )
             .into_any_element(),
         );
@@ -282,7 +308,13 @@ fn games_row(guild: u64, games: &[ProfileGame]) -> Option<AnyElement> {
             let names: Vec<String> = games[5..].iter().map(|g| g.name.clone()).collect();
             row.child(
                 game_icon(guild, last, false)
-                    .child(div().absolute().inset_0().rounded(z(4.)).bg(tk(idx::BACKGROUND_SCRIM)))
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .rounded(z(4.))
+                            .bg(tk(idx::BACKGROUND_SCRIM)),
+                    )
                     .child(
                         div()
                             .absolute()
@@ -290,7 +322,10 @@ fn games_row(guild: u64, games: &[ProfileGame]) -> Option<AnyElement> {
                             .flex()
                             .items_center()
                             .justify_center()
-                            .child(text(12., 16., FontWeight::NORMAL, idx::TEXT_OVERLAY_LIGHT).child(format!("+{n}"))),
+                            .child(
+                                text(12., 16., FontWeight::NORMAL, idx::TEXT_OVERLAY_LIGHT)
+                                    .child(format!("+{n}")),
+                            ),
                     )
                     .tip(SharedString::from(names.join("\n"))),
             )
@@ -300,11 +335,7 @@ fn games_row(guild: u64, games: &[ProfileGame]) -> Option<AnyElement> {
     Some(row.into_any_element())
 }
 
-fn profile_card<H: InviteHost>(
-    app: &H,
-    entity: &Entity<H>,
-    p: &Rc<InvitePreview>,
-) -> AnyElement {
+fn profile_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePreview>) -> AnyElement {
     let Some(gid) = p.guild else {
         return invalid(false);
     };
@@ -361,12 +392,10 @@ fn profile_card<H: InviteHost>(
     });
     let subtle = |s: SharedString| text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).child(s);
     let count = |on: bool, s: SharedString| {
-        div()
-            .flex()
-            .items_center()
-            .gap(z(4.))
-            .child(dot(on))
-            .child(text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).child(phoenix_ui_kit::bidi::words(s)))
+        div().flex().items_center().gap(z(4.)).child(dot(on)).child(
+            text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE)
+                .child(phoenix_ui_kit::bidi::words(s)),
+        )
     };
     let member = app.guilds().iter().any(|g| g.id == gid);
     let gated = features
@@ -395,7 +424,8 @@ fn profile_card<H: InviteHost>(
             p.channel_id,
         ))
     };
-    let has_body = !prof.description.is_empty() || !prof.traits.is_empty() || !prof.games.is_empty();
+    let has_body =
+        !prof.description.is_empty() || !prof.traits.is_empty() || !prof.games.is_empty();
     let games = games_row(gid.0, &prof.games);
     let mut traits = div().flex().flex_wrap().items_center().gap(z(4.));
     for tr in &prof.traits {
@@ -494,7 +524,9 @@ fn profile_card<H: InviteHost>(
                                 .text_ellipsis()
                                 .child(phoenix_ui_kit::emoji_text::label(name, 16.)),
                         )
-                        .when(features.iter().any(|f| f == "VERIFIED"), |d| d.child(verified_badge()))
+                        .when(features.iter().any(|f| f == "VERIFIED"), |d| {
+                            d.child(verified_badge())
+                        })
                         .children(tag),
                 )
                 .child(
@@ -577,16 +609,20 @@ fn profile_card<H: InviteHost>(
         card.h(z(h + 36. + 48.))
             .child(
                 div().mx(z(16.)).child(
-                    button_sm(("invite-hide", gid.0), phoenix_i18n::t!("invite.card.hide_details"), BtnKind::Secondary)
-                        .text_size(z(12.))
-                        .line_height(z(16.))
-                        .on_click(move |_, _, cx| {
-                            EXPANDED.with(|e| e.borrow_mut().remove(&toggle_key));
-                            toggle.update(cx, |a, cx| {
-                                a.refresh_invite(&toggle_key);
-                                cx.notify();
-                            });
-                        }),
+                    button_sm(
+                        ("invite-hide", gid.0),
+                        phoenix_i18n::t!("invite.card.hide_details"),
+                        BtnKind::Secondary,
+                    )
+                    .text_size(z(12.))
+                    .line_height(z(16.))
+                    .on_click(move |_, _, cx| {
+                        EXPANDED.with(|e| e.borrow_mut().remove(&toggle_key));
+                        toggle.update(cx, |a, cx| {
+                            a.refresh_invite(&toggle_key);
+                            cx.notify();
+                        });
+                    }),
                 ),
             )
             .child(footer)
@@ -756,9 +792,7 @@ fn group_card<H: InviteHost>(
     p: &Rc<InvitePreview>,
     own: bool,
 ) -> AnyElement {
-    let known = p
-        .channel_id
-        .is_some_and(|ch| app.channel(ch).is_some());
+    let known = p.channel_id.is_some_and(|ch| app.channel(ch).is_some());
     let head = if own {
         phoenix_i18n::t!("invite.card.sent_to")
     } else {
@@ -793,7 +827,9 @@ fn group_card<H: InviteHost>(
                 let user = app.user(u);
                 (
                     Some(u),
-                    user.map_or(ImageRef::Default(((u.0 >> 22) % 6) as u8), |x| x.avatar.clone()),
+                    user.map_or(ImageRef::Default(((u.0 >> 22) % 6) as u8), |x| {
+                        x.avatar.clone()
+                    }),
                     user.map(|x| x.display_name.clone()).unwrap_or_default(),
                 )
             })
@@ -804,20 +840,28 @@ fn group_card<H: InviteHost>(
             .map(|r| {
                 (
                     r.id,
-                    r.avatar.clone().unwrap_or(ImageRef::Default(r.id.map_or(0, |u| ((u.0 >> 22) % 6) as u8))),
+                    r.avatar.clone().unwrap_or(ImageRef::Default(
+                        r.id.map_or(0, |u| ((u.0 >> 22) % 6) as u8),
+                    )),
                     r.name.clone(),
                 )
             })
             .collect(),
     };
-    let count = if people.is_empty() { p.recipients.len() } else { people.len() };
+    let count = if people.is_empty() {
+        p.recipients.len()
+    } else {
+        people.len()
+    };
     let detail = div()
         .flex()
         .items_center()
         .gap(z(8.))
         .child(
             text(14., 18., FontWeight::MEDIUM, idx::TEXT_MUTED)
-                .when(!people.is_empty(), |d| d.cursor_pointer().hover(|s| s.underline()))
+                .when(!people.is_empty(), |d| {
+                    d.cursor_pointer().hover(|s| s.underline())
+                })
                 .child(members_label(count as u64)),
         )
         .into_any_element();
@@ -846,12 +890,20 @@ fn group_card<H: InviteHost>(
         .into_any_element()
 }
 
-pub fn summary_avatars(people: &[(Option<Id>, ImageRef, SharedString)], max: usize, size: f32) -> Option<AnyElement> {
+pub fn summary_avatars(
+    people: &[(Option<Id>, ImageRef, SharedString)],
+    max: usize,
+    size: f32,
+) -> Option<AnyElement> {
     if people.is_empty() {
         return None;
     }
     let overflow = people.len() > max;
-    let shown = if overflow { max - 1 } else { people.len().min(max) };
+    let shown = if overflow {
+        max - 1
+    } else {
+        people.len().min(max)
+    };
     let ring = size / 24.;
     let mut row = div().ml(z(4.)).flex_none().flex().items_center();
     for (k, (_, img_ref, _)) in people.iter().take(shown).enumerate() {
@@ -892,7 +944,11 @@ pub fn summary_avatars(people: &[(Option<Id>, ImageRef, SharedString)], max: usi
                         .justify_center()
                         .child(
                             text(14., 18., FontWeight::MEDIUM, idx::INTERACTIVE_TEXT_DEFAULT)
-                                .child(if more > 99 { ">99".to_owned() } else { format!("+{more}") }),
+                                .child(if more > 99 {
+                                    ">99".to_owned()
+                                } else {
+                                    format!("+{more}")
+                                }),
                         ),
                 ),
         );

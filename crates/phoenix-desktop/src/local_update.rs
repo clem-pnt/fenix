@@ -47,7 +47,10 @@ pub fn observe(baseline: Option<&str>, current: Option<&str>, exe: &Path) -> Opt
     if baseline == Some(current) {
         return None;
     }
-    Some(UpdateStatus::ReadyToRestart { release: release_for(current), path: exe.to_path_buf() })
+    Some(UpdateStatus::ReadyToRestart {
+        release: release_for(current),
+        path: exe.to_path_buf(),
+    })
 }
 
 fn refresh(dir: &Path, exe: &Path) -> bool {
@@ -70,7 +73,9 @@ fn watch_loop(dir: PathBuf, exe: PathBuf, on_change: Arc<dyn Fn() + Send + Sync>
     if fd < 0 {
         return;
     }
-    let Ok(cdir) = CString::new(dir.as_os_str().as_bytes()) else { return };
+    let Ok(cdir) = CString::new(dir.as_os_str().as_bytes()) else {
+        return;
+    };
     let mask = libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO | libc::IN_CREATE;
     // SAFETY: fd is a live inotify descriptor and cdir is a NUL-terminated path.
     if unsafe { libc::inotify_add_watch(fd, cdir.as_ptr(), mask) } < 0 {
@@ -85,7 +90,11 @@ fn watch_loop(dir: PathBuf, exe: PathBuf, on_change: Arc<dyn Fn() + Send + Sync>
         if n <= 0 {
             break;
         }
-        if event_names(&buf[..n as usize]).iter().any(|name| name == REV_FILE) && refresh(&dir, &exe) {
+        if event_names(&buf[..n as usize])
+            .iter()
+            .any(|name| name == REV_FILE)
+            && refresh(&dir, &exe)
+        {
             on_change();
         }
     }
@@ -99,7 +108,8 @@ pub fn event_names(buf: &[u8]) -> Vec<String> {
     let mut names = Vec::new();
     let mut at = 0;
     while at + head <= buf.len() {
-        let len = u32::from_ne_bytes([buf[at + 12], buf[at + 13], buf[at + 14], buf[at + 15]]) as usize;
+        let len =
+            u32::from_ne_bytes([buf[at + 12], buf[at + 13], buf[at + 14], buf[at + 15]]) as usize;
         let start = at + head;
         let end = (start + len).min(buf.len());
         let raw = &buf[start..end];
@@ -111,19 +121,22 @@ pub fn event_names(buf: &[u8]) -> Vec<String> {
 }
 
 pub fn start(on_change: Arc<dyn Fn() + Send + Sync>) {
-    let Ok(exe) = std::env::current_exe() else { return };
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
     let Some(dir) = install_dir(&exe) else { return };
     if BASELINE.set(read_rev(&dir)).is_err() {
         return;
     }
     #[cfg(target_os = "linux")]
     {
-        let _ = std::thread::Builder::new().name("phoenix-local-update".into()).spawn(move || watch_loop(dir, exe, on_change));
+        let _ = std::thread::Builder::new()
+            .name("phoenix-local-update".into())
+            .spawn(move || watch_loop(dir, exe, on_change));
     }
     #[cfg(not(target_os = "linux"))]
     let _ = (dir, exe, on_change);
 }
-
 
 pub fn encode_bounds(b: &WindowBounds) -> String {
     let (kind, r) = match b {
@@ -132,7 +145,13 @@ pub fn encode_bounds(b: &WindowBounds) -> String {
         WindowBounds::Fullscreen(r) => ("f", r),
     };
     let f = |p: Pixels| f32::from(p).round() as i64;
-    format!("{kind},{},{},{},{}", f(r.origin.x), f(r.origin.y), f(r.size.width), f(r.size.height))
+    format!(
+        "{kind},{},{},{},{}",
+        f(r.origin.x),
+        f(r.origin.y),
+        f(r.size.width),
+        f(r.size.height)
+    )
 }
 
 pub fn decode_bounds(raw: &str) -> Option<WindowBounds> {
@@ -165,7 +184,10 @@ pub fn restored_bounds() -> Option<WindowBounds> {
 pub fn route_url(guild: Option<u64>, channel: Option<u64>) -> Option<String> {
     let channel = channel?;
     let guild = guild.map_or_else(|| "@me".to_string(), |g| g.to_string());
-    Some(format!("{}://-/channels/{guild}/{channel}", crate::deeplink::PROTOCOL))
+    Some(format!(
+        "{}://-/channels/{guild}/{channel}",
+        crate::deeplink::PROTOCOL
+    ))
 }
 
 pub fn restart_args(args: &[String], url: Option<&str>) -> Vec<String> {
@@ -207,7 +229,9 @@ pub fn pending() -> bool {
 }
 
 pub fn exec_pending() {
-    let Some(r) = PENDING.lock().take() else { return };
+    let Some(r) = PENDING.lock().take() else {
+        return;
+    };
     let mut cmd = std::process::Command::new(&r.exe);
     cmd.args(&r.args);
     if let Some(b) = &r.bounds {
@@ -234,7 +258,11 @@ mod tests {
         let exe = Path::new("/opt/phx/fenix");
         assert_eq!(observe(Some("abc"), Some("abc"), exe), None);
         assert_eq!(observe(Some("abc"), None, exe), None);
-        let Some(UpdateStatus::ReadyToRestart { release, path }) = observe(Some("abc"), Some("def"), exe) else { panic!("not ready") };
+        let Some(UpdateStatus::ReadyToRestart { release, path }) =
+            observe(Some("abc"), Some("def"), exe)
+        else {
+            panic!("not ready")
+        };
         assert_eq!(release.tag, "main@def");
         assert_eq!(path, exe);
         assert!(observe(None, Some("def"), exe).is_some());
@@ -268,13 +296,20 @@ mod tests {
             buf.extend(ev);
             buf.extend(n);
         }
-        assert_eq!(event_names(&buf), vec!["fenix.new".to_string(), "REV".to_string()]);
+        assert_eq!(
+            event_names(&buf),
+            vec!["fenix.new".to_string(), "REV".to_string()]
+        );
     }
 
     #[test]
     fn bounds_round_trip() {
         let r = Bounds::new(point(px(120.), px(80.)), size(px(1280.), px(720.)));
-        for b in [WindowBounds::Windowed(r), WindowBounds::Maximized(r), WindowBounds::Fullscreen(r)] {
+        for b in [
+            WindowBounds::Windowed(r),
+            WindowBounds::Maximized(r),
+            WindowBounds::Fullscreen(r),
+        ] {
             assert_eq!(decode_bounds(&encode_bounds(&b)), Some(b));
         }
         assert_eq!(decode_bounds("w,1,2,0,5"), None);
@@ -285,11 +320,33 @@ mod tests {
     #[test]
     fn restart_keeps_flags_and_replaces_the_route() {
         let url = route_url(Some(1369382919948210248), Some(1576039645127385188));
-        assert_eq!(url.as_deref(), Some("discord://-/channels/1369382919948210248/1576039645127385188"));
-        assert_eq!(route_url(None, Some(5)).as_deref(), Some("discord://-/channels/@me/5"));
+        assert_eq!(
+            url.as_deref(),
+            Some("discord://-/channels/1369382919948210248/1576039645127385188")
+        );
+        assert_eq!(
+            route_url(None, Some(5)).as_deref(),
+            Some("discord://-/channels/@me/5")
+        );
         assert_eq!(route_url(Some(1), None), None);
-        let args: Vec<String> = ["phx", "--multi-instance", "discord://-/channels/1/2", "--url", "--", "discord://x"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(restart_args(&args, url.as_deref()), vec!["--multi-instance".to_string(), url.clone().unwrap()]);
-        assert_eq!(restart_args(&args[..2], None), vec!["--multi-instance".to_string()]);
+        let args: Vec<String> = [
+            "phx",
+            "--multi-instance",
+            "discord://-/channels/1/2",
+            "--url",
+            "--",
+            "discord://x",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            restart_args(&args, url.as_deref()),
+            vec!["--multi-instance".to_string(), url.clone().unwrap()]
+        );
+        assert_eq!(
+            restart_args(&args[..2], None),
+            vec!["--multi-instance".to_string()]
+        );
     }
 }

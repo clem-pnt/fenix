@@ -17,7 +17,10 @@ fn trimmer() -> &'static Trimmer {
             .stack_size(64 * 1024)
             .spawn(run)
             .ok();
-        Trimmer { due: Mutex::new(None), wake: Condvar::new() }
+        Trimmer {
+            due: Mutex::new(None),
+            wake: Condvar::new(),
+        }
     })
 }
 
@@ -69,10 +72,19 @@ fn trim() {
 pub fn map_file(path: &std::path::Path) -> Option<&'static [u8]> {
     use std::os::fd::AsRawFd;
     let file = std::fs::File::open(path).ok()?;
-    let len = usize::try_from(file.metadata().ok()?.len()).ok().filter(|l| *l > 0)?;
+    let len = usize::try_from(file.metadata().ok()?.len())
+        .ok()
+        .filter(|l| *l > 0)?;
     // SAFETY: read-only private mapping that is never unmapped, so the slice lives for the whole process.
     unsafe {
-        let ptr = libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ, libc::MAP_PRIVATE, file.as_raw_fd(), 0);
+        let ptr = libc::mmap(
+            std::ptr::null_mut(),
+            len,
+            libc::PROT_READ,
+            libc::MAP_PRIVATE,
+            file.as_raw_fd(),
+            0,
+        );
         if ptr == libc::MAP_FAILED {
             return None;
         }

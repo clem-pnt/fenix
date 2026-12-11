@@ -1,13 +1,15 @@
 use std::rc::Rc;
 
 use chrono::Local;
-use gpui::{AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, App, Context, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
+};
 use phoenix_host::AppHost;
-use phoenix_model::Id;
 use phoenix_modals_ui::{
     card::{card, close_action},
     fields::field_label,
 };
+use phoenix_model::Id;
 use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::{
     context_menu::MenuItem,
@@ -126,13 +128,13 @@ fn field<H: ScheduledHost>(
         .on_click(cx.listener(move |_, _, _, cx| {
             let mut at = None;
             H::with_picker(&mut |p| {
-                    p.open = if p.open == Some(which) {
-                        None
-                    } else {
-                        Some(which)
-                    };
-                    p.month = None;
-                    at = (p.open == Some(1)).then_some(p.at);
+                p.open = if p.open == Some(which) {
+                    None
+                } else {
+                    Some(which)
+                };
+                p.month = None;
+                at = (p.open == Some(1)).then_some(p.at);
             });
             if let Some(at) = at {
                 let ix = slots(local(at).date_naive())
@@ -145,7 +147,10 @@ fn field<H: ScheduledHost>(
         }))
 }
 
-fn list<H: ScheduledHost>(options: Vec<(SharedString, i64, bool)>, cx: &mut Context<H>) -> AnyElement {
+fn list<H: ScheduledHost>(
+    options: Vec<(SharedString, i64, bool)>,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let scroll = LIST_SCROLL.with(|h| h.clone());
     time_list(
         options,
@@ -269,9 +274,15 @@ pub fn render<H: ScheduledHost>(p: &Picker, cx: &mut Context<H>) -> AnyElement {
             phoenix_i18n::t!("common.save"),
         )
     } else if existing.is_some() {
-        (phoenix_i18n::t!("sched.update_title"), phoenix_i18n::t!("sched.update"))
+        (
+            phoenix_i18n::t!("sched.update_title"),
+            phoenix_i18n::t!("sched.update"),
+        )
     } else {
-        (phoenix_i18n::t!("sched.title"), phoenix_i18n::t!("sched.set"))
+        (
+            phoenix_i18n::t!("sched.title"),
+            phoenix_i18n::t!("sched.set"),
+        )
     };
     let footer = div()
         .w_full()

@@ -52,7 +52,8 @@ impl Store {
         let p = self.path(url);
         let tmp = p.with_extension("part");
         if fs::write(&tmp, bytes).is_ok() && fs::rename(&tmp, &p).is_ok() {
-            let used = self.used.fetch_add(bytes.len() as u64, Ordering::Relaxed) + bytes.len() as u64;
+            let used =
+                self.used.fetch_add(bytes.len() as u64, Ordering::Relaxed) + bytes.len() as u64;
             if used > self.cap {
                 self.evict();
             }
@@ -78,7 +79,13 @@ fn evict_dir(dir: &Path, target: u64) -> u64 {
         .flatten()
         .filter_map(|e| {
             let m = e.metadata().ok()?;
-            m.is_file().then(|| (m.modified().unwrap_or(SystemTime::UNIX_EPOCH), m.len(), e.path()))
+            m.is_file().then(|| {
+                (
+                    m.modified().unwrap_or(SystemTime::UNIX_EPOCH),
+                    m.len(),
+                    e.path(),
+                )
+            })
         })
         .collect();
     let mut total: u64 = files.iter().map(|f| f.1).sum();
@@ -106,7 +113,12 @@ impl CachingHttpClient {
 
     pub fn with_dir(inner: Arc<dyn HttpClient>, dir: Option<PathBuf>, cap: u64) -> Self {
         let store = dir.filter(|d| fs::create_dir_all(d).is_ok()).map(|dir| {
-            let s = Arc::new(Store { dir, cap, used: AtomicU64::new(0), evicting: AtomicBool::new(true) });
+            let s = Arc::new(Store {
+                dir,
+                cap,
+                used: AtomicU64::new(0),
+                evicting: AtomicBool::new(true),
+            });
             let bg = s.clone();
             std::thread::Builder::new()
                 .name("media-cache-scan".into())
@@ -126,7 +138,9 @@ impl CachingHttpClient {
 /// served by the instance itself, under the same paths.
 pub fn instance_media(url: &str) -> Option<String> {
     let base = phoenix_api::instance::base()?;
-    let rest = url.strip_prefix("https://cdn.discordapp.com/").or_else(|| url.strip_prefix("https://media.discordapp.net/"))?;
+    let rest = url
+        .strip_prefix("https://cdn.discordapp.com/")
+        .or_else(|| url.strip_prefix("https://media.discordapp.net/"))?;
     Some(format!("{base}/{rest}"))
 }
 
@@ -139,7 +153,10 @@ impl HttpClient for CachingHttpClient {
         self.inner.proxy()
     }
 
-    fn send(&self, mut req: Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
+    fn send(
+        &self,
+        mut req: Request<AsyncBody>,
+    ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
         if let Some(uri) = instance_media(&req.uri().to_string()).and_then(|u| u.parse().ok()) {
             *req.uri_mut() = uri;
         }
@@ -153,7 +170,9 @@ impl HttpClient for CachingHttpClient {
             if let Some(mut bytes) = store.read(&url) {
                 super::frame_delay::normalize(&mut bytes);
                 phoenix_base::perf::span("media_disk", t0);
-                return Ok(Response::builder().status(200).body(AsyncBody::from(bytes))?);
+                return Ok(Response::builder()
+                    .status(200)
+                    .body(AsyncBody::from(bytes))?);
             }
             let resp = inner.send(req).await?;
             phoenix_base::perf::span("media_net", t0);
@@ -184,7 +203,12 @@ mod tests {
             let p = dir.join(name);
             fs::write(&p, [0u8; 100]).unwrap();
             let t = SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1000 + i as u64);
-            fs::File::options().write(true).open(&p).unwrap().set_modified(t).unwrap();
+            fs::File::options()
+                .write(true)
+                .open(&p)
+                .unwrap()
+                .set_modified(t)
+                .unwrap();
         }
         assert_eq!(evict_dir(&dir, 200), 200);
         assert!(!dir.join("old").exists());

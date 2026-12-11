@@ -5,13 +5,16 @@ use super::{Body, RestClient};
 use crate::error::Result;
 
 pub const CATEGORIES_V2: &str = "/collectibles-categories/v2?include_bundles=true&variants_return_style=2&skip_num_categories=0";
-pub const SHOP_HOME: &str = "/collectibles-shop?include_bundles=true&variants_return_style=2&include_dynamic_blocks=true";
+pub const SHOP_HOME: &str =
+    "/collectibles-shop?include_bundles=true&variants_return_style=2&include_dynamic_blocks=true";
 pub const PURCHASES: &str = "/users/@me/collectibles-purchases?variants_return_style=2";
 
 pub const COLLECTIBLES_APPLICATION_ID: &str = "1096190356233670716";
-pub const STOREFRONT_PROMOTIONS: &str = "/storefront/promotions?application_ids=1096190356233670716";
+pub const STOREFRONT_PROMOTIONS: &str =
+    "/storefront/promotions?application_ids=1096190356233670716";
 pub const SEQUENCED_OFFERS: &str = "/collectibles-collection-sequenced-offers";
-pub const RECOMMENDED_ITEMS: &str = "/storefront/recommended-items?application_ids=1096190356233670716&limit=100";
+pub const RECOMMENDED_ITEMS: &str =
+    "/storefront/recommended-items?application_ids=1096190356233670716&limit=100";
 
 pub const PREMIUM_TYPE_NITRO: u64 = 2;
 
@@ -25,7 +28,9 @@ pub fn shop_tab_path(tab: &str) -> String {
 
 pub fn storefront_skus_path(skus: &[u64], locale: &str) -> String {
     let ids: String = skus.iter().map(|s| format!("sku_ids={s}&")).collect();
-    format!("{STOREFRONT_SKUS}?{ids}locale={locale}&with_bundled_skus=true&include_google_sku_ids=false&ignore_cache=false")
+    format!(
+        "{STOREFRONT_SKUS}?{ids}locale={locale}&with_bundled_skus=true&include_google_sku_ids=false&ignore_cache=false"
+    )
 }
 
 pub fn storefront_pricing_path(skus: &[u64]) -> String {
@@ -34,11 +39,17 @@ pub fn storefront_pricing_path(skus: &[u64]) -> String {
 }
 
 fn money(v: &Value) -> Option<(i64, u32, String)> {
-    Some((v.get("amount")?.as_i64()?, u32::try_from(v.get("exponent")?.as_u64()?).ok()?, v.get("currency")?.as_str()?.to_owned()))
+    Some((
+        v.get("amount")?.as_i64()?,
+        u32::try_from(v.get("exponent")?.as_u64()?).ok()?,
+        v.get("currency")?.as_str()?.to_owned(),
+    ))
 }
 
 pub fn sale_prices(v: &Value) -> Vec<(u64, (i64, u32, String))> {
-    let Some(map) = v.get("sku_price_map").and_then(Value::as_object) else { return Vec::new() };
+    let Some(map) = v.get("sku_price_map").and_then(Value::as_object) else {
+        return Vec::new();
+    };
     map.iter()
         .filter_map(|(sku, entry)| {
             let rid = entry.get("pricing_result_id")?.as_str()?;
@@ -69,28 +80,51 @@ pub struct LookSku {
 }
 
 pub fn look_skus(v: &Value, wanted: &[u64]) -> Vec<LookSku> {
-    let products: Vec<&Value> = v.get("products").and_then(Value::as_array).into_iter().flatten().collect();
-    let id_of = |s: &Value| s.get("id").and_then(Value::as_str).and_then(|x| x.parse::<u64>().ok());
+    let products: Vec<&Value> = v
+        .get("products")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .collect();
+    let id_of = |s: &Value| {
+        s.get("id")
+            .and_then(Value::as_str)
+            .and_then(|x| x.parse::<u64>().ok())
+    };
     wanted
         .iter()
         .filter_map(|&w| {
             let (p, s) = products.iter().find_map(|p| {
-                let s = p.get("skus").and_then(Value::as_array)?.iter().find(|s| id_of(s) == Some(w))?;
+                let s = p
+                    .get("skus")
+                    .and_then(Value::as_array)?
+                    .iter()
+                    .find(|s| id_of(s) == Some(w))?;
                 Some((*p, s))
             })?;
             let meta = s.get("tenant_metadata")?.get("collectibles")?;
             let item = meta.get("item").cloned().unwrap_or(Value::Null);
-            let kind = meta.get("type").and_then(Value::as_u64).or_else(|| item.get("type").and_then(Value::as_u64))?;
+            let kind = meta
+                .get("type")
+                .and_then(Value::as_u64)
+                .or_else(|| item.get("type").and_then(Value::as_u64))?;
             let flags = s.get("flags").and_then(Value::as_u64).unwrap_or(0);
             let source = meta.get("source_type").and_then(Value::as_u64);
-            let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+            let text = |v: &Value, k: &str| {
+                v.get(k)
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+            };
             Some(LookSku {
                 sku: w,
                 kind,
                 name: text(s, "name"),
                 shoppable: flags & SKU_FLAG_AVAILABLE != 0 && source == Some(SOURCE_TYPE_SHOP),
                 item,
-                summary: Some(text(p, "summary")).filter(|x| !x.trim().is_empty()).unwrap_or_else(|| text(s, "description")),
+                summary: Some(text(p, "summary"))
+                    .filter(|x| !x.trim().is_empty())
+                    .unwrap_or_else(|| text(s, "description")),
                 background: p
                     .get("tenant_metadata")
                     .and_then(|t| t.get("collectibles"))
@@ -123,7 +157,13 @@ pub fn recommended_skus(v: &Value) -> Vec<u64> {
 
 impl RestClient {
     pub async fn get_orbs_balance(&self) -> Result<Option<u64>> {
-        let v: Value = self.call(Method::GET, "/users/@me/virtual-currency/balance", Body::None).await?;
+        let v: Value = self
+            .call(
+                Method::GET,
+                "/users/@me/virtual-currency/balance",
+                Body::None,
+            )
+            .await?;
         Ok(v.get("balance").and_then(Value::as_u64))
     }
 
@@ -136,28 +176,43 @@ impl RestClient {
     }
 
     pub async fn get_collectibles_shop_tab(&self, tab: &str) -> Result<Value> {
-        self.call(Method::GET, &shop_tab_path(tab), Body::None).await
+        self.call(Method::GET, &shop_tab_path(tab), Body::None)
+            .await
     }
 
     pub async fn get_recommended_collectibles(&self) -> Result<Vec<u64>> {
-        let v: Value = self.call(Method::GET, RECOMMENDED_ITEMS, Body::None).await?;
+        let v: Value = self
+            .call(Method::GET, RECOMMENDED_ITEMS, Body::None)
+            .await?;
         Ok(recommended_skus(&v))
     }
 
     pub async fn get_collectibles_product(&self, sku: u64) -> Result<Value> {
-        self.call(Method::GET, &format!("/collectibles-products/{sku}"), Body::None).await
+        self.call(
+            Method::GET,
+            &format!("/collectibles-products/{sku}"),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn get_storefront_skus(&self, skus: &[u64]) -> Result<Value> {
-        self.call(Method::GET, &storefront_skus_path(skus, &self.locale()), Body::None).await
+        self.call(
+            Method::GET,
+            &storefront_skus_path(skus, &self.locale()),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn get_storefront_pricing(&self, skus: &[u64]) -> Result<Value> {
-        self.call(Method::GET, &storefront_pricing_path(skus), Body::None).await
+        self.call(Method::GET, &storefront_pricing_path(skus), Body::None)
+            .await
     }
 
     pub async fn get_storefront_promotions(&self) -> Result<Value> {
-        self.call(Method::GET, STOREFRONT_PROMOTIONS, Body::None).await
+        self.call(Method::GET, STOREFRONT_PROMOTIONS, Body::None)
+            .await
     }
 
     pub async fn get_sequenced_offers(&self) -> Result<Value> {
@@ -165,16 +220,23 @@ impl RestClient {
     }
 
     pub async fn get_storefront_config(&self) -> Result<Value> {
-        self.call(Method::GET, "/partner-sdk/storefront-config", Body::None).await
+        self.call(Method::GET, "/partner-sdk/storefront-config", Body::None)
+            .await
     }
 
     pub async fn get_public_applications(&self, ids: &[u64]) -> Result<Value> {
         let q: Vec<String> = ids.iter().map(|i| format!("application_ids={i}")).collect();
-        self.call(Method::GET, &format!("/applications/public?{}", q.join("&")), Body::None).await
+        self.call(
+            Method::GET,
+            &format!("/applications/public?{}", q.join("&")),
+            Body::None,
+        )
+        .await
     }
 
     pub async fn get_shop_search(&self, query: &str) -> Result<Value> {
-        self.call(Method::GET, &format!("/shop/search?{query}"), Body::None).await
+        self.call(Method::GET, &format!("/shop/search?{query}"), Body::None)
+            .await
     }
 
     pub async fn get_collectibles_purchases(&self) -> Result<Value> {
@@ -197,7 +259,10 @@ mod tests {
             }
         });
         assert_eq!(sale_prices(&v), vec![(7, (1274, 2, "eur".to_owned()))]);
-        assert_eq!(storefront_pricing_path(&[1, 2]), "/storefront/pricing?sku_ids=1&sku_ids=2");
+        assert_eq!(
+            storefront_pricing_path(&[1, 2]),
+            "/storefront/pricing?sku_ids=1&sku_ids=2"
+        );
     }
 
     #[test]
@@ -209,7 +274,10 @@ mod tests {
 
     #[test]
     fn shop_tabs_reuse_the_home_query() {
-        assert_eq!(shop_tab_path("orbs"), "/collectibles-shop?include_bundles=true&variants_return_style=2&include_dynamic_blocks=true&tab=orbs");
+        assert_eq!(
+            shop_tab_path("orbs"),
+            "/collectibles-shop?include_bundles=true&variants_return_style=2&include_dynamic_blocks=true&tab=orbs"
+        );
     }
 
     #[test]
@@ -231,11 +299,16 @@ mod tests {
         ]});
         let got = look_skus(&v, &[3, 1, 2, 7]);
         assert_eq!(got.iter().map(|l| l.sku).collect::<Vec<_>>(), vec![3, 1, 2]);
-        assert_eq!(got.iter().map(|l| l.shoppable).collect::<Vec<_>>(), vec![false, true, false]);
+        assert_eq!(
+            got.iter().map(|l| l.shoppable).collect::<Vec<_>>(),
+            vec![false, true, false]
+        );
         assert_eq!(got[0].kind, 1);
         assert_eq!(got[1].name, "n1");
         let p = storefront_skus_path(&[1, 2], "fr");
-        assert!(p.starts_with("/storefront/products/skus?sku_ids=1&sku_ids=2&locale=fr&with_bundled_skus=true"));
+        assert!(p.starts_with(
+            "/storefront/products/skus?sku_ids=1&sku_ids=2&locale=fr&with_bundled_skus=true"
+        ));
     }
 
     #[test]
@@ -250,7 +323,10 @@ mod tests {
         let got = look_skus(&v, &[5]);
         assert_eq!(got[0].summary, "Gives your avatar a new look.");
         assert_eq!(got[0].background.as_deref(), Some("https://cdn/bg"));
-        assert_eq!(got[0].prices["0"]["country_prices"]["prices"][0]["amount"], 599);
+        assert_eq!(
+            got[0].prices["0"]["country_prices"]["prices"][0]["amount"],
+            599
+        );
         let blank = json!({"products": [{"summary": " ", "skus": [{"id": "6", "description": "fallback", "flags": 4,
             "tenant_metadata": {"collectibles": {"type": 1, "source_type": 1}}}]}]});
         assert_eq!(look_skus(&blank, &[6])[0].summary, "fallback");

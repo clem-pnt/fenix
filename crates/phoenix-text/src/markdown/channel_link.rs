@@ -58,7 +58,9 @@ fn segment(s: &str) -> usize {
     if b.first().is_some_and(u8::is_ascii_digit) {
         return b.iter().take_while(|c| c.is_ascii_digit()).count();
     }
-    b.iter().take_while(|c| c.is_ascii_alphabetic() || **c == b'-').count()
+    b.iter()
+        .take_while(|c| c.is_ascii_alphabetic() || **c == b'-')
+        .count()
 }
 
 fn digits(s: &str) -> usize {
@@ -70,16 +72,25 @@ fn id(s: &str) -> Option<u64> {
 }
 
 fn query_len(s: &str) -> usize {
-    let Some(q) = s.strip_prefix('?') else { return 0 };
-    let n = q.bytes().take_while(|c| c.is_ascii_alphanumeric() || b"_%=&+-".contains(c)).count();
+    let Some(q) = s.strip_prefix('?') else {
+        return 0;
+    };
+    let n = q
+        .bytes()
+        .take_while(|c| c.is_ascii_alphanumeric() || b"_%=&+-".contains(c))
+        .count();
     if n == 0 { 0 } else { n + 1 }
 }
 
 fn after_host(rest: &str) -> Option<usize> {
     let tail = rest.strip_prefix("https://")?;
-    let host = HOSTS.iter().filter(|h| tail.starts_with(*h)).max_by_key(|h| h.len())?;
+    let host = HOSTS
+        .iter()
+        .filter(|h| tail.starts_with(*h))
+        .max_by_key(|h| h.len())?;
     let path = &tail[host.len()..];
-    path.starts_with("/channels/").then_some(8 + host.len() + "/channels/".len())
+    path.starts_with("/channels/")
+        .then_some(8 + host.len() + "/channels/".len())
 }
 
 pub fn match_url(rest: &str) -> Option<UrlMatch> {
@@ -98,7 +109,9 @@ pub fn match_url(rest: &str) -> Option<UrlMatch> {
     };
     let mut parts: Vec<&str> = Vec::new();
     for _ in 0..2 {
-        let Some(seg) = rest[at..].strip_prefix('/') else { break };
+        let Some(seg) = rest[at..].strip_prefix('/') else {
+            break;
+        };
         let n = segment(seg);
         if n == 0 {
             break;
@@ -113,7 +126,12 @@ pub fn match_url(rest: &str) -> Option<UrlMatch> {
         return None;
     }
     at += query_len(&rest[at..]);
-    Some(UrlMatch { len: at, guild, channel: parts.first().copied().and_then(id), message: parts.get(1).copied().and_then(id) })
+    Some(UrlMatch {
+        len: at,
+        guild,
+        channel: parts.first().copied().and_then(id),
+        message: parts.get(1).copied().and_then(id),
+    })
 }
 
 fn thread_url(rest: &str, mut at: usize, guild: u64) -> Option<UrlMatch> {
@@ -127,7 +145,12 @@ fn thread_url(rest: &str, mut at: usize, guild: u64) -> Option<UrlMatch> {
         ids.push(id(&seg[..n])?);
         at += 1 + n;
     }
-    Some(UrlMatch { len: at, guild: Some(guild), channel: Some(ids[0]), message: Some(ids[1]) })
+    Some(UrlMatch {
+        len: at,
+        guild: Some(guild),
+        channel: Some(ids[0]),
+        message: Some(ids[1]),
+    })
 }
 
 struct Label {
@@ -184,13 +207,20 @@ pub struct Resolved {
 
 pub fn resolve(r: &dyn MentionResolver, m: &UrlMatch) -> Option<Resolved> {
     let channel = m.channel?;
-    let mut l = Label { text: String::new(), icons: Vec::new() };
+    let mut l = Label {
+        text: String::new(),
+        icons: Vec::new(),
+    };
     let cur = r.current_guild();
     let mut guild = m.guild;
     let mut italic = false;
     match r.link_channel(channel) {
         None => {
-            if let Some(g) = m.guild.filter(|g| Some(*g) != cur).and_then(|g| r.link_guild(g)) {
+            if let Some(g) = m
+                .guild
+                .filter(|g| Some(*g) != cur)
+                .and_then(|g| r.link_guild(g))
+            {
                 l.guild(&g);
                 l.chevron();
             }
@@ -241,8 +271,17 @@ pub fn resolve(r: &dyn MentionResolver, m: &UrlMatch) -> Option<Resolved> {
             }
         }
     }
-    let mention = Mention::Link(Box::new(ChannelLink { guild, channel, message: m.message, icons: l.icons }));
-    Some(Resolved { text: l.text, italic, mention })
+    let mention = Mention::Link(Box::new(ChannelLink {
+        guild,
+        channel,
+        message: m.message,
+        icons: l.icons,
+    }));
+    Some(Resolved {
+        text: l.text,
+        italic,
+        mention,
+    })
 }
 
 #[cfg(test)]
@@ -261,19 +300,39 @@ mod tests {
             Some(1)
         }
         fn link_channel(&self, id: u64) -> Option<LinkChannel> {
-            let ch = |name: &str, guild, icon| LinkChannel { name: name.into(), guild, icon, dm: false, forum_post: None };
+            let ch = |name: &str, guild, icon| LinkChannel {
+                name: name.into(),
+                guild,
+                icon,
+                dm: false,
+                forum_post: None,
+            };
             match id {
                 10 => Some(ch("general", Some(1), "hash")),
-                11 => Some(LinkChannel { forum_post: Some(("ideas".into(), "forum")), ..ch("post", Some(1), "threads") }),
+                11 => Some(LinkChannel {
+                    forum_post: Some(("ideas".into(), "forum")),
+                    ..ch("post", Some(1), "threads")
+                }),
                 20 => Some(ch("lounge", Some(2), "speaker")),
-                30 => Some(LinkChannel { dm: true, ..ch("wumpus", None, "hash") }),
+                30 => Some(LinkChannel {
+                    dm: true,
+                    ..ch("wumpus", None, "hash")
+                }),
                 _ => None,
             }
         }
         fn link_guild(&self, id: u64) -> Option<LinkGuild> {
             match id {
-                1 => Some(LinkGuild { name: "Home".into(), icon: None, acronym: "H".into() }),
-                2 => Some(LinkGuild { name: "Other".into(), icon: Some("https://cdn/icon.png".into()), acronym: "O".into() }),
+                1 => Some(LinkGuild {
+                    name: "Home".into(),
+                    icon: None,
+                    acronym: "H".into(),
+                }),
+                2 => Some(LinkGuild {
+                    name: "Other".into(),
+                    icon: Some("https://cdn/icon.png".into()),
+                    acronym: "O".into(),
+                }),
                 _ => None,
             }
         }
@@ -284,8 +343,15 @@ mod tests {
     fn label(url: &str) -> Option<Parts> {
         let m = match_url(url)?;
         let r = resolve(&R, &m)?;
-        let Mention::Link(l) = r.mention else { return None };
-        Some((r.text, l.icons.into_iter().map(|(_, i)| i).collect(), l.guild, l.message))
+        let Mention::Link(l) = r.mention else {
+            return None;
+        };
+        Some((
+            r.text,
+            l.icons.into_iter().map(|(_, i)| i).collect(),
+            l.guild,
+            l.message,
+        ))
     }
 
     #[test]
@@ -293,10 +359,22 @@ mod tests {
         let m = |u: &str| match_url(u).map(|m| (m.len, m.guild, m.channel, m.message));
         let u = "https://discord.com/channels/1/10/99";
         assert_eq!(m(u), Some((u.len(), Some(1), Some(10), Some(99))));
-        assert_eq!(m("https://ptb.discordapp.com/channels/@me/30"), Some((42, None, Some(30), None)));
-        assert_eq!(m("https://discord.com/channels/1/10/99/extra").map(|x| x.0), Some(u.len()));
-        assert_eq!(m("https://discord.com/channels/1/10?summaryId=5").map(|x| x.0), Some(45));
-        assert_eq!(m("https://discord.com/channels/1/2/threads/3/4"), Some((44, Some(1), Some(3), Some(4))));
+        assert_eq!(
+            m("https://ptb.discordapp.com/channels/@me/30"),
+            Some((42, None, Some(30), None))
+        );
+        assert_eq!(
+            m("https://discord.com/channels/1/10/99/extra").map(|x| x.0),
+            Some(u.len())
+        );
+        assert_eq!(
+            m("https://discord.com/channels/1/10?summaryId=5").map(|x| x.0),
+            Some(45)
+        );
+        assert_eq!(
+            m("https://discord.com/channels/1/2/threads/3/4"),
+            Some((44, Some(1), Some(3), Some(4)))
+        );
         assert_eq!(m("https://discord.com/channels/1/2/threads/3"), None);
         assert_eq!(m("https://discord.com/channels/1/shop"), None);
         assert_eq!(m("http://discord.com/channels/1/10"), None);
@@ -307,15 +385,39 @@ mod tests {
     #[test]
     fn labels_follow_the_client_layout() {
         let chan = LinkIcon::Channel;
-        assert_eq!(label("https://discord.com/channels/1/10/99"), Some(("#general\u{203A}\u{1F4AC}".into(), vec![chan("hash"), LinkIcon::Chevron, chan("chat")], Some(1), Some(99))));
-        assert_eq!(label("https://discord.com/channels/1/10"), Some(("#general".into(), vec![chan("hash")], Some(1), None)));
-        assert_eq!(label("https://discord.com/channels/1/11/5").map(|l| l.0), Some("#ideas\u{203A}#post".into()));
+        assert_eq!(
+            label("https://discord.com/channels/1/10/99"),
+            Some((
+                "#general\u{203A}\u{1F4AC}".into(),
+                vec![chan("hash"), LinkIcon::Chevron, chan("chat")],
+                Some(1),
+                Some(99)
+            ))
+        );
+        assert_eq!(
+            label("https://discord.com/channels/1/10"),
+            Some(("#general".into(), vec![chan("hash")], Some(1), None))
+        );
+        assert_eq!(
+            label("https://discord.com/channels/1/11/5").map(|l| l.0),
+            Some("#ideas\u{203A}#post".into())
+        );
         let other = label("https://discord.com/channels/2/20/7").unwrap();
         assert_eq!(other.0, "\u{2060}Other\u{203A}\u{1F4AC}");
         assert_eq!(other.1[0], LinkIcon::Guild("https://cdn/icon.png".into()));
-        assert_eq!(label("https://discord.com/channels/2/20").map(|l| l.0), Some("\u{2060}Other\u{203A}#lounge".into()));
-        assert_eq!(label("https://discord.com/channels/@me/30/4").map(|l| (l.0, l.2)), Some(("#wumpus\u{203A}\u{1F4AC}".into(), None)));
-        let unknown = resolve(&R, &match_url("https://discord.com/channels/2/77/8").unwrap()).unwrap();
+        assert_eq!(
+            label("https://discord.com/channels/2/20").map(|l| l.0),
+            Some("\u{2060}Other\u{203A}#lounge".into())
+        );
+        assert_eq!(
+            label("https://discord.com/channels/@me/30/4").map(|l| (l.0, l.2)),
+            Some(("#wumpus\u{203A}\u{1F4AC}".into(), None))
+        );
+        let unknown = resolve(
+            &R,
+            &match_url("https://discord.com/channels/2/77/8").unwrap(),
+        )
+        .unwrap();
         assert!(unknown.italic);
         assert!(unknown.text.starts_with("\u{2060}Other\u{203A}#"));
         assert!(label("https://discord.com/channels/1").is_none());

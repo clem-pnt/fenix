@@ -9,7 +9,8 @@ use std::{
 };
 
 use gpui::{
-    AnyElement, App, AppContext, Bounds, Element, ElementId, Entity, Global, GlobalElementId, ImageCache, ImageCacheError, ImageCacheItem, InspectorElementId, IntoElement, LayoutId,
+    AnyElement, App, AppContext, Bounds, Element, ElementId, Entity, Global, GlobalElementId,
+    ImageCache, ImageCacheError, ImageCacheItem, InspectorElementId, IntoElement, LayoutId,
     ParentElement, Pixels, RenderImage, Resource, SharedString, Styled, WeakEntity, Window, hash,
 };
 
@@ -60,11 +61,19 @@ impl Seen {
 
     fn load(self, region: usize, layout: u64, draw: u64) -> Self {
         if region == 0 {
-            Seen { region: 0, layout: 0, untracked: draw }
+            Seen {
+                region: 0,
+                layout: 0,
+                untracked: draw,
+            }
         } else if self.untracked == draw {
             self
         } else {
-            Seen { region, layout, untracked: self.untracked }
+            Seen {
+                region,
+                layout,
+                untracked: self.untracked,
+            }
         }
     }
 
@@ -79,7 +88,10 @@ pub struct Tracked {
 }
 
 pub fn tracked(region: usize, child: impl IntoElement) -> Tracked {
-    Tracked { region: region.min(REGIONS - 1), child: child.into_any_element() }
+    Tracked {
+        region: region.min(REGIONS - 1),
+        child: child.into_any_element(),
+    }
 }
 
 fn within<R>(region: usize, f: impl FnOnce() -> R) -> R {
@@ -109,19 +121,44 @@ impl Element for Tracked {
         None
     }
 
-    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, ()) {
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
         let region = self.region;
         LAID_OUT.with_borrow_mut(|l| l[region] += 1);
         (within(region, || self.child.request_layout(window, cx)), ())
     }
 
-    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), window: &mut Window, cx: &mut App) {
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         let region = self.region;
         let child = &mut self.child;
-        window.with_image_cache(chat().map(gpui::AnyImageCache::from), |window| within(region, || child.prepaint(window, cx)));
+        window.with_image_cache(chat().map(gpui::AnyImageCache::from), |window| {
+            within(region, || child.prepaint(window, cx))
+        });
     }
 
-    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), _: &mut (), window: &mut Window, cx: &mut App) {
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         within(self.region, || self.child.paint(window, cx));
     }
 }
@@ -163,7 +200,10 @@ fn recent_rank(context: u64) -> Option<u64> {
 }
 
 fn env_mb(name: &str, default: u64) -> u64 {
-    std::env::var(name).ok().and_then(|v| v.parse::<u64>().ok()).map_or(default, |mb| mb * 1024 * 1024)
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+        .map_or(default, |mb| mb * 1024 * 1024)
 }
 
 fn frame() -> u64 {
@@ -183,11 +223,19 @@ impl Cold {
             return None;
         }
         let s = img.size(0);
-        let (width, height) = (u32::try_from(s.width.0).ok()?, u32::try_from(s.height.0).ok()?);
+        let (width, height) = (
+            u32::try_from(s.width.0).ok()?,
+            u32::try_from(s.height.0).ok()?,
+        );
         let raw = img.as_bytes(0)?;
         let mut out = Vec::with_capacity(zstd_safe::compress_bound(raw.len()));
         zstd_safe::compress(&mut out, raw, COLD_LEVEL).ok()?;
-        Some(Self { data: out.into_boxed_slice(), width, height, full })
+        Some(Self {
+            data: out.into_boxed_slice(),
+            width,
+            height,
+            full,
+        })
     }
 
     fn raw_len(&self) -> u64 {
@@ -212,11 +260,21 @@ fn coolable(resource: &Resource) -> bool {
     };
     let s: &str = uri;
     let path = s.split(['?', '#']).next().unwrap_or(s);
-    let svg = path.get(path.len().saturating_sub(4)..).is_some_and(|e| e.eq_ignore_ascii_case(".svg"));
-    !svg && (s.starts_with("https://cdn.discordapp.com/") || s.starts_with("https://media.discordapp.net/") || s.starts_with("https://images-ext-"))
+    let svg = path
+        .get(path.len().saturating_sub(4)..)
+        .is_some_and(|e| e.eq_ignore_ascii_case(".svg"));
+    !svg && (s.starts_with("https://cdn.discordapp.com/")
+        || s.starts_with("https://media.discordapp.net/")
+        || s.starts_with("https://images-ext-"))
 }
 
-fn settles(context: u64, current: u64, off_screen: bool, img: &Arc<RenderImage>, owners: usize) -> bool {
+fn settles(
+    context: u64,
+    current: u64,
+    off_screen: bool,
+    img: &Arc<RenderImage>,
+    owners: usize,
+) -> bool {
     (context != current || off_screen) && Arc::strong_count(img) <= owners
 }
 
@@ -257,7 +315,10 @@ impl Entry {
             Some(Ok(img)) => Some(img),
             _ => None,
         };
-        for img in [self.warm.take(), self.still.take(), loaded].into_iter().flatten() {
+        for img in [self.warm.take(), self.still.take(), loaded]
+            .into_iter()
+            .flatten()
+        {
             cx.drop_image(img, window.as_deref_mut());
         }
         self.bytes = None;
@@ -294,7 +355,11 @@ fn still_of(img: &RenderImage) -> Option<Arc<RenderImage>> {
         return None;
     }
     let s = img.size(0);
-    let buf = image::RgbaImage::from_raw(u32::try_from(s.width.0).ok()?, u32::try_from(s.height.0).ok()?, img.as_bytes(0)?.to_vec())?;
+    let buf = image::RgbaImage::from_raw(
+        u32::try_from(s.width.0).ok()?,
+        u32::try_from(s.height.0).ok()?,
+        img.as_bytes(0)?.to_vec(),
+    )?;
     Some(Arc::new(RenderImage::new(vec![image::Frame::new(buf)])))
 }
 
@@ -312,7 +377,15 @@ impl LruImageCache {
         let budget = env_mb("PHX_IMAGE_BUDGET_MB", budget);
         let recent_extra = env_mb("PHX_IMAGE_RECENT_MB", RECENT_EXTRA_BYTES);
         let hot_idle = env_mb("PHX_IMAGE_HOT_MB", HOT_IDLE_BYTES);
-        let e = cx.new(|cx| Self { this: cx.weak_entity(), items: HashMap::new(), retired: Vec::new(), loads: 0, budget, recent_extra, hot_idle });
+        let e = cx.new(|cx| Self {
+            this: cx.weak_entity(),
+            items: HashMap::new(),
+            retired: Vec::new(),
+            loads: 0,
+            budget,
+            recent_extra,
+            hot_idle,
+        });
         cx.observe_release(&e, |c, cx| {
             READY.with_borrow_mut(HashSet::clear);
             for (_, mut e) in c.items.drain() {
@@ -363,7 +436,9 @@ impl LruImageCache {
         for (k, e) in &mut self.items {
             let off = e.off_screen();
             let idle = *k != protected && e.used.elapsed() >= KEEP_FOR && (off || e.frame < fresh);
-            let settle = idle && e.held().is_some_and(|(img, _)| settles(e.context, current, off, &img, 2));
+            let settle = idle
+                && e.held()
+                    .is_some_and(|(img, _)| settles(e.context, current, off, &img, 2));
             if settle
                 && e.still.is_some()
                 && let Some(Ok(img)) = e.item.take().as_ref().and_then(ImageCacheItem::get)
@@ -380,11 +455,23 @@ impl LruImageCache {
                 e.still = Some(still);
             }
             if e.bytes.is_none() {
-                e.bytes = e.held().map(|(img, _)| bytes_of(&img)).or_else(|| e.cold.as_ref().map(Cold::raw_len));
+                e.bytes = e
+                    .held()
+                    .map(|(img, _)| bytes_of(&img))
+                    .or_else(|| e.cold.as_ref().map(Cold::raw_len));
             }
             if let Some(bytes) = e.bytes {
-                let tier = if idle { recent_rank(e.context).map_or(Tier::Old, Tier::Recent) } else { Tier::Fresh };
-                entries.push(Candidate { tier, frame: e.frame, key: *k, bytes });
+                let tier = if idle {
+                    recent_rank(e.context).map_or(Tier::Old, Tier::Recent)
+                } else {
+                    Tier::Fresh
+                };
+                entries.push(Candidate {
+                    tier,
+                    frame: e.frame,
+                    key: *k,
+                    bytes,
+                });
             }
         }
         let victims = select_evictions(&mut entries, self.budget, self.recent_extra);
@@ -427,12 +514,18 @@ impl LruImageCache {
             }
             if e.cold.is_some() {
                 e.release(Some(&mut *window), cx);
-            } else if e.coolable && !e.packing && img.frame_count() == 1 && c.bytes <= COLD_MAX_IMAGE_BYTES {
+            } else if e.coolable
+                && !e.packing
+                && img.frame_count() == 1
+                && c.bytes <= COLD_MAX_IMAGE_BYTES
+            {
                 e.packing = true;
                 let (this, key) = (self.this.clone(), c.key);
                 cx.spawn(async move |cx| {
                     let src = img.clone();
-                    let cold = cx.background_spawn(async move { Cold::pack(&src, full) }).await;
+                    let cold = cx
+                        .background_spawn(async move { Cold::pack(&src, full) })
+                        .await;
                     this.update(cx, |c, cx| c.packed(key, &img, cold, cx)).ok();
                 })
                 .detach();
@@ -455,7 +548,10 @@ impl LruImageCache {
         };
         e.cold = Some(cold);
         let off = e.off_screen();
-        if settles(e.context, CONTEXT.get(), off, img, 2) && (off || e.frame < fresh) && e.used.elapsed() >= KEEP_FOR {
+        if settles(e.context, CONTEXT.get(), off, img, 2)
+            && (off || e.frame < fresh)
+            && e.used.elapsed() >= KEEP_FOR
+        {
             e.release(None, cx);
         }
     }
@@ -480,13 +576,22 @@ fn select_evictions(entries: &mut [Candidate], budget: u64, recent_extra: u64) -
     };
     pass(|t| t == Tier::Old, budget, &mut used);
     if used > budget + recent_extra {
-        pass(|t| matches!(t, Tier::Recent(_)), budget + recent_extra, &mut used);
+        pass(
+            |t| matches!(t, Tier::Recent(_)),
+            budget + recent_extra,
+            &mut used,
+        );
     }
     victims
 }
 
 impl ImageCache for LruImageCache {
-    fn load(&mut self, resource: &Resource, window: &mut Window, cx: &mut App) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
+    fn load(
+        &mut self,
+        resource: &Resource,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
         self.loads += 1;
         let now = frame();
         let key = hash(resource);
@@ -526,7 +631,9 @@ impl ImageCache for LruImageCache {
         let out = if let Some(warm) = entry.warm.clone() {
             Some(Ok(warm))
         } else {
-            let item = entry.item.get_or_insert_with(|| ImageCacheItem::new(resource, cx));
+            let item = entry
+                .item
+                .get_or_insert_with(|| ImageCacheItem::new(resource, cx));
             match (item.use_image(window), entry.still.clone()) {
                 (out, None) => out,
                 (Some(Ok(full)), Some(still)) => {
@@ -579,7 +686,10 @@ pub fn cached(image: gpui::Img) -> gpui::Img {
 
 pub fn scope(child: impl IntoElement) -> AnyElement {
     match chat() {
-        Some(cache) => gpui::image_cache(cache).size_full().child(child).into_any_element(),
+        Some(cache) => gpui::image_cache(cache)
+            .size_full()
+            .child(child)
+            .into_any_element(),
         None => child.into_any_element(),
     }
 }
@@ -593,7 +703,14 @@ pub fn deferred(child: impl IntoElement) -> gpui::Deferred {
 
 pub fn deferred_full(child: impl IntoElement) -> gpui::Deferred {
     match chat() {
-        Some(cache) => gpui::deferred(gpui::image_cache(cache).absolute().top_0().left_0().size_full().child(child)),
+        Some(cache) => gpui::deferred(
+            gpui::image_cache(cache)
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .child(child),
+        ),
         None => gpui::deferred(child),
     }
 }
@@ -603,7 +720,12 @@ mod tests {
     use super::*;
 
     fn c(tier: Tier, frame: u64, key: u64, bytes: u64) -> Candidate {
-        Candidate { tier, frame, key, bytes }
+        Candidate {
+            tier,
+            frame,
+            key,
+            bytes,
+        }
     }
 
     #[test]
@@ -620,29 +742,55 @@ mod tests {
 
     #[test]
     fn evicts_oldest_first_when_over_budget() {
-        let mut e = vec![c(Tier::Old, 1, 10, 50), c(Tier::Old, 2, 20, 50), c(Tier::Old, 3, 30, 50)];
+        let mut e = vec![
+            c(Tier::Old, 1, 10, 50),
+            c(Tier::Old, 2, 20, 50),
+            c(Tier::Old, 3, 30, 50),
+        ];
         assert_eq!(select_evictions(&mut e, 100, 0), vec![10, 20]);
     }
 
     #[test]
     fn never_evicts_fresh_images() {
-        let mut e = vec![c(Tier::Fresh, 100, 1, 60), c(Tier::Fresh, 101, 2, 60), c(Tier::Fresh, 102, 3, 60)];
+        let mut e = vec![
+            c(Tier::Fresh, 100, 1, 60),
+            c(Tier::Fresh, 101, 2, 60),
+            c(Tier::Fresh, 102, 3, 60),
+        ];
         assert!(select_evictions(&mut e, 100, 0).is_empty());
-        let mut e = vec![c(Tier::Old, 90, 1, 60), c(Tier::Fresh, 101, 2, 60), c(Tier::Fresh, 102, 3, 60)];
+        let mut e = vec![
+            c(Tier::Old, 90, 1, 60),
+            c(Tier::Fresh, 101, 2, 60),
+            c(Tier::Fresh, 102, 3, 60),
+        ];
         assert_eq!(select_evictions(&mut e, 100, 0), vec![1]);
     }
 
     #[test]
     fn keeps_recent_channels_within_their_extra_budget() {
-        let mut e = vec![c(Tier::Recent(1), 1, 1, 60), c(Tier::Old, 5, 2, 60), c(Tier::Recent(2), 2, 3, 60)];
+        let mut e = vec![
+            c(Tier::Recent(1), 1, 1, 60),
+            c(Tier::Old, 5, 2, 60),
+            c(Tier::Recent(2), 2, 3, 60),
+        ];
         assert_eq!(select_evictions(&mut e, 100, 100), vec![2]);
-        let mut e = vec![c(Tier::Recent(1), 1, 1, 60), c(Tier::Recent(2), 2, 3, 60), c(Tier::Recent(3), 3, 4, 60)];
+        let mut e = vec![
+            c(Tier::Recent(1), 1, 1, 60),
+            c(Tier::Recent(2), 2, 3, 60),
+            c(Tier::Recent(3), 3, 4, 60),
+        ];
         assert_eq!(select_evictions(&mut e, 50, 50), vec![1, 3]);
     }
 
     #[test]
     fn a_still_keeps_only_the_first_frame_with_its_pixels() {
-        let frame = |v: u8| image::Frame::new(image::RgbaImage::from_pixel(3, 2, image::Rgba([v, v, v, 255])));
+        let frame = |v: u8| {
+            image::Frame::new(image::RgbaImage::from_pixel(
+                3,
+                2,
+                image::Rgba([v, v, v, 255]),
+            ))
+        };
         let anim = RenderImage::new(vec![frame(10), frame(20), frame(30)]);
         let still = still_of(&anim).expect("still");
         assert_eq!(still.frame_count(), 1);
@@ -665,24 +813,42 @@ mod tests {
         assert_eq!(back.frame_count(), 1);
         assert_eq!(back.size(0), img.size(0));
         assert_eq!(back.as_bytes(0), img.as_bytes(0));
-        let frame = |v: u8| image::Frame::new(image::RgbaImage::from_pixel(2, 2, image::Rgba([v, v, v, 255])));
+        let frame = |v: u8| {
+            image::Frame::new(image::RgbaImage::from_pixel(
+                2,
+                2,
+                image::Rgba([v, v, v, 255]),
+            ))
+        };
         assert!(Cold::pack(&RenderImage::new(vec![frame(1), frame(2)]), true).is_none());
     }
 
     #[test]
     fn only_raster_discord_media_goes_cold() {
         let uri = |s: &'static str| Resource::Uri(gpui::SharedUri::from(s));
-        assert!(coolable(&uri("https://media.discordapp.net/attachments/1/2/a.png?width=550&height=275")));
-        assert!(coolable(&uri("https://cdn.discordapp.com/avatars/1/abc.webp?size=128")));
-        assert!(coolable(&uri("https://images-ext-1.discordapp.net/external/x/https/example.com/a.jpg")));
-        assert!(!coolable(&uri("https://images-ext-1.discordapp.net/external/x/https/example.com/logo.SVG?width=4")));
+        assert!(coolable(&uri(
+            "https://media.discordapp.net/attachments/1/2/a.png?width=550&height=275"
+        )));
+        assert!(coolable(&uri(
+            "https://cdn.discordapp.com/avatars/1/abc.webp?size=128"
+        )));
+        assert!(coolable(&uri(
+            "https://images-ext-1.discordapp.net/external/x/https/example.com/a.jpg"
+        )));
+        assert!(!coolable(&uri(
+            "https://images-ext-1.discordapp.net/external/x/https/example.com/logo.SVG?width=4"
+        )));
         assert!(!coolable(&uri("https://example.com/a.png")));
-        assert!(!coolable(&Resource::Path(std::path::Path::new("/tmp/a.png").into())));
+        assert!(!coolable(&Resource::Path(
+            std::path::Path::new("/tmp/a.png").into()
+        )));
     }
 
     #[test]
     fn images_still_drawn_or_of_the_open_channel_never_settle() {
-        let img = Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(2, 2))]));
+        let img = Arc::new(RenderImage::new(vec![image::Frame::new(
+            image::RgbaImage::new(2, 2),
+        )]));
         let cache_copy = img.clone();
         assert!(settles(7, 9, false, &cache_copy, 2));
         assert!(!settles(9, 9, false, &cache_copy, 2));
@@ -709,7 +875,12 @@ mod tests {
         let root = Seen::default().load(0, 0, 10);
         assert!(!root.off_screen(laid));
         assert!(!root.load(3, 4, 10).off_screen(laid));
-        assert!(!Seen::default().load(3, 4, 10).load(0, 0, 10).off_screen(laid));
+        assert!(
+            !Seen::default()
+                .load(3, 4, 10)
+                .load(0, 0, 10)
+                .off_screen(laid)
+        );
         assert!(root.load(3, 4, 11).off_screen(laid));
     }
 
