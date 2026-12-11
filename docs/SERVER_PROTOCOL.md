@@ -63,3 +63,16 @@ Paths are relative to `crates/`.
 - `@everyone` role id = guild id. No member entry for me = all permissions. Give `@everyone` VIEW_CHANNEL + SEND_MESSAGES.
 - MESSAGE_CREATE: Message with `guild_id`, `author.username` (empty names are not cached), `nonce` (dedupe).
 - CHANNEL_CREATE must carry `guild_id`. GUILD_CREATE: full guild with channels, roles, members (incl. me).
+
+## Running an instance (milestone 1)
+
+```sh
+cargo run -p fenix-server -- init --data ./instance --name aragonite --public-url http://127.0.0.1:8080
+cargo run -p fenix-server -- run --data ./instance
+FENIX_INSTANCE=http://127.0.0.1:8080 cargo run -p phoenix-app
+```
+
+`FENIX_INSTANCE` points the whole app at the instance (`phoenix-api/src/instance.rs`): REST base,
+gateway, `Origin`/`Referer`, a separate keyring service (`fenix@<host>`), no QR login, and account
+creation through `POST /auth/register`. Tests: `cargo test -p fenix-server` runs the real client
+crates (`tests/client_contract.rs`) and the app backend (`tests/app_backend.rs`) against an instance.

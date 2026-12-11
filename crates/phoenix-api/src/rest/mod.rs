@@ -49,13 +49,11 @@ use crate::props::ClientProperties;
 use ratelimit::{RateLimitInfo, RateLimiter, major_param, route_key};
 
 pub const API_BASE: &str = "https://discord.com/api/v9";
-const ORIGIN: &str = "https://discord.com";
-const REFERER: &str = "https://discord.com/channels/@me";
 
 static SHARED_JAR: std::sync::OnceLock<Arc<cookies::CookieJar>> = std::sync::OnceLock::new();
 
 fn jar_for(base: &str) -> Arc<cookies::CookieJar> {
-    if base != API_BASE || crate::paths::is_sandboxed() {
+    if base != API_BASE || crate::instance::is_fenix() || crate::paths::is_sandboxed() {
         return Arc::new(cookies::CookieJar::default());
     }
     SHARED_JAR
@@ -436,11 +434,11 @@ fn ack_token(bytes: &[u8]) -> Option<String> {
 
 impl RestClient {
     pub fn new(token: impl Into<String>, props: ClientProperties) -> Self {
-        Self::build(Some(token.into()), props, API_BASE.to_owned())
+        Self::build(Some(token.into()), props, crate::instance::api_base())
     }
 
     pub fn unauthenticated(props: ClientProperties) -> Self {
-        Self::build(None, props, API_BASE.to_owned())
+        Self::build(None, props, crate::instance::api_base())
     }
 
     pub fn with_base(token: Option<String>, props: ClientProperties, base: impl Into<String>) -> Self {
@@ -451,7 +449,8 @@ impl RestClient {
         let http = net::client();
         let chrome = props.user_agent().split("Chrome/").nth(1).and_then(|r| r.split(' ').next()).unwrap_or(crate::props::DEFAULT_CHROME_VERSION).to_owned();
         let super_props = [props.to_header_with("focused"), props.to_header_with("unfocused")];
-        let referer = if token.is_some() { REFERER.to_owned() } else { format!("{ORIGIN}/login") };
+        let origin = crate::instance::origin();
+        let referer = if token.is_some() { format!("{origin}/channels/@me") } else { format!("{origin}/login") };
         let locale = crate::props::os_discord_locale();
         let cookies = jar_for(&base);
         let host = base_host(&base);
@@ -557,8 +556,11 @@ impl RestClient {
             h.insert("x-fingerprint", v);
         }
         h.insert(net::header::ACCEPT, HeaderValue::from_static("*/*"));
-        if *method != Method::GET && *method != Method::HEAD {
-            h.insert(net::header::ORIGIN, HeaderValue::from_static(ORIGIN));
+        if *method != Method::GET
+            && *method != Method::HEAD
+            && let Ok(v) = HeaderValue::from_str(&crate::instance::origin())
+        {
+            h.insert(net::header::ORIGIN, v);
         }
         h.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
         h.insert("sec-fetch-mode", HeaderValue::from_static("cors"));
@@ -579,12 +581,12 @@ impl RestClient {
 
     pub fn set_referer_route(&self, route: &str) {
         let route = if route.starts_with('/') { route } else { "/channels/@me" };
-        *self.inner.referer.write() = format!("{ORIGIN}{route}");
+        *self.inner.referer.write() = format!("{}{route}", crate::instance::origin());
     }
 
     pub fn referer_route(&self) -> String {
         let r = self.inner.referer.read();
-        r.strip_prefix(ORIGIN).unwrap_or("/channels/@me").to_owned()
+        r.strip_prefix(crate::instance::origin().as_str()).unwrap_or("/channels/@me").to_owned()
     }
 
     pub fn cookie_names(&self) -> Vec<String> {

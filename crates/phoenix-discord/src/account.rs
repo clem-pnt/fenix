@@ -191,6 +191,10 @@ impl DiscordBackend {
     pub(super) fn remote_auth_impl(&self) -> BoxFuture<ReadyData> {
         self.cancel_remote_auth_impl();
         self.spawn(move |inner| async move {
+            if phoenix_api::instance::is_fenix() {
+                // QR login runs on Discord's remote-auth gateway: not available on an instance.
+                return Err(crate::err(""));
+            }
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
             let rest = RestClient::unauthenticated(inner.props.clone());
             rest.ensure_fingerprint().await;

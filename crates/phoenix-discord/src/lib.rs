@@ -826,6 +826,31 @@ impl Backend for DiscordBackend {
         Some(self.remote_auth_impl())
     }
 
+    /// Account creation is only offered by Fenix instances (`POST /auth/register`); Discord's own
+    /// registration flow is not implemented.
+    fn register(&self, req: phoenix_backend::types::auth::RegisterRequest) -> BoxFuture<Result<ReadyData, phoenix_backend::types::auth::RegisterFailure>> {
+        use phoenix_backend::types::auth::RegisterFailure;
+        if !phoenix_api::instance::is_fenix() {
+            return Box::pin(async { Err(err(phoenix_i18n::t!("backend.register_unavailable").to_string())) });
+        }
+        self.spawn(move |inner| async move {
+            let rest = RestClient::unauthenticated(inner.props.clone());
+            let body = serde_json::json!({ "username": req.username.trim(), "password": req.password, "email": req.email.trim(), "global_name": req.global_name.trim() });
+            match rest.request_json(reqwest::Method::POST, "/auth/register", Some(body)).await {
+                Ok(v) => {
+                    let Some(token) = v["token"].as_str() else { return Err(err("register response had no token")) };
+                    connect(inner, Secret::new(token.to_owned()), true).await.map(Ok)
+                }
+                Err(ApiError::Api { body, .. }) if body.code == 50035 => {
+                    let fields = body.errors.as_ref().and_then(|e| e.as_object()).map(|o| o.keys().filter_map(|k| body.field_error(k).map(|m| (k.clone(), m))).collect::<Vec<_>>()).unwrap_or_default();
+                    Ok(Err(if fields.is_empty() { RegisterFailure::Message(body.message.clone()) } else { RegisterFailure::Fields(fields) }))
+                }
+                Err(ApiError::Api { body, .. }) => Ok(Err(RegisterFailure::Message(body.message.clone()))),
+                Err(e) => Err(login_err(e)),
+            }
+        })
+    }
+
     fn cancel_remote_auth(&self) {
         self.cancel_remote_auth_impl()
     }

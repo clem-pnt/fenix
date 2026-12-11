@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use parking_lot::RwLock;
 use phoenix_voice::dave::persisted_key::{self, KeyStore, PersistentKey};
 
-use crate::store::SERVICE;
+use crate::store::service;
 use phoenix_backend::types::local_prefs::LocalPrefs;
 
 pub const PREF: &str = "e2ee-codes";
@@ -20,7 +20,7 @@ pub struct KeyringKeyStore;
 
 impl KeyringKeyStore {
     fn entry(id: &str) -> Result<keyring::Entry, String> {
-        keyring::Entry::new(SERVICE, &format!("dave:{id}")).map_err(|e| e.to_string())
+        keyring::Entry::new(&service(), &format!("dave:{id}")).map_err(|e| e.to_string())
     }
 }
 

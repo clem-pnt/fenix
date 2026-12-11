@@ -252,7 +252,7 @@ impl GatewayConfig {
     pub fn new(token: impl Into<String>) -> Self {
         Self {
             token: token.into(),
-            url: GATEWAY_URL.into(),
+            url: crate::instance::gateway_url(),
             properties: ClientProperties::default(),
             capabilities: capabilities::DEFAULT,
             compress: true,

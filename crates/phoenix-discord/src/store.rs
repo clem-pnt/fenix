@@ -21,6 +21,12 @@ pub fn account_key(id: u64) -> String {
 }
 
 pub const SERVICE: &str = "fenix";
+
+/// Keyring service: Discord tokens and each instance's tokens live apart, so a token is only ever
+/// sent to the network that issued it.
+pub fn service() -> String {
+    phoenix_api::instance::host().map_or_else(|| SERVICE.to_owned(), |h| format!("{SERVICE}@{h}"))
+}
 pub const ACCOUNT: &str = "token";
 
 #[derive(Debug, Default)]
@@ -28,10 +34,10 @@ pub struct KeyringStore;
 
 impl KeyringStore {
     fn entry() -> Result<keyring::Entry, String> {
-        keyring::Entry::new(SERVICE, ACCOUNT).map_err(|e| e.to_string())
+        keyring::Entry::new(&service(), ACCOUNT).map_err(|e| e.to_string())
     }
     fn account_entry(id: u64) -> Result<keyring::Entry, String> {
-        keyring::Entry::new(SERVICE, &account_key(id)).map_err(|e| e.to_string())
+        keyring::Entry::new(&service(), &account_key(id)).map_err(|e| e.to_string())
     }
 }
 
