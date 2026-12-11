@@ -14,6 +14,13 @@ const ALLOWED_HOSTS: &[&str] = &[
 ];
 
 pub fn host_allowed(url: &str) -> bool {
+    // Files served by the Fenix instance the user signed in to (avatars, icons, attachments).
+    if phoenix_api::instance::base().is_some_and(|base| {
+        url.strip_prefix(base.trim_end_matches('/'))
+            .is_some_and(|rest| rest.starts_with('/'))
+    }) {
+        return true;
+    }
     Url::parse(url).ok().is_some_and(|u| {
         u.scheme() == "https"
             && u.host_str().is_some_and(|h| {
