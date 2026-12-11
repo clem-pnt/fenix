@@ -47,6 +47,11 @@ pub struct VoiceConnectInfo {
 
 impl VoiceConnectInfo {
     pub fn url(&self) -> String {
+        // Fenix instances hand out a full URL (`ws://` for plain-HTTP instances, a path for
+        // sharing the HTTPS port); Discord hands out a bare host.
+        if self.endpoint.starts_with("ws://") || self.endpoint.starts_with("wss://") {
+            return format!("{}/?v=8", self.endpoint.trim_end_matches('/'));
+        }
         let host = self
             .endpoint
             .trim_start_matches("wss://")

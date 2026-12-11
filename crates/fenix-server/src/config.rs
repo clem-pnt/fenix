@@ -19,6 +19,16 @@ pub struct Config {
     /// Whether anyone can create an account (otherwise only through `fenix-server user add`).
     #[serde(default = "yes")]
     pub open_registration: bool,
+    /// UDP address voice traffic is received on (open it in the firewall).
+    #[serde(default = "default_voice_udp")]
+    pub voice_udp: SocketAddr,
+    /// Host or IP clients send voice UDP to; defaults to the host of `public_url`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_host: Option<String>,
+}
+
+pub fn default_voice_udp() -> SocketAddr {
+    SocketAddr::from(([0, 0, 0, 0], 50_000))
 }
 
 fn yes() -> bool {

@@ -92,6 +92,12 @@ impl Hub {
         }
     }
 
+    pub fn send_to_session(&self, sid: u64, event: &'static str, payload: &Value) {
+        if let Some(s) = self.sessions.lock().expect("hub lock").get(&sid) {
+            drop(s.tx.send((event, payload.clone())));
+        }
+    }
+
     pub fn online(&self, user: u64) -> bool {
         self.sessions
             .lock()

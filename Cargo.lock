@@ -2748,6 +2748,7 @@ dependencies = [
  "phoenix-backend",
  "phoenix-discord",
  "phoenix-model",
+ "phoenix-voice",
  "rand 0.8.8",
  "reqwest",
  "rusqlite",

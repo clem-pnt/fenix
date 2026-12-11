@@ -79,9 +79,14 @@ async fn session(s: Shared, mut ws: WebSocket) {
     let session_id = format!("{:016x}{sid:08x}", s.ids.next());
     let instance = s.ctx();
     let gw = crate::http::gateway_url(&s.cfg.public_url);
+    let sess = session_id.clone();
     let ready =
-        s.db.run(move |c| views::ready(c, &instance, user, &session_id, &gw))
-            .await;
+        s.db.run(move |c| views::ready(c, &instance, user, &sess, &gw))
+            .await
+            .map(|mut r| {
+                s.voice.patch_guilds(&mut r["guilds"]);
+                r
+            });
     let ready = match ready {
         Ok(r) => r,
         Err(e) => {
@@ -102,10 +107,11 @@ async fn session(s: Shared, mut ws: WebSocket) {
         return;
     }
     let online = s.hub.statuses();
-    if let Ok(sup) =
+    if let Ok(mut sup) =
         s.db.run(move |c| views::ready_supplemental(c, user, &online))
             .await
     {
+        s.voice.patch_guilds(&mut sup["guilds"]);
         seq += 1;
         let _ = send(
             &mut ws,
@@ -135,6 +141,9 @@ async fn session(s: Shared, mut ws: WebSocket) {
                                     break;
                                 }
                             }
+                            Some(4) => {
+                                crate::voice::state_update(&s, sid, user, &session_id, &v["d"]).await;
+                            }
                             Some(3) => {
                                 let before = s.hub.status(user);
                                 s.hub.set_status(sid, Status::parse(v["d"]["status"].as_str().unwrap_or("online")));
@@ -154,6 +163,7 @@ async fn session(s: Shared, mut ws: WebSocket) {
 }
 
 async fn end(s: &Shared, sid: u64, user: u64) {
+    crate::voice::gateway_closed(s, sid, user).await;
     let before = s.hub.status(user);
     s.hub.leave(sid);
     presence::announce(s, user, before).await;

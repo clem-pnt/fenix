@@ -6,11 +6,14 @@ use serde_json::{Value, json};
 use crate::Shared;
 
 pub fn router(state: Shared) -> Router {
+    crate::voice::spawn(&state);
     Router::new()
         .route("/.well-known/fenix", get(well_known))
         .route("/api/v9/gateway", get(gateway))
         .route("/gateway", get(crate::gateway::upgrade))
         .route("/gateway/", get(crate::gateway::upgrade))
+        .route("/voice", get(crate::voice::upgrade))
+        .route("/voice/", get(crate::voice::upgrade))
         .nest(
             "/api/v9",
             crate::api::routes().layer(axum::extract::DefaultBodyLimit::max(12 << 20)),

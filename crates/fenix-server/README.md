@@ -32,6 +32,12 @@ Put it behind a TLS reverse proxy that forwards WebSockets; an nginx example shi
 `/usr/share/doc/fenix-server/examples/nginx.conf` ([source](../../packaging/server/nginx.conf)).
 With Caddy, `chat.example.org { reverse_proxy 127.0.0.1:8080 }` is enough.
 
+Voice channels need UDP port `50000` open in the firewall (`voice_udp` in `fenix.toml`); clients
+send audio to the host of `public_url`, or to `voice_host` if set (useful when the domain points to
+a proxy that does not forward UDP). The voice WebSocket is `/voice` on the main port, so the reverse
+proxy above already covers it. Audio is encrypted between each client and the server (no DAVE
+end-to-end encryption yet); video and screen sharing are not relayed yet.
+
 Data lives in `/var/lib/fenix-server`: back up `fenix.db`, `instance.key` and `media/`.
 Logs: `journalctl -u fenix-server`.
 

@@ -42,6 +42,8 @@ fn main() -> Result<()> {
                     .parse()
                     .context("--listen")?,
                 open_registration: true,
+                voice_udp: config::default_voice_udp(),
+                voice_host: None,
             };
             let id = config::init(&paths, &cfg)?;
             db::Db::open(&paths.db())?;
@@ -63,7 +65,7 @@ async fn run(paths: Paths) -> Result<()> {
     let (cfg, id) = config::load(&paths)?;
     let db = db::Db::open(&paths.db())?;
     let listen = cfg.listen;
-    let state = State::new(cfg, id, db, paths.dir.join("media"));
+    let state = State::new(cfg, id, db, paths.dir.join("media"))?;
     tracing::info!(name = %state.id.name, fingerprint = %state.id.fingerprint(), %listen, "fenix-server starting");
     let listener = tokio::net::TcpListener::bind(listen).await?;
     axum::serve(listener, http::router(state))

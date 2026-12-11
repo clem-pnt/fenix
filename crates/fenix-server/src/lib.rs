@@ -20,6 +20,7 @@ pub mod snowflake;
 pub mod social;
 pub mod store;
 pub mod views;
+pub mod voice;
 
 use std::ops::Deref;
 use std::path::PathBuf;
@@ -33,6 +34,8 @@ pub struct State {
     pub hub: hub::Hub,
     /// Uploaded files: avatars, icons, attachments.
     pub media: media::Store,
+    /// Voice channel occupancy, voice gateway sessions and the UDP relay.
+    pub voice: voice::Voice,
 }
 
 pub type Shared = Arc<State>;
@@ -64,15 +67,21 @@ impl State {
         id: identity::Identity,
         db: db::Db,
         media_dir: PathBuf,
-    ) -> Shared {
-        Arc::new(State {
+    ) -> anyhow::Result<Shared> {
+        let host = cfg
+            .voice_host
+            .clone()
+            .unwrap_or_else(|| voice::public_host(&cfg.public_url));
+        let voice = voice::Voice::bind(cfg.voice_udp, host)?;
+        Ok(Arc::new(State {
             cfg,
             id,
             db,
             ids: snowflake::Snowflakes::new(1),
             hub: hub::Hub::default(),
             media: media::Store::new(media_dir),
-        })
+            voice,
+        }))
     }
 
     /// Throwaway instance on an in-memory database and a temporary media directory.
@@ -82,18 +91,20 @@ impl State {
             listen: "127.0.0.1:0".parse()?,
             public_url: public_url.to_owned(),
             open_registration: true,
+            voice_udp: "127.0.0.1:0".parse()?,
+            voice_host: None,
         };
         let dir = std::env::temp_dir().join(format!(
             "fenix-{name}-{}-{}",
             std::process::id(),
             auth::new_token().replace(['.', '-', '_'], "")
         ));
-        Ok(Self::new(
+        Self::new(
             cfg,
             identity::Identity::generate(name)?,
             db::Db::memory()?,
             dir,
-        ))
+        )
     }
 
     pub fn ctx(&self) -> Ctx {
