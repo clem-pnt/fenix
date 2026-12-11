@@ -47,10 +47,6 @@ impl PhoenixApp {
         phoenix_home_ui::invite::open_join_server(self, window, cx);
     }
 
-    pub(crate) fn preview_invite(&mut self, cx: &mut Context<Self>) {
-        phoenix_home_ui::invite::preview_invite(self, cx);
-    }
-
     pub fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
         phoenix_home_ui::invite::open_invite_people(self, guild, cx);
     }
