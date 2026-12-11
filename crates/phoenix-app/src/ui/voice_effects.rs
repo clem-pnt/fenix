@@ -23,7 +23,11 @@ pub fn animations() -> &'static Vec<Value> {
     static A: OnceLock<Vec<Value>> = OnceLock::new();
     A.get_or_init(|| {
         for cache in crate::icons::discord_caches() {
-            for (_, entry) in crate::icons::cache::js_entries(&cache).into_iter().filter(|(n, _)| n.starts_with("web.")).take(4) {
+            for (_, entry) in crate::icons::cache::js_entries(&cache)
+                .into_iter()
+                .filter(|(n, _)| n.starts_with("web."))
+                .take(4)
+            {
                 if let Some(js) = crate::icons::cache::read_body(&entry) {
                     let found = extract(&js);
                     if !found.is_empty() {
@@ -41,16 +45,24 @@ pub fn prewarm() {
     if WARMING.swap(true, Ordering::Relaxed) {
         return;
     }
-    let _ = std::thread::Builder::new().name("voice-effects-prewarm".into()).spawn(|| {
-        let _ = animations();
-    });
+    let _ = std::thread::Builder::new()
+        .name("voice-effects-prewarm".into())
+        .spawn(|| {
+            let _ = animations();
+        });
 }
 
 pub fn emoji_url(e: &Effect) -> Option<String> {
     if let Some(id) = e.emoji_id {
-        return Some(format!("https://cdn.discordapp.com/emojis/{}.png?size=64", id.0));
+        return Some(format!(
+            "https://cdn.discordapp.com/emojis/{}.png?size=64",
+            id.0
+        ));
     }
-    e.emoji_name.as_ref().and_then(|n| crate::media::emoji::twemoji_url(n.as_ref())).map(|u| u.to_string())
+    e.emoji_name
+        .as_ref()
+        .and_then(|n| crate::media::emoji::twemoji_url(n.as_ref()))
+        .map(|u| u.to_string())
 }
 
 fn fetch(url: &str) -> Option<Vec<u8>> {
@@ -90,7 +102,9 @@ pub fn start(app: &PhoenixApp, e: &Effect, cx: &mut Context<PhoenixApp>) {
     if cx.reduce_motion() || Some(e.channel) != app.vc.voice_channel {
         return;
     }
-    let Some((kind, id)) = e.animation else { return };
+    let Some((kind, id)) = e.animation else {
+        return;
+    };
     let Some(url) = emoji_url(e) else { return };
     if ACTIVE.with(|a| a.borrow().len()) >= MAX_ACTIVE {
         return;
@@ -111,28 +125,55 @@ pub fn start(app: &PhoenixApp, e: &Effect, cx: &mut Context<PhoenixApp>) {
                 let list = animations();
                 let anim = pick(list, kind, id);
                 if log {
-                    eprintln!("phoenix-soundboard: effect animations={} picked={} after {:?}", list.len(), anim.is_some(), t.elapsed());
+                    eprintln!(
+                        "phoenix-soundboard: effect animations={} picked={} after {:?}",
+                        list.len(),
+                        anim.is_some(),
+                        t.elapsed()
+                    );
                 }
                 let anim = anim?;
                 let bytes = fetch(&url);
                 if log {
-                    eprintln!("phoenix-soundboard: effect emoji {:?} bytes after {:?}", bytes.as_ref().map(Vec::len), t.elapsed());
+                    eprintln!(
+                        "phoenix-soundboard: effect emoji {:?} bytes after {:?}",
+                        bytes.as_ref().map(Vec::len),
+                        t.elapsed()
+                    );
                 }
                 let bytes = bytes?;
-                let mime = if bytes.starts_with(b"\x89PNG") { "image/png" } else { "image/webp" };
-                let uri = format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&bytes));
+                let mime = if bytes.starts_with(b"\x89PNG") {
+                    "image/png"
+                } else {
+                    "image/webp"
+                };
+                let uri = format!(
+                    "data:{mime};base64,{}",
+                    base64::engine::general_purpose::STANDARD.encode(&bytes)
+                );
                 let v = with_image(anim, &uri);
                 let speed = if kind == PREMIUM { 0.8 } else { 1. };
                 let dur = crate::media::lottie::duration(&v).div_f64(speed);
                 let img = crate::media::lottie::rasterize_speed(&v, &renderer, RENDER_PX, speed);
                 if log {
-                    eprintln!("phoenix-soundboard: effect frames {:?} after {:?}, lasts {dur:?}", img.as_ref().map(gpui::RenderImage::frame_count), t.elapsed());
+                    eprintln!(
+                        "phoenix-soundboard: effect frames {:?} after {:?}, lasts {dur:?}",
+                        img.as_ref().map(gpui::RenderImage::frame_count),
+                        t.elapsed()
+                    );
                 }
                 Some((Arc::new(img?), dur))
             })
             .await;
         let Some((img, dur)) = made else { return };
-        ACTIVE.with(|a| a.borrow_mut().push(Active { key, user, until: Instant::now() + dur, img: Some(img) }));
+        ACTIVE.with(|a| {
+            a.borrow_mut().push(Active {
+                key,
+                user,
+                until: Instant::now() + dur,
+                img: Some(img),
+            })
+        });
         let _ = this.update(cx, |_, cx| cx.notify());
         let (tx, rx) = futures::channel::oneshot::channel::<()>();
         std::thread::spawn(move || {
@@ -156,8 +197,13 @@ pub fn has_effects() -> bool {
 
 pub fn overlay(user: Id, w: f32, h: f32) -> Option<AnyElement> {
     let now = Instant::now();
-    let imgs: Vec<Arc<RenderImage>> =
-        ACTIVE.with(|a| a.borrow().iter().filter(|x| x.user == user && x.until > now).filter_map(|x| x.img.clone()).collect());
+    let imgs: Vec<Arc<RenderImage>> = ACTIVE.with(|a| {
+        a.borrow()
+            .iter()
+            .filter(|x| x.user == user && x.until > now)
+            .filter_map(|x| x.img.clone())
+            .collect()
+    });
     if imgs.is_empty() {
         return None;
     }
@@ -167,7 +213,10 @@ pub fn overlay(user: Id, w: f32, h: f32) -> Option<AnyElement> {
             .absolute()
             .inset_0()
             .overflow_hidden()
-            .children(imgs.into_iter().map(|i| img(i).absolute().left(z(l)).top(z(t)).w(z(iw)).h(z(ih))))
+            .children(
+                imgs.into_iter()
+                    .map(|i| img(i).absolute().left(z(l)).top(z(t)).w(z(iw)).h(z(ih))),
+            )
             .into_any_element(),
     )
 }

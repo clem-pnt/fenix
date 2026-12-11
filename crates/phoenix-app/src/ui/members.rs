@@ -22,12 +22,20 @@ pub fn on_event(app: &mut PhoenixApp, ev: AppEvent, cx: &mut Context<PhoenixApp>
                 sync_server_list(app);
             }
         }
-        AppEvent::Activities { user, mut activities } => {
+        AppEvent::Activities {
+            user,
+            mut activities,
+        } => {
             use crate::presence::ActivityKind as K;
             if user == app.me.id
                 && app.people.custom_status.is_some()
                 && !activities.iter().any(|a| a.kind == K::Custom)
-                && let Some(c) = app.people.activities.get(&user).and_then(|a| a.iter().find(|a| a.kind == K::Custom)).cloned()
+                && let Some(c) = app
+                    .people
+                    .activities
+                    .get(&user)
+                    .and_then(|a| a.iter().find(|a| a.kind == K::Custom))
+                    .cloned()
             {
                 activities.insert(0, c);
             }
@@ -41,15 +49,28 @@ pub fn on_event(app: &mut PhoenixApp, ev: AppEvent, cx: &mut Context<PhoenixApp>
     true
 }
 
-fn remeasure_changed_rows(app: &mut PhoenixApp, guild: Id, old: Option<&[crate::presence::ListEntry]>) -> bool {
-    let (Some(old), None, Some(new)) = (old, host::open_thread(app), app.people.lists.get(&guild)) else {
+fn remeasure_changed_rows(
+    app: &mut PhoenixApp,
+    guild: Id,
+    old: Option<&[crate::presence::ListEntry]>,
+) -> bool {
+    let (Some(old), None, Some(new)) = (old, host::open_thread(app), app.people.lists.get(&guild))
+    else {
         return false;
     };
     if old.len() != new.len() || app.lists.member_list.item_count() != new.len() + 1 {
         return false;
     }
     let top = app.lists.member_list.logical_scroll_top();
-    let changed: Vec<usize> = std::iter::once(0).chain(old.iter().zip(new).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i + 1)).collect();
+    let changed: Vec<usize> = std::iter::once(0)
+        .chain(
+            old.iter()
+                .zip(new)
+                .enumerate()
+                .filter(|(_, (a, b))| a != b)
+                .map(|(i, _)| i + 1),
+        )
+        .collect();
     if top.offset_in_item > gpui::px(0.) && changed.contains(&top.item_ix) {
         return false;
     }
@@ -61,7 +82,12 @@ fn remeasure_changed_rows(app: &mut PhoenixApp, guild: Id, old: Option<&[crate::
 }
 
 pub fn remeasure_top(app: &mut PhoenixApp) -> bool {
-    let Some(len) = app.sel.guild.and_then(|g| app.list_entries(g)).map(|l| l.len() + 1) else {
+    let Some(len) = app
+        .sel
+        .guild
+        .and_then(|g| app.list_entries(g))
+        .map(|l| l.len() + 1)
+    else {
         return false;
     };
     if app.lists.member_list.item_count() != len {
@@ -73,7 +99,12 @@ pub fn remeasure_top(app: &mut PhoenixApp) -> bool {
 }
 
 pub fn sync_server_list(app: &mut PhoenixApp) -> bool {
-    let Some(len) = app.sel.guild.and_then(|g| app.list_entries(g)).map(|l| l.len() + 1) else {
+    let Some(len) = app
+        .sel
+        .guild
+        .and_then(|g| app.list_entries(g))
+        .map(|l| l.len() + 1)
+    else {
         return false;
     };
     app.lists.member_rows.clear();
@@ -89,8 +120,15 @@ pub fn sync_server_list(app: &mut PhoenixApp) -> bool {
 }
 
 fn request_ranges(app: &PhoenixApp, g: Id, cx: &mut Context<PhoenixApp>) {
-    let (Some(ch), true) = (app.sel.channel, app.people.lists.contains_key(&g)) else { return };
-    let top = app.lists.member_list.logical_scroll_top().item_ix.saturating_sub(1);
+    let (Some(ch), true) = (app.sel.channel, app.people.lists.contains_key(&g)) else {
+        return;
+    };
+    let top = app
+        .lists
+        .member_list
+        .logical_scroll_top()
+        .item_ix
+        .saturating_sub(1);
     let key = (g, top / 100);
     if app.people.requested.get() == key {
         return;
@@ -114,7 +152,9 @@ fn ensure_thread_list(app: &PhoenixApp, g: Id, cx: &mut Context<PhoenixApp>) {
             })
         });
     }
-    let Some(t) = host::open_thread(app) else { return };
+    let Some(t) = host::open_thread(app) else {
+        return;
+    };
     if !app.people.thread_requested.borrow_mut().insert(t) {
         return;
     }
@@ -145,30 +185,45 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> impl IntoElemen
         request_ranges(app, g, cx);
         ensure_thread_list(app, g, cx);
     }
-    let nobody = host::open_thread(app).and_then(|t| app.people.thread_lists.get(&t)).is_some_and(|v| v.is_empty());
+    let nobody = host::open_thread(app)
+        .and_then(|t| app.people.thread_lists.get(&t))
+        .is_some_and(|v| v.is_empty());
     div()
         .flex_none()
         .h_full()
         .relative()
         .flex()
         .flex_col()
-        .bg(crate::theme::client_theme::surface(crate::theme::client_theme::Level::Chat, Some(crate::theme::client_theme::Level::AppFrame), Palette::BG_SECONDARY))
+        .bg(crate::theme::client_theme::surface(
+            crate::theme::client_theme::Level::Chat,
+            Some(crate::theme::client_theme::Level::AppFrame),
+            Palette::BG_SECONDARY,
+        ))
         .border_l(z(phoenix_ui_kit::viewport::hairline_css()))
         .border_color(c(Palette::DIVIDER))
         .child(
-            crate::ui::a11y::named(div().id("member-list").tag(|| "members".into()), gpui::Role::List, || crate::t!("a11y.members"))
-                .flex_1()
-                .min_h_0()
-                .w(z(m::member_list_w()))
-                .relative()
-                .group(crate::ui::chat::scrollbar::THIN_FADE_GROUP)
-                .child(
-                    list(app.lists.member_list.clone(), move |ix, _w, cx| row(&entity, ix, cx))
-                        .size_full()
-                        .pr(z(8.))
-                        .pb(z(10.)),
-                )
-                .children(crate::ui::chat::scrollbar::thin_fade_scrollbar("members", &app.lists.member_list)),
+            crate::ui::a11y::named(
+                div().id("member-list").tag(|| "members".into()),
+                gpui::Role::List,
+                || crate::t!("a11y.members"),
+            )
+            .flex_1()
+            .min_h_0()
+            .w(z(m::member_list_w()))
+            .relative()
+            .group(crate::ui::chat::scrollbar::THIN_FADE_GROUP)
+            .child(
+                list(app.lists.member_list.clone(), move |ix, _w, cx| {
+                    row(&entity, ix, cx)
+                })
+                .size_full()
+                .pr(z(8.))
+                .pb(z(10.)),
+            )
+            .children(crate::ui::chat::scrollbar::thin_fade_scrollbar(
+                "members",
+                &app.lists.member_list,
+            )),
         )
         .when(nobody, |d| d.child(empty_thread()))
 }

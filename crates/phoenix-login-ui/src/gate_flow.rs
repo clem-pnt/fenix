@@ -4,7 +4,10 @@ use phoenix_backend::backend::{AccountStatus, Backend as _, SUSPENDED_EXPIRED, V
 
 use crate::{
     host::{LoginAction, LoginHost},
-    state::{APPEALS_LINK, Appeal, AppealStep, CODE_LEN, HubState, PhoneForm, SOMETHING_ELSE, SuspendedView},
+    state::{
+        APPEALS_LINK, Appeal, AppealStep, CODE_LEN, HubState, PhoneForm, SOMETHING_ELSE,
+        SuspendedView,
+    },
 };
 
 pub fn dsa_eligible<H: LoginHost>(app: &H) -> bool {
@@ -20,14 +23,22 @@ pub fn underage_decided<H: LoginHost>(app: &H, v: &Violation) -> bool {
 }
 
 pub fn digits(value: &str) -> String {
-    value.chars().filter(char::is_ascii_digit).take(CODE_LEN).collect()
+    value
+        .chars()
+        .filter(char::is_ascii_digit)
+        .take(CODE_LEN)
+        .collect()
 }
 
 pub fn enter<H: LoginHost>(app: &mut H, status: AccountStatus, cx: &mut Context<H>) {
     match status {
         AccountStatus::PhoneAuthorization => {
             let generation = app.login_ui_mut().phone.generation + 1;
-            app.login_ui_mut().phone = PhoneForm { pending_focus: true, generation, ..Default::default() };
+            app.login_ui_mut().phone = PhoneForm {
+                pending_focus: true,
+                generation,
+                ..Default::default()
+            };
         }
         AccountStatus::Suspended => load_hub(app, cx),
         _ => {}
@@ -35,7 +46,9 @@ pub fn enter<H: LoginHost>(app: &mut H, status: AccountStatus, cx: &mut Context<
 }
 
 pub fn sync<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
-    if app.login_mut().account != Some(AccountStatus::PhoneAuthorization) || !app.login_ui_mut().phone.pending_focus {
+    if app.login_mut().account != Some(AccountStatus::PhoneAuthorization)
+        || !app.login_ui_mut().phone.pending_focus
+    {
         return;
     }
     app.login_ui_mut().phone.pending_focus = false;
@@ -49,7 +62,9 @@ pub fn on_phone_change<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut 
     let value = app.login_mut().phone.read(cx).value().to_string();
     let code = digits(&value);
     if code != value {
-        app.login_mut().phone.update(cx, |s, cx| s.set_value(code.clone(), window, cx));
+        app.login_mut()
+            .phone
+            .update(cx, |s, cx| s.set_value(code.clone(), window, cx));
     }
     if code.len() == CODE_LEN {
         submit_phone(app, code, window, cx);
@@ -57,8 +72,15 @@ pub fn on_phone_change<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut 
     cx.notify();
 }
 
-pub fn submit_phone<H: LoginHost>(app: &mut H, code: String, window: &mut Window, cx: &mut Context<H>) {
-    if app.login_ui_mut().phone.submitting || app.login_mut().account != Some(AccountStatus::PhoneAuthorization) {
+pub fn submit_phone<H: LoginHost>(
+    app: &mut H,
+    code: String,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
+    if app.login_ui_mut().phone.submitting
+        || app.login_mut().account != Some(AccountStatus::PhoneAuthorization)
+    {
         return;
     }
     let login = app.login_mut().email.read(cx).value().to_string();
@@ -87,15 +109,19 @@ pub fn submit_phone<H: LoginHost>(app: &mut H, code: String, window: &mut Window
 pub fn resend<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
     let login = app.login_mut().email.read(cx).value().to_string();
     let fut = app.backend().resend_phone_code(login);
-    cx.background_executor().spawn(async move {
-        let _ = fut.await;
-    })
-    .detach();
+    cx.background_executor()
+        .spawn(async move {
+            let _ = fut.await;
+        })
+        .detach();
 }
 
 pub fn cancel_phone<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
     let generation = app.login_ui_mut().phone.generation + 1;
-    app.login_ui_mut().phone = PhoneForm { generation, ..Default::default() };
+    app.login_ui_mut().phone = PhoneForm {
+        generation,
+        ..Default::default()
+    };
     app.login_mut().account = None;
     app.login_mut().error = None;
     cx.notify();
@@ -103,7 +129,10 @@ pub fn cancel_phone<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
 
 pub fn load_hub<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
     let generation = app.login_ui_mut().suspended.generation + 1;
-    app.login_ui_mut().suspended = SuspendedView { generation, ..Default::default() };
+    app.login_ui_mut().suspended = SuspendedView {
+        generation,
+        ..Default::default()
+    };
     let fut = app.backend().suspended_hub();
     cx.spawn(async move |this, cx| {
         let res = fut.await;
@@ -123,9 +152,19 @@ pub fn load_hub<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
     cx.notify();
 }
 
-pub fn open_classification<H: LoginHost>(app: &mut H, id: u64, on_missing: fn(&mut H, &mut Context<H>), cx: &mut Context<H>) {
+pub fn open_classification<H: LoginHost>(
+    app: &mut H,
+    id: u64,
+    on_missing: fn(&mut H, &mut Context<H>),
+    cx: &mut Context<H>,
+) {
     let generation = app.login_ui_mut().suspended.generation + 1;
-    app.login_ui_mut().suspended = SuspendedView { generation, signed_in: true, detail: Some(id), ..Default::default() };
+    app.login_ui_mut().suspended = SuspendedView {
+        generation,
+        signed_in: true,
+        detail: Some(id),
+        ..Default::default()
+    };
     let fut = app.backend().safety_hub();
     cx.spawn(async move |this, cx| {
         let res = fut.await;
@@ -135,7 +174,9 @@ pub fn open_classification<H: LoginHost>(app: &mut H, id: u64, on_missing: fn(&m
                 return;
             }
             match res {
-                Ok(hub) if hub.violations.iter().any(|v| v.id == id) => view.hub = HubState::Ready(hub),
+                Ok(hub) if hub.violations.iter().any(|v| v.id == id) => {
+                    view.hub = HubState::Ready(hub)
+                }
                 _ => {
                     view.detail = None;
                     view.hub = HubState::Failed;
@@ -176,16 +217,32 @@ pub fn close_detail<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
 }
 
 pub fn let_us_know<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
-    let Some(id) = app.login_ui_mut().suspended.detail else { return };
+    let Some(id) = app.login_ui_mut().suspended.detail else {
+        return;
+    };
     let age = violation(app, id).is_some_and(|v| age_verify(app, v));
-    let eligible = age || matches!(&app.login_ui().suspended.hub, HubState::Ready(h) if h.appeal_eligible);
+    let eligible =
+        age || matches!(&app.login_ui().suspended.hub, HubState::Ready(h) if h.appeal_eligible);
     if !eligible {
         cx.open_url(APPEALS_LINK);
         return;
     }
-    let note = dsa_eligible(app).then(|| cx.new(|cx| TextareaState::new(window, cx).auto_grow(4, 4).placeholder(phoenix_i18n::t!("login.appeal.note_placeholder"))));
-    app.login_ui_mut().suspended.appeal =
-        Some(Appeal { violation: id, step: AppealStep::SpeedBump, signal: None, submitting: false, error: None, note, editing_note: false });
+    let note = dsa_eligible(app).then(|| {
+        cx.new(|cx| {
+            TextareaState::new(window, cx)
+                .auto_grow(4, 4)
+                .placeholder(phoenix_i18n::t!("login.appeal.note_placeholder"))
+        })
+    });
+    app.login_ui_mut().suspended.appeal = Some(Appeal {
+        violation: id,
+        step: AppealStep::SpeedBump,
+        signal: None,
+        submitting: false,
+        error: None,
+        note,
+        editing_note: false,
+    });
     cx.notify();
 }
 
@@ -201,8 +258,15 @@ pub fn close_appeal<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
     cx.notify();
 }
 
-pub fn select_signal<H: LoginHost>(app: &mut H, signal: u8, window: &mut Window, cx: &mut Context<H>) {
-    let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() else { return };
+pub fn select_signal<H: LoginHost>(
+    app: &mut H,
+    signal: u8,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
+    let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() else {
+        return;
+    };
     a.signal = Some(signal);
     if signal != SOMETHING_ELSE
         && let Some(note) = a.note.clone()
@@ -213,7 +277,9 @@ pub fn select_signal<H: LoginHost>(app: &mut H, signal: u8, window: &mut Window,
 }
 
 pub fn appeal_next<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(step) = app.login_ui_mut().suspended.appeal.as_ref().map(|a| a.step) else { return };
+    let Some(step) = app.login_ui_mut().suspended.appeal.as_ref().map(|a| a.step) else {
+        return;
+    };
     match step.next() {
         Some(AppealStep::Sent) => return submit_appeal(app, cx),
         Some(next) => {
@@ -227,7 +293,9 @@ pub fn appeal_next<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
 }
 
 pub fn appeal_back<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() else { return };
+    let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() else {
+        return;
+    };
     if a.submitting {
         return;
     }
@@ -239,7 +307,9 @@ pub fn appeal_back<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
 }
 
 fn submit_appeal<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() else { return };
+    let Some(a) = app.login_ui_mut().suspended.appeal.as_mut() else {
+        return;
+    };
     if a.submitting {
         return;
     }
@@ -260,7 +330,9 @@ fn submit_appeal<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
             if view.generation != generation {
                 return;
             }
-            let Some(a) = view.appeal.as_mut().filter(|a| a.violation == id) else { return };
+            let Some(a) = view.appeal.as_mut().filter(|a| a.violation == id) else {
+                return;
+            };
             a.submitting = false;
             match res {
                 Ok(()) => {
@@ -271,7 +343,13 @@ fn submit_appeal<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
                         v.appealed = true;
                     }
                 }
-                Err(e) => a.error = Some(if e.0.is_empty() { phoenix_i18n::t!("login.appeal.error") } else { e.0.into() }),
+                Err(e) => {
+                    a.error = Some(if e.0.is_empty() {
+                        phoenix_i18n::t!("login.appeal.error")
+                    } else {
+                        e.0.into()
+                    })
+                }
             }
             cx.notify();
         });
@@ -283,7 +361,10 @@ fn submit_appeal<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
 pub fn close_suspended<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
     app.backend().close_suspended();
     let generation = app.login_ui_mut().suspended.generation + 1;
-    app.login_ui_mut().suspended = SuspendedView { generation, ..Default::default() };
+    app.login_ui_mut().suspended = SuspendedView {
+        generation,
+        ..Default::default()
+    };
     app.login_action(LoginAction::ReturnToLogin, window, cx);
 }
 
@@ -316,9 +397,15 @@ mod tests {
     fn violations_page_by_three() {
         let v = SuspendedView::default();
         assert_eq!((v.shown(0, 7), v.next_page(0, 7)), (3, 3));
-        let v = SuspendedView { shown: [3, 0], ..Default::default() };
+        let v = SuspendedView {
+            shown: [3, 0],
+            ..Default::default()
+        };
         assert_eq!((v.shown(0, 7), v.next_page(0, 7)), (6, 1));
-        let v = SuspendedView { shown: [6, 0], ..Default::default() };
+        let v = SuspendedView {
+            shown: [6, 0],
+            ..Default::default()
+        };
         assert_eq!((v.shown(0, 7), v.next_page(0, 7)), (7, 0));
         assert_eq!(v.shown(1, 2), 2);
     }

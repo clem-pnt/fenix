@@ -1,13 +1,17 @@
 use crate::ui::chat::state::ChatActionsHost;
 
-use gpui::{AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, Window};
+use gpui::{
+    AnyElement, App, Context, Entity, FontWeight, Hsla, Pixels, Point, SharedString, Window,
+};
 use phoenix_api::rest::frecency::NewFavoriteGif;
 use phoenix_chat_ui::host::ChatHost;
 
-use super::{message_ext, gif_favorite, media_actions, mention, mosaic, panels, plaintext, sticker_popout};
+use super::{
+    gif_favorite, media_actions, mention, message_ext, mosaic, panels, plaintext, sticker_popout,
+};
 use crate::app::PhoenixApp;
-use crate::media::StickerFormat;
 use crate::markdown::Mention;
+use crate::media::StickerFormat;
 use crate::model::{Attachment, Id};
 use crate::richtext::{RBlock, RichText};
 use crate::theme::{Palette, c};
@@ -35,7 +39,14 @@ impl ChatHost for PhoenixApp {
     fn open_classification(entity: &Entity<Self>, id: u64, cx: &mut App) {
         entity.update(cx, |a, cx| crate::ui::safety_detail::open(a, id, cx));
     }
-    fn rich_context_menu(entity: &Entity<Self>, msg: Id, bi: usize, pos: Point<Pixels>, window: &mut Window, cx: &mut App) {
+    fn rich_context_menu(
+        entity: &Entity<Self>,
+        msg: Id,
+        bi: usize,
+        pos: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
         if let Some(u) = mention::hovered_user(msg, bi, 0) {
             cx.stop_propagation();
             let g = entity.read(cx).sel.guild;
@@ -43,7 +54,9 @@ impl ChatHost for PhoenixApp {
         } else if let Some((role, id)) = mention::hovered_tag(msg, bi, 0) {
             let g = entity.read(cx).sel.guild;
             let target = match (role, g) {
-                (true, Some(guild)) => Some(crate::ui::extra_menus::Target::RoleMention { guild, role: id }),
+                (true, Some(guild)) => {
+                    Some(crate::ui::extra_menus::Target::RoleMention { guild, role: id })
+                }
                 (false, _) => Some(crate::ui::extra_menus::Target::ChannelMention(Id(id))),
                 _ => None,
             };
@@ -54,20 +67,36 @@ impl ChatHost for PhoenixApp {
         } else if let Some(url) = mention::hovered_link(msg, bi, 0) {
             if let Some((_, name)) = crate::markdown::attachment_link(&url) {
                 cx.stop_propagation();
-                let t = crate::ui::extra_menus::Target::AttachmentLink { url: url.clone(), name: name.to_owned().into() };
+                let t = crate::ui::extra_menus::Target::AttachmentLink {
+                    url: url.clone(),
+                    name: name.to_owned().into(),
+                };
                 crate::ui::extra_menus::open(t, pos, window);
                 return;
             }
             panels::set_menu_link(url);
         }
     }
-    fn rich_with_emoji(entity: &Entity<Self>, msg: Id, bi: usize, t: &RichText, k: f32) -> AnyElement {
+    fn rich_with_emoji(
+        entity: &Entity<Self>,
+        msg: Id,
+        bi: usize,
+        t: &RichText,
+        k: f32,
+    ) -> AnyElement {
         message_ext::rich_with_emoji_scaled(entity, msg, bi, t, k)
     }
     fn reveal_spoiler(&mut self, msg: Id, spoiler: usize, cx: &mut Context<Self>) {
         PhoenixApp::reveal_spoiler(self, msg, spoiler, cx)
     }
-    fn sticker_wrap(entity: &Entity<Self>, key: SharedString, id: u64, name: SharedString, format: StickerFormat, el: AnyElement) -> AnyElement {
+    fn sticker_wrap(
+        entity: &Entity<Self>,
+        key: SharedString,
+        id: u64,
+        name: SharedString,
+        format: StickerFormat,
+        el: AnyElement,
+    ) -> AnyElement {
         sticker_popout::wrap(entity, key, id, name, format, el)
     }
     fn text_preview(a: &Attachment, cx: &App) -> Option<AnyElement> {
@@ -76,7 +105,12 @@ impl ChatHost for PhoenixApp {
     fn mosaic(items: &[&Attachment], cx: &App) -> AnyElement {
         mosaic::render(items, cx)
     }
-    fn gif_favorite(id: SharedString, gif: NewFavoriteGif, group: SharedString, cx: &App) -> gpui::Stateful<gpui::Div> {
+    fn gif_favorite(
+        id: SharedString,
+        gif: NewFavoriteGif,
+        group: SharedString,
+        cx: &App,
+    ) -> gpui::Stateful<gpui::Div> {
         gif_favorite::in_media(id, gif, group, cx)
     }
 }
@@ -98,7 +132,9 @@ impl phoenix_chat_ui::intro::IntroHost for PhoenixApp {
         crate::ui::sidebar::channel_icon(kind)
     }
     fn intro_is_friend(&self, user: Id) -> bool {
-        self.nav.relationship(user).is_some_and(|r| r.kind == crate::ui::home::data::RelationshipKind::Friend)
+        self.nav
+            .relationship(user)
+            .is_some_and(|r| r.kind == crate::ui::home::data::RelationshipKind::Friend)
     }
     fn intro_open_mutual(&mut self, user: Id, cx: &mut Context<Self>) {
         self.open_profile_modal_at(user, crate::ui::profile::TAB_SERVERS, cx)
@@ -134,7 +170,11 @@ impl phoenix_chat_ui::header::ChatHeaderHost for PhoenixApp {
     fn hdr_is_rules(&self, ch: &crate::model::Channel) -> bool {
         crate::ui::sidebar::is_rules_channel(self, ch)
     }
-    fn hdr_icon_override(kind: crate::model::ChannelKind, rules: bool, locked: bool) -> Option<&'static str> {
+    fn hdr_icon_override(
+        kind: crate::model::ChannelKind,
+        rules: bool,
+        locked: bool,
+    ) -> Option<&'static str> {
         crate::ui::sidebar::channel_icon_override(kind, rules, locked)
     }
     fn hdr_cross_dm(&self) -> bool {
@@ -142,7 +182,11 @@ impl phoenix_chat_ui::header::ChatHeaderHost for PhoenixApp {
     }
     fn hdr_peer_in_voice(&self) -> bool {
         crate::ui::dm_profile_panel::peer(self).is_some_and(|uid| {
-            !crate::ui::voice_panel::flags(uid).undiscoverable && self.channels.values().any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid))
+            !crate::ui::voice_panel::flags(uid).undiscoverable
+                && self
+                    .channels
+                    .values()
+                    .any(|ch| ch.guild.is_some() && ch.voice_users.contains(&uid))
         })
     }
     fn hdr_topic_preview(&self, topic: &SharedString) -> SharedString {
@@ -205,7 +249,12 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     fn mv_messages(&self, ch: Id) -> Option<&crate::app::ChannelMessages> {
         self.messages.get(&ch)
     }
-    fn mv_blocked_row(&self, entity: &Entity<Self>, entry: &crate::app::ChannelMessages, i: usize) -> phoenix_chat_ui::message_view::BlockedRow {
+    fn mv_blocked_row(
+        &self,
+        entity: &Entity<Self>,
+        entry: &crate::app::ChannelMessages,
+        i: usize,
+    ) -> phoenix_chat_ui::message_view::BlockedRow {
         use phoenix_chat_ui::message_view::BlockedRow as R;
         match super::blocked::row(self, entity, entry, i) {
             super::blocked::Row::Normal => R::Normal,
@@ -214,13 +263,23 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
             super::blocked::Row::Expanded(bar) => R::Expanded(bar),
         }
     }
-    fn mv_wave_block(&self, entity: &Entity<Self>, ch: Id, entry: &crate::app::ChannelMessages) -> Option<AnyElement> {
+    fn mv_wave_block(
+        &self,
+        entity: &Entity<Self>,
+        ch: Id,
+        entry: &crate::app::ChannelMessages,
+    ) -> Option<AnyElement> {
         crate::ui::wave::chat_block(self, entity, ch, entry)
     }
     fn mv_top_row_probe() -> AnyElement {
         super::rows::top_row_probe()
     }
-    fn mv_system(&self, entity: &Entity<Self>, msg: &crate::model::Message, r: &crate::richtext::RenderedMessage) -> Option<AnyElement> {
+    fn mv_system(
+        &self,
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+        r: &crate::richtext::RenderedMessage,
+    ) -> Option<AnyElement> {
         super::system::render(self, entity, msg, r)
     }
     fn mv_system_hidden(&self, msg: &crate::model::Message) -> bool {
@@ -229,7 +288,10 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     fn mv_ui_font() -> &'static str {
         crate::theme::FONT_UI()
     }
-    fn mv_harm_context(&self, msg: &crate::model::Message) -> crate::ui::settings::effects::HarmContext {
+    fn mv_harm_context(
+        &self,
+        msg: &crate::model::Message,
+    ) -> crate::ui::settings::effects::HarmContext {
         super::harm_context(self, msg)
     }
     fn mv_set_media_owner(msg: Option<&crate::model::Message>) {
@@ -243,14 +305,25 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     fn mv_mosaic(items: &[&Attachment], cx: &App) -> AnyElement {
         mosaic::render(items, cx)
     }
-    fn mv_reactions(&self, entity: &Entity<Self>, msg: &crate::model::Message, after_accessory: bool) -> AnyElement {
+    fn mv_reactions(
+        &self,
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+        after_accessory: bool,
+    ) -> AnyElement {
         message_ext::reactions(self, entity, msg, after_accessory)
     }
     fn mv_thread_chip(&self, entity: &Entity<Self>, t: &crate::model::ThreadRef) -> AnyElement {
         message_ext::thread_chip(self, entity, t, false)
     }
-    fn mv_command_status(&self, entity: &Entity<Self>, msg: &crate::model::Message) -> Vec<AnyElement> {
-        let Some(st) = super::command_msg::status(self, msg) else { return Vec::new() };
+    fn mv_command_status(
+        &self,
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+    ) -> Vec<AnyElement> {
+        let Some(st) = super::command_msg::status(self, msg) else {
+            return Vec::new();
+        };
         let mut out = vec![super::command_msg::status_line(st)];
         out.extend(super::command_msg::dismiss_button(entity, msg));
         out
@@ -258,41 +331,104 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     fn mv_ephemeral_footer(entity: &Entity<Self>, msg: &crate::model::Message) -> AnyElement {
         super::pending::ephemeral_footer(entity, msg)
     }
-    fn mv_edit_box(&self, entity: &Entity<Self>, msg: &crate::model::Message, cx: &App) -> Option<gpui::Div> {
+    fn mv_edit_box(
+        &self,
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+        cx: &App,
+    ) -> Option<gpui::Div> {
         message_ext::edit_box(self, entity, msg, cx)
     }
-    fn mv_upload_card(&self, entity: &Entity<Self>, msg: &crate::model::Message) -> Option<AnyElement> {
+    fn mv_upload_card(
+        &self,
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+    ) -> Option<AnyElement> {
         crate::ui::chat::attach::upload_progress_card(self, entity, msg)
     }
-    fn mv_reply_preview(&self, id: crate::model::Id, text: &str) -> (SharedString, Vec<crate::richtext::PreviewSpan>) {
-        super::reply_preview_cached(id, text, || crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &self.resolver())))
+    fn mv_reply_preview(
+        &self,
+        id: crate::model::Id,
+        text: &str,
+    ) -> (SharedString, Vec<crate::richtext::PreviewSpan>) {
+        super::reply_preview_cached(id, text, || {
+            crate::richtext::preview_with_mentions(&crate::markdown::parse(text, &self.resolver()))
+        })
     }
-    fn mv_reply_placeholder(&self, referenced: Option<&crate::model::Message>, voice: bool, preview_empty: bool) -> (Option<&'static str>, Option<AnyElement>) {
+    fn mv_reply_placeholder(
+        &self,
+        referenced: Option<&crate::model::Message>,
+        voice: bool,
+        preview_empty: bool,
+    ) -> (Option<&'static str>, Option<AnyElement>) {
         let (k, t) = super::reply_placeholder(self, referenced, voice, preview_empty);
         (k, t.map(crate::ui::call_toasts::themed_trailing_icon))
     }
-    fn mv_command_header(&self, entity: &Entity<Self>, msg: &crate::model::Message, compact: bool, cx: &App) -> Option<AnyElement> {
-        msg.interaction.as_ref().map(|cu| gpui::IntoElement::into_any_element(super::command_msg::header(self, entity, msg, cu, compact, cx)))
+    fn mv_command_header(
+        &self,
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+        compact: bool,
+        cx: &App,
+    ) -> Option<AnyElement> {
+        msg.interaction.as_ref().map(|cu| {
+            gpui::IntoElement::into_any_element(super::command_msg::header(
+                self, entity, msg, cu, compact, cx,
+            ))
+        })
     }
     fn mv_bot_tag(user: Option<&crate::model::User>) -> gpui::Div {
         super::bot_tag(user)
     }
-    fn mv_role_name(text: SharedString, user: Option<&crate::model::User>, size: f32, in_guild: bool, gradient: Option<[u32; 3]>, show_effect: bool, motion: crate::fonts::Motion) -> AnyElement {
-        crate::fonts::role_name_text_moving(text, user, size, in_guild, gradient, show_effect, motion)
+    fn mv_role_name(
+        text: SharedString,
+        user: Option<&crate::model::User>,
+        size: f32,
+        in_guild: bool,
+        gradient: Option<[u32; 3]>,
+        show_effect: bool,
+        motion: crate::fonts::Motion,
+    ) -> AnyElement {
+        crate::fonts::role_name_text_moving(
+            text,
+            user,
+            size,
+            in_guild,
+            gradient,
+            show_effect,
+            motion,
+        )
     }
-    fn mv_open_user(entity: &Entity<Self>, user: Id, channel: Id) -> phoenix_chat_ui::message_view::ClickFn {
+    fn mv_open_user(
+        entity: &Entity<Self>,
+        user: Id,
+        channel: Id,
+    ) -> phoenix_chat_ui::message_view::ClickFn {
         Box::new(message_ext::open_user(entity, user, channel))
     }
-    fn mv_open_user_menu(entity: &Entity<Self>, user: Id, channel: Id) -> phoenix_chat_ui::message_view::MouseFn {
+    fn mv_open_user_menu(
+        entity: &Entity<Self>,
+        user: Id,
+        channel: Id,
+    ) -> phoenix_chat_ui::message_view::MouseFn {
         Box::new(message_ext::open_user_menu(entity, user, channel))
     }
-    fn mv_open_author(entity: &Entity<Self>, msg: &crate::model::Message) -> phoenix_chat_ui::message_view::ClickFn {
+    fn mv_open_author(
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+    ) -> phoenix_chat_ui::message_view::ClickFn {
         Box::new(message_ext::open_author(entity, msg))
     }
-    fn mv_open_author_menu(entity: &Entity<Self>, msg: &crate::model::Message) -> phoenix_chat_ui::message_view::MouseFn {
+    fn mv_open_author_menu(
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+    ) -> phoenix_chat_ui::message_view::MouseFn {
         Box::new(message_ext::open_author_menu(entity, msg))
     }
-    fn mv_on_right_click(entity: &Entity<Self>, msg: &crate::model::Message) -> phoenix_chat_ui::message_view::MouseFn {
+    fn mv_on_right_click(
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+    ) -> phoenix_chat_ui::message_view::MouseFn {
         Box::new(message_ext::on_right_click(entity, msg))
     }
     fn mv_plays(key: u64) -> bool {
@@ -313,8 +449,16 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     fn mv_jump_to_reply(&mut self, channel: Id, msg: Id, from: Id, cx: &mut Context<Self>) {
         self.jump_to_reply(channel, msg, from, cx)
     }
-    fn mv_tag_chip(chip: gpui::Div, id: (&'static str, u64), guild: Option<Id>, tag: &(SharedString, Option<SharedString>), entity: Entity<Self>) -> AnyElement {
-        gpui::IntoElement::into_any_element(crate::ui::tag_popout::clickable(chip, id, guild, tag, entity))
+    fn mv_tag_chip(
+        chip: gpui::Div,
+        id: (&'static str, u64),
+        guild: Option<Id>,
+        tag: &(SharedString, Option<SharedString>),
+        entity: Entity<Self>,
+    ) -> AnyElement {
+        gpui::IntoElement::into_any_element(crate::ui::tag_popout::clickable(
+            chip, id, guild, tag, entity,
+        ))
     }
     fn mv_role_icon(&self, user: Id) -> Option<(SharedString, SharedString)> {
         self.author_role_icon(user)
@@ -328,7 +472,12 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
     fn mv_op_tag() -> AnyElement {
         gpui::IntoElement::into_any_element(crate::ui::forum::op_tag())
     }
-    fn mv_toolbar(&self, entity: &Entity<Self>, msg: &crate::model::Message, shift: bool) -> AnyElement {
+    fn mv_toolbar(
+        &self,
+        entity: &Entity<Self>,
+        msg: &crate::model::Message,
+        shift: bool,
+    ) -> AnyElement {
         message_ext::toolbar(self, entity, msg, shift)
     }
 }

@@ -2,10 +2,11 @@ use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{AppContext, Entity, HeadlessAppContext, px, size};
 use gpui_component::Root;
-use phoenix_app::{app::PhoenixApp, assets::Assets, commands::InventoryEntry, mock::MockBackend, model::Id};
+use phoenix_app::{
+    app::PhoenixApp, assets::Assets, commands::InventoryEntry, mock::MockBackend, model::Id,
+};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| ".".into());
@@ -37,7 +38,11 @@ fn main() -> anyhow::Result<()> {
         *v2.borrow_mut() = Some(v.clone());
         cx.new(|cx| Root::new(v, window, cx))
     })?;
-    if let Some(scale) = std::env::var("PHX_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).filter(|s| *s > 0.) {
+    if let Some(scale) = std::env::var("PHX_SCALE")
+        .ok()
+        .and_then(|v| v.parse::<f32>().ok())
+        .filter(|s| *s > 0.)
+    {
         cx.update_window(win.into(), |_, window, _| window.set_scale_factor(scale))?;
     }
     let pump = |cx: &mut HeadlessAppContext, n: usize| {
@@ -51,40 +56,56 @@ fn main() -> anyhow::Result<()> {
     cx.update_window(win.into(), |_, window, cx| {
         v.update(cx, |app, cx| {
             app.login.with_token = true;
-            app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+            app.login
+                .token
+                .update(cx, |s, cx| s.set_value("mock-token", window, cx));
             app.submit_login(window, cx);
         });
     })?;
     pump(&mut cx, 30);
-    let entry = |id: u64, author: u64, game: &str, resurrected: bool, trending: bool| InventoryEntry {
-        id: Id((1_700_000_000_000u64 - 1_420_070_400_000) << 22 | id),
-        author: Id(author),
-        app: None,
-        game: Some(game.into()),
-        content_type: 1,
-        first_time: false,
-        resurrected,
-        trending,
-        streak_days: None,
-        icon: None,
-        ..Default::default()
-    };
+    let entry =
+        |id: u64, author: u64, game: &str, resurrected: bool, trending: bool| InventoryEntry {
+            id: Id((1_700_000_000_000u64 - 1_420_070_400_000) << 22 | id),
+            author: Id(author),
+            app: None,
+            game: Some(game.into()),
+            content_type: 1,
+            first_time: false,
+            resurrected,
+            trending,
+            streak_days: None,
+            icon: None,
+            ..Default::default()
+        };
     phoenix_app::ui::activity_traits::seed(vec![
         entry(1, 5, "Fortnite", false, false),
         entry(2, 13, "VALORANT", true, false),
-        InventoryEntry { content_type: 8, ..entry(6, 9, "Word Bomb", false, false) },
+        InventoryEntry {
+            content_type: 8,
+            ..entry(6, 9, "Word Bomb", false, false)
+        },
         entry(3, 17, "Roblox", false, true),
         entry(4, 19, "Minecraft", false, false),
     ]);
-    let plate = format!("{}/phoenix-mock-nameplate.png", std::env::temp_dir().display());
+    let plate = format!(
+        "{}/phoenix-mock-nameplate.png",
+        std::env::temp_dir().display()
+    );
     image::RgbaImage::from_fn(426, 80, |x, y| {
         let t = (x as f32 / 426. + y as f32 / 160.).min(1.);
-        image::Rgba([(40. + 160. * t) as u8, (60. + 40. * t) as u8, (180. - 80. * t) as u8, 255])
+        image::Rgba([
+            (40. + 160. * t) as u8,
+            (60. + 40. * t) as u8,
+            (180. - 80. * t) as u8,
+            255,
+        ])
     })
     .save(&plate)?;
     cx.update_window(win.into(), |_, _, cx| {
         v.update(cx, |app, _| {
-            let now_ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
+            let now_ms = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis() as i64);
             app.people.activities.insert(
                 Id(5),
                 vec![phoenix_app::presence::Activity {
@@ -134,16 +155,27 @@ fn main() -> anyhow::Result<()> {
         cx.capture_screenshot(win.into())
     };
     let img = shot(&mut cx)?;
-    let s = std::env::var("PHX_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(img.width() as f32 / 1280.);
+    let s = std::env::var("PHX_SCALE")
+        .ok()
+        .and_then(|v| v.parse::<f32>().ok())
+        .unwrap_or(img.width() as f32 / 1280.);
     let crop = |img: &image::RgbaImage, x: f32, y: f32, w: f32, h: f32| {
-        image::imageops::crop_imm(img, (x * s) as u32, (y * s) as u32, (w * s) as u32, (h * s) as u32).to_image()
+        image::imageops::crop_imm(
+            img,
+            (x * s) as u32,
+            (y * s) as u32,
+            (w * s) as u32,
+            (h * s) as u32,
+        )
+        .to_image()
     };
     crop(&img, 1280. - 268., 40., 268., 760.).save(format!("{out}/members.png"))?;
     crop(&img, 0., 40., 72., 500.).save(format!("{out}/rail.png"))?;
     crop(&img, 72., 40., 280., 700.).save(format!("{out}/channels.png"))?;
     cx.update_window(win.into(), |_, window, cx| {
         v.update(cx, |app, cx| {
-            let at = phoenix_app::ui::voice_row::popout_anchor(Id(7), gpui::point(px(300.), px(400.)));
+            let at =
+                phoenix_app::ui::voice_row::popout_anchor(Id(7), gpui::point(px(300.), px(400.)));
             let g = app.sel.guild;
             app.open_profile(Id(7), g, at, window, cx);
         });

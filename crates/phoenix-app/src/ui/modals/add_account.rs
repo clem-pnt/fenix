@@ -42,7 +42,12 @@ pub fn sync(a: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         end(a);
     }
     if std::mem::take(&mut a.login_ui.logged_out) {
-        for f in [a.login.email.clone(), a.login.password.clone(), a.login.token.clone(), a.login.mfa.clone()] {
+        for f in [
+            a.login.email.clone(),
+            a.login.password.clone(),
+            a.login.token.clone(),
+            a.login.mfa.clone(),
+        ] {
             f.update(cx, |s, cx| s.set_value("", window, cx));
         }
     }
@@ -50,10 +55,16 @@ pub fn sync(a: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp
         return;
     }
     a.login_ui.clear_fields = false;
-    for f in [a.login.email.clone(), a.login.password.clone(), a.login.mfa.clone()] {
+    for f in [
+        a.login.email.clone(),
+        a.login.password.clone(),
+        a.login.mfa.clone(),
+    ] {
         f.update(cx, |s, cx| s.set_value("", window, cx));
     }
-    a.login.password.update(cx, |s, cx| s.set_masked(true, window, cx));
+    a.login
+        .password
+        .update(cx, |s, cx| s.set_masked(true, window, cx));
 }
 
 #[cfg(test)]
@@ -63,9 +74,18 @@ mod tests {
     use super::*;
     use crate::{app::Screen, backend::AccountStatus, mock::MockBackend};
 
-    fn type_login(app: &mut PhoenixApp, who: &str, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-        app.login.email.update(cx, |s, cx| s.set_value(who, window, cx));
-        app.login.password.update(cx, |s, cx| s.set_value("pw", window, cx));
+    fn type_login(
+        app: &mut PhoenixApp,
+        who: &str,
+        window: &mut Window,
+        cx: &mut Context<PhoenixApp>,
+    ) {
+        app.login
+            .email
+            .update(cx, |s, cx| s.set_value(who, window, cx));
+        app.login
+            .password
+            .update(cx, |s, cx| s.set_value("pw", window, cx));
         app.submit_login(window, cx);
     }
 
@@ -74,9 +94,15 @@ mod tests {
         let backend = Arc::new(MockBackend::synchronous());
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
-        window.update(cx, |app, window, cx| type_login(app, "first@phoenix.demo", window, cx)).unwrap();
+        window
+            .update(cx, |app, window, cx| {
+                type_login(app, "first@phoenix.demo", window, cx)
+            })
+            .unwrap();
         cx.run_until_parked();
-        window.update(cx, |app, _, _| assert!(app.screen == Screen::Main)).unwrap();
+        window
+            .update(cx, |app, _, _| assert!(app.screen == Screen::Main))
+            .unwrap();
         window
     }
 
@@ -103,7 +129,9 @@ mod tests {
             .update(cx, |app, window, cx| {
                 let me = app.me.id;
                 app.add_account(cx);
-                app.login.email.update(cx, |s, cx| s.set_value("other@phoenix.demo", window, cx));
+                app.login
+                    .email
+                    .update(cx, |s, cx| s.set_value("other@phoenix.demo", window, cx));
                 crate::actions::close_modal();
                 sync(app, window, cx);
                 assert!(!app.login_ui.adding);
@@ -154,7 +182,9 @@ mod tests {
     }
 
     #[gpui::test]
-    fn a_suspended_account_closes_the_modal_and_opens_the_safety_hub(cx: &mut gpui::TestAppContext) {
+    fn a_suspended_account_closes_the_modal_and_opens_the_safety_hub(
+        cx: &mut gpui::TestAppContext,
+    ) {
         let window = signed_in(cx);
         window
             .update(cx, |app, window, cx| {
@@ -169,7 +199,10 @@ mod tests {
                 assert!(!app.login_ui.adding);
                 assert!(app.screen == Screen::Main);
                 assert_eq!(app.login.account, Some(AccountStatus::Suspended));
-                assert!(matches!(app.login_ui.suspended.hub, crate::auth::gate::HubState::Ready(_)));
+                assert!(matches!(
+                    app.login_ui.suspended.hub,
+                    crate::auth::gate::HubState::Ready(_)
+                ));
                 crate::auth::gate::close_suspended(app, window, cx);
                 assert_eq!(app.login.account, None);
                 assert!(app.screen == Screen::Main);

@@ -1,10 +1,10 @@
 pub mod accept_invite;
-pub mod add_account;
 pub mod account_edit;
 pub mod accounts;
+pub mod active_threads;
+pub mod add_account;
 pub mod app_install;
 pub mod burst_upsell;
-pub mod active_threads;
 pub use phoenix_modals_ui::channel_overview;
 pub use phoenix_modals_ui::channel_perms;
 pub use phoenix_modals_ui::channel_perms_data;
@@ -20,9 +20,9 @@ pub mod gdm;
 pub mod gdm_cleanup;
 pub mod gift_nitro;
 pub mod go_live;
-pub mod ignore;
 pub mod guild_notify;
 pub mod guild_tag;
+pub mod ignore;
 pub mod leave_link;
 pub mod member;
 pub mod nickname;
@@ -34,9 +34,9 @@ pub mod report;
 pub mod report_raid;
 pub use phoenix_modals_ui::server_settings;
 #[cfg(test)]
-mod server_settings_tests;
-#[cfg(test)]
 mod channel_settings_tests;
+#[cfg(test)]
+mod server_settings_tests;
 pub use phoenix_modals_ui::settings_form;
 pub mod settings_layout {
     pub use phoenix_modals_ui::settings_layout::*;
@@ -52,7 +52,9 @@ pub mod stream_feedback {
     }
 
     pub fn open_state(s: State) {
-        super::simple(s, |_, s, cx| render(s, cx)).exposed().open(None);
+        super::simple(s, |_, s, cx| render(s, cx))
+            .exposed()
+            .open(None);
     }
 }
 pub mod update;
@@ -63,7 +65,10 @@ pub use phoenix_modals_ui::webhooks;
 use gpui::{AnyElement, Context, IntoElement, SharedString, Window, prelude::*};
 use gpui_component::input::InputState;
 
-pub use phoenix_modals_ui::card::{area_box, card, card_bare, card_max, card_rich, card_with, close_action, input_box, strong_ranges};
+pub use phoenix_modals_ui::card::{
+    area_box, card, card_bare, card_max, card_rich, card_with, close_action, input_box,
+    strong_ranges,
+};
 
 use crate::{
     actions::{close_modal, with_modal},
@@ -76,7 +81,13 @@ pub use phoenix_modals_ui::form::{Field, label, values};
 pub type Submit = phoenix_modals_ui::form::Submit<PhoenixApp>;
 pub type Form = phoenix_modals_ui::form::Form<PhoenixApp>;
 
-pub fn simple<S: 'static, R: Fn(&PhoenixApp, &S, &mut Context<PhoenixApp>) -> AnyElement + 'static>(state: S, render: R) -> phoenix_modals_ui::view::Simple<PhoenixApp, S, R> {
+pub fn simple<
+    S: 'static,
+    R: Fn(&PhoenixApp, &S, &mut Context<PhoenixApp>) -> AnyElement + 'static,
+>(
+    state: S,
+    render: R,
+) -> phoenix_modals_ui::view::Simple<PhoenixApp, S, R> {
     phoenix_modals_ui::view::Simple::new(state, render)
 }
 
@@ -105,7 +116,10 @@ impl phoenix_modals_ui::form::FormHost for PhoenixApp {
 }
 
 impl phoenix_modals_ui::view::ViewHost for PhoenixApp {
-    fn open_view(view: Box<dyn phoenix_modals_ui::view::ModalView<Self>>, window: Option<&mut Window>) {
+    fn open_view(
+        view: Box<dyn phoenix_modals_ui::view::ModalView<Self>>,
+        window: Option<&mut Window>,
+    ) {
         crate::actions::open_modal(Modal::View(view), window);
     }
 }
@@ -241,7 +255,11 @@ pub fn prepare(window: &mut Window, cx: &mut Context<PhoenixApp>) {
     with_modal(|m| match m {
         Some(Modal::Forward(f)) => {
             if f.search.is_none() {
-                let ph = if f.favorites { crate::t!("fav.add_search") } else { crate::t!("fwd.search") };
+                let ph = if f.favorites {
+                    crate::t!("fav.add_search")
+                } else {
+                    crate::t!("fwd.search")
+                };
                 f.search = Some(mk(ph, "", true));
             }
             if f.comment.is_none() && !f.favorites {
@@ -269,7 +287,9 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     {
         crate::ui::voice_panel::media_failure_modal(&f, false);
     }
-    if with_modal(|m| matches!(m, Some(Modal::SpamRequests))) && friend_requests::other_requests(&app.nav.relationships).is_empty() {
+    if with_modal(|m| matches!(m, Some(Modal::SpamRequests)))
+        && friend_requests::other_requests(&app.nav.relationships).is_empty()
+    {
         close_modal();
     }
     with_modal(|m| {
@@ -313,46 +333,59 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
     })
 }
 
-static SERVER_SETTINGS_HOOKS: phoenix_modals_ui::server_settings::hooks::Hooks = phoenix_modals_ui::server_settings::hooks::Hooks {
-    user_menu: crate::ui::user_menu::open,
-    close_modal: crate::actions::close_modal,
-    open_app_directory: || crate::ui::discovery::open(crate::ui::discovery::Tab::Apps),
-    open_dm_spam: |g| crate::ui::server_pages::set_sub(g, crate::ui::server_pages::safety::SECTION, crate::ui::server_pages::Sub::DmSpam),
-    role_menu: |guild, role, pos, w| crate::ui::extra_menus::open(crate::ui::extra_menus::Target::Role { guild, role }, pos, w),
-    boost_layer: crate::ui::boost_layer::open,
-    open_sticker: crate::ui::server_pages::expr_upload::open_sticker,
-    open_sound: crate::ui::server_pages::expr_upload::open_sound,
-    cached: crate::ui::server_pages::cached,
-    mention_content: crate::ui::chat::rich_input::content,
-    render_token: crate::ui::chat::rich_input::render_token,
-    discovery_card: |c, w, h| {
-        let card = crate::ui::discovery::StaticCard {
-            guild: crate::ui::discovery::DiscoverableGuild {
-                id: c.id,
-                name: c.name.clone(),
-                description: c.description.clone(),
-                icon: c.icon.clone(),
-                banner: c.banner.clone(),
-                online: c.online.unwrap_or(0),
-                members: c.members.unwrap_or(0),
-                verified: c.verified,
-                partnered: c.partnered,
-            },
-            online: c.online,
-            members: c.members,
-            local_splash: c.local_splash.clone(),
-        };
-        crate::ui::discovery::static_card(&card, w, h).into_any_element()
-    },
-    group_digits: crate::ui::discovery::group_digits,
-    name_text: |t, size, stops| crate::fonts::name_text_with(t, None, size, stops),
-    icon_palette: crate::ui::avatar_color::icon_palette,
-    ensure_palette: crate::ui::avatar_color::ensure_palette,
-    embed_anchor_probe: || crate::ui::pickers::embed_anchor_probe().into_any_element(),
-    picker_w: crate::ui::pickers::PICKER_W,
-    picker_h_no_tabs: crate::ui::pickers::PICKER_H_NO_TABS,
-    static_card_h: crate::ui::discovery::STATIC_CARD_H,
-};
+static SERVER_SETTINGS_HOOKS: phoenix_modals_ui::server_settings::hooks::Hooks =
+    phoenix_modals_ui::server_settings::hooks::Hooks {
+        user_menu: crate::ui::user_menu::open,
+        close_modal: crate::actions::close_modal,
+        open_app_directory: || crate::ui::discovery::open(crate::ui::discovery::Tab::Apps),
+        open_dm_spam: |g| {
+            crate::ui::server_pages::set_sub(
+                g,
+                crate::ui::server_pages::safety::SECTION,
+                crate::ui::server_pages::Sub::DmSpam,
+            )
+        },
+        role_menu: |guild, role, pos, w| {
+            crate::ui::extra_menus::open(
+                crate::ui::extra_menus::Target::Role { guild, role },
+                pos,
+                w,
+            )
+        },
+        boost_layer: crate::ui::boost_layer::open,
+        open_sticker: crate::ui::server_pages::expr_upload::open_sticker,
+        open_sound: crate::ui::server_pages::expr_upload::open_sound,
+        cached: crate::ui::server_pages::cached,
+        mention_content: crate::ui::chat::rich_input::content,
+        render_token: crate::ui::chat::rich_input::render_token,
+        discovery_card: |c, w, h| {
+            let card = crate::ui::discovery::StaticCard {
+                guild: crate::ui::discovery::DiscoverableGuild {
+                    id: c.id,
+                    name: c.name.clone(),
+                    description: c.description.clone(),
+                    icon: c.icon.clone(),
+                    banner: c.banner.clone(),
+                    online: c.online.unwrap_or(0),
+                    members: c.members.unwrap_or(0),
+                    verified: c.verified,
+                    partnered: c.partnered,
+                },
+                online: c.online,
+                members: c.members,
+                local_splash: c.local_splash.clone(),
+            };
+            crate::ui::discovery::static_card(&card, w, h).into_any_element()
+        },
+        group_digits: crate::ui::discovery::group_digits,
+        name_text: |t, size, stops| crate::fonts::name_text_with(t, None, size, stops),
+        icon_palette: crate::ui::avatar_color::icon_palette,
+        ensure_palette: crate::ui::avatar_color::ensure_palette,
+        embed_anchor_probe: || crate::ui::pickers::embed_anchor_probe().into_any_element(),
+        picker_w: crate::ui::pickers::PICKER_W,
+        picker_h_no_tabs: crate::ui::pickers::PICKER_H_NO_TABS,
+        static_card_h: crate::ui::discovery::STATIC_CARD_H,
+    };
 
 impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
     fn roles(&self, guild: Id) -> Option<&[crate::model::Role]> {
@@ -383,7 +416,12 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         PhoenixApp::security_state(self, guild)
     }
 
-    fn server_fetch(&self, guild: Id, call: phoenix_api::rest::guild_server::ServerCall, cx: &mut Context<Self>) -> Option<serde_json::Value> {
+    fn server_fetch(
+        &self,
+        guild: Id,
+        call: phoenix_api::rest::guild_server::ServerCall,
+        cx: &mut Context<Self>,
+    ) -> Option<serde_json::Value> {
         crate::ui::server_pages::fetch(self, guild, call, cx)
     }
 
@@ -391,7 +429,12 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         crate::ui::server_pages::content(self, guild, key, cx)
     }
 
-    fn server_page_notice(&self, guild: Id, key: &str, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn server_page_notice(
+        &self,
+        guild: Id,
+        key: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         crate::ui::server_pages::notice(self, guild, key, cx)
     }
 
@@ -416,10 +459,20 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
     }
 
     fn open_role_icon_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::RoleIcon, window, cx);
+        crate::ui::pickers::open(
+            self,
+            crate::ui::pickers::Tab::Emoji,
+            crate::ui::pickers::EmojiTarget::RoleIcon,
+            window,
+            cx,
+        );
     }
 
-    fn blocked_write(&mut self, write: crate::actions::guard::GuardedWrite, cx: &mut Context<Self>) {
+    fn blocked_write(
+        &mut self,
+        write: crate::actions::guard::GuardedWrite,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::blocked_write(self, write, cx);
     }
 
@@ -434,7 +487,16 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn create_channel(&mut self, guild: Id, parent: Option<Id>, kind: crate::model::ChannelKind, name: String, private: bool, members: Vec<(Id, u8)>, cx: &mut Context<Self>) {
+    fn create_channel(
+        &mut self,
+        guild: Id,
+        parent: Option<Id>,
+        kind: crate::model::ChannelKind,
+        name: String,
+        private: bool,
+        members: Vec<(Id, u8)>,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::create_channel(self, guild, parent, kind, name, private, members, cx);
     }
 
@@ -462,7 +524,18 @@ impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {
         crate::ui::group_dm::group_avatar(self, channel, size, ring)
     }
 
-    fn open_emoji_field(&mut self, field: phoenix_modals_ui::host::Field, window: &mut Window, cx: &mut Context<Self>) {
-        crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::Field(field), window, cx);
+    fn open_emoji_field(
+        &mut self,
+        field: phoenix_modals_ui::host::Field,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        crate::ui::pickers::open(
+            self,
+            crate::ui::pickers::Tab::Emoji,
+            crate::ui::pickers::EmojiTarget::Field(field),
+            window,
+            cx,
+        );
     }
 }

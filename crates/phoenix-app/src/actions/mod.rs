@@ -13,10 +13,7 @@ use std::cell::RefCell;
 
 use gpui::{AnyElement, Context, Window};
 
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-};
+use crate::{app::PhoenixApp, model::Id};
 
 pub use crate::ui::modals::Modal;
 pub use phoenix_actions::{ActionHost, ActionReply, ActionRequest, EventPlace};
@@ -41,7 +38,11 @@ pub fn with_modal<R>(f: impl FnOnce(&mut Option<Modal>) -> R) -> R {
     MODAL.with(|s| f(&mut s.borrow_mut()))
 }
 
-pub fn overlays(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
+pub fn overlays(
+    app: &mut PhoenixApp,
+    window: &mut Window,
+    cx: &mut Context<PhoenixApp>,
+) -> Vec<AnyElement> {
     crate::ui::modals::prepare(window, cx);
     if crate::ui::modals::add_account::is_open() {
         return vec![crate::ui::modals::add_account::render(app, window, cx)];
@@ -50,19 +51,43 @@ pub fn overlays(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
 }
 
 impl PhoenixApp {
-    pub fn action(&mut self, req: ActionRequest, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<ActionReply, crate::backend::BackendError>, &mut Context<Self>) + 'static) {
+    pub fn action(
+        &mut self,
+        req: ActionRequest,
+        cx: &mut Context<Self>,
+        done: impl FnOnce(
+            &mut Self,
+            Result<ActionReply, crate::backend::BackendError>,
+            &mut Context<Self>,
+        ) + 'static,
+    ) {
         ActionHost::action(self, req, cx, done)
     }
 
-    pub fn action_toast(&mut self, req: ActionRequest, ok: Option<gpui::SharedString>, cx: &mut Context<Self>) {
+    pub fn action_toast(
+        &mut self,
+        req: ActionRequest,
+        ok: Option<gpui::SharedString>,
+        cx: &mut Context<Self>,
+    ) {
         ActionHost::send_action(self, req, ok, cx)
     }
 
-    pub fn admin(&mut self, call: phoenix_api::rest::guild_manage::AdminCall, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<serde_json::Value, String>, &mut Context<Self>) + 'static) {
+    pub fn admin(
+        &mut self,
+        call: phoenix_api::rest::guild_manage::AdminCall,
+        cx: &mut Context<Self>,
+        done: impl FnOnce(&mut Self, Result<serde_json::Value, String>, &mut Context<Self>) + 'static,
+    ) {
         ActionHost::admin(self, call, cx, done)
     }
 
-    pub fn admin_toast(&mut self, call: phoenix_api::rest::guild_manage::AdminCall, ok: Option<gpui::SharedString>, cx: &mut Context<Self>) {
+    pub fn admin_toast(
+        &mut self,
+        call: phoenix_api::rest::guild_manage::AdminCall,
+        ok: Option<gpui::SharedString>,
+        cx: &mut Context<Self>,
+    ) {
         ActionHost::admin_toast(self, call, ok, cx)
     }
 
@@ -80,8 +105,8 @@ impl PhoenixApp {
 }
 
 pub use phoenix_backend::perms::{
-    ADMINISTRATOR, CREATE_PUBLIC_THREADS, DEAFEN_MEMBERS, MANAGE_CHANNELS, MANAGE_GUILD, MANAGE_MESSAGES, MANAGE_NICKNAMES, MANAGE_ROLES,
-    MODERATE_MEMBERS, MOVE_MEMBERS, MUTE_MEMBERS,
+    ADMINISTRATOR, CREATE_PUBLIC_THREADS, DEAFEN_MEMBERS, MANAGE_CHANNELS, MANAGE_GUILD,
+    MANAGE_MESSAGES, MANAGE_NICKNAMES, MANAGE_ROLES, MODERATE_MEMBERS, MOVE_MEMBERS, MUTE_MEMBERS,
 };
 pub use phoenix_backend::reminders::now_unix;
 

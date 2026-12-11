@@ -4,16 +4,29 @@ use crate::app::PhoenixApp;
 use crate::model::Id;
 use crate::theme::{generated::idx, z};
 
+pub use phoenix_voice_session::prefs::{
+    participant_muted, participant_slider, set_participant_slider, set_stream_slider, stream_audio,
+    stream_slider, toggle_participant_mute, toggle_stream_mute,
+};
 pub use phoenix_voice_ui::call::*;
 pub use phoenix_voice_ui::call_access::{active, channel_full, private_split};
 use phoenix_voice_ui::call_access::{lobby_can_connect, lobby_channel};
 pub use phoenix_voice_ui::call_controls::*;
-pub use phoenix_voice_session::prefs::{participant_muted, participant_slider, set_participant_slider, set_stream_slider, stream_audio, stream_slider, toggle_participant_mute, toggle_stream_mute};
 pub use phoenix_voice_ui::call_header::{premium_quality, quality_label};
-pub use phoenix_voice_ui::call_screen::{camera_image, remote_aspect, remote_image, render, render_private, schedule_video_refresh, stream_image, tile_background};
+pub use phoenix_voice_ui::call_screen::{
+    camera_image, remote_aspect, remote_image, render, render_private, schedule_video_refresh,
+    stream_image, tile_background,
+};
 
 pub fn members<'a>(app: &'a PhoenixApp, ch: &'a crate::model::Channel) -> &'a [Id] {
-    if ch.guild.is_none() { app.parity.call_users.get(&ch.id).map_or(&[][..], Vec::as_slice) } else { &ch.voice_users }
+    if ch.guild.is_none() {
+        app.parity
+            .call_users
+            .get(&ch.id)
+            .map_or(&[][..], Vec::as_slice)
+    } else {
+        &ch.voice_users
+    }
 }
 
 fn lobby_join(a: &mut PhoenixApp, ch_id: Id, cx: &mut Context<PhoenixApp>) {
@@ -41,16 +54,33 @@ fn lobby_join(a: &mut PhoenixApp, ch_id: Id, cx: &mut Context<PhoenixApp>) {
 }
 
 fn lobby_tile(app: &PhoenixApp, user: Id, zoom: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
-    phoenix_voice_ui::call_room::lobby_tile(user, tile_background(app, user, cx), crate::ui::voice_panel::speaking_deco_avatar(app.users.get(&user), 48. * zoom, false))
+    phoenix_voice_ui::call_room::lobby_tile(
+        user,
+        tile_background(app, user, cx),
+        crate::ui::voice_panel::speaking_deco_avatar(app.users.get(&user), 48. * zoom, false),
+    )
 }
 
-fn render_lobby(app: &PhoenixApp, ch_id: Id, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+fn render_lobby(
+    app: &PhoenixApp,
+    ch_id: Id,
+    window: &mut Window,
+    cx: &mut Context<PhoenixApp>,
+) -> Option<AnyElement> {
     let ch = app.channels.get(&ch_id)?;
     let zoom = crate::theme::zoom();
     let name = crate::ui::dm_profile_panel::channel_name(app, ch);
-    let names: Vec<String> = members(app, ch).iter().map(|&u| crate::ui::sidebar::voice_user_name(app, u).to_string()).collect();
-    let tiles = members(app, ch).iter().take(5).map(|&u| lobby_tile(app, u, zoom, cx)).collect();
-    let chat = chat_open(ch_id).then(|| crate::ui::chat::render(app, window, cx, true).into_any_element());
+    let names: Vec<String> = members(app, ch)
+        .iter()
+        .map(|&u| crate::ui::sidebar::voice_user_name(app, u).to_string())
+        .collect();
+    let tiles = members(app, ch)
+        .iter()
+        .take(5)
+        .map(|&u| lobby_tile(app, u, zoom, cx))
+        .collect();
+    let chat =
+        chat_open(ch_id).then(|| crate::ui::chat::render(app, window, cx, true).into_any_element());
     let lobby = phoenix_voice_ui::call_room::Lobby {
         ch: ch_id,
         icon: header_icon(app, ch_id, false),
@@ -77,7 +107,13 @@ fn header_status(app: &PhoenixApp, channel: Id, cx: &mut Context<PhoenixApp>) ->
                 .text_size(z(12.))
                 .line_height(z(16.))
                 .text_color(t(idx::CHANNEL_ICON))
-                .child(crate::ui::emoji_text::voice_status(app, &cx.entity(), channel, &status, 12.)),
+                .child(crate::ui::emoji_text::voice_status(
+                    app,
+                    &cx.entity(),
+                    channel,
+                    &status,
+                    12.,
+                )),
         ),
     )
 }
@@ -93,8 +129,15 @@ pub fn frame_sink(stream: bool, user: u64) -> phoenix_voice::media::ffmpeg::Fram
 }
 
 pub fn stream_key_in(app: &PhoenixApp, owner: Id) -> Option<String> {
-    let (id, ch) = app.channels.iter().find(|(_, c)| members(app, c).contains(&owner))?;
-    Some(crate::voice::stream::key(ch.guild.map(|g| g.0), id.0, owner.0))
+    let (id, ch) = app
+        .channels
+        .iter()
+        .find(|(_, c)| members(app, c).contains(&owner))?;
+    Some(crate::voice::stream::key(
+        ch.guild.map(|g| g.0),
+        id.0,
+        owner.0,
+    ))
 }
 
 pub fn stream_key(app: &PhoenixApp, owner: Id) -> Option<String> {
@@ -112,17 +155,20 @@ impl phoenix_voice_ui::call_room::CallRoomHost for PhoenixApp {
         drop(self.backend.voice_control(control));
     }
 
-
     fn call_lobby(&self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         lobby_channel(self).and_then(|ch| render_lobby(self, ch, window, cx))
     }
-
 
     fn call_chat(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         crate::ui::chat::render(self, window, cx, true).into_any_element()
     }
 
-    fn call_toasts(&self, ch: Id, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn call_toasts(
+        &self,
+        ch: Id,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         crate::ui::call_toasts::render(self, ch, window, cx)
     }
 
@@ -138,7 +184,13 @@ impl phoenix_voice_ui::call_room::CallRoomHost for PhoenixApp {
         crate::ui::call_activity::channel_activities(self, ch)
     }
 
-    fn call_activity_tile(&self, app_id: u64, w: f32, h: f32, cx: &mut Context<Self>) -> AnyElement {
+    fn call_activity_tile(
+        &self,
+        app_id: u64,
+        w: f32,
+        h: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         crate::ui::call_activity::tile(self, app_id, w, h, cx)
     }
 
@@ -147,7 +199,11 @@ impl phoenix_voice_ui::call_room::CallRoomHost for PhoenixApp {
     }
 
     fn call_deco_avatar(&self, user: Id, size: f32, speaking: bool) -> AnyElement {
-        crate::ui::voice_panel::speaking_deco_avatar(self.users.get(&user), size, crate::ui::voice_panel::speaking_plays(speaking))
+        crate::ui::voice_panel::speaking_deco_avatar(
+            self.users.get(&user),
+            size,
+            crate::ui::voice_panel::speaking_plays(speaking),
+        )
     }
 
     fn call_profile_theme(&self, user: Id, cx: &mut Context<Self>) -> Option<(u32, u32)> {

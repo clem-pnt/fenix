@@ -49,7 +49,12 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    fn report_send_inner(&mut self, req: ActionRequest, navigate: bool, cx: &mut gpui::Context<Self>) {
+    fn report_send_inner(
+        &mut self,
+        req: ActionRequest,
+        navigate: bool,
+        cx: &mut gpui::Context<Self>,
+    ) {
         self.action(req, cx, move |a, res, cx| {
             let ok = res.is_ok();
             let target = with_modal(|m| {
@@ -78,7 +83,11 @@ impl PhoenixApp {
             self.nav.request_panel = None;
             crate::ui::chat::state::ChatActionsHost::close_thread(self, cx);
         }
-        self.nav_request(crate::ui::home::data::NavRequest::CloseDm(ch), cx, |_, _, _| {});
+        self.nav_request(
+            crate::ui::home::data::NavRequest::CloseDm(ch),
+            cx,
+            |_, _, _| {},
+        );
         cx.notify();
     }
 }
@@ -92,13 +101,23 @@ impl ReportHost for PhoenixApp {
     }
 
     fn reported_message(&self, channel: Id, message: Id) -> Option<&Message> {
-        self.messages.get(&channel)?.msgs.iter().find(|m| m.id == message)
+        self.messages
+            .get(&channel)?
+            .msgs
+            .iter()
+            .find(|m| m.id == message)
     }
 
-    fn report_name(&self, name: SharedString, user: Option<&User>, size: f32, in_guild: bool, gradient: Option<[u32; 3]>) -> AnyElement {
+    fn report_name(
+        &self,
+        name: SharedString,
+        user: Option<&User>,
+        size: f32,
+        in_guild: bool,
+        gradient: Option<[u32; 3]>,
+    ) -> AnyElement {
         crate::fonts::role_name_text(name, user, size, in_guild, gradient, false)
     }
-
 
     fn is_blocked(&self, user: Id) -> bool {
         self.nav.is_blocked(user)

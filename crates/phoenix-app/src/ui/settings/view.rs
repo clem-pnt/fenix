@@ -4,9 +4,7 @@ use super::Page;
 use crate::app::PhoenixApp;
 use phoenix_settings_ui::my_account::AccountEdit;
 
-pub use phoenix_settings_ui::view::{
-    SettingsViewHost, go_to_page, render, reset_nav,
-};
+pub use phoenix_settings_ui::view::{SettingsViewHost, go_to_page, render, reset_nav};
 
 type Cx<'a> = Context<'a, PhoenixApp>;
 
@@ -15,7 +13,9 @@ impl phoenix_settings_ui::my_account::MyAccountHost for PhoenixApp {
         use crate::ui::modals::account_edit::{EmailStep, Flow};
         let info = super::account::info();
         let flow = match edit {
-            AccountEdit::Email if info.email.is_some() && info.verified => Flow::Email(EmailStep::Start),
+            AccountEdit::Email if info.email.is_some() && info.verified => {
+                Flow::Email(EmailStep::Start)
+            }
             AccountEdit::Email => Flow::Email(EmailStep::Form),
             AccountEdit::Phone if info.phone.is_some() => Flow::Phone,
             AccountEdit::Phone => Flow::PhoneEntry,
@@ -87,7 +87,10 @@ impl SettingsViewHost for PhoenixApp {
     }
 
     fn save_hwaccel(&mut self, on: bool) {
-        self.prefs.local.ui.insert(crate::hwaccel::PREF.to_owned(), on as u64);
+        self.prefs
+            .local
+            .ui
+            .insert(crate::hwaccel::PREF.to_owned(), on as u64);
         self.prefs.local.save_blocking();
     }
 

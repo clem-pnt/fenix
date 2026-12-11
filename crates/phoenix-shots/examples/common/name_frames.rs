@@ -8,7 +8,11 @@ pub fn env_point(key: &str) -> Option<(f32, f32)> {
     Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))
 }
 
-pub fn move_mouse(cx: &mut HeadlessAppContext, win: AnyWindowHandle, (x, y): (f32, f32)) -> anyhow::Result<()> {
+pub fn move_mouse(
+    cx: &mut HeadlessAppContext,
+    win: AnyWindowHandle,
+    (x, y): (f32, f32),
+) -> anyhow::Result<()> {
     let ev = gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
         position: gpui::point(px(x), px(y)),
         pressed_button: None,
@@ -28,7 +32,11 @@ fn pump(cx: &mut HeadlessAppContext, ms: u64) {
     }
 }
 
-pub fn prepare(cx: &mut HeadlessAppContext, win: AnyWindowHandle, scale: f32) -> anyhow::Result<()> {
+pub fn prepare(
+    cx: &mut HeadlessAppContext,
+    win: AnyWindowHandle,
+    scale: f32,
+) -> anyhow::Result<()> {
     cx.update_window(win, |_, window, _| window.activate_window())?;
     pump(cx, 300);
     cx.update_window(win, |_, window, _| window.set_scale_factor(scale))?;
@@ -42,7 +50,13 @@ pub fn prepare(cx: &mut HeadlessAppContext, win: AnyWindowHandle, scale: f32) ->
     Ok(())
 }
 
-pub fn gradient_frames(cx: &mut HeadlessAppContext, win: AnyWindowHandle, spec: &str, out: &str, scale: f32) -> anyhow::Result<()> {
+pub fn gradient_frames(
+    cx: &mut HeadlessAppContext,
+    win: AnyWindowHandle,
+    spec: &str,
+    out: &str,
+    scale: f32,
+) -> anyhow::Result<()> {
     prepare(cx, win, scale)?;
     for ms in spec.split(',').filter_map(|v| v.trim().parse::<u64>().ok()) {
         let img = cx.update_window(win, |_, window, _| {
@@ -56,15 +70,28 @@ pub fn gradient_frames(cx: &mut HeadlessAppContext, win: AnyWindowHandle, spec: 
     Ok(())
 }
 
-pub fn present_cpu(cx: &mut HeadlessAppContext, win: AnyWindowHandle, secs: u64, scale: f32) -> anyhow::Result<()> {
+pub fn present_cpu(
+    cx: &mut HeadlessAppContext,
+    win: AnyWindowHandle,
+    secs: u64,
+    scale: f32,
+) -> anyhow::Result<()> {
     let cpu = || -> f64 {
         let stat = std::fs::read_to_string("/proc/self/stat").unwrap_or_default();
-        let f: Vec<&str> = stat.rsplit_once(')').map_or("", |(_, r)| r).split_whitespace().collect();
+        let f: Vec<&str> = stat
+            .rsplit_once(')')
+            .map_or("", |(_, r)| r)
+            .split_whitespace()
+            .collect();
         let ticks = |i: usize| f.get(i).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.);
         (ticks(11) + ticks(12)) / 100.
     };
     prepare(cx, win, scale)?;
-    for (label, redraw, hovered) in [("animated, present only", false, true), ("animated, full redraw", true, true), ("idle", false, false)] {
+    for (label, redraw, hovered) in [
+        ("animated, present only", false, true),
+        ("animated, full redraw", true, true),
+        ("idle", false, false),
+    ] {
         if !hovered {
             move_mouse(cx, win, (1., 1.))?;
             pump(cx, 300);

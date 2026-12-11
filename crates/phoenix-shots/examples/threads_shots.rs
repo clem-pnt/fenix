@@ -5,7 +5,6 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
@@ -51,7 +50,9 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;
@@ -59,7 +60,11 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |app, cx| {
                 use phoenix_app::model::{ChannelKind, Id};
-                let text = app.channels.values().find(|c| c.kind == ChannelKind::Text && c.guild.is_some()).map(|c| (c.id, c.guild));
+                let text = app
+                    .channels
+                    .values()
+                    .find(|c| c.kind == ChannelKind::Text && c.guild.is_some())
+                    .map(|c| (c.id, c.guild));
                 if let Some((ch, g)) = text {
                     app.select_guild(g, cx);
                     app.select_channel(ch, cx);
@@ -72,13 +77,27 @@ fn main() -> anyhow::Result<()> {
                         first_message: None,
                         owner,
                         last_message: Some(Id(id)),
-                        member_ids_preview: if id == 1_250_000_000_000_000_000 { app.users.keys().take(3).copied().collect() } else { vec![] },
-                        member_count: if id == 1_250_000_000_000_000_000 { 3 } else { 0 },
+                        member_ids_preview: if id == 1_250_000_000_000_000_000 {
+                            app.users.keys().take(3).copied().collect()
+                        } else {
+                            vec![]
+                        },
+                        member_count: if id == 1_250_000_000_000_000_000 {
+                            3
+                        } else {
+                            0
+                        },
                         pinned: false,
                         archived: true,
                         locked: false,
                     };
-                    app.parity.archived_threads.insert(ch, vec![post(1_250_000_000_000_000_000, "Weekend plans"), post(1_200_000_000_000_000_000, "Old bug report")]);
+                    app.parity.archived_threads.insert(
+                        ch,
+                        vec![
+                            post(1_250_000_000_000_000_000, "Weekend plans"),
+                            post(1_200_000_000_000_000_000, "Old bug report"),
+                        ],
+                    );
                     app.parity.threads_open = true;
                 }
                 cx.notify();

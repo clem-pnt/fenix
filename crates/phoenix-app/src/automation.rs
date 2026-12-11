@@ -1,5 +1,5 @@
-use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::{App, Bounds, Context, Entity, Focusable, Pixels, Window};
+use phoenix_chat_ui::uploads::ChatStateHost;
 use serde_json::{Value, json};
 
 use crate::app::{MemberRow, PhoenixApp, SidebarRow};
@@ -10,10 +10,26 @@ impl AutomationHost for PhoenixApp {
     fn lists(&self) -> [ListView<'_>; 4] {
         let l = &self.lists;
         [
-            ListView { name: "guilds", role: "guild", state: &l.guild_list },
-            ListView { name: "sidebar", role: "channel", state: &l.sidebar_list },
-            ListView { name: "chat", role: "message", state: &l.message_list },
-            ListView { name: "members", role: "member", state: &l.member_list },
+            ListView {
+                name: "guilds",
+                role: "guild",
+                state: &l.guild_list,
+            },
+            ListView {
+                name: "sidebar",
+                role: "channel",
+                state: &l.sidebar_list,
+            },
+            ListView {
+                name: "chat",
+                role: "message",
+                state: &l.message_list,
+            },
+            ListView {
+                name: "members",
+                role: "member",
+                state: &l.member_list,
+            },
         ]
     }
 
@@ -24,11 +40,16 @@ impl AutomationHost for PhoenixApp {
                 Some(SidebarRow::Category(id)) => ("category", channel_name(*id)),
                 Some(SidebarRow::Channel(id)) => ("channel", channel_name(*id)),
                 Some(SidebarRow::Thread(id)) => ("thread", channel_name(*id)),
-                Some(SidebarRow::VoiceUser { user }) => ("voice_user", self.users.get(user).map(|u| u.display_name.to_string())),
+                Some(SidebarRow::VoiceUser { user }) => (
+                    "voice_user",
+                    self.users.get(user).map(|u| u.display_name.to_string()),
+                ),
                 Some(SidebarRow::StageAudience(_)) | None => ("channel", None),
             }),
             "members" => match below_header(&self.lists.member_rows, ix) {
-                Some(r @ (MemberRow::Header(_) | MemberRow::Presence { .. })) => Some(("header", r.header_text().map(|t| t.to_string()))),
+                Some(r @ (MemberRow::Header(_) | MemberRow::Presence { .. })) => {
+                    Some(("header", r.header_text().map(|t| t.to_string())))
+                }
                 _ => None,
             },
             _ => None,
@@ -36,17 +57,34 @@ impl AutomationHost for PhoenixApp {
     }
 
     fn message_count(&self) -> usize {
-        self.sel.channel.and_then(|c| self.messages.get(&c)).map_or(0, |e| e.msgs.len())
+        self.sel
+            .channel
+            .and_then(|c| self.messages.get(&c))
+            .map_or(0, |e| e.msgs.len())
     }
 
     fn message_line(&self, ix: usize) -> Option<String> {
-        let m = self.sel.channel.and_then(|c| self.messages.get(&c))?.msgs.get(ix)?;
-        let who = self.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
+        let m = self
+            .sel
+            .channel
+            .and_then(|c| self.messages.get(&c))?
+            .msgs
+            .get(ix)?;
+        let who = self
+            .users
+            .get(&m.author)
+            .map(|u| u.display_name.to_string())
+            .unwrap_or_default();
         Some(format!("{who}: {}", clip(&m.content, 200)))
     }
 
     fn message_index(&self, id: u64) -> Option<usize> {
-        self.sel.channel.and_then(|c| self.messages.get(&c))?.msgs.iter().position(|m| m.id.0 == id)
+        self.sel
+            .channel
+            .and_then(|c| self.messages.get(&c))?
+            .msgs
+            .iter()
+            .position(|m| m.id.0 == id)
     }
 
     fn side_thread(&self) -> Option<u64> {
@@ -54,15 +92,24 @@ impl AutomationHost for PhoenixApp {
     }
 
     fn thread_message_line(&self, id: u64) -> Option<(usize, String)> {
-        let msgs = &self.messages.get(&self.chat.thread.as_ref()?.thread.id)?.msgs;
+        let msgs = &self
+            .messages
+            .get(&self.chat.thread.as_ref()?.thread.id)?
+            .msgs;
         let ix = msgs.iter().position(|m| m.id.0 == id)?;
         let m = &msgs[ix];
-        let who = self.users.get(&m.author).map(|u| u.display_name.to_string()).unwrap_or_default();
+        let who = self
+            .users
+            .get(&m.author)
+            .map(|u| u.display_name.to_string())
+            .unwrap_or_default();
         Some((ix, format!("{who}: {}", clip(&m.content, 200))))
     }
 
     fn channel_name(&self, id: u64) -> Option<String> {
-        self.channels.get(&crate::model::Id(id)).map(|c| c.name.to_string())
+        self.channels
+            .get(&crate::model::Id(id))
+            .map(|c| c.name.to_string())
     }
 
     fn settings_bounds(&self) -> Option<Bounds<Pixels>> {
@@ -82,7 +129,9 @@ impl AutomationHost for PhoenixApp {
     }
 
     fn channel_allows_writes(&self) -> bool {
-        self.sel.channel.is_some_and(|c| c.0 == SANDBOX || c.0 == VOICE)
+        self.sel
+            .channel
+            .is_some_and(|c| c.0 == SANDBOX || c.0 == VOICE)
     }
 
     fn enter_is_read_only(_this: &Entity<Self>, window: &Window, cx: &App) -> bool {
@@ -103,7 +152,8 @@ impl AutomationHost for PhoenixApp {
     }
 
     fn open_settings_page(&mut self, page: &str, cx: &mut Context<Self>) -> Result<String, String> {
-        let p = crate::ui::settings::Page::from_label(page).ok_or_else(|| format!("no settings page labelled {page:?}"))?;
+        let p = crate::ui::settings::Page::from_label(page)
+            .ok_or_else(|| format!("no settings page labelled {page:?}"))?;
         crate::ui::settings::open(self, cx);
         if let Some(s) = self.settings.as_mut() {
             s.page = p;
@@ -127,7 +177,11 @@ impl AutomationHost for PhoenixApp {
                 self.settings = None;
                 self.select_guild(None, cx);
                 self.sel.channel = None;
-                let tab = if page == "discovery" { crate::ui::discovery::Tab::Servers } else { crate::ui::discovery::Tab::Apps };
+                let tab = if page == "discovery" {
+                    crate::ui::discovery::Tab::Servers
+                } else {
+                    crate::ui::discovery::Tab::Apps
+                };
                 crate::ui::discovery::open(tab);
                 cx.notify();
                 return Ok(());
@@ -140,10 +194,16 @@ impl AutomationHost for PhoenixApp {
     }
 
     fn channel_link(route: &str) -> Result<String, String> {
-        let url = if route.starts_with("/channels/") { format!("{}://-{route}", crate::deeplink::PROTOCOL) } else { route.to_owned() };
+        let url = if route.starts_with("/channels/") {
+            format!("{}://-{route}", crate::deeplink::PROTOCOL)
+        } else {
+            route.to_owned()
+        };
         match crate::deeplink::parse(&url) {
             Some(crate::deeplink::Target::Channel { .. }) => Ok(url),
-            Some(_) => Err("refused: only channel, DM, home and settings routes can be opened".into()),
+            Some(_) => {
+                Err("refused: only channel, DM, home and settings routes can be opened".into())
+            }
             None => Err(format!("unknown route {route}")),
         }
     }
@@ -157,7 +217,10 @@ impl AutomationHost for PhoenixApp {
         if crate::demo_account::enabled() {
             Ok(())
         } else {
-            Err(format!("refused: the Phoenix Demo account needs a dev build with {}=1", crate::demo_account::DEV_ENV))
+            Err(format!(
+                "refused: the Phoenix Demo account needs a dev build with {}=1",
+                crate::demo_account::DEV_ENV
+            ))
         }
     }
 
@@ -173,7 +236,10 @@ impl AutomationHost for PhoenixApp {
         let a = this.read(cx);
         let composer = Focusable::focus_handle(a.composer.read(cx), cx).is_focused(window);
         let focused = a.focus.is_focused(window);
-        let guild = a.sel.guild.and_then(|g| a.guilds.iter().find(|x| x.id == g));
+        let guild = a
+            .sel
+            .guild
+            .and_then(|g| a.guilds.iter().find(|x| x.id == g));
         let channel = a.sel.channel.and_then(|c| a.channels.get(&c));
         let route = match (a.settings.is_some(), a.sel.guild, a.sel.channel) {
             (true, _, _) => "settings".to_string(),
@@ -207,10 +273,15 @@ impl AutomationHost for PhoenixApp {
     }
 
     fn log_lines(n: usize) -> Vec<String> {
-        let Some(path) = crate::logging::log_file() else { return Vec::new() };
+        let Some(path) = crate::logging::log_file() else {
+            return Vec::new();
+        };
         let text = std::fs::read_to_string(&path).unwrap_or_default();
         let all: Vec<&str> = text.lines().collect();
-        all[all.len().saturating_sub(n)..].iter().map(|l| crate::logging::redact(l).into_owned()).collect()
+        all[all.len().saturating_sub(n)..]
+            .iter()
+            .map(|l| crate::logging::redact(l).into_owned())
+            .collect()
     }
 }
 

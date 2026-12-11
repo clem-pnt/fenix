@@ -28,7 +28,13 @@ pub(crate) fn profile_column(app: &PhoenixApp, guild: Id) -> gpui::Div {
                 .items_center()
                 .gap(z(4.))
                 .min_w_0()
-                .child(div().size(z(8.)).flex_none().rounded_full().bg(c(r.color.unwrap_or(0x99aab5))))
+                .child(
+                    div()
+                        .size(z(8.))
+                        .flex_none()
+                        .rounded_full()
+                        .bg(c(r.color.unwrap_or(0x99aab5))),
+                )
                 .child(
                     div()
                         .min_w_0()
@@ -60,10 +66,20 @@ pub(crate) fn profile_column(app: &PhoenixApp, guild: Id) -> gpui::Div {
                 .text_color(t(idx::TEXT_STRONG))
                 .child(crate::ui::emoji_text::label(info.display.clone(), 20.)),
         )
-        .when_some(bio, |d, b| d.child(crate::ui::profile_bio::bio(&b, false, t(idx::TEXT_MUTED))))
+        .when_some(bio, |d, b| {
+            d.child(crate::ui::profile_bio::bio(&b, false, t(idx::TEXT_MUTED)))
+        })
         .when(!info.roles.is_empty(), |d| {
             d.child(div().my(z(16.)).h(px(1.)).bg(t(idx::BORDER_SUBTLE)))
-                .child(div().mb(z(8.)).text_size(z(14.)).line_height(z(18.)).font_weight(FontWeight::MEDIUM).text_color(t(idx::TEXT_MUTED)).child(crate::t!("community.roles")))
+                .child(
+                    div()
+                        .mb(z(8.))
+                        .text_size(z(14.))
+                        .line_height(z(18.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(t(idx::TEXT_MUTED))
+                        .child(crate::t!("community.roles")),
+                )
                 .child(roles)
         });
     div()
@@ -72,8 +88,21 @@ pub(crate) fn profile_column(app: &PhoenixApp, guild: Id) -> gpui::Div {
         .pb(z(32.))
         .flex()
         .flex_col()
-        .child(div().text_size(z(16.)).line_height(z(20.)).font_weight(FontWeight::SEMIBOLD).text_color(t(idx::TEXT_STRONG)).child(crate::t!("community.my_profile")))
-        .child(div().text_size(z(12.)).line_height(z(16.)).text_color(t(idx::TEXT_MUTED)).child(crate::t!("community.my_profile_sub")))
+        .child(
+            div()
+                .text_size(z(16.))
+                .line_height(z(20.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(t(idx::TEXT_STRONG))
+                .child(crate::t!("community.my_profile")),
+        )
+        .child(
+            div()
+                .text_size(z(12.))
+                .line_height(z(16.))
+                .text_color(t(idx::TEXT_MUTED))
+                .child(crate::t!("community.my_profile_sub")),
+        )
         .child(card)
 }
 

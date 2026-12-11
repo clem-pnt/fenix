@@ -3,7 +3,6 @@ use gpui::{Context, Window};
 use phoenix_chat_ui::welcome::WelcomeHost;
 pub use phoenix_chat_ui::welcome::*;
 
-
 use crate::{
     app::PhoenixApp,
     model::{Id, Message},

@@ -9,26 +9,41 @@ where
 }
 
 impl PhoenixApp {
-    pub(super) fn root_body(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::AnyElement {
+    pub(super) fn root_body(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
         match self.screen {
             Screen::Login => ui::login::render(self, window, cx).into_any_element(),
-            Screen::Main if self.login.account == Some(crate::backend::AccountStatus::Suspended) => ui::login_gate::suspended_page(self, cx),
+            Screen::Main
+                if self.login.account == Some(crate::backend::AccountStatus::Suspended) =>
+            {
+                ui::login_gate::suspended_page(self, cx)
+            }
             Screen::Main => phoenix_shell_ui::main_window::render(self, window, cx),
         }
     }
 
-    pub(super) fn wire_root(&self, d: gpui::Stateful<gpui::Div>, window: &Window, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
+    pub(super) fn wire_root(
+        &self,
+        d: gpui::Stateful<gpui::Div>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
         d.key_context(CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &QuickSwitcher, w, cx| this.toggle_switcher(w, cx)))
             .on_action(cx.listener(Self::on_escape))
             .on_action(cx.listener(ui::settings::open_action))
-            .on_modifiers_changed(cx.listener(|this, ev: &gpui::ModifiersChangedEvent, _, cx| {
-                if this.chat.shift_held != ev.modifiers.shift {
-                    this.chat.shift_held = ev.modifiers.shift;
-                    cx.notify();
-                }
-            }))
+            .on_modifiers_changed(
+                cx.listener(|this, ev: &gpui::ModifiersChangedEvent, _, cx| {
+                    if this.chat.shift_held != ev.modifiers.shift {
+                        this.chat.shift_held = ev.modifiers.shift;
+                        cx.notify();
+                    }
+                }),
+            )
             .capture_key_down(cx.listener(|this, ev, _, cx| {
                 if !crate::keybinds::on_key_down(this, ev, cx) {
                     crate::voice::ptt::on_key_down(this, ev, cx)
@@ -44,7 +59,11 @@ impl PhoenixApp {
                     return;
                 }
                 let k = &ev.keystroke;
-                if k.key == "enter" && k.modifiers.number_of_modifiers() == 0 && !ev.is_held && ui::chat::voice_message::on_enter(this, cx) {
+                if k.key == "enter"
+                    && k.modifiers.number_of_modifiers() == 0
+                    && !ev.is_held
+                    && ui::chat::voice_message::on_enter(this, cx)
+                {
                     cx.stop_propagation();
                 }
             }))
@@ -55,14 +74,34 @@ impl PhoenixApp {
             }))
     }
 
-    pub(super) fn root_layers(&mut self, boot: Option<gpui::AnyElement>, window: &mut Window, cx: &mut Context<Self>) -> Vec<gpui::AnyElement> {
+    pub(super) fn root_layers(
+        &mut self,
+        boot: Option<gpui::AnyElement>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<gpui::AnyElement> {
         let mut v = Vec::new();
         if phoenix_ui_kit::tag::enabled() {
             use phoenix_ui_kit::tag::Tag as _;
-            v.push(div().absolute().size_0().tag(|| phoenix_ui_kit::tag::LAYERS.into()).into_any_element());
+            v.push(
+                div()
+                    .absolute()
+                    .size_0()
+                    .tag(|| phoenix_ui_kit::tag::LAYERS.into())
+                    .into_any_element(),
+            );
         }
         push(&mut v, ui::settings::render(self, window, cx));
-        push(&mut v, ui::boost_layer::render(self, window, cx).map(|e| if crate::actions::with_modal(|m| m.is_some()) { gpui::deferred(e).with_priority(27).into_any_element() } else { e }));
+        push(
+            &mut v,
+            ui::boost_layer::render(self, window, cx).map(|e| {
+                if crate::actions::with_modal(|m| m.is_some()) {
+                    gpui::deferred(e).with_priority(27).into_any_element()
+                } else {
+                    e
+                }
+            }),
+        );
         push(&mut v, ui::chat::panels::overlays(self, cx));
         push(&mut v, ui::home::overlay(self, window, cx));
         if let Some(sw) = self.switcher.as_ref() {

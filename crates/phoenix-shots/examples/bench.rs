@@ -40,13 +40,20 @@ static A: Counting = Counting;
 mod frames_impl;
 
 fn allocs() -> (u64, u64) {
-    (ALLOCS.load(Ordering::Relaxed), BYTES.load(Ordering::Relaxed))
+    (
+        ALLOCS.load(Ordering::Relaxed),
+        BYTES.load(Ordering::Relaxed),
+    )
 }
 
 fn rss_kib() -> u64 {
     std::fs::read_to_string("/proc/self/status")
         .ok()
-        .and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()))
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("VmRSS:"))
+                .and_then(|l| l.split_whitespace().nth(1)?.parse().ok())
+        })
         .unwrap_or(0)
 }
 
@@ -84,20 +91,31 @@ fn bench_markdown() {
 }
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     if std::env::var_os("PHX_FRAMES").is_some() {
-        let _ = frames_impl::COUNTER.set(|| (ALLOCS.load(Ordering::Relaxed), BYTES.load(Ordering::Relaxed)));
+        let _ = frames_impl::COUNTER.set(|| {
+            (
+                ALLOCS.load(Ordering::Relaxed),
+                BYTES.load(Ordering::Relaxed),
+            )
+        });
         return frames_impl::run();
     }
-    let target: usize = std::env::args().nth(1).and_then(|a| a.parse().ok()).unwrap_or(5000);
+    let target: usize = std::env::args()
+        .nth(1)
+        .and_then(|a| a.parse().ok())
+        .unwrap_or(5000);
     let t_start = Instant::now();
     bench_markdown();
     // SAFETY: single-threaded at this point; the mock reads it when generating history.
     unsafe { std::env::set_var("PHOENIX_MOCK_HISTORY", target.to_string()) };
 
     let text = gpui_platform::current_platform(true).text_system();
-    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), gpui_platform::current_headless_renderer);
+    let mut cx = HeadlessAppContext::with_platform(
+        text,
+        Arc::new(Assets),
+        gpui_platform::current_headless_renderer,
+    );
     let fonts: Vec<std::borrow::Cow<'static, [u8]>> = [
         "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
         "/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf",
@@ -121,7 +139,8 @@ fn main() -> anyhow::Result<()> {
     })?;
     let v = view.borrow().clone().expect("view");
     let draw = |cx: &mut HeadlessAppContext| {
-        cx.update_window(win.into(), |_, window, _| window.refresh()).ok();
+        cx.update_window(win.into(), |_, window, _| window.refresh())
+            .ok();
         cx.run_until_parked();
         cx.advance_clock(std::time::Duration::from_secs(2));
         let _ = cx.capture_screenshot(win.into());
@@ -132,14 +151,19 @@ fn main() -> anyhow::Result<()> {
     cx.update_window(win.into(), |_, window, cx| {
         v.update(cx, |app, cx| {
             app.login.with_token = true;
-            app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+            app.login
+                .token
+                .update(cx, |s, cx| s.set_value("mock-token", window, cx));
             app.submit_login(window, cx);
         });
     })?;
     let count = |cx: &mut HeadlessAppContext| {
         cx.update(|cx| {
             let a = v.read(cx);
-            a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len())
+            a.sel
+                .channel
+                .and_then(|c| a.messages.get(&c))
+                .map_or(0, |e| e.msgs.len())
         })
     };
     let t_login = Instant::now();
@@ -147,13 +171,19 @@ fn main() -> anyhow::Result<()> {
         std::thread::sleep(Duration::from_millis(10));
         draw(&mut cx);
     }
-    println!("headless_login_to_messages_ms={}", t_login.elapsed().as_millis());
+    println!(
+        "headless_login_to_messages_ms={}",
+        t_login.elapsed().as_millis()
+    );
     println!("rss_main_view_kib={}", rss_kib());
 
     let t_load = Instant::now();
     while count(&mut cx) < target && t_load.elapsed() < Duration::from_secs(120) {
         cx.update(|cx| {
-            v.read(cx).lists.message_list.scroll_to(ListOffset { item_ix: 0, offset_in_item: px(0.) });
+            v.read(cx).lists.message_list.scroll_to(ListOffset {
+                item_ix: 0,
+                offset_in_item: px(0.),
+            });
             v.update(cx, |app, cx| app.load_older(cx));
         });
         std::thread::sleep(Duration::from_millis(5));
@@ -189,10 +219,15 @@ fn main() -> anyhow::Result<()> {
     let (a0, b0) = allocs();
     let t = Instant::now();
     for _ in 0..100 {
-        cx.update_window(win.into(), |_, window, _| window.refresh()).ok();
+        cx.update_window(win.into(), |_, window, _| window.refresh())
+            .ok();
         cx.run_until_parked();
     }
     println!("idle_nocapture_us={}", t.elapsed().as_micros() / 100);
-    println!("idle_nocapture_allocs={} bytes={}", (allocs().0 - a0) / 100, (allocs().1 - b0) / 100);
+    println!(
+        "idle_nocapture_allocs={} bytes={}",
+        (allocs().0 - a0) / 100,
+        (allocs().1 - b0) / 100
+    );
     Ok(())
 }

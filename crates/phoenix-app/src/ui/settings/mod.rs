@@ -1,21 +1,21 @@
 pub mod account;
-pub use phoenix_settings_ui::nested;
-pub use phoenix_settings_ui::sessions;
 pub use phoenix_settings_ui::art;
 pub use phoenix_settings_ui::authorized_apps;
-pub use phoenix_settings_ui::connections;
 pub use phoenix_settings_ui::billing;
 use phoenix_settings_ui::boost;
+pub use phoenix_settings_ui::connections;
 use phoenix_settings_ui::games;
+pub use phoenix_settings_ui::nested;
+pub use phoenix_settings_ui::sessions;
+pub mod effects;
+pub mod game_draft;
 mod pages;
 pub mod subscriptions;
 pub mod synced_map;
-pub mod game_draft;
 pub mod widget_add;
-pub mod effects;
 pub use phoenix_settings_ui::emoticons;
-pub(crate) mod profile_editor;
 pub mod collectibles;
+pub(crate) mod profile_editor;
 pub use phoenix_settings_ui::profile_activity;
 pub mod profile_widgets;
 pub(crate) mod view;
@@ -30,11 +30,13 @@ pub use view::render;
 actions!(phoenix_settings, [OpenSettings]);
 
 pub use crate::theme::AppTheme;
-pub use phoenix_backend::types::synced::{SyncedSettings, SettingsPatch};
+pub use phoenix_backend::types::synced::{SettingsPatch, SyncedSettings};
 
 pub use phoenix_backend::types::local_prefs::{LocalPrefs, PROTECTED_WRITES};
 
-pub use phoenix_settings_ui::appearance::{LOCAL_CLIENT_THEME, LOCAL_THEME, client_preset, client_source, effective_theme};
+pub use phoenix_settings_ui::appearance::{
+    LOCAL_CLIENT_THEME, LOCAL_THEME, client_preset, client_source, effective_theme,
+};
 
 pub use phoenix_settings_ui::state::Prefs;
 
@@ -43,14 +45,22 @@ pub fn load_prefs() -> Prefs {
     crate::notifications::set_enabled(local.notifications_on());
     crate::sounds::sync_prefs(&local);
     crate::voice::dave_key::sync_prefs(&local);
-    Prefs { synced: SyncedSettings::default(), local }
+    Prefs {
+        synced: SyncedSettings::default(),
+        local,
+    }
 }
 
 pub use phoenix_settings_ui::state::{NAV, Page};
 
 pub use phoenix_settings_ui::state::SettingsState;
 
-pub fn set_proto_bool(app: &mut PhoenixApp, id: &'static str, v: bool, cx: &mut Context<PhoenixApp>) {
+pub fn set_proto_bool(
+    app: &mut PhoenixApp,
+    id: &'static str,
+    v: bool,
+    cx: &mut Context<PhoenixApp>,
+) {
     pages::set_proto_bool(app, id, v, cx);
 }
 
@@ -69,12 +79,19 @@ pub fn open(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     }
 }
 
-pub fn open_action(app: &mut PhoenixApp, _: &OpenSettings, _: &mut gpui::Window, cx: &mut Context<PhoenixApp>) {
+pub fn open_action(
+    app: &mut PhoenixApp,
+    _: &OpenSettings,
+    _: &mut gpui::Window,
+    cx: &mut Context<PhoenixApp>,
+) {
     open(app, cx);
 }
 
 pub fn on_escape(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
-    let Some(s) = app.settings.as_mut() else { return false };
+    let Some(s) = app.settings.as_mut() else {
+        return false;
+    };
     if widget_add::close() {
         cx.notify();
         return true;
@@ -136,7 +153,12 @@ pub fn local_prefs_changed(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     if app.clips.active() && !app.prefs.local.flag(crate::clips::ENABLED, false) {
         app.clips.stop();
     }
-    if crate::ui::game_overlay::is_open() && !app.prefs.local.flag(crate::ui::game_overlay::ENABLED, false) {
+    if crate::ui::game_overlay::is_open()
+        && !app
+            .prefs
+            .local
+            .flag(crate::ui::game_overlay::ENABLED, false)
+    {
         crate::ui::game_overlay::close(cx);
     }
     crate::notifications::set_enabled(app.prefs.local.notifications_on());

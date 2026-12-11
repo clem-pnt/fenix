@@ -9,7 +9,9 @@ use std::sync::{
     atomic::{AtomicUsize, Ordering},
 };
 
-use gpui::{Bounds, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, WindowHandle, point, px};
+use gpui::{
+    Bounds, Modifiers, Pixels, Point, TestAppContext, VisualTestContext, WindowHandle, point, px,
+};
 
 use phoenix_app::{
     app::PhoenixApp,
@@ -49,13 +51,23 @@ impl Backend for Probe {
         self.ack();
         self.mock.select_channel(channel)
     }
-    fn load_messages(&self, channel: Id, before: Option<Id>, limit: u32) -> BoxFuture<Vec<Message>> {
+    fn load_messages(
+        &self,
+        channel: Id,
+        before: Option<Id>,
+        limit: u32,
+    ) -> BoxFuture<Vec<Message>> {
         self.mock.load_messages(channel, before, limit)
     }
     fn load_messages_at(&self, channel: Id, _at: HistoryAt, limit: u32) -> BoxFuture<Vec<Message>> {
         self.mock.load_messages(channel, None, limit)
     }
-    fn send_message(&self, channel: Id, content: String, reply_to: Option<Id>) -> BoxFuture<Message> {
+    fn send_message(
+        &self,
+        channel: Id,
+        content: String,
+        reply_to: Option<Id>,
+    ) -> BoxFuture<Message> {
         self.mock.send_message(channel, content, reply_to)
     }
     fn edit_message(&self, channel: Id, id: Id, content: String) -> BoxFuture<Message> {
@@ -83,7 +95,10 @@ impl Backend for Probe {
         }
         self.mock.nav(req)
     }
-    fn parity(&self, req: phoenix_app::commands::ParityRequest) -> BoxFuture<phoenix_app::commands::ParityReply> {
+    fn parity(
+        &self,
+        req: phoenix_app::commands::ParityRequest,
+    ) -> BoxFuture<phoenix_app::commands::ParityReply> {
         self.mock.parity(req)
     }
     fn load_pins(&self, channel: Id) -> BoxFuture<Vec<Message>> {
@@ -102,8 +117,14 @@ struct Harness {
 }
 
 fn setup(cx: &mut TestAppContext) -> Harness {
-    let probe = Arc::new(Probe { mock: MockBackend::synchronous(), acks: AtomicUsize::new(0), leaves: AtomicUsize::new(0), unreads: Mutex::new(Vec::new()) });
-    let ready = futures::executor::block_on(probe.mock.login(Credentials::Token("x".into()))).unwrap();
+    let probe = Arc::new(Probe {
+        mock: MockBackend::synchronous(),
+        acks: AtomicUsize::new(0),
+        leaves: AtomicUsize::new(0),
+        unreads: Mutex::new(Vec::new()),
+    });
+    let ready =
+        futures::executor::block_on(probe.mock.login(Credentials::Token("x".into()))).unwrap();
     cx.update(gpui_component::init);
     let backend: Arc<dyn Backend> = probe.clone();
     let window = cx.add_window(|w, cx| PhoenixApp::new(backend, w, cx));
@@ -113,18 +134,30 @@ fn setup(cx: &mut TestAppContext) -> Harness {
             app.apply_ready(ready, cx);
             let g = app.guilds[0].id;
             app.select_guild(Some(g), cx);
-            channels = app.guild_channels[&g].iter().copied().filter(|c| app.channels[c].kind == ChannelKind::Text).collect();
+            channels = app.guild_channels[&g]
+                .iter()
+                .copied()
+                .filter(|c| app.channels[c].kind == ChannelKind::Text)
+                .collect();
             app.select_channel(channels[0], cx);
         })
         .unwrap();
     let vcx = VisualTestContext::from_window(window.into(), cx);
     vcx.run_until_parked();
     probe.acks.store(0, Ordering::SeqCst);
-    Harness { window, vcx, probe, channels }
+    Harness {
+        window,
+        vcx,
+        probe,
+        channels,
+    }
 }
 
 impl Harness {
-    fn act(&mut self, f: impl FnOnce(&mut PhoenixApp, &mut gpui::Window, &mut gpui::Context<PhoenixApp>)) {
+    fn act(
+        &mut self,
+        f: impl FnOnce(&mut PhoenixApp, &mut gpui::Window, &mut gpui::Context<PhoenixApp>),
+    ) {
         self.window.update(&mut self.vcx, f).unwrap();
         self.vcx.run_until_parked();
     }
@@ -134,7 +167,9 @@ impl Harness {
     }
 
     fn bounds(&mut self, selector: &'static str) -> Bounds<Pixels> {
-        self.vcx.debug_bounds(selector).unwrap_or_else(|| panic!("{selector} not drawn"))
+        self.vcx
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("{selector} not drawn"))
     }
 
     fn device(&mut self, at: Point<Pixels>) -> Point<Pixels> {
@@ -144,7 +179,8 @@ impl Harness {
 
     fn click(&mut self, at: Point<Pixels>) {
         let at = self.device(at);
-        self.vcx.simulate_mouse_move(at, None::<gpui::MouseButton>, Modifiers::none());
+        self.vcx
+            .simulate_mouse_move(at, None::<gpui::MouseButton>, Modifiers::none());
         self.vcx.run_until_parked();
         self.vcx.simulate_click(at, Modifiers::none());
         self.vcx.run_until_parked();
@@ -159,12 +195,15 @@ impl Harness {
         let pop = self.bounds(selector);
         let at = self.device(header_point(pop));
         let vp = self.vcx.update(|w, _| w.viewport_size());
-        self.vcx.simulate_mouse_move(at, None::<gpui::MouseButton>, Modifiers::none());
+        self.vcx
+            .simulate_mouse_move(at, None::<gpui::MouseButton>, Modifiers::none());
         self.vcx.run_until_parked();
-        self.vcx.simulate_mouse_down(at, gpui::MouseButton::Left, Modifiers::none());
+        self.vcx
+            .simulate_mouse_down(at, gpui::MouseButton::Left, Modifiers::none());
         self.vcx.run_until_parked();
         let after_down = self.read(is_open);
-        self.vcx.simulate_mouse_up(at, gpui::MouseButton::Left, Modifiers::none());
+        self.vcx
+            .simulate_mouse_up(at, gpui::MouseButton::Left, Modifiers::none());
         self.vcx.run_until_parked();
         let after_up = self.read(is_open);
         assert!(
@@ -194,7 +233,10 @@ fn keyed(cx: &mut TestAppContext) -> Harness {
 }
 
 impl Harness {
-    fn ask<T>(&mut self, f: impl FnOnce(&mut PhoenixApp, &mut gpui::Window, &mut gpui::Context<PhoenixApp>) -> T) -> T {
+    fn ask<T>(
+        &mut self,
+        f: impl FnOnce(&mut PhoenixApp, &mut gpui::Window, &mut gpui::Context<PhoenixApp>) -> T,
+    ) -> T {
         let out = self.window.update(&mut self.vcx, f).unwrap();
         self.vcx.run_until_parked();
         out

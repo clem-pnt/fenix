@@ -5,7 +5,6 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend, ui::settings::AppTheme};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
@@ -20,7 +19,22 @@ fn main() -> anyhow::Result<()> {
 
     let dir = std::env::temp_dir().join("phoenix-mock-media");
     std::fs::create_dir_all(&dir)?;
-    for (i, (name, w, h)) in [("photo", 1280, 720), ("one", 800, 600), ("two", 800, 600), ("three", 800, 600), ("clip", 1280, 720), ("thumb", 400, 400), ("video", 1280, 720), ("SPOILER_photo", 1280, 720), ("four", 1920, 1080), ("five", 1080, 1350), ("SPOILER_clip", 1280, 720)].into_iter().enumerate() {
+    for (i, (name, w, h)) in [
+        ("photo", 1280, 720),
+        ("one", 800, 600),
+        ("two", 800, 600),
+        ("three", 800, 600),
+        ("clip", 1280, 720),
+        ("thumb", 400, 400),
+        ("video", 1280, 720),
+        ("SPOILER_photo", 1280, 720),
+        ("four", 1920, 1080),
+        ("five", 1080, 1350),
+        ("SPOILER_clip", 1280, 720),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let hue = i as f32 / 11.;
         image::RgbaImage::from_fn(w, h, |x, y| {
             let t = (x as f32 / w as f32 + y as f32 / h as f32) / 2.;
@@ -54,8 +68,14 @@ fn main() -> anyhow::Result<()> {
     });
     let view: Rc<RefCell<Option<Entity<PhoenixApp>>>> = Rc::default();
     let v2 = view.clone();
-    let h: f32 = std::env::var("PHOENIX_SHOT_H").ok().and_then(|v| v.parse().ok()).unwrap_or(800.);
-    let w: f32 = std::env::var("PHOENIX_SHOT_W").ok().and_then(|v| v.parse().ok()).unwrap_or(1280.);
+    let h: f32 = std::env::var("PHOENIX_SHOT_H")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(800.);
+    let w: f32 = std::env::var("PHOENIX_SHOT_W")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1280.);
     let win = cx.open_window(size(px(w), px(h)), move |window, cx| {
         let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
         *v2.borrow_mut() = Some(v.clone());
@@ -73,7 +93,9 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;
@@ -83,7 +105,11 @@ fn main() -> anyhow::Result<()> {
                 app.prefs.synced.theme = theme;
                 let g = app.guilds.first().map(|g| g.id);
                 app.select_guild(g, cx);
-                let id = app.channels.values().find(|c| c.guild == g && c.name.as_ref() == "showcase").map(|c| c.id);
+                let id = app
+                    .channels
+                    .values()
+                    .find(|c| c.guild == g && c.name.as_ref() == "showcase")
+                    .map(|c| c.id);
                 if let Some(id) = id {
                     app.select_channel(id, cx);
                 }
@@ -93,21 +119,35 @@ fn main() -> anyhow::Result<()> {
         })?;
         pump(&mut cx, 4);
         if let Ok(needle) = std::env::var("PHOENIX_SHOT_JUMP") {
-            let above: f32 = std::env::var("PHOENIX_SHOT_JUMP_OFFSET").ok().and_then(|v| v.parse().ok()).unwrap_or(16.);
+            let above: f32 = std::env::var("PHOENIX_SHOT_JUMP_OFFSET")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(16.);
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
                     let Some(ch) = app.sel.channel else { return };
-                    let Some(e) = app.messages.get(&ch) else { return };
+                    let Some(e) = app.messages.get(&ch) else {
+                        return;
+                    };
                     let hit = |m: &phoenix_app::model::Message| match needle.strip_prefix("type:") {
                         Some(t) => t.parse::<u8>().is_ok_and(|t| t == m.type_id),
                         None => {
                             m.content.contains(needle.as_str())
-                                || m.attachments.iter().any(|a| a.filename.contains(needle.as_str()))
-                                || m.embeds.iter().any(|e| e.title.as_ref().is_some_and(|t| t.contains(needle.as_str())))
+                                || m.attachments
+                                    .iter()
+                                    .any(|a| a.filename.contains(needle.as_str()))
+                                || m.embeds.iter().any(|e| {
+                                    e.title
+                                        .as_ref()
+                                        .is_some_and(|t| t.contains(needle.as_str()))
+                                })
                         }
                     };
                     if let Some(ix) = e.msgs.iter().position(hit) {
-                        app.lists.message_list.scroll_to(gpui::ListOffset { item_ix: ix + 1, offset_in_item: px(-above) });
+                        app.lists.message_list.scroll_to(gpui::ListOffset {
+                            item_ix: ix + 1,
+                            offset_in_item: px(-above),
+                        });
                         cx.notify();
                     }
                 });

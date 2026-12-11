@@ -13,7 +13,11 @@ pub fn render_favorites(app: &PhoenixApp, top: f32, cx: &mut Context<PhoenixApp>
     render_items(items, top, cx)
 }
 
-fn render_items(items: Vec<crate::ui::context_menu::MenuItem>, top: f32, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn render_items(
+    items: Vec<crate::ui::context_menu::MenuItem>,
+    top: f32,
+    cx: &mut Context<PhoenixApp>,
+) -> AnyElement {
     let e = cx.entity();
     let dismiss: crate::ui::context_menu::Dismiss = std::rc::Rc::new(move |_, cx| {
         e.update(cx, |a, cx| {
@@ -31,12 +35,19 @@ fn render_items(items: Vec<crate::ui::context_menu::MenuItem>, top: f32, cx: &mu
         }))
         .child(outside_click_watch(cx))
         .child(
-            div().absolute().top(px(top)).left_0().right_0().flex().justify_center().child(
-                div()
-                    .w(z(220.))
-                    .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(crate::ui::context_menu::panel("guild-menu", items, dismiss)),
-            ),
+            div()
+                .absolute()
+                .top(px(top))
+                .left_0()
+                .right_0()
+                .flex()
+                .justify_center()
+                .child(
+                    div()
+                        .w(z(220.))
+                        .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                        .child(crate::ui::context_menu::panel("guild-menu", items, dismiss)),
+                ),
         )
         .into_any_element()
 }
@@ -52,7 +63,11 @@ fn outside_click_watch(cx: &mut Context<PhoenixApp>) -> impl IntoElement {
                     return;
                 }
                 let _ = weak.update(cx, |a, cx| {
-                    if phoenix_nav_ui::header_menu::closes_on_mouse_down(a.nav.guild_menu, sidebar, ev.position) {
+                    if phoenix_nav_ui::header_menu::closes_on_mouse_down(
+                        a.nav.guild_menu,
+                        sidebar,
+                        ev.position,
+                    ) {
                         a.nav.guild_menu = false;
                         cx.notify();
                     }

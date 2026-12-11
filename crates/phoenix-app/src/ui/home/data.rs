@@ -1,8 +1,13 @@
-pub use phoenix_backend::types::home::{RelationshipKind, Relationship, GuildFolder, ChannelExtra, InvitePreview, InviteUser, InviteKind, NavEvent, RelAction, NavRequest, NavReply};
+pub use phoenix_backend::types::home::{
+    ChannelExtra, GuildFolder, InviteKind, InvitePreview, InviteUser, NavEvent, NavReply,
+    NavRequest, RelAction, Relationship, RelationshipKind,
+};
 
 pub use phoenix_home_ui::prefs::NavPrefs;
-pub use phoenix_home_ui::state::{FriendsTab, HomeView, InviteDialog, NavState, Overlay, ScrollPosition};
 pub use phoenix_home_ui::requests::invite::invite_code;
+pub use phoenix_home_ui::state::{
+    FriendsTab, HomeView, InviteDialog, NavState, Overlay, ScrollPosition,
+};
 
 pub fn prefs_path() -> Option<std::path::PathBuf> {
     if crate::demo_account::active() {
@@ -12,7 +17,10 @@ pub fn prefs_path() -> Option<std::path::PathBuf> {
 }
 
 pub fn load_prefs() -> NavPrefs {
-    prefs_path().and_then(|p| std::fs::read_to_string(p).ok()).map(|s| NavPrefs::parse(&s)).unwrap_or_default()
+    prefs_path()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .map(|s| NavPrefs::parse(&s))
+        .unwrap_or_default()
 }
 
 pub fn store_prefs(prefs: &NavPrefs) {

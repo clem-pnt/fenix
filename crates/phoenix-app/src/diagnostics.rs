@@ -16,7 +16,12 @@ pub fn collect(gpu: Option<Gpu>, prefs: &crate::ui::settings::LocalPrefs) -> Rep
         density: crate::theme::density().key(),
         theme: format!("{:?}", crate::theme::active()).to_lowercase(),
     };
-    phoenix_desktop::diagnostics::collect(version_line(), gpu, display, crate::logging::DEFAULT_FILTER)
+    phoenix_desktop::diagnostics::collect(
+        version_line(),
+        gpu,
+        display,
+        crate::logging::DEFAULT_FILTER,
+    )
 }
 
 #[cfg(test)]

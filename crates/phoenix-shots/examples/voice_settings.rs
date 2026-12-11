@@ -5,7 +5,6 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
@@ -50,7 +49,9 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;

@@ -52,7 +52,8 @@ impl EventHost for PhoenixApp {
             _ => None,
         });
         let Some(guild) = guild else { return };
-        let first = kind_channel(kind).and_then(|k| voice_channels(self, guild, k).first().map(|(id, _)| *id));
+        let first = kind_channel(kind)
+            .and_then(|k| voice_channels(self, guild, k).first().map(|(id, _)| *id));
         set_state(|s| {
             s.kind = Some(kind);
             s.channel = first;
@@ -64,7 +65,11 @@ impl EventHost for PhoenixApp {
 
     fn event_next(&mut self, cx: &mut Context<Self>) {
         let Some((ok, step, saving)) = with_modal(|m| match m {
-            Some(Modal::CreateEvent(s)) => Some((validity(s, cx).iter().take(s.step + 1).all(|v| *v), s.step, s.saving)),
+            Some(Modal::CreateEvent(s)) => Some((
+                validity(s, cx).iter().take(s.step + 1).all(|v| *v),
+                s.step,
+                s.saving,
+            )),
             _ => None,
         }) else {
             return;
@@ -91,28 +96,47 @@ impl EventHost for PhoenixApp {
             s.error = None;
         });
         let target = with_modal(|m| match m {
-            Some(Modal::CreateEvent(s)) => Some((s.guild, if s.kind == Some(Kind::External) { None } else { s.channel })),
+            Some(Modal::CreateEvent(s)) => Some((
+                s.guild,
+                if s.kind == Some(Kind::External) {
+                    None
+                } else {
+                    s.channel
+                },
+            )),
             _ => None,
         });
         self.action(req, cx, move |a, r, cx| {
             match r {
                 Ok(reply) => {
                     let event = match &reply {
-                        crate::actions::ActionReply::Json(v) => v.get("id").and_then(|v| v.as_str()).and_then(|v| v.parse().ok()).map(Id),
+                        crate::actions::ActionReply::Json(v) => v
+                            .get("id")
+                            .and_then(|v| v.as_str())
+                            .and_then(|v| v.parse().ok())
+                            .map(Id),
                         _ => None,
                     };
                     let (guild, channel) = target.unwrap_or((Id(0), None));
                     let invite_channel = channel.or_else(|| default_text_channel(a, guild));
-                    let can = phoenix_backend::perms::has_perm(a.backend.guild_permissions(guild), CREATE_INVITE);
+                    let can = phoenix_backend::perms::has_perm(
+                        a.backend.guild_permissions(guild),
+                        CREATE_INVITE,
+                    );
                     let public = invite_channel.is_some_and(|ch| !is_locked(a, ch));
                     if let Some(ch) = invite_channel {
-                        a.nav_request(crate::ui::home::data::NavRequest::CreateInvite(ch), cx, move |_, res, cx| {
-                            if let Ok(crate::ui::home::data::NavReply::Text(url)) = res {
-                                let code = url.rsplit('/').next().unwrap_or_default().to_owned();
-                                set_state(|s| s.link = Some(event_link(&code, event).into()));
-                            }
-                            cx.notify();
-                        });
+                        a.nav_request(
+                            crate::ui::home::data::NavRequest::CreateInvite(ch),
+                            cx,
+                            move |_, res, cx| {
+                                if let Ok(crate::ui::home::data::NavReply::Text(url)) = res {
+                                    let code =
+                                        url.rsplit('/').next().unwrap_or_default().to_owned();
+                                    set_state(|s| s.link = Some(event_link(&code, event).into()));
+                                }
+                                cx.notify();
+                            },
+                        );
                     }
                     if can && public {
                         set_state(|s| {
@@ -138,11 +162,24 @@ impl EventHost for PhoenixApp {
         crate::ui::chat::scheduled::date_field(id, value)
     }
 
-    fn event_time_list(options: Vec<(SharedString, i64, bool)>, scroll: &ScrollHandle, pick: Rc<dyn Fn(i64)>, cx: &mut Context<Self>) -> AnyElement {
+    fn event_time_list(
+        options: Vec<(SharedString, i64, bool)>,
+        scroll: &ScrollHandle,
+        pick: Rc<dyn Fn(i64)>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         crate::ui::chat::scheduled::time_list(options, scroll, pick, cx)
     }
 
-    fn event_calendar(selected: NaiveDate, month: Option<NaiveDate>, first: NaiveDate, last: Option<NaiveDate>, now: i64, pick: Rc<dyn Fn(CalPick)>, cx: &mut Context<Self>) -> AnyElement {
+    fn event_calendar(
+        selected: NaiveDate,
+        month: Option<NaiveDate>,
+        first: NaiveDate,
+        last: Option<NaiveDate>,
+        now: i64,
+        pick: Rc<dyn Fn(CalPick)>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         crate::ui::chat::scheduled::calendar_view(selected, month, first, last, now, pick, cx)
     }
 }

@@ -1,9 +1,12 @@
 use gpui::{AnyElement, ClipboardItem, Context, IntoElement, Pixels, Point, SharedString, Window};
 
 pub use phoenix_chat_ui::announce::*;
-use phoenix_chat_ui::uploads::ChatStateHost;
 use phoenix_chat_ui::announce_view::AnnounceHost;
-pub use phoenix_chat_ui::announce_view::{active, after_sent, channel, enter_inserts_newline, finish_submit, is_active, prepare_submit, render};
+pub use phoenix_chat_ui::announce_view::{
+    active, after_sent, channel, enter_inserts_newline, finish_submit, is_active, prepare_submit,
+    render,
+};
+use phoenix_chat_ui::uploads::ChatStateHost;
 
 use crate::{
     actions::guard::GuardedWrite,
@@ -40,7 +43,10 @@ impl AnnounceHost for PhoenixApp {
     }
 
     fn send_blocked(&self, channel: Id) -> bool {
-        self.nav.extras.get(&channel).is_some_and(|x| x.send_blocked)
+        self.nav
+            .extras
+            .get(&channel)
+            .is_some_and(|x| x.send_blocked)
     }
 
     fn composer_placeholder(&self) -> SharedString {
@@ -56,7 +62,13 @@ impl AnnounceHost for PhoenixApp {
     }
 
     fn toggle_gif_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        pickers::toggle(self, pickers::Tab::Gif, pickers::EmojiTarget::Composer, window, cx);
+        pickers::toggle(
+            self,
+            pickers::Tab::Gif,
+            pickers::EmojiTarget::Composer,
+            window,
+            cx,
+        );
     }
 
     fn open_composer_emoji(&mut self, cx: &mut Context<Self>) {
@@ -64,7 +76,10 @@ impl AnnounceHost for PhoenixApp {
     }
 
     fn create_thread_from(&mut self, channel: Id, message: Id, name: &str, cx: &mut Context<Self>) {
-        self.blocked_write(GuardedWrite::thread_from_message(channel.0, message.0, name), cx);
+        self.blocked_write(
+            GuardedWrite::thread_from_message(channel.0, message.0, name),
+            cx,
+        );
     }
 
     fn crosspost(&mut self, channel: Id, message: Id, cx: &mut Context<Self>) {
@@ -84,7 +99,14 @@ impl AnnounceHost for PhoenixApp {
     }
 
     fn open_send_menu(channel: Id, can_thread: bool, pos: Point<Pixels>, window: &mut Window) {
-        open(Target::AnnouncementSend { channel, can_thread }, pos, window);
+        open(
+            Target::AnnouncementSend {
+                channel,
+                can_thread,
+            },
+            pos,
+            window,
+        );
     }
 
     fn close_menu() {

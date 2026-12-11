@@ -2,10 +2,17 @@ use gpui::{Context, SharedString};
 
 use crate::{app::PhoenixApp, model::Id};
 
-pub use phoenix_nav_ui::{favorites::*, favorites_ops::*, favorites_view::{empty_page, render_thread_settings}};
+pub use phoenix_nav_ui::{
+    favorites::*,
+    favorites_ops::*,
+    favorites_view::{empty_page, render_thread_settings},
+};
 
 pub fn open_add_modal() {
-    crate::actions::open_modal(crate::ui::modals::Modal::Forward(crate::ui::modals::forward::Forward::favorites()), None);
+    crate::actions::open_modal(
+        crate::ui::modals::Modal::Forward(crate::ui::modals::forward::Forward::favorites()),
+        None,
+    );
 }
 
 impl FavoritesHost for PhoenixApp {

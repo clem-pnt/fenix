@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, Context, Focusable, FontWeight, HighlightStyle, InteractiveText, IntoElement, ParentElement, SharedString, Styled,
-    StyledText, Window, div, prelude::*, px, svg,
+    AnyElement, Context, Focusable, FontWeight, HighlightStyle, InteractiveText, IntoElement,
+    ParentElement, SharedString, Styled, StyledText, Window, div, prelude::*, px, svg,
 };
 use gpui_component::input::Input;
 
@@ -16,8 +16,19 @@ use crate::{
 
 type Cx<'a, H> = Context<'a, H>;
 
-fn text(t: impl Into<SharedString>, size: f32, line: f32, weight: FontWeight, color: usize) -> gpui::Div {
-    div().text_size(z(size)).line_height(z(line)).font_weight(weight).text_color(c(tok(color))).child(t.into())
+fn text(
+    t: impl Into<SharedString>,
+    size: f32,
+    line: f32,
+    weight: FontWeight,
+    color: usize,
+) -> gpui::Div {
+    div()
+        .text_size(z(size))
+        .line_height(z(line))
+        .font_weight(weight)
+        .text_color(c(tok(color)))
+        .child(t.into())
 }
 
 fn code_boxes<H: LoginHost>(app: &H, window: &Window, cx: &Cx<H>) -> AnyElement {
@@ -37,7 +48,11 @@ fn code_boxes<H: LoginHost>(app: &H, window: &Window, cx: &Cx<H>) -> AnyElement 
                 .h(z(48.))
                 .rounded(z(8.))
                 .border_1()
-                .border_color(c(tok(if active { idx::INPUT_BORDER_ACTIVE } else { idx::INPUT_BORDER_DEFAULT })))
+                .border_color(c(tok(if active {
+                    idx::INPUT_BORDER_ACTIVE
+                } else {
+                    idx::INPUT_BORDER_DEFAULT
+                })))
                 .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
                 .flex()
                 .items_center()
@@ -47,12 +62,22 @@ fn code_boxes<H: LoginHost>(app: &H, window: &Window, cx: &Cx<H>) -> AnyElement 
                 .children(value.get(i).map(|ch| SharedString::from(ch.to_string()))),
         );
     }
-    let hidden = div().absolute().top_0().left_0().w(px(1.)).h(px(1.)).overflow_hidden().opacity(0.).child(Input::new(&app.login().phone));
+    let hidden = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .w(px(1.))
+        .h(px(1.))
+        .overflow_hidden()
+        .opacity(0.)
+        .child(Input::new(&app.login().phone));
     div()
         .id("login-phone-code")
         .relative()
         .cursor_text()
-        .on_click(cx.listener(|a, _, window, cx| a.login().phone.update(cx, |s, cx| s.focus(window, cx))))
+        .on_click(
+            cx.listener(|a, _, window, cx| a.login().phone.update(cx, |s, cx| s.focus(window, cx))),
+        )
         .child(row)
         .child(hidden)
         .into_any_element()
@@ -63,7 +88,10 @@ fn resend_subtitle<H: LoginHost>(cx: &Cx<H>) -> AnyElement {
     let link = phoenix_i18n::t!("login.phone.resend").to_string();
     let full = format!("{lead}{link}");
     let range = lead.len()..full.len();
-    let style = HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
+    let style = HighlightStyle {
+        color: Some(c(tok(idx::TEXT_LINK))),
+        ..Default::default()
+    };
     let styled = StyledText::new(full).with_highlights([(range.clone(), style)]);
     let this = cx.entity().downgrade();
     div()
@@ -72,17 +100,34 @@ fn resend_subtitle<H: LoginHost>(cx: &Cx<H>) -> AnyElement {
         .line_height(z(20.))
         .text_color(c(tok(idx::TEXT_DEFAULT)))
         .text_center()
-        .child(InteractiveText::new("login-phone-resend", styled).on_click(vec![range], move |_, window, cx| {
-            let _ = this.update(cx, |a, cx| a.login_action(LoginAction::PhoneResend, window, cx));
-        }))
+        .child(InteractiveText::new("login-phone-resend", styled).on_click(
+            vec![range],
+            move |_, window, cx| {
+                let _ = this.update(cx, |a, cx| {
+                    a.login_action(LoginAction::PhoneResend, window, cx)
+                });
+            },
+        ))
         .into_any_element()
 }
 
 pub fn phone_form<H: LoginHost>(app: &H, window: &Window, cx: &mut Cx<H>) -> AnyElement {
-    let error = app.login_ui().phone.error.clone().map(|e| div().mt(z(8.)).child(text(e, 14., 18., FontWeight::NORMAL, idx::TEXT_FEEDBACK_CRITICAL)));
-    let cancel = button("login-phone-cancel", phoenix_i18n::t!("common.cancel"), BtnKind::Secondary)
-        .w_full()
-        .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::PhoneCancel, w, cx)));
+    let error = app.login_ui().phone.error.clone().map(|e| {
+        div().mt(z(8.)).child(text(
+            e,
+            14.,
+            18.,
+            FontWeight::NORMAL,
+            idx::TEXT_FEEDBACK_CRITICAL,
+        ))
+    });
+    let cancel = button(
+        "login-phone-cancel",
+        phoenix_i18n::t!("common.cancel"),
+        BtnKind::Secondary,
+    )
+    .w_full()
+    .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::PhoneCancel, w, cx)));
     crate::login::card()
         .w(z(480.))
         .p(z(32.))
@@ -99,7 +144,13 @@ pub fn phone_form<H: LoginHost>(app: &H, window: &Window, cx: &mut Cx<H>) -> Any
                 .child(phoenix_i18n::t!("login.phone.title")),
         )
         .child(resend_subtitle(cx))
-        .child(div().flex().flex_col().child(code_boxes(app, window, cx)).children(error))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .child(code_boxes(app, window, cx))
+                .children(error),
+        )
         .child(div().mt(z(20.)).child(cancel))
         .into_any_element()
 }
@@ -157,10 +208,19 @@ pub fn inline_notice(message: SharedString, action: Option<AnyElement>) -> gpui:
                 .gap(z(8.))
                 .child(
                     div().h(z(18.)).flex().flex_none().items_center().child(
-                        svg().path(phoenix_theme::icons::path("settings/circle-error")).size(z(16.)).text_color(c(tok(idx::ICON_FEEDBACK_CRITICAL))),
+                        svg()
+                            .path(phoenix_theme::icons::path("settings/circle-error"))
+                            .size(z(16.))
+                            .text_color(c(tok(idx::ICON_FEEDBACK_CRITICAL))),
                     ),
                 )
-                .child(div().flex_1().min_w_0().child(text(message, 14., 18., FontWeight::NORMAL, idx::TEXT_DEFAULT))),
+                .child(div().flex_1().min_w_0().child(text(
+                    message,
+                    14.,
+                    18.,
+                    FontWeight::NORMAL,
+                    idx::TEXT_DEFAULT,
+                ))),
         )
         .children(action)
 }
@@ -170,15 +230,32 @@ fn badge(label: SharedString, new: bool) -> gpui::Div {
         .px(z(6.))
         .py(z(3.))
         .rounded(z(8.))
-        .bg(c(tok(if new { idx::BRAND_500 } else { idx::BACKGROUND_BASE_LOWEST })))
+        .bg(c(tok(if new {
+            idx::BRAND_500
+        } else {
+            idx::BACKGROUND_BASE_LOWEST
+        })))
         .text_size(z(12.))
         .line_height(z(16.))
-        .font_weight(if new { FontWeight::SEMIBOLD } else { FontWeight::NORMAL })
-        .text_color(if new { gpui::white() } else { c(tok(idx::TEXT_DEFAULT)) })
+        .font_weight(if new {
+            FontWeight::SEMIBOLD
+        } else {
+            FontWeight::NORMAL
+        })
+        .text_color(if new {
+            gpui::white()
+        } else {
+            c(tok(idx::TEXT_DEFAULT))
+        })
         .child(label)
 }
 
-fn violation_row<H: LoginHost>(v: &Violation, now: chrono::DateTime<chrono::Utc>, time_ago: String, cx: &mut Cx<H>) -> AnyElement {
+fn violation_row<H: LoginHost>(
+    v: &Violation,
+    now: chrono::DateTime<chrono::Utc>,
+    time_ago: String,
+    cx: &mut Cx<H>,
+) -> AnyElement {
     let at = ((v.id >> 22) as i64 + 1_420_070_400_000) / 1000;
     let age = now.timestamp() - at;
     let label = if age.abs() < 86_400 {
@@ -187,19 +264,26 @@ fn violation_row<H: LoginHost>(v: &Violation, now: chrono::DateTime<chrono::Utc>
         badge(time_ago.into(), false)
     };
     let (body, range) = violation_text(v);
-    let hl = HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() };
+    let hl = HighlightStyle {
+        font_weight: Some(FontWeight::SEMIBOLD),
+        ..Default::default()
+    };
     let id = v.id;
     div()
         .id(("suspended-violation", id as usize))
         .cursor_pointer()
-        .on_click(cx.listener(move |a, _, w, cx| a.login_action(LoginAction::OpenDetail(id), w, cx)))
+        .on_click(
+            cx.listener(move |a, _, w, cx| a.login_action(LoginAction::OpenDetail(id), w, cx)),
+        )
         .w_full()
         .mt(z(8.))
         .mx(z(4.))
         .p(z(16.))
         .rounded(z(8.))
         .bg(c(tok(idx::BACKGROUND_MOD_STRONG)))
-        .when(age.abs() < 86_400, |d| d.border_1().border_color(c(tok(idx::BRAND_500))))
+        .when(age.abs() < 86_400, |d| {
+            d.border_1().border_color(c(tok(idx::BRAND_500)))
+        })
         .child(
             div()
                 .flex()
@@ -218,7 +302,13 @@ fn violation_row<H: LoginHost>(v: &Violation, now: chrono::DateTime<chrono::Utc>
         .into_any_element()
 }
 
-fn violations<H: LoginHost>(app: &H, list: usize, items: &[Violation], now: chrono::DateTime<chrono::Utc>, cx: &mut Cx<H>) -> AnyElement {
+fn violations<H: LoginHost>(
+    app: &H,
+    list: usize,
+    items: &[Violation],
+    now: chrono::DateTime<chrono::Utc>,
+    cx: &mut Cx<H>,
+) -> AnyElement {
     let view = &app.login_ui().suspended;
     let open = view.open[list];
     let active = list == 0;
@@ -228,7 +318,11 @@ fn violations<H: LoginHost>(app: &H, list: usize, items: &[Violation], now: chro
     } else {
         phoenix_i18n::t!("login.suspended.expired", count = count)
     };
-    let subtitle = if active { phoenix_i18n::t!("login.suspended.active_d") } else { phoenix_i18n::t!("login.suspended.expired_d") };
+    let subtitle = if active {
+        phoenix_i18n::t!("login.suspended.active_d")
+    } else {
+        phoenix_i18n::t!("login.suspended.expired_d")
+    };
     let header = div()
         .id(("suspended-violations", list))
         .w_full()
@@ -236,14 +330,29 @@ fn violations<H: LoginHost>(app: &H, list: usize, items: &[Violation], now: chro
         .flex()
         .items_center()
         .cursor_pointer()
-        .on_click(cx.listener(move |a, _, w, cx| a.login_action(LoginAction::ToggleList(list), w, cx)))
+        .on_click(
+            cx.listener(move |a, _, w, cx| a.login_action(LoginAction::ToggleList(list), w, cx)),
+        )
         .child(
-            div().m(z(5.)).size(z(40.)).flex_none().rounded(z(16.)).bg(c(tok(idx::BACKGROUND_BASE_LOWEST))).flex().items_center().justify_center().child(
-                svg()
-                    .path(phoenix_theme::icons::path("standing/warning"))
-                    .size(z(24.))
-                    .text_color(c(tok(if active { idx::INTERACTIVE_TEXT_ACTIVE } else { idx::ICON_MUTED }))),
-            ),
+            div()
+                .m(z(5.))
+                .size(z(40.))
+                .flex_none()
+                .rounded(z(16.))
+                .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(
+                    svg()
+                        .path(phoenix_theme::icons::path("standing/warning"))
+                        .size(z(24.))
+                        .text_color(c(tok(if active {
+                            idx::INTERACTIVE_TEXT_ACTIVE
+                        } else {
+                            idx::ICON_MUTED
+                        }))),
+                ),
         )
         .child(
             div()
@@ -252,8 +361,20 @@ fn violations<H: LoginHost>(app: &H, list: usize, items: &[Violation], now: chro
                 .mx(z(10.))
                 .flex()
                 .flex_col()
-                .child(text(title, 16., 20., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT))
-                .child(text(subtitle, 14., 18., FontWeight::NORMAL, idx::TEXT_MUTED)),
+                .child(text(
+                    title,
+                    16.,
+                    20.,
+                    FontWeight::SEMIBOLD,
+                    idx::TEXT_DEFAULT,
+                ))
+                .child(text(
+                    subtitle,
+                    14.,
+                    18.,
+                    FontWeight::NORMAL,
+                    idx::TEXT_MUTED,
+                )),
         )
         .child(
             svg()
@@ -261,34 +382,57 @@ fn violations<H: LoginHost>(app: &H, list: usize, items: &[Violation], now: chro
                 .m(z(8.))
                 .size(z(18.))
                 .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
-                .when(open, |s| s.with_transformation(gpui::Transformation::rotate(gpui::radians(std::f32::consts::PI)))),
+                .when(open, |s| {
+                    s.with_transformation(gpui::Transformation::rotate(gpui::radians(
+                        std::f32::consts::PI,
+                    )))
+                }),
         );
     let mut body = None;
     if open {
         let shown = view.shown(list, items.len());
         let step = view.next_page(list, items.len());
         let total = items.len();
-        let mut col = div().w_full().p(z(8.)).flex().flex_col().items_center().gap(z(8.)).child(div().w_full().h(px(1.)).bg(c(tok(idx::BORDER_SUBTLE))));
-        col = col.children(items[..shown].iter().map(|v| {
-            let at = ((v.id >> 22) as i64 + 1_420_070_400_000) / 1000;
-            let ago = app.time_ago(now.timestamp() - at);
-            violation_row(v, now, ago, cx)
-        }).collect::<Vec<_>>());
+        let mut col = div()
+            .w_full()
+            .p(z(8.))
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(z(8.))
+            .child(div().w_full().h(px(1.)).bg(c(tok(idx::BORDER_SUBTLE))));
+        col = col.children(
+            items[..shown]
+                .iter()
+                .map(|v| {
+                    let at = ((v.id >> 22) as i64 + 1_420_070_400_000) / 1000;
+                    let ago = app.time_ago(now.timestamp() - at);
+                    violation_row(v, now, ago, cx)
+                })
+                .collect::<Vec<_>>(),
+        );
         if shown < total {
-            col = col.child(div().w_full().h(px(1.)).bg(c(tok(idx::BORDER_SUBTLE)))).child(
-                div()
-                    .id(("suspended-more", list))
-                    .mt(z(-8.))
-                    .px(z(64.))
-                    .py(z(8.))
-                    .rounded_b(z(8.))
-                    .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-                    .text_size(z(13.))
-                    .text_color(gpui::white())
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |a, _, w, cx| a.login_action(LoginAction::More(list, total), w, cx)))
-                    .child(phoenix_i18n::t!("login.suspended.more", count = step.to_string())),
-            );
+            col = col
+                .child(div().w_full().h(px(1.)).bg(c(tok(idx::BORDER_SUBTLE))))
+                .child(
+                    div()
+                        .id(("suspended-more", list))
+                        .mt(z(-8.))
+                        .px(z(64.))
+                        .py(z(8.))
+                        .rounded_b(z(8.))
+                        .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
+                        .text_size(z(13.))
+                        .text_color(gpui::white())
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |a, _, w, cx| {
+                            a.login_action(LoginAction::More(list, total), w, cx)
+                        }))
+                        .child(phoenix_i18n::t!(
+                            "login.suspended.more",
+                            count = step.to_string()
+                        )),
+                );
         }
         if items.is_empty() {
             let empty = if active {
@@ -297,38 +441,103 @@ fn violations<H: LoginHost>(app: &H, list: usize, items: &[Violation], now: chro
                     .flex_col()
                     .items_center()
                     .gap(z(8.))
-                    .child(text(phoenix_i18n::t!("login.suspended.no_active"), 16., 20., FontWeight::SEMIBOLD, idx::TEXT_STRONG))
-                    .child(text(phoenix_i18n::t!("login.suspended.no_active_d"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT))
+                    .child(text(
+                        phoenix_i18n::t!("login.suspended.no_active"),
+                        16.,
+                        20.,
+                        FontWeight::SEMIBOLD,
+                        idx::TEXT_STRONG,
+                    ))
+                    .child(text(
+                        phoenix_i18n::t!("login.suspended.no_active_d"),
+                        12.,
+                        16.,
+                        FontWeight::NORMAL,
+                        idx::TEXT_DEFAULT,
+                    ))
             } else {
-                div().child(text(phoenix_i18n::t!("login.suspended.no_expired"), 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT))
+                div().child(text(
+                    phoenix_i18n::t!("login.suspended.no_expired"),
+                    12.,
+                    16.,
+                    FontWeight::NORMAL,
+                    idx::TEXT_DEFAULT,
+                ))
             };
             col = col.child(div().my(z(12.)).child(empty));
         }
         body = Some(col);
     }
-    div().w_full().mb(z(8.)).rounded(z(8.)).bg(c(tok(idx::BACKGROUND_BASE_LOWER))).child(header).children(body).into_any_element()
+    div()
+        .w_full()
+        .mb(z(8.))
+        .rounded(z(8.))
+        .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
+        .child(header)
+        .children(body)
+        .into_any_element()
 }
 
 pub fn suspended_page<H: LoginHost>(app: &H, cx: &mut Cx<H>) -> AnyElement {
-    let learn = notice_button("suspended-learn-more", phoenix_i18n::t!("login.suspended.learn_more")).on_click(|_, _, cx| cx.open_url(HELP_LINK));
+    let learn = notice_button(
+        "suspended-learn-more",
+        phoenix_i18n::t!("login.suspended.learn_more"),
+    )
+    .on_click(|_, _, cx| cx.open_url(HELP_LINK));
     let now = chrono::Utc::now();
-    let mut page = div().w_full().max_w(z(740.)).px(z(40.)).pt(z(64.)).pb(z(80.)).flex().flex_col().gap(z(32.));
+    let mut page = div()
+        .w_full()
+        .max_w(z(740.))
+        .px(z(40.))
+        .pt(z(64.))
+        .pb(z(80.))
+        .flex()
+        .flex_col()
+        .gap(z(32.));
     match &app.login_ui().suspended.hub {
         HubState::Expired => {
-            let login = button("suspended-login", phoenix_i18n::t!("login.suspended.log_in"), BtnKind::Secondary)
-                .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::CloseSuspended, w, cx)));
-            page = page.child(inline_notice(phoenix_i18n::t!("login.suspended.expired_session"), Some(login.into_any_element())));
+            let login = button(
+                "suspended-login",
+                phoenix_i18n::t!("login.suspended.log_in"),
+                BtnKind::Secondary,
+            )
+            .on_click(
+                cx.listener(|a, _, w, cx| a.login_action(LoginAction::CloseSuspended, w, cx)),
+            );
+            page = page.child(inline_notice(
+                phoenix_i18n::t!("login.suspended.expired_session"),
+                Some(login.into_any_element()),
+            ));
         }
-        HubState::Loading => page = page.child(div().flex().justify_center().child(phoenix_ui_kit::spinner::spinner())),
+        HubState::Loading => {
+            page = page.child(
+                div()
+                    .flex()
+                    .justify_center()
+                    .child(phoenix_ui_kit::spinner::spinner()),
+            )
+        }
         HubState::Failed => {
-            let retry = notice_button("suspended-retry", phoenix_i18n::t!("login.suspended.retry")).on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::LoadHub, w, cx)));
-            page = page.child(div().rounded_b(z(10.)).mt(z(-24.)).overflow_hidden().child(nagbar(phoenix_i18n::t!("login.suspended.fetch_failed"), retry)));
+            let retry = notice_button("suspended-retry", phoenix_i18n::t!("login.suspended.retry"))
+                .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::LoadHub, w, cx)));
+            page = page.child(
+                div()
+                    .rounded_b(z(10.))
+                    .mt(z(-24.))
+                    .overflow_hidden()
+                    .child(nagbar(
+                        phoenix_i18n::t!("login.suspended.fetch_failed"),
+                        retry,
+                    )),
+            );
         }
         HubState::Ready(hub) => {
             let (active, expired) = hub.split(now);
             let mut col = div().flex().flex_col().child(app.standing_card(hub.state));
             if !active.is_empty() || !expired.is_empty() {
-                col = col.child(violations(app, 0, &active, now, cx)).child(violations(app, 1, &expired, now, cx));
+                col = col
+                    .child(violations(app, 0, &active, now, cx))
+                    .child(violations(app, 1, &expired, now, cx));
             }
             page = page.child(col);
         }
@@ -345,6 +554,10 @@ pub fn suspended_page<H: LoginHost>(app: &H, cx: &mut Cx<H>) -> AnyElement {
         .overflow_y_scroll()
         .child(nagbar(phoenix_i18n::t!("login.suspended.banner"), learn))
         .child(page);
-    div().relative().size_full().child(page).children(layers).into_any_element()
+    div()
+        .relative()
+        .size_full()
+        .child(page)
+        .children(layers)
+        .into_any_element()
 }
-

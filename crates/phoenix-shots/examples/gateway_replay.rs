@@ -7,11 +7,14 @@ use std::{
     time::{Duration, Instant},
 };
 
-use gpui::{AppContext, Entity, HeadlessAppContext, size, px};
+use gpui::{AppContext, Entity, HeadlessAppContext, px, size};
 use gpui_component::Root;
 use phoenix_api::{
     Cache, GatewayEvent,
-    gateway::{expand, parse_dispatch, zstd::{ZstdEncoder, ZstdStream}},
+    gateway::{
+        expand, parse_dispatch,
+        zstd::{ZstdEncoder, ZstdStream},
+    },
 };
 use phoenix_app::{
     app::PhoenixApp,
@@ -100,7 +103,14 @@ fn measure<T>(f: impl FnOnce() -> T) -> (T, Cost) {
     let r = f();
     let ns = t.elapsed().as_nanos() as u64;
     let (a1, b1) = counts();
-    (r, Cost { ns, allocs: a1 - a0, bytes: b1 - b0 })
+    (
+        r,
+        Cost {
+            ns,
+            allocs: a1 - a0,
+            bytes: b1 - b0,
+        },
+    )
 }
 
 struct Line {
@@ -115,7 +125,11 @@ fn read_journal(path: &std::path::Path) -> Vec<Line> {
         .filter_map(|l| {
             let mut p = l.splitn(3, '\t');
             let (seq, name, raw) = (p.next()?, p.next()?, p.next()?);
-            Some(Line { seq: seq.parse().unwrap_or(0), name: name.to_owned(), raw: raw.to_owned() })
+            Some(Line {
+                seq: seq.parse().unwrap_or(0),
+                name: name.to_owned(),
+                raw: raw.to_owned(),
+            })
         })
         .collect()
 }
@@ -168,10 +182,20 @@ fn per(v: u64, n: u64) -> String {
 }
 
 fn ui_only(ev: &GatewayEvent) -> bool {
-    matches!(ev, GatewayEvent::PresenceUpdate(_) | GatewayEvent::GuildMemberListUpdate(_) | GatewayEvent::TypingStart(_) | GatewayEvent::HeartbeatAck { .. })
+    matches!(
+        ev,
+        GatewayEvent::PresenceUpdate(_)
+            | GatewayEvent::GuildMemberListUpdate(_)
+            | GatewayEvent::TypingStart(_)
+            | GatewayEvent::HeartbeatAck { .. }
+    )
 }
 
-fn backend_events(cache: &Cache, adapter: &mut convert::Adapter, ev: &GatewayEvent) -> Vec<AppEvent> {
+fn backend_events(
+    cache: &Cache,
+    adapter: &mut convert::Adapter,
+    ev: &GatewayEvent,
+) -> Vec<AppEvent> {
     let mut out = nav::on_gateway(cache, ev);
     out.extend(adapter.map(cache, ev));
     out
@@ -179,19 +203,34 @@ fn backend_events(cache: &Cache, adapter: &mut convert::Adapter, ev: &GatewayEve
 
 fn main() -> anyhow::Result<()> {
     phoenix_shots::isolate_prefs();
-    let dir = std::path::PathBuf::from(std::env::args().nth(1).ok_or_else(|| anyhow::anyhow!("usage: gateway_replay <session dir> [loops]"))?);
-    let loops: usize = std::env::args().nth(2).and_then(|a| a.parse().ok()).unwrap_or(20);
+    let dir = std::path::PathBuf::from(
+        std::env::args()
+            .nth(1)
+            .ok_or_else(|| anyhow::anyhow!("usage: gateway_replay <session dir> [loops]"))?,
+    );
+    let loops: usize = std::env::args()
+        .nth(2)
+        .and_then(|a| a.parse().ok())
+        .unwrap_or(20);
     let ready_raw = std::fs::read_to_string(dir.join("READY.json"))?;
     let sup_raw = std::fs::read_to_string(dir.join("READY_SUPPLEMENTAL.json")).ok();
     let lines = read_journal(&dir.join("journal.log"));
-    println!("journal events={} ready_bytes={} loops={loops}", lines.len(), ready_raw.len());
+    println!(
+        "journal events={} ready_bytes={} loops={loops}",
+        lines.len(),
+        ready_raw.len()
+    );
 
     let base = || {
-        let GatewayEvent::Ready(ready) = parse_dispatch("READY", &ready_raw) else { panic!("READY did not parse") };
+        let GatewayEvent::Ready(ready) = parse_dispatch("READY", &ready_raw) else {
+            panic!("READY did not parse")
+        };
         let cache = Cache::default();
         let ev = GatewayEvent::Ready(ready);
         cache.apply(&ev);
-        let GatewayEvent::Ready(ready) = ev else { unreachable!() };
+        let GatewayEvent::Ready(ready) = ev else {
+            unreachable!()
+        };
         let mut adapter = convert::Adapter::new(ready.user.id, convert::Prefs::from_ready(&ready));
         let mut boot = Vec::new();
         if let Some(sup) = &sup_raw {
@@ -210,7 +249,13 @@ fn main() -> anyhow::Result<()> {
     let packed: Vec<Vec<u8>> = frames.iter().map(|f| enc.encode(f.as_bytes())).collect();
 
     let mut rows: BTreeMap<String, Row> = BTreeMap::new();
-    let mut best: Vec<[Cost; 5]> = vec![[Cost { ns: u64::MAX, ..Default::default() }; 5]; lines.len()];
+    let mut best: Vec<[Cost; 5]> = vec![
+        [Cost {
+            ns: u64::MAX,
+            ..Default::default()
+        }; 5];
+        lines.len()
+    ];
     let cpu0 = thread_cpu_ns();
     let wall0 = Instant::now();
     for _ in 0..loops {
@@ -221,7 +266,10 @@ fn main() -> anyhow::Result<()> {
             let ((name, raw), c_env) = measure(|| {
                 let inc: Incoming = serde_json::from_str(&text).expect("envelope");
                 let _ = inc.s;
-                (inc.t.unwrap_or_default(), inc.d.map(|d| d.get().to_owned()).unwrap_or_default())
+                (
+                    inc.t.unwrap_or_default(),
+                    inc.d.map(|d| d.get().to_owned()).unwrap_or_default(),
+                )
             });
             let (evs, c_parse) = measure(|| expand(parse_dispatch(&name, &raw)));
             let (_, c_apply) = measure(|| {
@@ -285,7 +333,14 @@ fn main() -> anyhow::Result<()> {
     let busiest_guild = lines
         .iter()
         .filter(|l| l.name == "GUILD_MEMBER_LIST_UPDATE")
-        .filter_map(|l| serde_json::from_str::<serde_json::Value>(&l.raw).ok()?.get("guild_id")?.as_str()?.parse::<u64>().ok())
+        .filter_map(|l| {
+            serde_json::from_str::<serde_json::Value>(&l.raw)
+                .ok()?
+                .get("guild_id")?
+                .as_str()?
+                .parse::<u64>()
+                .ok()
+        })
         .fold(BTreeMap::<u64, u32>::new(), |mut m, g| {
             *m.entry(g).or_default() += 1;
             m
@@ -295,7 +350,11 @@ fn main() -> anyhow::Result<()> {
         .map(|(g, _)| phoenix_app::model::Id(g));
 
     let text = gpui_platform::current_platform(true).text_system();
-    let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), gpui_platform::current_headless_renderer);
+    let mut cx = HeadlessAppContext::with_platform(
+        text,
+        Arc::new(Assets),
+        gpui_platform::current_headless_renderer,
+    );
     let fonts: Vec<std::borrow::Cow<'static, [u8]>> = [
         "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
         "/usr/share/fonts/truetype/noto/NotoSans-Medium.ttf",
@@ -380,12 +439,15 @@ fn main() -> anyhow::Result<()> {
         drawn_allocs
     );
     println!();
-    println!("| event | n | inflate us | envelope us | parse us | apply us | adapt us | backend allocs/ev | backend KB/ev | app events/ev | ui us/ev | ui allocs/ev | handler us/ev | handler allocs/ev | notify/ev | frame us/ev | frame allocs/ev |");
+    println!(
+        "| event | n | inflate us | envelope us | parse us | apply us | adapt us | backend allocs/ev | backend KB/ev | app events/ev | ui us/ev | ui allocs/ev | handler us/ev | handler allocs/ev | notify/ev | frame us/ev | frame allocs/ev |"
+    );
     println!("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
     let mut sum = Row::default();
     for (name, r) in &rows {
         let n = r.n;
-        let ba = r.inflate.allocs + r.envelope.allocs + r.parse.allocs + r.apply.allocs + r.adapt.allocs;
+        let ba =
+            r.inflate.allocs + r.envelope.allocs + r.parse.allocs + r.apply.allocs + r.adapt.allocs;
         let bb = r.inflate.bytes + r.envelope.bytes + r.parse.bytes + r.apply.bytes + r.adapt.bytes;
         println!(
             "| {name} | {n} | {} | {} | {} | {} | {} | {} | {:.1} | {} | {} | {} | {} | {} | {} | {} | {} |",
@@ -418,8 +480,16 @@ fn main() -> anyhow::Result<()> {
         sum.notifies += r.notifies;
     }
     let n = sum.n;
-    let ba = sum.inflate.allocs + sum.envelope.allocs + sum.parse.allocs + sum.apply.allocs + sum.adapt.allocs;
-    let bb = sum.inflate.bytes + sum.envelope.bytes + sum.parse.bytes + sum.apply.bytes + sum.adapt.bytes;
+    let ba = sum.inflate.allocs
+        + sum.envelope.allocs
+        + sum.parse.allocs
+        + sum.apply.allocs
+        + sum.adapt.allocs;
+    let bb = sum.inflate.bytes
+        + sum.envelope.bytes
+        + sum.parse.bytes
+        + sum.apply.bytes
+        + sum.adapt.bytes;
     println!(
         "| **all** | {n} | {} | {} | {} | {} | {} | {} | {:.1} | {} | {} | {} | {} | {} | {} | {} | {} |",
         us(sum.inflate, n),
@@ -439,6 +509,13 @@ fn main() -> anyhow::Result<()> {
         per(sum.frame.allocs, n),
     );
     println!();
-    println!("app events by kind: {}", by_kind.iter().map(|(k, n)| format!("{k}={n}")).collect::<Vec<_>>().join(" "));
+    println!(
+        "app events by kind: {}",
+        by_kind
+            .iter()
+            .map(|(k, n)| format!("{k}={n}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
     Ok(())
 }

@@ -12,7 +12,6 @@ mod input_script;
 mod name_frames;
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     if std::env::var_os("PHX_FRAMES").is_some() {
         return frames_impl::run();
@@ -21,7 +20,8 @@ fn main() -> anyhow::Result<()> {
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
     let login_only = args.next().as_deref() == Some("login");
     if std::env::var_os("PHOENIX_CSD").is_some() {
-        phoenix_app::ui::title_bar::FORCE_CLIENT_DECORATIONS.store(true, std::sync::atomic::Ordering::Relaxed);
+        phoenix_app::ui::title_bar::FORCE_CLIENT_DECORATIONS
+            .store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
     let text = gpui_platform::current_platform(true).text_system();
@@ -46,13 +46,25 @@ fn main() -> anyhow::Result<()> {
     });
     let view: Rc<RefCell<Option<Entity<PhoenixApp>>>> = Rc::default();
     let v2 = view.clone();
-    let dim = |key: &str, default: f32| std::env::var(key).ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0.).unwrap_or(default);
-    let win = cx.open_window(size(px(dim("PHX_W", 1280.)), px(dim("PHX_H", 800.))), move |window, cx| {
-        let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
-        *v2.borrow_mut() = Some(v.clone());
-        cx.new(|cx| Root::new(v, window, cx))
-    })?;
-    let scale = std::env::var("PHX_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).filter(|s| *s > 0.);
+    let dim = |key: &str, default: f32| {
+        std::env::var(key)
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .filter(|v| *v > 0.)
+            .unwrap_or(default)
+    };
+    let win = cx.open_window(
+        size(px(dim("PHX_W", 1280.)), px(dim("PHX_H", 800.))),
+        move |window, cx| {
+            let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
+            *v2.borrow_mut() = Some(v.clone());
+            cx.new(|cx| Root::new(v, window, cx))
+        },
+    )?;
+    let scale = std::env::var("PHX_SCALE")
+        .ok()
+        .and_then(|v| v.parse::<f32>().ok())
+        .filter(|s| *s > 0.);
     if let Some(scale) = scale {
         cx.update_window(win.into(), |_, window, _| window.set_scale_factor(scale))?;
     }
@@ -68,18 +80,23 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;
         pump(&mut cx, 30);
     }
     let compact = std::env::var_os("PHX_COMPACT").is_some();
-    let compact_avatars = std::env::var("PHX_COMPACT_AVATARS").ok().and_then(|v| match v.as_str() {
-        "0" | "false" => Some(false),
-        "1" | "true" => Some(true),
-        _ => None,
-    });
+    let compact_avatars =
+        std::env::var("PHX_COMPACT_AVATARS")
+            .ok()
+            .and_then(|v| match v.as_str() {
+                "0" | "false" => Some(false),
+                "1" | "true" => Some(true),
+                _ => None,
+            });
     if compact || compact_avatars.is_some() {
         let v = view.borrow().clone().expect("view");
         cx.update_window(win.into(), |_, window, cx| {
@@ -88,7 +105,10 @@ fn main() -> anyhow::Result<()> {
                     app.prefs.synced.compact = true;
                 }
                 if let Some(show) = compact_avatars {
-                    app.prefs.synced.proto.insert("avatars", if show { 1 } else { 0 });
+                    app.prefs
+                        .synced
+                        .proto
+                        .insert("avatars", if show { 1 } else { 0 });
                 }
                 cx.notify();
             });
@@ -101,11 +121,16 @@ fn main() -> anyhow::Result<()> {
         pump(&mut cx, 2);
         let v = view.borrow().clone().expect("view");
         cx.update_window(win.into(), |_, window, cx| {
-            v.update(cx, |app, cx| phoenix_app::ui::chat::app_launcher::toggle(app, window, cx));
+            v.update(cx, |app, cx| {
+                phoenix_app::ui::chat::app_launcher::toggle(app, window, cx)
+            });
         })?;
         pump(&mut cx, 4);
     }
-    if let Some(dm) = std::env::var("PHX_DM").ok().and_then(|v| v.parse::<u64>().ok()) {
+    if let Some(dm) = std::env::var("PHX_DM")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+    {
         let v = view.borrow().clone().expect("view");
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |app, cx| {
@@ -131,7 +156,12 @@ fn main() -> anyhow::Result<()> {
             Ok(())
         };
         let v = view.borrow().clone().expect("view");
-        let env = input_script::Env { win: win.into(), app: v, stem: out.trim_end_matches(".png").to_string(), shoot: &shoot };
+        let env = input_script::Env {
+            win: win.into(),
+            app: v,
+            stem: out.trim_end_matches(".png").to_string(),
+            shoot: &shoot,
+        };
         let report = input_script::run(&mut cx, &env, &script)?;
         if std::env::var_os("PHX_SCRIPT_STRICT").is_some() {
             anyhow::ensure!(report.ko.is_empty(), "{} QA checks failed", report.ko.len());
@@ -141,7 +171,10 @@ fn main() -> anyhow::Result<()> {
     if let Ok(spec) = std::env::var("PHX_GRADIENT_AT") {
         return name_frames::gradient_frames(&mut cx, win.into(), &spec, &out, scale.unwrap_or(1.));
     }
-    if let Some(secs) = std::env::var("PHX_PRESENT_CPU").ok().and_then(|v| v.parse::<u64>().ok()) {
+    if let Some(secs) = std::env::var("PHX_PRESENT_CPU")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+    {
         return name_frames::present_cpu(&mut cx, win.into(), secs, scale.unwrap_or(1.));
     }
     cx.update_window(win.into(), |_, window, _| window.refresh())?;

@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use phoenix_app::{assets::Assets, backend::Backend, discord_backend::DiscordBackend, mock::MockBackend};
+use phoenix_app::{
+    assets::Assets, backend::Backend, discord_backend::DiscordBackend, mock::MockBackend,
+};
 
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
@@ -24,14 +26,20 @@ fn main() {
         phoenix_api::rest::science::set_released(true);
     }
     let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == phoenix_app::deeplink::REGISTER_FLAG) {
+    if args
+        .iter()
+        .any(|a| a == phoenix_app::deeplink::REGISTER_FLAG)
+    {
         if let Err(e) = phoenix_app::deeplink::register_protocol() {
             eprintln!("could not register discord:// links: {e}");
             std::process::exit(1);
         }
         return;
     }
-    let link = phoenix_app::deeplink::Message { token: phoenix_app::deeplink::launch_token(), url: phoenix_app::deeplink::url_from_args(&args) };
+    let link = phoenix_app::deeplink::Message {
+        token: phoenix_app::deeplink::launch_token(),
+        url: phoenix_app::deeplink::url_from_args(&args),
+    };
     let single = !mock && !phoenix_app::deeplink::multi_instance(&args);
     if single && !restarted && phoenix_app::deeplink::ipc::forward(&link) {
         return;
@@ -47,7 +55,10 @@ fn main() {
         }
     }
     if link.url.is_some() {
-        let _ = links.unbounded_send(phoenix_app::deeplink::Message { token: None, url: link.url });
+        let _ = links.unbounded_send(phoenix_app::deeplink::Message {
+            token: None,
+            url: link.url,
+        });
     }
     phoenix_desktop::splash::preload();
     phoenix_app::perf::mark("platform_start");
@@ -55,7 +66,10 @@ fn main() {
     phoenix_app::perf::mark("platform_ready");
     app.on_open_urls(move |urls| {
         for url in urls {
-            let _ = links.unbounded_send(phoenix_app::deeplink::Message { token: None, url: Some(url) });
+            let _ = links.unbounded_send(phoenix_app::deeplink::Message {
+                token: None,
+                url: Some(url),
+            });
         }
     });
     app.run(move |cx| {
@@ -72,7 +86,9 @@ fn main() {
         } else {
             phoenix_api::instance::load_saved();
             let b = DiscordBackend::new();
-            cx.set_http_client(Arc::new(phoenix_app::media::cache::CachingHttpClient::new(b.http_client())));
+            cx.set_http_client(Arc::new(phoenix_app::media::cache::CachingHttpClient::new(
+                b.http_client(),
+            )));
             Arc::new(b)
         };
         phoenix_app::perf::mark("backend_created");
@@ -81,11 +97,17 @@ fn main() {
         cx.spawn(async move |cx| {
             let started = std::time::Instant::now();
             while !phoenix_app::fonts::fallback::ready() && started.elapsed() < SPLASH_MAX {
-                cx.background_executor().timer(std::time::Duration::from_millis(16)).await;
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(16))
+                    .await;
             }
             cx.update(|cx| {
                 if let Some(s) = splash {
-                    phoenix_desktop::splash::set_status(s, phoenix_desktop::splash::Status::Starting, cx);
+                    phoenix_desktop::splash::set_status(
+                        s,
+                        phoenix_desktop::splash::Status::Starting,
+                        cx,
+                    );
                 }
                 let main = phoenix_app::open_main_window(backend, cx);
                 phoenix_app::perf::mark("main_window_opened");
@@ -117,9 +139,14 @@ fn bench_hooks(main: Option<gpui::AnyWindowHandle>, cx: &mut gpui::App) {
             });
         });
     }
-    if let Some(ms) = std::env::var("PHOENIX_BENCH_EXIT_MS").ok().and_then(|v| v.parse::<u64>().ok()) {
+    if let Some(ms) = std::env::var("PHOENIX_BENCH_EXIT_MS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+    {
         cx.spawn(async move |cx| {
-            cx.background_executor().timer(std::time::Duration::from_millis(ms)).await;
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(ms))
+                .await;
             cx.update(|cx| cx.quit());
         })
         .detach();

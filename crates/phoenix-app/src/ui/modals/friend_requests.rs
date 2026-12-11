@@ -20,7 +20,12 @@ impl FriendRequestsHost for PhoenixApp {
         self.open_profile_modal(user, cx);
     }
 
-    fn friend_action_button(id: (&'static str, u64), name: &str, accept: bool, tip: SharedString) -> gpui::Stateful<gpui::Div> {
+    fn friend_action_button(
+        id: (&'static str, u64),
+        name: &str,
+        accept: bool,
+        tip: SharedString,
+    ) -> gpui::Stateful<gpui::Div> {
         crate::ui::home::friends::action_button(id, name, accept, tip)
     }
 }
@@ -41,13 +46,22 @@ impl PhoenixApp {
     }
 
     pub fn accept_friend_request(&mut self, user: Id, cx: &mut Context<Self>) {
-        self.nav_request(NavRequest::Relationship { user, action: RelAction::Accept }, cx, move |_, res, cx| {
-            if let Err(e) = res
-                && crate::ui::home::add_friend::Failure::decode(&e.0).is_some_and(|f| f.code == Some(crate::ui::home::add_friend::NO_CONFIRMATION))
-            {
-                open_stranger(user);
-                cx.notify();
-            }
-        });
+        self.nav_request(
+            NavRequest::Relationship {
+                user,
+                action: RelAction::Accept,
+            },
+            cx,
+            move |_, res, cx| {
+                if let Err(e) = res
+                    && crate::ui::home::add_friend::Failure::decode(&e.0).is_some_and(|f| {
+                        f.code == Some(crate::ui::home::add_friend::NO_CONFIRMATION)
+                    })
+                {
+                    open_stranger(user);
+                    cx.notify();
+                }
+            },
+        );
     }
 }

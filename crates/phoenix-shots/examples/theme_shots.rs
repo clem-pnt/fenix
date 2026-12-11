@@ -5,7 +5,6 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend, ui::settings::AppTheme};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
@@ -57,7 +56,9 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;
@@ -71,7 +72,12 @@ fn main() -> anyhow::Result<()> {
                 app.prefs.local.zoom = zoom;
                 app.prefs.synced.compact = std::env::var_os("PHX_COMPACT").is_some();
                 if std::env::var_os("PHX_DM").is_some()
-                    && let Some(dm) = app.channels.values().filter(|c| c.guild.is_none()).map(|c| c.id).min()
+                    && let Some(dm) = app
+                        .channels
+                        .values()
+                        .filter(|c| c.guild.is_none())
+                        .map(|c| c.id)
+                        .min()
                 {
                     app.select_guild(None, cx);
                     app.select_channel(dm, cx);

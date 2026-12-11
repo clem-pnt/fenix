@@ -18,7 +18,12 @@ pub fn active_threads(app: &PhoenixApp, guild: Id) -> Vec<Channel> {
         .filter(|t| app.backend.thread_info(t.id).is_none_or(|i| !i.archived))
         .cloned()
         .collect();
-    out.sort_by_key(|t| std::cmp::Reverse(crate::thread_recent::get(t.id).map_or(((t.id.0 >> 22) / 1000 + 1_420_070_400) as i64, |r| r.ts)));
+    out.sort_by_key(|t| {
+        std::cmp::Reverse(
+            crate::thread_recent::get(t.id)
+                .map_or(((t.id.0 >> 22) / 1000 + 1_420_070_400) as i64, |r| r.ts),
+        )
+    });
     out
 }
 
@@ -27,7 +32,11 @@ impl ActiveThreadsHost for PhoenixApp {
         active_threads(self, guild)
     }
 
-    fn thread_browser_row(&self, thread: &Channel, parent: Option<SharedString>) -> gpui::Stateful<gpui::Div> {
+    fn thread_browser_row(
+        &self,
+        thread: &Channel,
+        parent: Option<SharedString>,
+    ) -> gpui::Stateful<gpui::Div> {
         phoenix_inbox_ui::threads_view::thread_browser_row(self, thread, parent)
     }
 

@@ -1,7 +1,10 @@
 use std::time::Duration;
 
 use gpui::prelude::FluentBuilder as _;
-use gpui::{AnimationExt, AnyElement, Context, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div};
+use gpui::{
+    AnimationExt, AnyElement, Context, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, div,
+};
 
 use crate::{
     app::PhoenixApp,
@@ -17,7 +20,10 @@ fn ringing_avatar(app: &PhoenixApp, user: crate::model::Id) -> AnyElement {
         .relative()
         .size(z(size))
         .flex_none()
-        .child(crate::ui::avatar(app.users.get(&user), size * crate::theme::zoom()))
+        .child(crate::ui::avatar(
+            app.users.get(&user),
+            size * crate::theme::zoom(),
+        ))
         .child(
             div()
                 .id(("dm-call-pulse", user.0))
@@ -53,20 +59,26 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         return None;
     }
     let users: Vec<crate::model::Id> = channel.voice_users.iter().copied().take(6).collect();
-    let button = |id: &'static str, icon: &'static str, bg: usize, hover: usize, tip: gpui::SharedString| {
-        div()
-            .id(id)
-            .size(z(56.))
-            .rounded_full()
-            .flex()
-            .items_center()
-            .justify_center()
-            .bg(c(tok(bg)))
-            .hover(move |s| s.bg(c(tok(hover))))
-            .cursor_pointer()
-            .tooltip(crate::ui::tooltip::tip(tip))
-            .child(gpui::svg().path(crate::icons::path(icon)).size(z(24.)).text_color(c(tok(idx::WHITE))))
-    };
+    let button =
+        |id: &'static str, icon: &'static str, bg: usize, hover: usize, tip: gpui::SharedString| {
+            div()
+                .id(id)
+                .size(z(56.))
+                .rounded_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(c(tok(bg)))
+                .hover(move |s| s.bg(c(tok(hover))))
+                .cursor_pointer()
+                .tooltip(crate::ui::tooltip::tip(tip))
+                .child(
+                    gpui::svg()
+                        .path(crate::icons::path(icon))
+                        .size(z(24.))
+                        .text_color(c(tok(idx::WHITE))),
+                )
+        };
     Some(
         div()
             .id("dm-call-header")
@@ -74,14 +86,21 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             .flex_none()
             .h(z(240.))
             .bg(c(tok(idx::BLACK)))
-            .when(crate::theme::frame_borders(), |d| d.border_t_1().border_color(c(tok(idx::APP_FRAME_BORDER))))
+            .when(crate::theme::frame_borders(), |d| {
+                d.border_t_1().border_color(c(tok(idx::APP_FRAME_BORDER)))
+            })
             .overflow_hidden()
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
             .gap(z(24.))
-            .child(div().flex().gap(z(16.)).children(users.into_iter().map(|u| ringing_avatar(app, u))))
+            .child(
+                div()
+                    .flex()
+                    .gap(z(16.))
+                    .children(users.into_iter().map(|u| ringing_avatar(app, u))),
+            )
             .child(
                 div()
                     .flex()
@@ -94,7 +113,9 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
                             idx::CONTROL_CONNECTED_BACKGROUND_HOVER,
                             crate::t!("call.join_voice"),
                         )
-                        .on_click(cx.listener(|a, _, _, cx| crate::ui::incoming_call::answer(a, cx))),
+                        .on_click(
+                            cx.listener(|a, _, _, cx| crate::ui::incoming_call::answer(a, cx)),
+                        ),
                     )
                     .child(
                         button(
@@ -104,7 +125,9 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
                             idx::CONTROL_CRITICAL_PRIMARY_BACKGROUND_HOVER,
                             crate::t!("call.decline"),
                         )
-                        .on_click(cx.listener(|a, _, _, cx| crate::ui::incoming_call::decline(a, cx))),
+                        .on_click(
+                            cx.listener(|a, _, _, cx| crate::ui::incoming_call::decline(a, cx)),
+                        ),
                     ),
             )
             .into_any_element(),

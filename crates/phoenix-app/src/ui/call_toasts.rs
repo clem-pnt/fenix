@@ -9,7 +9,8 @@ use crate::model::{Id, Message};
 pub use phoenix_voice_ui::call_toasts::*;
 pub use phoenix_voice_ui::call_toasts_view::*;
 
-impl ToastHost for PhoenixApp {    fn toast_blocked(&self, user: Id) -> bool {
+impl ToastHost for PhoenixApp {
+    fn toast_blocked(&self, user: Id) -> bool {
         self.nav.is_blocked(user)
     }
     fn toast_ignored(&self, user: Id) -> bool {
@@ -19,7 +20,10 @@ impl ToastHost for PhoenixApp {    fn toast_blocked(&self, user: Id) -> bool {
         self.users.get(&user)
     }
     fn toast_stored(&self, channel: Id, id: Id) -> Option<Message> {
-        self.messages.get(&channel).and_then(|e| e.msgs.iter().rev().find(|m| m.id == id)).cloned()
+        self.messages
+            .get(&channel)
+            .and_then(|e| e.msgs.iter().rev().find(|m| m.id == id))
+            .cloned()
     }
     fn toast_parse(&self, text: &str) -> Vec<Block> {
         crate::markdown::parse(text, &self.resolver())

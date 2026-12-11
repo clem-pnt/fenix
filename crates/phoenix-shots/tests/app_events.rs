@@ -18,7 +18,12 @@ static ARM_BEFORE_MAIN: extern "C" fn() = {
 #[gpui::test]
 fn forum_loads_again_after_resync(cx: &mut gpui::TestAppContext) {
     let backend = std::sync::Arc::new(MockBackend::synchronous());
-    let ready = || futures::executor::block_on(backend.login(phoenix_app::backend::Credentials::Token("x".into()))).unwrap();
+    let ready = || {
+        futures::executor::block_on(
+            backend.login(phoenix_app::backend::Credentials::Token("x".into())),
+        )
+        .unwrap()
+    };
     let first = ready();
     cx.update(gpui_component::init);
     let window = cx.add_window(|w, cx| App::new(backend.clone(), w, cx));
@@ -42,27 +47,60 @@ fn forum_loads_again_after_resync(cx: &mut gpui::TestAppContext) {
 fn voice_users_survive_ready_after_supplemental(cx: &mut gpui::TestAppContext) {
     use phoenix_app::backend::AppEvent;
     let backend = std::sync::Arc::new(MockBackend::synchronous());
-    let ready = || futures::executor::block_on(backend.login(phoenix_app::backend::Credentials::Token("x".into()))).unwrap();
+    let ready = || {
+        futures::executor::block_on(
+            backend.login(phoenix_app::backend::Credentials::Token("x".into())),
+        )
+        .unwrap()
+    };
     let first = ready();
     cx.update(gpui_component::init);
     let window = cx.add_window(|w, cx| App::new(backend.clone(), w, cx));
     window
         .update(cx, |app, _, cx| {
             app.apply_ready(first, cx);
-            let vc = app.channels.values().find(|c| c.kind == phoenix_app::model::ChannelKind::Voice && c.guild.is_some()).map(|c| c.id).unwrap();
+            let vc = app
+                .channels
+                .values()
+                .find(|c| c.kind == phoenix_app::model::ChannelKind::Voice && c.guild.is_some())
+                .map(|c| c.id)
+                .unwrap();
             let user = phoenix_app::model::Id(4242);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(vc), user, own: false }, cx);
-            let flags = phoenix_app::model::VoiceFlags { self_mute: true, self_deaf: true, ..Default::default() };
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: None,
+                    channel: Some(vc),
+                    user,
+                    own: false,
+                },
+                cx,
+            );
+            let flags = phoenix_app::model::VoiceFlags {
+                self_mute: true,
+                self_deaf: true,
+                ..Default::default()
+            };
             app.handle_event(AppEvent::VoiceFlags { user, flags }, cx);
             let mut live = ready();
             for c in live.channels.iter_mut().filter(|c| c.guild.is_some()) {
                 c.voice_users.clear();
             }
             on_resync(app, Resync(live), cx);
-            assert!(app.channels[&vc].voice_users.contains(&user), "voice row lost by the ReadyData after READY_SUPPLEMENTAL");
+            assert!(
+                app.channels[&vc].voice_users.contains(&user),
+                "voice row lost by the ReadyData after READY_SUPPLEMENTAL"
+            );
             let f = phoenix_app::ui::voice_panel::flags(user);
             assert!(f.self_mute && f.self_deaf);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: app.channels[&vc].guild, channel: None, user, own: false }, cx);
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: app.channels[&vc].guild,
+                    channel: None,
+                    user,
+                    own: false,
+                },
+                cx,
+            );
             assert!(!app.channels[&vc].voice_users.contains(&user));
         })
         .unwrap();
@@ -70,15 +108,24 @@ fn voice_users_survive_ready_after_supplemental(cx: &mut gpui::TestAppContext) {
 
 fn voice_app(cx: &mut gpui::TestAppContext) -> gpui::WindowHandle<App> {
     let backend = std::sync::Arc::new(MockBackend::synchronous());
-    let first = futures::executor::block_on(backend.login(phoenix_app::backend::Credentials::Token("x".into()))).unwrap();
+    let first = futures::executor::block_on(
+        backend.login(phoenix_app::backend::Credentials::Token("x".into())),
+    )
+    .unwrap();
     cx.update(gpui_component::init);
     let window = cx.add_window(|w, cx| App::new(backend.clone(), w, cx));
-    window.update(cx, |app, _, cx| app.apply_ready(first, cx)).unwrap();
+    window
+        .update(cx, |app, _, cx| app.apply_ready(first, cx))
+        .unwrap();
     window
 }
 
 fn guild_voice(app: &App) -> (phoenix_app::model::Id, phoenix_app::model::Id) {
-    let c = app.channels.values().find(|c| c.kind == phoenix_app::model::ChannelKind::Voice && c.guild.is_some()).unwrap();
+    let c = app
+        .channels
+        .values()
+        .find(|c| c.kind == phoenix_app::model::ChannelKind::Voice && c.guild.is_some())
+        .unwrap();
     (c.id, c.guild.unwrap())
 }
 
@@ -88,16 +135,54 @@ fn dm_call_lists_ourselves_next_to_the_peer(cx: &mut gpui::TestAppContext) {
     let window = voice_app(cx);
     window
         .update(cx, |app, _, cx| {
-            let dm = app.channels.values().find(|c| c.guild.is_none() && !c.voice_users.is_empty()).unwrap();
+            let dm = app
+                .channels
+                .values()
+                .find(|c| c.guild.is_none() && !c.voice_users.is_empty())
+                .unwrap();
             let (dm, peer) = (dm.id, dm.voice_users[0]);
             let me = app.me.id;
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(dm), user: peer, own: false }, cx);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: Some(dm), user: me, own: true }, cx);
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: None,
+                    channel: Some(dm),
+                    user: peer,
+                    own: false,
+                },
+                cx,
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: None,
+                    channel: Some(dm),
+                    user: me,
+                    own: true,
+                },
+                cx,
+            );
             assert_eq!(app.vc.voice_channel, Some(dm));
-            assert_eq!(phoenix_app::ui::call_view::members(app, &app.channels[&dm]), [peer, me]);
-            assert_eq!(app.channels[&dm].voice_users, [peer], "the DM recipient was overwritten");
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: None, user: me, own: true }, cx);
-            assert_eq!(phoenix_app::ui::call_view::members(app, &app.channels[&dm]), [peer]);
+            assert_eq!(
+                phoenix_app::ui::call_view::members(app, &app.channels[&dm]),
+                [peer, me]
+            );
+            assert_eq!(
+                app.channels[&dm].voice_users,
+                [peer],
+                "the DM recipient was overwritten"
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: None,
+                    channel: None,
+                    user: me,
+                    own: true,
+                },
+                cx,
+            );
+            assert_eq!(
+                phoenix_app::ui::call_view::members(app, &app.channels[&dm]),
+                [peer]
+            );
         })
         .unwrap();
 }
@@ -110,20 +195,97 @@ fn leaving_voice_in_another_guild_or_a_dm_keeps_the_member(cx: &mut gpui::TestAp
         .update(cx, |app, _, cx| {
             let (vc, g) = guild_voice(app);
             let user = Id(5151);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user, own: false }, cx);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(Id(999_001)), channel: None, user, own: false }, cx);
-            assert!(app.channels[&vc].voice_users.contains(&user), "a null voice state from another guild removed the member");
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: None, channel: None, user, own: false }, cx);
-            assert!(app.channels[&vc].voice_users.contains(&user), "a DM call leave removed the guild member");
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: Some(vc),
+                    user,
+                    own: false,
+                },
+                cx,
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(Id(999_001)),
+                    channel: None,
+                    user,
+                    own: false,
+                },
+                cx,
+            );
+            assert!(
+                app.channels[&vc].voice_users.contains(&user),
+                "a null voice state from another guild removed the member"
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: None,
+                    channel: None,
+                    user,
+                    own: false,
+                },
+                cx,
+            );
+            assert!(
+                app.channels[&vc].voice_users.contains(&user),
+                "a DM call leave removed the guild member"
+            );
             let me = app.me.id;
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: me, own: true }, cx);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(Id(999_001)), channel: Some(Id(999_002)), user: me, own: false }, cx);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(Id(999_001)), channel: None, user: me, own: true }, cx);
-            assert!(app.channels[&vc].voice_users.contains(&me), "our other session in another guild hid us");
-            assert_eq!(app.vc.voice_channel, Some(vc), "a stale leave from another guild ended our call");
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user, own: false }, cx);
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: Some(vc),
+                    user: me,
+                    own: true,
+                },
+                cx,
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(Id(999_001)),
+                    channel: Some(Id(999_002)),
+                    user: me,
+                    own: false,
+                },
+                cx,
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(Id(999_001)),
+                    channel: None,
+                    user: me,
+                    own: true,
+                },
+                cx,
+            );
+            assert!(
+                app.channels[&vc].voice_users.contains(&me),
+                "our other session in another guild hid us"
+            );
+            assert_eq!(
+                app.vc.voice_channel,
+                Some(vc),
+                "a stale leave from another guild ended our call"
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: None,
+                    user,
+                    own: false,
+                },
+                cx,
+            );
             assert!(!app.channels[&vc].voice_users.contains(&user));
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user: me, own: true }, cx);
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: None,
+                    user: me,
+                    own: true,
+                },
+                cx,
+            );
             assert_eq!(app.vc.voice_channel, None);
         })
         .unwrap();
@@ -137,12 +299,43 @@ fn another_client_taking_voice_in_our_guild_ends_our_call(cx: &mut gpui::TestApp
         .update(cx, |app, _, cx| {
             let (vc, g) = guild_voice(app);
             let me = app.me.id;
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: me, own: true }, cx);
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: Some(vc),
+                    user: me,
+                    own: true,
+                },
+                cx,
+            );
             assert_eq!(app.vc.voice_channel, Some(vc));
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user: me, own: false }, cx);
-            assert_eq!(app.vc.voice_channel, Some(vc), "a leave of another client ended our call");
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: me, own: false }, cx);
-            assert_eq!(app.vc.voice_channel, None, "another client took our voice and we stayed in the call");
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: None,
+                    user: me,
+                    own: false,
+                },
+                cx,
+            );
+            assert_eq!(
+                app.vc.voice_channel,
+                Some(vc),
+                "a leave of another client ended our call"
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: Some(vc),
+                    user: me,
+                    own: false,
+                },
+                cx,
+            );
+            assert_eq!(
+                app.vc.voice_channel, None,
+                "another client took our voice and we stayed in the call"
+            );
         })
         .unwrap();
 }
@@ -160,29 +353,105 @@ fn members_heard_on_the_voice_gateway_join_the_list(cx: &mut gpui::TestAppContex
                 phoenix_app::voice::roster::forget(u);
             }
             let me = app.me.id;
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: me, own: true }, cx);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: a, own: false }, cx);
-            app.handle_event(AppEvent::Voice(VoiceUiEvent::Clients { users: vec![a, b, me], connected: true }), cx);
-            app.handle_event(AppEvent::Voice(VoiceUiEvent::SpeakingFlags { user: c, flags: 1 }), cx);
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: Some(vc),
+                    user: me,
+                    own: true,
+                },
+                cx,
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: Some(vc),
+                    user: a,
+                    own: false,
+                },
+                cx,
+            );
+            app.handle_event(
+                AppEvent::Voice(VoiceUiEvent::Clients {
+                    users: vec![a, b, me],
+                    connected: true,
+                }),
+                cx,
+            );
+            app.handle_event(
+                AppEvent::Voice(VoiceUiEvent::SpeakingFlags { user: c, flags: 1 }),
+                cx,
+            );
             let users = app.channels[&vc].voice_users.clone();
             for u in [a, b, c, me] {
-                assert_eq!(users.iter().filter(|x| **x == u).count(), 1, "{u:?} missing or doubled in {users:?}");
+                assert_eq!(
+                    users.iter().filter(|x| **x == u).count(),
+                    1,
+                    "{u:?} missing or doubled in {users:?}"
+                );
             }
-            let channels: Vec<_> = app.guild_channels[&g].iter().map(|id| {
-                let mut ch = app.channels[id].clone();
-                ch.voice_users.retain(|u| *u == a || *u == me);
-                ch
-            }).collect();
+            let channels: Vec<_> = app.guild_channels[&g]
+                .iter()
+                .map(|id| {
+                    let mut ch = app.channels[id].clone();
+                    ch.voice_users.retain(|u| *u == a || *u == me);
+                    ch
+                })
+                .collect();
             app.handle_event(AppEvent::GuildChannels { guild: g, channels }, cx);
-            assert!(app.channels[&vc].voice_users.contains(&b), "a channel rebuild dropped a member only known from the voice gateway");
-            app.handle_event(AppEvent::Voice(VoiceUiEvent::Clients { users: vec![b], connected: false }), cx);
+            assert!(
+                app.channels[&vc].voice_users.contains(&b),
+                "a channel rebuild dropped a member only known from the voice gateway"
+            );
+            app.handle_event(
+                AppEvent::Voice(VoiceUiEvent::Clients {
+                    users: vec![b],
+                    connected: false,
+                }),
+                cx,
+            );
             assert!(!app.channels[&vc].voice_users.contains(&b));
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: c, own: false }, cx);
-            app.handle_event(AppEvent::Voice(VoiceUiEvent::Clients { users: vec![a, c], connected: false }), cx);
-            assert!(app.channels[&vc].voice_users.contains(&a) && app.channels[&vc].voice_users.contains(&c), "the voice gateway overrode a voice state");
-            app.handle_event(AppEvent::Voice(VoiceUiEvent::Clients { users: vec![b], connected: true }), cx);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: None, user: me, own: true }, cx);
-            assert!(!app.channels[&vc].voice_users.contains(&b), "leaving kept a member only known from the voice gateway");
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: Some(vc),
+                    user: c,
+                    own: false,
+                },
+                cx,
+            );
+            app.handle_event(
+                AppEvent::Voice(VoiceUiEvent::Clients {
+                    users: vec![a, c],
+                    connected: false,
+                }),
+                cx,
+            );
+            assert!(
+                app.channels[&vc].voice_users.contains(&a)
+                    && app.channels[&vc].voice_users.contains(&c),
+                "the voice gateway overrode a voice state"
+            );
+            app.handle_event(
+                AppEvent::Voice(VoiceUiEvent::Clients {
+                    users: vec![b],
+                    connected: true,
+                }),
+                cx,
+            );
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: None,
+                    user: me,
+                    own: true,
+                },
+                cx,
+            );
+            assert!(
+                !app.channels[&vc].voice_users.contains(&b),
+                "leaving kept a member only known from the voice gateway"
+            );
         })
         .unwrap();
 }
@@ -195,9 +464,25 @@ fn ready_supplemental_replaces_stale_voice_rows(cx: &mut gpui::TestAppContext) {
         .update(cx, |app, _, cx| {
             let (vc, g) = guild_voice(app);
             let (gone, here) = (Id(7171), Id(7272));
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: gone, own: false }, cx);
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: Some(vc),
+                    user: gone,
+                    own: false,
+                },
+                cx,
+            );
             app.handle_event(AppEvent::GuildVoiceReset(g), cx);
-            app.handle_event(AppEvent::VoiceStateUpdate { guild: Some(g), channel: Some(vc), user: here, own: false }, cx);
+            app.handle_event(
+                AppEvent::VoiceStateUpdate {
+                    guild: Some(g),
+                    channel: Some(vc),
+                    user: here,
+                    own: false,
+                },
+                cx,
+            );
             assert!(!app.channels[&vc].voice_users.contains(&gone));
             assert!(app.channels[&vc].voice_users.contains(&here));
         })

@@ -6,7 +6,12 @@ pub use phoenix_voice_ui::voice_row::*;
 
 impl VoiceRowHost for PhoenixApp {
     fn speaking_avatar(&self, user: Id, size: f32, speaking: bool) -> AnyElement {
-        crate::ui::voice_panel::speaking_avatar(self.users.get(&user), size, None, crate::ui::voice_panel::speaking_plays(speaking))
+        crate::ui::voice_panel::speaking_avatar(
+            self.users.get(&user),
+            size,
+            None,
+            crate::ui::voice_panel::speaking_plays(speaking),
+        )
     }
 
     fn open_user_menu(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut gpui::Window) {
@@ -34,7 +39,11 @@ impl VoiceRowHost for PhoenixApp {
     }
 }
 
-pub fn voice_activity_card(app: &PhoenixApp, user: Id, entity: gpui::Entity<PhoenixApp>) -> Option<AnyElement> {
+pub fn voice_activity_card(
+    app: &PhoenixApp,
+    user: Id,
+    entity: gpui::Entity<PhoenixApp>,
+) -> Option<AnyElement> {
     phoenix_profile_ui::profile_view::voice_activity_card(app, user, entity)
 }
 

@@ -10,7 +10,10 @@ pub use phoenix_shop_ui::host::ShopHost;
 pub use phoenix_shop_ui::model::*;
 pub use phoenix_shop_ui::page::*;
 
-pub fn wishlist_write(sku: u64, current: Option<&crate::ui::profile_wishlist::WishItem>) -> crate::actions::guard::GuardedWrite {
+pub fn wishlist_write(
+    sku: u64,
+    current: Option<&crate::ui::profile_wishlist::WishItem>,
+) -> crate::actions::guard::GuardedWrite {
     let sku = sku.to_string();
     match current {
         Some(it) => crate::actions::guard::GuardedWrite::wishlist_remove_sku(&it.wishlist, &sku),
@@ -40,11 +43,24 @@ impl ShopHost for PhoenixApp {
     fn open_shop_purchase(&mut self, look: LookSku, gift: bool, cx: &mut Context<Self>) {
         crate::ui::extra_menus::close();
         self.people.popout = None;
-        crate::actions::open_modal(Modal::ShopPurchase(Box::new(State { look, gift, recipient: None, step: buy::first_step(gift) })), None);
+        crate::actions::open_modal(
+            Modal::ShopPurchase(Box::new(State {
+                look,
+                gift,
+                recipient: None,
+                step: buy::first_step(gift),
+            })),
+            None,
+        );
         cx.notify();
     }
 
-    fn write_wish(&mut self, sku: u64, current: Option<&crate::ui::profile_wishlist::WishItem>, cx: &mut Context<Self>) {
+    fn write_wish(
+        &mut self,
+        sku: u64,
+        current: Option<&crate::ui::profile_wishlist::WishItem>,
+        cx: &mut Context<Self>,
+    ) {
         self.blocked_write(wishlist_write(sku, current), cx);
     }
 
@@ -54,7 +70,14 @@ impl ShopHost for PhoenixApp {
         let mut write = None;
         <Self as ShopHost>::edit_purchase(|st| {
             if buy::can_confirm(st) {
-                write = buy::charge(&st.look, premium, balance).map(|(amount, cur)| crate::actions::guard::GuardedWrite::sku_purchase(st.look.sku, st.gift, amount, &cur));
+                write = buy::charge(&st.look, premium, balance).map(|(amount, cur)| {
+                    crate::actions::guard::GuardedWrite::sku_purchase(
+                        st.look.sku,
+                        st.gift,
+                        amount,
+                        &cur,
+                    )
+                });
             }
         });
         if let Some(w) = write {
@@ -71,7 +94,12 @@ impl ShopHost for PhoenixApp {
     }
 
     fn shop_friends(&self) -> Vec<Id> {
-        self.nav.relationships.iter().filter(|r| r.kind == RelationshipKind::Friend).map(|r| r.user).collect()
+        self.nav
+            .relationships
+            .iter()
+            .filter(|r| r.kind == RelationshipKind::Friend)
+            .map(|r| r.user)
+            .collect()
     }
 }
 
@@ -80,10 +108,23 @@ mod tests {
     #[test]
     fn card_heart_adds_or_removes_through_the_guard() {
         let add = super::wishlist_write(42, None);
-        assert_eq!((add.method.as_str(), add.path.as_str()), ("POST", "/users/@me/wishlist/items"));
-        let it = crate::ui::profile_wishlist::WishItem { sku: "42".into(), wishlist: "9".into(), ..Default::default() };
+        assert_eq!(
+            (add.method.as_str(), add.path.as_str()),
+            ("POST", "/users/@me/wishlist/items")
+        );
+        let it = crate::ui::profile_wishlist::WishItem {
+            sku: "42".into(),
+            wishlist: "9".into(),
+            ..Default::default()
+        };
         let rm = super::wishlist_write(42, Some(&it));
-        assert_eq!((rm.method.as_str(), rm.path.as_str()), ("DELETE", "/users/@me/wishlists/9/items/42"));
-        assert!(!crate::actions::guard::read_only_write(&rm) && !crate::actions::guard::read_only_write(&add));
+        assert_eq!(
+            (rm.method.as_str(), rm.path.as_str()),
+            ("DELETE", "/users/@me/wishlists/9/items/42")
+        );
+        assert!(
+            !crate::actions::guard::read_only_write(&rm)
+                && !crate::actions::guard::read_only_write(&add)
+        );
     }
 }

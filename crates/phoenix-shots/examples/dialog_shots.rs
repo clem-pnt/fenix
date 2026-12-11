@@ -5,7 +5,6 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
@@ -27,10 +26,18 @@ fn main() -> anyhow::Result<()> {
     .iter()
     .filter_map(|p| std::fs::read(p).ok().map(Into::into))
     .collect();
-    let _rt = std::env::var_os("PHOENIX_SHOT_NET").map(|_| tokio::runtime::Runtime::new().expect("runtime"));
+    let _rt = std::env::var_os("PHOENIX_SHOT_NET")
+        .map(|_| tokio::runtime::Runtime::new().expect("runtime"));
     if let Some(rt) = &_rt {
-        let http = phoenix_app::discord_backend::http::CdnHttpClient::new(rt.handle().clone(), "Mozilla/5.0");
-        cx.update(|cx| cx.set_http_client(std::sync::Arc::new(phoenix_app::media::cache::CachingHttpClient::new(std::sync::Arc::new(http)))));
+        let http = phoenix_app::discord_backend::http::CdnHttpClient::new(
+            rt.handle().clone(),
+            "Mozilla/5.0",
+        );
+        cx.update(|cx| {
+            cx.set_http_client(std::sync::Arc::new(
+                phoenix_app::media::cache::CachingHttpClient::new(std::sync::Arc::new(http)),
+            ))
+        });
     }
     cx.update(|cx| {
         let _ = cx.text_system().add_fonts(fonts);
@@ -38,12 +45,23 @@ fn main() -> anyhow::Result<()> {
     });
     let view: Rc<RefCell<Option<Entity<PhoenixApp>>>> = Rc::default();
     let v2 = view.clone();
-    let env = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-    let win = cx.open_window(size(px(env("PHOENIX_SHOT_W", 1280.)), px(env("PHOENIX_SHOT_H", 700.))), move |window, cx| {
-        let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
-        *v2.borrow_mut() = Some(v.clone());
-        cx.new(|cx| Root::new(v, window, cx))
-    })?;
+    let env = |k: &str, d: f32| {
+        std::env::var(k)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(d)
+    };
+    let win = cx.open_window(
+        size(
+            px(env("PHOENIX_SHOT_W", 1280.)),
+            px(env("PHOENIX_SHOT_H", 700.)),
+        ),
+        move |window, cx| {
+            let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
+            *v2.borrow_mut() = Some(v.clone());
+            cx.new(|cx| Root::new(v, window, cx))
+        },
+    )?;
     let pump = |cx: &mut HeadlessAppContext, n: usize| {
         for _ in 0..n {
             std::thread::sleep(Duration::from_millis(50));
@@ -56,7 +74,9 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;
@@ -105,7 +125,10 @@ fn main() -> anyhow::Result<()> {
                         app.show_overlay(phoenix_app::ui::home::data::Overlay::LeaveGuild(g), cx);
                     }
                 } else if scene == "delete" {
-                    let pick = app.messages.iter().find_map(|(ch, m)| m.msgs.last().map(|x| (*ch, x.id)));
+                    let pick = app
+                        .messages
+                        .iter()
+                        .find_map(|(ch, m)| m.msgs.last().map(|x| (*ch, x.id)));
                     if let Some((ch, id)) = pick {
                         app.select_channel(ch, cx);
                         app.chat.confirm_delete = Some((ch, id));
@@ -116,7 +139,11 @@ fn main() -> anyhow::Result<()> {
             });
         })?;
         pump(&mut cx, 10);
-        if let Some(q) = scene.strip_prefix("settings:").and_then(|p| p.split_once(':')).map(|(_, q)| q.to_owned()) {
+        if let Some(q) = scene
+            .strip_prefix("settings:")
+            .and_then(|p| p.split_once(':'))
+            .map(|(_, q)| q.to_owned())
+        {
             cx.update_window(win.into(), |_, window, cx| {
                 v.update(cx, |app, cx| {
                     if let Some(i) = app.settings.as_ref().and_then(|s| s.search.clone()) {
@@ -126,7 +153,10 @@ fn main() -> anyhow::Result<()> {
             })?;
             pump(&mut cx, 6);
         }
-        if let Some(y) = std::env::var("PHOENIX_SHOT_SCROLL").ok().and_then(|v| v.parse::<f32>().ok()) {
+        if let Some(y) = std::env::var("PHOENIX_SHOT_SCROLL")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+        {
             cx.update_window(win.into(), |_, window, cx| {
                 window.refresh();
                 v.update(cx, |app, _| {

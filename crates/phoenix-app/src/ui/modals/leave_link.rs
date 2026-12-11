@@ -48,27 +48,46 @@ pub fn trusted(app: &PhoenixApp, text: &str, url: &str) -> bool {
 }
 
 pub fn dm_with_stranger(app: &PhoenixApp) -> bool {
-    let Some(ch) = app.sel.channel.and_then(|c| app.channels.get(&c)) else { return false };
+    let Some(ch) = app.sel.channel.and_then(|c| app.channels.get(&c)) else {
+        return false;
+    };
     if ch.guild.is_some() || crate::ui::dm_profile_panel::is_group_dm(app, ch.id) {
         return false;
     }
     let peer = ch.voice_users.first().copied();
-    !peer.is_some_and(|u| app.nav.relationships.iter().any(|r| r.user == u && r.kind == crate::ui::home::data::RelationshipKind::Friend))
+    !peer.is_some_and(|u| {
+        app.nav
+            .relationships
+            .iter()
+            .any(|r| r.user == u && r.kind == crate::ui::home::data::RelationshipKind::Friend)
+    })
 }
 
-pub fn click(app: &mut PhoenixApp, text: &str, url: &str, window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) {
+pub fn click(
+    app: &mut PhoenixApp,
+    text: &str,
+    url: &str,
+    window: &mut gpui::Window,
+    cx: &mut Context<PhoenixApp>,
+) {
     if crate::deeplink::open_in_app_link(app, url, cx) {
         window.refresh();
         return;
     }
-    if crate::markdown::attachment_link(url).is_some() && crate::media::attachment_link_stale(url, chrono::Utc::now().timestamp()) {
-        app.parity_request(crate::commands::ParityRequest::RefreshAttachmentUrl(url.to_owned()), cx, {
-            let url = url.to_owned();
-            move |_, r, cx| match r {
-                Ok(crate::commands::ParityReply::Url(u)) => cx.open_url(&u),
-                _ => cx.open_url(&url),
-            }
-        });
+    if crate::markdown::attachment_link(url).is_some()
+        && crate::media::attachment_link_stale(url, chrono::Utc::now().timestamp())
+    {
+        app.parity_request(
+            crate::commands::ParityRequest::RefreshAttachmentUrl(url.to_owned()),
+            cx,
+            {
+                let url = url.to_owned();
+                move |_, r, cx| match r {
+                    Ok(crate::commands::ParityReply::Url(u)) => cx.open_url(&u),
+                    _ => cx.open_url(&url),
+                }
+            },
+        );
         return;
     }
     if trusted(app, text, url) {
@@ -76,7 +95,14 @@ pub fn click(app: &mut PhoenixApp, text: &str, url: &str, window: &mut gpui::Win
         return;
     }
     let protocol = parts(url).is_some_and(|p| p.protocol != "http:" && p.protocol != "https:");
-    open_modal(Modal::LeaveLink(State { url: url.to_owned(), protocol, trust: false }), Some(window));
+    open_modal(
+        Modal::LeaveLink(State {
+            url: url.to_owned(),
+            protocol,
+            trust: false,
+        }),
+        Some(window),
+    );
     cx.notify();
 }
 

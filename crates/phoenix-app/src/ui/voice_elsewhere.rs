@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, svg};
+use gpui::{
+    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, div, svg,
+};
 
 use crate::{
     app::PhoenixApp,
@@ -7,7 +10,9 @@ use crate::{
 };
 
 pub fn reconnect_target(app: &PhoenixApp) -> Option<Id> {
-    app.vc.voice_taken_elsewhere.filter(|ch| app.channels.contains_key(ch))
+    app.vc
+        .voice_taken_elsewhere
+        .filter(|ch| app.channels.contains_key(ch))
 }
 
 pub fn dismiss(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
@@ -34,7 +39,12 @@ pub fn notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         .items_center()
         .cursor_pointer()
         .on_click(cx.listener(|a, _, _, cx| dismiss(a, cx)))
-        .child(svg().path(crate::icons::path("close-small")).size(z(18.)).text_color(text));
+        .child(
+            svg()
+                .path(crate::icons::path("close-small"))
+                .size(z(18.))
+                .text_color(text),
+        );
     let button = div()
         .id("voice-elsewhere-reconnect")
         .ml(z(10.))
@@ -86,9 +96,14 @@ mod tests {
     use crate::{app::PhoenixApp, backend::Backend, mock::MockBackend, model::ChannelKind};
 
     #[gpui::test]
-    fn another_session_taking_the_call_shows_the_notice_until_rejoin_or_close(cx: &mut gpui::TestAppContext) {
+    fn another_session_taking_the_call_shows_the_notice_until_rejoin_or_close(
+        cx: &mut gpui::TestAppContext,
+    ) {
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         window
@@ -97,7 +112,14 @@ mod tests {
                 let (g, voice) = app
                     .guilds
                     .iter()
-                    .find_map(|g| app.guild_channels.get(&g.id)?.iter().copied().find(|c| app.channels[c].kind == ChannelKind::Voice).map(|c| (g.id, c)))
+                    .find_map(|g| {
+                        app.guild_channels
+                            .get(&g.id)?
+                            .iter()
+                            .copied()
+                            .find(|c| app.channels[c].kind == ChannelKind::Voice)
+                            .map(|c| (g.id, c))
+                    })
                     .unwrap();
                 let me = app.me.id;
                 app.apply_voice_state(Some(g), Some(voice), me, true);

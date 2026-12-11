@@ -1,10 +1,19 @@
 pub use phoenix_text::fonts::*;
 
-pub fn name_text(text: gpui::SharedString, user: Option<&crate::model::User>, size: f32) -> gpui::AnyElement {
+pub fn name_text(
+    text: gpui::SharedString,
+    user: Option<&crate::model::User>,
+    size: f32,
+) -> gpui::AnyElement {
     name_text_moving(text, user, size, Motion::Still)
 }
 
-fn name_text_moving(text: gpui::SharedString, user: Option<&crate::model::User>, size: f32, motion: Motion) -> gpui::AnyElement {
+fn name_text_moving(
+    text: gpui::SharedString,
+    user: Option<&crate::model::User>,
+    size: f32,
+    motion: Motion,
+) -> gpui::AnyElement {
     let fill = name_style(user).and_then(|(_, effect, colors)| dns_fill(*effect, colors, &text));
     paint_name(text, user, size, fill, motion)
 }
@@ -17,7 +26,15 @@ pub fn role_name_text(
     gradient: Option<[u32; 3]>,
     show_effect: bool,
 ) -> gpui::AnyElement {
-    role_name_text_moving(text, user, size, in_guild, gradient, show_effect, Motion::Still)
+    role_name_text_moving(
+        text,
+        user,
+        size,
+        in_guild,
+        gradient,
+        show_effect,
+        Motion::Still,
+    )
 }
 
 pub fn role_name_text_moving(
@@ -55,7 +72,12 @@ pub fn name_text_with_motion(
     motion: Motion,
 ) -> gpui::AnyElement {
     let dim = crate::theme::is_light();
-    let fill = stops.map(|s| role_fill(s.map(|c| if dim { dim_gradient_stop(c) } else { c }), crate::theme::z(100.)));
+    let fill = stops.map(|s| {
+        role_fill(
+            s.map(|c| if dim { dim_gradient_stop(c) } else { c }),
+            crate::theme::z(100.),
+        )
+    });
     paint_name(text, user, size, fill, motion)
 }
 
@@ -74,7 +96,9 @@ fn paint_name(
     if ls <= 0. && fill.is_none() {
         return crate::ui::emoji_text::label(text, size);
     }
-    name_paint::NameText::new(text, crate::theme::z(ls * size), fill).motion(motion).into_any_element()
+    name_paint::NameText::new(text, crate::theme::z(ls * size), fill)
+        .motion(motion)
+        .into_any_element()
 }
 
 #[cfg(test)]
@@ -106,11 +130,20 @@ mod tests {
         }
         let mut bad = Vec::new();
         walk(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut bad);
-        assert!(bad.is_empty(), "use fonts::ui_family / mono_family / display_family: {bad:?}");
+        assert!(
+            bad.is_empty(),
+            "use fonts::ui_family / mono_family / display_family: {bad:?}"
+        );
         let tip = include_str!("../../phoenix-ui-kit/src/tooltip.rs");
-        assert!(tip.contains("phoenix_text::fonts::ui_root(div())"), "window-level tooltips are laid out outside the app root");
+        assert!(
+            tip.contains("phoenix_text::fonts::ui_root(div())"),
+            "window-level tooltips are laid out outside the app root"
+        );
         let popout = include_str!("../../phoenix-voice-ui/src/call_popout.rs");
-        assert!(popout.contains("phoenix_text::fonts::ui_root(div())"), "the call popout is its own window");
+        assert!(
+            popout.contains("phoenix_text::fonts::ui_root(div())"),
+            "the call popout is its own window"
+        );
     }
 
     #[test]
@@ -123,13 +156,19 @@ mod tests {
                 }
                 if p.is_dir() {
                     walk(&p, bad);
-                } else if p.extension().is_some_and(|x| ["woff", "woff2", "ttf", "otf"].iter().any(|e| x == *e)) {
+                } else if p
+                    .extension()
+                    .is_some_and(|x| ["woff", "woff2", "ttf", "otf"].iter().any(|e| x == *e))
+                {
                     bad.push(p);
                 }
             }
         }
         let mut bad = Vec::new();
         walk(Path::new(env!("CARGO_MANIFEST_DIR")), &mut bad);
-        assert!(bad.is_empty(), "font files must not be committed (extracted at runtime): {bad:?}");
+        assert!(
+            bad.is_empty(),
+            "font files must not be committed (extracted at runtime): {bad:?}"
+        );
     }
 }

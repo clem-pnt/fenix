@@ -15,8 +15,17 @@ pub use phoenix_actions::thread::*;
 
 impl PhoenixApp {
     pub fn confirm_delete_thread(&mut self, thread: Id, post: bool, cx: &mut Context<Self>) {
-        let name = self.channels.get(&thread).or_else(|| self.nav.find_thread(thread)).map(|c| c.name.to_string()).unwrap_or_default();
-        let key = if post { "menu.post.delete" } else { "thread.delete" };
+        let name = self
+            .channels
+            .get(&thread)
+            .or_else(|| self.nav.find_thread(thread))
+            .map(|c| c.name.to_string())
+            .unwrap_or_default();
+        let key = if post {
+            "menu.post.delete"
+        } else {
+            "thread.delete"
+        };
         open_modal(
             Modal::Form(Form {
                 title: crate::t!(key),
@@ -37,33 +46,61 @@ impl PhoenixApp {
     }
 
     pub fn delete_thread(&mut self, thread: Id, cx: &mut Context<Self>) {
-        let parent = self.thread_state(thread).parent.or_else(|| self.nav.thread_parent(thread));
-        self.admin(AdminCall::DeleteChannel { channel: sf(thread) }, cx, move |a, r, cx| match r {
-            Ok(_) => {
-                if crate::actions::with_modal(|m| matches!(m, Some(Modal::ChannelSettings(s)) if s.channel == thread)) {
-                    crate::actions::close_modal();
+        let parent = self
+            .thread_state(thread)
+            .parent
+            .or_else(|| self.nav.thread_parent(thread));
+        self.admin(
+            AdminCall::DeleteChannel {
+                channel: sf(thread),
+            },
+            cx,
+            move |a, r, cx| match r {
+                Ok(_) => {
+                    if crate::actions::with_modal(
+                        |m| matches!(m, Some(Modal::ChannelSettings(s)) if s.channel == thread),
+                    ) {
+                        crate::actions::close_modal();
+                    }
+                    a.nav
+                        .apply(crate::ui::home::data::NavEvent::ThreadDelete(thread));
+                    a.channels.remove(&thread);
+                    if a.chat
+                        .thread
+                        .as_ref()
+                        .is_some_and(|p| p.thread.id == thread)
+                    {
+                        a.close_thread(cx);
+                    }
+                    if a.sel.channel == Some(thread)
+                        && let Some(p) = parent
+                    {
+                        a.select_channel(p, cx);
+                    }
+                    a.rebuild_sidebar();
+                    cx.notify();
                 }
-                a.nav.apply(crate::ui::home::data::NavEvent::ThreadDelete(thread));
-                a.channels.remove(&thread);
-                if a.chat.thread.as_ref().is_some_and(|p| p.thread.id == thread) {
-                    a.close_thread(cx);
-                }
-                if a.sel.channel == Some(thread)
-                    && let Some(p) = parent
-                {
-                    a.select_channel(p, cx);
-                }
-                a.rebuild_sidebar();
-                cx.notify();
-            }
-            Err(e) => a.parity_toast(e, cx),
-        });
+                Err(e) => a.parity_toast(e, cx),
+            },
+        );
     }
 
     pub fn open_thread_settings(&mut self, thread: Id, cx: &mut Context<Self>) {
-        let Some(ch) = self.channels.get(&thread).or_else(|| self.nav.find_thread(thread)).cloned() else { return };
+        let Some(ch) = self
+            .channels
+            .get(&thread)
+            .or_else(|| self.nav.find_thread(thread))
+            .cloned()
+        else {
+            return;
+        };
         let info = self.thread_state(thread);
-        open_modal(Modal::ChannelSettings(Box::new(crate::ui::modals::channel_settings::State::for_thread(&ch, &info))), None);
+        open_modal(
+            Modal::ChannelSettings(Box::new(
+                crate::ui::modals::channel_settings::State::for_thread(&ch, &info),
+            )),
+            None,
+        );
         cx.notify();
     }
 
@@ -77,15 +114,42 @@ impl PhoenixApp {
         }
     }
 
-    pub fn open_thread_split(&mut self, thread: Id, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        let parent = self.thread_state(thread).parent.or_else(|| self.nav.thread_parent(thread)).or_else(|| self.channels.get(&thread).and_then(|c| c.parent));
+    pub fn open_thread_split(
+        &mut self,
+        thread: Id,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let parent = self
+            .thread_state(thread)
+            .parent
+            .or_else(|| self.nav.thread_parent(thread))
+            .or_else(|| self.channels.get(&thread).and_then(|c| c.parent));
         let Some(parent) = parent else { return };
-        let name = self.channels.get(&thread).or_else(|| self.nav.find_thread(thread)).map(|c| c.name.clone()).unwrap_or_default();
+        let name = self
+            .channels
+            .get(&thread)
+            .or_else(|| self.nav.find_thread(thread))
+            .map(|c| c.name.clone())
+            .unwrap_or_default();
         self.select_channel(parent, cx);
-        self.open_thread(ThreadRef { id: thread, name, message_count: 0 }, window, cx);
+        self.open_thread(
+            ThreadRef {
+                id: thread,
+                name,
+                message_count: 0,
+            },
+            window,
+            cx,
+        );
     }
 
-    pub fn open_thread_link(&mut self, thread: ThreadRef, window: &mut gpui::Window, cx: &mut Context<Self>) {
+    pub fn open_thread_link(
+        &mut self,
+        thread: ThreadRef,
+        window: &mut gpui::Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.prefs.synced.flag("split-threads") {
             self.open_thread(thread, window, cx);
         } else {

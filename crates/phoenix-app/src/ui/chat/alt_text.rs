@@ -1,8 +1,9 @@
 use std::cell::RefCell;
 
 use gpui::{
-    Anchor, AnchoredPositionMode, AnyElement, ElementId, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, anchored, deferred, div, point, prelude::FluentBuilder,
+    Anchor, AnchoredPositionMode, AnyElement, ElementId, FontWeight, InteractiveElement,
+    IntoElement, ParentElement, SharedString, StatefulInteractiveElement, Styled, anchored,
+    deferred, div, point, prelude::FluentBuilder,
 };
 
 use crate::{
@@ -36,11 +37,23 @@ pub fn badge(key: SharedString, text: SharedString) -> AnyElement {
         .bottom(z(4.))
         .left(z(4.5))
         .child(button(key.clone()))
-        .when(open, |d| d.child(div().absolute().top_0().left(gpui::relative(1.)).child(popout(key, text))))
+        .when(open, |d| {
+            d.child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left(gpui::relative(1.))
+                    .child(popout(key, text)),
+            )
+        })
         .into_any_element()
 }
 
-pub fn video_badge(key: SharedString, text: SharedString, controls_group: SharedString) -> AnyElement {
+pub fn video_badge(
+    key: SharedString,
+    text: SharedString,
+    controls_group: SharedString,
+) -> AnyElement {
     let open = is_open(&key);
     div()
         .absolute()
@@ -51,9 +64,19 @@ pub fn video_badge(key: SharedString, text: SharedString, controls_group: Shared
                 .absolute()
                 .top_0()
                 .left(z(4.5))
-                .when(!open, |d| d.opacity(0.).group_hover(controls_group, |s| s.opacity(1.)))
+                .when(!open, |d| {
+                    d.opacity(0.).group_hover(controls_group, |s| s.opacity(1.))
+                })
                 .child(button(key.clone()))
-                .when(open, |d| d.child(div().absolute().top_0().left(gpui::relative(1.)).child(popout(key, text)))),
+                .when(open, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .left(gpui::relative(1.))
+                            .child(popout(key, text)),
+                    )
+                }),
         )
         .into_any_element()
 }
@@ -77,7 +100,13 @@ fn button(key: SharedString) -> gpui::Stateful<gpui::Div> {
         .child(crate::t!("chat.alt_badge"))
         .on_click(move |_, window, cx| {
             cx.stop_propagation();
-            OPEN.with_borrow_mut(|o| *o = if o.as_ref() == Some(&k) { None } else { Some(k.clone()) });
+            OPEN.with_borrow_mut(|o| {
+                *o = if o.as_ref() == Some(&k) {
+                    None
+                } else {
+                    Some(k.clone())
+                }
+            });
             window.refresh();
         })
 }

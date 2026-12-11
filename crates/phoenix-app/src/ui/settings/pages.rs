@@ -71,13 +71,19 @@ mod search_tests {
     #[test]
     fn query_keeps_matching_rows_under_their_title() {
         let q = tr("settings.account.devices").to_lowercase();
-        assert_eq!(titles(&filter(SAMPLE, &q)), ["settings.account.security", "settings.account.devices"]);
+        assert_eq!(
+            titles(&filter(SAMPLE, &q)),
+            ["settings.account.security", "settings.account.devices"]
+        );
     }
 
     #[test]
     fn matching_title_keeps_its_whole_section() {
         let q = tr("settings.account.family").to_lowercase();
         let got = titles(&filter(SAMPLE, &q));
-        assert!(got.ends_with(&["settings.account.family".to_owned(), "settings.account.family_setup".to_owned()]));
+        assert!(got.ends_with(&[
+            "settings.account.family".to_owned(),
+            "settings.account.family_setup".to_owned()
+        ]));
     }
 }

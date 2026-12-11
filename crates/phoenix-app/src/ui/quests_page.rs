@@ -22,7 +22,11 @@ impl QuestHost for PhoenixApp {
     }
 
     fn open_quest_menu(quest: Quest, at: Point<Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::QuestMore(Box::new(quest)), at, window);
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::QuestMore(Box::new(quest)),
+            at,
+            window,
+        );
     }
 
     fn verified_check_badge() -> AnyElement {
@@ -30,23 +34,39 @@ impl QuestHost for PhoenixApp {
     }
 
     fn quest_enroll(&mut self, id: u64, location: u8, cx: &mut Context<Self>) {
-        self.blocked_write(crate::actions::guard::GuardedWrite::quest_enroll(id, location), cx);
+        self.blocked_write(
+            crate::actions::guard::GuardedWrite::quest_enroll(id, location),
+            cx,
+        );
     }
 
     fn quest_claim(&mut self, id: u64, location: u8, cx: &mut Context<Self>) {
-        self.blocked_write(crate::actions::guard::GuardedWrite::quest_claim(id, location), cx);
+        self.blocked_write(
+            crate::actions::guard::GuardedWrite::quest_claim(id, location),
+            cx,
+        );
     }
 
     fn quest_video_progress(&mut self, id: u64, progress: f64, cx: &mut Context<Self>) {
-        self.blocked_write(crate::actions::guard::GuardedWrite::quest_video_progress(id, progress), cx);
+        self.blocked_write(
+            crate::actions::guard::GuardedWrite::quest_video_progress(id, progress),
+            cx,
+        );
     }
 
     fn open_quest_bar_menu(quest: Quest, at: Point<Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::QuestBarMore(Box::new(quest)), at, window);
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::QuestBarMore(Box::new(quest)),
+            at,
+            window,
+        );
     }
 
     fn quest_bar_menu_open() -> bool {
-        matches!(crate::ui::extra_menus::opened(), Some(crate::ui::extra_menus::Target::QuestBarMore(_)))
+        matches!(
+            crate::ui::extra_menus::opened(),
+            Some(crate::ui::extra_menus::Target::QuestBarMore(_))
+        )
     }
 
     fn close_quest_modal() {

@@ -1,13 +1,13 @@
 use gpui::{Context, Pixels, Point, SharedString, Window};
 
-pub use phoenix_pickers_ui::sound::*;
-pub use phoenix_pickers_ui::soundboard_view::*;
-pub use phoenix_pickers_ui::state::{Kind, Row, Section, SoundboardState};
-use phoenix_pickers_ui::host::PickersHost;
 use crate::{
     app::PhoenixApp,
     model::{Id, SoundboardSound},
 };
+use phoenix_pickers_ui::host::PickersHost;
+pub use phoenix_pickers_ui::sound::*;
+pub use phoenix_pickers_ui::soundboard_view::*;
+pub use phoenix_pickers_ui::state::{Kind, Row, Section, SoundboardState};
 
 pub fn disabled(app: &PhoenixApp) -> bool {
     disabled_reason(app).is_some()
@@ -27,7 +27,10 @@ pub fn disabled_reason(app: &PhoenixApp) -> Option<SharedString> {
 }
 
 fn voice_guild(app: &PhoenixApp) -> Option<Id> {
-    app.vc.voice_channel.and_then(|c| app.channels.get(&c)).and_then(|c| c.guild)
+    app.vc
+        .voice_channel
+        .and_then(|c| app.channels.get(&c))
+        .and_then(|c| c.guild)
 }
 
 impl PickersHost for PhoenixApp {
@@ -64,7 +67,10 @@ impl PickersHost for PhoenixApp {
     }
 
     fn sb_set_favorite(&mut self, sound: Id, on: bool, cx: &mut Context<Self>) {
-        self.set_favorite_expression(crate::actions::ActionRequest::FavoriteSound { id: sound.0, on }, cx);
+        self.set_favorite_expression(
+            crate::actions::ActionRequest::FavoriteSound { id: sound.0, on },
+            cx,
+        );
     }
 
     fn sb_toast(&mut self, text: SharedString, cx: &mut Context<Self>) {
@@ -81,10 +87,18 @@ impl PickersHost for PhoenixApp {
     }
 
     fn sb_sound_menu(sound: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::Sound { id: sound, guild }, pos, window);
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::Sound { id: sound, guild },
+            pos,
+            window,
+        );
     }
 
     fn sb_volume_menu(guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::SoundboardVolume(guild), pos, window);
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::SoundboardVolume(guild),
+            pos,
+            window,
+        );
     }
 }

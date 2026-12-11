@@ -45,7 +45,12 @@ mod imp {
     }
 
     fn idle_limit() -> Duration {
-        Duration::from_secs(std::env::var("PHX_QA_IDLE").ok().and_then(|v| v.parse().ok()).unwrap_or(600))
+        Duration::from_secs(
+            std::env::var("PHX_QA_IDLE")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(600),
+        )
     }
 
     thread_local! {
@@ -79,21 +84,35 @@ mod imp {
     }
 
     fn dim(key: &str, default: f32) -> f32 {
-        std::env::var(key).ok().and_then(|v| v.parse::<f32>().ok()).filter(|v| *v > 0.).unwrap_or(default)
+        std::env::var(key)
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .filter(|v| *v > 0.)
+            .unwrap_or(default)
     }
 
-    fn screenshot(cx: &mut HeadlessAppContext, win: AnyWindowHandle, region: Option<gpui::Bounds<gpui::Pixels>>) -> anyhow::Result<Value> {
+    fn screenshot(
+        cx: &mut HeadlessAppContext,
+        win: AnyWindowHandle,
+        region: Option<gpui::Bounds<gpui::Pixels>>,
+    ) -> anyhow::Result<Value> {
         pump(cx, win, 2);
         let img = cx.capture_screenshot(win)?;
         let scale = cx.update_window(win, |_, window, _| window.scale_factor())?;
         let vw = cx.update_window(win, |_, window, _| f32::from(window.viewport_size().width))?;
         let img = match region {
             Some(b) => {
-                let scale = if vw > 0. { img.width() as f32 / vw } else { scale };
+                let scale = if vw > 0. {
+                    img.width() as f32 / vw
+                } else {
+                    scale
+                };
                 let x = (f32::from(b.origin.x) * scale).max(0.) as u32;
                 let y = (f32::from(b.origin.y) * scale).max(0.) as u32;
-                let w = ((f32::from(b.size.width) * scale) as u32).min(img.width().saturating_sub(x));
-                let h = ((f32::from(b.size.height) * scale) as u32).min(img.height().saturating_sub(y));
+                let w =
+                    ((f32::from(b.size.width) * scale) as u32).min(img.width().saturating_sub(x));
+                let h =
+                    ((f32::from(b.size.height) * scale) as u32).min(img.height().saturating_sub(y));
                 anyhow::ensure!(w > 0 && h > 0, "the region is outside the window");
                 image::imageops::crop_imm(&img, x, y, w, h).to_image()
             }
@@ -112,26 +131,53 @@ mod imp {
     const LOGGED_OUT_ENV: &str = "PHX_LOGGED_OUT";
 
     pub fn main() -> anyhow::Result<()> {
-
         phoenix_shots::isolate_prefs();
         if std::env::var_os("PHX_CSD").is_some_and(|v| v == "1") {
-            phoenix_app::ui::title_bar::FORCE_CLIENT_DECORATIONS.store(true, std::sync::atomic::Ordering::Relaxed);
+            phoenix_app::ui::title_bar::FORCE_CLIENT_DECORATIONS
+                .store(true, std::sync::atomic::Ordering::Relaxed);
         }
-        anyhow::ensure!(phoenix_app::automation::enabled(), "set {}=1 to start the automation host", phoenix_app::automation::AUTOMATION_ENV);
+        anyhow::ensure!(
+            phoenix_app::automation::enabled(),
+            "set {}=1 to start the automation host",
+            phoenix_app::automation::AUTOMATION_ENV
+        );
         let qa = qa_mode();
         // FENIX_INSTANCE + FENIX_TOKEN: render a real session on a self-hosted Fenix instance.
         let fenix = phoenix_api::instance::is_fenix();
-        anyhow::ensure!(!(fenix && qa), "the qa host targets Discord, unset FENIX_INSTANCE");
+        anyhow::ensure!(
+            !(fenix && qa),
+            "the qa host targets Discord, unset FENIX_INSTANCE"
+        );
         let private = transport::addr_from_env();
         if std::env::var_os(transport::ADDR_ENV).is_some() {
-            anyhow::ensure!(private.is_some(), "{} must be an absolute socket path", transport::ADDR_ENV);
-            anyhow::ensure!(!qa, "a private instance never uses the real account, unset {QA_ENV}");
-            anyhow::ensure!(std::env::var_os("PHOENIX_MOCK").is_some_and(|v| v == "1"), "a private instance needs PHOENIX_MOCK=1");
+            anyhow::ensure!(
+                private.is_some(),
+                "{} must be an absolute socket path",
+                transport::ADDR_ENV
+            );
+            anyhow::ensure!(
+                !qa,
+                "a private instance never uses the real account, unset {QA_ENV}"
+            );
+            anyhow::ensure!(
+                std::env::var_os("PHOENIX_MOCK").is_some_and(|v| v == "1"),
+                "a private instance needs PHOENIX_MOCK=1"
+            );
         }
-        let name = if qa { QA_NAME.to_owned() } else { std::env::var("PHX_AUTOMATION_NAME").unwrap_or_else(|_| format!("demo-{}", std::process::id())) };
+        let name = if qa {
+            QA_NAME.to_owned()
+        } else {
+            std::env::var("PHX_AUTOMATION_NAME")
+                .unwrap_or_else(|_| format!("demo-{}", std::process::id()))
+        };
         if qa {
-            let live = transport::dir().is_some_and(|d| std::os::unix::net::UnixStream::connect(d.join(format!("{QA_NAME}.sock"))).is_ok());
-            anyhow::ensure!(!live, "a qa host is already running, only one real-account instance is allowed");
+            let live = transport::dir().is_some_and(|d| {
+                std::os::unix::net::UnixStream::connect(d.join(format!("{QA_NAME}.sock"))).is_ok()
+            });
+            anyhow::ensure!(
+                !live,
+                "a qa host is already running, only one real-account instance is allowed"
+            );
             phoenix_voice::capture_guard::forbid_devices();
             phoenix_voice::capture_guard::allow_qa_node_only();
         } else {
@@ -141,15 +187,28 @@ mod imp {
             }
         }
         let text = gpui_platform::current_platform(true).text_system();
-        let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), gpui_platform::current_headless_renderer);
-        let fonts: Vec<std::borrow::Cow<'static, [u8]>> = FONTS.iter().filter_map(|p| std::fs::read(p).ok().map(Into::into)).collect();
+        let mut cx = HeadlessAppContext::with_platform(
+            text,
+            Arc::new(Assets),
+            gpui_platform::current_headless_renderer,
+        );
+        let fonts: Vec<std::borrow::Cow<'static, [u8]>> = FONTS
+            .iter()
+            .filter_map(|p| std::fs::read(p).ok().map(Into::into))
+            .collect();
         let backend: Arc<dyn Backend> = if qa {
             let real = DiscordBackend::with_store(Arc::new(LoadOnlyStore));
             let http = real.http_client();
-            cx.update(|cx| cx.set_http_client(Arc::new(phoenix_app::media::cache::CachingHttpClient::new(http))));
+            cx.update(|cx| {
+                cx.set_http_client(Arc::new(phoenix_app::media::cache::CachingHttpClient::new(
+                    http,
+                )))
+            });
             Arc::new(real)
         } else if fenix {
-            Arc::new(DiscordBackend::with_store(Arc::new(phoenix_app::discord_backend::store::MemoryStore(std::sync::Mutex::new(None)))))
+            Arc::new(DiscordBackend::with_store(Arc::new(
+                phoenix_app::discord_backend::store::MemoryStore(std::sync::Mutex::new(None)),
+            )))
         } else {
             Arc::new(MockBackend::new())
         };
@@ -163,14 +222,24 @@ mod imp {
         let view: Rc<RefCell<Option<Entity<PhoenixApp>>>> = Rc::default();
         let slot = view.clone();
         let win: AnyWindowHandle = cx
-            .open_window(size(px(dim("PHX_W", 1280.)), px(dim("PHX_H", 800.))), |window, cx| {
-                let v = cx.new(|cx| PhoenixApp::new(backend, window, cx));
-                *slot.borrow_mut() = Some(v.clone());
-                cx.new(|cx| Root::new(v, window, cx))
-            })?
+            .open_window(
+                size(px(dim("PHX_W", 1280.)), px(dim("PHX_H", 800.))),
+                |window, cx| {
+                    let v = cx.new(|cx| PhoenixApp::new(backend, window, cx));
+                    *slot.borrow_mut() = Some(v.clone());
+                    cx.new(|cx| Root::new(v, window, cx))
+                },
+            )?
             .into();
-        let app = view.borrow().clone().ok_or_else(|| anyhow::anyhow!("no view"))?;
-        if let Some(scale) = std::env::var("PHX_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).filter(|s| *s > 0.) {
+        let app = view
+            .borrow()
+            .clone()
+            .ok_or_else(|| anyhow::anyhow!("no view"))?;
+        if let Some(scale) = std::env::var("PHX_SCALE")
+            .ok()
+            .and_then(|v| v.parse::<f32>().ok())
+            .filter(|s| *s > 0.)
+        {
             cx.update_window(win, |_, window, _| window.set_scale_factor(scale))?;
         }
         pump(&mut cx, win, 2);
@@ -186,13 +255,21 @@ mod imp {
                     break;
                 }
             }
-            anyhow::ensure!(ready, "no READY on the real account (token missing from the keyring?)");
+            anyhow::ensure!(
+                ready,
+                "no READY on the real account (token missing from the keyring?)"
+            );
+        } else if fenix && std::env::var_os("FENIX_TOKEN").is_none() {
+            // No token: stay on the login screen of the instance.
+            pump(&mut cx, win, 30);
         } else if fenix {
             let token = std::env::var("FENIX_TOKEN").unwrap_or_default();
             cx.update_window(win, |_, window, cx| {
                 app.update(cx, |a, cx| {
                     a.login.with_token = true;
-                    a.login.token.update(cx, |s, cx| s.set_value(token.as_str(), window, cx));
+                    a.login
+                        .token
+                        .update(cx, |s, cx| s.set_value(token.as_str(), window, cx));
                     a.submit_login(window, cx);
                 });
             })?;
@@ -208,7 +285,9 @@ mod imp {
             cx.update_window(win, |_, window, cx| {
                 app.update(cx, |a, cx| {
                     a.login.with_token = true;
-                    a.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                    a.login
+                        .token
+                        .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                     a.submit_login(window, cx);
                 });
             })?;
@@ -219,7 +298,11 @@ mod imp {
             None => transport::start(&name)?,
         };
         println!("automation host ready on {}", server.socket.display());
-        let ctx = tools::Ctx { win, app, offline: !qa };
+        let ctx = tools::Ctx {
+            win,
+            app,
+            offline: !qa,
+        };
         let mut last = std::time::Instant::now();
         loop {
             let Some(req) = server.try_next() else {
@@ -253,7 +336,9 @@ mod imp {
                     pump(&mut cx, win, 4);
                     Ok(v)
                 }
-                Ok(tools::Outcome::Screenshot(region)) => screenshot(&mut cx, win, region).map_err(|e| e.to_string()),
+                Ok(tools::Outcome::Screenshot(region)) => {
+                    screenshot(&mut cx, win, region).map_err(|e| e.to_string())
+                }
                 Err(e) => Err(e),
             };
             req.reply(reply);

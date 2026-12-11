@@ -1,8 +1,4 @@
-use std::{
-    cell::Cell,
-    path::PathBuf,
-    time::Instant,
-};
+use std::{cell::Cell, path::PathBuf, time::Instant};
 
 use gpui::SharedString;
 
@@ -22,7 +18,9 @@ pub fn drag_moved(zone: Zone, inside: bool, shift: bool) -> bool {
     let now = Instant::now();
     let shift_changed = SHIFT.replace(shift) != shift;
     match (inside, DRAG.get()) {
-        (true, Some((z, start, last))) if z == zone && now.duration_since(last).as_secs_f32() < 1. => {
+        (true, Some((z, start, last)))
+            if z == zone && now.duration_since(last).as_secs_f32() < 1. =>
+        {
             DRAG.set(Some((zone, start, now)));
             shift_changed
         }
@@ -39,7 +37,9 @@ pub fn drag_moved(zone: Zone, inside: bool, shift: bool) -> bool {
 }
 
 pub fn drag_start(zone: Zone) -> Option<Instant> {
-    DRAG.get().filter(|(z, ..)| *z == zone).map(|(_, start, _)| start)
+    DRAG.get()
+        .filter(|(z, ..)| *z == zone)
+        .map(|(_, start, _)| start)
 }
 
 pub fn shift_held() -> bool {
@@ -83,7 +83,11 @@ pub fn all_files(paths: &[PathBuf]) -> bool {
 
 fn kind_of(app: &PhoenixApp, ch: &crate::model::Channel) -> Kind {
     if ch.guild.is_none() {
-        return if crate::ui::dm_profile_panel::is_group_dm(app, ch.id) { Kind::Group } else { Kind::Dm };
+        return if crate::ui::dm_profile_panel::is_group_dm(app, ch.id) {
+            Kind::Group
+        } else {
+            Kind::Dm
+        };
     }
     if app.nav.thread_parent(ch.id).is_some() || !app.channels.contains_key(&ch.id) {
         return Kind::Thread;
@@ -95,11 +99,20 @@ fn kind_of(app: &PhoenixApp, ch: &crate::model::Channel) -> Kind {
 }
 
 pub fn accepts(app: &PhoenixApp, channel: Id) -> bool {
-    let Some(ch) = app.channels.get(&channel).or_else(|| app.nav.find_thread(channel)) else { return false };
+    let Some(ch) = app
+        .channels
+        .get(&channel)
+        .or_else(|| app.nav.find_thread(channel))
+    else {
+        return false;
+    };
     if ch.guild.is_some_and(crate::ui::join_flow::is_lurking) {
         return false;
     }
-    !app.nav.extras.get(&channel).is_some_and(|x| x.send_blocked || x.attach_blocked)
+    !app.nav
+        .extras
+        .get(&channel)
+        .is_some_and(|x| x.send_blocked || x.attach_blocked)
 }
 
 pub fn hidden_by_layers(app: &PhoenixApp, zone: Zone, cx: &gpui::App) -> bool {
@@ -132,7 +145,10 @@ pub fn title(app: &PhoenixApp, channel: Id, zone: Zone, cx: &gpui::App) -> Optio
     if !accepts(app, channel) || hidden_by_layers(app, zone, cx) {
         return None;
     }
-    let ch = app.channels.get(&channel).or_else(|| app.nav.find_thread(channel))?;
+    let ch = app
+        .channels
+        .get(&channel)
+        .or_else(|| app.nav.find_thread(channel))?;
     let kind = kind_of(app, ch);
     let name = match kind {
         Kind::Dm | Kind::Group => crate::ui::dm_profile_panel::channel_name(app, ch),
@@ -159,15 +175,27 @@ mod tests {
         let kde = "# dropped from Dolphin\r\nfile:///home/y/%C3%A9t%C3%A9%20photo.png\r\nfile://localhost/tmp/b.txt\r\n";
         assert_eq!(
             crate::ui::chat::state::file_uris(kde),
-            Some(vec![PathBuf::from("/home/y/été photo.png"), PathBuf::from("/tmp/b.txt")])
+            Some(vec![
+                PathBuf::from("/home/y/été photo.png"),
+                PathBuf::from("/tmp/b.txt")
+            ])
         );
-        assert_eq!(crate::ui::chat::state::file_uris("https://discord.com/x"), None);
+        assert_eq!(
+            crate::ui::chat::state::file_uris("https://discord.com/x"),
+            None
+        );
     }
 
     #[test]
     fn shift_switches_to_insta_upload_title() {
-        assert_eq!(title_for(Kind::Text, "x", true), crate::t!("chat.upload_instant"));
-        assert_eq!(title_for(Kind::Text, "x", false), crate::t!("chat.upload_to", name = "#x"));
+        assert_eq!(
+            title_for(Kind::Text, "x", true),
+            crate::t!("chat.upload_instant")
+        );
+        assert_eq!(
+            title_for(Kind::Text, "x", false),
+            crate::t!("chat.upload_to", name = "#x")
+        );
     }
 
     #[test]

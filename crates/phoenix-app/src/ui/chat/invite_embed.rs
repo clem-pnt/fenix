@@ -16,13 +16,17 @@ impl PhoenixApp {
         channel: Option<Id>,
         cx: &mut gpui::Context<Self>,
     ) {
-        self.nav_request(NavRequest::AcceptInvite(code, "Invite Button Embed"), cx, move |this, res, cx| {
-            if res.is_ok()
-                && let Some(g) = guild
-            {
-                this.go_to_invite(g, channel, cx);
-            }
-        });
+        self.nav_request(
+            NavRequest::AcceptInvite(code, "Invite Button Embed"),
+            cx,
+            move |this, res, cx| {
+                if res.is_ok()
+                    && let Some(g) = guild
+                {
+                    this.go_to_invite(g, channel, cx);
+                }
+            },
+        );
     }
 
     pub fn go_to_invite(&mut self, guild: Id, channel: Option<Id>, cx: &mut gpui::Context<Self>) {
@@ -42,7 +46,13 @@ impl InviteHost for PhoenixApp {
         super::rows::refresh_containing(self, needle);
     }
 
-    fn invite_accept(&mut self, code: String, guild: Option<Id>, channel: Option<Id>, cx: &mut Context<Self>) {
+    fn invite_accept(
+        &mut self,
+        code: String,
+        guild: Option<Id>,
+        channel: Option<Id>,
+        cx: &mut Context<Self>,
+    ) {
         self.accept_embed_invite(code, guild, channel, cx);
     }
 
@@ -55,7 +65,9 @@ impl InviteHost for PhoenixApp {
     }
 
     fn invite_is_friend(&self, user: Id) -> bool {
-        self.nav.relationship(user).is_some_and(|r| r.kind == RelationshipKind::Friend)
+        self.nav
+            .relationship(user)
+            .is_some_and(|r| r.kind == RelationshipKind::Friend)
     }
 
     fn invite_group_members(&self, channel: Id) -> Option<Vec<Id>> {

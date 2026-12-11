@@ -8,8 +8,10 @@ use crate::theme::{c, generated::idx, tok, z};
 type Cx<'a> = Context<'a, PhoenixApp>;
 pub(crate) type OnSlide = phoenix_settings_ui::slider::OnSlide<PhoenixApp>;
 pub(crate) use phoenix_settings_ui::slider::slider;
-pub use phoenix_settings_ui::voice_page::{VoicePageHost, live_level, quick_mic_test, stop_quick_mic_test};
 use phoenix_settings_ui::voice_page as vp;
+pub use phoenix_settings_ui::voice_page::{
+    VoicePageHost, live_level, quick_mic_test, stop_quick_mic_test,
+};
 use phoenix_settings_ui::voice_sounds as vs;
 
 impl VoicePageHost for PhoenixApp {
@@ -25,7 +27,9 @@ impl VoicePageHost for PhoenixApp {
         crate::voice::ptt::is_recording()
     }
 
-    fn camera_image(frame: Option<phoenix_voice::media::VideoFrame>) -> Option<Arc<gpui::RenderImage>> {
+    fn camera_image(
+        frame: Option<phoenix_voice::media::VideoFrame>,
+    ) -> Option<Arc<gpui::RenderImage>> {
         crate::ui::call_view::mirrored_image(frame)
     }
 
@@ -43,7 +47,11 @@ impl VoicePageHost for PhoenixApp {
 
     fn sound_catalog(cx: &gpui::App) -> phoenix_settings_ui::voice_sounds::SoundCatalog<'_> {
         let s = &cx.global::<crate::ui::pickers::Pickers>().soundboard;
-        phoenix_settings_ui::voice_sounds::SoundCatalog { defaults: s.defaults.as_deref().unwrap_or_default(), guild_sounds: &s.guild_sounds, loading: s.loading }
+        phoenix_settings_ui::voice_sounds::SoundCatalog {
+            defaults: s.defaults.as_deref().unwrap_or_default(),
+            guild_sounds: &s.guild_sounds,
+            loading: s.loading,
+        }
     }
 }
 
@@ -63,31 +71,64 @@ static LOWER: &[B] = &[
         &[
             B::Custom("voice.agc", vp::agc_row::<PhoenixApp>),
             B::Custom("voice.vad_krisp", vp::vad_krisp_row::<PhoenixApp>),
-            B::Switch("vo-suggest", "sp.vo.suggest", "sp.vo.suggest_d", Bind::Pref(true)),
-            B::Switch("vo-silent", "sp.vo.silent", "sp.vo.silent_d", Bind::Pref(true)),
-            B::Switch("vo-switch-warn", "sp.vo.switch_warn", "sp.vo.switch_warn_d", Bind::Pref(true)),
+            B::Switch(
+                "vo-suggest",
+                "sp.vo.suggest",
+                "sp.vo.suggest_d",
+                Bind::Pref(true),
+            ),
+            B::Switch(
+                "vo-silent",
+                "sp.vo.silent",
+                "sp.vo.silent_d",
+                Bind::Pref(true),
+            ),
+            B::Switch(
+                "vo-switch-warn",
+                "sp.vo.switch_warn",
+                "sp.vo.switch_warn_d",
+                Bind::Pref(true),
+            ),
             B::Switch("vo-qos", "sp.vo.qos", "sp.vo.qos_d", Bind::Pref(false)),
         ],
     ),
     B::Custom("", vp::adv_divider::<PhoenixApp>),
     B::Title("sp.vo.t2"),
     B::Custom("sp.vo.test_video", vp::camera_preview::<PhoenixApp>),
-    B::Switch("vo-always-preview", "sp.vo.always_preview", "sp.vo.always_preview_d", Bind::Proto),
+    B::Switch(
+        "vo-always-preview",
+        "sp.vo.always_preview",
+        "sp.vo.always_preview_d",
+        Bind::Proto,
+    ),
     B::Custom("sp.vo.camera", vs::camera_select::<PhoenixApp>),
     B::Custom("sp.vo.bg", vp::backgrounds::<PhoenixApp>),
     B::Divider,
     B::Title("sp.vo.t3"),
-    B::Switch("vo-stream-preview", "sp.vo.stream_preview", "sp.vo.stream_preview_d", Bind::Proto),
+    B::Switch(
+        "vo-stream-preview",
+        "sp.vo.stream_preview",
+        "sp.vo.stream_preview_d",
+        Bind::Proto,
+    ),
     B::Expand(
         "vo-stream-adv",
         "sp.vo.stream_adv",
         "sp.vo.stream_adv_d",
-        &[B::Custom("sp.vo.stream_att", vp::stream_attenuation::<PhoenixApp>), B::Custom("sp.vo.stream_att_force", vp::stream_strength::<PhoenixApp>)],
+        &[
+            B::Custom("sp.vo.stream_att", vp::stream_attenuation::<PhoenixApp>),
+            B::Custom("sp.vo.stream_att_force", vp::stream_strength::<PhoenixApp>),
+        ],
     ),
     B::Divider,
     B::Title("sp.vo.sounds"),
     B::Custom("sp.snd.deafen", voice_sounds),
-    B::Related("bell", "settings.page.notifications", "sp.vo.sounds_d", super::Page::Notifications),
+    B::Related(
+        "bell",
+        "settings.page.notifications",
+        "sp.vo.sounds_d",
+        super::Page::Notifications,
+    ),
     B::Divider,
     B::Title("settings.sub.soundboard"),
     B::Custom("soundboard.volume", vs::soundboard_settings::<PhoenixApp>),
@@ -105,6 +146,11 @@ fn voice_sounds(app: &PhoenixApp, cx: &mut Cx) -> AnyElement {
             .text_color(c(tok(idx::TEXT_DEFAULT)))
             .child(crate::t!("sp.snd.off_notice"))
     });
-    div().flex().flex_col().gap(z(10.)).children(notice).child(super::pages::render(app, super::pages::VOICE_SOUNDS, cx)).into_any_element()
+    div()
+        .flex()
+        .flex_col()
+        .gap(z(10.))
+        .children(notice)
+        .child(super::pages::render(app, super::pages::VOICE_SOUNDS, cx))
+        .into_any_element()
 }
-

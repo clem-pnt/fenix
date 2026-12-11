@@ -1,4 +1,6 @@
-pub use phoenix_login_ui::accounts::{AccountsProps, MAX_ACCOUNTS, limit_shown, render, request_add, reset};
+pub use phoenix_login_ui::accounts::{
+    AccountsProps, MAX_ACCOUNTS, limit_shown, render, request_add, reset,
+};
 
 use gpui::Context;
 

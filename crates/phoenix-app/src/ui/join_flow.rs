@@ -7,7 +7,9 @@ use crate::{
     ui::home::data::{NavReply, NavRequest},
     ui::settings::connections::{self, LinkedAccount},
 };
-pub use phoenix_backend::rest::join_flow::{onboarding_response_body, member_verification_submit_body};
+pub use phoenix_backend::rest::join_flow::{
+    member_verification_submit_body, onboarding_response_body,
+};
 pub use phoenix_moderation_ui::flow::*;
 pub use phoenix_moderation_ui::join::*;
 
@@ -18,7 +20,12 @@ impl JoinHost for PhoenixApp {
         phoenix_chat_ui::avatar_color::tint(url, cx)
     }
 
-    fn join_nav(&mut self, req: NavRequest, cx: &mut Context<Self>, done: impl FnOnce(&mut Self, Result<NavReply, BackendError>, &mut Context<Self>) + 'static) {
+    fn join_nav(
+        &mut self,
+        req: NavRequest,
+        cx: &mut Context<Self>,
+        done: impl FnOnce(&mut Self, Result<NavReply, BackendError>, &mut Context<Self>) + 'static,
+    ) {
         self.nav_request(req, cx, done);
     }
 
@@ -46,11 +53,19 @@ impl JoinHost for PhoenixApp {
         self.nav.extras.get(&channel).is_some_and(|e| e.nsfw)
     }
 
-    fn join_channel_spoiler(&self, channel: Id) -> Option<(gpui::SharedString, Option<gpui::SharedString>)> {
+    fn join_channel_spoiler(
+        &self,
+        channel: Id,
+    ) -> Option<(gpui::SharedString, Option<gpui::SharedString>)> {
         self.nav.extras.get(&channel).filter(|e| e.spoiler)?;
         let ch = self.channels.get(&channel);
-        let name = ch.map(|c| c.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| crate::t!("spoiler_gate.title"));
-        let topic = ch.and_then(|c| c.topic.clone()).filter(|t| !t.trim().is_empty());
+        let name = ch
+            .map(|c| c.name.clone())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| crate::t!("spoiler_gate.title"));
+        let topic = ch
+            .and_then(|c| c.topic.clone())
+            .filter(|t| !t.trim().is_empty());
         Some((name, topic))
     }
 

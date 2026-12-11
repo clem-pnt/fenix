@@ -32,7 +32,10 @@ impl SharedHost for PhoenixApp {
     }
 
     fn guild_roles(&self, guild: Id) -> &[Role] {
-        self.roles.get(&guild).map(Vec::as_slice).unwrap_or_default()
+        self.roles
+            .get(&guild)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
     }
 
     fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>) {
@@ -47,7 +50,13 @@ impl SharedHost for PhoenixApp {
         PhoenixApp::confirm_delete_thread(self, thread, post, cx);
     }
 
-    fn toggle_reaction(&mut self, channel: Id, msg: Id, reaction: &Reaction, cx: &mut Context<Self>) {
+    fn toggle_reaction(
+        &mut self,
+        channel: Id,
+        msg: Id,
+        reaction: &Reaction,
+        cx: &mut Context<Self>,
+    ) {
         ChatActionsHost::toggle_reaction(self, channel, msg, reaction, cx);
     }
 

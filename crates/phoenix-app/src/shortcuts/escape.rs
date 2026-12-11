@@ -1,7 +1,7 @@
-use phoenix_chat_ui::history::HistoryHost as _;
 use crate::ui::chat::state::ChatActionsHost;
-pub use phoenix_desktop::escape::{quitting, reset_quitting};
+use phoenix_chat_ui::history::HistoryHost as _;
 use phoenix_desktop::escape::{EscapeHost, QuitHost, Step};
+pub use phoenix_desktop::escape::{quitting, reset_quitting};
 
 use gpui::{App, Context, Window};
 
@@ -32,63 +32,106 @@ impl EscapeHost for PhoenixApp {
             Step::Fullscreen => ui::chat::video_player::exit_fullscreen(window, cx),
             Step::Viewer => crate::media::close_viewer(cx),
             Step::VoiceMessage => ui::chat::voice_message::close_modal(cx),
-            Step::ConfirmPrompt => app.chat.confirm_delete.take().is_some() || app.chat.confirm_pin.take().is_some() || app.chat.confirm_suppress.take().is_some(),
-            Step::ServerDelete => ui::server_pages::with(|s| matches!(s.modal, Some((_, "delete")))) && ui::server_pages::escape(),
-            Step::ServerModal => ui::server_pages::with(|s| s.modal.is_some()) && ui::server_pages::escape(),
-            Step::UnsavedGuard => crate::actions::with_modal(|m| m.is_some()) && ui::unsaved::block(),
-            Step::ActionModal => crate::actions::with_modal(|m| m.take().is_some()) && {
-                ui::unsaved::clear();
-                true
-            },
+            Step::ConfirmPrompt => {
+                app.chat.confirm_delete.take().is_some()
+                    || app.chat.confirm_pin.take().is_some()
+                    || app.chat.confirm_suppress.take().is_some()
+            }
+            Step::ServerDelete => {
+                ui::server_pages::with(|s| matches!(s.modal, Some((_, "delete"))))
+                    && ui::server_pages::escape()
+            }
+            Step::ServerModal => {
+                ui::server_pages::with(|s| s.modal.is_some()) && ui::server_pages::escape()
+            }
+            Step::UnsavedGuard => {
+                crate::actions::with_modal(|m| m.is_some()) && ui::unsaved::block()
+            }
+            Step::ActionModal => {
+                crate::actions::with_modal(|m| m.take().is_some()) && {
+                    ui::unsaved::clear();
+                    true
+                }
+            }
             Step::ServerPages => ui::server_pages::escape(),
-            Step::ParityModal => app.parity.comp.modal.take().is_some() || app.parity.moderation.take().is_some() || app.parity.group_dm.take().is_some(),
-            Step::Events => ui::events::is_open(cx) && {
-                ui::events::close(cx);
-                true
-            },
-            Step::ForumGuidelines => app.sel.channel.and_then(|c| app.parity.forums.get_mut(&c)).is_some_and(|f| std::mem::take(&mut f.guidelines_modal)),
+            Step::ParityModal => {
+                app.parity.comp.modal.take().is_some()
+                    || app.parity.moderation.take().is_some()
+                    || app.parity.group_dm.take().is_some()
+            }
+            Step::Events => {
+                ui::events::is_open(cx) && {
+                    ui::events::close(cx);
+                    true
+                }
+            }
+            Step::ForumGuidelines => app
+                .sel
+                .channel
+                .and_then(|c| app.parity.forums.get_mut(&c))
+                .is_some_and(|f| std::mem::take(&mut f.guidelines_modal)),
             Step::Overlay => app.nav.overlay.take().is_some(),
             Step::ShortcutHelp => crate::shortcuts::on_escape(),
-            Step::Boost => ui::boost_layer::is_open() && {
-                ui::boost_layer::close();
-                true
-            },
+            Step::Boost => {
+                ui::boost_layer::is_open() && {
+                    ui::boost_layer::close();
+                    true
+                }
+            }
             Step::EmojiPopout => ui::chat::emoji_popout::close(),
             Step::TagPopout => app.people.tag_popout.take().is_some(),
-            Step::PeopleOverlays => app.people.any_overlay() && {
-                app.people.close_overlays();
-                true
-            },
-            Step::ChatMenus => app.chat.menu.take().is_some() || app.chat.emoji_target.take().is_some() || std::mem::take(&mut app.chat.attach_menu),
+            Step::PeopleOverlays => {
+                app.people.any_overlay() && {
+                    app.people.close_overlays();
+                    true
+                }
+            }
+            Step::ChatMenus => {
+                app.chat.menu.take().is_some()
+                    || app.chat.emoji_target.take().is_some()
+                    || std::mem::take(&mut app.chat.attach_menu)
+            }
             Step::UserMenu => ui::user_menu::close() || ui::voice_panel::close_popout(),
-            Step::GuildMenu => phoenix_nav_ui::header_menu::closes_on_escape(app.nav.guild_menu) && {
-                app.nav.guild_menu = false;
-                cx.notify();
-                true
-            },
+            Step::GuildMenu => {
+                phoenix_nav_ui::header_menu::closes_on_escape(app.nav.guild_menu) && {
+                    app.nav.guild_menu = false;
+                    cx.notify();
+                    true
+                }
+            }
             Step::HeaderPopouts => app.escape_header_popouts(cx),
             Step::Launcher => ui::chat::app_launcher::close(app, window, cx),
-            Step::Switcher => app.switcher.is_some() && {
-                app.close_switcher(window, cx);
-                true
-            },
+            Step::Switcher => {
+                app.switcher.is_some() && {
+                    app.close_switcher(window, cx);
+                    true
+                }
+            }
             Step::ModView => ui::mod_view::escape(),
-            Step::ThreadForm => app.active_thread_form().is_some() && !ui::search::is_focused(window, cx) && {
-                app.close_create_thread(window, cx);
-                true
-            },
-            Step::Search => ui::search::is_open(cx) && {
-                ui::search::close(app, window, cx);
-                true
-            },
-            Step::Edit => app.chat.edit.is_some() && {
-                app.cancel_edit(window, cx);
-                true
-            },
-            Step::Editing => app.composing.editing.take().is_some() && {
-                app.composer.update(cx, |s, cx| s.set_value("", window, cx));
-                true
-            },
+            Step::ThreadForm => {
+                app.active_thread_form().is_some() && !ui::search::is_focused(window, cx) && {
+                    app.close_create_thread(window, cx);
+                    true
+                }
+            }
+            Step::Search => {
+                ui::search::is_open(cx) && {
+                    ui::search::close(app, window, cx);
+                    true
+                }
+            }
+            Step::Edit => {
+                app.chat.edit.is_some() && {
+                    app.cancel_edit(window, cx);
+                    true
+                }
+            }
+            Step::Editing => {
+                app.composing.editing.take().is_some() && {
+                    app.composer.update(cx, |s, cx| s.set_value("", window, cx));
+                    true
+                }
+            }
             Step::Reply => app.composing.replying_to.take().is_some(),
         }
     }
@@ -170,7 +213,12 @@ impl PhoenixApp {
         phoenix_desktop::escape::mark_server_read(self, cx);
     }
 
-    pub fn restart_for_update(&mut self, exe: std::path::PathBuf, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn restart_for_update(
+        &mut self,
+        exe: std::path::PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         phoenix_desktop::escape::restart_for_update(self, exe, window, cx);
     }
 

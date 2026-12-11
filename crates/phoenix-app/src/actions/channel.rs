@@ -12,7 +12,9 @@ use crate::{
     },
 };
 
-pub use phoenix_backend::reducers::channel_order::{ChannelSlot, Dest, category_move, category_order, move_entries};
+pub use phoenix_backend::reducers::channel_order::{
+    ChannelSlot, Dest, category_move, category_order, move_entries,
+};
 
 pub use phoenix_actions::channel::{guild_slots, move_category, move_channel};
 
@@ -27,20 +29,36 @@ pub fn category_move_item(app: &PhoenixApp, e: &Ent, guild: Id, cat: Id) -> Opti
         if disabled {
             MenuItem::disabled(crate::t!(key), None)
         } else {
-            item(e, crate::t!(key), move |a, cx| move_category(a, guild, cat, at_end, cx))
+            item(e, crate::t!(key), move |a, cx| {
+                move_category(a, guild, cat, at_end, cx)
+            })
         }
     };
-    Some(MenuItem::submenu(crate::t!("menu.move_to"), vec![place("menu.move_first", false, first), place("menu.move_last", true, last)]))
+    Some(MenuItem::submenu(
+        crate::t!("menu.move_to"),
+        vec![
+            place("menu.move_first", false, first),
+            place("menu.move_last", true, last),
+        ],
+    ))
 }
 
 impl PhoenixApp {
     pub fn open_clone_channel(&mut self, guild: Id, channel: Id, cx: &mut Context<Self>) {
-        let name = self.channels.get(&channel).map(|c| c.name.to_string()).unwrap_or_default();
+        let name = self
+            .channels
+            .get(&channel)
+            .map(|c| c.name.to_string())
+            .unwrap_or_default();
         open_modal(
             Modal::Form(Form {
                 title: crate::t!("menu.clone_channel"),
                 subtitle: Some(crate::t!("clone.subtitle", name = name)),
-                fields: vec![Field::new(crate::t!("clone.name"), gpui::SharedString::default(), name.clone())],
+                fields: vec![Field::new(
+                    crate::t!("clone.name"),
+                    gpui::SharedString::default(),
+                    name.clone(),
+                )],
                 choices: Vec::new(),
                 choice: None,
                 check: None,
@@ -50,10 +68,18 @@ impl PhoenixApp {
                 width: 440.,
                 on_submit: Rc::new(move |a, v, _, cx| {
                     let name = v.into_iter().next().unwrap_or_default();
-                    a.action(ActionRequest::CloneChannel { guild, channel, name }, cx, |a, r, cx| match r {
-                        Ok(_) => a.parity_toast(crate::t!("clone.done"), cx),
-                        Err(e) => a.parity_toast(e.0, cx),
-                    });
+                    a.action(
+                        ActionRequest::CloneChannel {
+                            guild,
+                            channel,
+                            name,
+                        },
+                        cx,
+                        |a, r, cx| match r {
+                            Ok(_) => a.parity_toast(crate::t!("clone.done"), cx),
+                            Err(e) => a.parity_toast(e.0, cx),
+                        },
+                    );
                 }),
             }),
             None,
@@ -66,8 +92,13 @@ impl PhoenixApp {
             return;
         }
         self.nav.guild_menu = false;
-        let Some(section) = server_settings::available_section(self, guild, section) else { return };
-        open_modal(Modal::ServerSettings(Box::new(server_settings::State::new(guild, section))), None);
+        let Some(section) = server_settings::available_section(self, guild, section) else {
+            return;
+        };
+        open_modal(
+            Modal::ServerSettings(Box::new(server_settings::State::new(guild, section))),
+            None,
+        );
         server_settings::load(self, cx);
         cx.notify();
     }
@@ -87,9 +118,15 @@ impl PhoenixApp {
 
 type Ent = gpui::Entity<PhoenixApp>;
 
-fn item(e: &Ent, label: gpui::SharedString, f: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static) -> MenuItem {
+fn item(
+    e: &Ent,
+    label: gpui::SharedString,
+    f: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static,
+) -> MenuItem {
     let e = e.clone();
-    MenuItem::action(label, None, move |_, _, cx: &mut App| e.update(cx, |a, cx| f(a, cx)))
+    MenuItem::action(label, None, move |_, _, cx: &mut App| {
+        e.update(cx, |a, cx| f(a, cx))
+    })
 }
 
 pub fn move_to_item(app: &PhoenixApp, e: &Ent, guild: Id, channel: Id) -> MenuItem {
@@ -103,22 +140,37 @@ pub fn move_to_item(app: &PhoenixApp, e: &Ent, guild: Id, channel: Id) -> MenuIt
         .filter(|c| c.kind == ChannelKind::Category && Some(c.id) != cur)
         .map(|c| {
             let cat = c.id;
-            item(e, c.name.clone(), move |a, cx| move_channel(a, guild, channel, Dest::Category(Some(cat)), cx))
+            item(e, c.name.clone(), move |a, cx| {
+                move_channel(a, guild, channel, Dest::Category(Some(cat)), cx)
+            })
         })
         .collect();
     if cur.is_some() {
-        cats.insert(0, item(e, crate::t!("move.no_category"), move |a, cx| move_channel(a, guild, channel, Dest::Category(None), cx)));
+        cats.insert(
+            0,
+            item(e, crate::t!("move.no_category"), move |a, cx| {
+                move_channel(a, guild, channel, Dest::Category(None), cx)
+            }),
+        );
     }
     if cats.is_empty() {
-        cats.push(MenuItem::action(crate::t!("menu.apps_none"), None, |_, _, _| {}));
+        cats.push(MenuItem::action(
+            crate::t!("menu.apps_none"),
+            None,
+            |_, _, _| {},
+        ));
     }
     MenuItem::submenu(
         crate::t!("menu.move_to"),
         vec![
             MenuItem::submenu(crate::t!("menu.move_category"), cats),
             MenuItem::Separator,
-            item(e, crate::t!("menu.move_first"), move |a, cx| move_channel(a, guild, channel, Dest::First, cx)),
-            item(e, crate::t!("menu.move_last"), move |a, cx| move_channel(a, guild, channel, Dest::Last, cx)),
+            item(e, crate::t!("menu.move_first"), move |a, cx| {
+                move_channel(a, guild, channel, Dest::First, cx)
+            }),
+            item(e, crate::t!("menu.move_last"), move |a, cx| {
+                move_channel(a, guild, channel, Dest::Last, cx)
+            }),
         ],
     )
 }
@@ -131,13 +183,22 @@ pub fn pin_item(e: &Ent, channel: Id, dm: bool) -> MenuItem {
         (false, false) => "menu.pin_channel",
         (false, true) => "menu.unpin_channel",
     };
-    item(e, crate::t!(key), move |a, cx| a.toggle_channel_pin(channel, cx))
+    item(e, crate::t!(key), move |a, cx| {
+        a.toggle_channel_pin(channel, cx)
+    })
 }
 
 pub fn favorite_item(app: &PhoenixApp, e: &Ent, channel: Id) -> MenuItem {
     let fav = crate::ui::favorites::data(app);
-    let current = fav.get(channel.0).map(|f| f.parent_id).map(|p| (p != 0 && fav.get(p).is_some_and(|c| c.is_category())).then_some(p));
-    let cats: Vec<(u64, gpui::SharedString)> = fav.categories().into_iter().map(|(id, n)| (id, gpui::SharedString::from(n.to_owned()))).collect();
+    let current = fav
+        .get(channel.0)
+        .map(|f| f.parent_id)
+        .map(|p| (p != 0 && fav.get(p).is_some_and(|c| c.is_category())).then_some(p));
+    let cats: Vec<(u64, gpui::SharedString)> = fav
+        .categories()
+        .into_iter()
+        .map(|(id, n)| (id, gpui::SharedString::from(n.to_owned())))
+        .collect();
     let row = |label: gpui::SharedString, parent: Option<u64>| {
         let e = e.clone();
         let on = current == Some(parent);
@@ -160,14 +221,19 @@ pub fn favorite_item(app: &PhoenixApp, e: &Ent, channel: Id) -> MenuItem {
 }
 
 pub fn server_settings_item(app: &PhoenixApp, e: &Ent, guild: Id) -> MenuItem {
-    let items = server_settings::SECTIONS.iter().enumerate().filter(|(_, key)| server_settings::visible(app, guild, key))
-        .map(|(section, key)| item(e, server_settings::section_label(key), move |app, cx| {
-            if server_settings::opens_app_directory(section) {
-                server_settings::open_app_directory(cx);
-            } else {
-                app.open_server_settings(guild, section, cx);
-            }
-        }))
+    let items = server_settings::SECTIONS
+        .iter()
+        .enumerate()
+        .filter(|(_, key)| server_settings::visible(app, guild, key))
+        .map(|(section, key)| {
+            item(e, server_settings::section_label(key), move |app, cx| {
+                if server_settings::opens_app_directory(section) {
+                    server_settings::open_app_directory(cx);
+                } else {
+                    app.open_server_settings(guild, section, cx);
+                }
+            })
+        })
         .collect();
     let entity = e.clone();
     MenuItem::Submenu {
@@ -184,17 +250,29 @@ pub fn server_settings_item(app: &PhoenixApp, e: &Ent, guild: Id) -> MenuItem {
 }
 
 pub fn show_all_item(app: &PhoenixApp, e: &Ent, guild: Id) -> Option<MenuItem> {
-    if !app.backend.guild_features(guild).iter().any(|f| f == "COMMUNITY") {
+    if !app
+        .backend
+        .guild_features(guild)
+        .iter()
+        .any(|f| f == "COMMUNITY")
+    {
         return None;
     }
-    let opt_in = app.backend.notify_prefs().is_some_and(|p| p.is_opt_in_enabled(Some(guild.0)));
+    let opt_in = app
+        .backend
+        .notify_prefs()
+        .is_some_and(|p| p.is_opt_in_enabled(Some(guild.0)));
     let on = !opt_in != pins::shows_all(guild);
     let e = e.clone();
-    Some(MenuItem::check(crate::t!("menu.show_all_channels"), on, move |_, _, cx: &mut App| {
-        pins::toggle_show_all(guild);
-        e.update(cx, |a, cx| {
-            a.rebuild_sidebar();
-            cx.notify();
-        })
-    }))
+    Some(MenuItem::check(
+        crate::t!("menu.show_all_channels"),
+        on,
+        move |_, _, cx: &mut App| {
+            pins::toggle_show_all(guild);
+            e.update(cx, |a, cx| {
+                a.rebuild_sidebar();
+                cx.notify();
+            })
+        },
+    ))
 }

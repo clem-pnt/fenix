@@ -9,7 +9,13 @@ pub(super) struct Wiring {
 pub(super) fn wire(
     backend: &Arc<dyn Backend>,
     composer: &Entity<gpui_component::input::TextareaState>,
-    [login_email, login_password, login_token, login_mfa, login_phone]: [&Entity<InputState>; 5],
+    [
+        login_email,
+        login_password,
+        login_token,
+        login_mfa,
+        login_phone,
+    ]: [&Entity<InputState>; 5],
     window: &mut Window,
     cx: &mut Context<PhoenixApp>,
 ) -> Wiring {
@@ -24,40 +30,53 @@ pub(super) fn wire(
         cx.notify();
     }));
     subs.extend(ui::pickers::install(composer, window, cx));
-    subs.push(cx.subscribe_in(composer, window, |this, _, ev: &InputEvent, window, cx| {
-        match ev {
-            InputEvent::PressEnter { shift: false, .. } if ui::chat::announce::enter_inserts_newline(this, cx) => {
+    subs.push(cx.subscribe_in(
+        composer,
+        window,
+        |this, _, ev: &InputEvent, window, cx| match ev {
+            InputEvent::PressEnter { shift: false, .. }
+                if ui::chat::announce::enter_inserts_newline(this, cx) =>
+            {
                 this.composer.update(cx, |s, cx| s.insert("\n", window, cx));
             }
             InputEvent::PressEnter { shift: false, .. } => this.submit_composer(window, cx),
             InputEvent::Change => this.on_composer_change(cx),
             _ => {}
-        }
-    }));
+        },
+    ));
     subs.push(cx.observe(composer, |this, area, cx| {
         if ui::chat::rich_input::enabled(this) {
             ui::chat::rich_input::snap_quote_caret(&area, cx);
         }
     }));
-    subs.push(cx.subscribe_in(login_mfa, window, |this, _, ev: &InputEvent, window, cx| {
-        if let InputEvent::Change = ev {
-            crate::auth::on_code_change(this, window, cx);
-        }
-    }));
-    subs.push(cx.subscribe_in(login_phone, window, |this, _, ev: &InputEvent, window, cx| {
-        if let InputEvent::Change = ev {
-            crate::auth::gate::on_phone_change(this, window, cx);
-        }
-    }));
-    for input in [login_email, login_password, login_token, login_mfa] {
-        subs.push(cx.subscribe_in(input, window, |this, _, ev: &InputEvent, window, cx| {
-            if let InputEvent::PressEnter { .. } = ev {
-                this.submit_login(window, cx);
+    subs.push(
+        cx.subscribe_in(login_mfa, window, |this, _, ev: &InputEvent, window, cx| {
+            if let InputEvent::Change = ev {
+                crate::auth::on_code_change(this, window, cx);
             }
-        }));
+        }),
+    );
+    subs.push(cx.subscribe_in(
+        login_phone,
+        window,
+        |this, _, ev: &InputEvent, window, cx| {
+            if let InputEvent::Change = ev {
+                crate::auth::gate::on_phone_change(this, window, cx);
+            }
+        },
+    ));
+    for input in [login_email, login_password, login_token, login_mfa] {
+        subs.push(
+            cx.subscribe_in(input, window, |this, _, ev: &InputEvent, window, cx| {
+                if let InputEvent::PressEnter { .. } = ev {
+                    this.submit_login(window, cx);
+                }
+            }),
+        );
     }
 
-    let (tx, mut rx) = futures::channel::mpsc::unbounded::<(Option<std::time::Instant>, AppEvent)>();
+    let (tx, mut rx) =
+        futures::channel::mpsc::unbounded::<(Option<std::time::Instant>, AppEvent)>();
     let sink: EventSink = Arc::new(move |ev| {
         let _ = tx.unbounded_send((crate::perf::stamp(), ev));
     });
@@ -97,7 +116,11 @@ pub(super) fn wire(
     }
 
     let message_list = ListState::new(0, ListAlignment::Bottom, px(800.));
-    let message_list = if ui::chat::rows::measure_everything() { message_list.measure_all() } else { message_list };
+    let message_list = if ui::chat::rows::measure_everything() {
+        message_list.measure_all()
+    } else {
+        message_list
+    };
     let weak = cx.entity().downgrade();
     message_list.set_scroll_handler(move |ev: &gpui::ListScrollEvent, _w, cx: &mut App| {
         if ev.visible_range.start == 0 {
@@ -109,7 +132,11 @@ pub(super) fn wire(
 
     let restore = backend.restore_session();
     let logging_in = restore.is_some();
-    if let Some(fut) = restore.is_some().then(|| backend.restore_cached()).flatten() {
+    if let Some(fut) = restore
+        .is_some()
+        .then(|| backend.restore_cached())
+        .flatten()
+    {
         cx.spawn(async move |this, cx| {
             if let Ok(ready) = fut.await {
                 let _ = this.update(cx, |this, cx| {
@@ -152,6 +179,9 @@ pub(super) fn wire(
         .detach();
     }
 
-
-    Wiring { subs, message_list, logging_in }
+    Wiring {
+        subs,
+        message_list,
+        logging_in,
+    }
 }

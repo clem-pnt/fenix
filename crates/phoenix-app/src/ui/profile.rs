@@ -1,17 +1,17 @@
-use crate::theme::{generated::idx, tok};
 use crate::automation::Tag as _;
+use crate::theme::{generated::idx, tok};
 use gpui::{
     AnyElement, Context, Div, IntoElement, ParentElement, Pixels, Point, SharedString, Styled,
     Window, div, prelude::*, px,
 };
 use gpui_component::input::{InputEvent, InputState};
 
-pub use phoenix_profile_ui::parts::*;
-pub use phoenix_profile_ui::roles::role_dot;
-pub(crate) use phoenix_profile_ui::sections::member_since_row;
 use phoenix_profile_ui::card::CardHost;
 pub use phoenix_profile_ui::header::*;
+pub use phoenix_profile_ui::parts::*;
+pub use phoenix_profile_ui::roles::role_dot;
 use phoenix_profile_ui::sections::SectionsHost;
+pub(crate) use phoenix_profile_ui::sections::member_since_row;
 
 use crate::{
     app::PhoenixApp,
@@ -49,7 +49,9 @@ impl PhoenixApp {
             cx.notify();
             return;
         }
-        let note = cx.new(|cx| InputState::new(window, cx).placeholder(crate::t!("profile.note_placeholder")));
+        let note = cx.new(|cx| {
+            InputState::new(window, cx).placeholder(crate::t!("profile.note_placeholder"))
+        });
         let sub = cx.subscribe_in(&note, window, move |this, input, ev: &InputEvent, _, cx| {
             if matches!(ev, InputEvent::Blur | InputEvent::PressEnter { .. }) {
                 let text = input.read(cx).value().to_string();
@@ -58,19 +60,32 @@ impl PhoenixApp {
         });
         self.people.status_picker = false;
         let anchor = row_anchor(user).filter(|b| b.contains(&at));
-        self.people.popout = Some(Popout { user, guild, at, anchor, beside, note: note.clone(), _sub: sub });
+        self.people.popout = Some(Popout {
+            user,
+            guild,
+            at,
+            anchor,
+            beside,
+            note: note.clone(),
+            _sub: sub,
+        });
         let backend = self.backend.clone();
         cx.spawn_in(window, async move |this, cx| {
             let mut got = None;
             for attempt in 0..PROFILE_ATTEMPTS {
-                match backend.user_profile(user, profile_attempt_guild(guild, attempt)).await {
+                match backend
+                    .user_profile(user, profile_attempt_guild(guild, attempt))
+                    .await
+                {
                     Ok(p) => {
                         got = Some(p);
                         break;
                     }
                     Err(e) => {
                         tracing::warn!("profile {} attempt {}: {}", user.0, attempt + 1, e.0);
-                        cx.background_executor().timer(std::time::Duration::from_millis(700 * (attempt as u64 + 1))).await;
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(700 * (attempt as u64 + 1)))
+                            .await;
                     }
                 }
             }
@@ -78,7 +93,10 @@ impl PhoenixApp {
                 let p = match got {
                     Some(p) => p,
                     None if a.people.profiles.contains_key(&user) => return,
-                    None => Profile { user, ..Default::default() },
+                    None => Profile {
+                        user,
+                        ..Default::default()
+                    },
                 };
                 note.update(cx, |n, cx| n.set_value(p.note.to_string(), window, cx));
                 a.people.profiles.insert(user, p);
@@ -107,7 +125,11 @@ impl PhoenixApp {
             return;
         }
         set_modal_tab(tab);
-        crate::ui::profile_bot::set_tab(if tab == TAB_SERVERS { crate::ui::profile_bot::TAB_SERVERS } else { crate::ui::profile_bot::TAB_BIO });
+        crate::ui::profile_bot::set_tab(if tab == TAB_SERVERS {
+            crate::ui::profile_bot::TAB_SERVERS
+        } else {
+            crate::ui::profile_bot::TAB_BIO
+        });
         self.people.modal = Some(user);
         crate::ui::dm_profile_panel::ensure_profile(self, user, cx);
         cx.notify();
@@ -120,7 +142,11 @@ impl PhoenixApp {
     }
 }
 
-pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement> {
+pub fn overlays(
+    app: &PhoenixApp,
+    window: &mut Window,
+    cx: &mut Context<PhoenixApp>,
+) -> Vec<AnyElement> {
     let mut out: Vec<AnyElement> = crate::ui::user_menu::render(app, cx).into_iter().collect();
     let widget_menu = crate::ui::profile_board::menu();
     let stream_menu = crate::ui::voice_row::stream_menu(cx.entity());
@@ -149,7 +175,12 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
     );
     let vp = window.viewport_size();
     if let Some(p) = &app.people.popout {
-        let w = popout_width(app.people.profiles.get(&p.user).is_some_and(|pr| pr.theme.is_some()));
+        let w = popout_width(
+            app.people
+                .profiles
+                .get(&p.user)
+                .is_some_and(|pr| pr.theme.is_some()),
+        );
         let (x, y) = match p.beside {
             Some(b) => beside_origin(b, vp.width, w),
             None => popout_origin(p.at, p.anchor, w),
@@ -175,7 +206,11 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
                 .into_any_element(),
         );
     }
-    if let Some(u) = app.people.modal.filter(|u| app.users.get(u).is_some_and(|u| u.bot)) {
+    if let Some(u) = app
+        .people
+        .modal
+        .filter(|u| app.users.get(u).is_some_and(|u| u.bot))
+    {
         let w = px(crate::ui::profile_bot::W).min(vp.width);
         let h = px(crate::ui::profile_bot::height(f32::from(vp.height)));
         out.push(crate::ui::popout_motion::modal_card(
@@ -216,7 +251,9 @@ pub fn overlays(app: &PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixA
     out
 }
 
-pub use phoenix_profile_ui::card::{TAB_BOARD, TAB_FRIENDS, TAB_SERVERS, TAB_WISHLIST, set_modal_tab};
+pub use phoenix_profile_ui::card::{
+    TAB_BOARD, TAB_FRIENDS, TAB_SERVERS, TAB_WISHLIST, set_modal_tab,
+};
 pub use phoenix_profile_ui::profile_view::{ProfileViewHost, banner_buttons, roles_section};
 use phoenix_profile_ui::profile_view::{modal_card, popout_card};
 
@@ -233,16 +270,28 @@ impl ProfileViewHost for PhoenixApp {
         crate::ui::profile_toolbar::relationship_button(self, user, cx)
     }
 
-    fn edit_profile_button(user: Id, guild: Option<Id>, cx: &mut Context<Self>) -> gpui::Stateful<Div> {
+    fn edit_profile_button(
+        user: Id,
+        guild: Option<Id>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<Div> {
         crate::ui::profile_toolbar::edit_profile_button(user, guild, cx)
     }
 
     fn open_profile_overflow(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::ProfileOverflow { user, guild }, pos, window)
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::ProfileOverflow { user, guild },
+            pos,
+            window,
+        )
     }
 
     fn open_friend_actions(user: Id, pos: Point<Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::FriendActions(user), pos, window)
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::FriendActions(user),
+            pos,
+            window,
+        )
     }
 
     fn open_shop_look_menu(user: Id, pos: Point<Pixels>, window: &mut Window) {
@@ -261,27 +310,50 @@ impl ProfileViewHost for PhoenixApp {
         PhoenixApp::open_mod_view(self, guild, user, cx)
     }
 
-    fn stream_activity_card(&self, user: Id, entity: gpui::Entity<Self>, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn stream_activity_card(
+        &self,
+        user: Id,
+        entity: gpui::Entity<Self>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         crate::ui::voice_row::stream_activity_card(self, user, entity, cx)
     }
 
-    fn activity_card(&self, a: &crate::presence::Activity, n: usize, bot: bool, user: Id, cx: &mut Context<Self>) -> Option<AnyElement> {
+    fn activity_card(
+        &self,
+        a: &crate::presence::Activity,
+        n: usize,
+        bot: bool,
+        user: Id,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         crate::ui::dm_profile_panel::activity_card(self, a, n, bot, user, false, cx)
     }
 
     fn in_guild_voice(&self, user: Id, guild: Id) -> bool {
-        self.channels.values().any(|c| c.guild == Some(guild) && c.voice_users.contains(&user))
+        self.channels
+            .values()
+            .any(|c| c.guild == Some(guild) && c.voice_users.contains(&user))
     }
 
     fn profile_failed(&self, user: Id) -> bool {
-        matches!(self.people.profile_requests.borrow().get(&user), Some(crate::presence::ProfileRequestState::Failed(_)))
+        matches!(
+            self.people.profile_requests.borrow().get(&user),
+            Some(crate::presence::ProfileRequestState::Failed(_))
+        )
     }
 
     fn retry_profile(&mut self, user: Id, cx: &mut Context<Self>) {
         crate::ui::dm_profile_panel::retry_profile(self, user, cx)
     }
 
-    fn open_mutual_profile(&mut self, user: Id, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_mutual_profile(
+        &mut self,
+        user: Id,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.people.modal = None;
         self.open_profile(user, None, at, window, cx);
     }
@@ -305,13 +377,24 @@ impl SectionsHost for PhoenixApp {
 
     fn open_wishlist_menu(add: bool, pos: Point<Pixels>, window: &mut Window) {
         use crate::ui::extra_menus::{Target, open};
-        open(if add { Target::WishlistAdd } else { Target::WishlistMore(None) }, pos, window)
+        open(
+            if add {
+                Target::WishlistAdd
+            } else {
+                Target::WishlistMore(None)
+            },
+            pos,
+            window,
+        )
     }
 }
 
 impl HeaderHost for PhoenixApp {
     fn member_roles(&self, guild: Id, user: Id) -> Option<&[Id]> {
-        self.members.get(&guild).and_then(|ms| ms.iter().find(|m| m.user == user)).map(|m| m.roles.as_slice())
+        self.members
+            .get(&guild)
+            .and_then(|ms| ms.iter().find(|m| m.user == user))
+            .map(|m| m.roles.as_slice())
     }
 
     fn list_nick(&self, guild: Id, user: Id) -> Option<SharedString> {
@@ -339,7 +422,15 @@ impl HeaderHost for PhoenixApp {
         crate::ui::extra_menus::open(crate::ui::extra_menus::Target::Image(url), pos, window)
     }
 
-    fn open_tag_popout(&mut self, guild: Id, tag: SharedString, badge: Option<SharedString>, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    fn open_tag_popout(
+        &mut self,
+        guild: Id,
+        tag: SharedString,
+        badge: Option<SharedString>,
+        pos: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::open_tag_popout(self, guild, tag, badge, pos, window, cx)
     }
 }

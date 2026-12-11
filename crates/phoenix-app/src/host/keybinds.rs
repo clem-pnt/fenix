@@ -17,7 +17,12 @@ impl phoenix_settings_ui::keybinds_view::KeybindsHost for PhoenixApp {
         crate::keybinds::add(list);
     }
 
-    fn edit_keybind(&mut self, id: u64, f: impl FnOnce(&mut crate::keybinds::Keybind), cx: &mut Context<Self>) {
+    fn edit_keybind(
+        &mut self,
+        id: u64,
+        f: impl FnOnce(&mut crate::keybinds::Keybind),
+        cx: &mut Context<Self>,
+    ) {
         crate::keybinds::edit(self, id, f, cx);
     }
 
@@ -42,6 +47,12 @@ impl phoenix_settings_ui::keybinds_view::KeybindsHost for PhoenixApp {
     }
 
     fn open_voice_pick(&mut self, keybind: u64) {
-        crate::actions::open_modal(crate::ui::modals::Modal::VoicePick(crate::ui::modals::voice_pick::VoicePick { keybind, search: None }), None);
+        crate::actions::open_modal(
+            crate::ui::modals::Modal::VoicePick(crate::ui::modals::voice_pick::VoicePick {
+                keybind,
+                search: None,
+            }),
+            None,
+        );
     }
 }

@@ -1,6 +1,8 @@
-pub use phoenix_mock::demo_account::{DEV_ENV, ID, active, enabled_with, gated, saved_user, targets_for, user};
 use phoenix_chat_ui::history::HistoryHost as _;
 use phoenix_mock::demo_account::fresh_sink;
+pub use phoenix_mock::demo_account::{
+    DEV_ENV, ID, active, enabled_with, gated, saved_user, targets_for, user,
+};
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -41,7 +43,13 @@ pub fn parked_id() -> Option<u64> {
 }
 
 pub fn targets(me: u64) -> Vec<crate::model::User> {
-    targets_for(enabled(), me, active(), parked_id(), crate::saved_accounts::load())
+    targets_for(
+        enabled(),
+        me,
+        active(),
+        parked_id(),
+        crate::saved_accounts::load(),
+    )
 }
 
 pub fn badge() -> gpui::Div {
@@ -64,7 +72,9 @@ pub fn badge() -> gpui::Div {
 
 pub fn notice(_app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
     use crate::theme::{c, generated::idx, m, tok, z};
-    use gpui::{InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div};
+    use gpui::{
+        InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div,
+    };
     if !shown() {
         return None;
     }
@@ -133,11 +143,21 @@ impl PhoenixApp {
         }
         let Some(sink) = fresh_sink() else { return };
         let real = self.backend.clone();
-        let leave = self.vc.voice_channel.is_some().then(|| real.join_voice(None));
+        let leave = self
+            .vc
+            .voice_channel
+            .is_some()
+            .then(|| real.join_voice(None));
         let suspend = leave.is_none().then(|| real.suspend());
         self.reset_for_switch(cx);
         let http = cx.http_client();
-        PARKED.with(|p| *p.borrow_mut() = Some(Parked { real_id: self.me.id.0, backend: real.clone(), http }));
+        PARKED.with(|p| {
+            *p.borrow_mut() = Some(Parked {
+                real_id: self.me.id.0,
+                backend: real.clone(),
+                http,
+            })
+        });
         start_offline();
         cx.set_http_client(crate::demo_media::client());
         let demo: Arc<dyn Backend> = Arc::new(MockBackend::new());
@@ -166,7 +186,9 @@ impl PhoenixApp {
     }
 
     pub fn leave_demo(&mut self, cx: &mut Context<Self>) {
-        let Some(parked) = PARKED.with(|p| p.borrow_mut().take()) else { return };
+        let Some(parked) = PARKED.with(|p| p.borrow_mut().take()) else {
+            return;
+        };
         let Some(sink) = fresh_sink() else {
             PARKED.with(|p| *p.borrow_mut() = Some(parked));
             return;

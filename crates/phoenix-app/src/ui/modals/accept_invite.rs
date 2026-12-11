@@ -11,7 +11,15 @@ use crate::{
 };
 
 pub fn open_loading(code: &str) {
-    open_modal(Modal::AcceptInvite(Box::new(State { code: code.to_owned(), invite: None, busy: false, error: None })), None);
+    open_modal(
+        Modal::AcceptInvite(Box::new(State {
+            code: code.to_owned(),
+            invite: None,
+            busy: false,
+            error: None,
+        })),
+        None,
+    );
 }
 
 fn is_for(m: &Option<Modal>, code: &str) -> bool {
@@ -37,16 +45,32 @@ pub fn close_if(code: &str) {
 pub fn member_route(app: &PhoenixApp, p: &InvitePreview) -> Option<Target> {
     let channel = p.channel_id.filter(|c| app.channels.contains_key(c));
     match p.guild {
-        Some(g) if app.guilds.iter().any(|x| x.id == g) => Some(Target::Channel { guild: Some(g), channel, message: None }),
+        Some(g) if app.guilds.iter().any(|x| x.id == g) => Some(Target::Channel {
+            guild: Some(g),
+            channel,
+            message: None,
+        }),
         Some(_) => None,
-        None => channel.map(|c| Target::Channel { guild: None, channel: Some(c), message: None }),
+        None => channel.map(|c| Target::Channel {
+            guild: None,
+            channel: Some(c),
+            message: None,
+        }),
     }
 }
 
 pub fn joined_route(p: &InvitePreview) -> Option<Target> {
     match (p.guild, p.channel_id) {
-        (Some(g), ch) => Some(Target::Channel { guild: Some(g), channel: ch, message: None }),
-        (None, Some(ch)) => Some(Target::Channel { guild: None, channel: Some(ch), message: None }),
+        (Some(g), ch) => Some(Target::Channel {
+            guild: Some(g),
+            channel: ch,
+            message: None,
+        }),
+        (None, Some(ch)) => Some(Target::Channel {
+            guild: None,
+            channel: Some(ch),
+            message: None,
+        }),
         (None, None) => None,
     }
 }
@@ -59,8 +83,12 @@ impl AcceptInviteHost for PhoenixApp {
 
 fn accept(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     let taken = with_modal(|m| {
-        let Some(Modal::AcceptInvite(s)) = m else { return None };
-        let Some(Ok(p)) = s.invite.clone().filter(|_| !s.busy) else { return None };
+        let Some(Modal::AcceptInvite(s)) = m else {
+            return None;
+        };
+        let Some(Ok(p)) = s.invite.clone().filter(|_| !s.busy) else {
+            return None;
+        };
         s.busy = true;
         s.error = None;
         Some((s.code.clone(), p))
@@ -72,22 +100,26 @@ fn accept(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         cx.notify();
         return;
     }
-    app.nav_request(NavRequest::AcceptInvite(code.clone(), "Desktop Invite Modal"), cx, move |this, res, cx| match res {
-        Ok(_) => {
-            close_if(&code);
-            if let Some(t) = joined_route(&preview) {
-                crate::deeplink::route_when_ready(this, t, cx);
+    app.nav_request(
+        NavRequest::AcceptInvite(code.clone(), "Desktop Invite Modal"),
+        cx,
+        move |this, res, cx| match res {
+            Ok(_) => {
+                close_if(&code);
+                if let Some(t) = joined_route(&preview) {
+                    crate::deeplink::route_when_ready(this, t, cx);
+                }
             }
-        }
-        Err(e) => with_modal(|m| {
-            if let Some(Modal::AcceptInvite(s)) = m
-                && s.code == code
-            {
-                s.busy = false;
-                s.error = Some(e.0.into());
-            }
-        }),
-    });
+            Err(e) => with_modal(|m| {
+                if let Some(Modal::AcceptInvite(s)) = m
+                    && s.code == code
+                {
+                    s.busy = false;
+                    s.error = Some(e.0.into());
+                }
+            }),
+        },
+    );
     cx.notify();
 }
 
@@ -97,14 +129,40 @@ mod tests {
     use crate::model::Id;
 
     fn preview(guild: Option<u64>, channel: Option<u64>) -> InvitePreview {
-        InvitePreview { code: "abc".into(), guild: guild.map(Id), channel_id: channel.map(Id), ..Default::default() }
+        InvitePreview {
+            code: "abc".into(),
+            guild: guild.map(Id),
+            channel_id: channel.map(Id),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn joining_routes_to_the_invite_channel() {
-        assert_eq!(joined_route(&preview(Some(1), Some(2))), Some(Target::Channel { guild: Some(Id(1)), channel: Some(Id(2)), message: None }));
-        assert_eq!(joined_route(&preview(Some(1), None)), Some(Target::Channel { guild: Some(Id(1)), channel: None, message: None }));
-        assert_eq!(joined_route(&preview(None, Some(5))), Some(Target::Channel { guild: None, channel: Some(Id(5)), message: None }));
+        assert_eq!(
+            joined_route(&preview(Some(1), Some(2))),
+            Some(Target::Channel {
+                guild: Some(Id(1)),
+                channel: Some(Id(2)),
+                message: None
+            })
+        );
+        assert_eq!(
+            joined_route(&preview(Some(1), None)),
+            Some(Target::Channel {
+                guild: Some(Id(1)),
+                channel: None,
+                message: None
+            })
+        );
+        assert_eq!(
+            joined_route(&preview(None, Some(5))),
+            Some(Target::Channel {
+                guild: None,
+                channel: Some(Id(5)),
+                message: None
+            })
+        );
         assert_eq!(joined_route(&preview(None, None)), None);
     }
 
@@ -112,9 +170,13 @@ mod tests {
     fn modal_state_follows_its_own_code() {
         open_loading("abc");
         show("other", Err(()));
-        assert!(with_modal(|m| matches!(m, Some(Modal::AcceptInvite(s)) if s.invite.is_none())));
+        assert!(with_modal(
+            |m| matches!(m, Some(Modal::AcceptInvite(s)) if s.invite.is_none())
+        ));
         show("abc", Err(()));
-        assert!(with_modal(|m| matches!(m, Some(Modal::AcceptInvite(s)) if matches!(s.invite, Some(Err(()))))));
+        assert!(with_modal(
+            |m| matches!(m, Some(Modal::AcceptInvite(s)) if matches!(s.invite, Some(Err(()))))
+        ));
         close_if("other");
         assert!(with_modal(|m| m.is_some()));
         close_if("abc");

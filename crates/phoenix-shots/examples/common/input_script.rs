@@ -2,8 +2,9 @@ use phoenix_app::ui::chat::state::ChatActionsHost;
 use std::{collections::HashMap, time::Duration};
 
 use gpui::{
-    AnyWindowHandle, Bounds, Entity, HeadlessAppContext, Keystroke, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    Pixels, PlatformInput, Point, ScrollDelta, ScrollEvent, ScrollSource, TouchPhase, point, px,
+    AnyWindowHandle, Bounds, Entity, HeadlessAppContext, Keystroke, Modifiers, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, PlatformInput, Point, ScrollDelta,
+    ScrollEvent, ScrollSource, TouchPhase, point, px,
 };
 use phoenix_app::app::PhoenixApp;
 
@@ -24,7 +25,10 @@ pub fn settle(cx: &HeadlessAppContext) {
                 c.get()
             });
             if n == 1 || n.is_power_of_two() {
-                println!("QA note settle stopped after {} ms with tasks still queued ({n} times so far)", t0.elapsed().as_millis());
+                println!(
+                    "QA note settle stopped after {} ms with tasks still queued ({n} times so far)",
+                    t0.elapsed().as_millis()
+                );
             }
             break;
         }
@@ -51,12 +55,17 @@ fn split_item(a: &str) -> anyhow::Result<(&str, Option<i64>, &str)> {
         return Ok((name, None, corner));
     };
     let (item, corner) = rest.split_once('.').unwrap_or((rest, "c"));
-    let item = item.parse().map_err(|_| anyhow::anyhow!("bad item #{item}"))?;
+    let item = item
+        .parse()
+        .map_err(|_| anyhow::anyhow!("bad item #{item}"))?;
     Ok((name, Some(item), corner))
 }
 
 fn last(a: &PhoenixApp) -> Option<&phoenix_app::model::Message> {
-    a.sel.channel.and_then(|c| a.messages.get(&c)).and_then(|e| e.msgs.last())
+    a.sel
+        .channel
+        .and_then(|c| a.messages.get(&c))
+        .and_then(|e| e.msgs.last())
 }
 
 pub struct Env<'a> {
@@ -93,21 +102,35 @@ pub fn run(cx: &mut HeadlessAppContext, env: &Env, script: &str) -> anyhow::Resu
         mouse: point(px(1.), px(1.)),
         report: Report::default(),
     };
-    let (scale, zoom, vp) = cx.update_window(env.win, |_, window, _| (window.scale_factor(), window.page_zoom(), window.viewport_size()))?;
+    let (scale, zoom, vp) = cx.update_window(env.win, |_, window, _| {
+        (
+            window.scale_factor(),
+            window.page_zoom(),
+            window.viewport_size(),
+        )
+    })?;
     println!("QA before scale={scale} zoom={zoom} viewport={vp:?}");
-    let scale = std::env::var("PHX_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(scale);
+    let scale = std::env::var("PHX_SCALE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(scale);
     cx.update_window(env.win, |_, window, _| window.activate_window())?;
     r.frames(cx, 300);
     cx.update_window(env.win, |_, window, _| window.set_scale_factor(scale))?;
     r.frames(cx, 200);
-    let (zoom, vp) = cx.update_window(env.win, |_, window, _| (window.page_zoom(), window.viewport_size()))?;
+    let (zoom, vp) = cx.update_window(env.win, |_, window, _| {
+        (window.page_zoom(), window.viewport_size())
+    })?;
     println!("QA window scale={scale} zoom={zoom} viewport={vp:?}");
     for (n, line) in script_lines(script).iter().map(String::as_str).enumerate() {
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
         if let Err(e) = r.exec(cx, line) {
-            let msg = phoenix_app::diagnostics::one_line(&format!("[{}] line {n} `{line}`: {e:#}", r.step));
+            let msg = phoenix_app::diagnostics::one_line(&format!(
+                "[{}] line {n} `{line}`: {e:#}",
+                r.step
+            ));
             println!("QA KO {msg}");
             r.report.ko.push(msg);
         }
@@ -131,11 +154,18 @@ fn button(s: Option<&str>) -> MouseButton {
 }
 
 fn num(s: Option<&str>, what: &str) -> anyhow::Result<f32> {
-    s.ok_or_else(|| anyhow::anyhow!("missing {what}"))?.parse().map_err(|_| anyhow::anyhow!("bad {what}"))
+    s.ok_or_else(|| anyhow::anyhow!("missing {what}"))?
+        .parse()
+        .map_err(|_| anyhow::anyhow!("bad {what}"))
 }
 
 fn corner(b: Bounds<Pixels>, c: &str) -> Point<Pixels> {
-    let (l, t, r, bt) = (b.origin.x, b.origin.y, b.origin.x + b.size.width, b.origin.y + b.size.height);
+    let (l, t, r, bt) = (
+        b.origin.x,
+        b.origin.y,
+        b.origin.x + b.size.width,
+        b.origin.y + b.size.height,
+    );
     let (cx, cy) = (b.center().x, b.center().y);
     match c {
         "tl" => point(l, t),
@@ -167,9 +197,20 @@ impl Run<'_, '_> {
         }
     }
 
-    fn record(&mut self, cx: &mut HeadlessAppContext, name: &str, n: usize, fps: f64) -> anyhow::Result<()> {
-        let (sf, vp) = cx.update_window(self.env.win, |_, window, _| (window.scale_factor(), window.viewport_size()))?;
-        let (w, h) = ((f32::from(vp.width) * sf).round() as u32, (f32::from(vp.height) * sf).round() as u32);
+    fn record(
+        &mut self,
+        cx: &mut HeadlessAppContext,
+        name: &str,
+        n: usize,
+        fps: f64,
+    ) -> anyhow::Result<()> {
+        let (sf, vp) = cx.update_window(self.env.win, |_, window, _| {
+            (window.scale_factor(), window.viewport_size())
+        })?;
+        let (w, h) = (
+            (f32::from(vp.width) * sf).round() as u32,
+            (f32::from(vp.height) * sf).round() as u32,
+        );
         let t0 = std::time::Instant::now();
         let mut last = t0;
         let mut frames = Vec::with_capacity(n);
@@ -200,19 +241,39 @@ impl Run<'_, '_> {
         }
         let mut list = String::from("ffconcat version 1.0\n");
         for (i, (file, at)) in frames.iter().enumerate() {
-            let next = frames.get(i + 1).map_or(Duration::from_secs_f64(1. / fps), |(_, t)| t.saturating_sub(*at));
-            let base = std::path::Path::new(file).file_name().and_then(|f| f.to_str()).unwrap_or(file);
-            list.push_str(&format!("file '{base}'\nduration {:.4}\n", next.as_secs_f64()));
+            let next = frames
+                .get(i + 1)
+                .map_or(Duration::from_secs_f64(1. / fps), |(_, t)| {
+                    t.saturating_sub(*at)
+                });
+            let base = std::path::Path::new(file)
+                .file_name()
+                .and_then(|f| f.to_str())
+                .unwrap_or(file);
+            list.push_str(&format!(
+                "file '{base}'\nduration {:.4}\n",
+                next.as_secs_f64()
+            ));
         }
         if let Some((file, _)) = frames.last() {
-            let base = std::path::Path::new(file).file_name().and_then(|f| f.to_str()).unwrap_or(file);
+            let base = std::path::Path::new(file)
+                .file_name()
+                .and_then(|f| f.to_str())
+                .unwrap_or(file);
             list.push_str(&format!("file '{base}'\n"));
         }
         let concat = format!("{}-{name}.ffconcat", self.env.stem);
         std::fs::write(&concat, list)?;
         let span = frames.last().map_or(0., |(_, t)| t.as_secs_f64());
-        let real = if span > 0. { n.saturating_sub(1) as f64 / span } else { fps };
-        println!("QA record [{}] {name}: {n} frames, asked {fps} fps, got {real:.1} fps, {concat}", self.step);
+        let real = if span > 0. {
+            n.saturating_sub(1) as f64 / span
+        } else {
+            fps
+        };
+        println!(
+            "QA record [{}] {name}: {n} frames, asked {fps} fps, got {real:.1} fps, {concat}",
+            self.step
+        );
         self.report.shots.push(concat);
         Ok(())
     }
@@ -226,7 +287,12 @@ impl Run<'_, '_> {
         Ok(())
     }
 
-    fn anchor(&self, cx: &mut HeadlessAppContext, name: &str, item: Option<i64>) -> anyhow::Result<Bounds<Pixels>> {
+    fn anchor(
+        &self,
+        cx: &mut HeadlessAppContext,
+        name: &str,
+        item: Option<i64>,
+    ) -> anyhow::Result<Bounds<Pixels>> {
         let v = self.env.app.clone();
         let win = self.env.win;
         let vp = cx.update_window(win, |_, window, _| window.viewport_size())?;
@@ -244,7 +310,9 @@ impl Run<'_, '_> {
                     let n = list.item_count() as i64;
                     let ix = if i < 0 { n + i } else { i };
                     anyhow::ensure!((0..n).contains(&ix), "{name} has {n} items, not #{i}");
-                    return list.bounds_for_item(ix as usize).ok_or_else(|| anyhow::anyhow!("{name} item #{ix} is not laid out"));
+                    return list
+                        .bounds_for_item(ix as usize)
+                        .ok_or_else(|| anyhow::anyhow!("{name} item #{ix} is not laid out"));
                 }
                 let b = list.viewport_bounds();
                 anyhow::ensure!(b.size.height > px(0.), "{name} is not on screen");
@@ -252,12 +320,23 @@ impl Run<'_, '_> {
             }
             match name {
                 "settings" => {
-                    let b = a.settings.as_ref().map(|s| s.scroll.bounds()).ok_or_else(|| anyhow::anyhow!("settings are closed"))?;
-                    anyhow::ensure!(b.size.height > px(0.), "settings scroll area is not laid out");
+                    let b = a
+                        .settings
+                        .as_ref()
+                        .map(|s| s.scroll.bounds())
+                        .ok_or_else(|| anyhow::anyhow!("settings are closed"))?;
+                    anyhow::ensure!(
+                        b.size.height > px(0.),
+                        "settings scroll area is not laid out"
+                    );
                     Ok(b)
                 }
-                "window" => Ok(Bounds { origin: point(px(0.), px(0.)), size: vp }),
-                "video" => phoenix_app::ui::chat::video_player::shot_bounds(cx).ok_or_else(|| anyhow::anyhow!("no video player on screen")),
+                "window" => Ok(Bounds {
+                    origin: point(px(0.), px(0.)),
+                    size: vp,
+                }),
+                "video" => phoenix_app::ui::chat::video_player::shot_bounds(cx)
+                    .ok_or_else(|| anyhow::anyhow!("no video player on screen")),
                 _ => anyhow::bail!("unknown anchor @{name}"),
             }
         })
@@ -274,36 +353,92 @@ impl Run<'_, '_> {
             let k = cx.update_window(self.env.win, |_, window, _| window.page_zoom())?;
             point(p.x * k, p.y * k)
         } else {
-            let (x, y) = base.split_once(',').ok_or_else(|| anyhow::anyhow!("bad point {spec}"))?;
+            let (x, y) = base
+                .split_once(',')
+                .ok_or_else(|| anyhow::anyhow!("bad point {spec}"))?;
             point(px(x.parse()?), px(y.parse()?))
         };
         if let Some(off) = off {
-            let (dx, dy) = off.split_once(',').ok_or_else(|| anyhow::anyhow!("bad offset in {spec}"))?;
+            let (dx, dy) = off
+                .split_once(',')
+                .ok_or_else(|| anyhow::anyhow!("bad offset in {spec}"))?;
             p = point(p.x + px(dx.parse()?), p.y + px(dy.parse()?));
         }
         Ok(p)
     }
 
-    fn mv(&mut self, cx: &mut HeadlessAppContext, at: Point<Pixels>, pressed: Option<MouseButton>) -> anyhow::Result<()> {
+    fn mv(
+        &mut self,
+        cx: &mut HeadlessAppContext,
+        at: Point<Pixels>,
+        pressed: Option<MouseButton>,
+    ) -> anyhow::Result<()> {
         self.mouse = at;
-        self.send(cx, PlatformInput::MouseMove(MouseMoveEvent { position: at, pressed_button: pressed, modifiers: self.mods }))
+        self.send(
+            cx,
+            PlatformInput::MouseMove(MouseMoveEvent {
+                position: at,
+                pressed_button: pressed,
+                modifiers: self.mods,
+            }),
+        )
     }
 
-    fn down(&mut self, cx: &mut HeadlessAppContext, at: Point<Pixels>, b: MouseButton, count: usize) -> anyhow::Result<()> {
-        self.send(cx, PlatformInput::MouseDown(MouseDownEvent { button: b, position: at, modifiers: self.mods, click_count: count, first_mouse: false }))
+    fn down(
+        &mut self,
+        cx: &mut HeadlessAppContext,
+        at: Point<Pixels>,
+        b: MouseButton,
+        count: usize,
+    ) -> anyhow::Result<()> {
+        self.send(
+            cx,
+            PlatformInput::MouseDown(MouseDownEvent {
+                button: b,
+                position: at,
+                modifiers: self.mods,
+                click_count: count,
+                first_mouse: false,
+            }),
+        )
     }
 
-    fn up(&mut self, cx: &mut HeadlessAppContext, at: Point<Pixels>, b: MouseButton, count: usize) -> anyhow::Result<()> {
-        self.send(cx, PlatformInput::MouseUp(MouseUpEvent { button: b, position: at, modifiers: self.mods, click_count: count }))
+    fn up(
+        &mut self,
+        cx: &mut HeadlessAppContext,
+        at: Point<Pixels>,
+        b: MouseButton,
+        count: usize,
+    ) -> anyhow::Result<()> {
+        self.send(
+            cx,
+            PlatformInput::MouseUp(MouseUpEvent {
+                button: b,
+                position: at,
+                modifiers: self.mods,
+                click_count: count,
+            }),
+        )
     }
 
-    fn scroll(&mut self, cx: &mut HeadlessAppContext, at: Point<Pixels>, delta: ScrollDelta) -> anyhow::Result<()> {
+    fn scroll(
+        &mut self,
+        cx: &mut HeadlessAppContext,
+        at: Point<Pixels>,
+        delta: ScrollDelta,
+    ) -> anyhow::Result<()> {
         if at != self.mouse {
             self.mv(cx, at, None)?;
         }
         self.send(
             cx,
-            PlatformInput::Scroll(ScrollEvent { position: at, delta, modifiers: self.mods, touch_phase: TouchPhase::Moved, source: ScrollSource::Pointer }),
+            PlatformInput::Scroll(ScrollEvent {
+                position: at,
+                delta,
+                modifiers: self.mods,
+                touch_phase: TouchPhase::Moved,
+                source: ScrollSource::Pointer,
+            }),
         )
     }
 
@@ -317,14 +452,20 @@ impl Run<'_, '_> {
     }
 
     fn region_hash(&mut self, cx: &mut HeadlessAppContext, name: &str) -> anyhow::Result<String> {
-        let [x, y, w, h] = *self.regions.get(name).ok_or_else(|| anyhow::anyhow!("unknown region {name}"))?;
+        let [x, y, w, h] = *self
+            .regions
+            .get(name)
+            .ok_or_else(|| anyhow::anyhow!("unknown region {name}"))?;
         cx.update_window(self.env.win, |_, window, _| window.refresh())?;
         cx.simulate_frame_request(self.env.win);
         settle(cx);
         let img = cx.capture_screenshot(self.env.win)?;
         let s = cx.update_window(self.env.win, |_, window, _| window.scale_factor())?;
         let (x0, y0) = ((x * s) as u32, (y * s) as u32);
-        let (x1, y1) = ((((x + w) * s) as u32).min(img.width()), (((y + h) * s) as u32).min(img.height()));
+        let (x1, y1) = (
+            (((x + w) * s) as u32).min(img.width()),
+            (((y + h) * s) as u32).min(img.height()),
+        );
         let mut hash: u64 = 0xcbf29ce484222325;
         for yy in y0..y1 {
             for xx in x0..x1 {
@@ -351,19 +492,40 @@ impl Run<'_, '_> {
             let y = |p: Point<Pixels>| format!("{:.1}", -f32::from(p.y));
             Ok(match name {
                 "chat_y" => y(a.lists.message_list.scroll_px_offset_for_scrollbar()),
-                "chat_max" => format!("{:.1}", f32::from(a.lists.message_list.max_offset_for_scrollbar().y)),
-                "chat_end" => format!("{:.1}", f32::from(a.lists.message_list.max_offset_for_scrollbar().y) + f32::from(a.lists.message_list.scroll_px_offset_for_scrollbar().y)),
-                "chat_item" => a.lists.message_list.logical_scroll_top().item_ix.to_string(),
+                "chat_max" => format!(
+                    "{:.1}",
+                    f32::from(a.lists.message_list.max_offset_for_scrollbar().y)
+                ),
+                "chat_end" => format!(
+                    "{:.1}",
+                    f32::from(a.lists.message_list.max_offset_for_scrollbar().y)
+                        + f32::from(a.lists.message_list.scroll_px_offset_for_scrollbar().y)
+                ),
+                "chat_item" => a
+                    .lists
+                    .message_list
+                    .logical_scroll_top()
+                    .item_ix
+                    .to_string(),
                 "chat_items" => a.lists.message_list.item_count().to_string(),
-                "chat_thumb" => format!("{:.1}", phoenix_app::ui::chat::scrollbar::auto_thumb(&a.lists.message_list)),
+                "chat_thumb" => format!(
+                    "{:.1}",
+                    phoenix_app::ui::chat::scrollbar::auto_thumb(&a.lists.message_list)
+                ),
                 "chat_skeleton" => b(phoenix_app::ui::chat::rows::skeleton_shown(a)),
                 "at_bottom" => b(a.chat.at_bottom),
                 "sidebar_y" => y(a.lists.sidebar_list.scroll_px_offset_for_scrollbar()),
                 "members_y" => y(a.lists.member_list.scroll_px_offset_for_scrollbar()),
                 "guilds_y" => y(a.lists.guild_list.scroll_px_offset_for_scrollbar()),
                 "settings" => b(a.settings.is_some()),
-                "settings_y" => a.settings.as_ref().map_or_else(|| "-".into(), |s| y(s.scroll.offset())),
-                "channel" => a.sel.channel.map_or_else(|| "-".into(), |c| c.0.to_string()),
+                "settings_y" => a
+                    .settings
+                    .as_ref()
+                    .map_or_else(|| "-".into(), |s| y(s.scroll.offset())),
+                "channel" => a
+                    .sel
+                    .channel
+                    .map_or_else(|| "-".into(), |c| c.0.to_string()),
                 "guild" => a.sel.guild.map_or_else(|| "-".into(), |g| g.0.to_string()),
                 "msgmenu" => b(a.chat.menu.is_some()),
                 "navmenu" => b(phoenix_app::ui::nav_menus::is_open()),
@@ -372,38 +534,75 @@ impl Run<'_, '_> {
                 "profile" => b(a.people.modal.is_some()),
                 "modal" => b(phoenix_app::actions::with_modal(|m| m.is_some())),
                 "switcher" => b(a.switcher.is_some()),
-                "menus" => b(a.chat.menu.is_some() || phoenix_app::ui::nav_menus::is_open() || phoenix_app::ui::user_menu::is_open()),
+                "menus" => b(a.chat.menu.is_some()
+                    || phoenix_app::ui::nav_menus::is_open()
+                    || phoenix_app::ui::user_menu::is_open()),
                 "composer" => a.composer.read(cx).value().to_string(),
                 "ac" => cx
                     .try_global::<phoenix_app::ui::autocomplete::Autocomplete>()
                     .and_then(|s| s.active.as_ref())
                     .map_or(0, |s| s.items.len())
                     .to_string(),
-                "video_t" => phoenix_app::ui::chat::video_player::shot_time(cx).map_or_else(|| "-1".into(), |t| format!("{t:.2}")),
-                "fullscreen" => b(phoenix_app::ui::chat::video_player::fullscreen_layer(cx).is_some()),
+                "video_t" => phoenix_app::ui::chat::video_player::shot_time(cx)
+                    .map_or_else(|| "-1".into(), |t| format!("{t:.2}")),
+                "fullscreen" => {
+                    b(phoenix_app::ui::chat::video_player::fullscreen_layer(cx).is_some())
+                }
                 "flash" => a.chat.flash.map_or_else(|| "-".into(), |m| m.0.to_string()),
-                "replying" => a.composing.replying_to.map_or_else(|| "-".into(), |m| m.0.to_string()),
-                "messages" => a.sel.channel.and_then(|c| a.messages.get(&c)).map_or(0, |e| e.msgs.len()).to_string(),
-                "reached_start" => b(a.sel.channel.and_then(|c| a.messages.get(&c)).is_some_and(|e| e.reached_start)),
-                "oldest" => a.sel.channel.and_then(|c| a.messages.get(&c)).and_then(|e| e.msgs.first()).map_or_else(|| "-".into(), |m| m.id.0.to_string()),
+                "replying" => a
+                    .composing
+                    .replying_to
+                    .map_or_else(|| "-".into(), |m| m.0.to_string()),
+                "messages" => a
+                    .sel
+                    .channel
+                    .and_then(|c| a.messages.get(&c))
+                    .map_or(0, |e| e.msgs.len())
+                    .to_string(),
+                "reached_start" => b(a
+                    .sel
+                    .channel
+                    .and_then(|c| a.messages.get(&c))
+                    .is_some_and(|e| e.reached_start)),
+                "oldest" => a
+                    .sel
+                    .channel
+                    .and_then(|c| a.messages.get(&c))
+                    .and_then(|e| e.msgs.first())
+                    .map_or_else(|| "-".into(), |m| m.id.0.to_string()),
                 "last" => last(a).map_or_else(|| "-".into(), |m| m.id.0.to_string()),
                 "last_mine" => b(last(a).is_some_and(|m| m.author == a.me.id)),
-                "last_reply" => last(a).and_then(|m| m.reply_to).map_or_else(|| "-".into(), |m| m.0.to_string()),
+                "last_reply" => last(a)
+                    .and_then(|m| m.reply_to)
+                    .map_or_else(|| "-".into(), |m| m.0.to_string()),
                 "last_files" => last(a).map_or(0, |m| m.attachments.len()).to_string(),
                 "last_embeds" => last(a).map_or(0, |m| m.embeds.len()).to_string(),
                 "last_thread" => b(last(a).is_some_and(|m| m.thread.is_some())),
-                "last_reactions" => last(a).map_or(0, |m| m.reactions.iter().filter(|r| r.me).count()).to_string(),
-                "last_burst" => last(a).map_or(0, |m| m.reactions.iter().filter(|r| r.me_burst).count()).to_string(),
+                "last_reactions" => last(a)
+                    .map_or(0, |m| m.reactions.iter().filter(|r| r.me).count())
+                    .to_string(),
+                "last_burst" => last(a)
+                    .map_or(0, |m| m.reactions.iter().filter(|r| r.me_burst).count())
+                    .to_string(),
                 "last_pinned" => b(last(a).is_some_and(|m| m.pinned)),
                 "last_edited" => b(last(a).is_some_and(|m| m.edited)),
                 "last_forward" => b(last(a).is_some_and(|m| m.forward.is_some())),
                 "last_flags" => last(a).map_or(0, |m| m.flags).to_string(),
-                "tail" => a
-                    .sel.channel
-                    .and_then(|c| a.messages.get(&c))
-                    .map_or_else(|| "-".into(), |e| e.msgs.iter().rev().take(6).map(|m| format!("{}:{:?}", m.id.0 % 100_000, m.kind)).collect::<Vec<_>>().join(",")),
+                "tail" => a.sel.channel.and_then(|c| a.messages.get(&c)).map_or_else(
+                    || "-".into(),
+                    |e| {
+                        e.msgs
+                            .iter()
+                            .rev()
+                            .take(6)
+                            .map(|m| format!("{}:{:?}", m.id.0 % 100_000, m.kind))
+                            .collect::<Vec<_>>()
+                            .join(",")
+                    },
+                ),
                 "dupes" => a
-                    .sel.channel
+                    .sel
+                    .channel
                     .and_then(|c| a.messages.get(&c))
                     .map_or(0, |e| {
                         let mut ids: Vec<u64> = e.msgs.iter().map(|m| m.id.0).collect();
@@ -413,21 +612,65 @@ impl Run<'_, '_> {
                         n - ids.len()
                     })
                     .to_string(),
-                "rows" => a.sel.channel.and_then(|c| a.messages.get(&c)).map_or_else(|| "-".into(), |e| format!("{}/{}", e.msgs.len(), e.rendered.len())),
+                "rows" => a.sel.channel.and_then(|c| a.messages.get(&c)).map_or_else(
+                    || "-".into(),
+                    |e| format!("{}/{}", e.msgs.len(), e.rendered.len()),
+                ),
                 "inbox" => b(a.parity.inbox.open),
                 "threads_panel" => b(a.parity.threads_open),
-                "thread" => a.chat.thread.as_ref().map_or_else(|| if a.thread_form_open() { "form".into() } else { "-".into() }, |t| t.thread.id.0.to_string()),
-                "pins" => a.chat.pins.as_ref().map_or_else(|| "-1".into(), |p| if p.loading { "-2".into() } else { p.msgs.len().to_string() }),
+                "thread" => a.chat.thread.as_ref().map_or_else(
+                    || {
+                        if a.thread_form_open() {
+                            "form".into()
+                        } else {
+                            "-".into()
+                        }
+                    },
+                    |t| t.thread.id.0.to_string(),
+                ),
+                "pins" => a.chat.pins.as_ref().map_or_else(
+                    || "-1".into(),
+                    |p| {
+                        if p.loading {
+                            "-2".into()
+                        } else {
+                            p.msgs.len().to_string()
+                        }
+                    },
+                ),
                 "members_shown" => b(a.view.show_members),
                 "help" => b(phoenix_app::shortcuts::help_open()),
-                "last_app" => last(a).and_then(|m| m.application_id).map_or_else(|| "-".into(), |m| m.0.to_string()),
-                "last_text" => last(a).filter(|m| m.channel.0 == SANDBOX).map_or_else(|| "-".into(), |m| m.content.chars().take(90).collect()),
+                "last_app" => last(a)
+                    .and_then(|m| m.application_id)
+                    .map_or_else(|| "-".into(), |m| m.0.to_string()),
+                "last_text" => last(a)
+                    .filter(|m| m.channel.0 == SANDBOX)
+                    .map_or_else(|| "-".into(), |m| m.content.chars().take(90).collect()),
                 "sending" => a.chat.sending.len().to_string(),
                 "uploads" => a.chat.uploads.len().to_string(),
-                "chat_error" => a.chat.error.as_ref().map_or_else(|| "-".into(), ToString::to_string),
-                "typing" => a.sel.channel.and_then(|c| a.composing.typing.get(&c)).map_or(0, Vec::len).to_string(),
-                "typing_any" => a.composing.typing.values().map(Vec::len).sum::<usize>().to_string(),
-                "typing_label" => a.composing.typing_label.as_ref().map_or_else(|| "-".into(), ToString::to_string),
+                "chat_error" => a
+                    .chat
+                    .error
+                    .as_ref()
+                    .map_or_else(|| "-".into(), ToString::to_string),
+                "typing" => a
+                    .sel
+                    .channel
+                    .and_then(|c| a.composing.typing.get(&c))
+                    .map_or(0, Vec::len)
+                    .to_string(),
+                "typing_any" => a
+                    .composing
+                    .typing
+                    .values()
+                    .map(Vec::len)
+                    .sum::<usize>()
+                    .to_string(),
+                "typing_label" => a
+                    .composing
+                    .typing_label
+                    .as_ref()
+                    .map_or_else(|| "-".into(), ToString::to_string),
                 "unread_guilds" => a.guilds.iter().filter(|g| g.unread).count().to_string(),
                 "mention_total" => a.guilds.iter().map(|g| g.mentions).sum::<u32>().to_string(),
                 "unreads" => a
@@ -440,30 +683,48 @@ impl Run<'_, '_> {
                 "search" => cx
                     .try_global::<phoenix_app::ui::search::Search>()
                     .and_then(|s| s.0.as_ref())
-                    .map_or(-1, |s| s.page.as_ref().map_or(0, |p| p.messages.len() as i64))
+                    .map_or(-1, |s| {
+                        s.page.as_ref().map_or(0, |p| p.messages.len() as i64)
+                    })
                     .to_string(),
-                "picker" => phoenix_app::ui::pickers::open_tab(cx).map_or_else(|| "-".into(), |(t, _)| format!("{t:?}")),
-                "audio_t" => phoenix_app::ui::chat::voice_message::playback(cx).map_or_else(|| "-1".into(), |t| format!("{t:.2}")),
+                "picker" => phoenix_app::ui::pickers::open_tab(cx)
+                    .map_or_else(|| "-".into(), |(t, _)| format!("{t:?}")),
+                "audio_t" => phoenix_app::ui::chat::voice_message::playback(cx)
+                    .map_or_else(|| "-1".into(), |t| format!("{t:.2}")),
                 "theme" => format!("{:?}", a.prefs.synced.theme),
                 "notify_on" => b(phoenix_app::notifications::enabled()),
                 "notify_sounds" => b(a.prefs.local.notification_sounds),
                 "zoom" => a.prefs.local.zoom.to_string(),
                 "font" => format!("{:.0}", a.prefs.local.font_size),
-                "settings_error" => a.settings.as_ref().and_then(|s| s.error.as_ref()).map_or_else(|| "-".into(), ToString::to_string),
+                "settings_error" => a
+                    .settings
+                    .as_ref()
+                    .and_then(|s| s.error.as_ref())
+                    .map_or_else(|| "-".into(), ToString::to_string),
                 _ => anyhow::bail!("unknown probe {name}"),
             })
         })
     }
 
-    fn check(&mut self, cx: &mut HeadlessAppContext, args: &[&str]) -> anyhow::Result<(bool, String)> {
-        let probe = *args.first().ok_or_else(|| anyhow::anyhow!("expect needs a probe"))?;
-        let op = *args.get(1).ok_or_else(|| anyhow::anyhow!("expect needs an operator"))?;
+    fn check(
+        &mut self,
+        cx: &mut HeadlessAppContext,
+        args: &[&str],
+    ) -> anyhow::Result<(bool, String)> {
+        let probe = *args
+            .first()
+            .ok_or_else(|| anyhow::anyhow!("expect needs a probe"))?;
+        let op = *args
+            .get(1)
+            .ok_or_else(|| anyhow::anyhow!("expect needs an operator"))?;
         let want = args.get(2..).map(|r| r.join(" ")).unwrap_or_default();
         let got = self.probe(cx, probe)?;
         let mark = self.marks.get(probe).cloned();
         let f = |s: &str| s.parse::<f64>().ok();
         let base = match op {
-            "changed" | "same" | "up" | "down" => mark.clone().ok_or_else(|| anyhow::anyhow!("no mark for {probe}"))?,
+            "changed" | "same" | "up" | "down" => mark
+                .clone()
+                .ok_or_else(|| anyhow::anyhow!("no mark for {probe}"))?,
             _ => want.clone(),
         };
         let thr = f(&want).unwrap_or(0.5);
@@ -483,7 +744,10 @@ impl Run<'_, '_> {
             ("~", ..) => got.contains(&base),
             _ => anyhow::bail!("cannot compare {probe}={got:?} {op} {base:?}"),
         };
-        let detail = format!("{probe} {op} {want} (got {got}{})", mark.map(|m| format!(", mark {m}")).unwrap_or_default());
+        let detail = format!(
+            "{probe} {op} {want} (got {got}{})",
+            mark.map(|m| format!(", mark {m}")).unwrap_or_default()
+        );
         Ok((ok, detail))
     }
 
@@ -575,22 +839,41 @@ impl Run<'_, '_> {
                 let total = num(args.get(1).copied(), "pixels")?;
                 let n = num(args.get(2).copied(), "events").unwrap_or(20.).max(1.) as usize;
                 for _ in 0..n {
-                    self.scroll(cx, at, ScrollDelta::Pixels(point(px(0.), px(total / n as f32))))?;
+                    self.scroll(
+                        cx,
+                        at,
+                        ScrollDelta::Pixels(point(px(0.), px(total / n as f32))),
+                    )?;
                     self.frames(cx, 8);
                 }
             }
             "key" | "keys" => {
                 for k in &args {
-                    let ks = Keystroke::parse_with_os(k, gpui::OperatingSystem::Linux).map_err(|e| anyhow::anyhow!("bad keystroke {k}: {e:?}"))?;
+                    let ks = Keystroke::parse_with_os(k, gpui::OperatingSystem::Linux)
+                        .map_err(|e| anyhow::anyhow!("bad keystroke {k}: {e:?}"))?;
                     self.key(cx, ks)?;
                     self.frames(cx, 60);
                 }
             }
             "type" => {
                 for ch in rest.chars() {
-                    let key = if ch == ' ' { "space".to_string() } else { ch.to_lowercase().to_string() };
-                    let mods = Modifiers { shift: ch.is_uppercase(), ..Default::default() };
-                    self.key(cx, Keystroke { modifiers: mods, key, key_char: Some(ch.to_string()) })?;
+                    let key = if ch == ' ' {
+                        "space".to_string()
+                    } else {
+                        ch.to_lowercase().to_string()
+                    };
+                    let mods = Modifiers {
+                        shift: ch.is_uppercase(),
+                        ..Default::default()
+                    };
+                    self.key(
+                        cx,
+                        Keystroke {
+                            modifiers: mods,
+                            key,
+                            key_char: Some(ch.to_string()),
+                        },
+                    )?;
                 }
                 self.frames(cx, 150);
             }
@@ -612,16 +895,23 @@ impl Run<'_, '_> {
                     "bottom" => Box::new(phoenix_app::shortcuts::ChatBottom),
                     _ => anyhow::bail!("unknown action {rest}"),
                 };
-                cx.update_window(self.env.win, |_, window, cx| window.dispatch_action(action, cx))?;
+                cx.update_window(self.env.win, |_, window, cx| {
+                    window.dispatch_action(action, cx)
+                })?;
                 self.frames(cx, 100);
             }
             "region" => {
-                let name = args.first().ok_or_else(|| anyhow::anyhow!("region needs a name"))?.to_string();
+                let name = args
+                    .first()
+                    .ok_or_else(|| anyhow::anyhow!("region needs a name"))?
+                    .to_string();
                 let spec = args.get(1).copied().unwrap_or_default();
                 let r: Vec<f32> = if let Some(a) = spec.strip_prefix('@') {
                     let b = self.anchor(cx, a, None)?;
                     let k = cx.update_window(self.env.win, |_, window, _| window.page_zoom())?;
-                    [b.origin.x, b.origin.y, b.size.width, b.size.height].map(|v| f32::from(v) * k).to_vec()
+                    [b.origin.x, b.origin.y, b.size.width, b.size.height]
+                        .map(|v| f32::from(v) * k)
+                        .to_vec()
                 } else {
                     spec.split(',').filter_map(|v| v.parse().ok()).collect()
                 };
@@ -629,7 +919,11 @@ impl Run<'_, '_> {
                 self.regions.insert(name, [r[0], r[1], r[2], r[3]]);
             }
             "shot" => {
-                let path = format!("{}-{}.png", self.env.stem, args.first().copied().unwrap_or("shot"));
+                let path = format!(
+                    "{}-{}.png",
+                    self.env.stem,
+                    args.first().copied().unwrap_or("shot")
+                );
                 (self.env.shoot)(cx, &path)?;
                 self.report.shots.push(path);
             }
@@ -637,8 +931,14 @@ impl Run<'_, '_> {
                 let name = args.first().copied().unwrap_or("rec");
                 let spec = args.get(1).copied().unwrap_or("30@30");
                 let (n, fps) = spec.split_once('@').unwrap_or((spec, "30"));
-                let n: usize = n.parse().map_err(|_| anyhow::anyhow!("bad frame count {n}"))?;
-                let fps: f64 = fps.parse().ok().filter(|f: &f64| *f > 0.).ok_or_else(|| anyhow::anyhow!("bad fps {fps}"))?;
+                let n: usize = n
+                    .parse()
+                    .map_err(|_| anyhow::anyhow!("bad frame count {n}"))?;
+                let fps: f64 = fps
+                    .parse()
+                    .ok()
+                    .filter(|f: &f64| *f > 0.)
+                    .ok_or_else(|| anyhow::anyhow!("bad fps {fps}"))?;
                 self.record(cx, name, n, fps)?;
             }
             "print" => {
@@ -666,7 +966,10 @@ impl Run<'_, '_> {
                     self.frames(cx, 100);
                     (ok, detail) = self.check(cx, &args[1..])?;
                 }
-                self.verdict(ok, format!("{detail} after {} ms", t0.elapsed().as_millis()));
+                self.verdict(
+                    ok,
+                    format!("{detail} after {} ms", t0.elapsed().as_millis()),
+                );
             }
             "text" => {
                 let text = raw.replace("\\n", "\n");
@@ -685,8 +988,16 @@ impl Run<'_, '_> {
             }
             "clip_image" => {
                 let bytes = std::fs::read(rest)?;
-                let format = if rest.ends_with(".jpg") || rest.ends_with(".jpeg") { gpui::ImageFormat::Jpeg } else { gpui::ImageFormat::Png };
-                let item = gpui::ClipboardItem { entries: vec![gpui::ClipboardEntry::Image(gpui::Image::from_bytes(format, bytes))] };
+                let format = if rest.ends_with(".jpg") || rest.ends_with(".jpeg") {
+                    gpui::ImageFormat::Jpeg
+                } else {
+                    gpui::ImageFormat::Png
+                };
+                let item = gpui::ClipboardItem {
+                    entries: vec![gpui::ClipboardEntry::Image(gpui::Image::from_bytes(
+                        format, bytes,
+                    ))],
+                };
                 cx.update(|cx| cx.write_to_clipboard(item));
             }
             "jump" => {
@@ -701,11 +1012,22 @@ impl Run<'_, '_> {
                 self.frames(cx, 1500);
             }
             "thread" => {
-                let wanted = if rest.is_empty() { None } else { Some(phoenix_app::model::Id(rest.parse()?)) };
+                let wanted = if rest.is_empty() {
+                    None
+                } else {
+                    Some(phoenix_app::model::Id(rest.parse()?))
+                };
                 let found = cx.update_window(self.env.win, |_, window, cx| {
                     self.env.app.update(cx, |app, cx| {
                         let ch = app.sel.channel?;
-                        let known = app.messages.get(&ch)?.msgs.iter().rev().filter_map(|m| m.thread.clone()).find(|t| wanted.is_none_or(|w| w == t.id));
+                        let known = app
+                            .messages
+                            .get(&ch)?
+                            .msgs
+                            .iter()
+                            .rev()
+                            .filter_map(|m| m.thread.clone())
+                            .find(|t| wanted.is_none_or(|w| w == t.id));
                         if let Some(t) = known {
                             let id = t.id;
                             app.open_thread(t, window, cx);
@@ -715,10 +1037,12 @@ impl Run<'_, '_> {
                             return None;
                         }
                         app.open_create_thread(ch, window, cx);
-                        app.thread_form_open().then(|| "new thread form".to_string())
+                        app.thread_form_open()
+                            .then(|| "new thread form".to_string())
                     })
                 })?;
-                let what = found.ok_or_else(|| anyhow::anyhow!("no thread {rest} in the loaded messages"))?;
+                let what = found
+                    .ok_or_else(|| anyhow::anyhow!("no thread {rest} in the loaded messages"))?;
                 println!("QA value [{}] opened {what}", self.step);
                 self.frames(cx, 1500);
             }

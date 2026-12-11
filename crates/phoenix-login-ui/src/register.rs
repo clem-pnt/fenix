@@ -5,8 +5,9 @@ use std::{
 
 use chrono::Datelike as _;
 use gpui::{
-    AnyElement, AppContext as _, Context, Entity, Focusable, FontWeight, HighlightStyle, InteractiveText, IntoElement, ParentElement, SharedString,
-    StyledText, Styled, Subscription, Window, div, prelude::*,
+    AnyElement, AppContext as _, Context, Entity, Focusable, FontWeight, HighlightStyle,
+    InteractiveText, IntoElement, ParentElement, SharedString, Styled, StyledText, Subscription,
+    Window, div, prelude::*,
 };
 use gpui_component::input::{InputEvent, InputState};
 use phoenix_backend::{
@@ -56,7 +57,9 @@ pub fn underage_locked_at(at: Option<Instant>, now: Instant) -> bool {
 }
 
 pub fn is_underage_anonymous() -> bool {
-    UNDERAGE_AT.lock().is_ok_and(|at| underage_locked_at(*at, Instant::now()))
+    UNDERAGE_AT
+        .lock()
+        .is_ok_and(|at| underage_locked_at(*at, Instant::now()))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,9 +112,17 @@ pub fn year_options(current: i32) -> Vec<i32> {
     (0..YEARS).map(|i| current - i).collect()
 }
 
-pub fn dob_date(day: Option<i32>, month: Option<i32>, year: Option<i32>) -> Option<Option<chrono::NaiveDate>> {
+pub fn dob_date(
+    day: Option<i32>,
+    month: Option<i32>,
+    year: Option<i32>,
+) -> Option<Option<chrono::NaiveDate>> {
     let (d, m, y) = (day?, month?, year?);
-    Some(chrono::NaiveDate::from_ymd_opt(y, u32::try_from(m).ok()?, u32::try_from(d).ok()?))
+    Some(chrono::NaiveDate::from_ymd_opt(
+        y,
+        u32::try_from(m).ok()?,
+        u32::try_from(d).ok()?,
+    ))
 }
 
 pub fn dob_string(date: chrono::NaiveDate) -> String {
@@ -119,7 +130,10 @@ pub fn dob_string(date: chrono::NaiveDate) -> String {
 }
 
 pub fn username_error(name: &str) -> Option<SharedString> {
-    if !name.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '.') {
+    if !name
+        .chars()
+        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '.')
+    {
         return Some(phoenix_i18n::t!("register.username_hint"));
     }
     if name.contains("..") {
@@ -127,13 +141,23 @@ pub fn username_error(name: &str) -> Option<SharedString> {
     }
     let len = name.encode_utf16().count();
     if !(USERNAME_MIN..=USERNAME_MAX).contains(&len) {
-        return Some(phoenix_i18n::t!("register.username_length", min = USERNAME_MIN, max = USERNAME_MAX));
+        return Some(phoenix_i18n::t!(
+            "register.username_length",
+            min = USERNAME_MIN,
+            max = USERNAME_MAX
+        ));
     }
     None
 }
 
 pub fn join_errors(errors: &[String]) -> String {
-    errors.iter().map(|e| e.strip_suffix('.').unwrap_or(e)).collect::<Vec<_>>().join(". ").trim().to_owned()
+    errors
+        .iter()
+        .map(|e| e.strip_suffix('.').unwrap_or(e))
+        .collect::<Vec<_>>()
+        .join(". ")
+        .trim()
+        .to_owned()
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -160,7 +184,12 @@ pub fn merge_fields(api: &mut Vec<(String, Vec<String>)>, fields: Vec<(String, S
 }
 
 pub fn missing(email: &str, username: &str, password: &str, dob: bool) -> Missing {
-    Missing { email: email.is_empty(), username: username.is_empty(), password: password.is_empty(), dob: !dob }
+    Missing {
+        email: email.is_empty(),
+        username: username.is_empty(),
+        password: password.is_empty(),
+        dob: !dob,
+    }
 }
 
 pub fn can_submit(meta_loaded: bool, consent: bool, rate_limited: bool) -> bool {
@@ -190,7 +219,10 @@ pub struct RegisterForm {
 
 impl RegisterForm {
     pub fn api_error(&self, key: &str) -> Option<String> {
-        self.api.iter().find(|(k, _)| k == key).map(|(_, v)| join_errors(v))
+        self.api
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| join_errors(v))
     }
 
     pub fn clear_api(&mut self, key: &str) {
@@ -215,39 +247,50 @@ impl RegisterForm {
         match fail {
             RegisterFailure::Fields(fields) => merge_fields(&mut self.api, fields),
             RegisterFailure::Message(m) => self.message = Some(m.into()),
-            RegisterFailure::RetryAfter(secs) => self.retry_until = Some(Instant::now() + Duration::from_secs(secs)),
+            RegisterFailure::RetryAfter(secs) => {
+                self.retry_until = Some(Instant::now() + Duration::from_secs(secs))
+            }
         }
     }
 }
 
-fn watch<H: LoginHost>(entity: &Entity<InputState>, key: &'static str, window: &mut Window, cx: &mut Context<H>) -> Subscription {
-    cx.subscribe_in(entity, window, move |app: &mut H, st, ev: &InputEvent, w, cx| {
-        if !matches!(ev, InputEvent::Change) {
-            return;
-        }
-        let value = st.read(cx).value().to_string();
-        if key == "username" {
-            let lower = value.to_lowercase();
-            if lower != value {
-                st.update(cx, |s, cx| s.set_value(lower, w, cx));
+fn watch<H: LoginHost>(
+    entity: &Entity<InputState>,
+    key: &'static str,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> Subscription {
+    cx.subscribe_in(
+        entity,
+        window,
+        move |app: &mut H, st, ev: &InputEvent, w, cx| {
+            if !matches!(ev, InputEvent::Change) {
+                return;
             }
-        }
-        if key == "global_name" && value.chars().count() > NAME_MAX {
-            let cut: String = value.chars().take(NAME_MAX).collect();
-            st.update(cx, |s, cx| s.set_value(cut, w, cx));
-        }
-        if let Some(f) = app.login_ui_mut().register.as_mut() {
-            let empty = value.is_empty();
-            match key {
-                "email" => f.missing.email = empty,
-                "username" => f.missing.username = empty,
-                "password" => f.missing.password = empty,
-                _ => {}
+            let value = st.read(cx).value().to_string();
+            if key == "username" {
+                let lower = value.to_lowercase();
+                if lower != value {
+                    st.update(cx, |s, cx| s.set_value(lower, w, cx));
+                }
             }
-            f.clear_api(key);
-        }
-        cx.notify();
-    })
+            if key == "global_name" && value.chars().count() > NAME_MAX {
+                let cut: String = value.chars().take(NAME_MAX).collect();
+                st.update(cx, |s, cx| s.set_value(cut, w, cx));
+            }
+            if let Some(f) = app.login_ui_mut().register.as_mut() {
+                let empty = value.is_empty();
+                match key {
+                    "email" => f.missing.email = empty,
+                    "username" => f.missing.username = empty,
+                    "password" => f.missing.password = empty,
+                    _ => {}
+                }
+                f.clear_api(key);
+            }
+            cx.notify();
+        },
+    )
 }
 
 pub fn open<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
@@ -301,11 +344,18 @@ pub fn open<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>)
 }
 
 pub fn close<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
-    let email = app.login_ui().register.as_ref().map(|f| f.email.read(cx).value().to_string()).unwrap_or_default();
+    let email = app
+        .login_ui()
+        .register
+        .as_ref()
+        .map(|f| f.email.read(cx).value().to_string())
+        .unwrap_or_default();
     app.login_ui_mut().register = None;
     app.login_mut().error = None;
     if !email.is_empty() {
-        app.login_mut().email.update(cx, |s, cx| s.set_value(email, window, cx));
+        app.login_mut()
+            .email
+            .update(cx, |s, cx| s.set_value(email, window, cx));
     }
     app.login_ui_mut().qr = crate::state::QrState::Idle;
     cx.notify();
@@ -313,7 +363,11 @@ pub fn close<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>
 
 pub fn request(f: &RegisterForm, cx: &gpui::App) -> Option<RegisterRequest> {
     let date = f.date()??;
-    let promo = f.meta.and_then(|m| m.promo_email).filter(|p| p.required).map(|_| f.promo);
+    let promo = f
+        .meta
+        .and_then(|m| m.promo_email)
+        .filter(|p| p.required)
+        .map(|_| f.promo);
     Some(RegisterRequest {
         email: f.email.read(cx).value().to_string(),
         username: f.username.read(cx).value().to_string(),
@@ -326,7 +380,9 @@ pub fn request(f: &RegisterForm, cx: &gpui::App) -> Option<RegisterRequest> {
 }
 
 pub fn submit<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
-    let Some(f) = app.login_ui_mut().register.as_mut() else { return };
+    let Some(f) = app.login_ui_mut().register.as_mut() else {
+        return;
+    };
     if f.meta.is_none() || f.busy || f.rate_limited() {
         return;
     }
@@ -380,18 +436,34 @@ pub fn submit<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
     .detach();
 }
 
-pub fn action<H: LoginHost>(app: &mut H, action: RegisterAction, window: &mut Window, cx: &mut Context<H>) {
+pub fn action<H: LoginHost>(
+    app: &mut H,
+    action: RegisterAction,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) {
     match action {
         RegisterAction::Open => open(app, window, cx),
         RegisterAction::Close => close(app, window, cx),
         RegisterAction::Submit => submit(app, cx),
         RegisterAction::LearnMore => cx.open_url(AGE_GATE_ARTICLE),
-        RegisterAction::ToggleConsent | RegisterAction::TogglePromo | RegisterAction::OpenDob(_) | RegisterAction::PickDob(..) => {
-            let Some(f) = app.login_ui_mut().register.as_mut() else { return };
+        RegisterAction::ToggleConsent
+        | RegisterAction::TogglePromo
+        | RegisterAction::OpenDob(_)
+        | RegisterAction::PickDob(..) => {
+            let Some(f) = app.login_ui_mut().register.as_mut() else {
+                return;
+            };
             match action {
                 RegisterAction::ToggleConsent => f.consent = !f.consent,
                 RegisterAction::TogglePromo => f.promo = !f.promo,
-                RegisterAction::OpenDob(part) => f.open = if f.open == Some(part) { None } else { Some(part) },
+                RegisterAction::OpenDob(part) => {
+                    f.open = if f.open == Some(part) {
+                        None
+                    } else {
+                        Some(part)
+                    }
+                }
                 RegisterAction::PickDob(part, v) => {
                     let before = f.date();
                     match part {
@@ -400,7 +472,11 @@ pub fn action<H: LoginHost>(app: &mut H, action: RegisterAction, window: &mut Wi
                         DobPart::Year => f.year = Some(v),
                     }
                     let order = dob_order(phoenix_i18n::locale());
-                    let next = order.iter().position(|p| *p == part).and_then(|i| order.get(i + 1)).copied();
+                    let next = order
+                        .iter()
+                        .position(|p| *p == part)
+                        .and_then(|i| order.get(i + 1))
+                        .copied();
                     f.open = next;
                     if let Some(Some(_)) = f.date() {
                         f.missing.dob = false;
@@ -427,7 +503,12 @@ fn plain_label(text: SharedString) -> gpui::Div {
 }
 
 fn hint(text: SharedString, color: usize) -> gpui::Div {
-    div().mt(z(8.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(color))).child(text)
+    div()
+        .mt(z(8.))
+        .text_size(z(14.))
+        .line_height(z(18.))
+        .text_color(c(tok(color)))
+        .child(text)
 }
 
 fn month_name(m: i32) -> SharedString {
@@ -456,7 +537,10 @@ fn dob_select<H: LoginHost>(f: &RegisterForm, part: DobPart, cx: &mut Context<H>
         DobPart::Year => f.year,
     };
     let open = f.open == Some(part);
-    let shown: SharedString = value.map_or_else(|| phoenix_i18n::t(part.key(), &[]), |v| option_label(part, v));
+    let shown: SharedString = value.map_or_else(
+        || phoenix_i18n::t(part.key(), &[]),
+        |v| option_label(part, v),
+    );
     let field = div()
         .id(SharedString::from(format!("register-dob-{}", part.slug())))
         .tag(|| format!("register-dob-{}", part.slug()))
@@ -466,11 +550,17 @@ fn dob_select<H: LoginHost>(f: &RegisterForm, part: DobPart, cx: &mut Context<H>
         .items_center()
         .rounded(z(8.))
         .border_1()
-        .border_color(c(tok(if open { idx::INPUT_BORDER_ACTIVE } else { idx::INPUT_BORDER_DEFAULT })))
+        .border_color(c(tok(if open {
+            idx::INPUT_BORDER_ACTIVE
+        } else {
+            idx::INPUT_BORDER_DEFAULT
+        })))
         .hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
         .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
         .cursor_pointer()
-        .on_click(cx.listener(move |a, _, w, cx| a.login_action(LoginAction::Register(RegisterAction::OpenDob(part)), w, cx)))
+        .on_click(cx.listener(move |a, _, w, cx| {
+            a.login_action(LoginAction::Register(RegisterAction::OpenDob(part)), w, cx)
+        }))
         .child(
             div()
                 .flex_1()
@@ -479,7 +569,11 @@ fn dob_select<H: LoginHost>(f: &RegisterForm, part: DobPart, cx: &mut Context<H>
                 .whitespace_nowrap()
                 .text_size(z(16.))
                 .line_height(z(20.))
-                .text_color(c(tok(if value.is_some() { idx::TEXT_STRONG } else { idx::INPUT_PLACEHOLDER_TEXT_DEFAULT })))
+                .text_color(c(tok(if value.is_some() {
+                    idx::TEXT_STRONG
+                } else {
+                    idx::INPUT_PLACEHOLDER_TEXT_DEFAULT
+                })))
                 .child(shown),
         )
         .child(
@@ -490,13 +584,21 @@ fn dob_select<H: LoginHost>(f: &RegisterForm, part: DobPart, cx: &mut Context<H>
                 .items_center()
                 .justify_center()
                 .pr(z(4.))
-                .child(gpui::svg().path("icons/chevron.svg").size(z(20.)).text_color(c(tok(idx::TEXT_STRONG)))),
+                .child(
+                    gpui::svg()
+                        .path("icons/chevron.svg")
+                        .size(z(20.))
+                        .text_color(c(tok(idx::TEXT_STRONG))),
+                ),
         );
     let list = open.then(|| {
         let rows = options(part).into_iter().map(|v| {
             let selected = value == Some(v);
             div()
-                .id(SharedString::from(format!("register-dob-{}-{v}", part.slug())))
+                .id(SharedString::from(format!(
+                    "register-dob-{}-{v}",
+                    part.slug()
+                )))
                 .tag(|| format!("register-dob-{}-{v}", part.slug()))
                 .h(z(OPTION_H))
                 .flex_none()
@@ -511,7 +613,13 @@ fn dob_select<H: LoginHost>(f: &RegisterForm, part: DobPart, cx: &mut Context<H>
                 .when(selected, |d| d.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
                 .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
                 .cursor_pointer()
-                .on_click(cx.listener(move |a, _, w, cx| a.login_action(LoginAction::Register(RegisterAction::PickDob(part, v)), w, cx)))
+                .on_click(cx.listener(move |a, _, w, cx| {
+                    a.login_action(
+                        LoginAction::Register(RegisterAction::PickDob(part, v)),
+                        w,
+                        cx,
+                    )
+                }))
                 .child(option_label(part, v))
         });
         div()
@@ -536,7 +644,10 @@ fn dob_select<H: LoginHost>(f: &RegisterForm, part: DobPart, cx: &mut Context<H>
             .tag(|| format!("register-dob-{}-popout", part.slug()))
             .child(
                 div()
-                    .id(SharedString::from(format!("register-dob-{}-list", part.slug())))
+                    .id(SharedString::from(format!(
+                        "register-dob-{}-list",
+                        part.slug()
+                    )))
                     .pr(z(LIST_GUTTER))
                     .max_h(z(OPTION_H * VISIBLE_OPTIONS as f32))
                     .overflow_y_scroll()
@@ -545,7 +656,11 @@ fn dob_select<H: LoginHost>(f: &RegisterForm, part: DobPart, cx: &mut Context<H>
                     .children(rows),
             )
     });
-    div().relative().child(field).children(list).into_any_element()
+    div()
+        .relative()
+        .child(field)
+        .children(list)
+        .into_any_element()
 }
 
 fn dob_field<H: LoginHost>(f: &RegisterForm, cx: &mut Context<H>) -> AnyElement {
@@ -568,7 +683,14 @@ fn dob_field<H: LoginHost>(f: &RegisterForm, cx: &mut Context<H>) -> AnyElement 
         .flex()
         .flex_col()
         .child(label(phoenix_i18n::t!("register.birthday")))
-        .child(div().mb(z(4.)).w_full().flex().justify_between().children(inputs))
+        .child(
+            div()
+                .mb(z(4.))
+                .w_full()
+                .flex()
+                .justify_between()
+                .children(inputs),
+        )
         .children(error_line(error.as_deref()))
         .into_any_element()
 }
@@ -580,10 +702,15 @@ fn linked(id: &'static str, parts: [SharedString; 5]) -> AnyElement {
     let t1 = t0 + terms.len();
     let p0 = t1 + b.len();
     let p1 = p0 + privacy.len();
-    let style = HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };
+    let style = HighlightStyle {
+        color: Some(c(tok(idx::TEXT_LINK))),
+        ..Default::default()
+    };
     let styled = StyledText::new(full).with_highlights([(t0..t1, style), (p0..p1, style)]);
     InteractiveText::new(id, styled)
-        .on_click(vec![t0..t1, p0..p1], |i, _, cx| cx.open_url(if i == 0 { TOS_LINK } else { PRIVACY_LINK }))
+        .on_click(vec![t0..t1, p0..p1], |i, _, cx| {
+            cx.open_url(if i == 0 { TOS_LINK } else { PRIVACY_LINK })
+        })
         .into_any_element()
 }
 
@@ -604,9 +731,18 @@ fn consent_block<H: LoginHost>(f: &RegisterForm, cx: &mut Context<H>) -> AnyElem
             .mt(z(8.))
             .mb(z(8.))
             .child(
-                checkbox_option_el("register-consent", div().text_color(c(tok(idx::TEXT_SUBTLE))).child(text).into_any_element(), f.consent)
-                    .tag(|| "register-consent".into())
-                    .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::Register(RegisterAction::ToggleConsent), w, cx))),
+                checkbox_option_el(
+                    "register-consent",
+                    div()
+                        .text_color(c(tok(idx::TEXT_SUBTLE)))
+                        .child(text)
+                        .into_any_element(),
+                    f.consent,
+                )
+                .tag(|| "register-consent".into())
+                .on_click(cx.listener(|a, _, w, cx| {
+                    a.login_action(LoginAction::Register(RegisterAction::ToggleConsent), w, cx)
+                })),
             )
             .into_any_element()
     } else {
@@ -620,27 +756,49 @@ fn consent_block<H: LoginHost>(f: &RegisterForm, cx: &mut Context<H>) -> AnyElem
                 phoenix_i18n::t!("register.subtext_c"),
             ],
         );
-        div().mt(z(8.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_SUBTLE))).child(text).into_any_element()
+        div()
+            .mt(z(8.))
+            .text_size(z(14.))
+            .line_height(z(18.))
+            .text_color(c(tok(idx::TEXT_SUBTLE)))
+            .child(text)
+            .into_any_element()
     }
 }
 
 fn promo_block<H: LoginHost>(f: &RegisterForm, cx: &mut Context<H>) -> Option<AnyElement> {
     f.meta.and_then(|m| m.promo_email).filter(|p| p.required)?;
-    let text = div().text_color(c(tok(idx::TEXT_SUBTLE))).child(phoenix_i18n::t!("register.promo"));
+    let text = div()
+        .text_color(c(tok(idx::TEXT_SUBTLE)))
+        .child(phoenix_i18n::t!("register.promo"));
     Some(
         div()
             .mt(z(8.))
             .child(
                 checkbox_option_el("register-promo", text.into_any_element(), f.promo)
                     .tag(|| "register-promo".into())
-                    .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::Register(RegisterAction::TogglePromo), w, cx))),
+                    .on_click(cx.listener(|a, _, w, cx| {
+                        a.login_action(LoginAction::Register(RegisterAction::TogglePromo), w, cx)
+                    })),
             )
             .into_any_element(),
     )
 }
 
-fn text_field(id: &'static str, state: &Entity<InputState>, error: Option<&str>, trailing: Option<AnyElement>, window: &Window, cx: &gpui::App) -> AnyElement {
-    div().flex().flex_col().child(field(state, 40., 12., error.is_some(), trailing, window, cx).tag(|| id.into())).children(error_line(error)).into_any_element()
+fn text_field(
+    id: &'static str,
+    state: &Entity<InputState>,
+    error: Option<&str>,
+    trailing: Option<AnyElement>,
+    window: &Window,
+    cx: &gpui::App,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .child(field(state, 40., 12., error.is_some(), trailing, window, cx).tag(|| id.into()))
+        .children(error_line(error))
+        .into_any_element()
 }
 
 fn reveal<H: LoginHost>(revealed: bool, cx: &mut Context<H>) -> AnyElement {
@@ -656,13 +814,24 @@ fn reveal<H: LoginHost>(revealed: bool, cx: &mut Context<H>) -> AnyElement {
         .cursor_pointer()
         .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE))))
         .on_click(cx.listener(|a, _, w, cx| {
-            let Some(f) = a.login_ui_mut().register.as_mut() else { return };
+            let Some(f) = a.login_ui_mut().register.as_mut() else {
+                return;
+            };
             f.reveal = !f.reveal;
             let masked = !f.reveal;
             f.password.update(cx, |s, cx| s.set_masked(masked, w, cx));
             cx.notify();
         }))
-        .child(gpui::svg().path(phoenix_theme::icons::path(if revealed { "eye-slash" } else { "eye" })).size(z(16.)).text_color(c(tok(idx::TEXT_STRONG))))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path(if revealed {
+                    "eye-slash"
+                } else {
+                    "eye"
+                }))
+                .size(z(16.))
+                .text_color(c(tok(idx::TEXT_STRONG))),
+        )
         .into_any_element()
 }
 
@@ -671,11 +840,23 @@ pub fn underage_page<H: LoginHost>(min_age: Option<u32>, cx: &mut Context<H>) ->
         Some(age) => phoenix_i18n::t!("register.underage_min", age = age),
         None => phoenix_i18n::t!("register.underage_country"),
     };
-    let learn = button("register-learn-more", phoenix_i18n::t!("register.learn_more"), BtnKind::Primary)
-        .w_full()
-        .gap(z(4.))
-        .child(gpui::svg().path(phoenix_theme::icons::path("link-external")).flex_none().size(z(16.)).text_color(gpui::white()))
-        .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::Register(RegisterAction::LearnMore), w, cx)));
+    let learn = button(
+        "register-learn-more",
+        phoenix_i18n::t!("register.learn_more"),
+        BtnKind::Primary,
+    )
+    .w_full()
+    .gap(z(4.))
+    .child(
+        gpui::svg()
+            .path(phoenix_theme::icons::path("link-external"))
+            .flex_none()
+            .size(z(16.))
+            .text_color(gpui::white()),
+    )
+    .on_click(cx.listener(|a, _, w, cx| {
+        a.login_action(LoginAction::Register(RegisterAction::LearnMore), w, cx)
+    }));
     card()
         .id("register-underage")
         .w(z(480.))
@@ -703,64 +884,165 @@ pub fn underage_page<H: LoginHost>(min_age: Option<u32>, cx: &mut Context<H>) ->
         .into_any_element()
 }
 
-pub fn render<H: LoginHost>(f: &RegisterForm, window: &mut Window, cx: &mut Context<H>) -> AnyElement {
+pub fn render<H: LoginHost>(
+    f: &RegisterForm,
+    window: &mut Window,
+    cx: &mut Context<H>,
+) -> AnyElement {
     if is_underage_anonymous() || f.api_error("date_of_birth").is_some() {
         return underage_page(f.meta.and_then(|m| m.minimum_age), cx);
     }
     let req = phoenix_i18n::t!("register.required").to_string();
-    let email_err = if f.missing.email { Some(req.clone()) } else { f.api_error("email").or_else(|| f.api_error("phone")) };
-    let user_err = if f.missing.username { Some(req.clone()) } else { f.api_error("username") };
-    let pass_err = if f.missing.password { Some(req.clone()) } else { f.api_error("password") };
+    let email_err = if f.missing.email {
+        Some(req.clone())
+    } else {
+        f.api_error("email").or_else(|| f.api_error("phone"))
+    };
+    let user_err = if f.missing.username {
+        Some(req.clone())
+    } else {
+        f.api_error("username")
+    };
+    let pass_err = if f.missing.password {
+        Some(req.clone())
+    } else {
+        f.api_error("password")
+    };
     let name_err = f.api_error("global_name");
     let name_focused = f.global_name.read(cx).focus_handle(cx).is_focused(window);
     let user_focused = f.username.read(cx).focus_handle(cx).is_focused(window);
     let username = f.username.read(cx).value().to_string();
-    let local = (!username.is_empty()).then(|| username_error(&username)).flatten();
+    let local = (!username.is_empty())
+        .then(|| username_error(&username))
+        .flatten();
     let user_hint = (user_focused || local.is_some()).then(|| match &local {
         Some(e) => hint(e.clone(), idx::TEXT_FEEDBACK_CRITICAL),
-        None => hint(phoenix_i18n::t!("register.username_hint"), idx::TEXT_DEFAULT),
+        None => hint(
+            phoenix_i18n::t!("register.username_hint"),
+            idx::TEXT_DEFAULT,
+        ),
     });
     let enabled = can_submit(f.meta.is_some(), f.consent, f.rate_limited());
-    let submit = button("register-submit", if f.busy { SharedString::from("…") } else { phoenix_i18n::t!("register.submit") }, BtnKind::Primary)
-        .w_full()
-        .when(!enabled, |b| b.opacity(0.5).cursor_not_allowed())
-        .when(!enabled && f.meta.is_some() && !f.consent && !f.rate_limited(), |b| b.tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!("register.consent_needed"))))
-        .when(enabled, |b| b.on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::Register(RegisterAction::Submit), w, cx))));
-    let message = f.message.clone().map(|m| div().mt(z(20.)).text_size(z(14.)).line_height(z(18.)).text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child(m));
+    let submit = button(
+        "register-submit",
+        if f.busy {
+            SharedString::from("…")
+        } else {
+            phoenix_i18n::t!("register.submit")
+        },
+        BtnKind::Primary,
+    )
+    .w_full()
+    .when(!enabled, |b| b.opacity(0.5).cursor_not_allowed())
+    .when(
+        !enabled && f.meta.is_some() && !f.consent && !f.rate_limited(),
+        |b| {
+            b.tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
+                "register.consent_needed"
+            )))
+        },
+    )
+    .when(enabled, |b| {
+        b.on_click(cx.listener(|a, _, w, cx| {
+            a.login_action(LoginAction::Register(RegisterAction::Submit), w, cx)
+        }))
+    });
+    let message = f.message.clone().map(|m| {
+        div()
+            .mt(z(20.))
+            .text_size(z(14.))
+            .line_height(z(18.))
+            .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
+            .child(m)
+    });
     let body = div()
         .mt(z(20.))
         .flex()
         .flex_col()
-        .child(div().mb(z(20.)).flex().flex_col().child(label(phoenix_i18n::t!("register.email"))).child(text_field("register-email", &f.email, email_err.as_deref(), None, window, cx)))
+        .child(
+            div()
+                .mb(z(20.))
+                .flex()
+                .flex_col()
+                .child(label(phoenix_i18n::t!("register.email")))
+                .child(text_field(
+                    "register-email",
+                    &f.email,
+                    email_err.as_deref(),
+                    None,
+                    window,
+                    cx,
+                )),
+        )
         .child(
             div()
                 .mb(z(if name_focused { 8. } else { 20. }))
                 .flex()
                 .flex_col()
                 .child(plain_label(phoenix_i18n::t!("register.display_name")))
-                .child(text_field("register-display-name", &f.global_name, name_err.as_deref(), None, window, cx)),
+                .child(text_field(
+                    "register-display-name",
+                    &f.global_name,
+                    name_err.as_deref(),
+                    None,
+                    window,
+                    cx,
+                )),
         )
-        .when(name_focused, |d| d.child(div().mb(z(20.)).child(hint(phoenix_i18n::t!("register.display_name_hint"), idx::TEXT_DEFAULT).mt(z(0.)))))
+        .when(name_focused, |d| {
+            d.child(
+                div().mb(z(20.)).child(
+                    hint(
+                        phoenix_i18n::t!("register.display_name_hint"),
+                        idx::TEXT_DEFAULT,
+                    )
+                    .mt(z(0.)),
+                ),
+            )
+        })
         .child(
             div()
                 .mb(z(if user_hint.is_some() { 8. } else { 20. }))
                 .flex()
                 .flex_col()
                 .child(label(phoenix_i18n::t!("register.username")))
-                .child(text_field("register-username", &f.username, user_err.as_deref(), None, window, cx)),
+                .child(text_field(
+                    "register-username",
+                    &f.username,
+                    user_err.as_deref(),
+                    None,
+                    window,
+                    cx,
+                )),
         )
         .children(user_hint.map(|h| div().mb(z(20.)).child(h.mt(z(0.)))))
-        .child(div().flex().flex_col().child(label(phoenix_i18n::t!("register.password"))).child(text_field("register-password", &f.password, pass_err.as_deref(), Some(reveal(f.reveal, cx)), window, cx)))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .child(label(phoenix_i18n::t!("register.password")))
+                .child(text_field(
+                    "register-password",
+                    &f.password,
+                    pass_err.as_deref(),
+                    Some(reveal(f.reveal, cx)),
+                    window,
+                    cx,
+                )),
+        )
         .child(dob_field(f, cx))
         .children(promo_block(f, cx))
         .child(consent_block(f, cx))
         .child(div().mt(z(20.)).child(submit))
         .children(message)
         .child(
-            div()
-                .mt(z(20.))
-                .flex()
-                .child(text_link("register-login", phoenix_i18n::t!("register.have_account")).tag(|| "register-login".into()).on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::Register(RegisterAction::Close), w, cx)))),
+            div().mt(z(20.)).flex().child(
+                text_link("register-login", phoenix_i18n::t!("register.have_account"))
+                    .tag(|| "register-login".into())
+                    .on_click(cx.listener(|a, _, w, cx| {
+                        a.login_action(LoginAction::Register(RegisterAction::Close), w, cx)
+                    })),
+            ),
         );
     card()
         .id("register-card")
@@ -789,9 +1071,18 @@ mod tests {
 
     #[test]
     fn dob_fields_follow_the_locale_date_order() {
-        assert_eq!(dob_order("en-US"), [DobPart::Month, DobPart::Day, DobPart::Year]);
-        assert_eq!(dob_order("fr"), [DobPart::Day, DobPart::Month, DobPart::Year]);
-        assert_eq!(dob_order("ja"), [DobPart::Year, DobPart::Month, DobPart::Day]);
+        assert_eq!(
+            dob_order("en-US"),
+            [DobPart::Month, DobPart::Day, DobPart::Year]
+        );
+        assert_eq!(
+            dob_order("fr"),
+            [DobPart::Day, DobPart::Month, DobPart::Year]
+        );
+        assert_eq!(
+            dob_order("ja"),
+            [DobPart::Year, DobPart::Month, DobPart::Day]
+        );
     }
 
     #[test]
@@ -804,9 +1095,15 @@ mod tests {
     fn dob_is_parsed_like_moment_strict_dd_mm_yyyy() {
         assert_eq!(dob_date(Some(1), Some(2), None), None);
         assert_eq!(dob_date(Some(31), Some(2), Some(2000)), Some(None));
-        assert_eq!(dob_date(Some(29), Some(2), Some(2000)), Some(chrono::NaiveDate::from_ymd_opt(2000, 2, 29)));
+        assert_eq!(
+            dob_date(Some(29), Some(2), Some(2000)),
+            Some(chrono::NaiveDate::from_ymd_opt(2000, 2, 29))
+        );
         assert_eq!(dob_date(Some(29), Some(2), Some(2001)), Some(None));
-        assert_eq!(dob_string(chrono::NaiveDate::from_ymd_opt(2001, 3, 4).unwrap()), "2001-03-04");
+        assert_eq!(
+            dob_string(chrono::NaiveDate::from_ymd_opt(2001, 3, 4).unwrap()),
+            "2001-03-04"
+        );
     }
 
     #[test]
@@ -816,15 +1113,30 @@ mod tests {
         assert!(username_error("a").is_some());
         assert!(username_error(&"a".repeat(33)).is_some());
         assert_eq!(username_error(&"a".repeat(32)), None);
-        assert_eq!(username_error("bad name"), Some(phoenix_i18n::t!("register.username_hint")));
-        assert_eq!(username_error("a..b"), Some(phoenix_i18n::t!("register.username_dots")));
-        assert_eq!(username_error("é..a"), Some(phoenix_i18n::t!("register.username_hint")));
+        assert_eq!(
+            username_error("bad name"),
+            Some(phoenix_i18n::t!("register.username_hint"))
+        );
+        assert_eq!(
+            username_error("a..b"),
+            Some(phoenix_i18n::t!("register.username_dots"))
+        );
+        assert_eq!(
+            username_error("é..a"),
+            Some(phoenix_i18n::t!("register.username_hint"))
+        );
     }
 
     #[test]
     fn api_errors_are_joined_without_trailing_dots() {
-        assert_eq!(join_errors(&["Too short.".into(), "Too common.".into()]), "Too short. Too common");
-        assert_eq!(join_errors(&["Email is already registered.".into()]), "Email is already registered");
+        assert_eq!(
+            join_errors(&["Too short.".into(), "Too common.".into()]),
+            "Too short. Too common"
+        );
+        assert_eq!(
+            join_errors(&["Email is already registered.".into()]),
+            "Email is already registered"
+        );
     }
 
     #[test]
@@ -844,14 +1156,24 @@ mod tests {
         let now = Instant::now();
         assert!(!underage_locked_at(None, now));
         assert!(underage_locked_at(Some(now), now));
-        assert!(underage_locked_at(Some(now), now + Duration::from_secs(2 * 3600 - 1)));
+        assert!(underage_locked_at(
+            Some(now),
+            now + Duration::from_secs(2 * 3600 - 1)
+        ));
         assert!(!underage_locked_at(Some(now), now + UNDERAGE_LOCK));
     }
 
     #[test]
     fn failures_land_on_their_fields() {
         let mut api = Vec::new();
-        merge_fields(&mut api, vec![("email".into(), "Taken.".into()), ("password".into(), "Short.".into()), ("email".into(), "Invalid.".into())]);
+        merge_fields(
+            &mut api,
+            vec![
+                ("email".into(), "Taken.".into()),
+                ("password".into(), "Short.".into()),
+                ("email".into(), "Invalid.".into()),
+            ],
+        );
         assert_eq!(api.len(), 2);
         assert_eq!(join_errors(&api[0].1), "Taken. Invalid");
         assert!(LocationMetadata::default().consent_required);

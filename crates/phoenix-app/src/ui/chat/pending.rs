@@ -1,5 +1,5 @@
-use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::Context;
+use phoenix_chat_ui::uploads::ChatStateHost;
 
 use crate::{
     app::PhoenixApp,
@@ -8,7 +8,9 @@ use crate::{
     richtext::RenderedMessage,
 };
 
-pub use phoenix_chat_ui::pending::{PendingHost, SYSTEM_BOT, ephemeral_footer, is_local, local_copy, make_nonce};
+pub use phoenix_chat_ui::pending::{
+    PendingHost, SYSTEM_BOT, ephemeral_footer, is_local, local_copy, make_nonce,
+};
 
 impl PendingHost for PhoenixApp {
     fn render_message(&self, m: &Message, prev: Option<&Message>) -> RenderedMessage {
@@ -45,7 +47,15 @@ impl PendingHost for PhoenixApp {
 }
 
 impl PhoenixApp {
-    pub(crate) fn send_optimistic(&mut self, channel: Id, content: String, reply: Option<(Id, bool)>, files: Vec<Upload>, upload: Option<u64>, cx: &mut Context<Self>) -> u64 {
+    pub(crate) fn send_optimistic(
+        &mut self,
+        channel: Id,
+        content: String,
+        reply: Option<(Id, bool)>,
+        files: Vec<Upload>,
+        upload: Option<u64>,
+        cx: &mut Context<Self>,
+    ) -> u64 {
         phoenix_chat_ui::pending::send_optimistic(self, channel, content, reply, files, upload, cx)
     }
 

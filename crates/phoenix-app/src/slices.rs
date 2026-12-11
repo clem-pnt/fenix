@@ -1,6 +1,9 @@
 use gpui::Entity;
 use gpui_component::input::TextareaState;
-use phoenix_backend::state::{Slices, compose::ComposeState, lists::ListsSlice, selection::Selection, side::SideState, view::ViewSlice, voice::VoiceSlice};
+use phoenix_backend::state::{
+    Slices, compose::ComposeState, lists::ListsSlice, selection::Selection, side::SideState,
+    view::ViewSlice, voice::VoiceSlice,
+};
 use phoenix_backend::types::{local_prefs::LocalPrefs, synced::SyncedSettings};
 use phoenix_home_ui::{slices::UiSlices, state::NavState};
 use phoenix_model::{Channel, Guild, Id, User};
@@ -33,7 +36,11 @@ impl Slices for PhoenixApp {
     }
 
     fn user(&self, id: Id) -> Option<&User> {
-        if id == self.me.id { Some(&self.me) } else { self.users.get(&id) }
+        if id == self.me.id {
+            Some(&self.me)
+        } else {
+            self.users.get(&id)
+        }
     }
 
     fn guilds(&self) -> &[Guild] {

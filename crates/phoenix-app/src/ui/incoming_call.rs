@@ -1,5 +1,8 @@
 use crate::ui::tooltip::Tipped as _;
-use gpui::{AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, FontWeight, IntoElement, ParentElement, SharedString, Styled, div,
+    prelude::*,
+};
 
 use crate::{
     app::PhoenixApp,
@@ -12,14 +15,18 @@ pub fn ringing(app: &PhoenixApp) -> Option<Id> {
 }
 
 pub fn answer(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let Some(ch) = app.parity.incoming_call.take() else { return };
+    let Some(ch) = app.parity.incoming_call.take() else {
+        return;
+    };
     app.join_voice(Some(ch), cx);
     crate::ui::call_view::show(ch);
     cx.notify();
 }
 
 pub fn decline(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
-    let Some(ch) = app.parity.incoming_call.take() else { return };
+    let Some(ch) = app.parity.incoming_call.take() else {
+        return;
+    };
     crate::ui::pickers::detach(app.backend.stop_ringing(ch), cx);
     cx.notify();
 }
@@ -46,7 +53,13 @@ pub fn on_key(app: &mut PhoenixApp, ks: &gpui::Keystroke, cx: &mut Context<Phoen
     true
 }
 
-fn action(id: &'static str, icon: &'static str, bg: usize, hover: usize, tip: SharedString) -> gpui::Stateful<gpui::Div> {
+fn action(
+    id: &'static str,
+    icon: &'static str,
+    bg: usize,
+    hover: usize,
+    tip: SharedString,
+) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .line_height(z(0.))
@@ -59,14 +72,24 @@ fn action(id: &'static str, icon: &'static str, bg: usize, hover: usize, tip: Sh
         .hover(move |s| s.bg(c(tok(hover))))
         .cursor_pointer()
         .tip(tip)
-        .child(gpui::svg().path(crate::icons::path(icon)).size(z(24.)).text_color(c(tok(idx::WHITE))))
+        .child(
+            gpui::svg()
+                .path(crate::icons::path(icon))
+                .size(z(24.))
+                .text_color(c(tok(idx::WHITE))),
+        )
 }
 
 pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let ch = ringing(app)?;
     let channel = app.channels.get(&ch);
-    let user = channel.and_then(|c| c.voice_users.first()).and_then(|u| app.users.get(u));
-    let name: SharedString = channel.map(|c| crate::ui::dm_profile_panel::channel_name(app, c)).or_else(|| user.map(|u| u.display_name.clone())).unwrap_or_default();
+    let user = channel
+        .and_then(|c| c.voice_users.first())
+        .and_then(|u| app.users.get(u));
+    let name: SharedString = channel
+        .map(|c| crate::ui::dm_profile_panel::channel_name(app, c))
+        .or_else(|| user.map(|u| u.display_name.clone()))
+        .unwrap_or_default();
     let card = div()
         .id("incoming-call")
         .occlude()
@@ -80,7 +103,11 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         .flex()
         .flex_col()
         .items_center()
-        .child(div().my(z(16.)).child(crate::ui::avatar(user, 80. * crate::theme::zoom())))
+        .child(
+            div()
+                .my(z(16.))
+                .child(crate::ui::avatar(user, 80. * crate::theme::zoom())),
+        )
         .child(
             div()
                 .max_w_full()
@@ -126,5 +153,17 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
                     .on_click(cx.listener(|a, _, _, cx| answer(a, cx))),
                 ),
         );
-    Some(div().absolute().top_0().left_0().size_full().flex().items_start().justify_center().pt(z(96.)).child(card).into_any_element())
+    Some(
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .flex()
+            .items_start()
+            .justify_center()
+            .pt(z(96.))
+            .child(card)
+            .into_any_element(),
+    )
 }

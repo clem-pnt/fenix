@@ -104,7 +104,11 @@ impl Backend for ReadOnly {
     fn set_status(&self, _: Presence, _: Option<String>) -> BoxFuture<()> {
         denied()
     }
-    fn save_custom_status(&self, _: Presence, _: Option<phoenix_app::ui::modals::custom_status::StatusDraft>) -> BoxFuture<()> {
+    fn save_custom_status(
+        &self,
+        _: Presence,
+        _: Option<phoenix_app::ui::modals::custom_status::StatusDraft>,
+    ) -> BoxFuture<()> {
         denied()
     }
     fn logout(&self) -> BoxFuture<()> {
@@ -128,19 +132,30 @@ impl Backend for ReadOnly {
     fn user_profile(&self, u: Id, g: Option<Id>) -> BoxFuture<phoenix_app::presence::Profile> {
         self.0.user_profile(u, g)
     }
-    fn recent_activity(&self, u: Id) -> BoxFuture<Vec<phoenix_app::ui::settings::profile_activity::RecentGame>> {
+    fn recent_activity(
+        &self,
+        u: Id,
+    ) -> BoxFuture<Vec<phoenix_app::ui::settings::profile_activity::RecentGame>> {
         self.0.recent_activity(u)
     }
-    fn owned_collectibles(&self) -> BoxFuture<Vec<phoenix_app::ui::settings::collectibles::Collectible>> {
+    fn owned_collectibles(
+        &self,
+    ) -> BoxFuture<Vec<phoenix_app::ui::settings::collectibles::Collectible>> {
         self.0.owned_collectibles()
     }
     fn collectibles_shop(&self) -> BoxFuture<phoenix_app::ui::settings::collectibles::ShopCatalog> {
         self.0.collectibles_shop()
     }
-    fn collectible_product(&self, sku: u64) -> BoxFuture<Option<phoenix_app::ui::settings::collectibles::Collectible>> {
+    fn collectible_product(
+        &self,
+        sku: u64,
+    ) -> BoxFuture<Option<phoenix_app::ui::settings::collectibles::Collectible>> {
         self.0.collectible_product(sku)
     }
-    fn profile_widgets(&self, u: Id) -> BoxFuture<Vec<phoenix_app::ui::settings::profile_widgets::AppWidget>> {
+    fn profile_widgets(
+        &self,
+        u: Id,
+    ) -> BoxFuture<Vec<phoenix_app::ui::settings::profile_widgets::AppWidget>> {
         self.0.profile_widgets(u)
     }
     fn subscribe_member_ranges(&self, g: Id, c: Id, r: Vec<[u32; 2]>) -> BoxFuture<()> {
@@ -164,7 +179,6 @@ impl Backend for ReadOnly {
 }
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
@@ -172,9 +186,17 @@ fn main() -> anyhow::Result<()> {
     let dirty = args.next().as_deref() == Some("dirty");
     let real = std::env::var_os("PHX_REAL").is_some();
     if let Ok(path) = std::env::var("PHX_GET") {
-        let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
-        let token = KeyringStore.load().map_err(anyhow::Error::msg)?.ok_or_else(|| anyhow::anyhow!("no token"))?;
-        let rest = phoenix_api::RestClient::new(token.expose(), phoenix_api::ClientProperties::linux_desktop());
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()?;
+        let token = KeyringStore
+            .load()
+            .map_err(anyhow::Error::msg)?
+            .ok_or_else(|| anyhow::anyhow!("no token"))?;
+        let rest = phoenix_api::RestClient::new(
+            token.expose(),
+            phoenix_api::ClientProperties::linux_desktop(),
+        );
         let v = rt.block_on(rest.request_json(reqwest::Method::GET, &path, None))?;
         println!("{}", serde_json::to_string_pretty(&v)?);
         return Ok(());
@@ -252,7 +274,8 @@ fn main() -> anyhow::Result<()> {
             cx.update_window(win.into(), |_, window, cx| {
                 v.update(cx, |app, cx| {
                     app.login.with_token = true;
-                    app.login.token
+                    app.login
+                        .token
                         .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                     app.submit_login(window, cx);
                 });

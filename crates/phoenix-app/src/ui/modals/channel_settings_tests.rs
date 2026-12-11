@@ -1,12 +1,18 @@
 use crate::{
     actions::with_modal,
     app::PhoenixApp,
-    ui::modals::{Modal, channel_settings::{Section, pick_section, with_state}},
+    ui::modals::{
+        Modal,
+        channel_settings::{Section, pick_section, with_state},
+    },
 };
 
 #[gpui::test]
 fn channel_settings_tabs_switch(cx: &mut gpui::TestAppContext) {
-    use crate::{backend::{Backend, Credentials}, mock::MockBackend};
+    use crate::{
+        backend::{Backend, Credentials},
+        mock::MockBackend,
+    };
     let mock = MockBackend::synchronous();
     let ready = futures::executor::block_on(mock.login(Credentials::Token("test".into()))).unwrap();
     cx.update(gpui_component::init);

@@ -11,8 +11,12 @@ impl PhoenixApp {
 
     pub fn return_to_login(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.login.account = None;
-        self.login.email.update(cx, |s, cx| s.set_value("", window, cx));
-        self.login.password.update(cx, |s, cx| s.set_value("", window, cx));
+        self.login
+            .email
+            .update(cx, |s, cx| s.set_value("", window, cx));
+        self.login
+            .password
+            .update(cx, |s, cx| s.set_value("", window, cx));
         self.login.error = None;
         cx.notify();
     }
@@ -41,7 +45,12 @@ impl PhoenixApp {
         true
     }
 
-    pub(crate) fn login_with_undelete(&mut self, undelete: bool, _window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn login_with_undelete(
+        &mut self,
+        undelete: bool,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.login.busy {
             return;
         }
@@ -85,7 +94,9 @@ impl PhoenixApp {
                     }
                     Err(e) => match e.account_status() {
                         Some(status) => {
-                            if status == crate::backend::AccountStatus::Suspended && this.login_ui.adding {
+                            if status == crate::backend::AccountStatus::Suspended
+                                && this.login_ui.adding
+                            {
                                 crate::actions::close_modal();
                                 crate::ui::modals::add_account::end(this);
                             }

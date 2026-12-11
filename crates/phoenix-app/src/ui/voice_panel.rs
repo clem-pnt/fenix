@@ -1,8 +1,6 @@
 use std::rc::Rc;
 
-use gpui::{
-    AnyElement, App, Bounds, Context, Div, Entity, Pixels, Point, SharedString, Window,
-};
+use gpui::{AnyElement, App, Bounds, Context, Div, Entity, Pixels, Point, SharedString, Window};
 
 use crate::app::PhoenixApp;
 use crate::model::{Channel, Id, User};

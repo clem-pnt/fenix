@@ -10,8 +10,12 @@ pub use phoenix_voice_ui::pip_view::*;
 impl PipHost for PhoenixApp {
     fn pip_tile_color(&self, user: Id) -> Hsla {
         match self.users.get(&user).map(|u| &u.avatar) {
-            Some(crate::model::ImageRef::Url(url)) => crate::ui::avatar_color::get(url).map(c).unwrap_or(c(tok(idx::BACKGROUND_BASE_LOWER))),
-            Some(crate::model::ImageRef::Default(ix)) => c(DEFAULT_AVATAR[*ix as usize % DEFAULT_AVATAR.len()]),
+            Some(crate::model::ImageRef::Url(url)) => crate::ui::avatar_color::get(url)
+                .map(c)
+                .unwrap_or(c(tok(idx::BACKGROUND_BASE_LOWER))),
+            Some(crate::model::ImageRef::Default(ix)) => {
+                c(DEFAULT_AVATAR[*ix as usize % DEFAULT_AVATAR.len()])
+            }
             None => c(tok(idx::BACKGROUND_BASE_LOWER)),
         }
     }
@@ -44,7 +48,16 @@ impl PipHost for PhoenixApp {
         PhoenixApp::jump_to_call(self, cx);
     }
 
-    fn open_pip_switch(channel: Id, shown: Id, pos: gpui::Point<gpui::Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::PipSwitch { channel, shown }, pos, window);
+    fn open_pip_switch(
+        channel: Id,
+        shown: Id,
+        pos: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+    ) {
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::PipSwitch { channel, shown },
+            pos,
+            window,
+        );
     }
 }

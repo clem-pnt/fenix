@@ -6,11 +6,18 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
     }
 
     fn guild_media(&self, guild: Id) -> ui::server_bar::MediaState {
-        self.guilds.iter().find(|g| g.id == guild).map(|g| ui::server_bar::guild_media(self, g)).unwrap_or_default()
+        self.guilds
+            .iter()
+            .find(|g| g.id == guild)
+            .map(|g| ui::server_bar::guild_media(self, g))
+            .unwrap_or_default()
     }
 
     fn folder_media(&self, guilds: &[Id]) -> ui::server_bar::MediaState {
-        let gs: Vec<&Guild> = guilds.iter().filter_map(|id| self.guilds.iter().find(|g| g.id == *id)).collect();
+        let gs: Vec<&Guild> = guilds
+            .iter()
+            .filter_map(|id| self.guilds.iter().find(|g| g.id == *id))
+            .collect();
         ui::server_bar::folder_media(self, &gs)
     }
 
@@ -19,7 +26,11 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
     }
 
     fn guild_tooltip(&self, guild: Id) -> ui::server_bar::GuildTooltipState {
-        self.guilds.iter().find(|g| g.id == guild).map(|g| ui::server_bar::collect_guild_tooltip(self, g)).unwrap_or_default()
+        self.guilds
+            .iter()
+            .find(|g| g.id == guild)
+            .map(|g| ui::server_bar::collect_guild_tooltip(self, g))
+            .unwrap_or_default()
     }
 
     fn rail_dms(&self) -> Vec<Id> {
@@ -62,13 +73,22 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::open_join_server(self, window, cx)
     }
 
-    fn drop_on_rail(&mut self, src: ui::rail_dnd::RailNode, at: Option<ui::rail_dnd::RailDrop>, cx: &mut Context<Self>) {
+    fn drop_on_rail(
+        &mut self,
+        src: ui::rail_dnd::RailNode,
+        at: Option<ui::rail_dnd::RailDrop>,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::drop_on_rail(self, src, at, cx)
     }
 
     fn sidebar_scrolled(&self) -> f32 {
         let top = self.lists.sidebar_list.logical_scroll_top();
-        if top.item_ix > 0 { f32::MAX } else { f32::from(top.offset_in_item) }
+        if top.item_ix > 0 {
+            f32::MAX
+        } else {
+            f32::from(top.offset_in_item)
+        }
     }
 
     fn open_switcher(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -80,7 +100,10 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         phoenix_nav_ui::dm_list::QuestRow {
             onboarding: e.onboarding,
             hero_badge: e.hero_badge,
-            hero: e.hero.map(|h| phoenix_nav_ui::dm_list::QuestHero { image: h.image, tooltip: h.tooltip }),
+            hero: e.hero.map(|h| phoenix_nav_ui::dm_list::QuestHero {
+                image: h.image,
+                tooltip: h.tooltip,
+            }),
         }
     }
 
@@ -109,7 +132,10 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
     }
 
     fn open_thread_browser(&mut self, channel: Id, cx: &mut Context<Self>) {
-        let forum = self.channels.get(&channel).is_some_and(|c| c.kind == crate::model::ChannelKind::Forum);
+        let forum = self
+            .channels
+            .get(&channel)
+            .is_some_and(|c| c.kind == crate::model::ChannelKind::Forum);
         self.select_channel(channel, cx);
         if !forum && !self.parity.threads_open {
             self.toggle_threads_popout(cx);
@@ -120,11 +146,21 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::select_thread(self, id, cx)
     }
 
-    fn open_create_channel(&mut self, guild: Id, parent: Option<Id>, kind: crate::model::ChannelKind, cx: &mut Context<Self>) {
+    fn open_create_channel(
+        &mut self,
+        guild: Id,
+        parent: Option<Id>,
+        kind: crate::model::ChannelKind,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::open_create_channel(self, guild, parent, kind, cx)
     }
 
-    fn channel_row_parts(&self, entity: &gpui::Entity<Self>, id: Id) -> Option<phoenix_nav_ui::channel_row::ChannelRowParts> {
+    fn channel_row_parts(
+        &self,
+        entity: &gpui::Entity<Self>,
+        id: Id,
+    ) -> Option<phoenix_nav_ui::channel_row::ChannelRowParts> {
         ui::sidebar::channel_row_parts(self, entity, id)
     }
 
@@ -144,7 +180,11 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::open_channel_settings(self, id, cx)
     }
 
-    fn open_rail_menu(target: phoenix_nav_ui::rail_host::RailMenu, pos: gpui::Point<gpui::Pixels>, window: &mut Window) {
+    fn open_rail_menu(
+        target: phoenix_nav_ui::rail_host::RailMenu,
+        pos: gpui::Point<gpui::Pixels>,
+        window: &mut Window,
+    ) {
         use phoenix_nav_ui::rail_host::RailMenu;
         let t = match target {
             RailMenu::Guild(g) => ui::nav_menus::Target::Guild(g),

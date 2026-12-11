@@ -1,18 +1,18 @@
 use gpui::{AnyElement, Context};
 
-pub use phoenix_menus_ui::nav_view::{Target, any_inbox_bell_open, close_bell, forget_local_guild_mute, guild_muted, is_bell_open, is_inbox_bell_open, is_open, open, toggle_bell, toggle_inbox_bell};
-pub use phoenix_menus_ui::nav_build::{guild_dropdown, render, render_inbox_bell};
 use phoenix_menus_ui::nav_build::NavBuildHost;
+pub use phoenix_menus_ui::nav_build::{guild_dropdown, render, render_inbox_bell};
 use phoenix_menus_ui::nav_view::NavMenusHost;
+pub use phoenix_menus_ui::nav_view::{
+    Target, any_inbox_bell_open, close_bell, forget_local_guild_mute, guild_muted, is_bell_open,
+    is_inbox_bell_open, is_open, open, toggle_bell, toggle_inbox_bell,
+};
 use phoenix_modals_ui::gdm::RailRef;
 
 use crate::{
     app::PhoenixApp,
     model::{ChannelKind, Id},
-    ui::{
-        context_menu::MenuItem,
-        home::data::NavRequest,
-    },
+    ui::{context_menu::MenuItem, home::data::NavRequest},
 };
 
 type Ent = gpui::Entity<PhoenixApp>;
@@ -20,14 +20,22 @@ type Ent = gpui::Entity<PhoenixApp>;
 impl PhoenixApp {
     pub fn mark_nav_read(&mut self, target: Target, cx: &mut Context<Self>) {
         let req = match target {
-            Target::Channel(id) | Target::ChannelBell(id) | Target::InboxBell(id) | Target::Thread(id) => {
+            Target::Channel(id)
+            | Target::ChannelBell(id)
+            | Target::InboxBell(id)
+            | Target::Thread(id) => {
                 if let Some(ch) = self.channels.get_mut(&id) {
                     ch.unread = false;
                     ch.mentions = 0;
                 }
                 NavRequest::AckChannel(id)
             }
-            Target::Folder(_) | Target::Favorites | Target::FavoritesAdd | Target::RtcChannel(_) | Target::ChannelHeader(_) | Target::SidebarBlank(_) => return,
+            Target::Folder(_)
+            | Target::Favorites
+            | Target::FavoritesAdd
+            | Target::RtcChannel(_)
+            | Target::ChannelHeader(_)
+            | Target::SidebarBlank(_) => return,
             Target::Guild(g) => return self.mark_guilds_read(vec![g], cx),
         };
         self.rebuild_sidebar();
@@ -53,7 +61,14 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub(crate) fn apply_nav_mute(&mut self, guild: Option<Id>, channel: Option<Id>, muted: bool, secs: Option<u32>, cx: &mut Context<Self>) {
+    pub(crate) fn apply_nav_mute(
+        &mut self,
+        guild: Option<Id>,
+        channel: Option<Id>,
+        muted: bool,
+        secs: Option<u32>,
+        cx: &mut Context<Self>,
+    ) {
         match channel {
             Some(id) => {
                 let mut category = false;
@@ -72,14 +87,30 @@ impl PhoenixApp {
             }
         }
         self.rebuild_sidebar();
-        self.nav_request(NavRequest::Mute { guild, channel, muted, secs }, cx, |_, _, _| {});
+        self.nav_request(
+            NavRequest::Mute {
+                guild,
+                channel,
+                muted,
+                secs,
+            },
+            cx,
+            |_, _, _| {},
+        );
         self.inbox_mutes_changed(cx);
         cx.notify();
     }
 }
 
 impl NavMenusHost for PhoenixApp {
-    fn set_nav_mute(&mut self, guild: Option<Id>, channel: Option<Id>, muted: bool, secs: Option<u32>, cx: &mut Context<Self>) {
+    fn set_nav_mute(
+        &mut self,
+        guild: Option<Id>,
+        channel: Option<Id>,
+        muted: bool,
+        secs: Option<u32>,
+        cx: &mut Context<Self>,
+    ) {
         self.apply_nav_mute(guild, channel, muted, secs, cx)
     }
 }
@@ -102,7 +133,8 @@ impl NavBuildHost for PhoenixApp {
     }
 
     fn spoiler_revealed(&self, channel: Id) -> bool {
-        self.nav.extras.get(&channel).is_some_and(|e| e.spoiler) && crate::ui::join_flow::spoiler_agreed(channel)
+        self.nav.extras.get(&channel).is_some_and(|e| e.spoiler)
+            && crate::ui::join_flow::spoiler_agreed(channel)
     }
 
     fn rehide_spoiler(&mut self, channel: Id, cx: &mut Context<Self>) {
@@ -120,7 +152,12 @@ impl NavBuildHost for PhoenixApp {
 
     fn guild_tag_chip(&self, guild: Id) -> Option<AnyElement> {
         let (tag, badge) = crate::ui::modals::guild_tag::tag_of(self, guild)?;
-        let chip = crate::ui::modals::guild_tag::chip(guild, &tag, badge.as_deref(), &crate::ui::modals::guild_tag::MENU_CHIP);
+        let chip = crate::ui::modals::guild_tag::chip(
+            guild,
+            &tag,
+            badge.as_deref(),
+            &crate::ui::modals::guild_tag::MENU_CHIP,
+        );
         Some(gpui::IntoElement::into_any_element(chip))
     }
 
@@ -159,11 +196,16 @@ impl NavBuildHost for PhoenixApp {
     }
 
     fn show_voice_states(&self) -> bool {
-        self.prefs.local.flag(crate::ui::voice_panel::SHOW_VOICE_STATES, false)
+        self.prefs
+            .local
+            .flag(crate::ui::voice_panel::SHOW_VOICE_STATES, false)
     }
 
     fn set_show_voice_states(&mut self, on: bool, cx: &mut Context<Self>) {
-        self.prefs.local.ui.insert(crate::ui::voice_panel::SHOW_VOICE_STATES.into(), u64::from(on));
+        self.prefs.local.ui.insert(
+            crate::ui::voice_panel::SHOW_VOICE_STATES.into(),
+            u64::from(on),
+        );
         self.prefs.local.save();
         cx.notify();
     }
@@ -205,7 +247,12 @@ impl NavBuildHost for PhoenixApp {
         crate::ui::inbox::folder_tree(self)
     }
 
-    fn move_in_rail(&mut self, item: RailRef, dest: phoenix_modals_ui::gdm::Dest, cx: &mut Context<Self>) {
+    fn move_in_rail(
+        &mut self,
+        item: RailRef,
+        dest: phoenix_modals_ui::gdm::Dest,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::move_in_rail(self, item, dest, cx)
     }
 
@@ -230,7 +277,13 @@ impl NavBuildHost for PhoenixApp {
         PhoenixApp::open_guild_tag_adopt(self, guild, cx)
     }
 
-    fn open_create_channel(&mut self, guild: Id, parent: Option<Id>, kind: ChannelKind, cx: &mut Context<Self>) {
+    fn open_create_channel(
+        &mut self,
+        guild: Id,
+        parent: Option<Id>,
+        kind: ChannelKind,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::open_create_channel(self, guild, parent, kind, cx)
     }
 
@@ -270,7 +323,13 @@ impl NavBuildHost for PhoenixApp {
     }
 
     fn open_report_guild(&mut self, guild: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_report(self, phoenix_api::rest::reporting::ReportTarget::Guild { guild: phoenix_api::models::Snowflake(guild.0) }, cx)
+        PhoenixApp::open_report(
+            self,
+            phoenix_api::rest::reporting::ReportTarget::Guild {
+                guild: phoenix_api::models::Snowflake(guild.0),
+            },
+            cx,
+        )
     }
 
     fn mark_nav_read(&mut self, target: Target, cx: &mut Context<Self>) {

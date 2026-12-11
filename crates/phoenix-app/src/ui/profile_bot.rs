@@ -6,15 +6,27 @@ pub use phoenix_profile_ui::bot::*;
 impl BotHost for PhoenixApp {
     fn bot_identity(&self, uid: Id, guild: Option<Id>) -> BotIdentity {
         let i = crate::ui::profile::info(self, uid, guild);
-        BotIdentity { display: i.display.clone(), user_name: i.user.as_deref().map(|u| u.name.clone()) }
+        BotIdentity {
+            display: i.display.clone(),
+            user_name: i.user.as_deref().map(|u| u.name.clone()),
+        }
     }
 
     fn bot_avatar(&self, uid: Id, guild: Option<Id>, size: f32, ring: f32, ring_color: u32) -> Div {
-        crate::ui::profile::avatar_block::<PhoenixApp>(&crate::ui::profile::info(self, uid, guild), size, ring, ring_color)
+        crate::ui::profile::avatar_block::<PhoenixApp>(
+            &crate::ui::profile::info(self, uid, guild),
+            size,
+            ring,
+            ring_color,
+        )
     }
 
     fn bot_banner(&self, uid: Id, guild: Option<Id>, h: f32, radius: f32) -> gpui::Stateful<Div> {
-        crate::ui::profile::banner::<PhoenixApp>(&crate::ui::profile::info(self, uid, guild), h, radius)
+        crate::ui::profile::banner::<PhoenixApp>(
+            &crate::ui::profile::info(self, uid, guild),
+            h,
+            radius,
+        )
     }
 
     fn bot_tag(&self, uid: Id, guild: Option<Id>) -> Div {
@@ -34,7 +46,10 @@ impl BotHost for PhoenixApp {
     }
 
     fn bot_member_since(&self, uid: Id, guild: Option<Id>) -> Option<Div> {
-        self.people.profiles.get(&uid).map(|p| crate::ui::profile::member_since_row(self, p, guild))
+        self.people
+            .profiles
+            .get(&uid)
+            .map(|p| crate::ui::profile::member_since_row(self, p, guild))
     }
 
     fn bot_streamer_hides_info(&self) -> bool {
@@ -42,11 +57,23 @@ impl BotHost for PhoenixApp {
     }
 
     fn bot_mutual_guild(&self, gid: Id) -> Option<(ImageRef, SharedString)> {
-        self.guilds.iter().find(|g| g.id == gid).map(|g| (g.icon.clone(), g.name.clone()))
+        self.guilds
+            .iter()
+            .find(|g| g.id == gid)
+            .map(|g| (g.icon.clone(), g.name.clone()))
     }
 
-    fn open_bot_overflow(uid: Id, guild: Option<Id>, pos: gpui::Point<Pixels>, window: &mut gpui::Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::ProfileOverflow { user: uid, guild }, pos, window);
+    fn open_bot_overflow(
+        uid: Id,
+        guild: Option<Id>,
+        pos: gpui::Point<Pixels>,
+        window: &mut gpui::Window,
+    ) {
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::ProfileOverflow { user: uid, guild },
+            pos,
+            window,
+        );
     }
 
     fn bot_message_user(&mut self, uid: Id, cx: &mut Context<Self>) {

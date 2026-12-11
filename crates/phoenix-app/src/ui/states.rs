@@ -10,5 +10,13 @@ pub fn begin_frame() {
 }
 
 fn full_layer_open() -> bool {
-    crate::actions::with_modal(|m| matches!(m, Some(crate::actions::Modal::ServerSettings(_) | crate::actions::Modal::ChannelSettings(_))))
+    crate::actions::with_modal(|m| {
+        matches!(
+            m,
+            Some(
+                crate::actions::Modal::ServerSettings(_)
+                    | crate::actions::Modal::ChannelSettings(_)
+            )
+        )
+    })
 }

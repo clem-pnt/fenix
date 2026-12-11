@@ -5,8 +5,8 @@ use gpui::{App, Context, Global, WeakEntity};
 
 use crate::{app::PhoenixApp, model::Id};
 
-pub use phoenix_desktop::deeplink::*;
 pub use phoenix_desktop::deeplink::route::*;
+pub use phoenix_desktop::deeplink::*;
 
 pub struct AppTarget(pub WeakEntity<PhoenixApp>);
 
@@ -21,7 +21,11 @@ pub fn serve(mut rx: mpsc::UnboundedReceiver<Message>, cx: &mut App) {
         while let Some(msg) = rx.next().await {
             let mut waited = 0;
             loop {
-                let ready = cx.update(|cx| cx.try_global::<AppTarget>().and_then(|t| t.0.upgrade()).is_some());
+                let ready = cx.update(|cx| {
+                    cx.try_global::<AppTarget>()
+                        .and_then(|t| t.0.upgrade())
+                        .is_some()
+                });
                 if ready || waited >= RETRY_FOR {
                     break;
                 }
@@ -37,7 +41,9 @@ pub fn serve(mut rx: mpsc::UnboundedReceiver<Message>, cx: &mut App) {
 fn deliver(msg: Message, cx: &mut App) {
     focus(msg.token, cx);
     let Some(url) = msg.url else { return };
-    let Some(app) = cx.try_global::<AppTarget>().and_then(|t| t.0.upgrade()) else { return };
+    let Some(app) = cx.try_global::<AppTarget>().and_then(|t| t.0.upgrade()) else {
+        return;
+    };
     tracing::info!("open url target={:?}", parse(&url).map(|t| kind(&t)));
     app.update(cx, |a, cx| open_deep_link(a, &url, cx));
 }
@@ -46,8 +52,12 @@ fn kind(t: &Target) -> &'static str {
     match t {
         Target::Invite { .. } => "invite",
         Target::Template { .. } => "template",
-        Target::Channel { message: Some(_), .. } => "message",
-        Target::Channel { channel: Some(_), .. } => "channel",
+        Target::Channel {
+            message: Some(_), ..
+        } => "message",
+        Target::Channel {
+            channel: Some(_), ..
+        } => "channel",
         Target::Channel { guild: Some(_), .. } => "guild",
         Target::Channel { .. } => "home",
         Target::Other(_) => "other",
@@ -89,16 +99,22 @@ impl DeepLinkHost for PhoenixApp {
     }
 
     fn fetch_thread_then_route(&mut self, channel: Id, target: Target, cx: &mut Context<Self>) {
-        self.parity_request(crate::commands::ParityRequest::FetchThread { id: channel }, cx, move |a, r, cx| {
-            if let Ok(crate::commands::ParityReply::Thread(ch)) = r {
-                a.channels.entry(channel).or_insert(ch);
-            }
-            route_when_ready(a, target, cx);
-        });
+        self.parity_request(
+            crate::commands::ParityRequest::FetchThread { id: channel },
+            cx,
+            move |a, r, cx| {
+                if let Ok(crate::commands::ParityReply::Thread(ch)) = r {
+                    a.channels.entry(channel).or_insert(ch);
+                }
+                route_when_ready(a, target, cx);
+            },
+        );
     }
 
     fn history_ready(&self, channel: Id) -> bool {
-        self.messages.get(&channel).is_some_and(|e| e.loaded_once && !e.loading)
+        self.messages
+            .get(&channel)
+            .is_some_and(|e| e.loaded_once && !e.loading)
     }
 
     fn jump_to_message(&mut self, channel: Id, message: Id, cx: &mut Context<Self>) {

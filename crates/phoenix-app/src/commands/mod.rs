@@ -10,10 +10,13 @@ pub use state::{ParityEvent, ParityUi, from_gateway, on_event};
 use gpui::Context;
 
 use crate::app::PhoenixApp as App;
-pub use phoenix_backend::types::events::GuildEvent;
 pub use phoenix_backend::reducers::parse::{parse_event, parse_onboarding, shows_new_badge};
-pub use phoenix_backend::types::commands::{FolderSync, ForumPost, ForumSettings, ForumTag, InventoryEntry, ModAction, OnboardingOption, OnboardingPrompt, ParityReply, ParityRequest, PollAnswerDraft, PostFile, Resync, SlashCommand};
-pub use phoenix_backend::session::{set_session_id, session_id};
+pub use phoenix_backend::session::{session_id, set_session_id};
+pub use phoenix_backend::types::commands::{
+    FolderSync, ForumPost, ForumSettings, ForumTag, InventoryEntry, ModAction, OnboardingOption,
+    OnboardingPrompt, ParityReply, ParityRequest, PollAnswerDraft, PostFile, Resync, SlashCommand,
+};
+pub use phoenix_backend::types::events::GuildEvent;
 
 pub fn on_resync(app: &mut App, r: Resync, cx: &mut Context<App>) {
     let (guild, channel) = (app.sel.guild, app.sel.channel);
@@ -45,7 +48,12 @@ mod tests {
     #[gpui::test]
     fn resync_rebuilds_and_keeps_selection(cx: &mut gpui::TestAppContext) {
         let backend = std::sync::Arc::new(MockBackend::synchronous());
-        let ready = || futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = || {
+            futures::executor::block_on(
+                backend.login(crate::backend::Credentials::Token("x".into())),
+            )
+            .unwrap()
+        };
         let first = ready();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| App::new(backend.clone(), w, cx));
@@ -73,7 +81,12 @@ mod tests {
     fn resync_keeps_the_open_home_page(cx: &mut gpui::TestAppContext) {
         use crate::ui::{discovery, home::data::HomeView};
         let backend = std::sync::Arc::new(MockBackend::synchronous());
-        let ready = || futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = || {
+            futures::executor::block_on(
+                backend.login(crate::backend::Credentials::Token("x".into())),
+            )
+            .unwrap()
+        };
         let first = ready();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| App::new(backend.clone(), w, cx));

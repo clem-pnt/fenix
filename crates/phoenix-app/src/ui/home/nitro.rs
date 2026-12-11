@@ -8,7 +8,17 @@ mod tests {
     #[test]
     fn whats_new_follows_the_client_card_order() {
         let ids: Vec<&str> = perks(Some(1.2)).iter().map(|p| p.id).collect();
-        assert_eq!(ids, ["quest-orb-multiplier", "file-upload", "display-name-styles", "client-themes", "permadecos", "custom-app-icons"]);
+        assert_eq!(
+            ids,
+            [
+                "quest-orb-multiplier",
+                "file-upload",
+                "display-name-styles",
+                "client-themes",
+                "permadecos",
+                "custom-app-icons"
+            ]
+        );
         assert_eq!(perks(None).len(), 5);
         assert!(perks(Some(1.2))[0].description.contains("1"));
         assert_eq!(perks(None)[0].cta, None);
@@ -16,8 +26,12 @@ mod tests {
 
     #[test]
     fn tenure_badge_follows_the_client_tiers() {
-        let since = chrono::DateTime::parse_from_rfc3339("2026-08-16T22:21:22Z").unwrap().timestamp();
-        let now = chrono::DateTime::parse_from_rfc3339("2026-11-28T12:00:00Z").unwrap().timestamp();
+        let since = chrono::DateTime::parse_from_rfc3339("2026-08-16T22:21:22Z")
+            .unwrap()
+            .timestamp();
+        let now = chrono::DateTime::parse_from_rfc3339("2026-11-28T12:00:00Z")
+            .unwrap()
+            .timestamp();
         let (tier, next) = tenure(since, now).unwrap();
         assert_eq!(tier, 1);
         let (n, days) = next.unwrap();

@@ -1,19 +1,17 @@
-use gpui::{AnyElement, Context, Div, FontWeight, ParentElement, SharedString, Styled, Window, div};
+use gpui::{
+    AnyElement, Context, Div, FontWeight, ParentElement, SharedString, Styled, Window, div,
+};
 
 use super::Page;
-use crate::{
-    app::PhoenixApp,
-    model::Id,
-    theme::z,
-};
+use crate::{app::PhoenixApp, model::Id, theme::z};
 
 type Cx<'a> = Context<'a, PhoenixApp>;
 
-pub use phoenix_settings_ui::editor::EditorState;
 pub use phoenix_profile_ui::editor_view::EditorHost;
+pub use phoenix_settings_ui::editor::EditorState;
 
-pub use phoenix_profile_ui::editor_flow::{EditorFlowHost, open_modal, open_scoped};
 use phoenix_profile_ui::editor_flow as flow;
+pub use phoenix_profile_ui::editor_flow::{EditorFlowHost, open_modal, open_scoped};
 
 pub fn on_escape(s: &mut super::SettingsState) -> bool {
     flow::on_escape::<PhoenixApp>(s)
@@ -32,8 +30,17 @@ impl EditorFlowHost for PhoenixApp {
 }
 
 impl EditorHost for PhoenixApp {
-    fn open_editor_menu(&mut self, banner: bool, pos: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
-        let target = if banner { crate::ui::extra_menus::Target::BannerEdit } else { crate::ui::extra_menus::Target::AvatarEdit };
+    fn open_editor_menu(
+        &mut self,
+        banner: bool,
+        pos: gpui::Point<gpui::Pixels>,
+        window: &mut gpui::Window,
+    ) {
+        let target = if banner {
+            crate::ui::extra_menus::Target::BannerEdit
+        } else {
+            crate::ui::extra_menus::Target::AvatarEdit
+        };
         crate::ui::extra_menus::open(target, pos, window);
     }
     fn editor(&self) -> Option<&EditorState> {
@@ -75,13 +82,40 @@ impl EditorHost for PhoenixApp {
     }
     fn editor_widget_add(&self, viewport_h: f32, cx: &mut Cx) -> Option<AnyElement> {
         let e = self.editor()?;
-        super::widget_add::modal(taken_kinds(self, e, cx), viewport_h, super::widget_add::add_draft, cx)
+        super::widget_add::modal(
+            taken_kinds(self, e, cx),
+            viewport_h,
+            super::widget_add::add_draft,
+            cx,
+        )
     }
-    fn editor_game_drafts(&self, strong: gpui::Hsla, muted: gpui::Hsla, card: gpui::Hsla, cx: &mut Cx) -> Vec<Div> {
-        let Some(e) = self.editor() else { return Vec::new() };
-        super::game_draft::render(self, &e.game_drafts, &super::game_draft::Colors { strong, muted, card }, cx)
+    fn editor_game_drafts(
+        &self,
+        strong: gpui::Hsla,
+        muted: gpui::Hsla,
+        card: gpui::Hsla,
+        cx: &mut Cx,
+    ) -> Vec<Div> {
+        let Some(e) = self.editor() else {
+            return Vec::new();
+        };
+        super::game_draft::render(
+            self,
+            &e.game_drafts,
+            &super::game_draft::Colors {
+                strong,
+                muted,
+                card,
+            },
+            cx,
+        )
     }
-    fn editor_effect(&self, c: &super::collectibles::Collectible, w: f32, cx: &mut Cx) -> Option<AnyElement> {
+    fn editor_effect(
+        &self,
+        c: &super::collectibles::Collectible,
+        w: f32,
+        cx: &mut Cx,
+    ) -> Option<AnyElement> {
         crate::ui::profile_fx::effect(self, c, w, cx)
     }
     fn editor_roles(&self, scope: Option<Id>, cx: &mut Cx) -> Option<Div> {
@@ -89,9 +123,22 @@ impl EditorHost for PhoenixApp {
     }
     fn editor_status(&self, scope: Option<Id>, themed: bool, cx: &mut Cx) -> Option<AnyElement> {
         let me = self.me.id;
-        crate::ui::profile_toolbar::status(self, me, scope, crate::ui::profile_toolbar::Layout::Modal, themed, crate::ui::profile::info(self, me, scope).custom, cx)
+        crate::ui::profile_toolbar::status(
+            self,
+            me,
+            scope,
+            crate::ui::profile_toolbar::Layout::Modal,
+            themed,
+            crate::ui::profile::info(self, me, scope).custom,
+            cx,
+        )
     }
-    fn editor_current_activity(&self, scope: Option<Id>, col: crate::ui::profile_voice::Colors, cx: &mut Cx) -> Option<Div> {
+    fn editor_current_activity(
+        &self,
+        scope: Option<Id>,
+        col: crate::ui::profile_voice::Colors,
+        cx: &mut Cx,
+    ) -> Option<Div> {
         current_activity(self, scope, col, cx)
     }
     fn close_settings(&mut self) {
@@ -110,17 +157,36 @@ impl EditorHost for PhoenixApp {
 
 fn taken_kinds(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Vec<&'static str> {
     let board = crate::ui::profile_board::get(app, app.me.id, cx);
-    e.game_drafts.iter().map(|d| d.kind).chain(board.games.iter().filter(|g| !g.games.is_empty()).map(|g| super::game_draft::kind_str(g.kind))).collect()
+    e.game_drafts
+        .iter()
+        .map(|d| d.kind)
+        .chain(
+            board
+                .games
+                .iter()
+                .filter(|g| !g.games.is_empty())
+                .map(|g| super::game_draft::kind_str(g.kind)),
+        )
+        .collect()
 }
 
-fn current_activity(app: &PhoenixApp, scope: Option<Id>, col: crate::ui::profile_voice::Colors, cx: &mut Cx) -> Option<Div> {
+fn current_activity(
+    app: &PhoenixApp,
+    scope: Option<Id>,
+    col: crate::ui::profile_voice::Colors,
+    cx: &mut Cx,
+) -> Option<Div> {
     let me = app.me.id;
     let i = crate::ui::profile::info(app, me, scope);
     let offline = matches!(i.presence, crate::model::Presence::Offline);
     if offline {
         return None;
     }
-    let mut cards: Vec<AnyElement> = i.acts.iter().filter_map(|a| crate::ui::profile::activity_block(a, true, false)).collect();
+    let mut cards: Vec<AnyElement> = i
+        .acts
+        .iter()
+        .filter_map(|a| crate::ui::profile::activity_block(a, true, false))
+        .collect();
     let entity = cx.entity();
     match crate::ui::voice_row::stream_activity_card(app, me, entity.clone(), cx) {
         Some(card) => cards.push(card),
@@ -131,7 +197,14 @@ fn current_activity(app: &PhoenixApp, scope: Option<Id>, col: crate::ui::profile
             .flex()
             .flex_col()
             .gap(z(8.))
-            .child(div().text_size(z(12.)).line_height(z(16.)).font_weight(FontWeight::MEDIUM).text_color(col.subtle).child(crate::t!("profile.current_activity")))
+            .child(
+                div()
+                    .text_size(z(12.))
+                    .line_height(z(16.))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(col.subtle)
+                    .child(crate::t!("profile.current_activity")),
+            )
             .children(cards)
     })
 }

@@ -1,4 +1,6 @@
-use gpui::{AnyElement, Context, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
+use gpui::{
+    AnyElement, Context, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*,
+};
 
 use crate::{
     app::PhoenixApp,
@@ -8,16 +10,28 @@ use crate::{
 };
 
 pub fn members(app: &PhoenixApp, ch: Id) -> &[Id] {
-    app.nav.extras.get(&ch).map(|e| e.members.as_slice()).unwrap_or_default()
+    app.nav
+        .extras
+        .get(&ch)
+        .map(|e| e.members.as_slice())
+        .unwrap_or_default()
 }
 
 pub fn group_avatar(app: &PhoenixApp, ch: Id, size: f32, ring: Hsla) -> AnyElement {
     let ex = app.nav.extras.get(&ch);
     if let Some(ImageRef::Url(u)) = ex.and_then(|e| e.group_icon.clone()) {
-        return gpui::img(u).size(gpui::px(size)).rounded_full().flex_none().into_any_element();
+        return gpui::img(u)
+            .size(gpui::px(size))
+            .rounded_full()
+            .flex_none()
+            .into_any_element();
     }
     let ids = ex.map(|e| e.members.as_slice()).unwrap_or_default();
-    let users: Vec<_> = ids.iter().filter_map(|u| app.users.get(u)).take(2).collect();
+    let users: Vec<_> = ids
+        .iter()
+        .filter_map(|u| app.users.get(u))
+        .take(2)
+        .collect();
     if users.len() < 2 {
         return avatar(users.first().copied().or(Some(&app.me)), size);
     }
@@ -28,7 +42,13 @@ pub fn group_avatar(app: &PhoenixApp, ch: Id, size: f32, ring: Hsla) -> AnyEleme
         .relative()
         .flex_none()
         .size(gpui::px(size))
-        .child(div().absolute().left_0().top_0().child(avatar(Some(users[0]), s)))
+        .child(
+            div()
+                .absolute()
+                .left_0()
+                .top_0()
+                .child(avatar(Some(users[0]), s)),
+        )
         .child(
             div()
                 .absolute()
@@ -38,30 +58,53 @@ pub fn group_avatar(app: &PhoenixApp, ch: Id, size: f32, ring: Hsla) -> AnyEleme
                 .rounded_full()
                 .bg(ring),
         )
-        .child(div().absolute().left(gpui::px(off)).top(gpui::px(off)).child(avatar(Some(users[1]), s)))
+        .child(
+            div()
+                .absolute()
+                .left(gpui::px(off))
+                .top(gpui::px(off))
+                .child(avatar(Some(users[1]), s)),
+        )
         .into_any_element()
 }
 
 pub fn list_status(app: &PhoenixApp, ch: Id) -> Option<crate::model::Presence> {
-    members(app, ch).iter().any(|u| app.presence_of(*u) == crate::model::Presence::Online).then_some(crate::model::Presence::Online)
+    members(app, ch)
+        .iter()
+        .any(|u| app.presence_of(*u) == crate::model::Presence::Online)
+        .then_some(crate::model::Presence::Online)
 }
 
 pub fn group_avatar_with_status(app: &PhoenixApp, ch: Id, size: f32, ring: Hsla) -> AnyElement {
     let pile = group_avatar(app, ch, size, ring);
-    let Some(p) = list_status(app, ch) else { return pile };
+    let Some(p) = list_status(app, ch) else {
+        return pile;
+    };
     let (cx, _, s) = crate::ui::status_svg::geometry(size);
     div()
         .relative()
         .flex_none()
         .size(gpui::px(size))
-        .child(crate::ui::blob_mask::cut(pile, [crate::ui::blob_mask::status_hole(size)]))
-        .child(div().absolute().left(gpui::px(cx - s / 2.)).top(gpui::px(cx - s / 2.)).child(crate::ui::status_dot(p, s, ring)))
+        .child(crate::ui::blob_mask::cut(
+            pile,
+            [crate::ui::blob_mask::status_hole(size)],
+        ))
+        .child(
+            div()
+                .absolute()
+                .left(gpui::px(cx - s / 2.))
+                .top(gpui::px(cx - s / 2.))
+                .child(crate::ui::status_dot(p, s, ring)),
+        )
         .into_any_element()
 }
 
 pub fn members_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
     let ch = app.sel.channel?;
-    if !app.view.show_members || app.channels.get(&ch).is_none_or(|c| c.guild.is_some()) || !crate::ui::dm_profile_panel::is_group_dm(app, ch) {
+    if !app.view.show_members
+        || app.channels.get(&ch).is_none_or(|c| c.guild.is_some())
+        || !crate::ui::dm_profile_panel::is_group_dm(app, ch)
+    {
         return None;
     }
     let ex = app.nav.extras.get(&ch)?;
@@ -69,19 +112,36 @@ pub fn members_panel(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<A
     if !ids.contains(&app.me.id) {
         ids.push(app.me.id);
     }
-    let key = |u: &Id| app.users.get(u).map(|u| u.name.to_lowercase()).unwrap_or_default();
+    let key = |u: &Id| {
+        app.users
+            .get(u)
+            .map(|u| u.name.to_lowercase())
+            .unwrap_or_default()
+    };
     ids.sort_by_key(key);
     let entity = cx.entity();
     let can_invite = ids.len() <= crate::ui::inbox::GROUP_DM_MAX;
     let header: SharedString = crate::t!("members.group_header", n = ids.len());
     let rows = ids.iter().map(|u| {
-        let friend = app.nav.relationship(*u).is_some_and(|r| r.kind == phoenix_backend::types::home::RelationshipKind::Friend);
+        let friend = app
+            .nav
+            .relationship(*u)
+            .is_some_and(|r| r.kind == phoenix_backend::types::home::RelationshipKind::Friend);
         let shared = friend || *u == app.me.id;
         let mem = Member {
             user: *u,
             roles: Vec::new(),
-            presence: phoenix_members_ui::view::group_dm_presence(app.presence_of(*u), friend, *u, app.me.id),
-            activity: if shared { app.nav.activities.get(u).cloned() } else { None },
+            presence: phoenix_members_ui::view::group_dm_presence(
+                app.presence_of(*u),
+                friend,
+                *u,
+                app.me.id,
+            ),
+            activity: if shared {
+                app.nav.activities.get(u).cloned()
+            } else {
+                None
+            },
             nick: None,
             avatar: None,
             decoration: None,
@@ -126,7 +186,9 @@ fn invite_button(ch: Id, entity: gpui::Entity<PhoenixApp>) -> impl IntoElement {
             .h(z(39.))
             .px(z(15.))
             .rounded(z(8.))
-            .bg(c(crate::theme::tok(crate::theme::generated::idx::BACKGROUND_MOD_SUBTLE)))
+            .bg(c(crate::theme::tok(
+                crate::theme::generated::idx::BACKGROUND_MOD_SUBTLE,
+            )))
             .border_1()
             .border_color(c(Palette::DIVIDER))
             .hover(|s| s.bg(c(Palette::BG_MOD_SELECTED)))
@@ -136,7 +198,13 @@ fn invite_button(ch: Id, entity: gpui::Entity<PhoenixApp>) -> impl IntoElement {
             .justify_center()
             .gap(z(4.))
             .on_click(move |_, _, cx| entity.update(cx, |a, cx| a.open_add_to_dm(ch, cx)))
-            .child(gpui::svg().path(crate::icons::path("add-to-dm")).size(z(20.)).flex_none().text_color(fg))
+            .child(
+                gpui::svg()
+                    .path(crate::icons::path("add-to-dm"))
+                    .size(z(20.))
+                    .flex_none()
+                    .text_color(fg),
+            )
             .child(
                 div()
                     .min_w_0()

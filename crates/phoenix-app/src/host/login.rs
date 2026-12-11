@@ -17,7 +17,12 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
         &mut self.login_ui
     }
 
-    fn login_action(&mut self, action: phoenix_login_ui::host::LoginAction, window: &mut Window, cx: &mut Context<Self>) {
+    fn login_action(
+        &mut self,
+        action: phoenix_login_ui::host::LoginAction,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         use crate::auth::{self, gate};
         use phoenix_login_ui::host::LoginAction as A;
         match action {
@@ -55,7 +60,8 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
                 crate::actions::close_modal();
                 self.leave_demo(cx);
             }
-            A::Register(phoenix_login_ui::register::RegisterAction::Open) if !self.apply_instance_field(cx) => {}
+            A::Register(phoenix_login_ui::register::RegisterAction::Open)
+                if !self.apply_instance_field(cx) => {}
             A::Register(action) => phoenix_login_ui::register::action(self, action, window, cx),
             A::LogOut => {
                 let fut = self.backend.forget_account(self.me.id.0);
@@ -77,7 +83,11 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
 
     fn scanned_avatar(&self, url: &str, size: f32) -> gpui::AnyElement {
         use gpui::IntoElement as _;
-        ui::members::mobile_avatar_at(ui::avatar_ref(crate::model::ImageRef::Url(url.to_owned().into()), size), size).into_any_element()
+        ui::members::mobile_avatar_at(
+            ui::avatar_ref(crate::model::ImageRef::Url(url.to_owned().into()), size),
+            size,
+        )
+        .into_any_element()
     }
 
     fn time_ago(&self, secs: i64) -> String {

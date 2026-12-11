@@ -1,4 +1,7 @@
-use gpui::{AnyElement, Entity, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div};
+use gpui::{
+    AnyElement, Entity, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement,
+    Styled, div,
+};
 
 use super::tk;
 use crate::app::{ChannelMessages, PhoenixApp};
@@ -28,12 +31,24 @@ pub enum Row {
     Expanded(Option<AnyElement>),
 }
 
-pub fn row(app: &PhoenixApp, entity: &Entity<PhoenixApp>, entry: &ChannelMessages, i: usize) -> Row {
+pub fn row(
+    app: &PhoenixApp,
+    entity: &Entity<PhoenixApp>,
+    entry: &ChannelMessages,
+    i: usize,
+) -> Row {
     row_in(app, entity, &entry.msgs, i)
 }
 
-pub fn row_in(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msgs: &[crate::model::Message], i: usize) -> Row {
-    let Some(w) = why(app, msgs[i].author) else { return Row::Normal };
+pub fn row_in(
+    app: &PhoenixApp,
+    entity: &Entity<PhoenixApp>,
+    msgs: &[crate::model::Message],
+    i: usize,
+) -> Row {
+    let Some(w) = why(app, msgs[i].author) else {
+        return Row::Normal;
+    };
     let mut start = i;
     while start > 0 && why(app, msgs[start - 1].author) == Some(w) {
         start -= 1;
@@ -41,14 +56,22 @@ pub fn row_in(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msgs: &[crate::mode
     let key = msgs[start].id;
     let open = app.chat.hidden_open.contains(&key);
     if i != start {
-        return if open { Row::Expanded(None) } else { Row::Hidden };
+        return if open {
+            Row::Expanded(None)
+        } else {
+            Row::Hidden
+        };
     }
     let mut end = i + 1;
     while end < msgs.len() && why(app, msgs[end].author) == Some(w) {
         end += 1;
     }
     let el = bar(entity, key, w, end - start, open);
-    if open { Row::Expanded(Some(el)) } else { Row::Collapsed(el) }
+    if open {
+        Row::Expanded(Some(el))
+    } else {
+        Row::Collapsed(el)
+    }
 }
 
 fn bar(entity: &Entity<PhoenixApp>, key: Id, w: Why, n: usize, open: bool) -> AnyElement {
@@ -58,8 +81,16 @@ fn bar(entity: &Entity<PhoenixApp>, key: Id, w: Why, n: usize, open: bool) -> An
         (Why::Ignored, 1) => crate::t!("chat.ignored_one", n = n),
         (Why::Ignored, _) => crate::t!("chat.ignored_other", n = n),
     };
-    let icon = if w == Why::Blocked { "deny" } else { "chat/eye-slash" };
-    let action = if open { crate::t!("chat.hidden_hide") } else { crate::t!("chat.hidden_show") };
+    let icon = if w == Why::Blocked {
+        "deny"
+    } else {
+        "chat/eye-slash"
+    };
+    let action = if open {
+        crate::t!("chat.hidden_hide")
+    } else {
+        crate::t!("chat.hidden_show")
+    };
     let e = entity.clone();
     let group = gpui::SharedString::from(format!("blocked-{}", key.0));
     let g2 = group.clone();
@@ -86,7 +117,12 @@ fn bar(entity: &Entity<PhoenixApp>, key: Id, w: Why, n: usize, open: bool) -> An
                     .group_hover(g2, |s| s.text_color(tk(idx::ICON_FEEDBACK_CRITICAL))),
             ),
         )
-        .child(div().text_color(tk(idx::TEXT_DEFAULT)).child(label).child(" \u{2014} "))
+        .child(
+            div()
+                .text_color(tk(idx::TEXT_DEFAULT))
+                .child(label)
+                .child(" \u{2014} "),
+        )
         .child(
             div()
                 .id(("blocked-toggle", key.0 as usize))

@@ -1,10 +1,15 @@
-use crate::ui::chat::state::ChatActionsHost;
 use super::*;
+use crate::ui::chat::state::ChatActionsHost;
 
 impl PhoenixApp {
     pub fn delete_message(&mut self, id: Id, cx: &mut Context<Self>) {
         let Some(ch) = self.sel.channel else { return };
-        if self.messages.get(&ch).and_then(|e| e.index_of(id).map(|i| &e.msgs[i])).is_some_and(ui::chat::pending::is_local) {
+        if self
+            .messages
+            .get(&ch)
+            .and_then(|e| e.index_of(id).map(|i| &e.msgs[i]))
+            .is_some_and(ui::chat::pending::is_local)
+        {
             self.discard_local(ch, id, cx);
             return;
         }
@@ -27,7 +32,8 @@ impl PhoenixApp {
         if self.nav.is_blocked(user) || self.nav.is_ignored(user) {
             return None;
         }
-        self.composing.typing_nicks
+        self.composing
+            .typing_nicks
             .get(&(channel, user))
             .cloned()
             .or_else(|| self.member_nick(user))
@@ -36,9 +42,14 @@ impl PhoenixApp {
 
     pub(super) fn update_typing_label(&mut self) {
         let names: Vec<SharedString> = self
-            .sel.channel
+            .sel
+            .channel
             .and_then(|c| self.composing.typing.get(&c).map(|v| (c, v)))
-            .map(|(c, v)| v.iter().filter_map(|(u, _)| self.typing_name(c, *u)).collect())
+            .map(|(c, v)| {
+                v.iter()
+                    .filter_map(|(u, _)| self.typing_name(c, *u))
+                    .collect()
+            })
             .unwrap_or_default();
         self.composing.typing_label = match names.as_slice() {
             [] => None,
@@ -86,8 +97,13 @@ impl PhoenixApp {
             cx.notify();
             return;
         }
-        self.composer.update(cx, |s, cx| s.set_value("", window, cx));
-        let text = if self.prefs.synced.flag("emoticons") { ui::settings::emoticons::convert(&text) } else { text };
+        self.composer
+            .update(cx, |s, cx| s.set_value("", window, cx));
+        let text = if self.prefs.synced.flag("emoticons") {
+            ui::settings::emoticons::convert(&text)
+        } else {
+            text
+        };
         if let Some(id) = self.composing.editing.take() {
             let fut = self.backend.edit_message(ch, id, text);
             cx.spawn(async move |this, cx| {
@@ -114,7 +130,9 @@ impl PhoenixApp {
         if !self.composer.read(cx).value().is_empty() {
             return false;
         }
-        let Some(ch) = self.sel.channel else { return false };
+        let Some(ch) = self.sel.channel else {
+            return false;
+        };
         let Some(m) = self
             .messages
             .get(&ch)

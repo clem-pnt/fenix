@@ -1,5 +1,5 @@
-use crate::ui::chat::state::ChatActionsHost;
 use super::*;
+use crate::ui::chat::state::ChatActionsHost;
 
 impl phoenix_forum_ui::ForumHost for PhoenixApp {
     fn thread_guild(&self, thread: Id) -> Option<Id> {
@@ -10,11 +10,22 @@ impl phoenix_forum_ui::ForumHost for PhoenixApp {
         ui::sidebar::thread_unread(self, thread).0
     }
 
-    fn author_style_in(&self, guild: Option<Id>, user: Id) -> (Option<u32>, Option<ui::role_gradient::RoleGradient>) {
+    fn author_style_in(
+        &self,
+        guild: Option<Id>,
+        user: Id,
+    ) -> (Option<u32>, Option<ui::role_gradient::RoleGradient>) {
         self.author_role_style_in(guild, user)
     }
 
-    fn role_name(&self, name: gpui::SharedString, user: Option<&crate::model::User>, size: f32, in_guild: bool, gradient: Option<ui::role_gradient::RoleGradient>) -> gpui::AnyElement {
+    fn role_name(
+        &self,
+        name: gpui::SharedString,
+        user: Option<&crate::model::User>,
+        size: f32,
+        in_guild: bool,
+        gradient: Option<ui::role_gradient::RoleGradient>,
+    ) -> gpui::AnyElement {
         crate::fonts::role_name_text(name, user, size, in_guild, gradient, false)
     }
 
@@ -26,7 +37,11 @@ impl phoenix_forum_ui::ForumHost for PhoenixApp {
         ui::chat::reply_preview_text(self, text)
     }
 
-    fn favorite_item(&self, entity: &gpui::Entity<Self>, channel: Id) -> ui::context_menu::MenuItem {
+    fn favorite_item(
+        &self,
+        entity: &gpui::Entity<Self>,
+        channel: Id,
+    ) -> ui::context_menu::MenuItem {
         crate::actions::channel::favorite_item(self, entity, channel)
     }
 

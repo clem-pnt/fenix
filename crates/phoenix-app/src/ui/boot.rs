@@ -5,12 +5,18 @@ pub use phoenix_shell_ui::boot::*;
 use crate::app::{PhoenixApp, Screen};
 
 pub fn new() -> Boot {
-    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos() as u64);
     Boot::new(pick_tip(seed, crate::i18n::locale()))
 }
 
 pub fn pick_tip(seed: u64, locale: &str) -> usize {
-    let n = if locale.starts_with("en-") { TIPS + 1 } else { TIPS };
+    let n = if locale.starts_with("en-") {
+        TIPS + 1
+    } else {
+        TIPS
+    };
     let mut r = crate::ui::chat::skeleton::Rng::new(seed);
     r.int(0, n as u32 - 1) as usize
 }
@@ -24,7 +30,12 @@ pub fn stable(app: &PhoenixApp) -> bool {
     }
     let text_like = |ch: crate::model::Id| {
         app.channels.get(&ch).is_none_or(|c| {
-            !matches!(c.kind, crate::model::ChannelKind::Forum | crate::model::ChannelKind::Voice | crate::model::ChannelKind::Category)
+            !matches!(
+                c.kind,
+                crate::model::ChannelKind::Forum
+                    | crate::model::ChannelKind::Voice
+                    | crate::model::ChannelKind::Category
+            )
         })
     };
     match app.sel.channel {
@@ -47,7 +58,11 @@ impl BootHost for PhoenixApp {
     }
 
     fn boot_fading_on_main(&mut self) {
-        if self.prefs.local.flag(crate::ui::server_bar::DISCODO_KEY, false) {
+        if self
+            .prefs
+            .local
+            .flag(crate::ui::server_bar::DISCODO_KEY, false)
+        {
             crate::sounds::play("discodo", 1.);
         }
     }
@@ -69,7 +84,11 @@ impl BootHost for PhoenixApp {
     }
 }
 
-pub fn render(app: &mut PhoenixApp, window: &mut Window, _cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn render(
+    app: &mut PhoenixApp,
+    window: &mut Window,
+    _cx: &mut Context<PhoenixApp>,
+) -> Option<AnyElement> {
     phoenix_shell_ui::boot::render(app, window)
 }
 
@@ -87,4 +106,5 @@ mod tests {
             assert!(pick_tip(seed, "fr") < TIPS);
             assert!(pick_tip(seed, "en-US") <= EN_ONLY_TIP);
         }
-    }}
+    }
+}

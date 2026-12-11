@@ -6,8 +6,8 @@ use super::VoiceControl;
 use super::prefs::{InputMode, prefs, update};
 use crate::app::PhoenixApp;
 
-pub use phoenix_voice_session::ptt::{base_key, label};
 pub(crate) use phoenix_desktop::keybinds::stroke_string;
+pub use phoenix_voice_session::ptt::{base_key, label};
 
 thread_local! {
     static RECORDING: Cell<bool> = const { Cell::new(false) };
@@ -42,7 +42,9 @@ pub fn on_key_down(app: &mut PhoenixApp, ev: &KeyDownEvent, cx: &mut Context<Pho
         let p = prefs().lock();
         (p.input_mode, p.ptt_key.clone())
     };
-    let Some(key) = key.filter(|_| mode == InputMode::PushToTalk) else { return };
+    let Some(key) = key.filter(|_| mode == InputMode::PushToTalk) else {
+        return;
+    };
     if stroke_string(&ev.keystroke) == key {
         HELD.with(|h| *h.borrow_mut() = Some(key));
         super::call::manager().apply_control(None, VoiceControl::SetPttPressed(true));
@@ -53,7 +55,9 @@ pub fn on_key_down(app: &mut PhoenixApp, ev: &KeyDownEvent, cx: &mut Context<Pho
 pub fn on_key_up(app: &mut PhoenixApp, ev: &KeyUpEvent, _cx: &mut Context<PhoenixApp>) {
     let released = HELD.with(|h| {
         let mut h = h.borrow_mut();
-        let hit = h.as_deref().is_some_and(|k| base_key(k) == ev.keystroke.key);
+        let hit = h
+            .as_deref()
+            .is_some_and(|k| base_key(k) == ev.keystroke.key);
         if hit {
             *h = None;
         }

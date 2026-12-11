@@ -23,7 +23,10 @@ impl GdmCleanupHost for PhoenixApp {
     }
 
     fn group_member_count(&self, channel: Id) -> usize {
-        self.nav.extras.get(&channel).map_or(1, |e| e.recipients + 1)
+        self.nav
+            .extras
+            .get(&channel)
+            .map_or(1, |e| e.recipients + 1)
     }
 
     fn leave_inactive_groups(&mut self, order: &[(Id, i64)], cx: &mut Context<Self>) {
@@ -36,12 +39,31 @@ impl PhoenixApp {
         let groups: Vec<(Id, i64)> = self
             .dms
             .iter()
-            .filter(|ch| self.nav.extras.get(ch).is_some_and(|e| e.owner.is_some() || e.recipients > 1))
-            .map(|ch| (*ch, snowflake_ms(self.backend.channel_last_message(*ch).unwrap_or(*ch).0)))
+            .filter(|ch| {
+                self.nav
+                    .extras
+                    .get(ch)
+                    .is_some_and(|e| e.owner.is_some() || e.recipients > 1)
+            })
+            .map(|ch| {
+                (
+                    *ch,
+                    snowflake_ms(self.backend.channel_last_message(*ch).unwrap_or(*ch).0),
+                )
+            })
             .collect();
         let items = inactive(&groups, chrono::Utc::now().timestamp_millis());
         let selected = items.iter().take(MAX_SELECTED).map(|(c, _)| *c).collect();
-        open_modal(Modal::GdmCleanup(Cleanup { items, selected, newest: false, sort_menu: None, leaving: false }), None);
+        open_modal(
+            Modal::GdmCleanup(Cleanup {
+                items,
+                selected,
+                newest: false,
+                sort_menu: None,
+                leaving: false,
+            }),
+            None,
+        );
         cx.notify();
     }
 
@@ -61,7 +83,11 @@ impl PhoenixApp {
             match r {
                 Ok(_) => {
                     crate::actions::close_modal();
-                    let text = if n == 1 { crate::t!("gdm.cleanup.left_one", n = n) } else { crate::t!("gdm.cleanup.left_n", n = n) };
+                    let text = if n == 1 {
+                        crate::t!("gdm.cleanup.left_one", n = n)
+                    } else {
+                        crate::t!("gdm.cleanup.left_n", n = n)
+                    };
                     a.parity_toast(text, cx);
                 }
                 Err(e) => {

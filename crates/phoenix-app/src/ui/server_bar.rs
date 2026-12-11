@@ -22,7 +22,11 @@ impl RailSource for PhoenixApp {
     }
 
     fn call_users(&self, dm: Id) -> &[Id] {
-        self.parity.call_users.get(&dm).map(Vec::as_slice).unwrap_or_default()
+        self.parity
+            .call_users
+            .get(&dm)
+            .map(Vec::as_slice)
+            .unwrap_or_default()
     }
 }
 
@@ -48,7 +52,11 @@ pub(crate) fn on_home_click(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 pub(crate) fn home_label(app: &PhoenixApp) -> SharedString {
     match DISCODO_SHOWN.get() {
         Some(t) if t.elapsed() < DISCODO_LABEL => {
-            if app.prefs.local.flag(DISCODO_KEY, false) { crate::t!("home.discodo_on") } else { crate::t!("home.discodo_off") }
+            if app.prefs.local.flag(DISCODO_KEY, false) {
+                crate::t!("home.discodo_on")
+            } else {
+                crate::t!("home.discodo_off")
+            }
         }
         _ => crate::t!("dm.title"),
     }
@@ -60,19 +68,25 @@ impl PhoenixApp {
         let Some(at) = at else { return };
         let all: Vec<Id> = self.guilds.iter().map(|g| g.id).collect();
         let mut entries = rail_dnd::normalize(&self.nav.folders, &all);
-        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |d| d.as_nanos() as u64);
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1, |d| d.as_nanos() as u64);
         let id = rail_dnd::fresh_folder_id(&entries, seed);
         if !rail_dnd::apply_drop(&mut entries, src, at, id) {
             return;
         }
         let prev = std::mem::replace(&mut self.nav.folders, entries);
         let folders = crate::ui::inbox::folder_tree(self);
-        self.action(crate::actions::ActionRequest::SaveFolders(folders), cx, move |a, r, cx| {
-            if let Err(e) = r {
-                a.nav.folders = prev;
-                a.parity_toast(crate::t!("inbox.order_failed", e = e.0).to_string(), cx);
-                cx.notify();
-            }
-        });
+        self.action(
+            crate::actions::ActionRequest::SaveFolders(folders),
+            cx,
+            move |a, r, cx| {
+                if let Err(e) = r {
+                    a.nav.folders = prev;
+                    a.parity_toast(crate::t!("inbox.order_failed", e = e.0).to_string(), cx);
+                    cx.notify();
+                }
+            },
+        );
     }
 }

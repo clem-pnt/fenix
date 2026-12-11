@@ -5,7 +5,6 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
@@ -50,22 +49,48 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;
         pump(&mut cx, 30);
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |app, cx| {
-                let lounge = app.channels.values().find(|c| c.name.as_ref() == "Lounge" && c.guild.is_some()).map(|c| (c.id, c.guild));
+                let lounge = app
+                    .channels
+                    .values()
+                    .find(|c| c.name.as_ref() == "Lounge" && c.guild.is_some())
+                    .map(|c| (c.id, c.guild));
                 if let Some((ch, g)) = lounge {
                     app.select_guild(g, cx);
                     app.join_voice(Some(ch), cx);
                 }
                 use phoenix_app::model::{Id, VoiceFlags};
-                phoenix_app::ui::voice_panel::set_flags(Id(3), VoiceFlags { stream: true, video: true, ..Default::default() });
-                phoenix_app::ui::voice_panel::set_flags(Id(4), VoiceFlags { self_mute: true, ..Default::default() });
-                phoenix_app::ui::voice_panel::set_flags(Id(7), VoiceFlags { server_mute: true, self_deaf: true, ..Default::default() });
+                phoenix_app::ui::voice_panel::set_flags(
+                    Id(3),
+                    VoiceFlags {
+                        stream: true,
+                        video: true,
+                        ..Default::default()
+                    },
+                );
+                phoenix_app::ui::voice_panel::set_flags(
+                    Id(4),
+                    VoiceFlags {
+                        self_mute: true,
+                        ..Default::default()
+                    },
+                );
+                phoenix_app::ui::voice_panel::set_flags(
+                    Id(7),
+                    VoiceFlags {
+                        server_mute: true,
+                        self_deaf: true,
+                        ..Default::default()
+                    },
+                );
                 app.vc.mic_muted = true;
                 cx.notify();
             });

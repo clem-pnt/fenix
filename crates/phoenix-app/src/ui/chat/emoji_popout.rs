@@ -23,6 +23,12 @@ impl PopoutHost for PhoenixApp {
     }
 
     fn open_sticker_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::ui::pickers::open(self, crate::ui::pickers::Tab::Sticker, crate::ui::pickers::EmojiTarget::Composer, window, cx);
+        crate::ui::pickers::open(
+            self,
+            crate::ui::pickers::Tab::Sticker,
+            crate::ui::pickers::EmojiTarget::Composer,
+            window,
+            cx,
+        );
     }
 }

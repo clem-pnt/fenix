@@ -1,13 +1,17 @@
 use gpui::{AnyElement, App, Entity, Window};
 
 use phoenix_api::models as api;
-pub use phoenix_chat_ui::message_components::*;
-pub use phoenix_ui_kit::message_controls::*;
 use phoenix_backend::types::poll::apply_own_vote;
-pub use phoenix_chat_ui::poll_view::render_poll;
-pub use phoenix_chat_ui::rich_text_view::{markdown, markdown_body_sm, markdown_highlighted, markdown_in, markdown_md};
 pub use phoenix_chat_ui::components_view::{CompCtx, ComponentsHost, render, render_static};
-pub use phoenix_chat_ui::interaction_modal::{Field, ModalView, build_modal, collect_fields, modal_el};
+pub use phoenix_chat_ui::interaction_modal::{
+    Field, ModalView, build_modal, collect_fields, modal_el,
+};
+pub use phoenix_chat_ui::message_components::*;
+pub use phoenix_chat_ui::poll_view::render_poll;
+pub use phoenix_chat_ui::rich_text_view::{
+    markdown, markdown_body_sm, markdown_highlighted, markdown_in, markdown_md,
+};
+pub use phoenix_ui_kit::message_controls::*;
 
 use crate::{
     app::PhoenixApp,
@@ -23,7 +27,10 @@ struct Names<'a>(&'a PhoenixApp);
 
 impl MentionResolver for Names<'_> {
     fn user(&self, id: u64) -> Option<String> {
-        self.0.users.get(&Id(id)).map(|u| u.display_name.to_string())
+        self.0
+            .users
+            .get(&Id(id))
+            .map(|u| u.display_name.to_string())
     }
     fn channel(&self, id: u64) -> Option<String> {
         self.0.channels.get(&Id(id)).map(|c| c.name.to_string())
@@ -32,7 +39,12 @@ impl MentionResolver for Names<'_> {
         self.0.resolver().mention_channel(id)
     }
     fn role(&self, id: u64) -> Option<String> {
-        self.0.roles.values().flatten().find(|r| r.id == Id(id)).map(|r| r.name.to_string())
+        self.0
+            .roles
+            .values()
+            .flatten()
+            .find(|r| r.id == Id(id))
+            .map(|r| r.name.to_string())
     }
 }
 
@@ -42,7 +54,8 @@ impl phoenix_chat_ui::rich_text_view::RichTextHost for PhoenixApp {
     }
     fn names(&self) -> impl MentionResolver + '_ {
         Names(self)
-    }    fn status_revealed(&self, channel: Id, spoiler: usize) -> bool {
+    }
+    fn status_revealed(&self, channel: Id, spoiler: usize) -> bool {
         self.view.revealed.contains(&(channel, spoiler))
     }
     fn reveal_status(&mut self, channel: Id, spoiler: usize, cx: &mut gpui::Context<Self>) {
@@ -52,14 +65,28 @@ impl phoenix_chat_ui::rich_text_view::RichTextHost for PhoenixApp {
 }
 
 impl ComponentsHost for PhoenixApp {
-    fn with_components(msg: Id, f: &mut phoenix_chat_ui::components_view::ComponentsFn<'_>) -> Option<AnyElement> {
+    fn with_components(
+        msg: Id,
+        f: &mut phoenix_chat_ui::components_view::ComponentsFn<'_>,
+    ) -> Option<AnyElement> {
         let parts = store::get(msg)?;
         f(parts.app, parts.flags, &parts.components)
     }
 
-
-    fn component_markdown(&self, text: &str, reduced: bool, entity: &Entity<Self>, msg: Id) -> AnyElement {
-        phoenix_chat_ui::rich_text_view::markdown_sized(self, text, reduced, Some((entity, msg)), None)
+    fn component_markdown(
+        &self,
+        text: &str,
+        reduced: bool,
+        entity: &Entity<Self>,
+        msg: Id,
+    ) -> AnyElement {
+        phoenix_chat_ui::rich_text_view::markdown_sized(
+            self,
+            text,
+            reduced,
+            Some((entity, msg)),
+            None,
+        )
     }
 
     fn comp(&self) -> &phoenix_chat_ui::components_state::ComponentsUi {
@@ -74,13 +101,28 @@ impl ComponentsHost for PhoenixApp {
         self.refresh_message(channel, msg);
     }
 
-    fn select_auto_options(&self, kind: api::SelectKind, guild: Option<Id>) -> Vec<api::SelectOption> {
+    fn select_auto_options(
+        &self,
+        kind: api::SelectKind,
+        guild: Option<Id>,
+    ) -> Vec<api::SelectOption> {
         let members: Vec<Id> = match guild {
-            Some(g) => self.members.get(&g).map(|m| m.iter().map(|m| m.user).collect()).unwrap_or_default(),
+            Some(g) => self
+                .members
+                .get(&g)
+                .map(|m| m.iter().map(|m| m.user).collect())
+                .unwrap_or_default(),
             None => self.users.keys().copied().collect(),
         };
-        let users = members.into_iter().filter_map(|u| self.users.get(&u)).map(|u| (u.id, &*u.display_name));
-        let roles = guild.and_then(|g| self.roles.get(&g)).into_iter().flatten().map(|r| (r.id, &*r.name));
+        let users = members
+            .into_iter()
+            .filter_map(|u| self.users.get(&u))
+            .map(|u| (u.id, &*u.display_name));
+        let roles = guild
+            .and_then(|g| self.roles.get(&g))
+            .into_iter()
+            .flatten()
+            .map(|r| (r.id, &*r.name));
         let channels = guild
             .and_then(|g| self.guild_channels.get(&g))
             .into_iter()
@@ -99,8 +141,18 @@ impl ComponentsHost for PhoenixApp {
         crate::ui::chat::attachment(a, cx)
     }
 
-    fn send_component(&mut self, k: &CompCtx<Self>, custom_id: String, kind: u8, values: Option<Vec<String>>, cx: &mut gpui::Context<Self>) {
-        self.parity.comp.pending.insert((k.message, custom_id.clone()));
+    fn send_component(
+        &mut self,
+        k: &CompCtx<Self>,
+        custom_id: String,
+        kind: u8,
+        values: Option<Vec<String>>,
+        cx: &mut gpui::Context<Self>,
+    ) {
+        self.parity
+            .comp
+            .pending
+            .insert((k.message, custom_id.clone()));
         self.parity.comp.last_target = Some((k.guild, k.channel));
         let key = (k.message, custom_id.clone());
         let req = ParityRequest::Component {
@@ -133,15 +185,23 @@ impl ComponentsHost for PhoenixApp {
         store::update_poll(msg, |p| apply_own_vote(p, &answers));
         self.parity.comp.poll_choice.remove(&msg);
         self.refresh_message(channel, msg);
-        self.parity_request(ParityRequest::VotePoll { channel, message: msg, answers }, cx, move |a, res, cx| {
-            if let Err(e) = res {
-                if let Some(old) = before {
-                    store::update_poll(msg, |p| *p = old);
+        self.parity_request(
+            ParityRequest::VotePoll {
+                channel,
+                message: msg,
+                answers,
+            },
+            cx,
+            move |a, res, cx| {
+                if let Err(e) = res {
+                    if let Some(old) = before {
+                        store::update_poll(msg, |p| *p = old);
+                    }
+                    a.refresh_message(channel, msg);
+                    a.parity_toast(crate::t!("poll.vote_failed", e = e.0).to_string(), cx);
                 }
-                a.refresh_message(channel, msg);
-                a.parity_toast(crate::t!("poll.vote_failed", e = e.0).to_string(), cx);
-            }
-        });
+            },
+        );
         cx.notify();
     }
 
@@ -152,12 +212,18 @@ impl ComponentsHost for PhoenixApp {
 
 impl PhoenixApp {
     fn submit_modal(&mut self, cx: &mut gpui::Context<Self>) {
-        let Some(m) = self.parity.comp.modal.as_mut() else { return };
+        let Some(m) = self.parity.comp.modal.as_mut() else {
+            return;
+        };
         let Some(fields) = collect_fields(m, cx) else {
             cx.notify();
             return;
         };
-        let target = m.spec.channel.map(|c| (m.spec.guild, c)).or(self.parity.comp.last_target);
+        let target = m
+            .spec
+            .channel
+            .map(|c| (m.spec.guild, c))
+            .or(self.parity.comp.last_target);
         let Some((guild, channel)) = target else {
             m.error = Some(crate::t!("form.no_channel"));
             cx.notify();
@@ -187,7 +253,11 @@ impl PhoenixApp {
     }
 }
 
-pub fn overlays(app: &mut PhoenixApp, window: &mut Window, cx: &mut gpui::Context<PhoenixApp>) -> Vec<AnyElement> {
+pub fn overlays(
+    app: &mut PhoenixApp,
+    window: &mut Window,
+    cx: &mut gpui::Context<PhoenixApp>,
+) -> Vec<AnyElement> {
     if let Some(spec) = app.parity.pending_modal.take() {
         app.parity.comp.modal = Some(build_modal(spec, window, cx));
     }

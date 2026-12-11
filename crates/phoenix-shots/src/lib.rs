@@ -14,7 +14,9 @@ pub fn isolated_config_dir() -> Option<PathBuf> {
 }
 
 pub fn isolate_prefs() {
-    let Some(dir) = isolated_config_dir() else { return };
+    let Some(dir) = isolated_config_dir() else {
+        return;
+    };
     let _ = std::fs::create_dir_all(&dir);
     // SAFETY: called first thing in main, before any other thread exists.
     unsafe { std::env::set_var(CONFIG_DIR_ENV, &dir) };

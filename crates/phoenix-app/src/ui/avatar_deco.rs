@@ -9,11 +9,21 @@ pub fn source(user: Option<&User>, key: Option<u64>) -> Option<SharedString> {
 }
 
 pub fn ambient() -> bool {
-    may_animate(crate::media::emoji::window_focused(), crate::ui::settings::effects::reduced_motion(), None, false)
+    may_animate(
+        crate::media::emoji::window_focused(),
+        crate::ui::settings::effects::reduced_motion(),
+        None,
+        false,
+    )
 }
 
 pub fn plays(key: u64) -> bool {
-    may_animate(crate::media::emoji::window_focused(), crate::ui::settings::effects::reduced_motion(), held(key), true)
+    may_animate(
+        crate::media::emoji::window_focused(),
+        crate::ui::settings::effects::reduced_motion(),
+        held(key),
+        true,
+    )
 }
 
 pub fn set_hover(key: u64, hovered: bool, cx: &mut gpui::App) -> bool {

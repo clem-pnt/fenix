@@ -27,7 +27,11 @@ fn channel(key: &str) -> anyhow::Result<(u64, &'static str)> {
 fn text(path: &str, everyone: bool) -> anyhow::Result<String> {
     let t = std::fs::read_to_string(path)?.trim_end().to_owned();
     anyhow::ensure!(!t.is_empty(), "empty text");
-    anyhow::ensure!(t.chars().count() <= 2000, "text is {} chars, over 2000", t.chars().count());
+    anyhow::ensure!(
+        t.chars().count() <= 2000,
+        "text is {} chars, over 2000",
+        t.chars().count()
+    );
     anyhow::ensure!(!t.contains("@here"), "refusing: @here");
     if everyone {
         anyhow::ensure!(
@@ -35,7 +39,10 @@ fn text(path: &str, everyone: bool) -> anyhow::Result<String> {
             "refusing: --everyone needs exactly one @everyone at the start"
         );
     } else {
-        anyhow::ensure!(!t.contains("@everyone"), "refusing: @everyone without --everyone");
+        anyhow::ensure!(
+            !t.contains("@everyone"),
+            "refusing: @everyone without --everyone"
+        );
     }
     anyhow::ensure!(!t.contains("<@"), "refusing: mentions");
     Ok(t)
@@ -43,11 +50,16 @@ fn text(path: &str, everyone: bool) -> anyhow::Result<String> {
 
 fn image(path: &str) -> anyhow::Result<FileUpload> {
     anyhow::ensure!(
-        (path.contains("docs/screenshots/") || path.contains("/reviewed-screenshots/")) && path.ends_with(".png"),
+        (path.contains("docs/screenshots/") || path.contains("/reviewed-screenshots/"))
+            && path.ends_with(".png"),
         "refusing: {path} is not a reviewed screenshot"
     );
     Ok(FileUpload {
-        filename: std::path::Path::new(path).file_name().unwrap_or_default().to_string_lossy().into_owned(),
+        filename: std::path::Path::new(path)
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
         bytes: std::fs::read(path)?,
         content_type: Some("image/png".into()),
         ..Default::default()
@@ -56,29 +68,40 @@ fn image(path: &str) -> anyhow::Result<FileUpload> {
 
 async fn own_message(rest: &RestClient, ch: u64, id: u64, me: &str) -> anyhow::Result<Value> {
     let v = rest
-        .request_json(reqwest::Method::GET, &format!("/channels/{ch}/messages?around={id}&limit=1"), None)
+        .request_json(
+            reqwest::Method::GET,
+            &format!("/channels/{ch}/messages?around={id}&limit=1"),
+            None,
+        )
         .await?;
     let m = v
         .as_array()
         .and_then(|a| a.iter().find(|m| m["id"].as_str() == Some(&id.to_string())))
         .cloned()
         .ok_or_else(|| anyhow::anyhow!("message {id} not found in the channel"))?;
-    anyhow::ensure!(m["author"]["id"].as_str() == Some(me), "refusing: message {id} is not the account's own");
+    anyhow::ensure!(
+        m["author"]["id"].as_str() == Some(me),
+        "refusing: message {id} is not the account's own"
+    );
     Ok(m)
 }
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let everyone = args.iter().any(|a| a == "--everyone");
     args.retain(|a| a != "--everyone");
     anyhow::ensure!(args.len() >= 2, "{USAGE}");
-    anyhow::ensure!(!everyone || args[1] == "annonces", "refusing: --everyone is only allowed in annonces");
+    anyhow::ensure!(
+        !everyone || args[1] == "annonces",
+        "refusing: --everyone is only allowed in annonces"
+    );
     let op = args[0].clone();
     let (ch, expect) = channel(&args[1])?;
     let rest_args = args[2..].to_vec();
-    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
     rt.block_on(async move {
         let token = tokio::task::spawn_blocking(|| KeyringStore.load())
             .await?

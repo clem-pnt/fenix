@@ -11,8 +11,17 @@ impl DiscoveryHost for PhoenixApp {
         self.select_guild(guild, cx);
     }
 
-    fn open_discovery_popout(&mut self, guild: Id, click: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
-        let at = gpui::point(click.x - z(crate::ui::tag_popout::POPOUT_W + 32.), click.y + z(8.));
+    fn open_discovery_popout(
+        &mut self,
+        guild: Id,
+        click: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let at = gpui::point(
+            click.x - z(crate::ui::tag_popout::POPOUT_W + 32.),
+            click.y + z(8.),
+        );
         self.open_tag_popout(guild, SharedString::default(), None, at, window, cx);
     }
 

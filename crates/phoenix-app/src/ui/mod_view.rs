@@ -2,13 +2,13 @@ use gpui::{Context, Div, Pixels, Point, SharedString, Window};
 use phoenix_api::{models::Snowflake, rest::guild_manage::AdminCall};
 use serde_json::Value;
 
-pub use phoenix_moderation_ui::mod_view::*;
-pub use phoenix_moderation_ui::view::*;
 use crate::{
     app::PhoenixApp,
     commands::state::ModKind,
     model::{Id, Message},
 };
+pub use phoenix_moderation_ui::mod_view::*;
+pub use phoenix_moderation_ui::view::*;
 
 pub fn open(app: &mut PhoenixApp, guild: Id, user: Id, cx: &mut Context<PhoenixApp>) {
     app.people.close_overlays();
@@ -38,31 +38,67 @@ fn load(app: &mut PhoenixApp, guild: Id, user: Id, seq: u64, cx: &mut Context<Ph
         })
         .detach();
     }
-    app.admin(AdminCall::Member { guild: g, user: u }, cx, move |_, r, cx| {
-        update(seq, |d| d.member = Some(r.ok().map(|v| parse_member(&v))));
-        cx.notify();
-    });
+    app.admin(
+        AdminCall::Member { guild: g, user: u },
+        cx,
+        move |_, r, cx| {
+            update(seq, |d| d.member = Some(r.ok().map(|v| parse_member(&v))));
+            cx.notify();
+        },
+    );
     app.admin(AdminCall::Roles { guild: g }, cx, move |_, r, cx| {
-        update(seq, |d| d.roles = Some(r.map(|v| parse_roles(&v)).unwrap_or_default()));
-        cx.notify();
-    });
-    app.admin(AdminCall::AuditLogTarget { guild: g, target: u, limit: 50 }, cx, move |_, r, cx| {
-        update(seq, |d| match r {
-            Ok(v) => {
-                d.audit = Some(Ok(v.get("audit_log_entries").and_then(Value::as_array).cloned().unwrap_or_default()));
-                d.audit_users = v.get("users").cloned().unwrap_or(Value::Null);
-            }
-            Err(_) => d.audit = Some(Err(())),
+        update(seq, |d| {
+            d.roles = Some(r.map(|v| parse_roles(&v)).unwrap_or_default())
         });
-        refreshed();
         cx.notify();
     });
-    app.admin(AdminCall::MemberSupplemental { guild: g, users: vec![u] }, cx, move |_, r, cx| {
-        update(seq, |d| d.join = Some(r.ok().and_then(|v| parse_supplemental(&v, user)).unwrap_or_default()));
-        cx.notify();
-    });
-    for (i, tab) in [Tab::Messages, Tab::Links, Tab::Media].into_iter().enumerate() {
-        let fut = app.backend.search_messages(search_request(guild, user, tab));
+    app.admin(
+        AdminCall::AuditLogTarget {
+            guild: g,
+            target: u,
+            limit: 50,
+        },
+        cx,
+        move |_, r, cx| {
+            update(seq, |d| match r {
+                Ok(v) => {
+                    d.audit = Some(Ok(v
+                        .get("audit_log_entries")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default()));
+                    d.audit_users = v.get("users").cloned().unwrap_or(Value::Null);
+                }
+                Err(_) => d.audit = Some(Err(())),
+            });
+            refreshed();
+            cx.notify();
+        },
+    );
+    app.admin(
+        AdminCall::MemberSupplemental {
+            guild: g,
+            users: vec![u],
+        },
+        cx,
+        move |_, r, cx| {
+            update(seq, |d| {
+                d.join = Some(
+                    r.ok()
+                        .and_then(|v| parse_supplemental(&v, user))
+                        .unwrap_or_default(),
+                )
+            });
+            cx.notify();
+        },
+    );
+    for (i, tab) in [Tab::Messages, Tab::Links, Tab::Media]
+        .into_iter()
+        .enumerate()
+    {
+        let fut = app
+            .backend
+            .search_messages(search_request(guild, user, tab));
         cx.spawn(async move |this, cx| {
             let r = fut.await;
             let _ = this.update(cx, |_, cx| {
@@ -78,7 +114,15 @@ fn load(app: &mut PhoenixApp, guild: Id, user: Id, seq: u64, cx: &mut Context<Ph
 }
 
 impl ModViewHost for PhoenixApp {
-    fn mod_view_open_tag(&mut self, guild: Id, tag: SharedString, badge: Option<SharedString>, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+    fn mod_view_open_tag(
+        &mut self,
+        guild: Id,
+        tag: SharedString,
+        badge: Option<SharedString>,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.open_tag_popout(guild, tag, badge, at, window, cx);
     }
 
@@ -86,7 +130,13 @@ impl ModViewHost for PhoenixApp {
         self.message_user(user, cx);
     }
 
-    fn mod_view_moderate(&mut self, guild: Id, user: Id, action: ModAction, cx: &mut Context<Self>) {
+    fn mod_view_moderate(
+        &mut self,
+        guild: Id,
+        user: Id,
+        action: ModAction,
+        cx: &mut Context<Self>,
+    ) {
         let kind = match action {
             ModAction::Kick => ModKind::Kick,
             ModAction::Ban => ModKind::Ban(crate::ui::inbox::BAN_DEFAULT_DELETE),
@@ -97,7 +147,11 @@ impl ModViewHost for PhoenixApp {
     }
 
     fn mod_view_role_menu(user: Id, guild: Id, at: Point<Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::ModViewRoles { user, guild }, at, window);
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::ModViewRoles { user, guild },
+            at,
+            window,
+        );
     }
 
     fn mod_view_refresh(&mut self, cx: &mut Context<Self>) {

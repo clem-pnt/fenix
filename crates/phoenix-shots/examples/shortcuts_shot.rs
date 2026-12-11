@@ -8,7 +8,6 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "phoenix.png".into());
@@ -29,10 +28,18 @@ fn main() -> anyhow::Result<()> {
     .iter()
     .filter_map(|p| std::fs::read(p).ok().map(Into::into))
     .collect();
-    let _rt = std::env::var_os("PHOENIX_SHOT_NET").map(|_| tokio::runtime::Runtime::new().expect("runtime"));
+    let _rt = std::env::var_os("PHOENIX_SHOT_NET")
+        .map(|_| tokio::runtime::Runtime::new().expect("runtime"));
     if let Some(rt) = &_rt {
-        let http = phoenix_app::discord_backend::http::CdnHttpClient::new(rt.handle().clone(), "Mozilla/5.0");
-        cx.update(|cx| cx.set_http_client(std::sync::Arc::new(phoenix_app::media::cache::CachingHttpClient::new(std::sync::Arc::new(http)))));
+        let http = phoenix_app::discord_backend::http::CdnHttpClient::new(
+            rt.handle().clone(),
+            "Mozilla/5.0",
+        );
+        cx.update(|cx| {
+            cx.set_http_client(std::sync::Arc::new(
+                phoenix_app::media::cache::CachingHttpClient::new(std::sync::Arc::new(http)),
+            ))
+        });
     }
     cx.update(|cx| {
         let _ = cx.text_system().add_fonts(fonts);
@@ -40,12 +47,23 @@ fn main() -> anyhow::Result<()> {
     });
     let view: Rc<RefCell<Option<Entity<PhoenixApp>>>> = Rc::default();
     let v2 = view.clone();
-    let env = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-    let win = cx.open_window(size(px(env("PHOENIX_SHOT_W", 1536.)), px(env("PHOENIX_SHOT_H", 840.))), move |window, cx| {
-        let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
-        *v2.borrow_mut() = Some(v.clone());
-        cx.new(|cx| Root::new(v, window, cx))
-    })?;
+    let env = |k: &str, d: f32| {
+        std::env::var(k)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(d)
+    };
+    let win = cx.open_window(
+        size(
+            px(env("PHOENIX_SHOT_W", 1536.)),
+            px(env("PHOENIX_SHOT_H", 840.)),
+        ),
+        move |window, cx| {
+            let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
+            *v2.borrow_mut() = Some(v.clone());
+            cx.new(|cx| Root::new(v, window, cx))
+        },
+    )?;
     let pump = |cx: &mut HeadlessAppContext, n: usize| {
         for _ in 0..n {
             std::thread::sleep(Duration::from_millis(50));
@@ -57,7 +75,9 @@ fn main() -> anyhow::Result<()> {
     cx.update_window(win.into(), |_, window, cx| {
         v.update(cx, |app, cx| {
             app.login.with_token = true;
-            app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+            app.login
+                .token
+                .update(cx, |s, cx| s.set_value("mock-token", window, cx));
             app.submit_login(window, cx);
         });
     })?;
@@ -94,12 +114,19 @@ fn main() -> anyhow::Result<()> {
                 cx.notify();
             }
             "upload" | "spoiler" => {
-                let icon = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../phoenix-app/assets/icon.png"));
+                let icon = std::path::PathBuf::from(concat!(
+                    env!("CARGO_MANIFEST_DIR"),
+                    "/../phoenix-app/assets/icon.png"
+                ));
                 app.add_paths(vec![icon], cx);
                 if scene == "spoiler" {
                     cx.spawn(async move |this, cx| {
-                        cx.background_executor().timer(Duration::from_millis(200)).await;
-                        let _ = this.update(cx, |a, cx| a.toggle_upload_spoiler(phoenix_app::ui::chat::state::Tray::Chat, 0, cx));
+                        cx.background_executor()
+                            .timer(Duration::from_millis(200))
+                            .await;
+                        let _ = this.update(cx, |a, cx| {
+                            a.toggle_upload_spoiler(phoenix_app::ui::chat::state::Tray::Chat, 0, cx)
+                        });
                     })
                     .detach();
                 }
@@ -144,7 +171,11 @@ fn bench_draft() -> String {
     out
 }
 
-fn bench(cx: &mut HeadlessAppContext, win: gpui::AnyWindowHandle, v: &Entity<PhoenixApp>) -> anyhow::Result<()> {
+fn bench(
+    cx: &mut HeadlessAppContext,
+    win: gpui::AnyWindowHandle,
+    v: &Entity<PhoenixApp>,
+) -> anyhow::Result<()> {
     let draft = bench_draft();
     for preview in [false, true] {
         cx.update_window(win, |_, window, cx| {
@@ -168,7 +199,9 @@ fn bench(cx: &mut HeadlessAppContext, win: gpui::AnyWindowHandle, v: &Entity<Pho
             cx.update_window(win, |_, window, cx| {
                 let t = std::time::Instant::now();
                 v.update(cx, |app, cx| {
-                    app.composer.update(cx, |s, cx| s.insert(if i % 7 == 6 { " " } else { "x" }, window, cx));
+                    app.composer.update(cx, |s, cx| {
+                        s.insert(if i % 7 == 6 { " " } else { "x" }, window, cx)
+                    });
                     phoenix_app::ui::chat::rich_input::sync(app, cx);
                 });
                 sync.push(t.elapsed().as_secs_f64() * 1e3);
@@ -184,7 +217,10 @@ fn bench(cx: &mut HeadlessAppContext, win: gpui::AnyWindowHandle, v: &Entity<Pho
         };
         let (sm, sp) = stat(&mut sync);
         let (dm, dp) = stat(&mut draw);
-        println!("bench chars={} preview={preview} edit+sync median={sm:.3}ms p90={sp:.3}ms frame median={dm:.3}ms p90={dp:.3}ms", draft.len());
+        println!(
+            "bench chars={} preview={preview} edit+sync median={sm:.3}ms p90={sp:.3}ms frame median={dm:.3}ms p90={dp:.3}ms",
+            draft.len()
+        );
     }
     Ok(())
 }

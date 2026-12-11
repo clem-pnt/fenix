@@ -1,6 +1,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use gpui::{AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, svg};
+use gpui::{
+    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, div, svg,
+};
 use phoenix_host::AppHost;
 use phoenix_modals_ui::form::Field;
 use phoenix_settings_ui::test_mode::{self as tm, Active, Request};
@@ -16,28 +19,46 @@ static RESTORED: AtomicBool = AtomicBool::new(false);
 
 pub fn reset(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     tm::set_active(None);
-    crate::ui::settings::update_local(app, |p| {
-        p.ui.remove(tm::PREF_ID);
-        p.ui.remove(tm::PREF_PROXY);
-        p.ui.remove(tm::PREF_PORT);
-    }, cx);
+    crate::ui::settings::update_local(
+        app,
+        |p| {
+            p.ui.remove(tm::PREF_ID);
+            p.ui.remove(tm::PREF_PROXY);
+            p.ui.remove(tm::PREF_PORT);
+        },
+        cx,
+    );
     cx.notify();
 }
 
-pub fn authorize(app: &mut PhoenixApp, id: u64, localhost: bool, port: String, cx: &mut Context<PhoenixApp>) {
+pub fn authorize(
+    app: &mut PhoenixApp,
+    id: u64,
+    localhost: bool,
+    port: String,
+    cx: &mut Context<PhoenixApp>,
+) {
     let fut = app.backend().activity_test_mode(Id(id));
     let origin = tm::origin_url(localhost, &port, &id.to_string());
     cx.spawn(async move |this, cx| {
         let res = fut.await.ok().flatten();
         let _ = this.update(cx, |a, cx| match res {
             Some(name) => {
-                tm::set_active(Some(Active { app: id, name, origin: Some(origin) }));
+                tm::set_active(Some(Active {
+                    app: id,
+                    name,
+                    origin: Some(origin),
+                }));
                 let port_n = port.parse::<u64>().unwrap_or(8080);
-                crate::ui::settings::update_local(a, |p| {
-                    p.ui.insert(tm::PREF_ID.to_owned(), id);
-                    p.ui.insert(tm::PREF_PROXY.to_owned(), u64::from(!localhost));
-                    p.ui.insert(tm::PREF_PORT.to_owned(), port_n);
-                }, cx);
+                crate::ui::settings::update_local(
+                    a,
+                    |p| {
+                        p.ui.insert(tm::PREF_ID.to_owned(), id);
+                        p.ui.insert(tm::PREF_PROXY.to_owned(), u64::from(!localhost));
+                        p.ui.insert(tm::PREF_PORT.to_owned(), port_n);
+                    },
+                    cx,
+                );
                 cx.notify();
             }
             None => {
@@ -55,39 +76,55 @@ pub fn form(id: String, localhost: bool, port: String) -> Form {
         title: crate::t!("test_mode.title"),
         subtitle: Some(crate::t!("test_mode.subtitle")),
         fields: vec![
-            Field::new(crate::t!("test_mode.app_id"), "".into(), id).required().max_len(tm::MAX_ID_LEN),
-            Field::new(crate::t!("test_mode.port"), "".into(), port).required().max_len(tm::MAX_PORT_LEN),
+            Field::new(crate::t!("test_mode.app_id"), "".into(), id)
+                .required()
+                .max_len(tm::MAX_ID_LEN),
+            Field::new(crate::t!("test_mode.port"), "".into(), port)
+                .required()
+                .max_len(tm::MAX_PORT_LEN),
         ],
-        choices: vec![crate::t!("test_mode.localhost"), crate::t!("test_mode.proxy")],
+        choices: vec![
+            crate::t!("test_mode.localhost"),
+            crate::t!("test_mode.proxy"),
+        ],
         choice: Some(usize::from(!localhost)),
         check: None,
-        submit: if active { crate::t!("test_mode.clear") } else { crate::t!("test_mode.activate") },
+        submit: if active {
+            crate::t!("test_mode.clear")
+        } else {
+            crate::t!("test_mode.activate")
+        },
         danger: active,
         preview: None,
         width: 440.,
-        on_submit: std::rc::Rc::new(move |a: &mut PhoenixApp, v: Vec<String>, choice: Option<usize>, cx: &mut Context<PhoenixApp>| {
-            if active {
-                reset(a, cx);
-                return;
-            }
-            let id = v.first().cloned().unwrap_or_default();
-            let port = v.get(1).cloned().unwrap_or_default();
-            let localhost = choice.unwrap_or(0) == 0;
-            if !tm::can_submit(&id, localhost, &port) {
-                if !tm::valid_id(&id) {
-                    a.toast(crate::t!("test_mode.invalid"), cx);
+        on_submit: std::rc::Rc::new(
+            move |a: &mut PhoenixApp,
+                  v: Vec<String>,
+                  choice: Option<usize>,
+                  cx: &mut Context<PhoenixApp>| {
+                if active {
+                    reset(a, cx);
+                    return;
                 }
-                open(id, localhost, port, cx);
-                return;
-            }
-            match id.parse::<u64>() {
-                Ok(n) => authorize(a, n, localhost, port, cx),
-                Err(_) => {
-                    a.toast(crate::t!("test_mode.invalid"), cx);
+                let id = v.first().cloned().unwrap_or_default();
+                let port = v.get(1).cloned().unwrap_or_default();
+                let localhost = choice.unwrap_or(0) == 0;
+                if !tm::can_submit(&id, localhost, &port) {
+                    if !tm::valid_id(&id) {
+                        a.toast(crate::t!("test_mode.invalid"), cx);
+                    }
                     open(id, localhost, port, cx);
+                    return;
                 }
-            }
-        }),
+                match id.parse::<u64>() {
+                    Ok(n) => authorize(a, n, localhost, port, cx),
+                    Err(_) => {
+                        a.toast(crate::t!("test_mode.invalid"), cx);
+                        open(id, localhost, port, cx);
+                    }
+                }
+            },
+        ),
     }
 }
 
@@ -100,7 +137,14 @@ pub fn pump(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         let id = app.prefs.local.ui.get(tm::PREF_ID).copied().unwrap_or(0);
         if id > 0 {
             let localhost = app.prefs.local.ui.get(tm::PREF_PROXY).copied().unwrap_or(0) == 0;
-            let port = app.prefs.local.ui.get(tm::PREF_PORT).copied().unwrap_or(8080).to_string();
+            let port = app
+                .prefs
+                .local
+                .ui
+                .get(tm::PREF_PORT)
+                .copied()
+                .unwrap_or(8080)
+                .to_string();
             authorize(app, id, localhost, port, cx);
         }
     }
@@ -127,7 +171,12 @@ pub fn notice(_app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<Any
         .items_center()
         .cursor_pointer()
         .on_click(cx.listener(|a, _, _, cx| reset(a, cx)))
-        .child(svg().path(crate::icons::path("close-small")).size(z(18.)).text_color(text));
+        .child(
+            svg()
+                .path(crate::icons::path("close-small"))
+                .size(z(18.))
+                .text_color(text),
+        );
     Some(
         div()
             .id("test-mode-notice")
@@ -167,7 +216,10 @@ mod tests {
     #[gpui::test]
     fn the_switch_opens_the_modal_and_authorizing_shows_the_notice(cx: &mut gpui::TestAppContext) {
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         window
@@ -188,7 +240,10 @@ mod tests {
                 let a = tm::active().expect("authorized");
                 assert_eq!(a.app, 1234);
                 assert_eq!(a.origin.as_deref(), Some("https://localhost:8080"));
-                assert_eq!(app.prefs.local.ui.get(tm::PREF_ID).copied().unwrap_or(0), 1234);
+                assert_eq!(
+                    app.prefs.local.ui.get(tm::PREF_ID).copied().unwrap_or(0),
+                    1234
+                );
                 assert!(super::notice(app, cx).is_some());
                 assert!(super::form("1234".into(), true, "8080".into()).danger);
                 super::reset(app, cx);

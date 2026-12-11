@@ -1,7 +1,10 @@
 use std::time::{Duration, Instant};
 
 use gpui::{AnyWindowHandle, Context, Entity, HeadlessAppContext};
-use phoenix_app::{app::PhoenixApp, model::{ChannelKind, Id}};
+use phoenix_app::{
+    app::PhoenixApp,
+    model::{ChannelKind, Id},
+};
 
 #[derive(Clone, Copy)]
 enum Target {
@@ -24,15 +27,28 @@ fn draw(cx: &mut HeadlessAppContext, win: AnyWindowHandle) {
 fn loaded(cx: &mut HeadlessAppContext, v: &Entity<PhoenixApp>) -> bool {
     cx.update(|cx| {
         let a = v.read(cx);
-        a.sel.channel.and_then(|c| a.messages.get(&c)).is_some_and(|e| e.loaded_once && !e.rendered.is_empty())
+        a.sel
+            .channel
+            .and_then(|c| a.messages.get(&c))
+            .is_some_and(|e| e.loaded_once && !e.rendered.is_empty())
     })
 }
 
-fn act(v: &Entity<PhoenixApp>, cx: &mut HeadlessAppContext, f: impl FnOnce(&mut PhoenixApp, &mut Context<PhoenixApp>)) {
+fn act(
+    v: &Entity<PhoenixApp>,
+    cx: &mut HeadlessAppContext,
+    f: impl FnOnce(&mut PhoenixApp, &mut Context<PhoenixApp>),
+) {
     cx.update(|cx| v.update(cx, f));
 }
 
-fn press(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<PhoenixApp>, t: Target, ms: u64) {
+fn press(
+    cx: &mut HeadlessAppContext,
+    win: AnyWindowHandle,
+    v: &Entity<PhoenixApp>,
+    t: Target,
+    ms: u64,
+) {
     act(v, cx, |a, cx| match t {
         Target::Guild(g) => phoenix_app::history_ui::press_target(a, g, cx),
         Target::Channel(c) => phoenix_app::history_ui::press_target(a, c, cx),
@@ -47,11 +63,20 @@ fn press(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<PhoenixAp
 fn rss_kib() -> u64 {
     std::fs::read_to_string("/proc/self/status")
         .ok()
-        .and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()))
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("VmRSS:"))
+                .and_then(|l| l.split_whitespace().nth(1)?.parse().ok())
+        })
         .unwrap_or(0)
 }
 
-fn switch(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<PhoenixApp>, t: Target) -> Sample {
+fn switch(
+    cx: &mut HeadlessAppContext,
+    win: AnyWindowHandle,
+    v: &Entity<PhoenixApp>,
+    t: Target,
+) -> Sample {
     let t0 = Instant::now();
     act(v, cx, |a, cx| match t {
         Target::Guild(g) => a.select_guild(Some(g), cx),
@@ -65,7 +90,11 @@ fn switch(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<PhoenixA
         draw(cx, win);
         frames += 1;
     }
-    Sample { first_us, total_us: t0.elapsed().as_micros(), frames }
+    Sample {
+        first_us,
+        total_us: t0.elapsed().as_micros(),
+        frames,
+    }
 }
 
 fn report(name: &str, s: &[Sample]) {
@@ -88,30 +117,56 @@ fn report(name: &str, s: &[Sample]) {
 }
 
 pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<PhoenixApp>, n: usize) {
-    let press_ms: u64 = std::env::var("PHX_SWITCH_PRESS").ok().and_then(|x| x.parse().ok()).unwrap_or(0);
+    let press_ms: u64 = std::env::var("PHX_SWITCH_PRESS")
+        .ok()
+        .and_then(|x| x.parse().ok())
+        .unwrap_or(0);
     let (guilds, channels, dms) = cx.update(|cx| {
         let a = v.read(cx);
-        let read = |c: &Id| a.channels.get(c).is_some_and(|ch| !ch.unread && ch.mentions == 0) && !a.is_trap_channel(*c);
+        let read = |c: &Id| {
+            a.channels
+                .get(c)
+                .is_some_and(|ch| !ch.unread && ch.mentions == 0)
+                && !a.is_trap_channel(*c)
+        };
         let all_read = |g: &Id| a.guild_channels.get(g).is_some_and(|l| l.iter().all(read));
-        let guilds: Vec<Id> = a.guilds.iter().map(|g| g.id).filter(|g| Some(*g) != a.sel.guild && all_read(g)).take(n).collect();
+        let guilds: Vec<Id> = a
+            .guilds
+            .iter()
+            .map(|g| g.id)
+            .filter(|g| Some(*g) != a.sel.guild && all_read(g))
+            .take(n)
+            .collect();
         let home = guilds.first().copied();
         let channels: Vec<Id> = home
             .and_then(|g| a.guild_channels.get(&g))
             .into_iter()
             .flatten()
             .copied()
-            .filter(|c| read(c) && a.channels.get(c).is_some_and(|ch| matches!(ch.kind, ChannelKind::Text | ChannelKind::Announcement)))
+            .filter(|c| {
+                read(c)
+                    && a.channels.get(c).is_some_and(|ch| {
+                        matches!(ch.kind, ChannelKind::Text | ChannelKind::Announcement)
+                    })
+            })
             .skip(1)
             .take(n)
             .collect();
         let dms: Vec<Id> = a.dms.iter().copied().filter(read).take(n).collect();
         (guilds, channels, dms)
     });
-    let mut plan: Vec<(&str, Target)> = guilds.iter().map(|g| ("guild", Target::Guild(*g))).collect();
+    let mut plan: Vec<(&str, Target)> = guilds
+        .iter()
+        .map(|g| ("guild", Target::Guild(*g)))
+        .collect();
     plan.extend(channels.iter().map(|c| ("channel", Target::Channel(*c))));
     plan.extend(dms.iter().map(|d| ("dm", Target::Channel(*d))));
     for pass in ["first", "again"] {
-        let mut by: Vec<(&str, Vec<Sample>)> = vec![("guild", Vec::new()), ("channel", Vec::new()), ("dm", Vec::new())];
+        let mut by: Vec<(&str, Vec<Sample>)> = vec![
+            ("guild", Vec::new()),
+            ("channel", Vec::new()),
+            ("dm", Vec::new()),
+        ];
         let mut rest = 0;
         for (kind, t) in &plan {
             let sent = phoenix_api::rest::requests_sent();
@@ -135,7 +190,12 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             }
             let n = phoenix_api::rest::requests_sent() - sent;
             rest += n;
-            println!("switch {pass} {kind} first_frame_ms={:.1} to_messages_ms={:.1} frames={} rest={n}", s.first_us as f64 / 1000., s.total_us as f64 / 1000., s.frames);
+            println!(
+                "switch {pass} {kind} first_frame_ms={:.1} to_messages_ms={:.1} frames={} rest={n}",
+                s.first_us as f64 / 1000.,
+                s.total_us as f64 / 1000.,
+                s.frames
+            );
             if let Some((_, l)) = by.iter_mut().find(|(k, _)| *k == *kind) {
                 l.push(s);
             }
@@ -143,6 +203,10 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
         for (kind, l) in &by {
             report(&format!("{pass}_{kind}_press{press_ms}"), l);
         }
-        println!("switch_bench {pass} rest_total={rest} navigations={} rss_kib={}", plan.len(), rss_kib());
+        println!(
+            "switch_bench {pass} rest_total={rest} navigations={} rss_kib={}",
+            plan.len(),
+            rss_kib()
+        );
     }
 }

@@ -53,13 +53,26 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .flex()
         .items_center()
         .justify_center()
-        .children(image.map(|img| gpui::img(gpui::ImageSource::Render(img)).size_full().object_fit(gpui::ObjectFit::Contain)))
-        .when(running, |d| d.child(gpui::canvas(|_, _, _| {}, |_, _, w, _| w.request_animation_frame()).size_0()));
+        .children(image.map(|img| {
+            gpui::img(gpui::ImageSource::Render(img))
+                .size_full()
+                .object_fit(gpui::ObjectFit::Contain)
+        }))
+        .when(running, |d| {
+            d.child(gpui::canvas(|_, _, _| {}, |_, _, w, _| w.request_animation_frame()).size_0())
+        });
     let cams = phoenix_settings_ui::voice_video::cameras();
-    let picked = phoenix_voice_session::prefs::prefs().lock().camera_device.clone();
-    let cur = phoenix_settings_ui::voice_sounds::picked_camera(&cams, picked.as_deref()).unwrap_or(0);
-    let opts: Vec<gpui::SharedString> =
-        if cams.is_empty() { vec![crate::t!("voice.no_video")] } else { cams.iter().cloned().map(gpui::SharedString::from).collect() };
+    let picked = phoenix_voice_session::prefs::prefs()
+        .lock()
+        .camera_device
+        .clone();
+    let cur =
+        phoenix_settings_ui::voice_sounds::picked_camera(&cams, picked.as_deref()).unwrap_or(0);
+    let opts: Vec<gpui::SharedString> = if cams.is_empty() {
+        vec![crate::t!("voice.no_video")]
+    } else {
+        cams.iter().cloned().map(gpui::SharedString::from).collect()
+    };
     let entity = cx.entity();
     let backend = app.backend.clone();
     let select = phoenix_modals_ui::settings_form::dropdown(
@@ -71,7 +84,10 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
         std::rc::Rc::new(move |i, _, cx| {
             SELECT_OPEN.with(|o| o.set(false));
             if let Some(name) = cams.get(i).cloned() {
-                phoenix_voice_session::prefs::update(|p| p.camera_device = Some(name.clone()), true);
+                phoenix_voice_session::prefs::update(
+                    |p| p.camera_device = Some(name.clone()),
+                    true,
+                );
                 drop(backend.voice_control(VoiceControl::SetCameraDevice(Some(name))));
                 crate::voice::call::restart_video_test();
             }
@@ -85,15 +101,35 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> AnyElement {
         .items_center()
         .justify_between()
         .w_full()
-        .child(crate::ui::controls::checkbox_option("campreview-always", crate::t!("voice.camera_preview.always"), checked).on_click(cx.listener(
-            move |a, _, _, cx| crate::ui::settings::set_proto_bool(a, SETTING, !checked, cx),
-        )))
-        .child(button("campreview-on", crate::t!("voice.camera_preview.turn_on"), BtnKind::Primary).on_click(cx.listener(|a, _, _, cx| turn_on(a, cx))));
+        .child(
+            crate::ui::controls::checkbox_option(
+                "campreview-always",
+                crate::t!("voice.camera_preview.always"),
+                checked,
+            )
+            .on_click(cx.listener(move |a, _, _, cx| {
+                crate::ui::settings::set_proto_bool(a, SETTING, !checked, cx)
+            })),
+        )
+        .child(
+            button(
+                "campreview-on",
+                crate::t!("voice.camera_preview.turn_on"),
+                BtnKind::Primary,
+            )
+            .on_click(cx.listener(|a, _, _, cx| turn_on(a, cx))),
+        );
     crate::ui::modals::card(
         WIDTH,
         crate::t!("voice.camera_preview.title"),
         None,
-        div().flex().flex_col().gap(z(20.)).child(div().flex().justify_center().child(preview)).child(select).into_any_element(),
+        div()
+            .flex()
+            .flex_col()
+            .gap(z(20.))
+            .child(div().flex().justify_center().child(preview))
+            .child(select)
+            .into_any_element(),
         Some(footer.into_any_element()),
         cx,
     )
@@ -108,7 +144,10 @@ mod tests {
     #[gpui::test]
     fn the_preview_modal_only_opens_when_always_preview_is_on(cx: &mut gpui::TestAppContext) {
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         window
@@ -116,7 +155,10 @@ mod tests {
                 app.apply_ready(ready, cx);
                 assert!(!super::wants_preview(app));
                 super::set_camera(app, true, cx);
-                assert!(!crate::actions::with_modal(|m| matches!(m, Some(crate::ui::modals::Modal::CameraPreview))));
+                assert!(!crate::actions::with_modal(|m| matches!(
+                    m,
+                    Some(crate::ui::modals::Modal::CameraPreview)
+                )));
             })
             .unwrap();
     }

@@ -21,17 +21,26 @@ impl HangupAction {
             return Self::StopWatching(vec![key]);
         }
         let others: Vec<String> = app
-            .vc.voice_channel
+            .vc
+            .voice_channel
             .map(|channel| {
                 app.voice
                     .watching
                     .iter()
-                    .filter(|key| crate::voice::stream::parse_key(key).is_some_and(|stream| stream.channel == channel.0 && stream.owner != app.me.id.0))
+                    .filter(|key| {
+                        crate::voice::stream::parse_key(key).is_some_and(|stream| {
+                            stream.channel == channel.0 && stream.owner != app.me.id.0
+                        })
+                    })
                     .cloned()
                     .collect()
             })
             .unwrap_or_default();
-        if others.is_empty() { Self::Disconnect } else { Self::StopWatching(others) }
+        if others.is_empty() {
+            Self::Disconnect
+        } else {
+            Self::StopWatching(others)
+        }
     }
 
     pub(crate) fn disconnects(&self) -> bool {
@@ -57,7 +66,10 @@ impl HangupAction {
             Self::Disconnect => app.join_voice(None, cx),
             Self::StopWatching(keys) => {
                 for key in keys {
-                    drop(app.backend.voice_control(VoiceControl::StopWatching(key.clone())));
+                    drop(
+                        app.backend
+                            .voice_control(VoiceControl::StopWatching(key.clone())),
+                    );
                 }
             }
         }

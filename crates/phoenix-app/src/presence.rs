@@ -4,18 +4,27 @@ use gpui::{Entity, Pixels, Point, SharedString};
 use gpui_component::input::InputState;
 
 use crate::model::{Id, Presence};
-pub use phoenix_backend::types::presence::{Activity, ActivityKind, Badge, BadgeCatalog, Connection, ListEntry, Profile};
+pub use phoenix_backend::types::presence::{
+    Activity, ActivityKind, Badge, BadgeCatalog, Connection, ListEntry, Profile,
+};
 
 pub use phoenix_backend::types::presence::{EMBEDDED_FLAG, XBOX_APPLICATION_ID};
 
 pub use phoenix_profile_ui::status_picker::status_label;
 
-pub use phoenix_backend::snowflake_time;
-pub use crate::discord_backend::presence_parse::{s, asset_url, parse_activity, parse_activities, summary, status_str, list_rows, catalog_badge_id, apply_badge_catalog, connection_url, parse_connections, profile_from_api, sku_of, look_skus};
+pub use crate::discord_backend::presence_parse::{
+    apply_badge_catalog, asset_url, catalog_badge_id, connection_url, list_rows, look_skus,
+    parse_activities, parse_activity, parse_connections, profile_from_api, s, sku_of, status_str,
+    summary,
+};
 pub use crate::discord_backend::presence_parse::{iso_to_unix, ranges_for};
+pub use phoenix_backend::snowflake_time;
 
 pub fn format_date(ts: i64) -> SharedString {
-    chrono::DateTime::from_timestamp(ts, 0).map(|d| crate::i18n::medium_date(d.with_timezone(&chrono::Local).date_naive())).unwrap_or_default().into()
+    chrono::DateTime::from_timestamp(ts, 0)
+        .map(|d| crate::i18n::medium_date(d.with_timezone(&chrono::Local).date_naive()))
+        .unwrap_or_default()
+        .into()
 }
 
 pub struct Popout {

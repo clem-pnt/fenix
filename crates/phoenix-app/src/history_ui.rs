@@ -1,11 +1,11 @@
 use crate::ui::chat::state::ChatActionsHost;
 
 use gpui::Context;
-pub use phoenix_chat_ui::history::{
-    PageResolver, load_first_page, load_older, on_refresh, page_resolver, preload, press_target, render_page,
-    unknown_channel_mentions,
-};
 use phoenix_chat_ui::history::HistoryHost;
+pub use phoenix_chat_ui::history::{
+    PageResolver, load_first_page, load_older, on_refresh, page_resolver, preload, press_target,
+    render_page, unknown_channel_mentions,
+};
 use phoenix_text::markdown::MentionResolver;
 
 use crate::{
@@ -30,7 +30,10 @@ impl HistoryHost for PhoenixApp {
         self.users.get(&id).map(|u| u.display_name.to_string())
     }
     fn role_mention(&self, id: u64) -> Option<(String, Option<u32>, bool)> {
-        let (g, role) = self.roles.iter().find_map(|(g, rs)| rs.iter().find(|x| x.id.0 == id).map(|x| (*g, x)))?;
+        let (g, role) = self
+            .roles
+            .iter()
+            .find_map(|(g, rs)| rs.iter().find(|x| x.id.0 == id).map(|x| (*g, x)))?;
         let mine = self
             .members
             .get(&g)
@@ -42,13 +45,17 @@ impl HistoryHost for PhoenixApp {
         self.resolver()
     }
     fn fetch_thread(&mut self, id: Id, cx: &mut Context<Self>) {
-        self.parity_request(crate::commands::ParityRequest::FetchThread { id }, cx, move |a, r, cx| {
-            if let Ok(crate::commands::ParityReply::Thread(ch)) = r {
-                a.channels.entry(id).or_insert(ch);
-                a.rerender_channel_mentions_of(&[id.0]);
-                cx.notify();
-            }
-        });
+        self.parity_request(
+            crate::commands::ParityRequest::FetchThread { id },
+            cx,
+            move |a, r, cx| {
+                if let Ok(crate::commands::ParityReply::Thread(ch)) = r {
+                    a.channels.entry(id).or_insert(ch);
+                    a.rerender_channel_mentions_of(&[id.0]);
+                    cx.notify();
+                }
+            },
+        );
     }
     fn observe_history(&mut self, id: Id, msgs: &[Message]) {
         crate::ui::chat::welcome::observe_history(self, id, msgs);
@@ -98,29 +105,56 @@ mod preload_tests {
     use crate::{app::PhoenixApp, backend::Backend, mock::MockBackend, model::ChannelKind};
 
     #[gpui::test]
-    fn mention_of_a_thread_known_only_from_the_sidebar_shows_its_name(cx: &mut gpui::TestAppContext) {
+    fn mention_of_a_thread_known_only_from_the_sidebar_shows_its_name(
+        cx: &mut gpui::TestAppContext,
+    ) {
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         window
             .update(cx, |app, _, cx| {
                 app.apply_ready(ready, cx);
                 let g = app.guilds[0].id;
-                let text: Vec<_> = app.guild_channels[&g].iter().copied().filter(|c| app.channels[c].kind == ChannelKind::Text).collect();
+                let text: Vec<_> = app.guild_channels[&g]
+                    .iter()
+                    .copied()
+                    .filter(|c| app.channels[c].kind == ChannelKind::Text)
+                    .collect();
                 let mut thread = app.channels[&text[0]].clone();
                 thread.id = crate::model::Id(987_654_321_012_345);
                 thread.name = "fil-de-test".into();
                 thread.parent = Some(text[0]);
-                let mut msg = app.messages.values().flat_map(|e| e.msgs.iter()).next().cloned().unwrap_or_default();
+                let mut msg = app
+                    .messages
+                    .values()
+                    .flat_map(|e| e.msgs.iter())
+                    .next()
+                    .cloned()
+                    .unwrap_or_default();
                 msg.content = format!("voir <#{}>", thread.id.0).into();
-                assert_eq!(super::unknown_channel_mentions(app, std::slice::from_ref(&msg)), vec![thread.id.0]);
-                app.nav.threads.entry(text[0]).or_default().push(thread.clone());
-                assert!(super::unknown_channel_mentions(app, std::slice::from_ref(&msg)).is_empty());
+                assert_eq!(
+                    super::unknown_channel_mentions(app, std::slice::from_ref(&msg)),
+                    vec![thread.id.0]
+                );
+                app.nav
+                    .threads
+                    .entry(text[0])
+                    .or_default()
+                    .push(thread.clone());
+                assert!(
+                    super::unknown_channel_mentions(app, std::slice::from_ref(&msg)).is_empty()
+                );
                 let r = super::page_resolver(app, std::slice::from_ref(&msg));
                 use crate::markdown::MentionResolver;
                 assert_eq!(r.channel(thread.id.0).as_deref(), Some("fil-de-test"));
-                assert_eq!(app.resolver().channel(thread.id.0).as_deref(), Some("fil-de-test"));
+                assert_eq!(
+                    app.resolver().channel(thread.id.0).as_deref(),
+                    Some("fil-de-test")
+                );
             })
             .unwrap();
     }
@@ -128,7 +162,10 @@ mod preload_tests {
     #[gpui::test]
     fn hovered_channel_is_in_memory_before_the_click(cx: &mut gpui::TestAppContext) {
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         let (first, next) = window
@@ -136,7 +173,11 @@ mod preload_tests {
                 app.apply_ready(ready, cx);
                 let g = app.guilds[0].id;
                 app.select_guild(Some(g), cx);
-                let text: Vec<_> = app.guild_channels[&g].iter().copied().filter(|c| app.channels[c].kind == ChannelKind::Text).collect();
+                let text: Vec<_> = app.guild_channels[&g]
+                    .iter()
+                    .copied()
+                    .filter(|c| app.channels[c].kind == ChannelKind::Text)
+                    .collect();
                 app.select_channel(text[0], cx);
                 super::preload(app, text[1], cx);
                 assert!(app.messages[&text[1]].loading);

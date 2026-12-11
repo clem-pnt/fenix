@@ -1,45 +1,54 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window,
-    div,
+    AnyElement, Context, Div, Entity, FontWeight, IntoElement, ParentElement, SharedString, Styled,
+    Window, div,
 };
-pub use phoenix_chat_ui::menu_targets::{arm_menu_media, set_menu_item, set_menu_link, set_menu_media};
+pub use phoenix_chat_ui::menu_targets::{
+    arm_menu_media, set_menu_item, set_menu_link, set_menu_media,
+};
 pub use phoenix_chat_ui::panels::*;
-pub use phoenix_chat_ui::panels_view::{drop_overlay, jump_bar, new_messages_bar, overlays, thread_panel};
 use phoenix_chat_ui::panels_view::{ChatPanelsHost, Zone};
+pub use phoenix_chat_ui::panels_view::{
+    drop_overlay, jump_bar, new_messages_bar, overlays, thread_panel,
+};
 use phoenix_chat_ui::thread_panel::ThreadHost;
 
 use phoenix_chat_ui::favorites::apply_favorite;
 
-use crate::{
-    app::PhoenixApp,
-    model::Message,
-    theme::z,
-    ui::context_menu,
-};
+use crate::{app::PhoenixApp, model::Message, theme::z, ui::context_menu};
 
 pub use phoenix_chat_ui::favorites::unicode_fav_key;
 
 impl phoenix_chat_ui::favorites::FavoritesHost for PhoenixApp {
     fn favorites(cx: &gpui::App) -> Option<&phoenix_backend::types::pickers::Frecency> {
-        cx.try_global::<crate::ui::pickers::Pickers>().and_then(|p| p.frecency.as_ref())
+        cx.try_global::<crate::ui::pickers::Pickers>()
+            .and_then(|p| p.frecency.as_ref())
     }
 
     fn favorites_mut(cx: &mut gpui::App) -> Option<&mut phoenix_backend::types::pickers::Frecency> {
         if !cx.has_global::<crate::ui::pickers::Pickers>() {
             return None;
         }
-        cx.global_mut::<crate::ui::pickers::Pickers>().frecency.as_mut()
+        cx.global_mut::<crate::ui::pickers::Pickers>()
+            .frecency
+            .as_mut()
     }
 
-    fn set_favorite_expression(&mut self, req: crate::actions::ActionRequest, cx: &mut Context<Self>) {
+    fn set_favorite_expression(
+        &mut self,
+        req: crate::actions::ActionRequest,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::set_favorite_expression(self, req, cx)
     }
 }
 
 impl phoenix_chat_ui::favorites::ReactionPickerHost for PhoenixApp {
-    fn reaction_choices(&self, cx: &mut Context<Self>) -> Vec<phoenix_chat_ui::favorites::ReactionChoice> {
+    fn reaction_choices(
+        &self,
+        cx: &mut Context<Self>,
+    ) -> Vec<phoenix_chat_ui::favorites::ReactionChoice> {
         use crate::ui::pickers::grid::PickItem;
         crate::ui::pickers::grid::build(self, "", true, cx)
             .items
@@ -50,17 +59,30 @@ impl phoenix_chat_ui::favorites::ReactionPickerHost for PhoenixApp {
                     PickItem::Unicode(ix) => (crate::ui::pickers::emoji::glyph(*ix).into(), None),
                     PickItem::Custom(em) => (em.token().into(), Some(em.id)),
                 };
-                phoenix_chat_ui::favorites::ReactionChoice { token, emoji_id, name: it.name() }
+                phoenix_chat_ui::favorites::ReactionChoice {
+                    token,
+                    emoji_id,
+                    name: it.name(),
+                }
             })
             .collect()
     }
 }
 
 fn sync_gif_favorites(cx: &mut gpui::App) {
-    if !cx.has_global::<crate::ui::pickers::Pickers>() || !cx.has_global::<crate::ui::pickers::GifState>() {
+    if !cx.has_global::<crate::ui::pickers::Pickers>()
+        || !cx.has_global::<crate::ui::pickers::GifState>()
+    {
         return;
     }
-    let Some(favs) = cx.global::<crate::ui::pickers::Pickers>().frecency.as_ref().map(|f| f.favorite_gifs.clone()) else { return };
+    let Some(favs) = cx
+        .global::<crate::ui::pickers::Pickers>()
+        .frecency
+        .as_ref()
+        .map(|f| f.favorite_gifs.clone())
+    else {
+        return;
+    };
     let label = crate::t!("picker.favorites");
     let g = cx.global_mut::<crate::ui::pickers::GifState>();
     if g.shown.as_deref() == Some(label.as_ref()) {
@@ -69,14 +91,21 @@ fn sync_gif_favorites(cx: &mut gpui::App) {
 }
 
 impl PhoenixApp {
-    pub(crate) fn set_favorite_expression(&mut self, req: crate::actions::ActionRequest, cx: &mut Context<Self>) {
+    pub(crate) fn set_favorite_expression(
+        &mut self,
+        req: crate::actions::ActionRequest,
+        cx: &mut Context<Self>,
+    ) {
         apply_favorite::<Self>(&req, false, cx);
         sync_gif_favorites(cx);
         let back = req.clone();
         self.action(req, cx, move |a, r, cx| {
             match r {
                 Ok(_) => {
-                    if cx.try_global::<crate::ui::pickers::Pickers>().is_some_and(|p| p.frecency.is_none()) {
+                    if cx
+                        .try_global::<crate::ui::pickers::Pickers>()
+                        .is_some_and(|p| p.frecency.is_none())
+                    {
                         crate::ui::pickers::load_frecency(a, cx);
                     }
                 }
@@ -95,14 +124,25 @@ impl PhoenixApp {
 
 impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
     fn menu_message(&self, channel: crate::model::Id, msg: crate::model::Id) -> Option<&Message> {
-        self.messages.get(&channel).and_then(|x| x.msgs.iter().find(|x| x.id == msg))
+        self.messages
+            .get(&channel)
+            .and_then(|x| x.msgs.iter().find(|x| x.id == msg))
     }
 
-    fn menu_quick_reactions(&self, guild: Option<crate::model::Id>) -> Vec<phoenix_chat_ui::state::QuickReaction> {
-        self.chat.quick_reactions_for(guild, self.backend.has_premium(), 4)
+    fn menu_quick_reactions(
+        &self,
+        guild: Option<crate::model::Id>,
+    ) -> Vec<phoenix_chat_ui::state::QuickReaction> {
+        self.chat
+            .quick_reactions_for(guild, self.backend.has_premium(), 4)
     }
 
-    fn menu_app_items(&self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) -> Vec<context_menu::MenuItem> {
+    fn menu_app_items(
+        &self,
+        ch: crate::model::Id,
+        id: crate::model::Id,
+        cx: &mut Context<Self>,
+    ) -> Vec<context_menu::MenuItem> {
         if self.sel.channel != Some(ch) {
             return Vec::new();
         }
@@ -126,7 +166,11 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
             .collect()
     }
 
-    fn menu_interaction_item(&self, id: crate::model::Id, e: &Entity<Self>) -> Option<context_menu::MenuItem> {
+    fn menu_interaction_item(
+        &self,
+        id: crate::model::Id,
+        e: &Entity<Self>,
+    ) -> Option<context_menu::MenuItem> {
         use context_menu::MenuItem;
         let info = crate::commands::store::interaction_info(id)?;
         let installed = crate::t!("msg.interaction_installed", app = info.app_name.clone());
@@ -135,32 +179,65 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
             Rc::new(move |_, _, cx| ee.update(cx, |a, cx| a.open_profile_modal(u, cx)))
         };
         let mut sub = Vec::new();
-        if let Some(g) = info.guild_owner.and_then(|g| self.guilds.iter().find(|x| x.id == g)) {
+        if let Some(g) = info
+            .guild_owner
+            .and_then(|g| self.guilds.iter().find(|x| x.id == g))
+        {
             let icon = crate::ui::invite::guild_icon(Some(&g.icon), &g.name, 18.);
-            sub.push(MenuItem::leading(g.name.clone(), icon, Some(installed), None));
+            sub.push(MenuItem::leading(
+                g.name.clone(),
+                icon,
+                Some(installed),
+                None,
+            ));
         } else if let Some(u) = info.user_owner.and_then(|u| self.users.get(&u)) {
-            sub.push(MenuItem::leading(u.name.clone(), crate::ui::avatar(Some(u), 18.), Some(installed), Some(profile(u.id))));
+            sub.push(MenuItem::leading(
+                u.name.clone(),
+                crate::ui::avatar(Some(u), 18.),
+                Some(installed),
+                Some(profile(u.id)),
+            ));
         }
         if let Some(u) = info.user.as_ref() {
             let known = self.users.get(&u.id).unwrap_or(u);
-            sub.push(MenuItem::leading(known.name.clone(), crate::ui::avatar(Some(known), 18.), Some(crate::t!("msg.interaction_triggered")), Some(profile(u.id))));
+            sub.push(MenuItem::leading(
+                known.name.clone(),
+                crate::ui::avatar(Some(known), 18.),
+                Some(crate::t!("msg.interaction_triggered")),
+                Some(profile(u.id)),
+            ));
         }
-        Some(MenuItem::submenu_with_icon(crate::t!("msg.view_interaction_info"), "info", sub))
+        Some(MenuItem::submenu_with_icon(
+            crate::t!("msg.view_interaction_info"),
+            "info",
+            sub,
+        ))
     }
 
-    fn menu_tail_items(&self, id: crate::model::Id, voice_file: Option<SharedString>, cx: &mut Context<Self>) -> Vec<context_menu::MenuItem> {
+    fn menu_tail_items(
+        &self,
+        id: crate::model::Id,
+        voice_file: Option<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> Vec<context_menu::MenuItem> {
         let e = cx.entity();
         let target = phoenix_chat_ui::menu_targets::armed_item();
-        let favorite = target.as_ref().and_then(|t| phoenix_chat_ui::favorites::favorite_item(&e, t, cx));
+        let favorite = target
+            .as_ref()
+            .and_then(|t| phoenix_chat_ui::favorites::favorite_item(&e, t, cx));
         let voice = voice_file.map(|url| {
             let ee = e.clone();
-            context_menu::MenuItem::action(crate::t!("msg.save_voice_file"), Some(crate::icons::path("download")), move |_, _, cx| {
-                let u = url.clone();
-                ee.update(cx, |a, cx| {
-                    a.chat.menu = None;
-                    phoenix_menus_ui::host::MenusHost::save_image(a, u, cx)
-                })
-            })
+            context_menu::MenuItem::action(
+                crate::t!("msg.save_voice_file"),
+                Some(crate::icons::path("download")),
+                move |_, _, cx| {
+                    let u = url.clone();
+                    ee.update(cx, |a, cx| {
+                        a.chat.menu = None;
+                        phoenix_menus_ui::host::MenusHost::save_image(a, u, cx)
+                    })
+                },
+            )
         });
         phoenix_chat_ui::menu_targets::tail_items(phoenix_chat_ui::menu_targets::TailItems {
             developer_mode: self.prefs.synced.developer_mode,
@@ -173,65 +250,121 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
         })
     }
 
-    fn menu_view_reactions(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+    fn menu_view_reactions(
+        &mut self,
+        ch: crate::model::Id,
+        id: crate::model::Id,
+        cx: &mut Context<Self>,
+    ) {
         self.open_reactions(ch, id, 0, cx)
     }
 
-    fn menu_bookmark(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+    fn menu_bookmark(
+        &mut self,
+        ch: crate::model::Id,
+        id: crate::model::Id,
+        cx: &mut Context<Self>,
+    ) {
         self.save_message(ch, id, cx)
     }
 
-    fn menu_custom_reminder(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+    fn menu_custom_reminder(
+        &mut self,
+        ch: crate::model::Id,
+        id: crate::model::Id,
+        cx: &mut Context<Self>,
+    ) {
         self.open_custom_reminder(ch, id, cx)
     }
 
     fn menu_configure(&mut self, guild: crate::model::Id, cx: &mut Context<Self>) {
-        self.open_server_settings(guild, crate::ui::modals::server_settings::section_index("menu.gs.engagement"), cx)
+        self.open_server_settings(
+            guild,
+            crate::ui::modals::server_settings::section_index("menu.gs.engagement"),
+            cx,
+        )
     }
 
     fn menu_speaking(ch: crate::model::Id, id: crate::model::Id) -> bool {
         crate::tts::speaking(ch, id)
     }
 
-    fn menu_toggle_speak(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+    fn menu_toggle_speak(
+        &mut self,
+        ch: crate::model::Id,
+        id: crate::model::Id,
+        cx: &mut Context<Self>,
+    ) {
         crate::tts::toggle_message(self, ch, id, cx)
     }
 
-    fn menu_remove_reactions(&mut self, ch: crate::model::Id, id: crate::model::Id, emoji: Option<crate::model::Reaction>, cx: &mut Context<Self>) {
+    fn menu_remove_reactions(
+        &mut self,
+        ch: crate::model::Id,
+        id: crate::model::Id,
+        emoji: Option<crate::model::Reaction>,
+        cx: &mut Context<Self>,
+    ) {
         self.remove_reactions(ch, id, emoji, cx)
     }
 
     fn menu_poll_open(id: crate::model::Id) -> bool {
-        crate::commands::store::get(id).and_then(|p| p.poll.clone()).is_some_and(|p| !p.ended(chrono::Utc::now().timestamp()))
+        crate::commands::store::get(id)
+            .and_then(|p| p.poll.clone())
+            .is_some_and(|p| !p.ended(chrono::Utc::now().timestamp()))
     }
 
     fn menu_has_reminder(id: crate::model::Id) -> bool {
-        phoenix_actions::reminders::list().iter().any(|m| m.id == id)
+        phoenix_actions::reminders::list()
+            .iter()
+            .any(|m| m.id == id)
     }
 
-    fn menu_complete_reminder(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+    fn menu_complete_reminder(
+        &mut self,
+        ch: crate::model::Id,
+        id: crate::model::Id,
+        cx: &mut Context<Self>,
+    ) {
         self.clear_reminder(ch, id, cx)
     }
 
-    fn menu_end_poll(&mut self, ch: crate::model::Id, id: crate::model::Id, cx: &mut Context<Self>) {
+    fn menu_end_poll(
+        &mut self,
+        ch: crate::model::Id,
+        id: crate::model::Id,
+        cx: &mut Context<Self>,
+    ) {
         let before = crate::commands::store::get(id).and_then(|p| p.poll.clone());
         crate::commands::store::update_poll(id, |p| p.finalized = true);
         self.refresh_message(ch, id);
-        self.parity_request(crate::commands::ParityRequest::EndPoll { channel: ch, message: id }, cx, move |a, res, cx| {
-            if let Err(e) = res {
-                if let Some(old) = before {
-                    crate::commands::store::update_poll(id, |p| *p = old);
+        self.parity_request(
+            crate::commands::ParityRequest::EndPoll {
+                channel: ch,
+                message: id,
+            },
+            cx,
+            move |a, res, cx| {
+                if let Err(e) = res {
+                    if let Some(old) = before {
+                        crate::commands::store::update_poll(id, |p| *p = old);
+                    }
+                    a.refresh_message(ch, id);
+                    a.parity_toast(e.0, cx);
                 }
-                a.refresh_message(ch, id);
-                a.parity_toast(e.0, cx);
-            }
-        });
+            },
+        );
         cx.notify();
     }
 }
 
 impl ThreadHost for PhoenixApp {
-    fn thread_set_followed(&mut self, thread: crate::model::Id, follow: bool, cx: &mut Context<Self>) {
+    fn thread_set_followed(
+        &mut self,
+        thread: crate::model::Id,
+        follow: bool,
+        cx: &mut Context<Self>,
+    ) {
         if follow {
             self.join_thread(thread, crate::actions::thread::Place::ForumToolbar, cx);
         } else {
@@ -258,7 +391,6 @@ impl phoenix_chat_ui::bars::BarsHost for PhoenixApp {
     fn bar_mark_read(&mut self, cx: &mut Context<Self>) {
         PhoenixApp::mark_channel_read(self, cx)
     }
-
 }
 
 pub fn pins_popout(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
@@ -283,16 +415,35 @@ impl ChatPanelsHost for PhoenixApp {
             .or_else(|| u.map(|u| u.display_name.clone()))
             .unwrap_or_else(|| crate::t!("common.unknown"));
         let (role_color, role_gradient) = self.author_role_style(m.author);
-        crate::fonts::styled_name(div().text_size(z(size)).font_weight(FontWeight::MEDIUM).text_color(crate::theme::role_color(role_color)), u, false)
-            .child(crate::fonts::role_name_text(author_name, u, size, self.sel.guild.is_some(), role_gradient, false))
-            .into_any_element()
+        crate::fonts::styled_name(
+            div()
+                .text_size(z(size))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(crate::theme::role_color(role_color)),
+            u,
+            false,
+        )
+        .child(crate::fonts::role_name_text(
+            author_name,
+            u,
+            size,
+            self.sel.guild.is_some(),
+            role_gradient,
+            false,
+        ))
+        .into_any_element()
     }
 
     fn pan_confirm_delete(&mut self, cx: &mut Context<Self>) {
         self.confirm_delete(cx)
     }
 
-    fn pan_forum_reaction(r: &crate::model::Reaction, thread: crate::model::Id, msg: crate::model::Id, cx: &mut Context<Self>) -> AnyElement {
+    fn pan_forum_reaction(
+        r: &crate::model::Reaction,
+        thread: crate::model::Id,
+        msg: crate::model::Id,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         crate::ui::forum::card_reaction(r, false, thread, Some(msg), cx).into_any_element()
     }
 
@@ -300,7 +451,12 @@ impl ChatPanelsHost for PhoenixApp {
         crate::ui::forum::default_emoji_token(id, name)
     }
 
-    fn pan_drop_title(&self, channel: crate::model::Id, zone: Zone, cx: &gpui::App) -> Option<SharedString> {
+    fn pan_drop_title(
+        &self,
+        channel: crate::model::Id,
+        zone: Zone,
+        cx: &gpui::App,
+    ) -> Option<SharedString> {
         super::file_drop::title(self, channel, zone, cx)
     }
 

@@ -1,6 +1,9 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use gpui::{AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, svg};
+use gpui::{
+    AnyElement, Context, FontWeight, InteractiveElement, IntoElement, ParentElement,
+    StatefulInteractiveElement, Styled, div, svg,
+};
 
 use crate::{
     app::PhoenixApp,
@@ -18,13 +21,21 @@ pub const PREF: &str = "vo-silent";
 static DISMISSED: AtomicBool = AtomicBool::new(false);
 
 pub fn article(id: &str) -> String {
-    format!("https://support.discord.com/hc/{}/articles/{id}", crate::i18n::locale().to_lowercase())
+    format!(
+        "https://support.discord.com/hc/{}/articles/{id}",
+        crate::i18n::locale().to_lowercase()
+    )
 }
 
 pub fn active(app: &PhoenixApp) -> bool {
-    let Some(ch) = app.vc.voice_channel else { return false };
-    let Some(chan) = app.channels.get(&ch) else { return false };
-    let suppressed = chan.kind == ChannelKind::Stage && crate::ui::voice_panel::flags(app.me.id).suppress;
+    let Some(ch) = app.vc.voice_channel else {
+        return false;
+    };
+    let Some(chan) = app.channels.get(&ch) else {
+        return false;
+    };
+    let suppressed =
+        chan.kind == ChannelKind::Stage && crate::ui::voice_panel::flags(app.me.id).suppress;
     app.voice.status == VoiceStatus::Connected
         && !app.voice.input_detected_once
         && crate::voice::prefs::prefs().lock().input_mode == InputMode::VoiceActivity
@@ -52,14 +63,20 @@ fn close(_app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
             danger: false,
             preview: None,
             width: 440.,
-            on_submit: std::rc::Rc::new(|a: &mut PhoenixApp, v: Vec<String>, _, cx: &mut Context<PhoenixApp>| {
-                if v.last().is_some_and(|s| s == "1") {
-                    crate::ui::settings::update_local(a, |p| {
-                        p.ui.insert(PREF.to_owned(), 0);
-                    }, cx);
-                }
-                cx.notify();
-            }),
+            on_submit: std::rc::Rc::new(
+                |a: &mut PhoenixApp, v: Vec<String>, _, cx: &mut Context<PhoenixApp>| {
+                    if v.last().is_some_and(|s| s == "1") {
+                        crate::ui::settings::update_local(
+                            a,
+                            |p| {
+                                p.ui.insert(PREF.to_owned(), 0);
+                            },
+                            cx,
+                        );
+                    }
+                    cx.notify();
+                },
+            ),
         }),
         None,
     );
@@ -89,14 +106,22 @@ pub fn notice(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         .items_center()
         .cursor_pointer()
         .on_click(cx.listener(|a, _, _, cx| close(a, cx)))
-        .child(svg().path(crate::icons::path("close-small")).size(z(18.)).text_color(text));
+        .child(
+            svg()
+                .path(crate::icons::path("close-small"))
+                .size(z(18.))
+                .text_color(text),
+        );
     let code = div()
         .id("no-input-code")
         .ml(z(8.))
         .font_weight(FontWeight::SEMIBOLD)
         .cursor_pointer()
         .on_click(|_, _, cx| cx.open_url(&article(ERROR_CODES_ARTICLE)))
-        .child(crate::t!("voice.no_input.error", errorCode = ERROR_CODE.to_string()));
+        .child(crate::t!(
+            "voice.no_input.error",
+            errorCode = ERROR_CODE.to_string()
+        ));
     let button = div()
         .id("no-input-settings")
         .ml(z(10.))
@@ -151,22 +176,42 @@ pub fn reset_dismissed() {
 mod tests {
     use std::sync::Arc;
 
-    use crate::{app::PhoenixApp, backend::Backend, mock::MockBackend, model::ChannelKind, voice::{VoiceStatus, VoiceUiEvent}};
+    use crate::{
+        app::PhoenixApp,
+        backend::Backend,
+        mock::MockBackend,
+        model::ChannelKind,
+        voice::{VoiceStatus, VoiceUiEvent},
+    };
 
     #[gpui::test]
     fn silent_mic_shows_the_warning_only_while_its_conditions_hold(cx: &mut gpui::TestAppContext) {
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         window
             .update(cx, |app, _, cx| {
                 app.apply_ready(ready, cx);
                 super::reset_dismissed();
-                let voice = app.guilds.iter().find_map(|g| app.guild_channels.get(&g.id)?.iter().copied().find(|c| app.channels[c].kind == ChannelKind::Voice)).unwrap();
+                let voice = app
+                    .guilds
+                    .iter()
+                    .find_map(|g| {
+                        app.guild_channels
+                            .get(&g.id)?
+                            .iter()
+                            .copied()
+                            .find(|c| app.channels[c].kind == ChannelKind::Voice)
+                    })
+                    .unwrap();
                 app.vc.voice_channel = Some(voice);
                 app.vc.mic_muted = false;
-                app.voice.apply(VoiceUiEvent::Status(VoiceStatus::Connected));
+                app.voice
+                    .apply(VoiceUiEvent::Status(VoiceStatus::Connected));
                 assert!(!super::active(app));
                 app.voice.apply(VoiceUiEvent::InputDetected(false));
                 assert!(super::active(app));
@@ -180,9 +225,13 @@ mod tests {
                 app.voice.apply(VoiceUiEvent::InputDetected(true));
                 assert!(!super::active(app));
                 app.voice.apply(VoiceUiEvent::InputDetected(false));
-                assert!(!super::active(app), "the client only warns until input was heard once on this connection");
+                assert!(
+                    !super::active(app),
+                    "the client only warns until input was heard once on this connection"
+                );
                 app.voice.apply(VoiceUiEvent::Status(VoiceStatus::Idle));
-                app.voice.apply(VoiceUiEvent::Status(VoiceStatus::Connected));
+                app.voice
+                    .apply(VoiceUiEvent::Status(VoiceStatus::Connected));
                 app.voice.apply(VoiceUiEvent::InputDetected(false));
                 assert!(super::active(app));
                 super::DISMISSED.store(true, std::sync::atomic::Ordering::Relaxed);

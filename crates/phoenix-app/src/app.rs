@@ -25,16 +25,16 @@ use crate::{
 
 mod compose;
 mod events;
+mod frame;
 mod history;
 mod init;
 mod members;
-mod resolver;
-mod frame;
 mod render;
+mod resolver;
 mod session;
-mod tick;
 mod shell;
 mod shell_host;
+mod tick;
 
 actions!(phoenix, [QuickSwitcher, Escape, EditLast, ToggleMembers]);
 
@@ -42,10 +42,22 @@ pub const CONTEXT: &str = "PhoenixApp";
 
 pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
-        KeyBinding::new(crate::shortcuts::platform_keys("ctrl-k"), QuickSwitcher, Some(CONTEXT)),
-        KeyBinding::new(crate::shortcuts::platform_keys("ctrl-,"), ui::settings::OpenSettings, Some(CONTEXT)),
+        KeyBinding::new(
+            crate::shortcuts::platform_keys("ctrl-k"),
+            QuickSwitcher,
+            Some(CONTEXT),
+        ),
+        KeyBinding::new(
+            crate::shortcuts::platform_keys("ctrl-,"),
+            ui::settings::OpenSettings,
+            Some(CONTEXT),
+        ),
         KeyBinding::new("escape", Escape, Some(CONTEXT)),
-        KeyBinding::new(crate::shortcuts::platform_keys("ctrl-u"), ToggleMembers, Some(CONTEXT)),
+        KeyBinding::new(
+            crate::shortcuts::platform_keys("ctrl-u"),
+            ToggleMembers,
+            Some(CONTEXT),
+        ),
     ]);
     crate::shortcuts::bind_keys(cx);
 }
@@ -89,7 +101,6 @@ pub struct PhoenixApp {
 
     pub lists: phoenix_backend::state::lists::ListsSlice,
 
-
     pub composer: Entity<gpui_component::input::TextareaState>,
     pub composing: phoenix_backend::state::compose::ComposeState,
 
@@ -110,18 +121,38 @@ pub struct PhoenixApp {
     _subs: Vec<Subscription>,
 }
 
-pub(crate) use resolver::Resolver;
 pub use phoenix_i18n::stamps::format_time_full;
 pub(crate) use phoenix_i18n::stamps::{format_day, format_time_short};
+pub(crate) use resolver::Resolver;
 
 impl PhoenixApp {
     pub fn new(backend: Arc<dyn Backend>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let mut login = crate::auth::LoginForm::new(window, cx);
-        let max_rows = ((f32::from(window.viewport_size().height) * 0.5 / 22.).floor() as usize).max(2);
-        let composer = cx.new(|cx| gpui_component::input::TextareaState::new(window, cx).auto_grow(1, max_rows).submit_on_enter(true));
+        let max_rows =
+            ((f32::from(window.viewport_size().height) * 0.5 / 22.).floor() as usize).max(2);
+        let composer = cx.new(|cx| {
+            gpui_component::input::TextareaState::new(window, cx)
+                .auto_grow(1, max_rows)
+                .submit_on_enter(true)
+        });
 
-        let init::Wiring { subs, message_list, logging_in } =
-            init::wire(&backend, &composer, [&login.email, &login.password, &login.token, &login.mfa, &login.phone], window, cx);
+        let init::Wiring {
+            subs,
+            message_list,
+            logging_in,
+        } = init::wire(
+            &backend,
+            &composer,
+            [
+                &login.email,
+                &login.password,
+                &login.token,
+                &login.mfa,
+                &login.phone,
+            ],
+            window,
+            cx,
+        );
         login.busy = logging_in;
 
         let utc_offset = Local::now().offset().local_minus_utc() as i64;
@@ -169,7 +200,11 @@ impl PhoenixApp {
             composer,
             composing: Default::default(),
             presence: Presence::Online,
-            vc: phoenix_backend::state::voice::VoiceSlice { mic_muted: self_mute, deafened: self_deaf, ..Default::default() },
+            vc: phoenix_backend::state::voice::VoiceSlice {
+                mic_muted: self_mute,
+                deafened: self_deaf,
+                ..Default::default()
+            },
             clips: Default::default(),
             voice: Default::default(),
             people: Default::default(),
@@ -203,7 +238,10 @@ impl PhoenixApp {
         let in_call = self.vc.voice_channel;
         self.clear_session();
         if let Some(a) = mine {
-            self.people.custom_status = a.iter().find(|x| x.kind == crate::presence::ActivityKind::Custom).and_then(|x| x.state.clone());
+            self.people.custom_status = a
+                .iter()
+                .find(|x| x.kind == crate::presence::ActivityKind::Custom)
+                .and_then(|x| x.state.clone());
             self.people.activities.insert(r.me.id, a);
         }
         let mine_status = known_presences.get(&r.me.id).copied();
@@ -266,7 +304,9 @@ impl PhoenixApp {
         cx.spawn(async move |_, _| {
             if let Ok(list) = experiments.await {
                 let menu = phoenix_ui_kit::context_menu::MANA_EXPERIMENT;
-                phoenix_ui_kit::context_menu::set_mana(phoenix_api::rest::experiments::bucket(&list, menu) == 1);
+                phoenix_ui_kit::context_menu::set_mana(
+                    phoenix_api::rest::experiments::bucket(&list, menu) == 1,
+                );
             }
         })
         .detach();
@@ -297,7 +337,13 @@ impl PhoenixApp {
 
     pub(crate) fn guild_target(&self, guild: Option<Id>) -> Option<Id> {
         let lurking = guild.is_some_and(ui::join_flow::is_lurking);
-        phoenix_backend::state::channel_target::guild_target(&self.channels, &self.guild_channels, &self.sel.last_channel, guild, lurking)
+        phoenix_backend::state::channel_target::guild_target(
+            &self.channels,
+            &self.guild_channels,
+            &self.sel.last_channel,
+            guild,
+            lurking,
+        )
     }
 
     pub fn is_trap_channel(&self, id: Id) -> bool {
@@ -306,7 +352,10 @@ impl PhoenixApp {
 
     pub(crate) fn refuse_trap_in_agent_session(&self, id: Id) {
         if phoenix_api::rest::guard::agent_session() && self.is_trap_channel(id) {
-            let msg = format!("agent session tried to open the trap channel {}; stopping before anything is sent", id.0);
+            let msg = format!(
+                "agent session tried to open the trap channel {}; stopping before anything is sent",
+                id.0
+            );
             tracing::error!("{msg}");
             eprintln!("{msg}");
             std::process::exit(70);
@@ -315,7 +364,12 @@ impl PhoenixApp {
 
     pub(crate) fn refresh_guild_mentions(&mut self, guild: Option<Id>) {
         let Some(g) = guild else { return };
-        let n = self.guild_channels.get(&g).map_or(0, |l| l.iter().filter_map(|c| self.channels.get(c)).map(|c| c.mentions).sum());
+        let n = self.guild_channels.get(&g).map_or(0, |l| {
+            l.iter()
+                .filter_map(|c| self.channels.get(c))
+                .map(|c| c.mentions)
+                .sum()
+        });
         if let Some(gg) = self.guilds.iter_mut().find(|x| x.id == g) {
             gg.mentions = n;
         }
@@ -324,7 +378,9 @@ impl PhoenixApp {
     pub fn select_channel(&mut self, id: Id, cx: &mut Context<Self>) {
         self.refuse_trap_in_agent_session(id);
         crate::memory::release_soon();
-        let Some(ch) = self.channels.get(&id) else { return };
+        let Some(ch) = self.channels.get(&id) else {
+            return;
+        };
         if matches!(ch.kind, ChannelKind::Voice | ChannelKind::Stage) {
             if ch.guild.is_some_and(ui::join_flow::is_lurking) {
                 self.open_channel_chat(id, cx);
@@ -347,27 +403,41 @@ impl PhoenixApp {
     }
 
     pub fn voice_switch_needs_confirm(&self, target: Id) -> bool {
-        let Some(cur) = self.vc.voice_channel else { return false };
+        let Some(cur) = self.vc.voice_channel else {
+            return false;
+        };
         if cur == target || !self.prefs.local.flag("vo-switch-warn", true) {
             return false;
         }
         let guild = self.channels.get(&target).and_then(|c| c.guild);
-        let afk = guild.and_then(|g| self.guilds.iter().find(|x| x.id == g)).and_then(|g| g.afk_channel);
+        let afk = guild
+            .and_then(|g| self.guilds.iter().find(|x| x.id == g))
+            .and_then(|g| g.afk_channel);
         afk != Some(cur)
     }
 
     fn confirm_voice_switch(&mut self, id: Id, cx: &mut Context<Self>) {
-        crate::actions::open_modal(ui::modals::Modal::VoiceSwitch(ui::modals::voice_pick::VoiceSwitch { channel: id, dont_ask: false }), None);
+        crate::actions::open_modal(
+            ui::modals::Modal::VoiceSwitch(ui::modals::voice_pick::VoiceSwitch {
+                channel: id,
+                dont_ask: false,
+            }),
+            None,
+        );
         cx.notify();
     }
 
     fn unload_left_channels(&mut self, current: Id) {
-        let shown = [Some(current), self.chat.thread.as_ref().map(|t| t.thread.id)];
+        let shown = [
+            Some(current),
+            self.chat.thread.as_ref().map(|t| t.thread.id),
+        ];
         let shown: Vec<Id> = shown.into_iter().flatten().collect();
         let (backend, positions) = (&self.backend, &self.nav.scroll_positions);
         phoenix_chat_ui::history_cache::unload_left(&mut self.messages, &shown, |k, e| {
             let near_end = |p: &phoenix_home_ui::state::ScrollPosition| {
-                e.index_of(p.message).is_some_and(|i| i + phoenix_chat_ui::history_cache::PAGE_LEN >= e.msgs.len())
+                e.index_of(p.message)
+                    .is_some_and(|i| i + phoenix_chat_ui::history_cache::PAGE_LEN >= e.msgs.len())
             };
             positions.get(&k).is_none_or(near_end) && backend.page_is_fresh(k)
         });
@@ -379,7 +449,9 @@ impl PhoenixApp {
         crate::ui::discovery::close();
         crate::ui::favorites::on_channel_opened(self, id);
         crate::commands::state::remember_read_mark(self, id);
-        let Some(ch) = self.channels.get_mut(&id) else { return };
+        let Some(ch) = self.channels.get_mut(&id) else {
+            return;
+        };
         if self.window_focused {
             ch.unread = false;
             ch.mentions = 0;
@@ -410,7 +482,13 @@ impl PhoenixApp {
         self.chat_on_select(id, cx);
         self.update_typing_label();
         self.backend.select_channel(id).detach_ok_chat();
-        let tick = self.messages.values().map(|e| e.last_used).max().unwrap_or(0) + 1;
+        let tick = self
+            .messages
+            .values()
+            .map(|e| e.last_used)
+            .max()
+            .unwrap_or(0)
+            + 1;
         let entry = self.messages.entry(id).or_default();
         entry.last_used = tick;
         self.lists.message_list.reset(entry.msgs.len() + 1);
@@ -426,8 +504,17 @@ impl PhoenixApp {
         let exp = |u: &SharedString| crate::media::signed_url_expired(u, now);
         let stale = cached
             && entry.msgs.iter().rev().take(50).any(|m| {
-                m.attachments.iter().any(|a| exp(&a.url) || exp(&a.original))
-                    || m.embeds.iter().any(|e| e.thumbnail.iter().chain(&e.image).chain(&e.images).chain(&e.video).any(|x| exp(&x.url)))
+                m.attachments
+                    .iter()
+                    .any(|a| exp(&a.url) || exp(&a.original))
+                    || m.embeds.iter().any(|e| {
+                        e.thumbnail
+                            .iter()
+                            .chain(&e.image)
+                            .chain(&e.images)
+                            .chain(&e.video)
+                            .any(|x| exp(&x.url))
+                    })
             });
         if cached {
             crate::perf::channel_messages_ready(id.0, "memory");
@@ -451,22 +538,73 @@ impl PhoenixApp {
     }
 
     pub(crate) fn resolver(&self) -> Resolver<'_> {
-        Resolver { users: &self.users, channels: &self.channels, roles: &self.roles, members: &self.members, soundboard_sounds: &[], me: self.me.id, guild: self.sel.guild, guilds: &self.guilds, nav: &self.nav }
+        Resolver {
+            users: &self.users,
+            channels: &self.channels,
+            roles: &self.roles,
+            members: &self.members,
+            soundboard_sounds: &[],
+            me: self.me.id,
+            guild: self.sel.guild,
+            guilds: &self.guilds,
+            nav: &self.nav,
+        }
     }
 
-    pub(crate) fn resolver_with_sounds<'a>(&'a self, sounds: &'a [crate::model::SoundboardSound], channel: Id) -> Resolver<'a> {
-        let guild = self.channels.get(&channel).or_else(|| self.nav.find_thread(channel)).and_then(|c| c.guild).or(self.sel.guild);
-        Resolver { users: &self.users, channels: &self.channels, roles: &self.roles, members: &self.members, soundboard_sounds: sounds, me: self.me.id, guild, guilds: &self.guilds, nav: &self.nav }
+    pub(crate) fn resolver_with_sounds<'a>(
+        &'a self,
+        sounds: &'a [crate::model::SoundboardSound],
+        channel: Id,
+    ) -> Resolver<'a> {
+        let guild = self
+            .channels
+            .get(&channel)
+            .or_else(|| self.nav.find_thread(channel))
+            .and_then(|c| c.guild)
+            .or(self.sel.guild);
+        Resolver {
+            users: &self.users,
+            channels: &self.channels,
+            roles: &self.roles,
+            members: &self.members,
+            soundboard_sounds: sounds,
+            me: self.me.id,
+            guild,
+            guilds: &self.guilds,
+            nav: &self.nav,
+        }
     }
 
-
-    pub fn apply_voice_state(&mut self, guild: Option<Id>, channel: Option<Id>, user: Id, own: bool) {
+    pub fn apply_voice_state(
+        &mut self,
+        guild: Option<Id>,
+        channel: Option<Id>,
+        user: Id,
+        own: bool,
+    ) {
         let guild = guild
-            .or_else(|| channel.and_then(|c| self.channels.get(&c)).and_then(|c| c.guild))
+            .or_else(|| {
+                channel
+                    .and_then(|c| self.channels.get(&c))
+                    .and_then(|c| c.guild)
+            })
             // A leave without guild_id is a DM call leave from the gateway; only our own leave
             // (which the backend may send without a guild) is matched to the channel we sit in.
-            .or_else(|| (channel.is_none() && user == self.me.id).then(|| self.channels.values().find(|c| c.voice_users.contains(&user)).and_then(|c| c.guild)).flatten());
-        let call_guild = self.vc.voice_channel.and_then(|c| self.channels.get(&c)).map(|c| c.guild);
+            .or_else(|| {
+                (channel.is_none() && user == self.me.id)
+                    .then(|| {
+                        self.channels
+                            .values()
+                            .find(|c| c.voice_users.contains(&user))
+                            .and_then(|c| c.guild)
+                    })
+                    .flatten()
+            });
+        let call_guild = self
+            .vc
+            .voice_channel
+            .and_then(|c| self.channels.get(&c))
+            .map(|c| c.guild);
         if guild.is_none() {
             let dm = channel.filter(|c| self.channels.get(c).is_some_and(|x| x.guild.is_none()));
             crate::commands::state::call_voice_state(&mut self.parity.call_users, dm, user);
@@ -498,7 +636,8 @@ impl PhoenixApp {
             self.vc.pending_own_voice = None;
         }
         if user == self.me.id && own {
-            let stale_leave = channel.is_none() && guild.is_some() && call_guild.is_some_and(|g| g != guild);
+            let stale_leave =
+                channel.is_none() && guild.is_some() && call_guild.is_some_and(|g| g != guild);
             if !stale_leave {
                 let prev = self.vc.voice_channel;
                 if channel != prev {
@@ -518,7 +657,10 @@ impl PhoenixApp {
         if self.sel.guild != Some(guild) {
             return;
         }
-        if ui::join_flow::is_lurking(guild) && self.sel.channel.is_none() && ui::discovery::current().is_none() {
+        if ui::join_flow::is_lurking(guild)
+            && self.sel.channel.is_none()
+            && ui::discovery::current().is_none()
+        {
             if let Some(channel) = self.guild_target(Some(guild)) {
                 self.open_channel_chat(channel, cx);
             } else {
@@ -553,7 +695,6 @@ impl PhoenixApp {
             self.sel.channel = None;
         }
     }
-
 
     pub fn close_popouts(&mut self) {
         self.people.close_overlays();
@@ -602,14 +743,21 @@ mod trap_tests {
     #[gpui::test]
     fn opening_a_server_never_lands_on_a_honeypot(cx: &mut gpui::TestAppContext) {
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         window
             .update(cx, |app, _, cx| {
                 app.apply_ready(ready, cx);
                 let g = app.guilds[0].id;
-                let text: Vec<_> = app.guild_channels[&g].iter().copied().filter(|c| app.channels[c].kind == ChannelKind::Text).collect();
+                let text: Vec<_> = app.guild_channels[&g]
+                    .iter()
+                    .copied()
+                    .filter(|c| app.channels[c].kind == ChannelKind::Text)
+                    .collect();
                 assert!(text.len() >= 2);
                 for c in app.guild_channels[&g].clone() {
                     if let Some(ch) = app.channels.get_mut(&c) {
@@ -621,7 +769,8 @@ mod trap_tests {
                 assert!(app.is_trap_channel(text[0]));
                 assert!(!app.is_trap_channel(text[1]));
                 assert_eq!(app.guild_target(Some(g)), Some(text[1]));
-                app.channels.get_mut(&text[1]).unwrap().topic = Some("Honeypot, do not post here".into());
+                app.channels.get_mut(&text[1]).unwrap().topic =
+                    Some("Honeypot, do not post here".into());
                 assert!(app.is_trap_channel(text[1]));
                 assert_ne!(app.guild_target(Some(g)), Some(text[1]));
                 app.sel.last_channel.insert(Some(g), text[0]);
@@ -640,7 +789,9 @@ mod trap_tests {
         window
             .update(cx, |app, w, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("   ", w, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("   ", w, cx));
                 app.submit_login(w, cx);
                 assert!(!app.login.busy);
                 assert_eq!(app.login.error.clone(), Some(crate::t!("login.required")));
@@ -648,4 +799,3 @@ mod trap_tests {
             .unwrap();
     }
 }
-

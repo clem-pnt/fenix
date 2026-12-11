@@ -2,7 +2,11 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 pub const PREF: &str = "hwaccel";
-const ICD_DIRS: &[&str] = &["/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d", "/usr/local/share/vulkan/icd.d"];
+const ICD_DIRS: &[&str] = &[
+    "/usr/share/vulkan/icd.d",
+    "/etc/vulkan/icd.d",
+    "/usr/local/share/vulkan/icd.d",
+];
 
 pub fn enabled(prefs: &crate::ui::settings::LocalPrefs) -> bool {
     prefs.flag(PREF, true)
@@ -14,7 +18,11 @@ pub fn lavapipe_icd(dirs: &[&Path]) -> Option<PathBuf> {
             .ok()?
             .flatten()
             .map(|e| e.path())
-            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("lvp_icd") && n.ends_with(".json")))
+            .filter(|p| {
+                p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.starts_with("lvp_icd") && n.ends_with(".json"))
+            })
             .collect();
         found.sort();
         found.into_iter().next()
@@ -31,34 +39,64 @@ pub fn software_env(icd: Option<&Path>) -> Vec<(&'static str, String)> {
     v
 }
 
-const DRIVER_VARS: &[&str] = &["VK_DRIVER_FILES", "VK_ICD_FILENAMES", "VK_LOADER_DRIVERS_SELECT", "VK_LOADER_DRIVERS_DISABLE", "__EGL_VENDOR_LIBRARY_FILENAMES", "__EGL_VENDOR_LIBRARY_DIRS"];
+const DRIVER_VARS: &[&str] = &[
+    "VK_DRIVER_FILES",
+    "VK_ICD_FILENAMES",
+    "VK_LOADER_DRIVERS_SELECT",
+    "VK_LOADER_DRIVERS_DISABLE",
+    "__EGL_VENDOR_LIBRARY_FILENAMES",
+    "__EGL_VENDOR_LIBRARY_DIRS",
+];
 
 const EGL_VENDOR_DIRS: &[&str] = &["/etc/glvnd/egl_vendor.d", "/usr/share/glvnd/egl_vendor.d"];
 
 fn first_named(dirs: &[&Path], pick: impl Fn(&str) -> bool) -> Option<PathBuf> {
     dirs.iter().find_map(|d| {
-        let mut found: Vec<PathBuf> = std::fs::read_dir(d).ok()?.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(&pick)).collect();
+        let mut found: Vec<PathBuf> = std::fs::read_dir(d)
+            .ok()?
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(&pick))
+            .collect();
         found.sort();
         found.into_iter().next()
     })
 }
 
-pub fn nvidia_only_env(icd_dirs: &[&Path], egl_dirs: &[&Path], nvidia_only: bool) -> Vec<(&'static str, String)> {
-    if !nvidia_only || first_named(icd_dirs, |n| n.starts_with("nvidia_icd") && n.ends_with(".json")).is_none() {
+pub fn nvidia_only_env(
+    icd_dirs: &[&Path],
+    egl_dirs: &[&Path],
+    nvidia_only: bool,
+) -> Vec<(&'static str, String)> {
+    if !nvidia_only
+        || first_named(icd_dirs, |n| {
+            n.starts_with("nvidia_icd") && n.ends_with(".json")
+        })
+        .is_none()
+    {
         return Vec::new();
     }
     let mut v = vec![("VK_LOADER_DRIVERS_SELECT", "nvidia_icd*".to_owned())];
     if let Some(egl) = first_named(egl_dirs, |n| n.contains("nvidia") && n.ends_with(".json")) {
-        v.push(("__EGL_VENDOR_LIBRARY_FILENAMES", egl.to_string_lossy().into_owned()));
+        v.push((
+            "__EGL_VENDOR_LIBRARY_FILENAMES",
+            egl.to_string_lossy().into_owned(),
+        ));
     }
     v
 }
 
 pub fn only_nvidia_gpus(drm: &Path) -> bool {
-    let Ok(it) = std::fs::read_dir(drm) else { return false };
+    let Ok(it) = std::fs::read_dir(drm) else {
+        return false;
+    };
     let vendors: Vec<String> = it
         .flatten()
-        .filter(|e| e.file_name().to_str().is_some_and(|n| n.starts_with("card") && !n.contains('-')))
+        .filter(|e| {
+            e.file_name()
+                .to_str()
+                .is_some_and(|n| n.starts_with("card") && !n.contains('-'))
+        })
         .filter_map(|e| std::fs::read_to_string(e.path().join("device/vendor")).ok())
         .map(|v| v.trim().to_ascii_lowercase())
         .collect();
@@ -72,11 +110,17 @@ pub fn apply_at_startup() {
             return;
         }
         let egl: Vec<&Path> = EGL_VENDOR_DIRS.iter().map(Path::new).collect();
-        let nvidia_only = Path::new("/proc/driver/nvidia/version").exists() && only_nvidia_gpus(Path::new("/sys/class/drm"));
+        let nvidia_only = Path::new("/proc/driver/nvidia/version").exists()
+            && only_nvidia_gpus(Path::new("/sys/class/drm"));
         set_startup_env(nvidia_only_env(&dirs, &egl, nvidia_only));
         return;
     }
-    set_startup_env(software_env(lavapipe_icd(&dirs).as_deref()).into_iter().filter(|(k, _)| std::env::var_os(k).is_none()).collect());
+    set_startup_env(
+        software_env(lavapipe_icd(&dirs).as_deref())
+            .into_iter()
+            .filter(|(k, _)| std::env::var_os(k).is_none())
+            .collect(),
+    );
 }
 
 static APPLIED: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
@@ -92,7 +136,10 @@ fn set_startup_env(vars: Vec<(&'static str, String)>) {
 pub fn relaunch_command() -> std::io::Result<Command> {
     let mut cmd = Command::new(std::env::current_exe()?);
     cmd.args(std::env::args_os().skip(1));
-    cmd.env(phoenix_desktop::updater::RESTART_ENV, std::process::id().to_string());
+    cmd.env(
+        phoenix_desktop::updater::RESTART_ENV,
+        std::process::id().to_string(),
+    );
     for k in APPLIED.get().into_iter().flatten() {
         cmd.env_remove(k);
     }
@@ -112,9 +159,14 @@ mod tests {
 
     #[test]
     fn software_env_forces_cpu_adapters() {
-        let env = software_env(Some(Path::new("/usr/share/vulkan/icd.d/lvp_icd.x86_64.json")));
+        let env = software_env(Some(Path::new(
+            "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json",
+        )));
         assert_eq!(env[0], ("LIBGL_ALWAYS_SOFTWARE", "1".to_owned()));
-        assert!(env.contains(&("VK_DRIVER_FILES", "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json".to_owned())));
+        assert!(env.contains(&(
+            "VK_DRIVER_FILES",
+            "/usr/share/vulkan/icd.d/lvp_icd.x86_64.json".to_owned()
+        )));
         assert_eq!(software_env(None).len(), 1);
     }
 
@@ -130,10 +182,19 @@ mod tests {
         assert!(nvidia_only_env(&[icd.as_path()], &[egl.as_path()], true).is_empty());
         std::fs::write(d.join("icd/nvidia_icd.json"), "{}").unwrap();
         assert!(nvidia_only_env(&[icd.as_path()], &[egl.as_path()], false).is_empty());
-        assert_eq!(nvidia_only_env(&[icd.as_path()], &[egl.as_path()], true), vec![("VK_LOADER_DRIVERS_SELECT", "nvidia_icd*".to_owned())]);
+        assert_eq!(
+            nvidia_only_env(&[icd.as_path()], &[egl.as_path()], true),
+            vec![("VK_LOADER_DRIVERS_SELECT", "nvidia_icd*".to_owned())]
+        );
         std::fs::write(egl.join("10_nvidia.json"), "{}").unwrap();
         let env = nvidia_only_env(&[icd.as_path()], &[egl.as_path()], true);
-        assert_eq!(env[1], ("__EGL_VENDOR_LIBRARY_FILENAMES", egl.join("10_nvidia.json").to_string_lossy().into_owned()));
+        assert_eq!(
+            env[1],
+            (
+                "__EGL_VENDOR_LIBRARY_FILENAMES",
+                egl.join("10_nvidia.json").to_string_lossy().into_owned()
+            )
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -160,7 +221,10 @@ mod tests {
         std::fs::write(d.join("nvidia_icd.json"), "{}").unwrap();
         assert_eq!(lavapipe_icd(&[d.as_path()]), None);
         std::fs::write(d.join("lvp_icd.x86_64.json"), "{}").unwrap();
-        assert_eq!(lavapipe_icd(&[d.as_path()]), Some(d.join("lvp_icd.x86_64.json")));
+        assert_eq!(
+            lavapipe_icd(&[d.as_path()]),
+            Some(d.join("lvp_icd.x86_64.json"))
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 

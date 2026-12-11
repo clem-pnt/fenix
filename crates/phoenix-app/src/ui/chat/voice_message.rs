@@ -11,7 +11,10 @@ use phoenix_model::{ChannelKind, Id, Message};
 
 impl VoiceMsgHost for PhoenixApp {
     fn vm_send_blocked(&self, channel: Id) -> bool {
-        self.nav.extras.get(&channel).is_some_and(|x| x.send_blocked)
+        self.nav
+            .extras
+            .get(&channel)
+            .is_some_and(|x| x.send_blocked)
     }
 
     fn vm_recorder_control(&self) -> Arc<AudioControl> {
@@ -33,7 +36,11 @@ impl VoiceMsgHost for PhoenixApp {
     }
 
     fn vm_take_reply(&mut self) -> Option<(Id, bool)> {
-        let reply = self.composing.replying_to.take().map(|r| (r, self.chat.reply_mention));
+        let reply = self
+            .composing
+            .replying_to
+            .take()
+            .map(|r| (r, self.chat.reply_mention));
         self.chat.reply_mention = true;
         reply
     }
@@ -56,7 +63,13 @@ impl VoiceMsgHost for PhoenixApp {
 
     fn vm_last_voice_attachment(&self, channel: Id) -> Option<(SharedString, f32)> {
         self.messages.get(&channel).and_then(|e| {
-            e.msgs.iter().rev().find_map(|m| m.attachments.iter().find_map(|a| a.voice.as_ref().map(|v| (a.url.clone(), v.duration_secs as f32))))
+            e.msgs.iter().rev().find_map(|m| {
+                m.attachments.iter().find_map(|a| {
+                    a.voice
+                        .as_ref()
+                        .map(|v| (a.url.clone(), v.duration_secs as f32))
+                })
+            })
         })
     }
 

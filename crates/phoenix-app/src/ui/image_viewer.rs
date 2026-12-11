@@ -33,7 +33,13 @@ fn action(id: &'static str, icon: &str) -> gpui::Stateful<gpui::Div> {
 pub fn render(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let v = cx.try_global::<MediaState>()?.viewer.clone()?;
     let vp = window.viewport_size();
-    let (area_w, area_h) = media::viewer_area(v.width, v.height, f32::from(vp.width), f32::from(vp.height), f32::from(z(1.)));
+    let (area_w, area_h) = media::viewer_area(
+        v.width,
+        v.height,
+        f32::from(vp.width),
+        f32::from(vp.height),
+        f32::from(z(1.)),
+    );
     let (w, h) = media::fit(v.width, v.height, area_w.max(1.), area_h.max(1.));
     let original = v.original.clone();
     let save = v.original.clone();
@@ -87,14 +93,22 @@ pub fn render(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
             cx.stop_propagation();
             cx.open_url(&save);
         }))
-        .child(action("viewer-open", "viewer/open").on_click(move |_, _, cx| {
-            cx.stop_propagation();
-            cx.open_url(&original);
-        }))
-        .child(action("viewer-more", "more-horizontal").on_click(|ev, w, cx| {
-            cx.stop_propagation();
-            crate::ui::extra_menus::open(crate::ui::extra_menus::Target::Viewer, ev.position(), w);
-        }));
+        .child(
+            action("viewer-open", "viewer/open").on_click(move |_, _, cx| {
+                cx.stop_propagation();
+                cx.open_url(&original);
+            }),
+        )
+        .child(
+            action("viewer-more", "more-horizontal").on_click(|ev, w, cx| {
+                cx.stop_propagation();
+                crate::ui::extra_menus::open(
+                    crate::ui::extra_menus::Target::Viewer,
+                    ev.position(),
+                    w,
+                );
+            }),
+        );
 
     let close = div()
         .id("viewer-close")
@@ -115,7 +129,12 @@ pub fn render(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
             cx.stop_propagation();
             media::close_viewer(cx);
         })
-        .child(gpui::svg().path(crate::icons::path("close")).size(z(20.)).text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)));
+        .child(
+            gpui::svg()
+                .path(crate::icons::path("close"))
+                .size(z(20.))
+                .text_color(tk(idx::INTERACTIVE_TEXT_DEFAULT)),
+        );
 
     let top_bar = div()
         .id("viewer-top")
@@ -146,10 +165,30 @@ pub fn render(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
             .on_click(|_, _, cx| {
                 media::close_viewer(cx);
             })
-            .child(div().absolute().inset_0().flex().items_center().justify_center().child(match v.video.as_ref() {
-                Some(key) => crate::ui::chat::video_player::viewer_element(key, v.url.clone(), (w, h), v.height > v.width, cx),
-                None => img(v.url.clone()).id("image-viewer-img").w(px(w)).h(px(h)).object_fit(gpui::ObjectFit::Contain).on_click(|_, _, cx| cx.stop_propagation()).into_any_element(),
-            }))
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(match v.video.as_ref() {
+                        Some(key) => crate::ui::chat::video_player::viewer_element(
+                            key,
+                            v.url.clone(),
+                            (w, h),
+                            v.height > v.width,
+                            cx,
+                        ),
+                        None => img(v.url.clone())
+                            .id("image-viewer-img")
+                            .w(px(w))
+                            .h(px(h))
+                            .object_fit(gpui::ObjectFit::Contain)
+                            .on_click(|_, _, cx| cx.stop_propagation())
+                            .into_any_element(),
+                    }),
+            )
             .child(top_bar)
             .into_any_element(),
     )

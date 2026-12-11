@@ -19,16 +19,26 @@ impl Host for PhoenixApp {
         crate::ui::community::checkbox(on)
     }
 
-
     fn tag_adopted(&self, guild: Id) -> bool {
         crate::ui::modals::guild_tag::adopted(self, guild)
     }
 
     fn tag_chip(tag: &str, badge: Option<AnyElement>) -> gpui::Div {
-        crate::ui::modals::guild_tag::chip_with(tag, badge, &crate::ui::modals::guild_tag::PREVIEW_CHIP)
+        crate::ui::modals::guild_tag::chip_with(
+            tag,
+            badge,
+            &crate::ui::modals::guild_tag::PREVIEW_CHIP,
+        )
     }
 
-    fn tag_message_row(face: AnyElement, name: gpui::SharedString, name_color: usize, message: gpui::SharedString, deco: Option<AnyElement>, focused: bool) -> gpui::Div {
+    fn tag_message_row(
+        face: AnyElement,
+        name: gpui::SharedString,
+        name_color: usize,
+        message: gpui::SharedString,
+        deco: Option<AnyElement>,
+        focused: bool,
+    ) -> gpui::Div {
         crate::ui::modals::guild_tag::message_row(face, name, name_color, message, deco, focused)
     }
 
@@ -40,32 +50,70 @@ impl Host for PhoenixApp {
         crate::ui::boost_layer::open(guild);
     }
 
-    fn onboarding_wizard(&self, guild: Id, ob: &serde_json::Value, cx: &mut Context<Self>) -> AnyElement {
+    fn onboarding_wizard(
+        &self,
+        guild: Id,
+        ob: &serde_json::Value,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         onboarding::wizard(self, guild, ob, cx)
     }
 
-    fn open_onboarding_preview(&mut self, guild: Id, onboarding: serde_json::Value, cx: &mut Context<Self>) {
-        crate::ui::join_flow::open_onboarding_preview(guild, crate::ui::join_flow::parse_onboarding(&onboarding), cx);
+    fn open_onboarding_preview(
+        &mut self,
+        guild: Id,
+        onboarding: serde_json::Value,
+        cx: &mut Context<Self>,
+    ) {
+        crate::ui::join_flow::open_onboarding_preview(
+            guild,
+            crate::ui::join_flow::parse_onboarding(&onboarding),
+            cx,
+        );
     }
 
     fn field_label(label: gpui::SharedString, required: bool) -> gpui::Div {
         crate::ui::modals::field_label(label, required)
     }
 
-    fn play_pcm(pcm: std::sync::Arc<phoenix_voice::audio::effects::Pcm>, volume: f32) -> Option<phoenix_voice::audio::effects::Handle> {
+    fn play_pcm(
+        pcm: std::sync::Arc<phoenix_voice::audio::effects::Pcm>,
+        volume: f32,
+    ) -> Option<phoenix_voice::audio::effects::Handle> {
         crate::sounds::play_pcm(pcm, volume)
     }
 
     fn open_expr_emoji_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, crate::ui::pickers::EmojiTarget::ExprUpload, window, cx);
+        crate::ui::pickers::open(
+            self,
+            crate::ui::pickers::Tab::Emoji,
+            crate::ui::pickers::EmojiTarget::ExprUpload,
+            window,
+            cx,
+        );
     }
 
-    fn open_guide_emoji_picker(&mut self, answer: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let target = if answer { crate::ui::pickers::EmojiTarget::GuideAnswer } else { crate::ui::pickers::EmojiTarget::GuideTask };
+    fn open_guide_emoji_picker(
+        &mut self,
+        answer: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let target = if answer {
+            crate::ui::pickers::EmojiTarget::GuideAnswer
+        } else {
+            crate::ui::pickers::EmojiTarget::GuideTask
+        };
         crate::ui::pickers::open(self, crate::ui::pickers::Tab::Emoji, target, window, cx);
     }
 
-    fn volume_slider(id: &'static str, frac: f32, bubble: gpui::SharedString, on: OnSlide<Self>, cx: &mut Context<Self>) -> AnyElement {
+    fn volume_slider(
+        id: &'static str,
+        frac: f32,
+        bubble: gpui::SharedString,
+        on: OnSlide<Self>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         crate::ui::settings::voice::slider(id, frac, bubble, None, on, cx).into_any_element()
     }
 }

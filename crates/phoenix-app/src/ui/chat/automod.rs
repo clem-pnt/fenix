@@ -16,16 +16,34 @@ impl AutomodHost for PhoenixApp {
         crate::richtext::render_blocks(&parsed, &|_| false, base)
     }
 
-    fn automod_highlight(&self, msg: &Message, segments: &[(String, bool)], base: Hsla, bg: Hsla) -> RichText {
+    fn automod_highlight(
+        &self,
+        msg: &Message,
+        segments: &[(String, bool)],
+        base: Hsla,
+        bg: Hsla,
+    ) -> RichText {
         let revealed = |i: usize| self.view.revealed.contains(&(msg.id, i));
-        crate::richtext::highlighted_inline(segments, &self.resolver_with_sounds(&[], msg.channel), &revealed, base, bg)
+        crate::richtext::highlighted_inline(
+            segments,
+            &self.resolver_with_sounds(&[], msg.channel),
+            &revealed,
+            base,
+            bg,
+        )
     }
 
     fn automod_toast(&mut self, msg: SharedString, cx: &mut Context<Self>) {
         self.parity_toast(msg, cx);
     }
 
-    fn automod_tag(chip: Div, id: (&'static str, u64), guild: Option<Id>, tag: &(SharedString, Option<SharedString>), entity: Entity<Self>) -> AnyElement {
+    fn automod_tag(
+        chip: Div,
+        id: (&'static str, u64),
+        guild: Option<Id>,
+        tag: &(SharedString, Option<SharedString>),
+        entity: Entity<Self>,
+    ) -> AnyElement {
         crate::ui::tag_popout::clickable(chip, id, guild, tag, entity).into_any_element()
     }
 

@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, App, Context, Entity, Focusable, FontWeight, HighlightStyle, IntoElement, ObjectFit, ParentElement, SharedString,
-    StyledText, Styled, Window, div, img, prelude::*, px, rgba,
+    AnyElement, App, Context, Entity, Focusable, FontWeight, HighlightStyle, IntoElement,
+    ParentElement, SharedString, Styled, StyledText, Window, div, img, prelude::*, px, rgba,
 };
 use gpui_component::input::{Input, InputState};
 
@@ -21,8 +21,6 @@ pub fn toggle_token<H: LoginHost>(a: &mut H, cx: &mut Context<H>) {
     cx.notify();
 }
 
-pub const ARTWORK: &str = "https://discord.com/assets/d8680b1c1576ecc8.svg";
-pub const LOGO: &str = "https://discord.com/assets/131c318dd45b7aa4.svg";
 pub const QR_LOGO: &str = "https://discord.com/assets/dd05fd1ea37e7747.png";
 
 const CARD_W: f32 = 784.;
@@ -37,8 +35,18 @@ pub fn label(text: SharedString) -> gpui::Div {
         .items_start()
         .text_size(z(16.))
         .line_height(z(20.))
-        .child(div().font_weight(FontWeight::MEDIUM).text_color(c(tok(idx::TEXT_STRONG))).child(text))
-        .child(div().ml(z(4.)).text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL))).child("*"))
+        .child(
+            div()
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(text),
+        )
+        .child(
+            div()
+                .ml(z(4.))
+                .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
+                .child("*"),
+        )
 }
 
 pub fn error_line(error: Option<&str>) -> Option<impl IntoElement> {
@@ -71,7 +79,15 @@ pub fn error_line(error: Option<&str>) -> Option<impl IntoElement> {
     })
 }
 
-pub fn field(state: &Entity<InputState>, h: f32, pad: f32, error: bool, trailing: Option<AnyElement>, window: &Window, cx: &App) -> gpui::Div {
+pub fn field(
+    state: &Entity<InputState>,
+    h: f32,
+    pad: f32,
+    error: bool,
+    trailing: Option<AnyElement>,
+    window: &Window,
+    cx: &App,
+) -> gpui::Div {
     let focused = state.read(cx).focus_handle(cx).is_focused(window);
     let border = if error {
         idx::INPUT_BORDER_ERROR_DEFAULT
@@ -88,14 +104,34 @@ pub fn field(state: &Entity<InputState>, h: f32, pad: f32, error: bool, trailing
         .border_1()
         .border_color(c(tok(border)))
         .when(focused || error, |d| d.border_2())
-        .when(!error && !focused, |d| d.hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER)))))
-        .bg(c(tok(if error { idx::INPUT_BACKGROUND_ERROR_DEFAULT } else { idx::INPUT_BACKGROUND_DEFAULT })))
+        .when(!error && !focused, |d| {
+            d.hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
+        })
+        .bg(c(tok(if error {
+            idx::INPUT_BACKGROUND_ERROR_DEFAULT
+        } else {
+            idx::INPUT_BACKGROUND_DEFAULT
+        })))
         .flex()
         .items_center()
         .gap(z(4.))
         .text_size(z(16.))
-        .text_color(c(tok(if error { idx::INPUT_TEXT_ERROR_DEFAULT } else { idx::INPUT_TEXT_DEFAULT })))
-        .child(div().flex_1().min_w_0().child(Input::new(state).appearance(false).bordered(false).px_0().py_0().text_size(z(16.)).line_height(z(20.))))
+        .text_color(c(tok(if error {
+            idx::INPUT_TEXT_ERROR_DEFAULT
+        } else {
+            idx::INPUT_TEXT_DEFAULT
+        })))
+        .child(
+            div().flex_1().min_w_0().child(
+                Input::new(state)
+                    .appearance(false)
+                    .bordered(false)
+                    .px_0()
+                    .py_0()
+                    .text_size(z(16.))
+                    .line_height(z(20.)),
+            ),
+        )
         .children(trailing)
 }
 
@@ -119,11 +155,32 @@ pub(crate) fn backdrop() -> gpui::Div {
         .justify_center()
         .bg(gpui::linear_gradient(
             135.,
-            gpui::linear_color_stop(c(0x1C0C6B), 0.),
-            gpui::linear_color_stop(c(0x0B7FF5), 1.),
+            gpui::linear_color_stop(c(0x3A0D2E), 0.),
+            gpui::linear_color_stop(c(0xD4483A), 1.),
         ))
-        .child(img(ARTWORK).absolute().top_0().left_0().size_full().object_fit(ObjectFit::Fill))
-        .child(div().absolute().top(z(48.)).left(z(48.)).w(z(124.)).h(z(24.)).child(img(LOGO).size_full()).tag(|| "login-logo".into()))
+        .child(
+            div()
+                .absolute()
+                .top(z(44.))
+                .left(z(48.))
+                .flex()
+                .items_center()
+                .gap(z(10.))
+                .child(
+                    gpui::svg()
+                        .path("fenix-logo.svg")
+                        .size(z(32.))
+                        .text_color(gpui::white()),
+                )
+                .child(
+                    div()
+                        .text_size(z(22.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(gpui::white())
+                        .child("Fenix"),
+                )
+                .tag(|| "login-logo".into()),
+        )
 }
 
 pub fn reveal_button<H: LoginHost>(revealed: bool, cx: &mut Context<H>) -> AnyElement {
@@ -142,12 +199,18 @@ pub fn reveal_button<H: LoginHost>(revealed: bool, cx: &mut Context<H>) -> AnyEl
             let ui = a.login_ui_mut();
             ui.reveal_password = !ui.reveal_password;
             let masked = !ui.reveal_password;
-            a.login().password.update(cx, |s, cx| s.set_masked(masked, w, cx));
+            a.login()
+                .password
+                .update(cx, |s, cx| s.set_masked(masked, w, cx));
             cx.notify();
         }))
         .child(
             gpui::svg()
-                .path(phoenix_theme::icons::path(if revealed { "eye-slash" } else { "eye" }))
+                .path(phoenix_theme::icons::path(if revealed {
+                    "eye-slash"
+                } else {
+                    "eye"
+                }))
                 .size(z(16.))
                 .text_color(c(tok(idx::TEXT_STRONG))),
         )
@@ -158,25 +221,36 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
     if let Some(form) = app.login_ui().register.as_ref()
         && !app.login().with_token
     {
-        return backdrop().child(crate::register::render(form, window, cx)).into_any_element();
+        return backdrop()
+            .child(crate::register::render(form, window, cx))
+            .into_any_element();
     }
     if app.login().mfa_step && !app.login().with_token {
-        return backdrop().child(crate::mfa::render(app, window, cx)).into_any_element();
+        return backdrop()
+            .child(crate::mfa::render(app, window, cx))
+            .into_any_element();
     }
     if let Some(status) = app.login().account
         && !app.login().with_token
     {
         return match status {
-            phoenix_backend::backend::AccountStatus::PhoneAuthorization => backdrop().child(crate::gate::phone_form(app, window, cx)).into_any_element(),
-            phoenix_backend::backend::AccountStatus::Suspended => crate::gate::suspended_page(app, cx),
-            _ => backdrop().child(account_status(app, status, cx)).into_any_element(),
+            phoenix_backend::backend::AccountStatus::PhoneAuthorization => backdrop()
+                .child(crate::gate::phone_form(app, window, cx))
+                .into_any_element(),
+            phoenix_backend::backend::AccountStatus::Suspended => {
+                crate::gate::suspended_page(app, cx)
+            }
+            _ => backdrop()
+                .child(account_status(app, status, cx))
+                .into_any_element(),
         };
     }
     let err: Option<&str> = app.login().error.as_ref().map(AsRef::<str>::as_ref);
-    let (err_login, err_password) = match err.and_then(phoenix_backend::backend::BackendError::field_errors) {
-        Some(fields) => fields,
-        None => (err, err),
-    };
+    let (err_login, err_password) =
+        match err.and_then(phoenix_backend::backend::BackendError::field_errors) {
+            Some(fields) => fields,
+            None => (err, err),
+        };
     let header = div()
         .flex()
         .flex_col()
@@ -196,7 +270,11 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
                 .text_size(z(16.))
                 .line_height(z(20.))
                 .text_color(c(tok(idx::TEXT_DEFAULT)))
-                .child(if app.login().with_token { phoenix_i18n::t!("login.paste_token") } else { phoenix_i18n::t!("login.excited") })
+                .child(if app.login().with_token {
+                    phoenix_i18n::t!("login.paste_token")
+                } else {
+                    phoenix_i18n::t!("login.excited")
+                })
                 .tag(|| "login-subtitle".into()),
         );
     let server = div()
@@ -204,7 +282,10 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .flex()
         .flex_col()
         .child(label(phoenix_i18n::t!("login.server")).tag(|| "login-server-label".into()))
-        .child(field(&app.login().server, 44., 10., false, None, window, cx).tag(|| "login-server".into()))
+        .child(
+            field(&app.login().server, 44., 10., false, None, window, cx)
+                .tag(|| "login-server".into()),
+        )
         .child(
             div()
                 .mt(z(8.))
@@ -219,7 +300,15 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
             .flex_col()
             .mb(z(20.))
             .child(label(phoenix_i18n::t!("login.token")))
-            .child(field(&app.login().token, 44., 10., err.is_some(), None, window, cx))
+            .child(field(
+                &app.login().token,
+                44.,
+                10.,
+                err.is_some(),
+                None,
+                window,
+                cx,
+            ))
             .children(error_line(err))
             .child(
                 div()
@@ -239,19 +328,56 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
                     .mb(z(20.))
                     .flex()
                     .flex_col()
-                    .child(label(phoenix_i18n::t!("login.email")).tag(|| "login-email-label".into()))
-                    .child(field(&app.login().email, 44., 10., err_login.is_some(), None, window, cx).tag(|| "login-email".into()))
+                    .child(
+                        label(if phoenix_api::instance::is_fenix() {
+                            phoenix_i18n::t!("login.handle")
+                        } else {
+                            phoenix_i18n::t!("login.email")
+                        })
+                        .tag(|| "login-email-label".into()),
+                    )
+                    .child(
+                        field(
+                            &app.login().email,
+                            44.,
+                            10.,
+                            err_login.is_some(),
+                            None,
+                            window,
+                            cx,
+                        )
+                        .tag(|| "login-email".into()),
+                    )
                     .children(error_line(err_login)),
             )
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .child(label(phoenix_i18n::t!("login.password")).tag(|| "login-password-label".into()))
-                    .child(field(&app.login().password, 40., 12., err_password.is_some(), Some(reveal), window, cx).tag(|| "login-password".into()))
+                    .child(
+                        label(phoenix_i18n::t!("login.password"))
+                            .tag(|| "login-password-label".into()),
+                    )
+                    .child(
+                        field(
+                            &app.login().password,
+                            40.,
+                            12.,
+                            err_password.is_some(),
+                            Some(reveal),
+                            window,
+                            cx,
+                        )
+                        .tag(|| "login-password".into()),
+                    )
                     .children(error_line(err_password)),
             )
-            .child(div().mt(z(4.)).mb(z(20.)).flex().child(text_link("login-forgot", phoenix_i18n::t!("login.forgot")).tag(|| "login-forgot".into())))
+            .child(
+                div().mt(z(4.)).mb(z(20.)).flex().child(
+                    text_link("login-forgot", phoenix_i18n::t!("login.forgot"))
+                        .tag(|| "login-forgot".into()),
+                ),
+            )
     };
     let submit = div()
         .id("login-btn")
@@ -272,7 +398,11 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .font_weight(FontWeight::MEDIUM)
         .text_color(gpui::white())
         .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::Submit, w, cx)))
-        .child(if app.login().busy { SharedString::from("…") } else { phoenix_i18n::t!("login.login") });
+        .child(if app.login().busy {
+            SharedString::from("…")
+        } else {
+            phoenix_i18n::t!("login.login")
+        });
     let footer = div()
         .mt(z(4.))
         .flex()
@@ -289,11 +419,21 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .child(
             text_link("login-register", phoenix_i18n::t!("login.register"))
                 .tag(|| "login-register".into())
-                .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::Register(crate::register::RegisterAction::Open), w, cx))),
+                .on_click(cx.listener(|a, _, w, cx| {
+                    a.login_action(
+                        LoginAction::Register(crate::register::RegisterAction::Open),
+                        w,
+                        cx,
+                    )
+                })),
         );
     let toggle = text_link(
         "toggle-token",
-        if app.login().with_token { phoenix_i18n::t!("login.with_email") } else { phoenix_i18n::t!("login.with_token") },
+        if app.login().with_token {
+            phoenix_i18n::t!("login.with_email")
+        } else {
+            phoenix_i18n::t!("login.with_token")
+        },
     )
     .mt(z(4.))
     .on_click(cx.listener(|a, _, _, cx| toggle_token(a, cx)));
@@ -306,7 +446,19 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .flex_col()
         .justify_center()
         .child(header)
-        .child(div().w_full().min_w_0().mt(z(20.)).flex().flex_col().child(server).child(fields).child(submit).child(footer).when(show_toggle, |d| d.child(div().flex().child(toggle))));
+        .child(
+            div()
+                .w_full()
+                .min_w_0()
+                .mt(z(20.))
+                .flex()
+                .flex_col()
+                .child(server)
+                .child(fields)
+                .child(submit)
+                .child(footer)
+                .when(show_toggle, |d| d.child(div().flex().child(toggle))),
+        );
 
     backdrop()
         .child(
@@ -328,7 +480,9 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
                 .items_center()
                 .gap(z(64.))
                 .child(form)
-                .child(qr_panel(app, cx)),
+                .when(!phoenix_api::instance::is_fenix(), |d| {
+                    d.child(qr_panel(app, cx))
+                }),
         )
         .into_any_element()
 }
@@ -348,9 +502,15 @@ fn qr_heading(text: SharedString) -> impl IntoElement {
 
 fn qr_body(text: SharedString) -> impl IntoElement {
     let (plain, ranges) = phoenix_modals_ui::card::strong_ranges(&text);
-    let styled = StyledText::new(plain).with_highlights(
-        ranges.into_iter().map(|r| (r, HighlightStyle { font_weight: Some(FontWeight::SEMIBOLD), ..Default::default() })),
-    );
+    let styled = StyledText::new(plain).with_highlights(ranges.into_iter().map(|r| {
+        (
+            r,
+            HighlightStyle {
+                font_weight: Some(FontWeight::SEMIBOLD),
+                ..Default::default()
+            },
+        )
+    }));
     div()
         .tag(|| "qr-body".into())
         .w_full()
@@ -376,7 +536,14 @@ fn qr_box(inner: AnyElement) -> impl IntoElement {
 }
 
 pub fn qr_panel<H: LoginHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
-    let col = div().tag(|| "qr-panel".into()).w(z(QR_W)).flex_none().flex().flex_col().items_center().justify_center();
+    let col = div()
+        .tag(|| "qr-panel".into())
+        .w(z(QR_W))
+        .flex_none()
+        .flex()
+        .flex_col()
+        .items_center()
+        .justify_center();
     match &app.login_ui().qr {
         QrState::Scanned { name, avatar } => col
             .child(div().mb(z(32.)).child(app.scanned_avatar(avatar, 120.)))
@@ -394,18 +561,31 @@ pub fn qr_panel<H: LoginHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement 
                 div().mt(z(16.)).child(
                     text_link("qr-start-over", phoenix_i18n::t!("login.start_over"))
                         .text_color(c(tok(idx::BRAND_500)))
-                        .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::RetryQr, w, cx))),
+                        .on_click(
+                            cx.listener(|a, _, w, cx| a.login_action(LoginAction::RetryQr, w, cx)),
+                        ),
                 ),
             ),
         state => {
             let inner = match state {
                 QrState::Code { modules, size, .. } => qr_code(modules, *size),
-                _ => div().size(z(QR_SIDE)).flex().items_center().justify_center().child(phoenix_ui_kit::spinner::spinner()).into_any_element(),
+                _ => div()
+                    .size(z(QR_SIDE))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(phoenix_ui_kit::spinner::spinner())
+                    .into_any_element(),
             };
             col.child(qr_box(inner))
                 .child(qr_heading(phoenix_i18n::t!("login.qr_title")))
                 .child(qr_body(phoenix_i18n::t!("login.qr_hint")))
-                .child(div().p(z(8.)).flex().justify_center().child(text_link("qr-passkey", phoenix_i18n::t!("login.passkey")).tag(|| "qr-passkey".into())))
+                .child(
+                    div().p(z(8.)).flex().justify_center().child(
+                        text_link("qr-passkey", phoenix_i18n::t!("login.passkey"))
+                            .tag(|| "qr-passkey".into()),
+                    ),
+                )
         }
     }
 }
@@ -427,8 +607,14 @@ fn qr_code(modules: &[bool], n: usize) -> AnyElement {
                     while x < n && modules[y * n + x] {
                         x += 1;
                     }
-                    let origin = gpui::point(bounds.origin.x + cell * start as f32, bounds.origin.y + cell * y as f32);
-                    window.paint_quad(gpui::fill(gpui::Bounds::new(origin, gpui::size(cell * (x - start) as f32, cell)), gpui::black()));
+                    let origin = gpui::point(
+                        bounds.origin.x + cell * start as f32,
+                        bounds.origin.y + cell * y as f32,
+                    );
+                    window.paint_quad(gpui::fill(
+                        gpui::Bounds::new(origin, gpui::size(cell * (x - start) as f32, cell)),
+                        gpui::black(),
+                    ));
                 }
             }
         },
@@ -456,21 +642,34 @@ fn qr_code(modules: &[bool], n: usize) -> AnyElement {
 }
 
 pub fn card() -> gpui::Div {
-    div().rounded(z(8.)).bg(c(tok(idx::MODAL_BACKGROUND))).shadow(vec![gpui::BoxShadow {
-        color: gpui::hsla(0., 0., 0., 0.2),
-        offset: gpui::point(px(0.), z(2.)),
-        blur_radius: z(10.),
-        spread_radius: px(0.),
-        inset: false,
-    }])
+    div()
+        .rounded(z(8.))
+        .bg(c(tok(idx::MODAL_BACKGROUND)))
+        .shadow(vec![gpui::BoxShadow {
+            color: gpui::hsla(0., 0., 0., 0.2),
+            offset: gpui::point(px(0.), z(2.)),
+            blur_radius: z(10.),
+            spread_radius: px(0.),
+            inset: false,
+        }])
 }
 
-pub fn account_status<H: LoginHost>(app: &H, status: phoenix_backend::backend::AccountStatus, cx: &mut Context<H>) -> AnyElement {
+pub fn account_status<H: LoginHost>(
+    app: &H,
+    status: phoenix_backend::backend::AccountStatus,
+    cx: &mut Context<H>,
+) -> AnyElement {
     let disabled = status == phoenix_backend::backend::AccountStatus::Disabled;
     let (title, body) = if disabled {
-        (phoenix_i18n::t!("login.account.disabled_title"), phoenix_i18n::t!("login.account.disabled_body"))
+        (
+            phoenix_i18n::t!("login.account.disabled_title"),
+            phoenix_i18n::t!("login.account.disabled_body"),
+        )
     } else {
-        (phoenix_i18n::t!("login.account.deletion_title"), phoenix_i18n::t!("login.account.deletion_body"))
+        (
+            phoenix_i18n::t!("login.account.deletion_title"),
+            phoenix_i18n::t!("login.account.deletion_body"),
+        )
     };
     let button = div()
         .id("login-account-return")
@@ -495,10 +694,25 @@ pub fn account_status<H: LoginHost>(app: &H, status: phoenix_backend::backend::A
         .mt(z(4.))
         .flex()
         .items_center()
-        .child(div().text_size(z(14.)).line_height(z(16.)).text_color(c(tok(idx::TEXT_MUTED))).child(phoenix_i18n::t!("login.account.change_mind")))
         .child(
-            text_link("login-account-restore", if app.login().busy { SharedString::from("…") } else { phoenix_i18n::t!("login.account.restore") })
-                .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::RestoreAccount, w, cx))),
+            div()
+                .text_size(z(14.))
+                .line_height(z(16.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(phoenix_i18n::t!("login.account.change_mind")),
+        )
+        .child(
+            text_link(
+                "login-account-restore",
+                if app.login().busy {
+                    SharedString::from("…")
+                } else {
+                    phoenix_i18n::t!("login.account.restore")
+                },
+            )
+            .on_click(
+                cx.listener(|a, _, w, cx| a.login_action(LoginAction::RestoreAccount, w, cx)),
+            ),
         );
     card()
         .w(z(480.))
@@ -525,6 +739,13 @@ pub fn account_status<H: LoginHost>(app: &H, status: phoenix_backend::backend::A
                 .text_center()
                 .child(body),
         )
-        .child(div().w_full().flex().flex_col().child(button).child(restore))
+        .child(
+            div()
+                .w_full()
+                .flex()
+                .flex_col()
+                .child(button)
+                .child(restore),
+        )
         .into_any_element()
 }

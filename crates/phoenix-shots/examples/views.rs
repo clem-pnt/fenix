@@ -6,7 +6,6 @@ use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend, ui::settings::AppTheme};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     if std::env::var_os("PHX_FIXED_NOW").is_none() {
         unsafe { std::env::set_var("PHX_FIXED_NOW", "1764590400") };
@@ -22,7 +21,8 @@ fn main() -> anyhow::Result<()> {
     let scene = args.next().unwrap_or_else(|| "appearance".into());
     let login_only = scene.starts_with("login");
     if login_only {
-        phoenix_app::ui::title_bar::FORCE_CLIENT_DECORATIONS.store(true, std::sync::atomic::Ordering::Relaxed);
+        phoenix_app::ui::title_bar::FORCE_CLIENT_DECORATIONS
+            .store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
     let text = gpui_platform::current_platform(true).text_system();
@@ -47,14 +47,24 @@ fn main() -> anyhow::Result<()> {
     });
     let view: Rc<RefCell<Option<Entity<PhoenixApp>>>> = Rc::default();
     let v2 = view.clone();
-    let h: f32 = std::env::var("PHOENIX_SHOT_H").ok().and_then(|v| v.parse().ok()).unwrap_or(800.);
-    let w: f32 = std::env::var("PHOENIX_SHOT_W").ok().and_then(|v| v.parse().ok()).unwrap_or(1280.);
+    let h: f32 = std::env::var("PHOENIX_SHOT_H")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(800.);
+    let w: f32 = std::env::var("PHOENIX_SHOT_W")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1280.);
     let win = cx.open_window(size(px(w), px(h)), move |window, cx| {
         let v = cx.new(|cx| PhoenixApp::new(Arc::new(MockBackend::new()), window, cx));
         *v2.borrow_mut() = Some(v.clone());
         cx.new(|cx| Root::new(v, window, cx))
     })?;
-    if let Some(scale) = std::env::var("PHX_SCALE").ok().and_then(|v| v.parse::<f32>().ok()).filter(|s| *s > 0.) {
+    if let Some(scale) = std::env::var("PHX_SCALE")
+        .ok()
+        .and_then(|v| v.parse::<f32>().ok())
+        .filter(|s| *s > 0.)
+    {
         cx.update_window(win.into(), |_, window, cx| {
             window.set_scale_factor(scale);
             window.resize(size(px(w), px(h)));
@@ -71,7 +81,10 @@ fn main() -> anyhow::Result<()> {
         let v = view.borrow().clone().expect("view");
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |app, cx| {
-                app.prefs.local.zoom = std::env::var("PHX_ZOOM").ok().and_then(|v| v.parse().ok()).unwrap_or(100);
+                app.prefs.local.zoom = std::env::var("PHX_ZOOM")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(100);
                 app.prefs.local.font_size = 16.;
                 cx.notify();
             });
@@ -83,7 +96,9 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;
@@ -652,7 +667,10 @@ fn main() -> anyhow::Result<()> {
             for _ in 0..40 {
                 let ready = cx.update_window(win.into(), |_, _, cx| {
                     let app = v.read(cx);
-                    app.sel.channel.and_then(|ch| app.messages.get(&ch)).is_some_and(|x| x.msgs.iter().any(|m| !m.content.is_empty()))
+                    app.sel
+                        .channel
+                        .and_then(|ch| app.messages.get(&ch))
+                        .is_some_and(|x| x.msgs.iter().any(|m| !m.content.is_empty()))
                 })?;
                 if ready {
                     break;
@@ -666,7 +684,9 @@ fn main() -> anyhow::Result<()> {
                             return;
                         }
                         if let Some(ch) = app.sel.channel {
-                            let last = app.messages.get(&ch).and_then(|x| x.msgs.iter().rev().find(|m| !m.content.is_empty()).cloned());
+                            let last = app.messages.get(&ch).and_then(|x| {
+                                x.msgs.iter().rev().find(|m| !m.content.is_empty()).cloned()
+                            });
                             if let Some(mut m) = last {
                                 m.pinned = unpin;
                                 app.request_pin_message(ch, m, false, cx);
@@ -680,7 +700,10 @@ fn main() -> anyhow::Result<()> {
         if scene == "voice-elsewhere" {
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
-                    eprintln!("voice-elsewhere: taken={:?} voice={:?} selected={:?}", app.vc.voice_taken_elsewhere, app.vc.voice_channel, app.sel.channel);
+                    eprintln!(
+                        "voice-elsewhere: taken={:?} voice={:?} selected={:?}",
+                        app.vc.voice_taken_elsewhere, app.vc.voice_channel, app.sel.channel
+                    );
                     if app.vc.voice_taken_elsewhere.is_none() && app.vc.voice_channel.is_none() {
                         app.vc.voice_taken_elsewhere = app.sel.channel;
                     }
@@ -693,10 +716,15 @@ fn main() -> anyhow::Result<()> {
             cx.update_window(win.into(), |_, window, cx| {
                 v.update(cx, |app, cx| {
                     let post = app
-                        .sel.channel
+                        .sel
+                        .channel
                         .and_then(|f| app.parity.forums.get(&f))
                         .and_then(|f| f.posts.first())
-                        .map(|p| phoenix_app::model::ThreadRef { id: p.thread, name: p.title.clone().into(), message_count: p.message_count });
+                        .map(|p| phoenix_app::model::ThreadRef {
+                            id: p.thread,
+                            name: p.title.clone().into(),
+                            message_count: p.message_count,
+                        });
                     if let Some(r) = post {
                         app.open_thread(r, window, cx);
                     }
@@ -714,11 +742,18 @@ fn main() -> anyhow::Result<()> {
             "login-invalid" => "invalid@phoenix.demo",
             "login-disabled" => "disabled@phoenix.demo",
             "login-deletion" => "deleted@phoenix.demo",
-            "login-location" | "login-location-partial" | "login-location-error" => "location@phoenix.demo",
-            "login-suspended" | "login-suspended-open" | "login-suspended-detail" | "login-suspended-appeal" | "login-suspended-appeal-confirm"
-            | "login-suspended-appeal-sent" | "login-suspended-appeal-note" | "login-suspended-appeal-confirm-note" | "login-suspended-too-late" => {
-                "suspended@phoenix.demo"
+            "login-location" | "login-location-partial" | "login-location-error" => {
+                "location@phoenix.demo"
             }
+            "login-suspended"
+            | "login-suspended-open"
+            | "login-suspended-detail"
+            | "login-suspended-appeal"
+            | "login-suspended-appeal-confirm"
+            | "login-suspended-appeal-sent"
+            | "login-suspended-appeal-note"
+            | "login-suspended-appeal-confirm-note"
+            | "login-suspended-too-late" => "suspended@phoenix.demo",
             "login-suspended-coppa" | "login-suspended-coppa-appeal" => "coppa@phoenix.demo",
             "login-suspended-underage" => "underage@phoenix.demo",
             "login-suspended-expired" => "suspended-expired@phoenix.demo",
@@ -727,8 +762,12 @@ fn main() -> anyhow::Result<()> {
         if !scene.starts_with("login-qr") && scene != "login" {
             cx.update_window(win.into(), |_, window, cx| {
                 v.update(cx, |app, cx| {
-                    app.login.email.update(cx, |s, cx| s.set_value(who, window, cx));
-                    app.login.password.update(cx, |s, cx| s.set_value("demo", window, cx));
+                    app.login
+                        .email
+                        .update(cx, |s, cx| s.set_value(who, window, cx));
+                    app.login
+                        .password
+                        .update(cx, |s, cx| s.set_value("demo", window, cx));
                     app.submit_login(window, cx);
                 });
             })?;
@@ -819,7 +858,10 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |_, cx| {
                 match scene.as_str() {
-                    "gs-tag-enter" => phoenix_app::ui::server_pages::tag::set_badge(phoenix_app::model::Id(100), 3),
+                    "gs-tag-enter" => phoenix_app::ui::server_pages::tag::set_badge(
+                        phoenix_app::model::Id(100),
+                        3,
+                    ),
                     "gs-tag-emph" => {
                         phoenix_app::ui::unsaved::block();
                     }
@@ -828,15 +870,22 @@ fn main() -> anyhow::Result<()> {
                 cx.notify();
             });
         })?;
-        let delay: u64 = std::env::var("PHX_DELAY_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let delay: u64 = std::env::var("PHX_DELAY_MS")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
         std::thread::sleep(Duration::from_millis(delay));
         cx.update_window(win.into(), |_, window, _| window.refresh())?;
         pump(&mut cx, 1);
         if scene == "gs-tag-changed" {
             let key = (phoenix_app::model::Id(100), "tag".to_owned());
             for _ in 0..20 {
-                if let Some(e) = phoenix_app::ui::server_pages::with(|s| s.inputs.get(&key).cloned()) {
-                    cx.update_window(win.into(), |_, window, cx| e.update(cx, |s, cx| s.set_value("RUST", window, cx)))?;
+                if let Some(e) =
+                    phoenix_app::ui::server_pages::with(|s| s.inputs.get(&key).cloned())
+                {
+                    cx.update_window(win.into(), |_, window, cx| {
+                        e.update(cx, |s, cx| s.set_value("RUST", window, cx))
+                    })?;
                     break;
                 }
                 pump(&mut cx, 5);
@@ -852,14 +901,21 @@ fn main() -> anyhow::Result<()> {
         pump(&mut cx, 10);
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |app, cx| {
-                let role = ss::with_state(|s| ss::roles::sorted_roles(s).iter().map(|r| ss::kit::n(r, "id")).find(|id| *id != s.guild.0)).flatten();
+                let role = ss::with_state(|s| {
+                    ss::roles::sorted_roles(s)
+                        .iter()
+                        .map(|r| ss::kit::n(r, "id"))
+                        .find(|id| *id != s.guild.0)
+                })
+                .flatten();
                 if let Some(id) = role {
                     ss::roles::open_role(id, app, cx);
                     ss::with_state(|s| {
                         if let Some(e) = s.role.as_mut() {
                             if scene == "gs-role-members" {
                                 e.tab = ss::roles::Tab::Members;
-                                s.data.insert("counts", serde_json::json!({ id.to_string(): 500 }));
+                                s.data
+                                    .insert("counts", serde_json::json!({ id.to_string(): 500 }));
                             } else {
                                 e.hoist = !e.hoist;
                             }
@@ -880,7 +936,10 @@ fn main() -> anyhow::Result<()> {
         pump(&mut cx, 4);
     }
     if scene.starts_with("pills-") {
-        let frames: usize = std::env::var("PHX_PILL_FRAMES").ok().and_then(|v| v.parse().ok()).unwrap_or(0);
+        let frames: usize = std::env::var("PHX_PILL_FRAMES")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0);
         for f in 0..frames.max(3) {
             std::thread::sleep(Duration::from_millis(if frames > 0 { 16 } else { 300 }));
             cx.update_window(win.into(), |_, window, _| window.refresh())?;
@@ -911,7 +970,11 @@ fn main() -> anyhow::Result<()> {
         Some((x.trim().parse::<f32>().ok()?, y.trim().parse::<f32>().ok()?))
     }) {
         for _ in 0..2 {
-            let ev = gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent { position: gpui::point(px(x), px(y)), pressed_button: None, modifiers: gpui::Modifiers::default() });
+            let ev = gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
+                position: gpui::point(px(x), px(y)),
+                pressed_button: None,
+                modifiers: gpui::Modifiers::default(),
+            });
             cx.update_window(win.into(), |_, window, cx| {
                 window.dispatch_event(ev, cx);
             })?;
@@ -925,9 +988,24 @@ fn main() -> anyhow::Result<()> {
         let position = gpui::point(px(x), px(y));
         let modifiers = gpui::Modifiers::default();
         let evs = [
-            gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent { position, pressed_button: None, modifiers }),
-            gpui::PlatformInput::MouseDown(gpui::MouseDownEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1, first_mouse: false }),
-            gpui::PlatformInput::MouseUp(gpui::MouseUpEvent { button: gpui::MouseButton::Left, position, modifiers, click_count: 1 }),
+            gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
+                position,
+                pressed_button: None,
+                modifiers,
+            }),
+            gpui::PlatformInput::MouseDown(gpui::MouseDownEvent {
+                button: gpui::MouseButton::Left,
+                position,
+                modifiers,
+                click_count: 1,
+                first_mouse: false,
+            }),
+            gpui::PlatformInput::MouseUp(gpui::MouseUpEvent {
+                button: gpui::MouseButton::Left,
+                position,
+                modifiers,
+                click_count: 1,
+            }),
         ];
         for ev in evs {
             cx.update_window(win.into(), |_, window, cx| {
@@ -944,10 +1022,17 @@ fn main() -> anyhow::Result<()> {
         Some((x, y, it.next().is_some_and(|m| m.trim() == "shift")))
     }) {
         let position = gpui::point(px(x), px(y));
-        let modifiers = gpui::Modifiers { shift, ..Default::default() };
-        let paths = gpui::ExternalPaths(vec![std::path::PathBuf::from("/tmp/phoenix-drop.png")].into());
+        let modifiers = gpui::Modifiers {
+            shift,
+            ..Default::default()
+        };
+        let paths =
+            gpui::ExternalPaths(vec![std::path::PathBuf::from("/tmp/phoenix-drop.png")].into());
         let events = [
-            gpui::PlatformInput::ModifiersChanged(gpui::ModifiersChangedEvent { modifiers, capslock: Default::default() }),
+            gpui::PlatformInput::ModifiersChanged(gpui::ModifiersChangedEvent {
+                modifiers,
+                capslock: Default::default(),
+            }),
             gpui::PlatformInput::FileDrop(gpui::FileDropEvent::Entered { position, paths }),
             gpui::PlatformInput::FileDrop(gpui::FileDropEvent::Pending { position }),
         ];
@@ -960,7 +1045,10 @@ fn main() -> anyhow::Result<()> {
         for _ in 0..5 {
             std::thread::sleep(Duration::from_millis(300));
             cx.update_window(win.into(), |_, window, cx| {
-                window.dispatch_event(gpui::PlatformInput::FileDrop(gpui::FileDropEvent::Pending { position }), cx);
+                window.dispatch_event(
+                    gpui::PlatformInput::FileDrop(gpui::FileDropEvent::Pending { position }),
+                    cx,
+                );
             })?;
             pump(&mut cx, 2);
         }
@@ -969,9 +1057,14 @@ fn main() -> anyhow::Result<()> {
         let v = view.borrow().clone().expect("view");
         for item in list.split(',').filter(|s| !s.is_empty()) {
             let (spoiler, path) = item.strip_prefix('!').map_or((false, item), |p| (true, p));
-            let (path, alt) = path.split_once('=').map_or((path, None), |(p, a)| (p, Some(a.to_string())));
+            let (path, alt) = path
+                .split_once('=')
+                .map_or((path, None), |(p, a)| (p, Some(a.to_string())));
             let bytes = std::fs::read(path)?;
-            let name = std::path::Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = std::path::Path::new(path)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
             cx.update(|cx| {
                 v.update(cx, |app, cx| {
                     app.push_upload(name, bytes);
@@ -988,7 +1081,13 @@ fn main() -> anyhow::Result<()> {
             pump(&mut cx, 4);
         }
     }
-    let frames = if std::env::var_os("PHX_MOCK_DECO").is_some() || std::env::var_os("PHX_WAIT_IMAGES").is_some() { 20 } else { 1 };
+    let frames = if std::env::var_os("PHX_MOCK_DECO").is_some()
+        || std::env::var_os("PHX_WAIT_IMAGES").is_some()
+    {
+        20
+    } else {
+        1
+    };
     for _ in 0..frames {
         cx.update_window(win.into(), |_, window, _| window.refresh())?;
         pump(&mut cx, 2);
@@ -1024,7 +1123,9 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
     use phoenix_app::model::{ChannelKind, Id};
     let legacy = case.starts_with("legacy-");
     let case = case.trim_start_matches("legacy-");
-    let Some(g) = app.guilds.get(usize::from(case == "voice")).map(|g| g.id) else { return };
+    let Some(g) = app.guilds.get(usize::from(case == "voice")).map(|g| g.id) else {
+        return;
+    };
     if let Some(x) = app.guilds.iter_mut().find(|x| x.id == g) {
         x.community = !legacy;
     }
@@ -1034,7 +1135,9 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
     let mut text = Vec::new();
     let mut voice = Vec::new();
     for id in &ids {
-        let Some(c) = app.channels.get_mut(id) else { continue };
+        let Some(c) = app.channels.get_mut(id) else {
+            continue;
+        };
         c.unread = false;
         c.mentions = 0;
         c.muted = false;
@@ -1067,7 +1170,10 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
             set(text.first(), false, 2);
             set(text.last(), true, 0);
             phoenix_app::ui::sidebar::build_rows(app);
-            app.lists.sidebar_list.scroll_to(gpui::ListOffset { item_ix: 4, offset_in_item: px(0.) });
+            app.lists.sidebar_list.scroll_to(gpui::ListOffset {
+                item_ix: 4,
+                offset_in_item: px(0.),
+            });
             return;
         }
         "none" => {
@@ -1075,7 +1181,13 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
             false
         }
         "voice" => {
-            let users: Vec<Id> = app.users.keys().copied().filter(|u| u.0 != 1).take(3).collect();
+            let users: Vec<Id> = app
+                .users
+                .keys()
+                .copied()
+                .filter(|u| u.0 != 1)
+                .take(3)
+                .collect();
             if let Some(c) = voice.last().and_then(|id| app.channels.get_mut(id)) {
                 c.voice_users = users;
             }
@@ -1085,6 +1197,9 @@ fn pills_scene(app: &mut PhoenixApp, case: &str, cx: &mut gpui::Context<PhoenixA
     };
     phoenix_app::ui::sidebar::build_rows(app);
     if to_end {
-        app.lists.sidebar_list.scroll_to(gpui::ListOffset { item_ix: app.lists.sidebar_rows.len() + 1, offset_in_item: px(0.) });
+        app.lists.sidebar_list.scroll_to(gpui::ListOffset {
+            item_ix: app.lists.sidebar_rows.len() + 1,
+            offset_in_item: px(0.),
+        });
     }
 }

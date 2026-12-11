@@ -44,7 +44,10 @@ fn start_sampling(every: u64) {
 
 fn stop_sampling() -> Vec<Backtrace> {
     SAMPLE_EVERY.store(0, Ordering::Relaxed);
-    SITES.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()
+    SITES
+        .lock()
+        .map(|mut v| std::mem::take(&mut *v))
+        .unwrap_or_default()
 }
 
 unsafe impl GlobalAlloc for Counting {
@@ -67,9 +70,13 @@ unsafe impl GlobalAlloc for Counting {
 static A: Counting = Counting;
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
-    let _ = frames_impl::COUNTER.set(|| (ALLOCS.load(Ordering::Relaxed), BYTES.load(Ordering::Relaxed)));
+    let _ = frames_impl::COUNTER.set(|| {
+        (
+            ALLOCS.load(Ordering::Relaxed),
+            BYTES.load(Ordering::Relaxed),
+        )
+    });
     let _ = frames_impl::SAMPLER.set((start_sampling, stop_sampling));
     frames_impl::run()
 }

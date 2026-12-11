@@ -13,7 +13,16 @@ use crate::{
 pub use phoenix_actions::user::{is_ignored, set_member_role, toggle_ignore, voice_moderate};
 
 pub fn note_label(app: &PhoenixApp, u: Id) -> &'static str {
-    if app.people.profiles.get(&u).is_some_and(|p| !p.note.is_empty()) { "menu.edit_note" } else { "menu.add_note" }
+    if app
+        .people
+        .profiles
+        .get(&u)
+        .is_some_and(|p| !p.note.is_empty())
+    {
+        "menu.edit_note"
+    } else {
+        "menu.add_note"
+    }
 }
 
 impl PhoenixApp {
@@ -27,7 +36,9 @@ impl PhoenixApp {
     }
 
     pub fn open_voice_channel(&mut self, cx: &mut Context<Self>) {
-        let Some(ch) = self.vc.voice_channel else { return };
+        let Some(ch) = self.vc.voice_channel else {
+            return;
+        };
         let guild = self.channels.get(&ch).and_then(|c| c.guild);
         if self.sel.guild != guild || self.side.favorites_view {
             self.select_guild(guild, cx);
@@ -56,7 +67,13 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn remove_profile_role(&mut self, guild: Id, user: Id, role: &crate::model::Role, cx: &mut Context<Self>) {
+    pub fn remove_profile_role(
+        &mut self,
+        guild: Id,
+        user: Id,
+        role: &crate::model::Role,
+        cx: &mut Context<Self>,
+    ) {
         let current = crate::ui::profile::member_role_ids(self, guild, user);
         let remaining: Vec<Id> = current.into_iter().filter(|r| *r != role.id).collect();
         if let Some(m) = members::member_mut(&mut self.members, guild, user) {
@@ -66,9 +83,16 @@ impl PhoenixApp {
             p.roles.retain(|r| *r != role.id);
         }
         let req = if role.connection {
-            ActionRequest::UnassignRoleConnection { guild, role: role.id }
+            ActionRequest::UnassignRoleConnection {
+                guild,
+                role: role.id,
+            }
         } else {
-            ActionRequest::SetMemberRoles { guild, user, roles: remaining }
+            ActionRequest::SetMemberRoles {
+                guild,
+                user,
+                roles: remaining,
+            }
         };
         self.action(req, cx, |a, r, cx| {
             if r.is_err() {
@@ -78,7 +102,13 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn add_profile_role(&mut self, guild: Id, user: Id, role: &crate::model::Role, cx: &mut Context<Self>) {
+    pub fn add_profile_role(
+        &mut self,
+        guild: Id,
+        user: Id,
+        role: &crate::model::Role,
+        cx: &mut Context<Self>,
+    ) {
         let mut roles = crate::ui::profile::member_role_ids(self, guild, user);
         if roles.contains(&role.id) {
             return;
@@ -86,13 +116,17 @@ impl PhoenixApp {
         roles.push(role.id);
         let id = role.id;
         phoenix_actions::user::set_local_role(self, guild, user, id, true);
-        self.action(ActionRequest::SetMemberRoles { guild, user, roles }, cx, move |a, r, cx| {
-            if r.is_err() {
-                phoenix_actions::user::set_local_role(a, guild, user, id, false);
-                a.parity_toast(crate::t!("profile.role_update_failed"), cx);
-                cx.notify();
-            }
-        });
+        self.action(
+            ActionRequest::SetMemberRoles { guild, user, roles },
+            cx,
+            move |a, r, cx| {
+                if r.is_err() {
+                    phoenix_actions::user::set_local_role(a, guild, user, id, false);
+                    a.parity_toast(crate::t!("profile.role_update_failed"), cx);
+                    cx.notify();
+                }
+            },
+        );
         cx.notify();
     }
 
@@ -101,16 +135,27 @@ impl PhoenixApp {
     }
 
     pub fn report_user(&mut self, user: Id, guild: Option<Id>, cx: &mut Context<Self>) {
-        self.open_report(ReportTarget::User { user: sf(user), guild: guild.map(sf) }, cx);
+        self.open_report(
+            ReportTarget::User {
+                user: sf(user),
+                guild: guild.map(sf),
+            },
+            cx,
+        );
     }
-
 }
 
 type Ent = gpui::Entity<PhoenixApp>;
 
-fn item(e: &Ent, label: gpui::SharedString, f: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static) -> MenuItem {
+fn item(
+    e: &Ent,
+    label: gpui::SharedString,
+    f: impl Fn(&mut PhoenixApp, &mut Context<PhoenixApp>) + 'static,
+) -> MenuItem {
     let e = e.clone();
-    MenuItem::action(label, None, move |_, _, cx: &mut App| e.update(cx, |a, cx| f(a, cx)))
+    MenuItem::action(label, None, move |_, _, cx: &mut App| {
+        e.update(cx, |a, cx| f(a, cx))
+    })
 }
 
 #[derive(Default)]
@@ -122,7 +167,14 @@ pub struct VoiceItems {
 
 pub fn voice_items(app: &PhoenixApp, user: Id, guild: Option<Id>, e: &Ent) -> VoiceItems {
     let mut out = VoiceItems::default();
-    let Some(vc) = app.channels.values().find(|c| c.kind != ChannelKind::Category && c.guild.is_some() && c.voice_users.contains(&user)).map(|c| (c.id, c.guild)) else {
+    let Some(vc) = app
+        .channels
+        .values()
+        .find(|c| {
+            c.kind != ChannelKind::Category && c.guild.is_some() && c.voice_users.contains(&user)
+        })
+        .map(|c| (c.id, c.guild))
+    else {
         return out;
     };
     let me = user == app.me.id;
@@ -138,14 +190,21 @@ pub fn voice_items(app: &PhoenixApp, user: Id, guild: Option<Id>, e: &Ent) -> Vo
     }
     let Some(g) = g else { return out };
     out.moves = move_items(app, vc.0, g, user, e);
-    out.mods.extend(crate::ui::stage::user_items(app, vc.0, user, e));
+    out.mods
+        .extend(crate::ui::stage::user_items(app, vc.0, user, e));
     if has(app, Some(g), MUTE_MEMBERS) {
         let on = f.server_mute;
         let e = e.clone();
         out.mods.push(
-            MenuItem::check(crate::t!("voice.server_mute"), on, move |_, _, cx: &mut App| {
-                e.update(cx, |a, cx| voice_moderate(a, g, user, VoiceMod::Mute(!on), cx))
-            })
+            MenuItem::check(
+                crate::t!("voice.server_mute"),
+                on,
+                move |_, _, cx: &mut App| {
+                    e.update(cx, |a, cx| {
+                        voice_moderate(a, g, user, VoiceMod::Mute(!on), cx)
+                    })
+                },
+            )
             .as_danger(),
         );
     }
@@ -153,18 +212,30 @@ pub fn voice_items(app: &PhoenixApp, user: Id, guild: Option<Id>, e: &Ent) -> Vo
         let on = f.server_deaf;
         let e = e.clone();
         out.mods.push(
-            MenuItem::check(crate::t!("voice.server_deafen"), on, move |_, _, cx: &mut App| {
-                e.update(cx, |a, cx| voice_moderate(a, g, user, VoiceMod::Deafen(!on), cx))
-            })
+            MenuItem::check(
+                crate::t!("voice.server_deafen"),
+                on,
+                move |_, _, cx: &mut App| {
+                    e.update(cx, |a, cx| {
+                        voice_moderate(a, g, user, VoiceMod::Deafen(!on), cx)
+                    })
+                },
+            )
             .as_danger(),
         );
     }
     let mover = has(app, Some(g), MOVE_MEMBERS);
     if mover && !me {
         let e2 = e.clone();
-        out.mods.push(MenuItem::danger(crate::t!("menu.disconnect_member"), None, move |_, _, cx: &mut App| {
-            e2.update(cx, |a, cx| voice_moderate(a, g, user, VoiceMod::Move(None), cx))
-        }));
+        out.mods.push(MenuItem::danger(
+            crate::t!("menu.disconnect_member"),
+            None,
+            move |_, _, cx: &mut App| {
+                e2.update(cx, |a, cx| {
+                    voice_moderate(a, g, user, VoiceMod::Move(None), cx)
+                })
+            },
+        ));
     }
     out
 }
@@ -177,7 +248,11 @@ fn move_items(app: &PhoenixApp, current: Id, guild: Id, user: Id, e: &Ent) -> Op
     let mut targets: Vec<_> = app
         .channels
         .values()
-        .filter(|c| c.guild == Some(guild) && c.id != current && matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage))
+        .filter(|c| {
+            c.guild == Some(guild)
+                && c.id != current
+                && matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage)
+        })
         .map(|c| (c.position, c.id, c.name.clone()))
         .collect();
     targets.sort_by_key(|t| (t.0, t.1.0));

@@ -1,8 +1,13 @@
-pub use phoenix_chat_ui::autocomplete::{COMPOSER_MIN_H, Kind, max_height, token_at, with_stickers};
-pub use phoenix_chat_ui::autocomplete_flow::{accept, on_key, refresh, suggestions};
-pub use phoenix_chat_ui::autocomplete_state::{Active, Autocomplete, Item, MAX, dismiss, edit_box_probe, game_items, games_arrived, insertion, render, render_for_edit};
 use gpui::{Context, Entity};
 use gpui_component::input::TextareaState;
+pub use phoenix_chat_ui::autocomplete::{
+    COMPOSER_MIN_H, Kind, max_height, token_at, with_stickers,
+};
+pub use phoenix_chat_ui::autocomplete_flow::{accept, on_key, refresh, suggestions};
+pub use phoenix_chat_ui::autocomplete_state::{
+    Active, Autocomplete, Item, MAX, dismiss, edit_box_probe, game_items, games_arrived, insertion,
+    render, render_for_edit,
+};
 
 use crate::{
     app::PhoenixApp,
@@ -23,7 +28,12 @@ impl phoenix_chat_ui::autocomplete_state::AutocompleteHost for PhoenixApp {
     }
 
     fn ac_member_ids(&self, guild: Id) -> Vec<Id> {
-        self.members.get(&guild).into_iter().flatten().map(|m| m.user).collect()
+        self.members
+            .get(&guild)
+            .into_iter()
+            .flatten()
+            .map(|m| m.user)
+            .collect()
     }
 
     fn ac_has_messages(&self, channel: Id) -> bool {
@@ -31,7 +41,10 @@ impl phoenix_chat_ui::autocomplete_state::AutocompleteHost for PhoenixApp {
     }
 
     fn ac_recent_authors(&self, channel: Id) -> Vec<Id> {
-        self.messages.get(&channel).map(|m| m.msgs.iter().rev().take(200).map(|m| m.author).collect()).unwrap_or_default()
+        self.messages
+            .get(&channel)
+            .map(|m| m.msgs.iter().rev().take(200).map(|m| m.author).collect())
+            .unwrap_or_default()
     }
 
     fn ac_channel_ids(&self, guild: Id) -> &[Id] {

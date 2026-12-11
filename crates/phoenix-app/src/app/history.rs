@@ -1,5 +1,5 @@
-use crate::ui::chat::state::ChatActionsHost;
 use super::*;
+use crate::ui::chat::state::ChatActionsHost;
 
 thread_local! {
     static COUNTED: std::cell::RefCell<std::collections::VecDeque<crate::model::Id>> = const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
@@ -8,10 +8,18 @@ thread_local! {
 impl PhoenixApp {
     pub(crate) fn render_msg(&self, m: &Message, prev: Option<&Message>) -> RenderedMessage {
         let revealed = |i: usize| self.view.revealed.contains(&(m.id, i));
-        let (parsed, mut blocks, mentions_me, preview, preview_mentions) =
-            richtext::build(&m.content, &self.resolver_with_sounds(&m.soundboard_sounds, m.channel), self.me.id, &revealed);
+        let (parsed, mut blocks, mentions_me, preview, preview_mentions) = richtext::build(
+            &m.content,
+            &self.resolver_with_sounds(&m.soundboard_sounds, m.channel),
+            self.me.id,
+            &revealed,
+        );
         if m.send_state == crate::model::SendState::Failed {
-            blocks = richtext::render_blocks(&parsed, &revealed, ui::chat::tk(crate::theme::generated::idx::TEXT_FEEDBACK_CRITICAL));
+            blocks = richtext::render_blocks(
+                &parsed,
+                &revealed,
+                ui::chat::tk(crate::theme::generated::idx::TEXT_FEEDBACK_CRITICAL),
+            );
         }
         RenderedMessage {
             group_start: grouping::starts_group(prev, m, self.view.utc_offset),
@@ -27,7 +35,13 @@ impl PhoenixApp {
         }
     }
 
-    pub(crate) fn insert_history(&mut self, ch: Id, page: Vec<Message>, older: bool, cx: &mut Context<Self>) {
+    pub(crate) fn insert_history(
+        &mut self,
+        ch: Id,
+        page: Vec<Message>,
+        older: bool,
+        cx: &mut Context<Self>,
+    ) {
         if !older {
             crate::perf::channel_messages_ready(ch.0, "load");
         }
@@ -42,7 +56,11 @@ impl PhoenixApp {
         if older {
             all.extend(std::mem::take(&mut entry.msgs));
         } else {
-            phoenix_chat_ui::history_cache::merge_live_tail(&mut all, std::mem::take(&mut entry.msgs), |m| m.id);
+            phoenix_chat_ui::history_cache::merge_live_tail(
+                &mut all,
+                std::mem::take(&mut entry.msgs),
+                |m| m.id,
+            );
         }
         let rendered: Vec<RenderedMessage> = if older {
             let mut r: Vec<_> = (0..n.min(all.len()))
@@ -85,7 +103,8 @@ impl PhoenixApp {
         ui::chat::welcome::record_message(self, &m);
         let ch = m.channel;
         let selected = self.sel.channel == Some(ch);
-        let mention = phoenix_backend::reducers::events::pings_me(&m, self.me.id) && !self.nav.is_blocked(m.author);
+        let mention = phoenix_backend::reducers::events::pings_me(&m, self.me.id)
+            && !self.nav.is_blocked(m.author);
         if let Some(t) = self.composing.typing.get_mut(&ch) {
             t.retain(|(u, _)| *u != m.author);
         }
@@ -101,7 +120,11 @@ impl PhoenixApp {
             return;
         }
         let in_open_thread = self.chat.thread.as_ref().is_some_and(|t| t.thread.id == ch);
-        let Some(mut entry) = self.messages.remove(&ch).or_else(|| in_open_thread.then(ChannelMessages::default)) else {
+        let Some(mut entry) = self
+            .messages
+            .remove(&ch)
+            .or_else(|| in_open_thread.then(ChannelMessages::default))
+        else {
             if let Some(c) = self.channels.get_mut(&ch) {
                 c.unread = true;
                 if mention {
@@ -143,7 +166,9 @@ impl PhoenixApp {
 
     pub(crate) fn replace_message(&mut self, m: Message, cx: &mut Context<Self>) {
         let ch = m.channel;
-        let Some(mut entry) = self.messages.remove(&ch) else { return };
+        let Some(mut entry) = self.messages.remove(&ch) else {
+            return;
+        };
         if let Some(ix) = entry.index_of(m.id) {
             entry.rendered[ix] = self.render_msg(&m, ix.checked_sub(1).map(|p| &entry.msgs[p]));
             entry.msgs[ix] = m;
@@ -155,7 +180,13 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub(crate) fn attach_thread_to_message(&mut self, ch: Id, msg: Id, thread: crate::model::ThreadRef, cx: &mut Context<Self>) {
+    pub(crate) fn attach_thread_to_message(
+        &mut self,
+        ch: Id,
+        msg: Id,
+        thread: crate::model::ThreadRef,
+        cx: &mut Context<Self>,
+    ) {
         let Some(m) = self.messages.get_mut(&ch).and_then(|e| {
             let ix = phoenix_chat_ui::history_cache::attach_thread(&mut e.msgs, msg, thread)?;
             Some(e.msgs[ix].clone())
@@ -165,19 +196,34 @@ impl PhoenixApp {
         self.replace_message(m, cx);
     }
 
-    pub(crate) fn count_thread_message(&mut self, m: &crate::model::Message, cx: &mut Context<Self>) {
+    pub(crate) fn count_thread_message(
+        &mut self,
+        m: &crate::model::Message,
+        cx: &mut Context<Self>,
+    ) {
         let thread = m.channel;
         if m.id == thread {
             return;
         }
         let parent = match self.channels.get(&thread) {
             Some(c) => c.parent,
-            None => self.messages.iter().find(|(_, e)| e.index_of(thread).is_some()).map(|(ch, _)| *ch),
+            None => self
+                .messages
+                .iter()
+                .find(|(_, e)| e.index_of(thread).is_some())
+                .map(|(ch, _)| *ch),
         };
-        let in_forum = self.parity.forums.values().any(|v| v.posts.iter().chain(v.archived.iter()).any(|p| p.thread == thread));
-        let starter_at = parent
-            .and_then(|p| self.messages.get(&p))
-            .and_then(|e| e.msgs.iter().position(|s| s.thread.as_ref().is_some_and(|t| t.id == thread)));
+        let in_forum = self.parity.forums.values().any(|v| {
+            v.posts
+                .iter()
+                .chain(v.archived.iter())
+                .any(|p| p.thread == thread)
+        });
+        let starter_at = parent.and_then(|p| self.messages.get(&p)).and_then(|e| {
+            e.msgs
+                .iter()
+                .position(|s| s.thread.as_ref().is_some_and(|t| t.id == thread))
+        });
         if starter_at.is_none() && !in_forum {
             return;
         }
@@ -196,15 +242,24 @@ impl PhoenixApp {
         }
         if in_forum {
             for v in self.parity.forums.values_mut() {
-                for p in v.posts.iter_mut().chain(v.archived.iter_mut()).filter(|p| p.thread == thread) {
+                for p in v
+                    .posts
+                    .iter_mut()
+                    .chain(v.archived.iter_mut())
+                    .filter(|p| p.thread == thread)
+                {
                     p.message_count += 1;
                     p.last_message = Some(m.id);
                 }
             }
             cx.notify();
         }
-        let (Some(p), Some(ix)) = (parent, starter_at) else { return };
-        let Some(starter) = self.messages.get_mut(&p).and_then(|e| e.msgs.get_mut(ix)) else { return };
+        let (Some(p), Some(ix)) = (parent, starter_at) else {
+            return;
+        };
+        let Some(starter) = self.messages.get_mut(&p).and_then(|e| e.msgs.get_mut(ix)) else {
+            return;
+        };
         if let Some(t) = starter.thread.as_mut() {
             t.message_count += 1;
         }
@@ -213,10 +268,29 @@ impl PhoenixApp {
         let name = m
             .author_nick
             .clone()
-            .or_else(|| user.map(|u| if u.display_name.is_empty() { u.name.clone() } else { u.display_name.clone() }))
+            .or_else(|| {
+                user.map(|u| {
+                    if u.display_name.is_empty() {
+                        u.name.clone()
+                    } else {
+                        u.display_name.clone()
+                    }
+                })
+            })
             .unwrap_or_default();
-        let avatar = user.map(|u| u.avatar.clone()).unwrap_or(crate::model::ImageRef::Default(0));
-        crate::thread_recent::set(thread, crate::thread_recent::Recent { author: m.author, name, avatar, content: m.content.clone(), ts: m.timestamp });
+        let avatar = user
+            .map(|u| u.avatar.clone())
+            .unwrap_or(crate::model::ImageRef::Default(0));
+        crate::thread_recent::set(
+            thread,
+            crate::thread_recent::Recent {
+                author: m.author,
+                name,
+                avatar,
+                content: m.content.clone(),
+                ts: m.timestamp,
+            },
+        );
         self.replace_message(starter, cx);
     }
 
@@ -224,7 +298,10 @@ impl PhoenixApp {
         if users.is_empty() {
             return;
         }
-        let pats: Vec<String> = users.iter().flat_map(|u| [format!("<@{u}>"), format!("<@!{u}>")]).collect();
+        let pats: Vec<String> = users
+            .iter()
+            .flat_map(|u| [format!("<@{u}>"), format!("<@!{u}>")])
+            .collect();
         self.rerender_matching(&pats);
     }
 
@@ -240,10 +317,16 @@ impl PhoenixApp {
         ui::chat::clear_reply_previews();
         let chans: Vec<Id> = self.messages.keys().copied().collect();
         for ch in chans {
-            let Some(mut entry) = self.messages.remove(&ch) else { continue };
+            let Some(mut entry) = self.messages.remove(&ch) else {
+                continue;
+            };
             for ix in 0..entry.msgs.len().min(entry.rendered.len()) {
-                if pats.iter().any(|p| entry.msgs[ix].content.contains(p.as_str())) {
-                    entry.rendered[ix] = self.render_msg(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
+                if pats
+                    .iter()
+                    .any(|p| entry.msgs[ix].content.contains(p.as_str()))
+                {
+                    entry.rendered[ix] =
+                        self.render_msg(&entry.msgs[ix], ix.checked_sub(1).map(|p| &entry.msgs[p]));
                     if self.sel.channel == Some(ch) {
                         ui::chat::rows::refresh(&self.lists.message_list, ix + 1);
                     }
@@ -266,10 +349,23 @@ impl PhoenixApp {
     }
 
     pub(super) fn announce_mention(&self, channel: Id) {
-        let Some(ch) = self.channels.get(&channel) else { return };
+        let Some(ch) = self.channels.get(&channel) else {
+            return;
+        };
         let dm = ch.guild.is_none();
-        let group = self.nav.extras.get(&channel).is_some_and(|e| e.recipients > 1 || e.group_icon.is_some());
-        let info = ui::a11y::ChannelInfo { unread: ch.unread, mentions: ch.mentions.max(1), ..Default::default() };
-        ui::a11y::announce(ui::a11y::channel(ui::a11y::Kind::of(ch.kind, dm, group), &ch.name, &info), false);
+        let group = self
+            .nav
+            .extras
+            .get(&channel)
+            .is_some_and(|e| e.recipients > 1 || e.group_icon.is_some());
+        let info = ui::a11y::ChannelInfo {
+            unread: ch.unread,
+            mentions: ch.mentions.max(1),
+            ..Default::default()
+        };
+        ui::a11y::announce(
+            ui::a11y::channel(ui::a11y::Kind::of(ch.kind, dm, group), &ch.name, &info),
+            false,
+        );
     }
 }

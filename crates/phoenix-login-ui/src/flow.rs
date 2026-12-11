@@ -10,7 +10,13 @@ use crate::{
 };
 
 pub fn ensure_qr<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
-    if (!app.on_login_screen() && !app.login_ui().adding) || app.login().busy || app.login().mfa_step || app.login().account.is_some() || app.login_ui().register.is_some() || app.login_ui().qr != QrState::Idle {
+    if (!app.on_login_screen() && !app.login_ui().adding)
+        || app.login().busy
+        || app.login().mfa_step
+        || app.login().account.is_some()
+        || app.login_ui().register.is_some()
+        || app.login_ui().qr != QrState::Idle
+    {
         return;
     }
     let Some(fut) = app.backend().remote_auth() else {
@@ -51,9 +57,13 @@ fn schedule_qr_retry<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
     app.login_ui_mut().qr_retry_gen += 1;
     let generation = app.login_ui_mut().qr_retry_gen;
     cx.spawn(async move |this, cx| {
-        cx.background_executor().timer(std::time::Duration::from_millis(delay)).await;
+        cx.background_executor()
+            .timer(std::time::Duration::from_millis(delay))
+            .await;
         let _ = this.update(cx, |this, cx| {
-            if this.login_ui().qr_retry_gen == generation && matches!(this.login_ui().qr, QrState::Unavailable(_)) {
+            if this.login_ui().qr_retry_gen == generation
+                && matches!(this.login_ui().qr, QrState::Unavailable(_))
+            {
                 this.login_ui_mut().qr = QrState::Idle;
                 cx.notify();
             }
@@ -71,7 +81,10 @@ pub fn on_remote_auth<H: LoginHost>(app: &mut H, u: RemoteAuthUpdate, cx: &mut C
             }
             None => QrState::Unavailable("Could not draw the QR code.".into()),
         },
-        RemoteAuthUpdate::Scanned { username, avatar } => QrState::Scanned { name: username, avatar },
+        RemoteAuthUpdate::Scanned { username, avatar } => QrState::Scanned {
+            name: username,
+            avatar,
+        },
         RemoteAuthUpdate::Ended(Some(msg)) => QrState::Unavailable(msg),
         RemoteAuthUpdate::Ended(None) => return,
     };
@@ -111,11 +124,16 @@ fn tick_backup<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
     let generation = app.login_ui_mut().mfa.generation;
     cx.spawn(async move |this, cx| {
         loop {
-            cx.background_executor().timer(std::time::Duration::from_secs(1)).await;
+            cx.background_executor()
+                .timer(std::time::Duration::from_secs(1))
+                .await;
             let more = this
                 .update(cx, |this, cx| {
                     let flow = &mut this.login_ui_mut().mfa;
-                    if flow.generation != generation || flow.slide != MfaSlide::Backup || flow.backup_wait == 0 {
+                    if flow.generation != generation
+                        || flow.slide != MfaSlide::Backup
+                        || flow.backup_wait == 0
+                    {
                         return false;
                     }
                     flow.backup_wait -= 1;
@@ -171,10 +189,14 @@ pub fn sync<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>)
 }
 
 pub fn on_code_change<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
-    let Some(max) = app.login_ui_mut().mfa.slide.max_len() else { return };
+    let Some(max) = app.login_ui_mut().mfa.slide.max_len() else {
+        return;
+    };
     let value = app.login().mfa.read(cx).value().to_string();
     if let Some(cut) = clamp_code(&value, max) {
-        app.login_mut().mfa.update(cx, |s, cx| s.set_value(cut, window, cx));
+        app.login_mut()
+            .mfa
+            .update(cx, |s, cx| s.set_value(cut, window, cx));
     }
     if app.login_ui_mut().mfa.slide == MfaSlide::BackupAck {
         app.login_ui_mut().mfa.error = None;
@@ -202,7 +224,9 @@ pub fn submit_mfa<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
         return;
     }
     let code = app.login().mfa.read(cx).value().to_string();
-    let Some((method, data)) = flow.slide.payload(&code) else { return };
+    let Some((method, data)) = flow.slide.payload(&code) else {
+        return;
+    };
     let generation = flow.generation;
     let fut = app.backend().login_mfa(method, data);
     app.login_ui_mut().mfa.submitting = true;

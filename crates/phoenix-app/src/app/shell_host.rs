@@ -13,8 +13,14 @@ impl ShellHost for PhoenixApp {
     }
 
     fn shell_regions(&mut self, cx: &mut Context<Self>) -> Regions {
-        let regions = self.regions.get_or_insert_with(|| ui::region::Regions::new(cx));
-        Regions { rail: regions.rail(), sidebar: regions.sidebar(), pane: regions.pane() }
+        let regions = self
+            .regions
+            .get_or_insert_with(|| ui::region::Regions::new(cx));
+        Regions {
+            rail: regions.rail(),
+            sidebar: regions.sidebar(),
+            pane: regions.pane(),
+        }
     }
 
     fn shell_notice(&mut self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {

@@ -22,7 +22,10 @@ pub fn with<R>(f: impl FnOnce(&mut Pins) -> R) -> R {
             if cfg!(test) {
                 return Pins::default();
             }
-            path().and_then(|p| std::fs::read_to_string(p).ok()).map(|s| Pins::parse(&s)).unwrap_or_default()
+            path()
+                .and_then(|p| std::fs::read_to_string(p).ok())
+                .map(|s| Pins::parse(&s))
+                .unwrap_or_default()
         });
         f(pins)
     })
@@ -76,7 +79,8 @@ pub fn apply(rows: &mut Vec<SidebarRow>) {
     let mut lifting = false;
     for r in rows.drain(..) {
         match r {
-            SidebarRow::Thread(_) | SidebarRow::VoiceUser { .. } | SidebarRow::StageAudience(_) => {}
+            SidebarRow::Thread(_) | SidebarRow::VoiceUser { .. } | SidebarRow::StageAudience(_) => {
+            }
             _ => lifting = pinned(&r),
         }
         if lifting { top.push(r) } else { rest.push(r) }
@@ -100,7 +104,11 @@ mod tests {
     #[test]
     fn pinned_rows_first() {
         toggle_pin(Id(3));
-        let mut rows = vec![SidebarRow::Channel(Id(1)), SidebarRow::Category(Id(9)), SidebarRow::Channel(Id(3))];
+        let mut rows = vec![
+            SidebarRow::Channel(Id(1)),
+            SidebarRow::Category(Id(9)),
+            SidebarRow::Channel(Id(3)),
+        ];
         apply(&mut rows);
         assert!(matches!(rows[0], SidebarRow::Channel(Id(3))));
         assert_eq!(rows.len(), 3);

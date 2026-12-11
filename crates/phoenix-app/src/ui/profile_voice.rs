@@ -8,7 +8,13 @@ impl VoiceCardHost for PhoenixApp {
         voice_channel_of(self, user)
     }
 
-    fn voice_status(&self, entity: &Entity<Self>, channel: Id, src: &str, font_px: f32) -> AnyElement {
+    fn voice_status(
+        &self,
+        entity: &Entity<Self>,
+        channel: Id,
+        src: &str,
+        font_px: f32,
+    ) -> AnyElement {
         crate::ui::emoji_text::voice_status(self, entity, channel, src, font_px)
     }
 
@@ -31,7 +37,12 @@ pub fn voice_channel_of(app: &PhoenixApp, user: Id) -> Option<&crate::model::Cha
         .values()
         .filter(|c| c.guild.is_some() && c.voice_users.contains(&user))
         .min_by_key(|c| c.id.0)
-        .or_else(|| app.vc.voice_channel.and_then(|v| app.channels.get(&v)).filter(|c| c.guild.is_none() && c.voice_users.contains(&user)))
+        .or_else(|| {
+            app.vc
+                .voice_channel
+                .and_then(|v| app.channels.get(&v))
+                .filter(|c| c.guild.is_none() && c.voice_users.contains(&user))
+        })
 }
 
 pub fn open_voice(app: &mut PhoenixApp, channel: Id, cx: &mut gpui::Context<PhoenixApp>) {
@@ -44,4 +55,3 @@ pub fn open_voice(app: &mut PhoenixApp, channel: Id, cx: &mut gpui::Context<Phoe
         app.select_channel(channel, cx);
     }
 }
-

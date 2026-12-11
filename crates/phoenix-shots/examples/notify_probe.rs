@@ -4,7 +4,10 @@ use std::time::{Duration, Instant};
 #[cfg(target_os = "linux")]
 use futures::StreamExt;
 #[cfg(target_os = "linux")]
-use phoenix_api::{Cache, ClientProperties, Gateway, GatewayConfig, GatewayEvent, RestClient, models as api, rest::CreateMessage};
+use phoenix_api::{
+    Cache, ClientProperties, Gateway, GatewayConfig, GatewayEvent, RestClient, models as api,
+    rest::CreateMessage,
+};
 #[cfg(target_os = "linux")]
 use phoenix_app::{
     discord_backend::store::{KeyringStore, TokenStore},
@@ -18,19 +21,41 @@ const TEST_GUILD: u64 = 1_369_382_919_948_210_248;
 #[cfg(target_os = "linux")]
 const STAND_IN: api::Snowflake = api::Snowflake(1);
 #[cfg(target_os = "linux")]
-const CUES: [&str; 9] = ["message1", "message3", "discodo", "user_join", "user_leave", "disconnect", "deafen", "mute", "call_ringing"];
+const CUES: [&str; 9] = [
+    "message1",
+    "message3",
+    "discodo",
+    "user_join",
+    "user_leave",
+    "disconnect",
+    "deafen",
+    "mute",
+    "call_ringing",
+];
 
 #[cfg(target_os = "linux")]
 async fn send_test(rest: &RestClient, me: api::Snowflake) -> anyhow::Result<()> {
     let ch = rest.get_channel(api::Snowflake(TEST_CHANNEL)).await?;
-    let guild = rest.request_json(reqwest::Method::GET, &format!("/guilds/{TEST_GUILD}"), None).await?;
-    let (gname, cname) = (guild["name"].as_str().unwrap_or_default(), ch.name.clone().unwrap_or_default());
+    let guild = rest
+        .request_json(reqwest::Method::GET, &format!("/guilds/{TEST_GUILD}"), None)
+        .await?;
+    let (gname, cname) = (
+        guild["name"].as_str().unwrap_or_default(),
+        ch.name.clone().unwrap_or_default(),
+    );
     anyhow::ensure!(
-        ch.guild_id == Some(api::Snowflake(TEST_GUILD)) && gname == "Aperture Sciences" && cname.contains("phoenix"),
+        ch.guild_id == Some(api::Snowflake(TEST_GUILD))
+            && gname == "Aperture Sciences"
+            && cname.contains("phoenix"),
         "refusing: channel/guild names do not match the test channel"
     );
-    let text = format!("[Test Phoenix] envoyé depuis le client Rust (Phoenix) — notification de bureau, mention et sons <@{}>", me.0);
-    let m = rest.send_message(api::Snowflake(TEST_CHANNEL), CreateMessage::text(text)).await?;
+    let text = format!(
+        "[Test Phoenix] envoyé depuis le client Rust (Phoenix) — notification de bureau, mention et sons <@{}>",
+        me.0
+    );
+    let m = rest
+        .send_message(api::Snowflake(TEST_CHANNEL), CreateMessage::text(text))
+        .await?;
     println!("probe: sent test message {} in {gname} / {cname}", m.id);
     Ok(())
 }
@@ -38,8 +63,18 @@ async fn send_test(rest: &RestClient, me: api::Snowflake) -> anyhow::Result<()> 
 #[cfg(target_os = "linux")]
 fn summary(cache: &Cache, ready: &phoenix_api::gateway::Ready) {
     let rels = cache.relationships();
-    let skipped = |u: api::Snowflake| rels.iter().any(|r| r.id == u && (r.is_spam_request || r.user_ignored));
-    let friends = rels.iter().filter(|r| r.kind == api::RelationshipType::IncomingRequest && !r.is_spam_request && !r.user_ignored).count();
+    let skipped = |u: api::Snowflake| {
+        rels.iter()
+            .any(|r| r.id == u && (r.is_spam_request || r.user_ignored))
+    };
+    let friends = rels
+        .iter()
+        .filter(|r| {
+            r.kind == api::RelationshipType::IncomingRequest
+                && !r.is_spam_request
+                && !r.user_ignored
+        })
+        .count();
     let games = api::GameRelationship::parse_all(ready.game_relationships.as_ref())
         .into_iter()
         .filter(|g| g.kind == api::RelationshipType::IncomingRequest && !skipped(g.id))
@@ -50,16 +85,26 @@ fn summary(cache: &Cache, ready: &phoenix_api::gateway::Ready) {
         n::restricted::active_now()
     );
     for cue in CUES {
-        let ok = phoenix_app::sounds::assets::load(cue).and_then(|b| phoenix_app::sounds::assets::decode(&b)).is_some();
-        println!("probe: sound {cue} {}", if ok { "decodes" } else { "MISSING" });
+        let ok = phoenix_app::sounds::assets::load(cue)
+            .and_then(|b| phoenix_app::sounds::assets::decode(&b))
+            .is_some();
+        println!(
+            "probe: sound {cue} {}",
+            if ok { "decodes" } else { "MISSING" }
+        );
     }
 }
 
 #[cfg(target_os = "linux")]
 fn private_bus() -> anyhow::Result<String> {
     let bus = std::env::var("PHOENIX_NOTIFY_PRIVATE_BUS").unwrap_or_default();
-    if bus.is_empty() || bus.contains("/run/user/") || Some(&bus) == std::env::var("DBUS_SESSION_BUS_ADDRESS").ok().as_ref() {
-        anyhow::bail!("refusing to run: PHOENIX_NOTIFY_PRIVATE_BUS must name a private dbus-run-session bus (scripts/notify/real_test.sh)");
+    if bus.is_empty()
+        || bus.contains("/run/user/")
+        || Some(&bus) == std::env::var("DBUS_SESSION_BUS_ADDRESS").ok().as_ref()
+    {
+        anyhow::bail!(
+            "refusing to run: PHOENIX_NOTIFY_PRIVATE_BUS must name a private dbus-run-session bus (scripts/notify/real_test.sh)"
+        );
     }
     Ok(bus)
 }
@@ -68,18 +113,30 @@ fn private_bus() -> anyhow::Result<String> {
 fn main() -> anyhow::Result<()> {
     phoenix_shots::isolate_prefs();
     let bus = private_bus()?;
-    let secs: u64 = std::env::args().nth(1).and_then(|s| s.parse().ok()).unwrap_or(120);
+    let secs: u64 = std::env::args()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(120);
     println!("probe: private bus {bus}, listening {secs}s on channel {TEST_CHANNEL}");
-    let token = tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
-        tokio::task::spawn_blocking(|| KeyringStore.load()).await?.map_err(anyhow::Error::msg)?.ok_or_else(|| anyhow::anyhow!("no token in keyring"))
-    })?;
+    let token = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            tokio::task::spawn_blocking(|| KeyringStore.load())
+                .await?
+                .map_err(anyhow::Error::msg)?
+                .ok_or_else(|| anyhow::anyhow!("no token in keyring"))
+        })?;
     // SAFETY: the keyring runtime is gone and no other thread reads the environment yet.
     unsafe { std::env::set_var("DBUS_SESSION_BUS_ADDRESS", &bus) };
     let (tx, mut clicks) = futures::channel::mpsc::unbounded::<dbus::Click>();
     if !dbus::spawn(tx) {
         anyhow::bail!("notification worker did not start");
     }
-    let rt = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()?;
     rt.block_on(async move {
         let mut cfg = GatewayConfig::new(token.expose());
         cfg.properties = ClientProperties::linux_desktop();

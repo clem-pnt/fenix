@@ -9,26 +9,42 @@ use crate::{
 
 pub use phoenix_desktop::keybinds::*;
 
-pub fn edit(app: &mut PhoenixApp, id: u64, f: impl FnOnce(&mut Keybind), cx: &mut Context<PhoenixApp>) {
-    crate::ui::settings::update_local(app, |p| {
-        if let Some(k) = p.keybinds.iter_mut().find(|k| k.id == id) {
-            f(k);
-        }
-    }, cx);
+pub fn edit(
+    app: &mut PhoenixApp,
+    id: u64,
+    f: impl FnOnce(&mut Keybind),
+    cx: &mut Context<PhoenixApp>,
+) {
+    crate::ui::settings::update_local(
+        app,
+        |p| {
+            if let Some(k) = p.keybinds.iter_mut().find(|k| k.id == id) {
+                f(k);
+            }
+        },
+        cx,
+    );
 }
 
 fn available(app: &PhoenixApp, action: Action) -> bool {
     match action {
         Action::SaveClip => app.clips.active(),
-        Action::ToggleOverlay => cfg!(windows)
-            && app.screen == crate::app::Screen::Main
-            && app.prefs.local.flag(crate::ui::game_overlay::ENABLED, false),
+        Action::ToggleOverlay => {
+            cfg!(windows)
+                && app.screen == crate::app::Screen::Main
+                && app
+                    .prefs
+                    .local
+                    .flag(crate::ui::game_overlay::ENABLED, false)
+        }
         _ => true,
     }
 }
 
 pub fn suspended(app: &PhoenixApp) -> bool {
-    app.settings.as_ref().is_some_and(|s| matches!(s.page, Page::System | Page::Keybinds))
+    app.settings
+        .as_ref()
+        .is_some_and(|s| matches!(s.page, Page::System | Page::Keybinds))
 }
 
 fn hold(app: &PhoenixApp, a: Action, down: bool) {
@@ -44,8 +60,12 @@ fn hold(app: &PhoenixApp, a: Action, down: bool) {
         Action::VadPriority if mode == InputMode::VoiceActivity => {
             crate::voice::call::manager().apply_control(None, VoiceControl::SetPriority(down));
         }
-        Action::PushToMute if mode == InputMode::VoiceActivity && app.vc.voice_channel.is_some() => {
-            drop(app.backend.voice_control(VoiceControl::SetMute(down || app.vc.mic_muted || app.vc.deafened)));
+        Action::PushToMute
+            if mode == InputMode::VoiceActivity && app.vc.voice_channel.is_some() =>
+        {
+            drop(app.backend.voice_control(VoiceControl::SetMute(
+                down || app.vc.mic_muted || app.vc.deafened,
+            )));
         }
         _ => {}
     }
@@ -62,14 +82,24 @@ fn trigger(app: &mut PhoenixApp, b: &Keybind, cx: &mut Context<PhoenixApp>) {
             crate::voice::sync_self_state(app);
         }
         Action::ToggleVoiceMode => crate::voice::prefs::update(
-            |p| p.input_mode = if p.input_mode == InputMode::PushToTalk { InputMode::VoiceActivity } else { InputMode::PushToTalk },
+            |p| {
+                p.input_mode = if p.input_mode == InputMode::PushToTalk {
+                    InputMode::VoiceActivity
+                } else {
+                    InputMode::PushToTalk
+                }
+            },
             true,
         ),
         Action::ToggleStreamerMode => {
             let on = crate::streamer::enabled(&app.prefs.local);
-            crate::ui::settings::update_local(app, |p| {
-                p.ui.insert("streamer".into(), u64::from(!on));
-            }, cx);
+            crate::ui::settings::update_local(
+                app,
+                |p| {
+                    p.ui.insert("streamer".into(), u64::from(!on));
+                },
+                cx,
+            );
         }
         Action::ToggleVoiceChannelChat if app.vc.voice_channel.is_some() => {
             crate::ui::call_view::toggle_chat(app.vc.voice_channel.unwrap_or_default());
@@ -81,13 +111,21 @@ fn trigger(app: &mut PhoenixApp, b: &Keybind, cx: &mut Context<PhoenixApp>) {
         Action::NavigateBack => app.history_step(true, cx),
         Action::NavigateForward => app.history_step(false, cx),
         Action::SwitchToVoiceChannel => {
-            if let Some(ch) = b.channel.map(Id).filter(|c| app.channels.contains_key(c) && app.vc.voice_channel != Some(*c)) {
+            if let Some(ch) = b
+                .channel
+                .map(Id)
+                .filter(|c| app.channels.contains_key(c) && app.vc.voice_channel != Some(*c))
+            {
                 app.select_channel(ch, cx);
             }
         }
-        Action::DisconnectFromVoiceChannel if app.vc.voice_channel.is_some() => app.join_voice(None, cx),
+        Action::DisconnectFromVoiceChannel if app.vc.voice_channel.is_some() => {
+            app.join_voice(None, cx)
+        }
         Action::SaveClip if app.clips.active() => crate::clips::save(app, cx),
-        Action::ToggleOverlay if app.screen == crate::app::Screen::Main => crate::ui::game_overlay::toggle(app, cx),
+        Action::ToggleOverlay if app.screen == crate::app::Screen::Main => {
+            crate::ui::game_overlay::toggle(app, cx)
+        }
         _ => return,
     }
     cx.notify();

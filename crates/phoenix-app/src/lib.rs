@@ -14,16 +14,16 @@ pub use phoenix_base::discord_cache;
 pub use phoenix_discord as discord_backend;
 pub use phoenix_model::grouping;
 pub use phoenix_model::guild_live;
-pub mod host;
+pub mod clips;
 pub mod history_ui;
+pub mod host;
 pub mod hwaccel;
 pub mod keybinds;
-pub mod clips;
 pub use phoenix_i18n as i18n;
 pub use phoenix_i18n::t;
 pub mod fonts;
-pub use phoenix_theme::icons;
 pub use phoenix_base::idle;
+pub use phoenix_theme::icons;
 pub mod local_update;
 pub mod logging {
     pub use phoenix_base::logging::*;
@@ -32,13 +32,13 @@ pub mod logging {
         phoenix_base::logging::init(crate::diagnostics::VERSION, crate::diagnostics::COMMIT)
     }
 }
-pub use phoenix_text::markdown;
-pub use phoenix_model::member_index;
-pub use phoenix_media as media;
 pub use phoenix_base::memory;
+pub use phoenix_media as media;
+pub use phoenix_model::member_index;
+pub use phoenix_text::markdown;
 pub mod demo_account;
-pub use phoenix_mock::demo_media;
 pub use phoenix_mock as mock;
+pub use phoenix_mock::demo_media;
 pub use phoenix_mock::showcase as mock_showcase;
 pub use phoenix_mock::stage as mock_stage;
 pub mod model;
@@ -60,8 +60,8 @@ pub mod paths {
 pub use phoenix_base::perf;
 pub use phoenix_base::prefs;
 pub mod presence;
-pub use phoenix_text::richtext;
 pub use phoenix_model::saved_accounts;
+pub use phoenix_text::richtext;
 pub use phoenix_text::search_highlight;
 pub mod shortcuts;
 mod slices;
@@ -70,9 +70,9 @@ pub use phoenix_spell as spell;
 pub mod streamer;
 pub mod theme;
 pub use phoenix_model::thread_recent;
-pub mod tts;
 #[cfg(target_os = "linux")]
 pub mod tray;
+pub mod tts;
 #[cfg(not(target_os = "linux"))]
 pub mod tray {
     pub fn running() -> bool {
@@ -89,8 +89,11 @@ use phoenix_chat_ui::history::HistoryHost as _;
 use std::sync::Arc;
 
 use gpui::{App, AppContext};
+use gpui_component::{
+    Root,
+    theme::{Theme, ThemeMode},
+};
 pub use phoenix_desktop::main_window::window_options;
-use gpui_component::{Root, theme::{Theme, ThemeMode}};
 
 pub use phoenix_base::APP_ID;
 
@@ -133,7 +136,10 @@ fn init_base(cx: &mut App) {
     theme::hot::watch(cx);
 }
 
-pub fn open_main_window(backend: Arc<dyn backend::Backend>, cx: &mut App) -> Option<gpui::AnyWindowHandle> {
+pub fn open_main_window(
+    backend: Arc<dyn backend::Backend>,
+    cx: &mut App,
+) -> Option<gpui::AnyWindowHandle> {
     tray::spawn(cx);
     notifications::spawn(cx);
     let opts = window_options(cx);
@@ -153,7 +159,10 @@ pub fn open_main_window(backend: Arc<dyn backend::Backend>, cx: &mut App) -> Opt
             if let Some(view) = weak.upgrade() {
                 view.update(cx, |app, _| app.persist_chat_position());
             }
-            let hide = tray::running() && weak.upgrade().is_some_and(|v| v.read(cx).prefs.local.minimize_to_tray);
+            let hide = tray::running()
+                && weak
+                    .upgrade()
+                    .is_some_and(|v| v.read(cx).prefs.local.minimize_to_tray);
             if hide {
                 w.minimize_window();
             }

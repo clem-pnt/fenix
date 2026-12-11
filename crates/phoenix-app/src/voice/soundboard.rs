@@ -8,10 +8,12 @@ use phoenix_voice::audio::effects::{self, Pcm};
 
 use crate::app::PhoenixApp;
 use crate::model::{Id, SoundboardSound};
-pub use phoenix_backend::types::soundboard::{Effect};
+pub use phoenix_backend::types::soundboard::Effect;
 
-pub use phoenix_voice_session::soundboard::{is_sound_playing, is_user_playing, perceptual, playback_volume, sound_url};
 use phoenix_voice_session::soundboard::{generation, mark, start_if_current, stop_playing};
+pub use phoenix_voice_session::soundboard::{
+    is_sound_playing, is_user_playing, perceptual, playback_volume, sound_url,
+};
 
 pub fn setting_volume(app: &PhoenixApp) -> f32 {
     phoenix_settings_ui::voice_sounds::soundboard_volume(&app.prefs.synced)
@@ -58,12 +60,26 @@ pub fn load(id: Id) -> Option<Arc<Pcm>> {
 
 fn log(what: &str, sound: Id, user: Id, volume: f32) {
     if std::env::var_os("PHOENIX_SOUND_LOG").is_some() {
-        eprintln!("phoenix-soundboard: {what} sound={} user={} volume={volume:.3}", sound.0, user.0);
+        eprintln!(
+            "phoenix-soundboard: {what} sound={} user={} volume={volume:.3}",
+            sound.0, user.0
+        );
     }
 }
 
-pub fn play(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &mut Context<PhoenixApp>) {
-    if app.vc.voice_channel.is_none() || crate::voice::prefs::prefs().lock().user(user).soundboard_muted {
+pub fn play(
+    app: &PhoenixApp,
+    sound: Id,
+    sound_volume: f32,
+    user: Id,
+    cx: &mut Context<PhoenixApp>,
+) {
+    if app.vc.voice_channel.is_none()
+        || crate::voice::prefs::prefs()
+            .lock()
+            .user(user)
+            .soundboard_muted
+    {
         return;
     }
     play_locally(app, sound, sound_volume, user, cx);
@@ -73,15 +89,29 @@ pub fn preview(app: &PhoenixApp, sound: &SoundboardSound, cx: &mut Context<Phoen
     play_locally(app, sound.id, sound.volume, app.me.id, cx);
 }
 
-fn play_locally(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &mut Context<PhoenixApp>) {
+fn play_locally(
+    app: &PhoenixApp,
+    sound: Id,
+    sound_volume: f32,
+    user: Id,
+    cx: &mut Context<PhoenixApp>,
+) {
     if app.vc.deafened {
         return;
     }
-    let volume = playback_volume(sound_volume, setting_volume(app), crate::voice::prefs::prefs().lock().output_volume);
+    let volume = playback_volume(
+        sound_volume,
+        setting_volume(app),
+        crate::voice::prefs::prefs().lock().output_volume,
+    );
     let generation = generation();
     log("load", sound, user, volume);
     cx.spawn(async move |this, cx| {
-        let Some(pcm) = cx.background_executor().spawn(async move { load(sound) }).await else {
+        let Some(pcm) = cx
+            .background_executor()
+            .spawn(async move { load(sound) })
+            .await
+        else {
             log("failed", sound, user, volume);
             return;
         };
@@ -108,7 +138,9 @@ fn play_locally(app: &PhoenixApp, sound: Id, sound_volume: f32, user: Id, cx: &m
 }
 
 pub fn can_play(app: &PhoenixApp, sound: &SoundboardSound) -> bool {
-    let Some(ch) = app.vc.voice_channel else { return false };
+    let Some(ch) = app.vc.voice_channel else {
+        return false;
+    };
     let f = crate::ui::voice_panel::flags(app.me.id);
     if app.vc.deafened || f.server_mute || f.server_deaf || f.suppress {
         return false;
@@ -119,7 +151,9 @@ pub fn can_play(app: &PhoenixApp, sound: &SoundboardSound) -> bool {
 }
 
 pub fn play_own(app: &mut PhoenixApp, sound: SoundboardSound, cx: &mut Context<PhoenixApp>) {
-    let Some(ch) = app.vc.voice_channel else { return };
+    let Some(ch) = app.vc.voice_channel else {
+        return;
+    };
     if !can_play(app, &sound) {
         return;
     }

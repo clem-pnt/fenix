@@ -19,7 +19,10 @@ pub fn layers(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Vec<AnyElement>
     if !app.login_ui.suspended.signed_in || app.login_ui.suspended.detail.is_none() {
         return Vec::new();
     }
-    phoenix_login_ui::appeal::layers(app, cx).into_iter().map(|l| gpui::deferred(l).with_priority(28).into_any_element()).collect()
+    phoenix_login_ui::appeal::layers(app, cx)
+        .into_iter()
+        .map(|l| gpui::deferred(l).with_priority(28).into_any_element())
+        .collect()
 }
 
 pub fn escape(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {

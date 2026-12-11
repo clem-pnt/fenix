@@ -5,7 +5,9 @@ pub use phoenix_modals_ui::app_install::*;
 use crate::app::PhoenixApp;
 
 pub fn start(app: &mut PhoenixApp, app_id: u64, window: &mut Window, cx: &mut Context<PhoenixApp>) {
-    super::simple(State::new(app_id), render).exposed().open(Some(&mut *window));
+    super::simple(State::new(app_id), render)
+        .exposed()
+        .open(Some(&mut *window));
     load(app, app_id, window, cx);
 }
 

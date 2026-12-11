@@ -10,7 +10,12 @@ pub use phoenix_ui_kit::icon::Icon;
 pub use phoenix_ui_kit::icon_fallback::shortcut_icon;
 
 pub fn fallback_svg(path: &str) -> Option<&'static str> {
-    phoenix_ui_kit::icon_fallback::svg(path).or_else(|| crate::ui::chat::icons::svg(path)).or_else(|| crate::ui::voice_panel::svg_asset(path)).or_else(|| crate::ui::inbox::svg_asset(path)).or_else(|| crate::ui::pickers::svg_asset(path)).or_else(|| crate::ui::call_view::svg_asset(path))
+    phoenix_ui_kit::icon_fallback::svg(path)
+        .or_else(|| crate::ui::chat::icons::svg(path))
+        .or_else(|| crate::ui::voice_panel::svg_asset(path))
+        .or_else(|| crate::ui::inbox::svg_asset(path))
+        .or_else(|| crate::ui::pickers::svg_asset(path))
+        .or_else(|| crate::ui::call_view::svg_asset(path))
 }
 
 pub struct Assets;
@@ -21,7 +26,9 @@ impl AssetSource for Assets {
             return Ok(Some(Cow::Borrowed(APP_ICON_PNG)));
         }
         if path == "fenix-logo.svg" {
-            return Ok(Some(Cow::Borrowed(include_bytes!("../../../packaging/icons/fenix-glyph.svg"))));
+            return Ok(Some(Cow::Borrowed(include_bytes!(
+                "../../../packaging/icons/fenix-glyph.svg"
+            ))));
         }
         if path == "nitro-member-gradient.svg" {
             return Ok(Some(Cow::Borrowed(br##"<svg xmlns="http://www.w3.org/2000/svg" width="696" height="461"><defs><linearGradient id="nitro"><stop stop-color="#8645bd"/><stop offset=".52" stop-color="#af3daf"/><stop offset="1" stop-color="#a85d86"/></linearGradient></defs><rect width="696" height="461" rx="16" fill="url(#nitro)"/></svg>"##)));
@@ -56,12 +63,44 @@ impl AssetSource for Assets {
 }
 
 const ALL: &[Icon] = &[
-    Icon::Hash, Icon::Speaker, Icon::Megaphone, Icon::Forum, Icon::Stage, Icon::Chevron,
-    Icon::Plus, Icon::Mic, Icon::MicOff, Icon::Headphones, Icon::HeadphonesOff, Icon::Gear,
-    Icon::Bell, Icon::Pin, Icon::Members, Icon::Search, Icon::Inbox, Icon::Help, Icon::Gift,
-    Icon::Gif, Icon::Sticker, Icon::Emoji, Icon::PlusCircle, Icon::Compass, Icon::Download,
-    Icon::Close, Icon::Threads, Icon::Friends, Icon::Nitro, Icon::Lock, Icon::Reply, Icon::File,
-    Icon::Image, Icon::PhoneHangup, Icon::Quests, Icon::Shop, Icon::Envelope, Icon::Clyde,
+    Icon::Hash,
+    Icon::Speaker,
+    Icon::Megaphone,
+    Icon::Forum,
+    Icon::Stage,
+    Icon::Chevron,
+    Icon::Plus,
+    Icon::Mic,
+    Icon::MicOff,
+    Icon::Headphones,
+    Icon::HeadphonesOff,
+    Icon::Gear,
+    Icon::Bell,
+    Icon::Pin,
+    Icon::Members,
+    Icon::Search,
+    Icon::Inbox,
+    Icon::Help,
+    Icon::Gift,
+    Icon::Gif,
+    Icon::Sticker,
+    Icon::Emoji,
+    Icon::PlusCircle,
+    Icon::Compass,
+    Icon::Download,
+    Icon::Close,
+    Icon::Threads,
+    Icon::Friends,
+    Icon::Nitro,
+    Icon::Lock,
+    Icon::Reply,
+    Icon::File,
+    Icon::Image,
+    Icon::PhoneHangup,
+    Icon::Quests,
+    Icon::Shop,
+    Icon::Envelope,
+    Icon::Clyde,
 ];
 
 #[cfg(test)]
@@ -77,9 +116,15 @@ mod tests {
     #[test]
     fn every_name_has_fallback() {
         for (name, _) in crate::icons::NAMES {
-            assert!(fallback_svg(&crate::icons::path(name)).is_some(), "no fallback for {name}");
+            assert!(
+                fallback_svg(&crate::icons::path(name)).is_some(),
+                "no fallback for {name}"
+            );
         }
-        assert!(fallback_svg("icons/send.svg").is_some(), "no fallback for send");
+        assert!(
+            fallback_svg("icons/send.svg").is_some(),
+            "no fallback for send"
+        );
     }
 
     #[test]
@@ -100,6 +145,9 @@ mod tests {
         }
         let mut bad = Vec::new();
         walk(root, &mut bad);
-        assert!(bad.is_empty(), "SVG files must not be committed (icons are extracted at runtime): {bad:?}");
+        assert!(
+            bad.is_empty(),
+            "SVG files must not be committed (icons are extracted at runtime): {bad:?}"
+        );
     }
 }

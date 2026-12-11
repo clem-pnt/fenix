@@ -9,7 +9,9 @@ use crate::model::{ChannelKind, Id, Presence};
 use crate::voice::VoiceStatus;
 
 fn voice_activities(channel: Option<Id>, guild: Option<Id>) -> Vec<(u64, Vec<u64>)> {
-    let (Some(channel), Some(guild)) = (channel, guild) else { return Vec::new() };
+    let (Some(channel), Some(guild)) = (channel, guild) else {
+        return Vec::new();
+    };
     let mut out: Vec<(u64, Vec<u64>)> = phoenix_model::guild_live::get(guild.0)
         .activities
         .into_iter()
@@ -29,15 +31,35 @@ impl DesktopHost for PhoenixApp {
         let channel = app.vc.voice_channel;
         let ch = channel.and_then(|c| app.channels.get(&c));
         let guild_voice = ch.is_some_and(|c| c.guild.is_some());
-        let in_call: &[Id] = channel.and_then(|c| app.parity.call_users.get(&c)).map(Vec::as_slice).unwrap_or_default();
+        let in_call: &[Id] = channel
+            .and_then(|c| app.parity.call_users.get(&c))
+            .map(Vec::as_slice)
+            .unwrap_or_default();
         let others: Vec<Id> = if guild_voice {
-            ch.map(|c| c.voice_users.iter().copied().filter(|u| *u != app.me.id).collect()).unwrap_or_default()
+            ch.map(|c| {
+                c.voice_users
+                    .iter()
+                    .copied()
+                    .filter(|u| *u != app.me.id)
+                    .collect()
+            })
+            .unwrap_or_default()
         } else {
-            in_call.iter().copied().filter(|u| *u != app.me.id).collect()
+            in_call
+                .iter()
+                .copied()
+                .filter(|u| *u != app.me.id)
+                .collect()
         };
         let mut all = others.clone();
         all.push(app.me.id);
-        let streamers = if channel.is_some() { all.into_iter().filter(|u| crate::ui::voice_panel::flags(*u).stream).collect() } else { Vec::new() };
+        let streamers = if channel.is_some() {
+            all.into_iter()
+                .filter(|u| crate::ui::voice_panel::flags(*u).stream)
+                .collect()
+        } else {
+            Vec::new()
+        };
         VoiceView {
             snap: Snap {
                 deaf: app.vc.deafened,
@@ -45,8 +67,12 @@ impl DesktopHost for PhoenixApp {
                 channel,
                 stage: ch.is_some_and(|c| c.kind == ChannelKind::Stage),
                 invited: ch.is_some_and(|c| c.kind == ChannelKind::Stage)
-                    && phoenix_backend::stage::rts(crate::ui::voice_panel::flags(app.me.id)) == phoenix_backend::stage::Rts::Awaiting,
-                afk: ch.and_then(|c| c.guild).and_then(|g| app.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel == channel),
+                    && phoenix_backend::stage::rts(crate::ui::voice_panel::flags(app.me.id))
+                        == phoenix_backend::stage::Rts::Awaiting,
+                afk: ch
+                    .and_then(|c| c.guild)
+                    .and_then(|g| app.guilds.iter().find(|x| x.id == g))
+                    .is_some_and(|g| g.afk_channel == channel),
                 connected: channel.is_some() && app.voice.status == VoiceStatus::Connected,
                 reconnecting: channel.is_some() && app.voice.status == VoiceStatus::Reconnecting,
                 video: channel.is_some() && crate::ui::voice_panel::flags(app.me.id).video,
@@ -108,10 +134,15 @@ impl DesktopHost for PhoenixApp {
         use phoenix_desktop::tray::{TrayState, unread_icon};
         let connected = self.vc.voice_channel.is_some();
         let dms = || self.channels.values().filter(|c| c.guild.is_none());
-        let mentions = self.guilds.iter().map(|g| g.mentions).sum::<u32>() + dms().map(|c| c.mentions).sum::<u32>();
+        let mentions = self.guilds.iter().map(|g| g.mentions).sum::<u32>()
+            + dms().map(|c| c.mentions).sum::<u32>();
         let pending = self.nav.pending_requests();
         let any_unread = self.guilds.iter().any(|g| g.unread) || dms().any(|c| c.unread);
-        let f = if connected { crate::ui::voice_panel::flags(self.me.id) } else { Default::default() };
+        let f = if connected {
+            crate::ui::voice_panel::flags(self.me.id)
+        } else {
+            Default::default()
+        };
         TrayState {
             connected,
             muted: self.vc.mic_muted || self.vc.deafened,
@@ -120,7 +151,12 @@ impl DesktopHost for PhoenixApp {
             server_mute: f.server_mute,
             suppress: f.suppress,
             server_deaf: f.server_deaf,
-            unread: unread_icon(self.prefs.local.flag("badge", true), any_unread, mentions, pending),
+            unread: unread_icon(
+                self.prefs.local.flag("badge", true),
+                any_unread,
+                mentions,
+                pending,
+            ),
             count: mentions + pending,
         }
     }

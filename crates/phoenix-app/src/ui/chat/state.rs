@@ -2,8 +2,7 @@ use phoenix_chat_ui::history::HistoryHost as _;
 use std::path::PathBuf;
 
 use gpui::{
-    ClipboardItem, Context, ListScrollEvent, PathPromptOptions, Pixels,
-    Point, SharedString, Window,
+    ClipboardItem, Context, ListScrollEvent, PathPromptOptions, Pixels, Point, SharedString, Window,
 };
 
 use crate::{
@@ -11,12 +10,12 @@ use crate::{
     backend::Upload,
     model::{Id, Message, Reaction},
 };
-pub use phoenix_backend::rest::messages::reaction_name;
-pub use phoenix_chat_ui::actions::{ChatActionsHost, DetachChat};
-pub use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::Entity;
 use gpui_component::input::TextareaState;
+pub use phoenix_backend::rest::messages::reaction_name;
+pub use phoenix_chat_ui::actions::{ChatActionsHost, DetachChat};
 pub use phoenix_chat_ui::state::*;
+pub use phoenix_chat_ui::uploads::ChatStateHost;
 
 impl PhoenixApp {
     pub fn chat_sync_style(&mut self) {
@@ -28,7 +27,9 @@ impl PhoenixApp {
         super::clear_reply_previews();
         let ids: Vec<Id> = self.messages.keys().copied().collect();
         for ch in ids {
-            let Some(mut entry) = self.messages.remove(&ch) else { continue };
+            let Some(mut entry) = self.messages.remove(&ch) else {
+                continue;
+            };
             entry.rendered = (0..entry.msgs.len())
                 .map(|i| self.render_msg(&entry.msgs[i], i.checked_sub(1).map(|p| &entry.msgs[p])))
                 .collect();
@@ -58,7 +59,12 @@ impl PhoenixApp {
         self.chat.reply_return = None;
         self.chat.emoji_target = None;
         self.chat.error = None;
-        if self.chat.pins.as_ref().is_some_and(|p| p.channel != channel) {
+        if self
+            .chat
+            .pins
+            .as_ref()
+            .is_some_and(|p| p.channel != channel)
+        {
             self.chat.pins = None;
         }
         self.parity.threads_open = false;
@@ -76,7 +82,9 @@ impl PhoenixApp {
     }
 
     fn selected_has_unread(&self, channel: Id) -> bool {
-        self.channels.get(&channel).is_some_and(|c| c.unread || c.mentions > 0)
+        self.channels
+            .get(&channel)
+            .is_some_and(|c| c.unread || c.mentions > 0)
             || self.chat.new_messages.is_some()
             || self.chat.unread_marker.is_some_and(|(c, _)| c == channel)
     }
@@ -101,7 +109,10 @@ impl PhoenixApp {
             return;
         }
         self.window_focused = focused;
-        self.backend.set_activity(focused, self.voice.status == crate::voice::VoiceStatus::Connected);
+        self.backend.set_activity(
+            focused,
+            self.voice.status == crate::voice::VoiceStatus::Connected,
+        );
         if !was
             && focused
             && let Some(ch) = self.sel.channel
@@ -117,10 +128,18 @@ impl PhoenixApp {
             return;
         }
         self.chat.at_bottom = bottom;
-        let detached = self.sel.channel.and_then(|c| self.messages.get(&c)).is_some_and(|e| e.detached);
+        let detached = self
+            .sel
+            .channel
+            .and_then(|c| self.messages.get(&c))
+            .is_some_and(|e| e.detached);
         self.backend.set_chat_at_bottom(bottom && !detached);
         if bottom && self.window_focused && !detached {
-            if self.sel.channel.is_some_and(|ch| self.selected_has_unread(ch)) {
+            if self
+                .sel
+                .channel
+                .is_some_and(|ch| self.selected_has_unread(ch))
+            {
                 self.mark_channel_read(cx);
             } else {
                 self.chat.new_messages = None;
@@ -134,7 +153,11 @@ impl PhoenixApp {
             cx.notify();
         }
         let bottom = ev.visible_range.end >= ev.count || ev.is_following_tail;
-        let loaded = self.sel.channel.and_then(|c| self.messages.get(&c)).map_or(0, |e| e.msgs.len());
+        let loaded = self
+            .sel
+            .channel
+            .and_then(|c| self.messages.get(&c))
+            .map_or(0, |e| e.msgs.len());
         let more_after = keeps_more_after(self.chat.more_after, bottom, loaded);
         if more_after != self.chat.more_after {
             self.chat.more_after = more_after;
@@ -152,11 +175,15 @@ impl PhoenixApp {
             if let Some((c, m)) = self.chat.unread_marker.take() {
                 self.refresh_row(c, m);
             }
-            let guild = self.channels.get_mut(&channel).filter(|c| c.unread || c.mentions > 0).map(|c| {
-                c.unread = false;
-                c.mentions = 0;
-                c.guild
-            });
+            let guild = self
+                .channels
+                .get_mut(&channel)
+                .filter(|c| c.unread || c.mentions > 0)
+                .map(|c| {
+                    c.unread = false;
+                    c.mentions = 0;
+                    c.guild
+                });
             if let Some(guild) = guild {
                 self.refresh_guild_mentions(guild);
                 self.rebuild_sidebar();
@@ -166,7 +193,11 @@ impl PhoenixApp {
                 self.chat.unread_marker = Some((channel, msg_id));
                 self.refresh_row(channel, msg_id);
             }
-            let e = self.chat.new_messages.get_or_insert(NewMessages { count: 0, since: ts, estimated: false });
+            let e = self.chat.new_messages.get_or_insert(NewMessages {
+                count: 0,
+                since: ts,
+                estimated: false,
+            });
             e.count += 1;
         }
     }
@@ -197,9 +228,17 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn emoji_picked(&mut self, emoji: SharedString, emoji_id: Option<Id>, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn emoji_picked(
+        &mut self,
+        emoji: SharedString,
+        emoji_id: Option<Id>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         match self.chat.emoji_target.take() {
-            Some(EmojiTarget::Reaction { channel, msg }) => self.react_with(channel, msg, emoji, emoji_id, cx),
+            Some(EmojiTarget::Reaction { channel, msg }) => {
+                self.react_with(channel, msg, emoji, emoji_id, cx)
+            }
             Some(EmojiTarget::Edit) if self.chat.edit.is_some() => {
                 if let Some(e) = self.chat.edit.as_ref().map(|e| e.input.clone()) {
                     e.update(cx, |s, cx| {
@@ -218,9 +257,18 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn request_delete(&mut self, channel: Id, id: Id, skip_confirm: bool, cx: &mut Context<Self>) {
+    pub fn request_delete(
+        &mut self,
+        channel: Id,
+        id: Id,
+        skip_confirm: bool,
+        cx: &mut Context<Self>,
+    ) {
         self.chat.menu = None;
-        if self.find_msg(channel, id).is_some_and(super::pending::is_local) {
+        if self
+            .find_msg(channel, id)
+            .is_some_and(super::pending::is_local)
+        {
             self.discard_local(channel, id, cx);
             return;
         }
@@ -241,7 +289,13 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    pub fn open_message_menu(&mut self, channel: Id, msg: Id, pos: Point<Pixels>, cx: &mut Context<Self>) {
+    pub fn open_message_menu(
+        &mut self,
+        channel: Id,
+        msg: Id,
+        pos: Point<Pixels>,
+        cx: &mut Context<Self>,
+    ) {
         self.chat.menu = Some(MenuState { channel, msg, pos });
         super::panels::arm_menu_media();
         cx.notify();
@@ -254,7 +308,14 @@ impl PhoenixApp {
     }
 
     pub fn copy_message_link(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
-        let url = phoenix_backend::rest::messages::message_link(self.channels.get(&channel).and_then(|c| c.guild).map(|g| g.0), channel.0, id.0);
+        let url = phoenix_backend::rest::messages::message_link(
+            self.channels
+                .get(&channel)
+                .and_then(|c| c.guild)
+                .map(|g| g.0),
+            channel.0,
+            id.0,
+        );
         cx.write_to_clipboard(ClipboardItem::new_string(url));
     }
 
@@ -266,15 +327,24 @@ impl PhoenixApp {
         if let Some(c) = self.channels.get_mut(&channel) {
             c.unread = true;
         }
-        self.backend.mark_unread(channel, Id(id.0.saturating_sub(1))).detach_ok_chat();
+        self.backend
+            .mark_unread(channel, Id(id.0.saturating_sub(1)))
+            .detach_ok_chat();
         self.rebuild_sidebar();
         cx.notify();
     }
 
     pub fn mark_unread_from(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
-        let Some(entry) = self.messages.get(&channel) else { return };
-        let Some(ix) = entry.msgs.iter().position(|m| m.id == id) else { return };
-        let last_read = ix.checked_sub(1).map(|p| entry.msgs[p].id).unwrap_or(Id(id.0.saturating_sub(1)));
+        let Some(entry) = self.messages.get(&channel) else {
+            return;
+        };
+        let Some(ix) = entry.msgs.iter().position(|m| m.id == id) else {
+            return;
+        };
+        let last_read = ix
+            .checked_sub(1)
+            .map(|p| entry.msgs[p].id)
+            .unwrap_or(Id(id.0.saturating_sub(1)));
         let old = self.chat.unread_marker.replace((channel, id));
         if let Some((c, m)) = old {
             self.refresh_row(c, m);
@@ -283,7 +353,9 @@ impl PhoenixApp {
         if let Some(c) = self.channels.get_mut(&channel) {
             c.unread = true;
         }
-        self.backend.mark_unread(channel, last_read).detach_ok_chat();
+        self.backend
+            .mark_unread(channel, last_read)
+            .detach_ok_chat();
         self.rebuild_sidebar();
         cx.notify();
     }
@@ -317,11 +389,11 @@ impl PhoenixApp {
             return;
         }
         if self.push_upload("message.txt".into(), text.into_bytes()) {
-            self.composer.update(cx, |s, cx| s.set_value("", window, cx));
+            self.composer
+                .update(cx, |s, cx| s.set_value("", window, cx));
         }
         cx.notify();
     }
-
 }
 
 impl ChatStateHost for PhoenixApp {
@@ -351,13 +423,33 @@ impl ChatActionsHost for PhoenixApp {
     fn ca_append_message(&mut self, m: Message, cx: &mut Context<Self>) {
         self.append_message(m, cx);
     }
-    fn ca_insert_history(&mut self, ch: Id, page: Vec<Message>, older: bool, cx: &mut Context<Self>) {
+    fn ca_insert_history(
+        &mut self,
+        ch: Id,
+        page: Vec<Message>,
+        older: bool,
+        cx: &mut Context<Self>,
+    ) {
         self.insert_history(ch, page, older, cx);
     }
-    fn ca_send_optimistic(&mut self, ch: Id, text: String, reply: Option<(Id, bool)>, files: Vec<Upload>, upload: Option<u64>, cx: &mut Context<Self>) -> u64 {
+    fn ca_send_optimistic(
+        &mut self,
+        ch: Id,
+        text: String,
+        reply: Option<(Id, bool)>,
+        files: Vec<Upload>,
+        upload: Option<u64>,
+        cx: &mut Context<Self>,
+    ) -> u64 {
         self.send_optimistic(ch, text, reply, files, upload, cx)
     }
-    fn ca_send_scheduled(&mut self, ch: Id, at: i64, msg: phoenix_api::rest::CreateMessage, cx: &mut Context<Self>) {
+    fn ca_send_scheduled(
+        &mut self,
+        ch: Id,
+        at: i64,
+        msg: phoenix_api::rest::CreateMessage,
+        cx: &mut Context<Self>,
+    ) {
         self.send_scheduled(ch, at, msg, cx);
     }
     fn ca_leave_detached(&mut self, cx: &mut Context<Self>) -> bool {
@@ -374,7 +466,11 @@ impl ChatActionsHost for PhoenixApp {
     }
     fn ca_burst_write(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>) {
         let e = crate::actions::exec::emoji(r);
-        PhoenixApp::blocked_write(self, crate::actions::guard::GuardedWrite::burst_reaction(channel.0, msg.0, &e, !r.me_burst), cx);
+        PhoenixApp::blocked_write(
+            self,
+            crate::actions::guard::GuardedWrite::burst_reaction(channel.0, msg.0, &e, !r.me_burst),
+            cx,
+        );
     }
     fn ca_burst_upsell(cx: &mut Context<Self>) {
         crate::ui::modals::burst_upsell::open(cx);
@@ -389,7 +485,9 @@ impl ChatActionsHost for PhoenixApp {
         crate::ui::autocomplete::dismiss(cx);
     }
     fn ca_close_edit_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if crate::ui::pickers::open_tab(cx).is_some_and(|(_, t)| t == crate::ui::pickers::EmojiTarget::Edit) {
+        if crate::ui::pickers::open_tab(cx)
+            .is_some_and(|(_, t)| t == crate::ui::pickers::EmojiTarget::Edit)
+        {
             crate::ui::pickers::close(self, window, cx);
         }
     }
@@ -399,7 +497,9 @@ impl ChatActionsHost for PhoenixApp {
         }
     }
     fn ca_focus_thread_form(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(form) = self.active_thread_form() else { return false };
+        let Some(form) = self.active_thread_form() else {
+            return false;
+        };
         form.starter.update(cx, |s, cx| s.focus(window, cx));
         true
     }
@@ -421,9 +521,21 @@ impl ChatActionsHost for PhoenixApp {
     fn ca_hero_channel(&self) -> Option<Id> {
         super::announce::channel(self)
     }
-    fn ca_drop_allowed(&self, ch: Id, thread: bool, paths: &[PathBuf], cx: &mut Context<Self>) -> bool {
-        let zone = if thread { super::file_drop::Zone::Thread } else { super::file_drop::Zone::Chat };
-        if !super::file_drop::accepts(self, ch) || super::file_drop::hidden_by_layers(self, zone, cx) {
+    fn ca_drop_allowed(
+        &self,
+        ch: Id,
+        thread: bool,
+        paths: &[PathBuf],
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let zone = if thread {
+            super::file_drop::Zone::Thread
+        } else {
+            super::file_drop::Zone::Chat
+        };
+        if !super::file_drop::accepts(self, ch)
+            || super::file_drop::hidden_by_layers(self, zone, cx)
+        {
             return false;
         }
         if !super::file_drop::all_files(paths) {
@@ -444,7 +556,10 @@ mod tests {
     fn upload_end_to_end_on_the_mock(cx: &mut gpui::TestAppContext) {
         use crate::{backend::Backend, mock::MockBackend};
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         let (ch, png_len) = window
@@ -461,13 +576,25 @@ mod tests {
                 assert_eq!(app.upload_limit(), 20 << 20);
                 assert!(!app.push_upload("empty.txt".into(), vec![]));
                 assert!(!app.push_upload("big.bin".into(), vec![0; (20 << 20) + 1]));
-                assert!(app.chat.error.as_ref().is_some_and(|e| e.contains("big.bin")));
+                assert!(
+                    app.chat
+                        .error
+                        .as_ref()
+                        .is_some_and(|e| e.contains("big.bin"))
+                );
                 let png = {
                     let mut out = std::io::Cursor::new(Vec::new());
-                    image::RgbaImage::new(2, 2).write_to(&mut out, image::ImageFormat::Png).unwrap();
+                    image::RgbaImage::new(2, 2)
+                        .write_to(&mut out, image::ImageFormat::Png)
+                        .unwrap();
                     out.into_inner()
                 };
-                let item = ClipboardItem { entries: vec![gpui::ClipboardEntry::Image(gpui::Image::from_bytes(gpui::ImageFormat::Png, png.clone()))] };
+                let item = ClipboardItem {
+                    entries: vec![gpui::ClipboardEntry::Image(gpui::Image::from_bytes(
+                        gpui::ImageFormat::Png,
+                        png.clone(),
+                    ))],
+                };
                 assert!(app.paste_clipboard(&item, cx));
                 assert!(!app.paste_clipboard(&ClipboardItem::new_string("just text".into()), cx));
                 assert!(app.push_upload("notes.txt".into(), b"hello".to_vec()));
@@ -478,7 +605,9 @@ mod tests {
                 (ch, png.len())
             })
             .unwrap();
-        window.update(cx, |app, _, cx| app.start_upload_previews(cx)).unwrap();
+        window
+            .update(cx, |app, _, cx| app.start_upload_previews(cx))
+            .unwrap();
         cx.run_until_parked();
         window
             .update(cx, |app, _, _| {
@@ -486,7 +615,10 @@ mod tests {
                 assert_eq!(img.kind, super::super::upload_preview::Kind::Image);
                 assert_eq!(img.source, Some((2, 2)));
                 assert!(img.thumb.is_some() && img.blurred.is_some());
-                assert_eq!(txt.kind, super::super::upload_preview::Kind::Icon("document"));
+                assert_eq!(
+                    txt.kind,
+                    super::super::upload_preview::Kind::Icon("document")
+                );
                 assert!(txt.thumb.is_none());
                 assert_eq!(txt.decode.get(), PreviewState::Done);
             })
@@ -504,7 +636,11 @@ mod tests {
             .update(cx, |app, _, _| {
                 assert!(app.chat.sending.is_empty(), "the progress card goes away");
                 let last = app.messages[&ch].msgs.last().unwrap();
-                let names: Vec<&str> = last.attachments.iter().map(|a| a.filename.as_ref()).collect();
+                let names: Vec<&str> = last
+                    .attachments
+                    .iter()
+                    .map(|a| a.filename.as_ref())
+                    .collect();
                 assert_eq!(names, ["image.png", "notes.txt"]);
                 assert!(last.attachments[0].is_image);
             })
@@ -512,8 +648,15 @@ mod tests {
         let sent = backend.sent_uploads();
         assert_eq!(sent.len(), 1);
         let f = &sent[0];
-        assert_eq!((f[0].filename.as_str(), f[0].spoiler), ("image.png", true), "no SPOILER_ prefix: the client sends is_spoiler");
-        assert_eq!((f[1].filename.as_str(), f[1].description.as_deref()), ("notes.txt", Some("my notes")));
+        assert_eq!(
+            (f[0].filename.as_str(), f[0].spoiler),
+            ("image.png", true),
+            "no SPOILER_ prefix: the client sends is_spoiler"
+        );
+        assert_eq!(
+            (f[1].filename.as_str(), f[1].description.as_deref()),
+            ("notes.txt", Some("my notes"))
+        );
         assert_eq!(f[1].bytes, b"hello");
     }
 
@@ -521,7 +664,10 @@ mod tests {
     fn dropping_files_on_the_thread_panel_fills_its_own_tray(cx: &mut gpui::TestAppContext) {
         use crate::{backend::Backend, mock::MockBackend};
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         let dir = std::env::temp_dir().join(format!("phx-thread-drop-{}", std::process::id()));
@@ -533,12 +679,33 @@ mod tests {
                 app.apply_ready(ready, cx);
                 let g = app.guilds[0].id;
                 app.select_guild(Some(g), cx);
-                let ch = app.guild_channels[&g].iter().copied().find(|c| app.channels[c].kind == crate::model::ChannelKind::Text).unwrap();
-                let thread = app.guild_channels[&g].iter().copied().find(|c| *c != ch && app.channels[c].kind != crate::model::ChannelKind::Category).unwrap();
+                let ch = app.guild_channels[&g]
+                    .iter()
+                    .copied()
+                    .find(|c| app.channels[c].kind == crate::model::ChannelKind::Text)
+                    .unwrap();
+                let thread = app.guild_channels[&g]
+                    .iter()
+                    .copied()
+                    .find(|c| {
+                        *c != ch && app.channels[c].kind != crate::model::ChannelKind::Category
+                    })
+                    .unwrap();
                 app.select_channel(ch, cx);
-                app.open_thread(crate::model::ThreadRef { id: thread, name: "fil".into(), message_count: 0 }, w, cx);
+                app.open_thread(
+                    crate::model::ThreadRef {
+                        id: thread,
+                        name: "fil".into(),
+                        message_count: 0,
+                    },
+                    w,
+                    cx,
+                );
                 app.drop_in_thread(thread, vec![dir.clone()], false, w, cx);
-                assert!(crate::actions::with_modal(|m| m.is_some()), "a folder opens the upload error modal");
+                assert!(
+                    crate::actions::with_modal(|m| m.is_some()),
+                    "a folder opens the upload error modal"
+                );
                 crate::actions::close_modal();
                 app.drop_in_thread(thread, vec![file.clone()], false, w, cx);
             })
@@ -549,7 +716,10 @@ mod tests {
                 assert_eq!(app.tray(Tray::Thread).len(), 1);
                 assert!(app.chat.uploads.is_empty(), "the chat tray is untouched");
                 app.send_in_thread(w, cx);
-                assert!(app.tray(Tray::Thread).is_empty(), "the thread tray empties on send");
+                assert!(
+                    app.tray(Tray::Thread).is_empty(),
+                    "the thread tray empties on send"
+                );
                 assert_eq!(app.chat.sending.len(), 1);
             })
             .unwrap();
@@ -557,10 +727,15 @@ mod tests {
     }
 
     #[gpui::test]
-    fn background_messages_stay_unread_without_ack_and_ack_on_focus_at_bottom(cx: &mut gpui::TestAppContext) {
+    fn background_messages_stay_unread_without_ack_and_ack_on_focus_at_bottom(
+        cx: &mut gpui::TestAppContext,
+    ) {
         use crate::{backend::Backend, mock::MockBackend};
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         let ch = window
@@ -621,10 +796,15 @@ mod tests {
     }
 
     #[gpui::test]
-    fn returning_to_foreground_while_scrolled_up_keeps_unread_until_read(cx: &mut gpui::TestAppContext) {
+    fn returning_to_foreground_while_scrolled_up_keeps_unread_until_read(
+        cx: &mut gpui::TestAppContext,
+    ) {
         use crate::{backend::Backend, mock::MockBackend};
         let backend = Arc::new(MockBackend::synchronous());
-        let ready = futures::executor::block_on(backend.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready = futures::executor::block_on(
+            backend.login(crate::backend::Credentials::Token("x".into())),
+        )
+        .unwrap();
         cx.update(gpui_component::init);
         let window = cx.add_window(|w, cx| PhoenixApp::new(backend.clone(), w, cx));
         let ch = window

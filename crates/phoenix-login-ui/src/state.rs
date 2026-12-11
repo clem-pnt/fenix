@@ -37,7 +37,11 @@ impl MfaFlow {
     pub fn new(opts: MfaOptions) -> Self {
         let methods = opts.methods();
         let slide = methods.first().map_or(MfaSlide::Select, |m| m.slide());
-        Self { methods, slide, ..Default::default() }
+        Self {
+            methods,
+            slide,
+            ..Default::default()
+        }
     }
 
     pub fn can_choose(&self) -> bool {
@@ -50,7 +54,11 @@ impl MfaFlow {
         self.submitting = false;
         self.sms_phone = None;
         self.sms_sending = false;
-        self.backup_wait = if slide == MfaSlide::Backup { BACKUP_WAIT } else { 0 };
+        self.backup_wait = if slide == MfaSlide::Backup {
+            BACKUP_WAIT
+        } else {
+            0
+        };
         self.pending_input = slide.has_input();
         self.generation += 1;
     }
@@ -66,7 +74,10 @@ pub enum QrState {
         modules: Vec<bool>,
         size: usize,
     },
-    Scanned { name: String, avatar: String },
+    Scanned {
+        name: String,
+        avatar: String,
+    },
     Unavailable(String),
 }
 
@@ -90,15 +101,18 @@ impl LoginForm {
         let current = phoenix_api::instance::base().unwrap_or_default();
         Self {
             server: cx.new(|cx| {
-                let mut s = InputState::new(window, cx).placeholder("chat.exemple.org");
-                s.set_value(current, window, cx);
-                s
+                InputState::new(window, cx)
+                    .placeholder("chat.exemple.org")
+                    .default_value(current)
             }),
             email: cx.new(|cx| InputState::new(window, cx)),
             password: cx.new(|cx| InputState::new(window, cx).masked(true)),
             token: cx.new(|cx| InputState::new(window, cx).masked(true)),
             with_token: false,
-            mfa: cx.new(|cx| InputState::new(window, cx).placeholder(phoenix_i18n::t!("login_mfa.code_placeholder"))),
+            mfa: cx.new(|cx| {
+                InputState::new(window, cx)
+                    .placeholder(phoenix_i18n::t!("login_mfa.code_placeholder"))
+            }),
             phone: cx.new(|cx| InputState::new(window, cx)),
             mfa_step: false,
             error: None,
@@ -127,16 +141,22 @@ pub const QR_BACKOFF_MIN_MS: u64 = 1500;
 pub const QR_BACKOFF_MAX_MS: u64 = 30_000;
 
 pub fn next_backoff(prev: u64) -> u64 {
-    if prev == 0 { QR_BACKOFF_MIN_MS } else { (prev * 2).min(QR_BACKOFF_MAX_MS) }
+    if prev == 0 {
+        QR_BACKOFF_MIN_MS
+    } else {
+        (prev * 2).min(QR_BACKOFF_MAX_MS)
+    }
 }
 
 pub const CODE_LEN: usize = 6;
 pub const PAGE: usize = 3;
 pub const HELP_LINK: &str = "https://support.discord.com/hc/articles/18210965981847";
-pub const APPEALS_LINK: &str = "https://support.discord.com/hc/requests/new?ticket_form_id=360000029731";
+pub const APPEALS_LINK: &str =
+    "https://support.discord.com/hc/requests/new?ticket_form_id=360000029731";
 pub const TOS_LINK: &str = "https://discord.com/terms";
 pub const GUIDELINES_LINK: &str = "https://discord.com/guidelines";
-pub const AGE_VERIFICATION_LINK: &str = "https://support.discord.com/hc/requests/new?ticket_form_id=360000029731";
+pub const AGE_VERIFICATION_LINK: &str =
+    "https://support.discord.com/hc/requests/new?ticket_form_id=360000029731";
 pub const DSA_LINK: &str = "https://support.discord.com/hc/articles/17861767909527";
 pub const SOMETHING_ELSE: u8 = 3;
 pub const NOTE_MAX: usize = 1024;
@@ -220,7 +240,10 @@ pub struct Appeal {
 
 impl Appeal {
     pub fn note_text(&self, cx: &gpui::App) -> String {
-        self.note.as_ref().map(|n| n.read(cx).value().chars().take(NOTE_MAX).collect()).unwrap_or_default()
+        self.note
+            .as_ref()
+            .map(|n| n.read(cx).value().chars().take(NOTE_MAX).collect())
+            .unwrap_or_default()
     }
 }
 
@@ -247,7 +270,9 @@ impl SuspendedView {
 }
 
 pub fn violation(ui: &LoginUi, id: u64) -> Option<&Violation> {
-    let HubState::Ready(hub) = &ui.suspended.hub else { return None };
+    let HubState::Ready(hub) = &ui.suspended.hub else {
+        return None;
+    };
     hub.violations.iter().find(|v| v.id == id)
 }
 
@@ -259,7 +284,11 @@ pub fn qr_matrix(url: &str) -> Option<(Vec<bool>, usize)> {
         qrcode::QrCode::with_bits(bits, qrcode::EcLevel::M).ok()
     })?;
     let size = code.width();
-    let modules = code.to_colors().into_iter().map(|c| c == qrcode::Color::Dark).collect();
+    let modules = code
+        .to_colors()
+        .into_iter()
+        .map(|c| c == qrcode::Color::Dark)
+        .collect();
     Some((modules, size))
 }
 
@@ -269,12 +298,32 @@ mod tests {
 
     #[test]
     fn methods_follow_the_client_order() {
-        let all = MfaOptions { totp: true, sms: true, backup: true, webauthn: true };
-        assert_eq!(all.methods(), vec![MfaMethod::Webauthn, MfaMethod::Totp, MfaMethod::Backup, MfaMethod::Sms]);
-        let flow = MfaFlow::new(MfaOptions { totp: true, backup: true, ..Default::default() });
+        let all = MfaOptions {
+            totp: true,
+            sms: true,
+            backup: true,
+            webauthn: true,
+        };
+        assert_eq!(
+            all.methods(),
+            vec![
+                MfaMethod::Webauthn,
+                MfaMethod::Totp,
+                MfaMethod::Backup,
+                MfaMethod::Sms
+            ]
+        );
+        let flow = MfaFlow::new(MfaOptions {
+            totp: true,
+            backup: true,
+            ..Default::default()
+        });
         assert_eq!(flow.slide, MfaSlide::Totp);
         assert!(flow.can_choose());
-        let key = MfaFlow::new(MfaOptions { webauthn: true, ..Default::default() });
+        let key = MfaFlow::new(MfaOptions {
+            webauthn: true,
+            ..Default::default()
+        });
         assert_eq!(key.slide, MfaSlide::Webauthn);
         assert!(!key.can_choose());
         assert_eq!(MfaFlow::new(MfaOptions::default()).slide, MfaSlide::Select);
@@ -289,14 +338,23 @@ mod tests {
         assert!(MfaSlide::Sms.can_submit("654321"));
         assert!(!MfaSlide::Sms.can_submit("6543210"));
         assert!(!MfaSlide::BackupAck.can_submit("abcd123"));
-        assert_eq!(MfaSlide::BackupAck.payload("abcd-1234"), Some((MfaMethod::Backup, "abcd1234".into())));
-        assert_eq!(MfaSlide::Totp.payload("123456"), Some((MfaMethod::Totp, "123456".into())));
+        assert_eq!(
+            MfaSlide::BackupAck.payload("abcd-1234"),
+            Some((MfaMethod::Backup, "abcd1234".into()))
+        );
+        assert_eq!(
+            MfaSlide::Totp.payload("123456"),
+            Some((MfaMethod::Totp, "123456".into()))
+        );
         assert_eq!(MfaSlide::Backup.payload("abcd1234"), None);
         assert_eq!(MfaSlide::Webauthn.payload("x"), None);
         assert_eq!(clamp_code("123 456", 6).as_deref(), Some("123 45"));
         assert_eq!(clamp_code("123456", 6), None);
         assert_eq!(clamp_code("abcd-1234-x", 11), None);
-        assert_eq!(clamp_code("abcd-1234-xy", 11).as_deref(), Some("abcd-1234-x"));
+        assert_eq!(
+            clamp_code("abcd-1234-xy", 11).as_deref(),
+            Some("abcd-1234-x")
+        );
         assert_eq!(MfaSlide::Totp.max_len(), Some(6));
         assert_eq!(MfaSlide::Sms.max_len(), Some(10));
         assert_eq!(MfaSlide::Select.max_len(), None);
@@ -304,11 +362,23 @@ mod tests {
 
     #[test]
     fn entering_a_slide_resets_its_state() {
-        let mut flow = MfaFlow::new(MfaOptions { totp: true, backup: true, ..Default::default() });
+        let mut flow = MfaFlow::new(MfaOptions {
+            totp: true,
+            backup: true,
+            ..Default::default()
+        });
         flow.error = Some("Invalid two-factor code".into());
         flow.submitting = true;
         flow.enter(MfaSlide::Backup);
-        assert_eq!((flow.error.clone(), flow.submitting, flow.backup_wait, flow.pending_input), (None, false, BACKUP_WAIT, false));
+        assert_eq!(
+            (
+                flow.error.clone(),
+                flow.submitting,
+                flow.backup_wait,
+                flow.pending_input
+            ),
+            (None, false, BACKUP_WAIT, false)
+        );
         let g = flow.generation;
         flow.enter(MfaSlide::BackupAck);
         assert_eq!((flow.backup_wait, flow.pending_input), (0, true));
@@ -317,7 +387,9 @@ mod tests {
 
     #[test]
     fn qr_matrix_is_square_with_finders() {
-        let (m, n) = qr_matrix("https://discord.com/ra/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG").unwrap();
+        let (m, n) =
+            qr_matrix("https://discord.com/ra/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG")
+                .unwrap();
         assert_eq!(m.len(), n * n);
         assert!(n >= 21);
         assert!(m[0] && !m[n + 1] && m[2 * n + 2]);
@@ -325,14 +397,21 @@ mod tests {
 
     #[test]
     fn qr_matches_the_client_level_m_grid() {
-        let (_, n) = qr_matrix("https://discord.com/ra/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG").unwrap();
+        let (_, n) =
+            qr_matrix("https://discord.com/ra/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG")
+                .unwrap();
         assert_eq!(n, 37);
     }
 
     #[test]
     fn qr_retry_backs_off_like_the_client() {
         let mut d = 0;
-        let seq: Vec<u64> = (0..7).map(|_| { d = next_backoff(d); d }).collect();
+        let seq: Vec<u64> = (0..7)
+            .map(|_| {
+                d = next_backoff(d);
+                d
+            })
+            .collect();
         assert_eq!(seq, vec![1500, 3000, 6000, 12_000, 24_000, 30_000, 30_000]);
     }
 }

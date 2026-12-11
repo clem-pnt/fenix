@@ -10,7 +10,11 @@ use phoenix_app::{
 fn rss_kib() -> u64 {
     std::fs::read_to_string("/proc/self/status")
         .ok()
-        .and_then(|s| s.lines().find(|l| l.starts_with("VmRSS:")).and_then(|l| l.split_whitespace().nth(1)?.parse().ok()))
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("VmRSS:"))
+                .and_then(|l| l.split_whitespace().nth(1)?.parse().ok())
+        })
         .unwrap_or(0)
 }
 
@@ -30,27 +34,63 @@ fn frames(cx: &mut HeadlessAppContext, win: AnyWindowHandle, ms: u64) {
 }
 
 fn targets(a: &PhoenixApp, per_guild: usize, guilds: usize, dms: usize) -> Vec<Id> {
-    let read = |c: &Id| a.channels.get(c).is_some_and(|ch| !ch.unread && ch.mentions == 0) && !a.is_trap_channel(*c);
+    let read = |c: &Id| {
+        a.channels
+            .get(c)
+            .is_some_and(|ch| !ch.unread && ch.mentions == 0)
+            && !a.is_trap_channel(*c)
+    };
     let mut out = Vec::new();
-    for g in a.guilds.iter().filter(|g| a.guild_channels.contains_key(&g.id)).take(guilds) {
+    for g in a
+        .guilds
+        .iter()
+        .filter(|g| a.guild_channels.contains_key(&g.id))
+        .take(guilds)
+    {
         let list = a.guild_channels.get(&g.id).into_iter().flatten().copied();
         out.extend(
-            list.filter(|c| read(c) && a.channels.get(c).is_some_and(|ch| matches!(ch.kind, ChannelKind::Text | ChannelKind::Announcement)))
-                .take(per_guild),
+            list.filter(|c| {
+                read(c)
+                    && a.channels.get(c).is_some_and(|ch| {
+                        matches!(ch.kind, ChannelKind::Text | ChannelKind::Announcement)
+                    })
+            })
+            .take(per_guild),
         );
     }
     out.extend(a.dms.iter().copied().filter(|d| read(d)).take(dms));
     out
 }
 
-pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<PhoenixApp>, heap: fn() -> i64, steps: usize) {
-    let every: usize = std::env::var("PHX_SOAK_EVERY").ok().and_then(|x| x.parse().ok()).unwrap_or(5);
-    let per_guild: usize = std::env::var("PHX_SOAK_PER_GUILD").ok().and_then(|x| x.parse().ok()).unwrap_or(4);
-    let guilds: usize = std::env::var("PHX_SOAK_GUILDS").ok().and_then(|x| x.parse().ok()).unwrap_or(12);
-    let dms: usize = std::env::var("PHX_SOAK_DMS").ok().and_then(|x| x.parse().ok()).unwrap_or(12);
+pub fn run(
+    cx: &mut HeadlessAppContext,
+    win: AnyWindowHandle,
+    v: &Entity<PhoenixApp>,
+    heap: fn() -> i64,
+    steps: usize,
+) {
+    let every: usize = std::env::var("PHX_SOAK_EVERY")
+        .ok()
+        .and_then(|x| x.parse().ok())
+        .unwrap_or(5);
+    let per_guild: usize = std::env::var("PHX_SOAK_PER_GUILD")
+        .ok()
+        .and_then(|x| x.parse().ok())
+        .unwrap_or(4);
+    let guilds: usize = std::env::var("PHX_SOAK_GUILDS")
+        .ok()
+        .and_then(|x| x.parse().ok())
+        .unwrap_or(12);
+    let dms: usize = std::env::var("PHX_SOAK_DMS")
+        .ok()
+        .and_then(|x| x.parse().ok())
+        .unwrap_or(12);
     let csv_path = std::env::var("PHX_SOAK_CSV").unwrap_or_else(|_| "soak.csv".into());
     let mut csv = std::fs::File::create(&csv_path).expect("soak csv");
-    let _ = writeln!(csv, "step,secs,rss_kib,heap_kib,cached_channels,cached_msgs,users,members,presences,profiles,channel,img_shown_kib,img_left_kib,img_packed_kib");
+    let _ = writeln!(
+        csv,
+        "step,secs,rss_kib,heap_kib,cached_channels,cached_msgs,users,members,presences,profiles,channel,img_shown_kib,img_left_kib,img_packed_kib"
+    );
     let plan = cx.update(|cx| targets(v.read(cx), per_guild, guilds, dms));
     println!("soak targets={} steps={steps}", plan.len());
     if plan.is_empty() {
@@ -59,7 +99,10 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
     let track = std::env::var_os("PHX_SOAK_SITES").is_some();
     let t0 = Instant::now();
     for step in 0..=steps {
-        let from = std::env::var("PHX_SOAK_SITES_FROM").ok().and_then(|x| x.parse().ok()).unwrap_or(plan.len().min(steps));
+        let from = std::env::var("PHX_SOAK_SITES_FROM")
+            .ok()
+            .and_then(|x| x.parse().ok())
+            .unwrap_or(plan.len().min(steps));
         if track && step == from {
             sites::start();
         }
@@ -88,9 +131,18 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             }
             let (author, image) = cx.update(|cx| {
                 let a = v.read(cx);
-                let msgs = a.messages.get(&id).map(|e| e.msgs.as_slice()).unwrap_or_default();
+                let msgs = a
+                    .messages
+                    .get(&id)
+                    .map(|e| e.msgs.as_slice())
+                    .unwrap_or_default();
                 let author = msgs.iter().rev().map(|m| m.author).find(|u| *u != a.me.id);
-                let image = msgs.iter().rev().flat_map(|m| m.attachments.iter()).find(|x| x.is_image && !x.spoiler).cloned();
+                let image = msgs
+                    .iter()
+                    .rev()
+                    .flat_map(|m| m.attachments.iter())
+                    .find(|x| x.is_image && !x.spoiler)
+                    .cloned();
                 (author, image)
             });
             if let Some(u) = author {
@@ -102,10 +154,12 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
                 })
                 .ok();
                 frames(cx, win, 400);
-                cx.update(|cx| v.update(cx, |a, cx| {
-                    a.people.popout = None;
-                    cx.notify();
-                }));
+                cx.update(|cx| {
+                    v.update(cx, |a, cx| {
+                        a.people.popout = None;
+                        cx.notify();
+                    })
+                });
             }
             if let Some(x) = image {
                 cx.update(|cx| {
@@ -142,7 +196,9 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
                 )
             });
             let (rss, hp) = (rss_kib(), heap() / 1024);
-            let img = cx.update(|cx| phoenix_app::media::lru::chat().map_or((0, 0, 0), |c| c.read(cx).footprint()));
+            let img = cx.update(|cx| {
+                phoenix_app::media::lru::chat().map_or((0, 0, 0), |c| c.read(cx).footprint())
+            });
             let line = format!(
                 "{step},{:.1},{rss},{hp},{},{},{},{},{},{},{},{},{},{}",
                 t0.elapsed().as_secs_f32(),
@@ -161,7 +217,10 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             let _ = writeln!(csv, "{line}");
         }
     }
-    let idle_min: u64 = std::env::var("PHX_SOAK_IDLE_MIN").ok().and_then(|x| x.parse().ok()).unwrap_or(0);
+    let idle_min: u64 = std::env::var("PHX_SOAK_IDLE_MIN")
+        .ok()
+        .and_then(|x| x.parse().ok())
+        .unwrap_or(0);
     if idle_min > 0 {
         if track {
             sites::report("nav");
@@ -173,7 +232,12 @@ pub fn run(cx: &mut HeadlessAppContext, win: AnyWindowHandle, v: &Entity<Phoenix
             frames(cx, win, 1000);
             if idle.elapsed() >= next {
                 next += Duration::from_secs(60);
-                let line = format!("idle,{:.1},{},{}", t0.elapsed().as_secs_f32(), rss_kib(), heap() / 1024);
+                let line = format!(
+                    "idle,{:.1},{},{}",
+                    t0.elapsed().as_secs_f32(),
+                    rss_kib(),
+                    heap() / 1024
+                );
                 println!("soak {line}");
                 let _ = writeln!(csv, "{line}");
             }
@@ -254,11 +318,24 @@ pub mod sites {
         let text = format!("{bt}");
         let mut frames: Vec<&str> = Vec::new();
         for line in text.lines().map(str::trim) {
-            let Some((_, name)) = line.split_once(": ") else { continue };
+            let Some((_, name)) = line.split_once(": ") else {
+                continue;
+            };
             if !line.starts_with(|c: char| c.is_ascii_digit()) {
                 continue;
             }
-            let skip = ["std::", "core::", "alloc::", "real_shots::soak", "<real_shots::LiveHeap", "__rust", "hashbrown::", "<alloc::", "<core::", "<std::"];
+            let skip = [
+                "std::",
+                "core::",
+                "alloc::",
+                "real_shots::soak",
+                "<real_shots::LiveHeap",
+                "__rust",
+                "hashbrown::",
+                "<alloc::",
+                "<core::",
+                "<std::",
+            ];
             if skip.iter().any(|s| name.starts_with(s)) {
                 continue;
             }
@@ -273,7 +350,10 @@ pub mod sites {
     pub fn report(label: &str) {
         guarded(|| {
             let snapshot: Vec<String> = match LIVE.lock() {
-                Ok(m) => m.as_ref().map(|m| m.values().map(key).collect()).unwrap_or_default(),
+                Ok(m) => m
+                    .as_ref()
+                    .map(|m| m.values().map(key).collect())
+                    .unwrap_or_default(),
                 Err(_) => return,
             };
             let mut by: HashMap<String, i64> = HashMap::new();
@@ -282,7 +362,10 @@ pub mod sites {
             }
             let mut v: Vec<(String, i64)> = by.into_iter().collect();
             v.sort_by_key(|b| std::cmp::Reverse(b.1));
-            println!("sites {label} total_mib={:.1}", v.iter().map(|x| x.1).sum::<i64>() as f64 / 1048576.);
+            println!(
+                "sites {label} total_mib={:.1}",
+                v.iter().map(|x| x.1).sum::<i64>() as f64 / 1048576.
+            );
             for (k, b) in v.iter().take(40) {
                 println!("site {label} {:.1}MiB {k}", *b as f64 / 1048576.);
             }

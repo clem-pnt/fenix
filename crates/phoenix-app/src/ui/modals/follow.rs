@@ -31,7 +31,17 @@ impl FollowHost for PhoenixApp {
 
 pub fn open(channel: Id, window: &mut Window) {
     let (guild, target) = last_destination().map_or((None, None), |(g, c)| (Some(g), Some(c)));
-    open_modal(Modal::Follow(State { channel, guild, target, open: None, error: None, submitting: false }), Some(window));
+    open_modal(
+        Modal::Follow(State {
+            channel,
+            guild,
+            target,
+            open: None,
+            error: None,
+            submitting: false,
+        }),
+        Some(window),
+    );
 }
 
 fn destination_file() -> Option<std::path::PathBuf> {
@@ -55,7 +65,11 @@ fn remember_destination(guild: Id, channel: Id) {
 }
 
 pub fn can_webhook(app: &PhoenixApp, channel: &crate::model::Channel) -> bool {
-    let perms = app.backend.channel_permissions(channel.id).or_else(|| channel.guild.map(|g| app.backend.guild_permissions(g))).unwrap_or(0);
+    let perms = app
+        .backend
+        .channel_permissions(channel.id)
+        .or_else(|| channel.guild.map(|g| app.backend.guild_permissions(g)))
+        .unwrap_or(0);
     crate::ui::inbox::has_perm(perms, MANAGE_WEBHOOKS)
 }
 
@@ -72,7 +86,12 @@ pub fn destinations(app: &PhoenixApp) -> Vec<Destination> {
                 .filter(|ch| ch.kind == ChannelKind::Text && can_webhook(app, ch))
                 .map(|ch| (ch.id, ch.name.clone()))
                 .collect();
-            (!channels.is_empty()).then(|| Destination { guild: g.id, name: g.name.clone(), icon: g.icon.clone(), channels })
+            (!channels.is_empty()).then(|| Destination {
+                guild: g.id,
+                name: g.name.clone(),
+                icon: g.icon.clone(),
+                channels,
+            })
         })
         .collect()
 }
@@ -109,7 +128,11 @@ pub fn submit(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
             }
             Err(e) => edit(|s| {
                 s.submitting = false;
-                s.error = Some(if e.contains(TOO_MANY_WEBHOOKS) { crate::t!("follow.too_many_webhooks") } else { crate::t!("follow.failed") });
+                s.error = Some(if e.contains(TOO_MANY_WEBHOOKS) {
+                    crate::t!("follow.too_many_webhooks")
+                } else {
+                    crate::t!("follow.failed")
+                });
             }),
         }
         cx.notify();
@@ -117,6 +140,13 @@ pub fn submit(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
 }
 
 pub fn open_success() {
-    let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos() as usize).unwrap_or(0);
-    super::simple((seed % SUCCESS_LINES, (seed / SUCCESS_LINES) % 3), |_, (line, art), cx| success(*line, *art, cx)).open(None);
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.subsec_nanos() as usize)
+        .unwrap_or(0);
+    super::simple(
+        (seed % SUCCESS_LINES, (seed / SUCCESS_LINES) % 3),
+        |_, (line, art), cx| success(*line, *art, cx),
+    )
+    .open(None);
 }

@@ -38,7 +38,10 @@ fn res_entry(out: &mut Vec<u8>, kind: u16, name: u16, flags: u16, data: &[u8]) {
 fn icon_res(ico: &[u8]) -> Vec<u8> {
     let u16_at = |i: usize| u16::from_le_bytes([ico[i], ico[i + 1]]);
     let u32_at = |i: usize| u32::from_le_bytes([ico[i], ico[i + 1], ico[i + 2], ico[i + 3]]);
-    assert!(u16_at(0) == 0 && u16_at(2) == 1, "packaging/icons/fenix.ico is not an icon file");
+    assert!(
+        u16_at(0) == 0 && u16_at(2) == 1,
+        "packaging/icons/fenix.ico is not an icon file"
+    );
     let count = u16_at(4);
     let mut out = Vec::new();
     res_entry(&mut out, 0, 0, 0, &[]);
@@ -58,10 +61,17 @@ fn icon_res(ico: &[u8]) -> Vec<u8> {
 }
 
 fn windows_icon() {
-    let ico = concat!(env!("CARGO_MANIFEST_DIR"), "/../../packaging/icons/fenix.ico");
+    let ico = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../packaging/icons/fenix.ico"
+    );
     println!("cargo:rerun-if-changed={ico}");
-    let Ok(bytes) = std::fs::read(ico) else { return };
-    let Ok(out_dir) = std::env::var("OUT_DIR") else { return };
+    let Ok(bytes) = std::fs::read(ico) else {
+        return;
+    };
+    let Ok(out_dir) = std::env::var("OUT_DIR") else {
+        return;
+    };
     let res = std::path::Path::new(&out_dir).join("fenix.res");
     std::fs::write(&res, icon_res(&bytes)).expect("write the Windows icon resource");
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();

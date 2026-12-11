@@ -2,13 +2,13 @@ use phoenix_app::ui::chat::state::ChatActionsHost;
 use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 
 use gpui::{
-    AppContext, Entity, HeadlessAppContext, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PlatformInput, px, size,
+    AppContext, Entity, HeadlessAppContext, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, PlatformInput, px, size,
 };
 use gpui_component::Root;
 use phoenix_app::{app::PhoenixApp, assets::Assets, mock::MockBackend};
 
 fn main() -> anyhow::Result<()> {
-
     phoenix_shots::isolate_prefs();
     let mut args = std::env::args().skip(1);
     let out = args.next().unwrap_or_else(|| "states".into());
@@ -54,52 +54,65 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 app.login.with_token = true;
-                app.login.token.update(cx, |s, cx| s.set_value("mock-token", window, cx));
+                app.login
+                    .token
+                    .update(cx, |s, cx| s.set_value("mock-token", window, cx));
                 app.submit_login(window, cx);
             });
         })?;
         pump(&mut cx, 30);
         if let Ok(what) = std::env::var("PHX_OPEN") {
             cx.update_window(win.into(), |_, window, cx| {
-                v.update(cx, |app, cx| match what.split_once(':').map_or(what.as_str(), |w| w.0) {
-                    "pins" => app.toggle_pins(cx),
-                    "inbox" => app.toggle_inbox(cx),
-                    "threads" => app.toggle_threads_popout(cx),
-                    "groupdm" => app.open_group_dm_picker(cx),
-                    "privacy" => {
-                        if let Some(g) = app.guilds.first().map(|g| g.id) {
-                            app.open_privacy_settings(g, cx)
-                        }
-                    }
-                    "server_settings" => {
-                        if let Some(g) = app.guilds.first().map(|g| g.id) {
-                            let arg = what.split_once(':').map_or("", |w| w.1);
-                            let (section, sub) = arg.split_once('/').unwrap_or((arg, ""));
-                            app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index(&format!("menu.gs.{section}")), cx);
-                            if section == "access" && !sub.is_empty() {
-                                phoenix_app::ui::modals::server_settings::preselect_access(sub);
-                                phoenix_app::ui::modals::server_settings::load(app, cx);
+                v.update(cx, |app, cx| {
+                    match what.split_once(':').map_or(what.as_str(), |w| w.0) {
+                        "pins" => app.toggle_pins(cx),
+                        "inbox" => app.toggle_inbox(cx),
+                        "threads" => app.toggle_threads_popout(cx),
+                        "groupdm" => app.open_group_dm_picker(cx),
+                        "privacy" => {
+                            if let Some(g) = app.guilds.first().map(|g| g.id) {
+                                app.open_privacy_settings(g, cx)
                             }
                         }
-                    }
-                    "server_profile" => {
-                        if let Some(g) = app.guilds.first().map(|g| g.id) {
-                            app.open_server_profile(g, cx)
+                        "server_settings" => {
+                            if let Some(g) = app.guilds.first().map(|g| g.id) {
+                                let arg = what.split_once(':').map_or("", |w| w.1);
+                                let (section, sub) = arg.split_once('/').unwrap_or((arg, ""));
+                                app.open_server_settings(
+                                    g,
+                                    phoenix_app::ui::modals::server_settings::section_index(
+                                        &format!("menu.gs.{section}"),
+                                    ),
+                                    cx,
+                                );
+                                if section == "access" && !sub.is_empty() {
+                                    phoenix_app::ui::modals::server_settings::preselect_access(sub);
+                                    phoenix_app::ui::modals::server_settings::load(app, cx);
+                                }
+                            }
                         }
-                    }
-                    "search" => {
-                        phoenix_app::ui::search::open(app, window, cx);
-                        let q = what.split_once(':').map_or("rust", |w| w.1);
-                        if let Ok(req) = phoenix_app::ui::search::build_request(app, q) {
-                            phoenix_app::ui::search::run(app, req, cx);
+                        "server_profile" => {
+                            if let Some(g) = app.guilds.first().map(|g| g.id) {
+                                app.open_server_profile(g, cx)
+                            }
                         }
+                        "search" => {
+                            phoenix_app::ui::search::open(app, window, cx);
+                            let q = what.split_once(':').map_or("rust", |w| w.1);
+                            if let Ok(req) = phoenix_app::ui::search::build_request(app, q) {
+                                phoenix_app::ui::search::run(app, req, cx);
+                            }
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 })
             })?;
             pump(&mut cx, 20);
         }
-        if let Some(n) = std::env::var("PHX_TYPING").ok().and_then(|n| n.parse::<usize>().ok()) {
+        if let Some(n) = std::env::var("PHX_TYPING")
+            .ok()
+            .and_then(|n| n.parse::<usize>().ok())
+        {
             cx.update_window(win.into(), |_, _, cx| {
                 v.update(cx, |app, cx| {
                     let Some(ch) = app.sel.channel else { return };
@@ -108,16 +121,25 @@ fn main() -> anyhow::Result<()> {
                     ids.sort_by_key(|u| u.0);
                     ids.truncate(n);
                     if let Some(first) = ids.first() {
-                        app.composing.typing_nicks.insert((ch, *first), "Pseudo du serveur".into());
+                        app.composing
+                            .typing_nicks
+                            .insert((ch, *first), "Pseudo du serveur".into());
                     }
-                    app.composing.typing.insert(ch, ids.into_iter().map(|u| (u, std::time::Instant::now())).collect());
+                    app.composing.typing.insert(
+                        ch,
+                        ids.into_iter()
+                            .map(|u| (u, std::time::Instant::now()))
+                            .collect(),
+                    );
                     cx.notify();
                 })
             })?;
             pump(&mut cx, 4);
         }
         if std::env::var_os("PHX_SETTINGS").is_some() {
-            cx.update_window(win.into(), |_, _, cx| v.update(cx, phoenix_app::ui::settings::open))?;
+            cx.update_window(win.into(), |_, _, cx| {
+                v.update(cx, phoenix_app::ui::settings::open)
+            })?;
             pump(&mut cx, 10);
         }
     }
@@ -130,11 +152,19 @@ fn main() -> anyhow::Result<()> {
         let position = gpui::point(px(x), px(y));
         cx.update_window(win.into(), |_, window, cx| {
             window.dispatch_event(
-                PlatformInput::MouseMove(MouseMoveEvent { position, pressed_button: None, modifiers: Modifiers::default() }),
+                PlatformInput::MouseMove(MouseMoveEvent {
+                    position,
+                    pressed_button: None,
+                    modifiers: Modifiers::default(),
+                }),
                 cx,
             );
             if down || right {
-                let button = if right { MouseButton::Right } else { MouseButton::Left };
+                let button = if right {
+                    MouseButton::Right
+                } else {
+                    MouseButton::Left
+                };
                 window.dispatch_event(
                     PlatformInput::MouseDown(MouseDownEvent {
                         button,
@@ -159,7 +189,12 @@ fn main() -> anyhow::Result<()> {
         if down {
             cx.update_window(win.into(), |_, window, cx| {
                 window.dispatch_event(
-                    PlatformInput::MouseUp(MouseUpEvent { button: MouseButton::Left, position, modifiers: Modifiers::default(), click_count: 1 }),
+                    PlatformInput::MouseUp(MouseUpEvent {
+                        button: MouseButton::Left,
+                        position,
+                        modifiers: Modifiers::default(),
+                        click_count: 1,
+                    }),
                     cx,
                 );
             })?;

@@ -57,7 +57,14 @@ pub fn sync(app: &PhoenixApp, cx: &mut App) {
     ALT_TEXT.store(p.synced.flag("alt-text"), Relaxed);
     phoenix_voice::udp::set_qos(p.local.flag("vo-qos", false));
     crate::ui::profile_theme::set_sync_with_app(p.local.flag("theme-profiles", false));
-    for (i, (x, g)) in [("cf-servers", "cfv-servers"), ("cf-friends", "cfv-friends"), ("cf-others", "cfv-others")].into_iter().enumerate() {
+    for (i, (x, g)) in [
+        ("cf-servers", "cfv-servers"),
+        ("cf-friends", "cfv-friends"),
+        ("cf-others", "cfv-others"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         HARM_FILTERS[i].store(harm_mask(p.synced.pick(x), p.synced.pick(g)), Relaxed);
     }
 }

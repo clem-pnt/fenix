@@ -9,13 +9,15 @@ use crate::{
     app::PhoenixApp,
     assets::Icon,
     backend::BackendError,
-    ui::home::data::{NavReply, NavRequest},
     model::{ChannelKind, Id, User},
     presence::Activity,
+    ui::home::data::{NavReply, NavRequest},
 };
 
 fn nitro_sku() -> u64 {
-    crate::ui::extra_menus::NITRO_SKU.parse().unwrap_or_default()
+    crate::ui::extra_menus::NITRO_SKU
+        .parse()
+        .unwrap_or_default()
 }
 
 impl HomeHost for PhoenixApp {
@@ -41,11 +43,17 @@ impl HomeHost for PhoenixApp {
     fn toggle_nitro_wish(&mut self, cx: &mut Context<Self>) {
         let sku = nitro_sku();
         let current = crate::ui::shop_page::wished(sku);
-        self.blocked_write(crate::ui::shop_page::wishlist_write(sku, current.as_ref()), cx);
+        self.blocked_write(
+            crate::ui::shop_page::wishlist_write(sku, current.as_ref()),
+            cx,
+        );
     }
 
     fn nitro_wish_state() -> (bool, bool) {
-        (crate::ui::shop_page::wished(nitro_sku()).is_some(), crate::ui::shop_page::wishlist_empty())
+        (
+            crate::ui::shop_page::wished(nitro_sku()).is_some(),
+            crate::ui::shop_page::wishlist_empty(),
+        )
     }
 
     fn ensure_quests(&self, cx: &mut Context<Self>) {
@@ -85,11 +93,19 @@ impl FriendsHost for PhoenixApp {
 
     fn side_panel_replied(&self) -> bool {
         let me = phoenix_backend::state::Slices::my_id(self);
-        self.chat.thread.as_ref().and_then(|t| self.messages.get(&t.thread.id)).is_some_and(|e| e.msgs.iter().any(|m| m.author == me))
+        self.chat
+            .thread
+            .as_ref()
+            .and_then(|t| self.messages.get(&t.thread.id))
+            .is_some_and(|e| e.msgs.iter().any(|m| m.author == me))
     }
 
     fn request_side_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        crate::ui::chat::panels::thread_panel(self, phoenix_theme::z(phoenix_forum_ui::thread_resize::saved()), cx)
+        crate::ui::chat::panels::thread_panel(
+            self,
+            phoenix_theme::z(phoenix_forum_ui::thread_resize::saved()),
+            cx,
+        )
     }
 
     fn close_side_panel(&mut self, cx: &mut Context<Self>) {
@@ -156,7 +172,12 @@ impl FriendsHost for PhoenixApp {
     }
 
     fn all_activities(&self) -> Box<dyn Iterator<Item = (Id, &[Activity])> + '_> {
-        Box::new(self.people.activities.iter().map(|(u, a)| (*u, a.as_slice())))
+        Box::new(
+            self.people
+                .activities
+                .iter()
+                .map(|(u, a)| (*u, a.as_slice())),
+        )
     }
 
     fn voice_channel_of(&self, user: Id) -> Option<Id> {
@@ -165,7 +186,9 @@ impl FriendsHost for PhoenixApp {
             .filter(|c| {
                 matches!(c.kind, ChannelKind::Voice | ChannelKind::Stage)
                     && c.voice_users.contains(&user)
-                    && c.guild.and_then(|g| self.guilds.iter().find(|x| x.id == g)).is_some_and(|g| g.afk_channel != Some(c.id))
+                    && c.guild
+                        .and_then(|g| self.guilds.iter().find(|x| x.id == g))
+                        .is_some_and(|g| g.afk_channel != Some(c.id))
             })
             .map(|c| c.id)
             .min_by_key(|i| i.0)
@@ -208,7 +231,9 @@ impl FriendsHost for PhoenixApp {
         if vw <= 0. {
             return 360.;
         }
-        crate::ui::title_bar::active_now_w(vw - crate::theme::m::SERVER_BAR_W - crate::ui::sidebar_resize::width())
+        crate::ui::title_bar::active_now_w(
+            vw - crate::theme::m::SERVER_BAR_W - crate::ui::sidebar_resize::width(),
+        )
     }
 
     fn deco_source(user: Option<&User>) -> Option<SharedString> {
@@ -227,7 +252,12 @@ impl FriendsHost for PhoenixApp {
         crate::ui::members::elapsed(start_ms, now_s)
     }
 
-    fn mana_button(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>, primary: bool, md: bool) -> gpui::Stateful<gpui::Div> {
+    fn mana_button(
+        id: impl Into<gpui::ElementId>,
+        label: impl Into<SharedString>,
+        primary: bool,
+        md: bool,
+    ) -> gpui::Stateful<gpui::Div> {
         crate::ui::profile::mana_button(id, label, primary, md)
     }
 }

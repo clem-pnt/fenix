@@ -1,13 +1,13 @@
 pub use phoenix_home_ui::add_friend;
 pub mod data;
-mod home_host;
 pub mod friends;
+mod home_host;
 pub mod nitro;
 pub mod requests;
 pub mod topic;
 
-use phoenix_chat_ui::history::HistoryHost as _;
 use gpui::{AnyElement, Context, IntoElement, ParentElement, SharedString, Styled, Window, div};
+use phoenix_chat_ui::history::HistoryHost as _;
 
 use crate::{
     app::PhoenixApp,
@@ -16,7 +16,11 @@ use crate::{
     ui::home::data::{HomeView, NavEvent, NavReply, NavRequest, Overlay},
 };
 
-pub fn main_pane(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
+pub fn main_pane(
+    app: &mut PhoenixApp,
+    window: &mut Window,
+    cx: &mut Context<PhoenixApp>,
+) -> AnyElement {
     let page = page_content(app, window, cx);
     if crate::theme::frame_borders() {
         return div()
@@ -25,7 +29,9 @@ pub fn main_pane(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Pho
             .h_full()
             .flex()
             .border_l_1()
-            .border_color(crate::theme::c(crate::theme::tok(crate::theme::generated::idx::BORDER_SUBTLE)))
+            .border_color(crate::theme::c(crate::theme::tok(
+                crate::theme::generated::idx::BORDER_SUBTLE,
+            )))
             .child(page)
             .into_any_element();
     }
@@ -39,12 +45,18 @@ fn framed_top(page: AnyElement) -> AnyElement {
         .flex()
         .flex_col()
         .border_t(crate::theme::z(phoenix_ui_kit::viewport::hairline_css()))
-        .border_color(crate::theme::c(crate::theme::tok(crate::theme::generated::idx::APP_FRAME_BORDER)))
+        .border_color(crate::theme::c(crate::theme::tok(
+            crate::theme::generated::idx::APP_FRAME_BORDER,
+        )))
         .child(page)
         .into_any_element()
 }
 
-fn page_content(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> AnyElement {
+fn page_content(
+    app: &mut PhoenixApp,
+    window: &mut Window,
+    cx: &mut Context<PhoenixApp>,
+) -> AnyElement {
     if let Some(call) = crate::ui::call_view::render(app, window, cx) {
         return call;
     }
@@ -86,7 +98,11 @@ fn page_content(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoe
     }
 }
 
-pub fn overlay(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<PhoenixApp>) -> Option<AnyElement> {
+pub fn overlay(
+    app: &mut PhoenixApp,
+    window: &mut Window,
+    cx: &mut Context<PhoenixApp>,
+) -> Option<AnyElement> {
     if let Some(form) = crate::ui::member_application::render(app, window, cx) {
         return Some(form);
     }
@@ -95,18 +111,27 @@ pub fn overlay(app: &mut PhoenixApp, window: &mut Window, cx: &mut Context<Phoen
     }
     app.prepare_invite_dialog(window, cx);
     let ov = app.nav.overlay.clone()?;
-    let above_modal = matches!(ov, Overlay::InviteLink(_)) && crate::actions::with_modal(|m| m.is_some());
+    let above_modal =
+        matches!(ov, Overlay::InviteLink(_)) && crate::actions::with_modal(|m| m.is_some());
     let el = match ov {
         Overlay::Topic(ch) => topic::render(app, ch, cx),
         other => crate::ui::invite::render(app, &other, window, cx),
     };
-    Some(if above_modal { crate::media::lru::deferred(el).with_priority(26).into_any_element() } else { el })
+    Some(if above_modal {
+        crate::media::lru::deferred(el)
+            .with_priority(26)
+            .into_any_element()
+    } else {
+        el
+    })
 }
 
 impl PhoenixApp {
     pub fn on_nav_event(&mut self, ev: NavEvent, _cx: &mut Context<Self>) {
         let threads_changed = match &ev {
-            NavEvent::Snapshot { .. } | NavEvent::ThreadUpsert(_) | NavEvent::ThreadDelete(_) => true,
+            NavEvent::Snapshot { .. } | NavEvent::ThreadUpsert(_) | NavEvent::ThreadDelete(_) => {
+                true
+            }
             NavEvent::ThreadActive(t) => self.sel.channel == Some(t.id),
             _ => false,
         };
@@ -146,7 +171,13 @@ impl PhoenixApp {
             return;
         }
         self.nav.prefs_loaded = true;
-        phoenix_home_ui::nav::apply_prefs(crate::ui::home::data::load_prefs(), &mut self.sel, &mut self.side, &mut self.nav, crate::ui::switcher::HISTORY);
+        phoenix_home_ui::nav::apply_prefs(
+            crate::ui::home::data::load_prefs(),
+            &mut self.sel,
+            &mut self.side,
+            &mut self.nav,
+            crate::ui::switcher::HISTORY,
+        );
     }
 
     pub fn nav_channel_selected(&mut self, guild: Option<Id>) {
@@ -155,7 +186,9 @@ impl PhoenixApp {
     }
 
     pub fn save_nav_prefs(&self) {
-        let prefs = phoenix_home_ui::nav::collect_prefs(&self.sel, &self.side, &self.nav, |g| self.guilds.iter().any(|x| x.id == g));
+        let prefs = phoenix_home_ui::nav::collect_prefs(&self.sel, &self.side, &self.nav, |g| {
+            self.guilds.iter().any(|x| x.id == g)
+        });
         crate::ui::home::data::store_prefs(&prefs);
     }
 
@@ -215,12 +248,12 @@ impl PhoenixApp {
     }
 
     pub fn open_dm_with(&mut self, user: Id, cx: &mut Context<Self>) {
-        if let Some(existing) = self
-            .dms
-            .iter()
-            .copied()
-            .find(|d| self.channels.get(d).is_some_and(|c| c.voice_users.first() == Some(&user) && self.nav.extras.get(d).is_none_or(|e| e.recipients <= 1)))
-        {
+        if let Some(existing) = self.dms.iter().copied().find(|d| {
+            self.channels.get(d).is_some_and(|c| {
+                c.voice_users.first() == Some(&user)
+                    && self.nav.extras.get(d).is_none_or(|e| e.recipients <= 1)
+            })
+        }) {
             self.select_channel(existing, cx);
             return;
         }
@@ -239,7 +272,9 @@ impl PhoenixApp {
 
     pub fn place_dm(&mut self, id: Id) {
         let backend = &self.backend;
-        phoenix_home_ui::nav::place_dm(&mut self.dms, id, |d| backend.channel_last_message(d).unwrap_or(d).0);
+        phoenix_home_ui::nav::place_dm(&mut self.dms, id, |d| {
+            backend.channel_last_message(d).unwrap_or(d).0
+        });
     }
 
     pub fn close_dm(&mut self, id: Id, cx: &mut Context<Self>) {

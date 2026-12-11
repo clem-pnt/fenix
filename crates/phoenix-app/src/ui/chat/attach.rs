@@ -1,7 +1,9 @@
-use phoenix_chat_ui::uploads::ChatStateHost;
 use gpui::{AnyElement, Context, Entity};
+use phoenix_chat_ui::uploads::ChatStateHost;
 
-pub use phoenix_chat_ui::attach::{AttachHost, EMBED_STREAM_GROUP, file_class, file_icon_url, human_size, loadable, video_group};
+pub use phoenix_chat_ui::attach::{
+    AttachHost, EMBED_STREAM_GROUP, file_class, file_icon_url, human_size, loadable, video_group,
+};
 use phoenix_chat_ui::state::Sending;
 
 use crate::app::PhoenixApp;
@@ -17,6 +19,10 @@ impl AttachHost for PhoenixApp {
     }
 }
 
-pub fn upload_progress_card(app: &PhoenixApp, entity: &Entity<PhoenixApp>, msg: &Message) -> Option<AnyElement> {
+pub fn upload_progress_card(
+    app: &PhoenixApp,
+    entity: &Entity<PhoenixApp>,
+    msg: &Message,
+) -> Option<AnyElement> {
     phoenix_chat_ui::attach::upload_progress_card(app, entity, msg)
 }

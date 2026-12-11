@@ -5,7 +5,13 @@ pub use phoenix_modals_ui::channel_settings::*;
 
 use crate::model::Id;
 
-pub fn pick_field_emoji(f: crate::ui::pickers::Field, text: String, custom: Option<(Id, String, bool)>, window: &mut Window, cx: &mut gpui::App) {
+pub fn pick_field_emoji(
+    f: crate::ui::pickers::Field,
+    text: String,
+    custom: Option<(Id, String, bool)>,
+    window: &mut Window,
+    cx: &mut gpui::App,
+) {
     use crate::ui::pickers::Field;
     if f == Field::VoiceStatus {
         crate::ui::modals::voice_status::insert(&text, window, cx);

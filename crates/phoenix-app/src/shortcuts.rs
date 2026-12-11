@@ -7,8 +7,8 @@ pub mod escape;
 pub mod message;
 
 pub use phoenix_desktop::keymap::{self, *};
-pub use phoenix_desktop::shortcuts::*;
 use phoenix_desktop::shortcut_nav as nav;
+pub use phoenix_desktop::shortcuts::*;
 
 use crate::{
     app::{CONTEXT, PhoenixApp},
@@ -113,24 +113,38 @@ impl PhoenixApp {
             v.push(Section::Channels);
         }
         v.push(Section::Account);
-        if self.sel.channel.and_then(|c| self.messages.get(&c)).is_some_and(|m| !m.msgs.is_empty()) {
+        if self
+            .sel
+            .channel
+            .and_then(|c| self.messages.get(&c))
+            .is_some_and(|m| !m.msgs.is_empty())
+        {
             v.push(Section::Messages);
         }
         if self.member_ids().next().is_some() {
             v.push(Section::Members);
         }
-        v.retain(|s| *s == Section::Messages || self.section_key(*s).is_some_and(phoenix_ui_kit::focus_ring::known));
+        v.retain(|s| {
+            *s == Section::Messages
+                || self
+                    .section_key(*s)
+                    .is_some_and(phoenix_ui_kit::focus_ring::known)
+        });
         v
     }
 
     fn member_ids(&self) -> impl Iterator<Item = Id> + '_ {
         let g = self.sel.guild.filter(|_| self.view.show_members);
-        let listed = g.and_then(|g| self.people.lists.get(&g)).filter(|l| !l.is_empty());
+        let listed = g
+            .and_then(|g| self.people.lists.get(&g))
+            .filter(|l| !l.is_empty());
         let from_list = listed.into_iter().flatten().filter_map(|e| match e {
             phoenix_backend::types::presence::ListEntry::Member(m, _) => Some(m.user),
             _ => None,
         });
-        let ms = g.filter(|_| listed.is_none()).and_then(|g| self.members.get(&g));
+        let ms = g
+            .filter(|_| listed.is_none())
+            .and_then(|g| self.members.get(&g));
         let from_rows = ms.into_iter().flat_map(move |ms| {
             self.lists.member_rows.iter().filter_map(move |r| match r {
                 phoenix_backend::state::lists::MemberRow::Member(i) => ms.get(*i).map(|m| m.user),
@@ -144,8 +158,16 @@ impl PhoenixApp {
         match s {
             Section::Back => Some(phoenix_ui_kit::focus_ring::BACK_KEY),
             Section::Rail => {
-                let selected = rail_key(self.sel.guild.map_or(phoenix_nav_ui::rail::HOME_KEY, |g| g.0));
-                Some(if phoenix_ui_kit::focus_ring::known(selected) { selected } else { rail_key(phoenix_nav_ui::rail::HOME_KEY) })
+                let selected = rail_key(
+                    self.sel
+                        .guild
+                        .map_or(phoenix_nav_ui::rail::HOME_KEY, |g| g.0),
+                );
+                Some(if phoenix_ui_kit::focus_ring::known(selected) {
+                    selected
+                } else {
+                    rail_key(phoenix_nav_ui::rail::HOME_KEY)
+                })
             }
             Section::Channels => self.sel.channel.map(channel_key),
             Section::Account => Some(phoenix_ui_kit::focus_ring::ACCOUNT_KEY),
@@ -165,28 +187,42 @@ impl PhoenixApp {
         if k == phoenix_ui_kit::focus_ring::ACCOUNT_KEY {
             return Some(Section::Account);
         }
-        let mut rail = [phoenix_nav_ui::rail::HOME_KEY, phoenix_nav_ui::rail::FAVORITES_KEY]
-            .into_iter()
-            .chain(self.guilds.iter().map(|g| g.id.0))
-            .chain(self.dms.iter().map(|d| d.0))
-            .chain(self.nav.folders.iter().filter_map(|f| f.id).map(|id| id | (1 << 63)));
+        let mut rail = [
+            phoenix_nav_ui::rail::HOME_KEY,
+            phoenix_nav_ui::rail::FAVORITES_KEY,
+        ]
+        .into_iter()
+        .chain(self.guilds.iter().map(|g| g.id.0))
+        .chain(self.dms.iter().map(|d| d.0))
+        .chain(
+            self.nav
+                .folders
+                .iter()
+                .filter_map(|f| f.id)
+                .map(|id| id | (1 << 63)),
+        );
         if rail.any(|r| rail_key(r) == k) {
             return Some(Section::Rail);
         }
         let chan = self.lists.sidebar_rows.iter().any(|r| match r {
-            phoenix_backend::state::lists::SidebarRow::Channel(id) | phoenix_backend::state::lists::SidebarRow::Thread(id) => channel_key(*id) == k,
+            phoenix_backend::state::lists::SidebarRow::Channel(id)
+            | phoenix_backend::state::lists::SidebarRow::Thread(id) => channel_key(*id) == k,
             _ => false,
         });
         if chan {
             return Some(Section::Channels);
         }
-        self.member_ids().any(|u| member_key(u) == k).then_some(Section::Members)
+        self.member_ids()
+            .any(|u| member_key(u) == k)
+            .then_some(Section::Members)
     }
 
     pub fn jump_section(&mut self, back: bool, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let secs = self.sections();
         let n = secs.len();
-        let at = self.current_section(window).and_then(|c| secs.iter().position(|s| *s == c));
+        let at = self
+            .current_section(window)
+            .and_then(|c| secs.iter().position(|s| *s == c));
         let next = match at {
             None => 0,
             Some(i) if back => (i + n - 1) % n,
@@ -213,11 +249,22 @@ impl PhoenixApp {
 
     fn page(&mut self, up: bool, window: &mut gpui::Window, cx: &mut Context<Self>) {
         let reduced = ui::settings::effects::reduced_motion();
-        ui::chat::page_scroll::page(&self.lists.message_list, up, cx.entity_id(), window, reduced);
+        ui::chat::page_scroll::page(
+            &self.lists.message_list,
+            up,
+            cx.entity_id(),
+            window,
+            reduced,
+        );
     }
 }
 
-pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Window, cx: &mut Context<PhoenixApp>) -> Stateful<gpui::Div> {
+pub fn handlers(
+    app: &PhoenixApp,
+    root: Stateful<gpui::Div>,
+    window: &gpui::Window,
+    cx: &mut Context<PhoenixApp>,
+) -> Stateful<gpui::Div> {
     let handle = window.window_handle();
     let me = cx.entity().downgrade();
     keymap::set_main_window(handle);
@@ -295,9 +342,15 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
         crate::voice::sync_self_state(a);
         cx.notify();
     }))
-    .on_action(cx.listener(|a, _: &ToggleEmoji, w, cx| ui::pickers::toggle(a, Tab::Emoji, EmojiTarget::Composer, w, cx)))
-    .on_action(cx.listener(|a, _: &ToggleGif, w, cx| ui::pickers::toggle(a, Tab::Gif, EmojiTarget::Composer, w, cx)))
-    .on_action(cx.listener(|a, _: &ToggleSticker, w, cx| ui::pickers::toggle(a, Tab::Sticker, EmojiTarget::Composer, w, cx)))
+    .on_action(cx.listener(|a, _: &ToggleEmoji, w, cx| {
+        ui::pickers::toggle(a, Tab::Emoji, EmojiTarget::Composer, w, cx)
+    }))
+    .on_action(cx.listener(|a, _: &ToggleGif, w, cx| {
+        ui::pickers::toggle(a, Tab::Gif, EmojiTarget::Composer, w, cx)
+    }))
+    .on_action(cx.listener(|a, _: &ToggleSticker, w, cx| {
+        ui::pickers::toggle(a, Tab::Sticker, EmojiTarget::Composer, w, cx)
+    }))
     .on_action(cx.listener(|a, _: &PageUp, w, cx| a.page(true, w, cx)))
     .on_action(cx.listener(|a, _: &NextSection, w, cx| a.jump_section(false, w, cx)))
     .on_action(cx.listener(|a, _: &PrevSection, w, cx| a.jump_section(true, w, cx)))
@@ -329,11 +382,21 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
     .on_action(cx.listener(|a, _: &CallDm, _, cx| a.call_current_dm(cx)))
     .on_action(cx.listener(|a, _: &JumpToCall, _, cx| a.jump_to_call(cx)))
     .on_action(cx.listener(|a, _: &CreateThread, w, cx| a.create_thread_shortcut(w, cx)))
-    .on_action(cx.listener(|a, _: &ZoomIn, _, cx| ui::settings::update_local(a, |p| p.zoom = zoom_step(p.zoom, 1), cx)))
-    .on_action(cx.listener(|a, _: &ZoomOut, _, cx| ui::settings::update_local(a, |p| p.zoom = zoom_step(p.zoom, -1), cx)))
-    .on_action(cx.listener(|a, _: &ZoomReset, _, cx| ui::settings::update_local(a, |p| p.zoom = ZOOM_DEFAULT, cx)))
+    .on_action(cx.listener(|a, _: &ZoomIn, _, cx| {
+        ui::settings::update_local(a, |p| p.zoom = zoom_step(p.zoom, 1), cx)
+    }))
+    .on_action(cx.listener(|a, _: &ZoomOut, _, cx| {
+        ui::settings::update_local(a, |p| p.zoom = zoom_step(p.zoom, -1), cx)
+    }))
+    .on_action(cx.listener(|a, _: &ZoomReset, _, cx| {
+        ui::settings::update_local(a, |p| p.zoom = ZOOM_DEFAULT, cx)
+    }))
     .on_action(cx.listener(|_, _: &ToggleFullscreen, w, _| w.toggle_fullscreen()))
-    .on_action(cx.listener(|a, _: &RecordVoiceMessage, _, cx| crate::ui::chat::voice_message::start(a, cx)))
+    .on_action(
+        cx.listener(|a, _: &RecordVoiceMessage, _, cx| {
+            crate::ui::chat::voice_message::start(a, cx)
+        }),
+    )
     .on_action(cx.listener(|a, _: &ToggleSoundboard, w, cx| {
         if a.vc.voice_channel.is_some() {
             crate::ui::pickers::soundboard::toggle(a, w, cx);
@@ -349,7 +412,11 @@ pub fn handlers(app: &PhoenixApp, root: Stateful<gpui::Div>, window: &gpui::Wind
     .on_action(cx.listener(|a, _: &JumpToVoiceGuild, _, cx| nav::jump_to_voice_guild(a, cx)))
 }
 
-pub fn render_help(_app: &PhoenixApp, window: &mut gpui::Window, cx: &mut Context<PhoenixApp>) -> Option<gpui::AnyElement> {
+pub fn render_help(
+    _app: &PhoenixApp,
+    window: &mut gpui::Window,
+    cx: &mut Context<PhoenixApp>,
+) -> Option<gpui::AnyElement> {
     if !help_open() {
         return None;
     }
@@ -365,7 +432,11 @@ pub fn render_help(_app: &PhoenixApp, window: &mut gpui::Window, cx: &mut Contex
         keymap::close_help();
         let _ = entity.update(cx, |_, cx| cx.notify());
     });
-    Some(ui::modal::frame("shortcuts-modal", close, help_card(window, crate::ui::easter::arrows().into_any_element())))
+    Some(ui::modal::frame(
+        "shortcuts-modal",
+        close,
+        help_card(window, crate::ui::easter::arrows().into_any_element()),
+    ))
 }
 
 #[cfg(test)]
@@ -376,7 +447,9 @@ mod tests {
     fn f6_cycles_the_sections_like_the_client(cx: &mut gpui::TestAppContext) {
         use crate::backend::Backend as _;
         let mock = crate::mock::MockBackend::synchronous();
-        let ready = futures::executor::block_on(mock.login(crate::backend::Credentials::Token("x".into()))).unwrap();
+        let ready =
+            futures::executor::block_on(mock.login(crate::backend::Credentials::Token("x".into())))
+                .unwrap();
         cx.update(|cx| {
             gpui_component::init(cx);
             bind_keys(cx);
@@ -389,7 +462,11 @@ mod tests {
                 app.apply_ready(ready, cx);
                 let g = app.guilds[0].id;
                 app.select_guild(Some(g), cx);
-                let first = app.guild_channels[&g].iter().copied().find(|c| app.channels[c].kind == crate::model::ChannelKind::Text).unwrap();
+                let first = app.guild_channels[&g]
+                    .iter()
+                    .copied()
+                    .find(|c| app.channels[c].kind == crate::model::ChannelKind::Text)
+                    .unwrap();
                 app.select_channel(first, cx);
             })
             .unwrap();
@@ -406,7 +483,15 @@ mod tests {
             vcx.run_until_parked();
         }
         let secs = window.update(&mut vcx, |a, _, _| a.sections()).unwrap();
-        assert_eq!(&secs[..4], &[Section::Back, Section::Rail, Section::Channels, Section::Account]);
+        assert_eq!(
+            &secs[..4],
+            &[
+                Section::Back,
+                Section::Rail,
+                Section::Channels,
+                Section::Account
+            ]
+        );
         let section = |vcx: &mut gpui::VisualTestContext, k: &str| {
             vcx.simulate_keystrokes(k);
             vcx.run_until_parked();
@@ -414,11 +499,18 @@ mod tests {
         };
         let seen: Vec<_> = (0..secs.len()).map(|_| section(&mut vcx, "f6")).collect();
         assert_eq!(seen, secs.iter().copied().map(Some).collect::<Vec<_>>());
-        assert_eq!(section(&mut vcx, "f6"), Some(Section::Back), "F6 wraps to the first section");
-        assert_eq!(section(&mut vcx, "shift-f6"), secs.last().copied(), "Shift+F6 wraps backwards");
+        assert_eq!(
+            section(&mut vcx, "f6"),
+            Some(Section::Back),
+            "F6 wraps to the first section"
+        );
+        assert_eq!(
+            section(&mut vcx, "shift-f6"),
+            secs.last().copied(),
+            "Shift+F6 wraps backwards"
+        );
         assert_eq!(section(&mut vcx, "shift-f6"), Some(secs[secs.len() - 2]));
     }
-
 
     #[test]
     fn every_listed_key_is_bound() {
@@ -428,11 +520,14 @@ mod tests {
             crate::app::bind_keys(cx);
             for s in SHORTCUTS {
                 for k in s.keys {
-                    let ks = gpui::Keystroke::parse(phoenix_desktop::shortcuts::platform_keys(k)).unwrap();
+                    let ks = gpui::Keystroke::parse(phoenix_desktop::shortcuts::platform_keys(k))
+                        .unwrap();
                     let keymap = cx.key_bindings();
                     let keymap = keymap.borrow();
                     assert!(
-                        keymap.bindings().any(|b| b.keystrokes().len() == 1 && b.keystrokes()[0].inner().modifiers == ks.modifiers && b.keystrokes()[0].inner().key == ks.key),
+                        keymap.bindings().any(|b| b.keystrokes().len() == 1
+                            && b.keystrokes()[0].inner().modifiers == ks.modifiers
+                            && b.keystrokes()[0].inner().key == ks.key),
                         "{k} not bound"
                     );
                 }

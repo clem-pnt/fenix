@@ -24,15 +24,31 @@ impl RolesHost for PhoenixApp {
         self.roles.get(&guild).map(Vec::as_slice)
     }
 
-    fn add_profile_role(&mut self, guild: Id, user: Id, role: &crate::model::Role, cx: &mut Context<Self>) {
+    fn add_profile_role(
+        &mut self,
+        guild: Id,
+        user: Id,
+        role: &crate::model::Role,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::add_profile_role(self, guild, user, role, cx)
     }
 
-    fn remove_profile_role(&mut self, guild: Id, user: Id, role: &crate::model::Role, cx: &mut Context<Self>) {
+    fn remove_profile_role(
+        &mut self,
+        guild: Id,
+        user: Id,
+        role: &crate::model::Role,
+        cx: &mut Context<Self>,
+    ) {
         PhoenixApp::remove_profile_role(self, guild, user, role, cx)
     }
 
     fn open_role_menu(role: Id, pos: Point<Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::ProfileRole(role), pos, window)
+        crate::ui::extra_menus::open(
+            crate::ui::extra_menus::Target::ProfileRole(role),
+            pos,
+            window,
+        )
     }
 }

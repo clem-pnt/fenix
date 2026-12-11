@@ -52,11 +52,18 @@ pub fn ask(f: &Facts) -> Option<Ask> {
 }
 
 pub fn game(acts: &[Activity]) -> Option<&Activity> {
-    acts.iter().find(|a| a.kind == ActivityKind::Playing && a.application_id.is_some() && !CONSOLES.contains(&a.platform.as_deref().unwrap_or("")))
+    acts.iter().find(|a| {
+        a.kind == ActivityKind::Playing
+            && a.application_id.is_some()
+            && !CONSOLES.contains(&a.platform.as_deref().unwrap_or(""))
+    })
 }
 
 pub fn on_cooldown(user: Id, now: Instant) -> bool {
-    SENT.with_borrow(|s| s.get(&user).is_some_and(|t| now.duration_since(*t) < COOLDOWN))
+    SENT.with_borrow(|s| {
+        s.get(&user)
+            .is_some_and(|t| now.duration_since(*t) < COOLDOWN)
+    })
 }
 
 fn start_cooldown(user: Id, now: Instant) {
@@ -67,13 +74,21 @@ fn start_cooldown(user: Id, now: Instant) {
 }
 
 fn send(app: &mut PhoenixApp, channel: Id, user: Id, cx: &mut gpui::Context<PhoenixApp>) {
-    let Some(g) = app.activities(user).and_then(game).cloned() else { return };
+    let Some(g) = app.activities(user).and_then(game).cloned() else {
+        return;
+    };
     let now = Instant::now();
     if on_cooldown(user, now) {
         return;
     }
     start_cooldown(user, now);
-    let fut = app.backend.request_stream(channel, user, g.application_id.map(|a| a.to_string()), g.party.map(|p| p.to_string()), g.session_id.map(|s| s.to_string()));
+    let fut = app.backend.request_stream(
+        channel,
+        user,
+        g.application_id.map(|a| a.to_string()),
+        g.party.map(|p| p.to_string()),
+        g.session_id.map(|s| s.to_string()),
+    );
     cx.spawn(async move |_, _| {
         if let Err(e) = fut.await {
             tracing::warn!("stream request failed: {}", e.0);
@@ -88,19 +103,34 @@ pub fn item(app: &PhoenixApp, channel: Id, user: Id, e: &Entity<PhoenixApp>) -> 
     let chan = app.channels.get(&channel)?;
     let facts = Facts {
         game: true,
-        can_send: app.backend.channel_permissions(channel).is_none_or(|p| has_perm(p, SEND_MESSAGES)),
-        target_can_stream: app.backend.member_permissions(channel, user).is_none_or(|p| has_perm(p, STREAM)),
+        can_send: app
+            .backend
+            .channel_permissions(channel)
+            .is_none_or(|p| has_perm(p, SEND_MESSAGES)),
+        target_can_stream: app
+            .backend
+            .member_permissions(channel, user)
+            .is_none_or(|p| has_perm(p, STREAM)),
         stage: chan.kind == ChannelKind::Stage,
         cooldown: on_cooldown(user, Instant::now()),
         same_channel: app.voice_channel() == Some(channel),
     };
     let state = ask(&facts)?;
     let label: SharedString = crate::t!("voice.ask_stream_app", app = g.name.clone());
-    let icon = gpui::svg().path(phoenix_theme::icons::path("voice/screen")).size(z(18.)).text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT))).into_any_element();
+    let icon = gpui::svg()
+        .path(phoenix_theme::icons::path("voice/screen"))
+        .size(z(18.))
+        .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
+        .into_any_element();
     let (subtext, on_click): (Option<SharedString>, Option<Handler>) = match state {
         Ask::Ready => {
             let e = e.clone();
-            (None, Some(Rc::new(move |_, _, cx| e.update(cx, |a, cx| send(a, channel, user, cx)))))
+            (
+                None,
+                Some(Rc::new(move |_, _, cx| {
+                    e.update(cx, |a, cx| send(a, channel, user, cx))
+                })),
+            )
         }
         Ask::Cooldown => (Some(crate::t!("voice.ask_stream_cooldown")), None),
         Ask::NotInVoice => (Some(crate::t!("voice.ask_stream_not_in_voice")), None),
@@ -113,22 +143,72 @@ mod tests {
     use super::*;
 
     fn facts() -> Facts {
-        Facts { game: true, can_send: true, target_can_stream: true, stage: false, cooldown: false, same_channel: true }
+        Facts {
+            game: true,
+            can_send: true,
+            target_can_stream: true,
+            stage: false,
+            cooldown: false,
+            same_channel: true,
+        }
     }
 
     fn playing(platform: Option<&str>, app: Option<&str>) -> Activity {
-        Activity { kind: ActivityKind::Playing, name: "Game".into(), application_id: app.map(Into::into), platform: platform.map(Into::into), ..Default::default() }
+        Activity {
+            kind: ActivityKind::Playing,
+            name: "Game".into(),
+            application_id: app.map(Into::into),
+            platform: platform.map(Into::into),
+            ..Default::default()
+        }
     }
 
     #[test]
     fn the_item_follows_the_client_gates() {
         assert_eq!(ask(&facts()), Some(Ask::Ready));
-        assert_eq!(ask(&Facts { same_channel: false, ..facts() }), Some(Ask::NotInVoice));
-        assert_eq!(ask(&Facts { cooldown: true, same_channel: false, ..facts() }), Some(Ask::Cooldown));
-        assert_eq!(ask(&Facts { game: false, ..facts() }), None);
-        assert_eq!(ask(&Facts { can_send: false, ..facts() }), None);
-        assert_eq!(ask(&Facts { target_can_stream: false, ..facts() }), None);
-        assert_eq!(ask(&Facts { stage: true, ..facts() }), None);
+        assert_eq!(
+            ask(&Facts {
+                same_channel: false,
+                ..facts()
+            }),
+            Some(Ask::NotInVoice)
+        );
+        assert_eq!(
+            ask(&Facts {
+                cooldown: true,
+                same_channel: false,
+                ..facts()
+            }),
+            Some(Ask::Cooldown)
+        );
+        assert_eq!(
+            ask(&Facts {
+                game: false,
+                ..facts()
+            }),
+            None
+        );
+        assert_eq!(
+            ask(&Facts {
+                can_send: false,
+                ..facts()
+            }),
+            None
+        );
+        assert_eq!(
+            ask(&Facts {
+                target_can_stream: false,
+                ..facts()
+            }),
+            None
+        );
+        assert_eq!(
+            ask(&Facts {
+                stage: true,
+                ..facts()
+            }),
+            None
+        );
     }
 
     #[test]
