@@ -9,7 +9,11 @@ pub async fn announce(s: &Shared, user: u64, before: &'static str) {
         return;
     }
     match s.db.run(move |c| views::presence_audience(c, user)).await {
-        Ok(audience) => s.hub.send_to(&audience, "PRESENCE_UPDATE", &views::presence(user, now, None)),
+        Ok(audience) => s.hub.send_to(
+            &audience,
+            "PRESENCE_UPDATE",
+            &views::presence(user, now, None),
+        ),
         Err(e) => tracing::warn!("presence audience of {user}: {e:#}"),
     }
 }

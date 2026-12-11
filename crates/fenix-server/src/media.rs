@@ -62,14 +62,27 @@ fn random_key(n: usize) -> String {
 /// Keeps a file name safe to put in a path and a URL.
 pub fn clean_filename(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or_default();
-    let out: String = base.chars().map(|c| if c.is_alphanumeric() || matches!(c, '.' | '-' | '_') { c } else { '_' }).take(120).collect();
+    let out: String = base
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .take(120)
+        .collect();
     let out = out.trim_start_matches('.').to_owned();
     if out.is_empty() { "file".into() } else { out }
 }
 
 impl Store {
     pub fn new(dir: PathBuf) -> Self {
-        Self { dir, slots: Mutex::new(HashMap::new()) }
+        Self {
+            dir,
+            slots: Mutex::new(HashMap::new()),
+        }
     }
 
     fn path(&self, kind: &str, owner: u64, name: &str) -> PathBuf {
@@ -78,15 +91,27 @@ impl Store {
 
     /// Stores an avatar or icon given as a data URI and returns its hash.
     pub fn save_image(&self, kind: &str, owner: u64, data_uri: &str) -> ApiResult<String> {
-        let b64 = data_uri.split_once(";base64,").map(|(_, b)| b).ok_or_else(|| ApiError::field("avatar", "Image invalide."))?;
-        let bytes = base64::engine::general_purpose::STANDARD.decode(b64.trim()).map_err(|_| ApiError::field("avatar", "Image invalide."))?;
+        let b64 = data_uri
+            .split_once(";base64,")
+            .map(|(_, b)| b)
+            .ok_or_else(|| ApiError::field("avatar", "Image invalide."))?;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(b64.trim())
+            .map_err(|_| ApiError::field("avatar", "Image invalide."))?;
         if bytes.len() > MAX_IMAGE {
-            return Err(ApiError::field("avatar", "Image trop lourde (8 Mo au plus)."));
+            return Err(ApiError::field(
+                "avatar",
+                "Image trop lourde (8 Mo au plus).",
+            ));
         }
         if imagesize::blob_size(&bytes).is_err() {
             return Err(ApiError::field("avatar", "Ce fichier n'est pas une image."));
         }
-        let hash: String = Sha256::digest(&bytes).iter().take(16).map(|b| format!("{b:02x}")).collect();
+        let hash: String = Sha256::digest(&bytes)
+            .iter()
+            .take(16)
+            .map(|b| format!("{b:02x}"))
+            .collect();
         let path = self.path(kind, owner, &hash);
         std::fs::create_dir_all(path.parent().expect("has parent")).map_err(anyhow::Error::from)?;
         std::fs::write(&path, &bytes).map_err(anyhow::Error::from)?;
@@ -97,12 +122,23 @@ impl Store {
         let token = random_key(24);
         let mut slots = self.slots.lock().expect("slots lock");
         slots.retain(|_, s| s.created.elapsed() < SLOT_TTL);
-        slots.insert(token.clone(), Slot { user, channel, created: Instant::now() });
+        slots.insert(
+            token.clone(),
+            Slot {
+                user,
+                channel,
+                created: Instant::now(),
+            },
+        );
         token
     }
 
     fn slot_ok(&self, token: &str) -> bool {
-        self.slots.lock().expect("slots lock").get(token).is_some_and(|s| s.created.elapsed() < SLOT_TTL)
+        self.slots
+            .lock()
+            .expect("slots lock")
+            .get(token)
+            .is_some_and(|s| s.created.elapsed() < SLOT_TTL)
     }
 
     fn upload_path(&self, token: &str) -> PathBuf {
@@ -111,15 +147,27 @@ impl Store {
 
     /// Takes the file uploaded under `uploaded` (`token/filename`) for a message by `user` in
     /// `channel`, moves it to the attachment store and describes it.
-    pub fn claim(&self, user: u64, channel: u64, uploaded: &str, id: u64, filename: &str) -> ApiResult<AttachmentRow> {
+    pub fn claim(
+        &self,
+        user: u64,
+        channel: u64,
+        uploaded: &str,
+        id: u64,
+        filename: &str,
+    ) -> ApiResult<AttachmentRow> {
         let token = uploaded.split('/').next().unwrap_or_default();
         let slot = self.slots.lock().expect("slots lock").remove(token);
         let Some(slot) = slot.filter(|s| s.user == user && s.channel == channel) else {
-            return Err(ApiError::field("attachments", "Fichier introuvable : renvoie-le."));
+            return Err(ApiError::field(
+                "attachments",
+                "Fichier introuvable : renvoie-le.",
+            ));
         };
         let _ = slot.created;
         let from = self.upload_path(token);
-        let size = std::fs::metadata(&from).map_err(|_| ApiError::field("attachments", "Fichier introuvable : renvoie-le."))?.len();
+        let size = std::fs::metadata(&from)
+            .map_err(|_| ApiError::field("attachments", "Fichier introuvable : renvoie-le."))?
+            .len();
         let to = self.path("attachments", id, "data");
         std::fs::create_dir_all(to.parent().expect("has parent")).map_err(anyhow::Error::from)?;
         std::fs::rename(&from, &to).map_err(anyhow::Error::from)?;
@@ -128,7 +176,9 @@ impl Store {
         Ok(AttachmentRow {
             id,
             channel_id: channel,
-            content_type: mime_guess::from_path(&filename).first().map(|m| m.essence_str().to_owned()),
+            content_type: mime_guess::from_path(&filename)
+                .first()
+                .map(|m| m.essence_str().to_owned()),
             filename,
             size,
             width: dims.map(|d| d.width as u32),
@@ -141,13 +191,18 @@ impl Store {
     }
 
     pub fn remove_attachment(&self, id: u64) {
-        drop(std::fs::remove_dir_all(self.dir.join("attachments").join(id.to_string())));
+        drop(std::fs::remove_dir_all(
+            self.dir.join("attachments").join(id.to_string()),
+        ));
     }
 }
 
 /// Attachment JSON as the client reads it.
 pub fn attachment_json(public_url: &str, a: &AttachmentRow) -> Value {
-    let url = format!("{public_url}/attachments/{}/{}/{}?hm={}", a.channel_id, a.id, a.filename, a.key);
+    let url = format!(
+        "{public_url}/attachments/{}/{}/{}?hm={}",
+        a.channel_id, a.id, a.filename, a.key
+    );
     let mut v = json!({
         "id": a.id.to_string(),
         "filename": a.filename,
@@ -181,7 +236,10 @@ pub fn file_routes() -> Router<Shared> {
         .route("/icons/{owner}/{file}", get(icon))
         .route("/embed/avatars/{file}", get(default_avatar))
         .route("/attachments/{c}/{a}/{name}", get(attachment_file))
-        .route("/uploads/{token}/{name}", put(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD + 1)))
+        .route(
+            "/uploads/{token}/{name}",
+            put(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD + 1)),
+        )
 }
 
 pub fn api_routes() -> Router<Shared> {
@@ -199,7 +257,14 @@ fn image_response(bytes: Vec<u8>) -> Response {
         Ok(imagesize::ImageType::Webp) => "image/webp",
         _ => "application/octet-stream",
     };
-    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], bytes).into_response()
+    (
+        [
+            (header::CONTENT_TYPE, mime),
+            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+        ],
+        bytes,
+    )
+        .into_response()
 }
 
 fn stem(file: &str) -> &str {
@@ -207,7 +272,10 @@ fn stem(file: &str) -> &str {
 }
 
 async fn serve_image(s: Shared, kind: &'static str, owner: String, file: String) -> Response {
-    let (Ok(owner), hash) = (owner.parse::<u64>(), stem(&file).trim_start_matches("a_").to_owned()) else {
+    let (Ok(owner), hash) = (
+        owner.parse::<u64>(),
+        stem(&file).trim_start_matches("a_").to_owned(),
+    ) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     if hash.is_empty() || !hash.chars().all(|c| c.is_ascii_hexdigit()) {
@@ -233,28 +301,64 @@ async fn default_avatar(Path(file): Path<String>) -> Response {
     image_response(DEFAULT_AVATARS[n].to_vec())
 }
 
-async fn attachment_file(Ext(s): Ext<Shared>, Path((c, a, _name)): Path<(String, String, String)>, Query(q): Query<HashMap<String, String>>) -> Response {
-    let (Ok(channel), Ok(id)) = (c.parse::<u64>(), a.parse::<u64>()) else { return StatusCode::NOT_FOUND.into_response() };
+async fn attachment_file(
+    Ext(s): Ext<Shared>,
+    Path((c, a, _name)): Path<(String, String, String)>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Response {
+    let (Ok(channel), Ok(id)) = (c.parse::<u64>(), a.parse::<u64>()) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
     let key = q.get("hm").cloned().unwrap_or_default();
-    let row = s.db.run(move |c| store::attachment(c, id)).await.ok().flatten();
-    let Some(row) = row.filter(|r| r.channel_id == channel && r.key == key) else { return StatusCode::NOT_FOUND.into_response() };
+    let row =
+        s.db.run(move |c| store::attachment(c, id))
+            .await
+            .ok()
+            .flatten();
+    let Some(row) = row.filter(|r| r.channel_id == channel && r.key == key) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
     let path = s.media.path("attachments", id, "data");
     match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
         Ok(Ok(b)) => {
-            let ct = row.content_type.unwrap_or_else(|| "application/octet-stream".into());
-            ([(header::CONTENT_TYPE, ct), (header::CACHE_CONTROL, "private, max-age=31536000, immutable".into())], b).into_response()
+            let ct = row
+                .content_type
+                .unwrap_or_else(|| "application/octet-stream".into());
+            (
+                [
+                    (header::CONTENT_TYPE, ct),
+                    (
+                        header::CACHE_CONTROL,
+                        "private, max-age=31536000, immutable".into(),
+                    ),
+                ],
+                b,
+            )
+                .into_response()
         }
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
-async fn upload(Ext(s): Ext<Shared>, Path((token, _name)): Path<(String, String)>, body: Bytes) -> StatusCode {
+async fn upload(
+    Ext(s): Ext<Shared>,
+    Path((token, _name)): Path<(String, String)>,
+    body: Bytes,
+) -> StatusCode {
     if !s.media.slot_ok(&token) || body.len() > MAX_UPLOAD {
         return StatusCode::FORBIDDEN;
     }
     let path = s.media.upload_path(&token);
-    let ok = tokio::task::spawn_blocking(move || std::fs::create_dir_all(path.parent().expect("has parent")).and_then(|_| std::fs::write(&path, &body))).await;
-    if matches!(ok, Ok(Ok(()))) { StatusCode::OK } else { StatusCode::INTERNAL_SERVER_ERROR }
+    let ok = tokio::task::spawn_blocking(move || {
+        std::fs::create_dir_all(path.parent().expect("has parent"))
+            .and_then(|_| std::fs::write(&path, &body))
+    })
+    .await;
+    if matches!(ok, Ok(Ok(()))) {
+        StatusCode::OK
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    }
 }
 
 #[derive(Deserialize)]
@@ -271,14 +375,23 @@ struct SlotFile {
     file_size: u64,
 }
 
-async fn slots(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Json(b): Json<SlotsBody>) -> ApiResult<Json<Value>> {
+async fn slots(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path(id): Path<String>,
+    Json(b): Json<SlotsBody>,
+) -> ApiResult<Json<Value>> {
     let channel = id_param(&id, 10003, "Channel")?;
     access(&s, user, channel).await?;
     let base = s.ctx().public_url;
     let mut out = Vec::new();
     for f in b.files {
         if f.file_size as usize > MAX_UPLOAD {
-            return Err(ApiError::new(StatusCode::PAYLOAD_TOO_LARGE, 40005, "Request entity too large"));
+            return Err(ApiError::new(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                40005,
+                "Request entity too large",
+            ));
         }
         let token = s.media.open_slot(user, channel);
         let name = clean_filename(&f.filename);
@@ -289,25 +402,46 @@ async fn slots(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Json(b
 
 /// Reads an optional nullable string field: absent = no change, null = clear.
 fn nullable<'a>(o: &'a Map<String, Value>, k: &str) -> Option<Option<&'a str>> {
-    o.get(k).map(|v| v.as_str().map(str::trim).filter(|s| !s.is_empty()))
+    o.get(k)
+        .map(|v| v.as_str().map(str::trim).filter(|s| !s.is_empty()))
 }
 
-pub async fn edit_me(Ext(s): Ext<Shared>, Me(user): Me, Json(b): Json<Value>) -> ApiResult<Json<Value>> {
+pub async fn edit_me(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Json(b): Json<Value>,
+) -> ApiResult<Json<Value>> {
     let o = b.as_object().cloned().unwrap_or_default();
     let avatar = match nullable(&o, "avatar") {
         Some(Some(data)) => Some(Some(s.media.save_image("avatars", user, data)?)),
         Some(None) => Some(None),
         None => None,
     };
-    let global = nullable(&o, "global_name").map(|g| g.map(|x| x.chars().take(32).collect::<String>()));
-    let bio = o.get("bio").map(|v| v.as_str().unwrap_or_default().chars().take(190).collect::<String>());
+    let global =
+        nullable(&o, "global_name").map(|g| g.map(|x| x.chars().take(32).collect::<String>()));
+    let bio = o.get("bio").map(|v| {
+        v.as_str()
+            .unwrap_or_default()
+            .chars()
+            .take(190)
+            .collect::<String>()
+    });
     let ctx = s.ctx();
-    let (me, public, audience) = s
-        .db
-        .run(move |c| {
-            store::update_user(c, user, avatar.as_ref().map(|a| a.as_deref()), global.as_ref().map(|g| g.as_deref()), bio.as_deref())?;
+    let (me, public, audience) =
+        s.db.run(move |c| {
+            store::update_user(
+                c,
+                user,
+                avatar.as_ref().map(|a| a.as_deref()),
+                global.as_ref().map(|g| g.as_deref()),
+                bio.as_deref(),
+            )?;
             let row = store::user(c, user)?.ok_or_else(|| anyhow::anyhow!("user vanished"))?;
-            Ok((js::me(&row, &ctx), js::user(&row, &ctx), views::presence_audience(c, user)?))
+            Ok((
+                js::me(&row, &ctx),
+                js::user(&row, &ctx),
+                views::presence_audience(c, user)?,
+            ))
         })
         .await?;
     s.hub.send_to(&[user], "USER_UPDATE", &me);
@@ -318,7 +452,11 @@ pub async fn edit_me(Ext(s): Ext<Shared>, Me(user): Me, Json(b): Json<Value>) ->
     Ok(Json(me))
 }
 
-async fn profile(Ext(s): Ext<Shared>, Me(me): Me, Path(id): Path<String>) -> ApiResult<Json<Value>> {
+async fn profile(
+    Ext(s): Ext<Shared>,
+    Me(me): Me,
+    Path(id): Path<String>,
+) -> ApiResult<Json<Value>> {
     let uid = id_param(&id, 10013, "User")?;
     let ctx = s.ctx();
     let v = s
@@ -343,17 +481,38 @@ async fn profile(Ext(s): Ext<Shared>, Me(me): Me, Path(id): Path<String>) -> Api
     Ok(Json(v))
 }
 
-async fn edit_guild(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Json(b): Json<Value>) -> ApiResult<Json<Value>> {
+async fn edit_guild(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path(id): Path<String>,
+    Json(b): Json<Value>,
+) -> ApiResult<Json<Value>> {
     let gid = id_param(&id, 10004, "Guild")?;
     let o = b.as_object().cloned().unwrap_or_default();
-    let name = o.get("name").and_then(Value::as_str).map(str::trim).map(str::to_owned);
-    if name.as_ref().is_some_and(|n| !(2..=100).contains(&n.chars().count())) {
+    let name = o
+        .get("name")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .map(str::to_owned);
+    if name
+        .as_ref()
+        .is_some_and(|n| !(2..=100).contains(&n.chars().count()))
+    {
         return Err(ApiError::field("name", "Entre 2 et 100 caractères."));
     }
-    let owner = s.db.run(move |c| Ok(store::guild(c, gid)?.map(|g| g.owner_id))).await?;
-    match owner {
+    let allowed =
+        s.db.run(move |c| Ok(store::guild(c, gid)?.map(|_| store::permissions(c, gid, user))))
+            .await?
+            .transpose()?;
+    match allowed {
         None => return Err(ApiError::not_found(10004, "Guild")),
-        Some(o) if o != user => return Err(ApiError::new(StatusCode::FORBIDDEN, 50013, "Missing Permissions")),
+        Some(p) if p & store::perm::MANAGE_GUILD == 0 => {
+            return Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                50013,
+                "Missing Permissions",
+            ));
+        }
         _ => {}
     }
     let icon = match nullable(&o, "icon") {
@@ -362,9 +521,8 @@ async fn edit_guild(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, J
         None => None,
     };
     let ctx = s.ctx();
-    let (g, audience) = s
-        .db
-        .run(move |c| {
+    let (g, audience) =
+        s.db.run(move |c| {
             store::update_guild(c, gid, name.as_deref(), icon.as_ref().map(|i| i.as_deref()))?;
             let g = views::guild(c, &mut views::Users::new(c, &ctx), gid, user, false)?;
             Ok((g, store::member_ids(c, gid)?))

@@ -66,7 +66,10 @@ impl Hub {
     pub fn join(&self, user: u64, status: Status) -> (u64, UnboundedReceiver<Dispatch>) {
         let (tx, rx) = unbounded_channel();
         let sid = self.next.fetch_add(1, Ordering::Relaxed);
-        self.sessions.lock().expect("hub lock").insert(sid, Session { user, tx, status });
+        self.sessions
+            .lock()
+            .expect("hub lock")
+            .insert(sid, Session { user, tx, status });
         (sid, rx)
     }
 
@@ -90,13 +93,22 @@ impl Hub {
     }
 
     pub fn online(&self, user: u64) -> bool {
-        self.sessions.lock().expect("hub lock").values().any(|s| s.user == user)
+        self.sessions
+            .lock()
+            .expect("hub lock")
+            .values()
+            .any(|s| s.user == user)
     }
 
     /// Public status of `user`: `offline` without a session.
     pub fn status(&self, user: u64) -> &'static str {
         let sessions = self.sessions.lock().expect("hub lock");
-        sessions.values().filter(|s| s.user == user).map(|s| s.status).max_by_key(|s| s.rank()).map_or("offline", Status::public)
+        sessions
+            .values()
+            .filter(|s| s.user == user)
+            .map(|s| s.status)
+            .max_by_key(|s| s.rank())
+            .map_or("offline", Status::public)
     }
 
     /// Public status of every user who appears online.
@@ -109,6 +121,9 @@ impl Hub {
                 *e = s.status;
             }
         }
-        best.into_iter().filter(|(_, s)| *s != Status::Invisible).map(|(u, s)| (u, s.public())).collect()
+        best.into_iter()
+            .filter(|(_, s)| *s != Status::Invisible)
+            .map(|(u, s)| (u, s.public()))
+            .collect()
     }
 }

@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 use crate::error::{ApiError, ApiResult};
 use crate::json;
-use crate::snowflake::now_ms;
 use crate::messages::id_param;
+use crate::snowflake::now_ms;
 use crate::store::{self, NewChannel};
 use crate::{Shared, auth, views};
 
@@ -28,11 +28,17 @@ pub fn routes() -> Router<Shared> {
         .route("/users/@me/consent", get(consent))
         .route("/users/@me/email-settings", get(empty_object))
         .route("/guilds", post(create_guild))
-        .route("/guilds/{id}/channels", post(create_channel))
+        .route(
+            "/guilds/{id}/channels",
+            post(create_channel)
+                .get(crate::manage::list_channels)
+                .patch(crate::manage::reorder_channels),
+        )
         .merge(crate::messages::routes())
         .merge(crate::invites::routes())
         .merge(crate::social::routes())
         .merge(crate::media::api_routes())
+        .merge(crate::manage::routes())
         .fallback(not_found)
 }
 
@@ -43,12 +49,23 @@ impl FromRequestParts<Shared> for Me {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, s: &Shared) -> Result<Self, ApiError> {
-        let token = parts.headers.get("authorization").and_then(|v| v.to_str().ok()).unwrap_or_default();
-        let token = token.strip_prefix("Bearer ").unwrap_or(token).trim().to_owned();
+        let token = parts
+            .headers
+            .get("authorization")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default();
+        let token = token
+            .strip_prefix("Bearer ")
+            .unwrap_or(token)
+            .trim()
+            .to_owned();
         if token.is_empty() {
             return Err(ApiError::unauthorized());
         }
-        s.db.run(move |c| store::user_for_token(c, &token)).await?.map(Me).ok_or_else(ApiError::unauthorized)
+        s.db.run(move |c| store::user_for_token(c, &token))
+            .await?
+            .map(Me)
+            .ok_or_else(ApiError::unauthorized)
     }
 }
 
@@ -69,7 +86,9 @@ async fn settings_proto() -> Json<Value> {
 }
 
 async fn consent() -> Json<Value> {
-    Json(json!({ "usage_statistics": { "consented": false }, "personalization": { "consented": false } }))
+    Json(
+        json!({ "usage_statistics": { "consented": false }, "personalization": { "consented": false } }),
+    )
 }
 
 #[derive(Deserialize)]
@@ -81,21 +100,34 @@ struct LoginBody {
 async fn issue_token(s: &Shared, user: u64) -> ApiResult<Json<Value>> {
     let token = auth::new_token();
     let t = token.clone();
-    s.db.run(move |c| store::add_token(c, &t, user, now_ms())).await?;
-    Ok(Json(json!({ "token": token, "user_id": user.to_string(), "user_settings": { "locale": "fr", "theme": "dark" } })))
+    s.db.run(move |c| store::add_token(c, &t, user, now_ms()))
+        .await?;
+    Ok(Json(
+        json!({ "token": token, "user_id": user.to_string(), "user_settings": { "locale": "fr", "theme": "dark" } }),
+    ))
 }
 
 async fn login(Ext(s): Ext<Shared>, Json(b): Json<LoginBody>) -> ApiResult<Json<Value>> {
     let instance = s.ctx();
     let login = b.login.clone();
-    let found = s.db.run(move |c| store::user_for_login(c, &login, &instance)).await?;
+    let found =
+        s.db.run(move |c| store::user_for_login(c, &login, &instance))
+            .await?;
     let Some((user, hash)) = found else {
-        return Err(ApiError::field("login", "Identifiant ou mot de passe invalide."));
+        return Err(ApiError::field(
+            "login",
+            "Identifiant ou mot de passe invalide.",
+        ));
     };
     let password = b.password;
-    let ok = tokio::task::spawn_blocking(move || auth::verify_password(&password, &hash)).await.unwrap_or(false);
+    let ok = tokio::task::spawn_blocking(move || auth::verify_password(&password, &hash))
+        .await
+        .unwrap_or(false);
     if !ok {
-        return Err(ApiError::field("password", "Identifiant ou mot de passe invalide."));
+        return Err(ApiError::field(
+            "password",
+            "Identifiant ou mot de passe invalide.",
+        ));
     }
     issue_token(&s, user.id).await
 }
@@ -110,35 +142,63 @@ struct RegisterBody {
 
 async fn register(Ext(s): Ext<Shared>, Json(b): Json<RegisterBody>) -> ApiResult<Json<Value>> {
     if !s.cfg.open_registration {
-        return Err(ApiError::new(StatusCode::FORBIDDEN, 40002, "Les inscriptions sont fermées sur cette instance."));
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            40002,
+            "Les inscriptions sont fermées sur cette instance.",
+        ));
     }
     let username = b.username.trim().to_lowercase();
     if !auth::valid_username(&username) {
-        return Err(ApiError::field("username", "2 à 32 caractères : lettres minuscules, chiffres, _ ou ."));
+        return Err(ApiError::field(
+            "username",
+            "2 à 32 caractères : lettres minuscules, chiffres, _ ou .",
+        ));
     }
     if b.password.chars().count() < 8 {
         return Err(ApiError::field("password", "Au moins 8 caractères."));
     }
-    let email = b.email.map(|e| e.trim().to_lowercase()).filter(|e| !e.is_empty());
+    let email = b
+        .email
+        .map(|e| e.trim().to_lowercase())
+        .filter(|e| !e.is_empty());
     if email.as_deref().is_some_and(|e| !e.contains('@')) {
         return Err(ApiError::field("email", "Adresse e-mail invalide."));
     }
     let password = b.password;
-    let hash = tokio::task::spawn_blocking(move || auth::hash_password(&password)).await.map_err(anyhow::Error::from)??;
+    let hash = tokio::task::spawn_blocking(move || auth::hash_password(&password))
+        .await
+        .map_err(anyhow::Error::from)??;
     let s2 = s.clone();
-    let global = b.global_name.map(|g| g.trim().to_owned()).filter(|g| !g.is_empty());
-    let created = s
-        .db
-        .run(move |c| {
+    let global = b
+        .global_name
+        .map(|g| g.trim().to_owned())
+        .filter(|g| !g.is_empty());
+    let created =
+        s.db.run(move |c| {
             if store::username_taken(c, &username)? {
-                return Ok(Err(ApiError::field("username", "Ce nom d'utilisateur est déjà pris.")));
+                return Ok(Err(ApiError::field(
+                    "username",
+                    "Ce nom d'utilisateur est déjà pris.",
+                )));
             }
             if let Some(e) = &email
                 && store::email_taken(c, e)?
             {
-                return Ok(Err(ApiError::field("email", "Cette adresse e-mail est déjà utilisée.")));
+                return Ok(Err(ApiError::field(
+                    "email",
+                    "Cette adresse e-mail est déjà utilisée.",
+                )));
             }
-            Ok(Ok(store::create_user(c, &s2.ids, &username, email.as_deref(), &hash, global.as_deref(), now_ms())?))
+            Ok(Ok(store::create_user(
+                c,
+                &s2.ids,
+                &username,
+                email.as_deref(),
+                &hash,
+                global.as_deref(),
+                now_ms(),
+            )?))
         })
         .await??;
     issue_token(&s, created).await
@@ -146,7 +206,10 @@ async fn register(Ext(s): Ext<Shared>, Json(b): Json<RegisterBody>) -> ApiResult
 
 async fn me(Ext(s): Ext<Shared>, Me(user): Me) -> ApiResult<Json<Value>> {
     let instance = s.ctx();
-    let row = s.db.run(move |c| store::user(c, user)).await?.ok_or_else(ApiError::unauthorized)?;
+    let row =
+        s.db.run(move |c| store::user(c, user))
+            .await?
+            .ok_or_else(ApiError::unauthorized)?;
     Ok(Json(json::me(&row, &instance)))
 }
 
@@ -167,40 +230,93 @@ struct GuildChannelSpec {
 }
 
 fn key(v: &Option<Value>) -> Option<String> {
-    v.as_ref().map(|v| v.as_str().map(str::to_owned).unwrap_or_else(|| v.to_string()))
+    v.as_ref().map(|v| {
+        v.as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| v.to_string())
+    })
 }
 
-async fn create_guild(Ext(s): Ext<Shared>, Me(user): Me, Json(b): Json<GuildBody>) -> ApiResult<Json<Value>> {
+async fn create_guild(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Json(b): Json<GuildBody>,
+) -> ApiResult<Json<Value>> {
     let name = b.name.trim().to_owned();
     if !(2..=100).contains(&name.chars().count()) {
-        return Err(ApiError::field("name", "Must be between 2 and 100 in length."));
+        return Err(ApiError::field(
+            "name",
+            "Must be between 2 and 100 in length.",
+        ));
     }
     let mut specs = b.channels;
     if specs.is_empty() {
         specs = vec![
-            GuildChannelSpec { id: Some(json!("0")), parent_id: None, name: "Salons textuels".into(), kind: 4 },
-            GuildChannelSpec { id: Some(json!("1")), parent_id: None, name: "Salons vocaux".into(), kind: 4 },
-            GuildChannelSpec { id: None, parent_id: Some(json!("0")), name: "général".into(), kind: 0 },
-            GuildChannelSpec { id: None, parent_id: Some(json!("1")), name: "Général".into(), kind: 2 },
+            GuildChannelSpec {
+                id: Some(json!("0")),
+                parent_id: None,
+                name: "Salons textuels".into(),
+                kind: 4,
+            },
+            GuildChannelSpec {
+                id: Some(json!("1")),
+                parent_id: None,
+                name: "Salons vocaux".into(),
+                kind: 4,
+            },
+            GuildChannelSpec {
+                id: None,
+                parent_id: Some(json!("0")),
+                name: "général".into(),
+                kind: 0,
+            },
+            GuildChannelSpec {
+                id: None,
+                parent_id: Some(json!("1")),
+                name: "Général".into(),
+                kind: 2,
+            },
         ];
     }
     let instance = s.ctx();
     let s2 = s.clone();
-    let guild = s
-        .db
-        .run(move |c| {
+    let guild =
+        s.db.run(move |c| {
             let gid = store::create_guild(c, &s2.ids, user, &name, now_ms())?;
             // Categories first so children can point at their real ids.
             let mut real: HashMap<String, u64> = HashMap::new();
             for spec in specs.iter().filter(|c| c.kind == 4) {
-                let id = store::insert_channel(c, &s2.ids, gid, &NewChannel { name: spec.name.clone(), kind: 4, parent: None, topic: None })?;
+                let id = store::insert_channel(
+                    c,
+                    &s2.ids,
+                    gid,
+                    &NewChannel {
+                        name: spec.name.clone(),
+                        kind: 4,
+                        parent: None,
+                        topic: None,
+                    },
+                )?;
                 if let Some(k) = key(&spec.id) {
                     real.insert(k, id);
                 }
             }
-            for spec in specs.iter().filter(|c| c.kind != 4 && matches!(c.kind, 0 | 2 | 5 | 13 | 15)) {
+            for spec in specs
+                .iter()
+                .filter(|c| c.kind != 4 && matches!(c.kind, 0 | 2 | 5 | 13 | 15))
+            {
                 let parent = key(&spec.parent_id).and_then(|p| real.get(&p).copied());
-                store::insert_channel(c, &s2.ids, gid, &NewChannel { name: spec.name.clone(), kind: spec.kind, parent, topic: None })?;
+                store::insert_channel(
+                    c,
+                    &s2.ids,
+                    gid,
+                    &NewChannel {
+                        name: spec.name.clone(),
+                        kind: spec.kind,
+                        parent,
+                        topic: None,
+                    },
+                )?;
             }
             let mut users = views::Users::new(c, &instance);
             views::guild(c, &mut users, gid, user, true)
@@ -219,26 +335,53 @@ struct ChannelBody {
     topic: Option<String>,
 }
 
-async fn create_channel(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Json(b): Json<ChannelBody>) -> ApiResult<Json<Value>> {
+async fn create_channel(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path(id): Path<String>,
+    Json(b): Json<ChannelBody>,
+) -> ApiResult<Json<Value>> {
     let gid = id_param(&id, 10004, "Guild")?;
     if !matches!(b.kind, 0 | 2 | 4 | 5 | 13 | 15) {
         return Err(ApiError::field("type", "Unsupported channel type."));
     }
     let name = b.name.trim().to_owned();
     if name.is_empty() || name.chars().count() > 100 {
-        return Err(ApiError::field("name", "Must be between 1 and 100 in length."));
+        return Err(ApiError::field(
+            "name",
+            "Must be between 1 and 100 in length.",
+        ));
     }
     let parent = key(&b.parent_id).and_then(|p| p.parse::<u64>().ok());
     let s2 = s.clone();
-    let (ch, audience) = s
-        .db
-        .run(move |c| {
-            let Some(g) = store::guild(c, gid)? else { return Ok(Err(ApiError::not_found(10004, "Guild"))) };
-            if g.owner_id != user {
-                return Ok(Err(ApiError::new(StatusCode::FORBIDDEN, 50013, "Missing Permissions")));
+    let (ch, audience) =
+        s.db.run(move |c| {
+            let Some(g) = store::guild(c, gid)? else {
+                return Ok(Err(ApiError::not_found(10004, "Guild")));
+            };
+            if store::permissions(c, g.id, user)? & store::perm::MANAGE_CHANNELS == 0 {
+                return Ok(Err(ApiError::new(
+                    StatusCode::FORBIDDEN,
+                    50013,
+                    "Missing Permissions",
+                )));
             }
-            let name = if b.kind == 0 { name.to_lowercase().replace(' ', "-") } else { name };
-            let id = store::insert_channel(c, &s2.ids, gid, &NewChannel { name, kind: b.kind, parent, topic: b.topic })?;
+            let name = if b.kind == 0 {
+                name.to_lowercase().replace(' ', "-")
+            } else {
+                name
+            };
+            let id = store::insert_channel(
+                c,
+                &s2.ids,
+                gid,
+                &NewChannel {
+                    name,
+                    kind: b.kind,
+                    parent,
+                    topic: b.topic,
+                },
+            )?;
             let row = store::channel(c, id)?.expect("just inserted");
             Ok(Ok((json::channel(&row, None), store::member_ids(c, gid)?)))
         })

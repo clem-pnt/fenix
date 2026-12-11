@@ -11,7 +11,10 @@ pub fn router(state: Shared) -> Router {
         .route("/api/v9/gateway", get(gateway))
         .route("/gateway", get(crate::gateway::upgrade))
         .route("/gateway/", get(crate::gateway::upgrade))
-        .nest("/api/v9", crate::api::routes().layer(axum::extract::DefaultBodyLimit::max(12 << 20)))
+        .nest(
+            "/api/v9",
+            crate::api::routes().layer(axum::extract::DefaultBodyLimit::max(12 << 20)),
+        )
         .merge(crate::media::file_routes())
         .with_state(state)
 }
@@ -34,7 +37,9 @@ async fn gateway(Ext(s): Ext<Shared>) -> Json<Value> {
 
 pub fn gateway_url(public_url: &str) -> String {
     let base = public_url.trim_end_matches('/');
-    let ws = base.replacen("https://", "wss://", 1).replacen("http://", "ws://", 1);
+    let ws = base
+        .replacen("https://", "wss://", 1)
+        .replacen("http://", "ws://", 1);
     format!("{ws}/gateway")
 }
 
@@ -42,7 +47,13 @@ pub fn gateway_url(public_url: &str) -> String {
 mod tests {
     #[test]
     fn gateway_url_follows_the_scheme() {
-        assert_eq!(super::gateway_url("https://fenix.example.org/"), "wss://fenix.example.org/gateway");
-        assert_eq!(super::gateway_url("http://127.0.0.1:8080"), "ws://127.0.0.1:8080/gateway");
+        assert_eq!(
+            super::gateway_url("https://fenix.example.org/"),
+            "wss://fenix.example.org/gateway"
+        );
+        assert_eq!(
+            super::gateway_url("http://127.0.0.1:8080"),
+            "ws://127.0.0.1:8080/gateway"
+        );
     }
 }

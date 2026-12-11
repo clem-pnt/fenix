@@ -7,7 +7,17 @@ use crate::snowflake::timestamp_ms;
 
 /// Permissions of `@everyone` in a new guild: see, read history, write, react, embed, attach,
 /// invite, change nickname, connect, speak, use voice activity.
-pub const EVERYONE_PERMISSIONS: u64 = (1 << 0) | (1 << 6) | (1 << 10) | (1 << 11) | (1 << 14) | (1 << 15) | (1 << 16) | (1 << 20) | (1 << 21) | (1 << 25) | (1 << 26);
+pub const EVERYONE_PERMISSIONS: u64 = (1 << 0)
+    | (1 << 6)
+    | (1 << 10)
+    | (1 << 11)
+    | (1 << 14)
+    | (1 << 15)
+    | (1 << 16)
+    | (1 << 20)
+    | (1 << 21)
+    | (1 << 25)
+    | (1 << 26);
 
 pub struct UserRow {
     pub id: u64,
@@ -60,7 +70,13 @@ pub fn iso(ms: u64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = yoe + era * 400 + i64::from(m <= 2);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}+00:00", rem / 3600, rem % 3600 / 60, rem % 60, ms % 1000)
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{:03}+00:00",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60,
+        ms % 1000
+    )
 }
 
 pub struct ChannelRow {

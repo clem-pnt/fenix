@@ -19,12 +19,21 @@ use crate::{Shared, views};
 pub fn routes() -> Router<Shared> {
     Router::new()
         .route("/channels/{id}/messages", get(list).post(send))
-        .route("/channels/{c}/messages/{m}", get(one).patch(edit).delete(remove))
+        .route(
+            "/channels/{c}/messages/{m}",
+            get(one).patch(edit).delete(remove),
+        )
         .route("/channels/{id}/typing", post(typing))
         .route("/channels/{c}/messages/{m}/ack", post(ack))
         .route("/channels/{c}/messages/{m}/reactions/{e}", get(reactors))
-        .route("/channels/{c}/messages/{m}/reactions/{e}/@me", put(react).delete(unreact_legacy))
-        .route("/channels/{c}/messages/{m}/reactions/{e}/{kind}/{who}", delete(unreact))
+        .route(
+            "/channels/{c}/messages/{m}/reactions/{e}/@me",
+            put(react).delete(unreact_legacy),
+        )
+        .route(
+            "/channels/{c}/messages/{m}/reactions/{e}/{kind}/{who}",
+            delete(unreact),
+        )
 }
 
 /// Who can see a channel, as resolved for one request.
@@ -32,7 +41,7 @@ pub struct Access {
     pub guild: Option<u64>,
     /// Users who receive the channel's events.
     pub audience: Vec<u64>,
-    /// May delete other people's messages (guild owner).
+    /// May delete other people's messages (MANAGE_MESSAGES).
     pub moderator: bool,
     pub kind: u8,
     pub was_empty: bool,
@@ -41,22 +50,36 @@ pub struct Access {
 /// Checks that `user` can see `channel`.
 pub async fn access(s: &Shared, user: u64, channel: u64) -> ApiResult<Access> {
     s.db.run(move |c| {
-        let Some(ch) = store::channel(c, channel)? else { return Ok(Err(ApiError::not_found(10003, "Channel"))) };
+        let Some(ch) = store::channel(c, channel)? else {
+            return Ok(Err(ApiError::not_found(10003, "Channel")));
+        };
         let was_empty = ch.last_message_id.is_none();
         match ch.guild_id {
             Some(g) => {
                 if !store::is_member(c, g, user)? {
                     return Ok(Err(ApiError::forbidden()));
                 }
-                let owner = store::guild(c, g)?.is_some_and(|x| x.owner_id == user);
-                Ok(Ok(Access { guild: Some(g), audience: store::member_ids(c, g)?, moderator: owner, kind: ch.kind, was_empty }))
+                let moderator = store::permissions(c, g, user)? & store::perm::MANAGE_MESSAGES != 0;
+                Ok(Ok(Access {
+                    guild: Some(g),
+                    audience: store::member_ids(c, g)?,
+                    moderator,
+                    kind: ch.kind,
+                    was_empty,
+                }))
             }
             None => {
                 let rec = store::recipients(c, channel)?;
                 if !rec.contains(&user) {
                     return Ok(Err(ApiError::forbidden()));
                 }
-                Ok(Ok(Access { guild: None, audience: rec, moderator: false, kind: ch.kind, was_empty }))
+                Ok(Ok(Access {
+                    guild: None,
+                    audience: rec,
+                    moderator: false,
+                    kind: ch.kind,
+                    was_empty,
+                }))
             }
         }
     })
@@ -67,7 +90,12 @@ pub fn id_param(raw: &str, code: u32, what: &str) -> ApiResult<u64> {
     raw.parse().map_err(|_| ApiError::not_found(code, what))
 }
 
-async fn list(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Query(q): Query<HashMap<String, String>>) -> ApiResult<Json<Value>> {
+async fn list(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path(id): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+) -> ApiResult<Json<Value>> {
     let channel = id_param(&id, 10003, "Channel")?;
     let a = access(&s, user, channel).await?;
     let limit = q.get("limit").and_then(|l| l.parse().ok()).unwrap_or(50);
@@ -82,26 +110,40 @@ async fn list(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Query(q
         Page::Latest
     };
     let instance = s.ctx();
-    let out = s
-        .db
-        .run(move |c| {
+    let out =
+        s.db.run(move |c| {
             let mut users = views::Users::new(c, &instance);
-            store::messages(c, channel, page, limit)?.iter().map(|m| views::message(c, &mut users, m, channel, a.guild, user)).collect::<anyhow::Result<Vec<_>>>()
+            store::messages(c, channel, page, limit)?
+                .iter()
+                .map(|m| views::message(c, &mut users, m, channel, a.guild, user))
+                .collect::<anyhow::Result<Vec<_>>>()
         })
         .await?;
     Ok(Json(Value::Array(out)))
 }
 
-async fn one(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m)): Path<(String, String)>) -> ApiResult<Json<Value>> {
+async fn one(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path((c, m)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
     let channel = id_param(&c, 10003, "Channel")?;
     let mid = id_param(&m, 10008, "Message")?;
     let a = access(&s, user, channel).await?;
     let instance = s.ctx();
-    let v = s
-        .db
-        .run(move |c| {
-            let Some(m) = store::message(c, channel, mid)? else { return Ok(Err(ApiError::not_found(10008, "Message"))) };
-            Ok(Ok(views::message(c, &mut views::Users::new(c, &instance), &m, channel, a.guild, user)?))
+    let v =
+        s.db.run(move |c| {
+            let Some(m) = store::message(c, channel, mid)? else {
+                return Ok(Err(ApiError::not_found(10008, "Message")));
+            };
+            Ok(Ok(views::message(
+                c,
+                &mut views::Users::new(c, &instance),
+                &m,
+                channel,
+                a.guild,
+                user,
+            )?))
         })
         .await??;
     Ok(Json(v))
@@ -131,51 +173,87 @@ struct AttachmentRef {
 
 fn check_content(content: &str) -> ApiResult<()> {
     if content.trim().is_empty() {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, 50006, "Cannot send an empty message"));
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            50006,
+            "Cannot send an empty message",
+        ));
     }
     if content.chars().count() > 4000 {
-        return Err(ApiError::field("content", "Must be 4000 or fewer in length."));
+        return Err(ApiError::field(
+            "content",
+            "Must be 4000 or fewer in length.",
+        ));
     }
     Ok(())
 }
 
-async fn send(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Json(b): Json<SendBody>) -> ApiResult<Json<Value>> {
+async fn send(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path(id): Path<String>,
+    Json(b): Json<SendBody>,
+) -> ApiResult<Json<Value>> {
     let channel = id_param(&id, 10003, "Channel")?;
     let a = access(&s, user, channel).await?;
     if !matches!(a.kind, 0 | 1 | 2 | 3 | 5) {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, 50008, "Cannot send messages in a non-text channel"));
+        return Err(ApiError::new(
+            StatusCode::BAD_REQUEST,
+            50008,
+            "Cannot send messages in a non-text channel",
+        ));
     }
     let content = b.content;
     if b.attachments.is_empty() || !content.is_empty() {
         check_content(&content)?;
     }
     if b.attachments.len() > 10 {
-        return Err(ApiError::field("attachments", "10 fichiers au plus par message."));
+        return Err(ApiError::field(
+            "attachments",
+            "10 fichiers au plus par message.",
+        ));
     }
     let mut files = Vec::new();
     for f in &b.attachments {
-        let name = if f.is_spoiler && !f.filename.starts_with("SPOILER_") { format!("SPOILER_{}", f.filename) } else { f.filename.clone() };
-        let mut row = s.media.claim(user, channel, &f.uploaded_filename, s.ids.next(), &name)?;
+        let name = if f.is_spoiler && !f.filename.starts_with("SPOILER_") {
+            format!("SPOILER_{}", f.filename)
+        } else {
+            f.filename.clone()
+        };
+        let mut row = s
+            .media
+            .claim(user, channel, &f.uploaded_filename, s.ids.next(), &name)?;
         row.description = f.description.clone().filter(|d| !d.trim().is_empty());
         row.duration_secs = f.duration_secs;
         row.waveform = f.waveform.clone();
         files.push(row);
     }
-    let nonce = b.nonce.map(|n| n.as_str().map(str::to_owned).unwrap_or_else(|| n.to_string()));
-    let reference = b.message_reference.as_ref().and_then(|r| r["message_id"].as_str()).and_then(|m| m.parse().ok());
+    let nonce = b.nonce.map(|n| {
+        n.as_str()
+            .map(str::to_owned)
+            .unwrap_or_else(|| n.to_string())
+    });
+    let reference = b
+        .message_reference
+        .as_ref()
+        .and_then(|r| r["message_id"].as_str())
+        .and_then(|m| m.parse().ok());
     let id = s.ids.next();
     let instance = s.ctx();
     let dm = a.guild.is_none();
     let audience = a.audience.clone();
-    let (msg, opened) = s
-        .db
-        .run(move |c| {
+    let (msg, opened) =
+        s.db.run(move |c| {
             if dm && a.kind == 1 {
                 let other = audience.iter().copied().find(|u| *u != user);
                 if let Some(o) = other
                     && store::relationship(c, o, user)?.is_some_and(|(k, _)| k == store::BLOCKED)
                 {
-                    return Ok(Err(ApiError::new(StatusCode::FORBIDDEN, 50007, "Cannot send messages to this user")));
+                    return Ok(Err(ApiError::new(
+                        StatusCode::FORBIDDEN,
+                        50007,
+                        "Cannot send messages to this user",
+                    )));
                 }
             }
             store::insert_message(c, id, channel, user, &content, reference, nonce.as_deref())?;
@@ -183,7 +261,15 @@ async fn send(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Json(b)
                 store::insert_attachment(c, id, f)?;
             }
             let mut users = views::Users::new(c, &instance);
-            let stored = store::StoredMessage { id, author_id: user, content, kind: if reference.is_some() { 19 } else { 0 }, edited_ms: None, reference_id: reference, nonce };
+            let stored = store::StoredMessage {
+                id,
+                author_id: user,
+                content,
+                kind: if reference.is_some() { 19 } else { 0 },
+                edited_ms: None,
+                reference_id: reference,
+                nonce,
+            };
             let msg = views::message(c, &mut users, &stored, channel, a.guild, user)?;
             // The first message of a DM makes it appear for the other people.
             let mut opened = Vec::new();
@@ -207,7 +293,12 @@ struct EditBody {
     content: Option<String>,
 }
 
-async fn edit(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m)): Path<(String, String)>, Json(b): Json<EditBody>) -> ApiResult<Json<Value>> {
+async fn edit(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path((c, m)): Path<(String, String)>,
+    Json(b): Json<EditBody>,
+) -> ApiResult<Json<Value>> {
     let channel = id_param(&c, 10003, "Channel")?;
     let mid = id_param(&m, 10008, "Message")?;
     let a = access(&s, user, channel).await?;
@@ -216,12 +307,17 @@ async fn edit(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m)): Path<(String, Str
     }
     let instance = s.ctx();
     let guild = a.guild;
-    let msg = s
-        .db
-        .run(move |c| {
-            let Some(m) = store::message(c, channel, mid)? else { return Ok(Err(ApiError::not_found(10008, "Message"))) };
+    let msg =
+        s.db.run(move |c| {
+            let Some(m) = store::message(c, channel, mid)? else {
+                return Ok(Err(ApiError::not_found(10008, "Message")));
+            };
             if m.author_id != user {
-                return Ok(Err(ApiError::new(StatusCode::FORBIDDEN, 50005, "Cannot edit a message authored by another user")));
+                return Ok(Err(ApiError::new(
+                    StatusCode::FORBIDDEN,
+                    50005,
+                    "Cannot edit a message authored by another user",
+                )));
             }
             if let Some(content) = &b.content
                 && *content != m.content
@@ -229,22 +325,39 @@ async fn edit(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m)): Path<(String, Str
                 store::edit_message(c, mid, content, now_ms())?;
             }
             let m = store::message(c, channel, mid)?.expect("still there");
-            Ok(Ok(views::message(c, &mut views::Users::new(c, &instance), &m, channel, guild, user)?))
+            Ok(Ok(views::message(
+                c,
+                &mut views::Users::new(c, &instance),
+                &m,
+                channel,
+                guild,
+                user,
+            )?))
         })
         .await??;
     s.hub.send_to(&a.audience, "MESSAGE_UPDATE", &msg);
     Ok(Json(msg))
 }
 
-async fn remove(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m)): Path<(String, String)>) -> ApiResult<StatusCode> {
+async fn remove(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path((c, m)): Path<(String, String)>,
+) -> ApiResult<StatusCode> {
     let channel = id_param(&c, 10003, "Channel")?;
     let mid = id_param(&m, 10008, "Message")?;
     let a = access(&s, user, channel).await?;
     let moderator = a.moderator;
     s.db.run(move |c| {
-        let Some(m) = store::message(c, channel, mid)? else { return Ok(Err(ApiError::not_found(10008, "Message"))) };
+        let Some(m) = store::message(c, channel, mid)? else {
+            return Ok(Err(ApiError::not_found(10008, "Message")));
+        };
         if m.author_id != user && !moderator {
-            return Ok(Err(ApiError::new(StatusCode::FORBIDDEN, 50013, "Missing Permissions")));
+            return Ok(Err(ApiError::new(
+                StatusCode::FORBIDDEN,
+                50013,
+                "Missing Permissions",
+            )));
         }
         let files = store::attachments(c, mid)?;
         store::delete_message(c, mid)?;
@@ -261,7 +374,11 @@ async fn remove(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m)): Path<(String, S
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn typing(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>) -> ApiResult<StatusCode> {
+async fn typing(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path(id): Path<String>,
+) -> ApiResult<StatusCode> {
     let channel = id_param(&id, 10003, "Channel")?;
     let a = access(&s, user, channel).await?;
     let others: Vec<u64> = a.audience.iter().copied().filter(|u| *u != user).collect();
@@ -273,8 +390,22 @@ async fn typing(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>) -> Ap
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn ack() -> Json<Value> {
-    Json(json!({ "token": null }))
+/// Remembers what `user` has read, for unread markers after a restart and on their other devices.
+async fn ack(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path((c, m)): Path<(String, String)>,
+) -> ApiResult<Json<Value>> {
+    let channel = id_param(&c, 10003, "Channel")?;
+    let mid = id_param(&m, 10008, "Message")?;
+    access(&s, user, channel).await?;
+    s.db.run(move |c| store::ack(c, user, channel, mid)).await?;
+    s.hub.send_to(
+        &[user],
+        "MESSAGE_ACK",
+        &json!({ "channel_id": channel.to_string(), "message_id": mid.to_string(), "version": 0 }),
+    );
+    Ok(Json(json!({ "token": null })))
 }
 
 fn emoji(raw: &str) -> ApiResult<Emoji> {
@@ -296,15 +427,18 @@ fn reaction_event(user: u64, channel: u64, message: u64, guild: Option<u64>, e: 
     ev
 }
 
-async fn react(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m, e)): Path<(String, String, String)>) -> ApiResult<StatusCode> {
+async fn react(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path((c, m, e)): Path<(String, String, String)>,
+) -> ApiResult<StatusCode> {
     let channel = id_param(&c, 10003, "Channel")?;
     let mid = id_param(&m, 10008, "Message")?;
     let e = emoji(&e)?;
     let a = access(&s, user, channel).await?;
     let e2 = e.clone();
-    let added = s
-        .db
-        .run(move |c| {
+    let added =
+        s.db.run(move |c| {
             if store::message(c, channel, mid)?.is_none() {
                 return Ok(Err(ApiError::not_found(10008, "Message")));
             }
@@ -312,44 +446,77 @@ async fn react(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m, e)): Path<(String,
         })
         .await??;
     if added {
-        s.hub.send_to(&a.audience, "MESSAGE_REACTION_ADD", &reaction_event(user, channel, mid, a.guild, &e));
+        s.hub.send_to(
+            &a.audience,
+            "MESSAGE_REACTION_ADD",
+            &reaction_event(user, channel, mid, a.guild, &e),
+        );
     }
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn unreact_legacy(st: Ext<Shared>, me: Me, Path((c, m, e)): Path<(String, String, String)>) -> ApiResult<StatusCode> {
+async fn unreact_legacy(
+    st: Ext<Shared>,
+    me: Me,
+    Path((c, m, e)): Path<(String, String, String)>,
+) -> ApiResult<StatusCode> {
     unreact(st, me, Path((c, m, e, "0".into(), "@me".into()))).await
 }
 
-async fn unreact(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m, e, _kind, who)): Path<(String, String, String, String, String)>) -> ApiResult<StatusCode> {
+async fn unreact(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path((c, m, e, _kind, who)): Path<(String, String, String, String, String)>,
+) -> ApiResult<StatusCode> {
     let channel = id_param(&c, 10003, "Channel")?;
     let mid = id_param(&m, 10008, "Message")?;
     let e = emoji(&e)?;
     let a = access(&s, user, channel).await?;
-    let target = if who == "@me" { user } else { id_param(&who, 10013, "User")? };
+    let target = if who == "@me" {
+        user
+    } else {
+        id_param(&who, 10013, "User")?
+    };
     if target != user && !a.moderator {
-        return Err(ApiError::new(StatusCode::FORBIDDEN, 50013, "Missing Permissions"));
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            50013,
+            "Missing Permissions",
+        ));
     }
     let e2 = e.clone();
-    let removed = s.db.run(move |c| store::remove_reaction(c, mid, target, &e2)).await?;
+    let removed =
+        s.db.run(move |c| store::remove_reaction(c, mid, target, &e2))
+            .await?;
     if removed {
-        s.hub.send_to(&a.audience, "MESSAGE_REACTION_REMOVE", &reaction_event(target, channel, mid, a.guild, &e));
+        s.hub.send_to(
+            &a.audience,
+            "MESSAGE_REACTION_REMOVE",
+            &reaction_event(target, channel, mid, a.guild, &e),
+        );
     }
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn reactors(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m, e)): Path<(String, String, String)>, Query(q): Query<HashMap<String, String>>) -> ApiResult<Json<Value>> {
+async fn reactors(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path((c, m, e)): Path<(String, String, String)>,
+    Query(q): Query<HashMap<String, String>>,
+) -> ApiResult<Json<Value>> {
     let channel = id_param(&c, 10003, "Channel")?;
     let mid = id_param(&m, 10008, "Message")?;
     let e = emoji(&e)?;
     access(&s, user, channel).await?;
     let limit = q.get("limit").and_then(|l| l.parse().ok()).unwrap_or(25);
     let instance = s.ctx();
-    let out = s
-        .db
-        .run(move |c| {
+    let out =
+        s.db.run(move |c| {
             let mut users = views::Users::new(c, &instance);
-            store::reaction_users(c, mid, &e, limit)?.into_iter().map(|u| users.get(u)).collect::<anyhow::Result<Vec<_>>>()
+            store::reaction_users(c, mid, &e, limit)?
+                .into_iter()
+                .map(|u| users.get(u))
+                .collect::<anyhow::Result<Vec<_>>>()
         })
         .await?;
     Ok(Json(Value::Array(out)))

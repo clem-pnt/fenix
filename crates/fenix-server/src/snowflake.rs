@@ -13,7 +13,10 @@ pub struct Snowflakes {
 
 impl Snowflakes {
     pub fn new(worker: u16) -> Self {
-        Self { worker: u64::from(worker & 0x3ff), state: Mutex::new((0, 0)) }
+        Self {
+            worker: u64::from(worker & 0x3ff),
+            state: Mutex::new((0, 0)),
+        }
     }
 
     pub fn next(&self) -> u64 {
@@ -36,7 +39,10 @@ impl Snowflakes {
 }
 
 pub fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 pub fn timestamp_ms(id: u64) -> u64 {

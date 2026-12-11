@@ -17,7 +17,11 @@ pub struct Users<'a> {
 
 impl<'a> Users<'a> {
     pub fn new(c: &'a Connection, ctx: &'a crate::Ctx) -> Self {
-        Self { c, ctx, cache: HashMap::new() }
+        Self {
+            c,
+            ctx,
+            cache: HashMap::new(),
+        }
     }
 
     pub fn get(&mut self, id: u64) -> Result<Value> {
@@ -33,19 +37,37 @@ impl<'a> Users<'a> {
 
 /// Where join messages go: the first text channel.
 pub fn system_channel(c: &Connection, guild: u64) -> Result<Option<u64>> {
-    Ok(store::guild_channels(c, guild)?.into_iter().find(|ch| ch.kind == 0).map(|ch| ch.id))
+    Ok(store::guild_channels(c, guild)?
+        .into_iter()
+        .find(|ch| ch.kind == 0)
+        .map(|ch| ch.id))
 }
 
 /// Full guild object, flat properties (the client also accepts them nested under `properties`).
 /// `with_users` embeds users in members (GUILD_CREATE); READY sends them in `merged_members`.
-pub fn guild(c: &Connection, users: &mut Users, id: u64, me: u64, with_users: bool) -> Result<Value> {
+pub fn guild(
+    c: &Connection,
+    users: &mut Users,
+    id: u64,
+    me: u64,
+    with_users: bool,
+) -> Result<Value> {
     let g = store::guild(c, id)?.ok_or_else(|| anyhow!("unknown guild {id}"))?;
-    let channels: Vec<Value> = store::guild_channels(c, id)?.iter().map(|ch| json::channel(ch, None)).collect();
+    let channels: Vec<Value> = store::guild_channels(c, id)?
+        .iter()
+        .map(|ch| json::channel(ch, None))
+        .collect();
     let roles: Vec<Value> = store::roles(c, id)?.iter().map(json::role).collect();
     let members = store::members(c, id)?;
-    let joined = members.iter().find(|m| m.user_id == me).map(|m| json::iso(m.joined_ms));
+    let joined = members
+        .iter()
+        .find(|m| m.user_id == me)
+        .map(|m| json::iso(m.joined_ms));
     let member_objs: Vec<Value> = if with_users {
-        members.iter().map(|m| Ok(json::member(m, Some(users.get(m.user_id)?)))).collect::<Result<_>>()?
+        members
+            .iter()
+            .map(|m| Ok(json::member(m, Some(users.get(m.user_id)?))))
+            .collect::<Result<_>>()?
     } else {
         Vec::new()
     };
@@ -90,7 +112,14 @@ pub fn guild(c: &Connection, users: &mut Users, id: u64, me: u64, with_users: bo
 }
 
 /// A stored message as `viewer` sees it (reactions carry `me`).
-pub fn message(c: &Connection, users: &mut Users, m: &store::StoredMessage, channel: u64, guild: Option<u64>, viewer: u64) -> Result<Value> {
+pub fn message(
+    c: &Connection,
+    users: &mut Users,
+    m: &store::StoredMessage,
+    channel: u64,
+    guild: Option<u64>,
+    viewer: u64,
+) -> Result<Value> {
     let mut v = json::message(&json::MessageRow {
         id: m.id,
         channel_id: channel,
@@ -116,15 +145,23 @@ pub fn message(c: &Connection, users: &mut Users, m: &store::StoredMessage, chan
         })
         .collect();
     v["reactions"] = Value::Array(reactions);
-    let files: Vec<Value> = store::attachments(c, m.id)?.iter().map(|a| crate::media::attachment_json(&users.ctx.public_url, a)).collect();
+    let files: Vec<Value> = store::attachments(c, m.id)?
+        .iter()
+        .map(|a| crate::media::attachment_json(&users.ctx.public_url, a))
+        .collect();
     v["attachments"] = Value::Array(files);
+    v["pinned"] = json!(store::is_pinned(c, m.id)?);
     Ok(v)
 }
 
 /// A DM or group DM as `viewer` sees it: `recipients` are the other people.
 pub fn private_channel(c: &Connection, users: &mut Users, id: u64, viewer: u64) -> Result<Value> {
     let row = store::channel(c, id)?.ok_or_else(|| anyhow!("unknown channel {id}"))?;
-    let others: Vec<Value> = store::recipients(c, id)?.into_iter().filter(|u| *u != viewer).map(|u| users.get(u)).collect::<Result<_>>()?;
+    let others: Vec<Value> = store::recipients(c, id)?
+        .into_iter()
+        .filter(|u| *u != viewer)
+        .map(|u| users.get(u))
+        .collect::<Result<_>>()?;
     let mut v = json::channel(&row, Some(others));
     if row.kind == 3 {
         v["owner_id"] = json!(store::channel_owner(c, id)?.map(|o| o.to_string()));
@@ -166,7 +203,12 @@ pub fn presence_audience(c: &Connection, user: u64) -> Result<Vec<u64>> {
     for g in store::guilds_of(c, user)? {
         out.extend(store::member_ids(c, g)?);
     }
-    out.extend(store::relationships(c, user)?.into_iter().filter(|(_, k, _)| *k == store::FRIEND).map(|(u, _, _)| u));
+    out.extend(
+        store::relationships(c, user)?
+            .into_iter()
+            .filter(|(_, k, _)| *k == store::FRIEND)
+            .map(|(u, _, _)| u),
+    );
     out.sort_unstable();
     out.dedup();
     out.retain(|u| *u != user);
@@ -174,7 +216,11 @@ pub fn presence_audience(c: &Connection, user: u64) -> Result<Vec<u64>> {
 }
 
 /// READY_SUPPLEMENTAL: who is online, per guild (in READY order) and among friends.
-pub fn ready_supplemental(c: &Connection, me: u64, online: &HashMap<u64, &'static str>) -> Result<Value> {
+pub fn ready_supplemental(
+    c: &Connection,
+    me: u64,
+    online: &HashMap<u64, &'static str>,
+) -> Result<Value> {
     let mut guilds = Vec::new();
     let mut ids = Vec::new();
     for gid in store::guilds_of(c, me)? {
@@ -199,7 +245,13 @@ pub fn ready_supplemental(c: &Connection, me: u64, online: &HashMap<u64, &'stati
     }))
 }
 
-pub fn ready(c: &Connection, instance: &crate::Ctx, me: u64, session_id: &str, gateway_url: &str) -> Result<Value> {
+pub fn ready(
+    c: &Connection,
+    instance: &crate::Ctx,
+    me: u64,
+    session_id: &str,
+    gateway_url: &str,
+) -> Result<Value> {
     let me_row = store::user(c, me)?.ok_or_else(|| anyhow!("unknown user {me}"))?;
     let mut users = Users::new(c, instance);
     let mut guilds = Vec::new();
@@ -208,15 +260,30 @@ pub fn ready(c: &Connection, instance: &crate::Ctx, me: u64, session_id: &str, g
     for gid in store::guilds_of(c, me)? {
         guilds.push(guild(c, &mut users, gid, me, false)?);
         let members = store::members(c, gid)?;
-        merged.push(members.iter().map(|m| json::member(m, None)).collect::<Vec<_>>());
+        merged.push(
+            members
+                .iter()
+                .map(|m| json::member(m, None))
+                .collect::<Vec<_>>(),
+        );
         for m in &members {
             if m.user_id != me && !known.contains(&m.user_id) {
                 known.push(m.user_id);
             }
         }
     }
-    let private: Vec<Value> = store::private_channels(c, me)?.iter().map(|ch| private_channel(c, &mut users, ch.id, me)).collect::<Result<_>>()?;
-    let relationships: Vec<Value> = store::relationships(c, me)?.into_iter().map(|(u, k, since)| relationship(&mut users, u, k, since)).collect::<Result<_>>()?;
+    let read_state: Vec<Value> = store::read_states(c, me)?
+        .into_iter()
+        .map(|(ch, m)| json!({ "id": ch.to_string(), "last_message_id": m.to_string(), "mention_count": 0, "last_pin_timestamp": null }))
+        .collect();
+    let private: Vec<Value> = store::private_channels(c, me)?
+        .iter()
+        .map(|ch| private_channel(c, &mut users, ch.id, me))
+        .collect::<Result<_>>()?;
+    let relationships: Vec<Value> = store::relationships(c, me)?
+        .into_iter()
+        .map(|(u, k, since)| relationship(&mut users, u, k, since))
+        .collect::<Result<_>>()?;
     let users_list: Vec<Value> = known.iter().map(|u| users.get(*u)).collect::<Result<_>>()?;
     Ok(json!({
         "v": 9,
@@ -229,7 +296,7 @@ pub fn ready(c: &Connection, instance: &crate::Ctx, me: u64, session_id: &str, g
         "users": users_list,
         "private_channels": private,
         "relationships": relationships,
-        "read_state": { "entries": [], "partial": false, "version": 0 },
+        "read_state": { "entries": read_state, "partial": false, "version": 0 },
         "user_guild_settings": { "entries": [], "partial": false, "version": 0 },
         "guild_join_requests": [],
         "connected_accounts": [],

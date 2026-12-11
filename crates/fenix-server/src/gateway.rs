@@ -22,11 +22,22 @@ async fn send(ws: &mut WebSocket, v: Value) -> bool {
 }
 
 async fn close(ws: &mut WebSocket, code: u16, reason: &str) {
-    drop(ws.send(Message::Close(Some(CloseFrame { code, reason: reason.to_owned().into() }))).await);
+    drop(
+        ws.send(Message::Close(Some(CloseFrame {
+            code,
+            reason: reason.to_owned().into(),
+        })))
+        .await,
+    );
 }
 
 async fn session(s: Shared, mut ws: WebSocket) {
-    if !send(&mut ws, json!({ "op": 10, "d": { "heartbeat_interval": HEARTBEAT_MS } })).await {
+    if !send(
+        &mut ws,
+        json!({ "op": 10, "d": { "heartbeat_interval": HEARTBEAT_MS } }),
+    )
+    .await
+    {
         return;
     }
     let mut seq: u64 = 0;
@@ -37,11 +48,14 @@ async fn session(s: Shared, mut ws: WebSocket) {
             _ => return,
         };
         let Message::Text(text) = msg else { continue };
-        let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
+        let Ok(v) = serde_json::from_str::<Value>(&text) else {
+            continue;
+        };
         match v["op"].as_u64() {
             Some(2) => {
                 let token = v["d"]["token"].as_str().unwrap_or_default().to_owned();
-                let status = Status::parse(v["d"]["presence"]["status"].as_str().unwrap_or("online"));
+                let status =
+                    Status::parse(v["d"]["presence"]["status"].as_str().unwrap_or("online"));
                 let found = s.db.run(move |c| store::user_for_token(c, &token)).await;
                 match found {
                     Ok(Some(u)) => break (u, status),
@@ -65,7 +79,9 @@ async fn session(s: Shared, mut ws: WebSocket) {
     let session_id = format!("{:016x}{sid:08x}", s.ids.next());
     let instance = s.ctx();
     let gw = crate::http::gateway_url(&s.cfg.public_url);
-    let ready = s.db.run(move |c| views::ready(c, &instance, user, &session_id, &gw)).await;
+    let ready =
+        s.db.run(move |c| views::ready(c, &instance, user, &session_id, &gw))
+            .await;
     let ready = match ready {
         Ok(r) => r,
         Err(e) => {
@@ -76,14 +92,26 @@ async fn session(s: Shared, mut ws: WebSocket) {
         }
     };
     seq += 1;
-    if !send(&mut ws, json!({ "op": 0, "t": "READY", "s": seq, "d": ready })).await {
+    if !send(
+        &mut ws,
+        json!({ "op": 0, "t": "READY", "s": seq, "d": ready }),
+    )
+    .await
+    {
         end(&s, sid, user).await;
         return;
     }
     let online = s.hub.statuses();
-    if let Ok(sup) = s.db.run(move |c| views::ready_supplemental(c, user, &online)).await {
+    if let Ok(sup) =
+        s.db.run(move |c| views::ready_supplemental(c, user, &online))
+            .await
+    {
         seq += 1;
-        let _ = send(&mut ws, json!({ "op": 0, "t": "READY_SUPPLEMENTAL", "s": seq, "d": sup })).await;
+        let _ = send(
+            &mut ws,
+            json!({ "op": 0, "t": "READY_SUPPLEMENTAL", "s": seq, "d": sup }),
+        )
+        .await;
     }
     presence::announce(&s, user, before).await;
     tracing::info!(user, sid, "gateway session ready");

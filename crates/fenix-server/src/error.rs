@@ -14,7 +14,12 @@ pub struct ApiError {
 
 impl ApiError {
     pub fn new(status: StatusCode, code: u32, message: impl Into<String>) -> Self {
-        Self { status, code, message: message.into(), fields: None }
+        Self {
+            status,
+            code,
+            message: message.into(),
+            fields: None,
+        }
     }
     pub fn unauthorized() -> Self {
         Self::new(StatusCode::UNAUTHORIZED, 0, "401: Unauthorized")
@@ -28,7 +33,8 @@ impl ApiError {
     /// Form error the login and register screens put under the right field.
     pub fn field(field: &str, message: &str) -> Self {
         let mut e = Self::new(StatusCode::BAD_REQUEST, 50035, "Invalid Form Body");
-        e.fields = Some(json!({ field: { "_errors": [{ "code": "INVALID", "message": message }] } }));
+        e.fields =
+            Some(json!({ field: { "_errors": [{ "code": "INVALID", "message": message }] } }));
         e
     }
 }
@@ -36,7 +42,11 @@ impl ApiError {
 impl From<anyhow::Error> for ApiError {
     fn from(e: anyhow::Error) -> Self {
         tracing::error!("internal error: {e:#}");
-        Self::new(StatusCode::INTERNAL_SERVER_ERROR, 0, "Internal Server Error")
+        Self::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            0,
+            "Internal Server Error",
+        )
     }
 }
 

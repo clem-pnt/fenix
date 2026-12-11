@@ -7,7 +7,8 @@ use std::sync::{Arc, Mutex};
 use anyhow::Result;
 use rusqlite::Connection;
 
-const MIGRATIONS: &[&str] = &[r#"
+const MIGRATIONS: &[&str] = &[
+    r#"
 CREATE TABLE users (
     id INTEGER PRIMARY KEY,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
@@ -74,7 +75,8 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_by_channel ON messages(channel_id, id);
 CREATE INDEX members_by_user ON members(user_id);
-"#, r#"
+"#,
+    r#"
 CREATE TABLE invites (
     code TEXT PRIMARY KEY,
     guild_id INTEGER NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
@@ -104,7 +106,8 @@ CREATE TABLE relationships (
     PRIMARY KEY (user_id, other_id)
 );
 ALTER TABLE channels ADD COLUMN owner_id INTEGER;
-"#, r#"
+"#,
+    r#"
 CREATE TABLE attachments (
     id INTEGER PRIMARY KEY,
     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -120,7 +123,28 @@ CREATE TABLE attachments (
     waveform TEXT
 );
 CREATE INDEX attachments_by_message ON attachments(message_id);
-"#];
+"#,
+    r#"
+CREATE TABLE bans (
+    guild_id INTEGER NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    reason TEXT,
+    PRIMARY KEY (guild_id, user_id)
+);
+CREATE TABLE pins (
+    channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    pinned_ms INTEGER NOT NULL,
+    PRIMARY KEY (channel_id, message_id)
+);
+CREATE TABLE read_states (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    last_message_id INTEGER NOT NULL,
+    PRIMARY KEY (user_id, channel_id)
+);
+"#,
+];
 
 #[derive(Clone)]
 pub struct Db(Arc<Mutex<Connection>>);
@@ -149,7 +173,10 @@ impl Db {
     }
 
     /// Runs `f` on the connection from a blocking thread so the async runtime never waits on disk.
-    pub async fn run<T: Send + 'static>(&self, f: impl FnOnce(&mut Connection) -> Result<T> + Send + 'static) -> Result<T> {
+    pub async fn run<T: Send + 'static>(
+        &self,
+        f: impl FnOnce(&mut Connection) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
         let db = self.0.clone();
         tokio::task::spawn_blocking(move || {
             let mut conn = db.lock().expect("db lock");
@@ -166,7 +193,10 @@ mod tests {
     #[tokio::test]
     async fn migrations_apply_once() {
         let db = Db::memory().unwrap();
-        let v: usize = db.run(|c| Ok(c.pragma_query_value(None, "user_version", |r| r.get(0))?)).await.unwrap();
+        let v: usize = db
+            .run(|c| Ok(c.pragma_query_value(None, "user_version", |r| r.get(0))?))
+            .await
+            .unwrap();
         assert_eq!(v, MIGRATIONS.len());
     }
 }

@@ -12,11 +12,12 @@ pub mod hub;
 pub mod identity;
 pub mod invites;
 pub mod json;
+pub mod manage;
 pub mod media;
 pub mod messages;
 pub mod presence;
-pub mod social;
 pub mod snowflake;
+pub mod social;
 pub mod store;
 pub mod views;
 
@@ -58,18 +59,47 @@ impl std::fmt::Display for Ctx {
 }
 
 impl State {
-    pub fn new(cfg: config::Config, id: identity::Identity, db: db::Db, media_dir: PathBuf) -> Shared {
-        Arc::new(State { cfg, id, db, ids: snowflake::Snowflakes::new(1), hub: hub::Hub::default(), media: media::Store::new(media_dir) })
+    pub fn new(
+        cfg: config::Config,
+        id: identity::Identity,
+        db: db::Db,
+        media_dir: PathBuf,
+    ) -> Shared {
+        Arc::new(State {
+            cfg,
+            id,
+            db,
+            ids: snowflake::Snowflakes::new(1),
+            hub: hub::Hub::default(),
+            media: media::Store::new(media_dir),
+        })
     }
 
     /// Throwaway instance on an in-memory database and a temporary media directory.
     pub fn ephemeral(name: &str, public_url: &str) -> anyhow::Result<Shared> {
-        let cfg = config::Config { name: name.to_owned(), listen: "127.0.0.1:0".parse()?, public_url: public_url.to_owned(), open_registration: true };
-        let dir = std::env::temp_dir().join(format!("fenix-{name}-{}-{}", std::process::id(), auth::new_token().replace(['.', '-', '_'], "")));
-        Ok(Self::new(cfg, identity::Identity::generate(name)?, db::Db::memory()?, dir))
+        let cfg = config::Config {
+            name: name.to_owned(),
+            listen: "127.0.0.1:0".parse()?,
+            public_url: public_url.to_owned(),
+            open_registration: true,
+        };
+        let dir = std::env::temp_dir().join(format!(
+            "fenix-{name}-{}-{}",
+            std::process::id(),
+            auth::new_token().replace(['.', '-', '_'], "")
+        ));
+        Ok(Self::new(
+            cfg,
+            identity::Identity::generate(name)?,
+            db::Db::memory()?,
+            dir,
+        ))
     }
 
     pub fn ctx(&self) -> Ctx {
-        Ctx { name: self.id.name.clone(), public_url: self.cfg.public_url.trim_end_matches('/').to_owned() }
+        Ctx {
+            name: self.id.name.clone(),
+            public_url: self.cfg.public_url.trim_end_matches('/').to_owned(),
+        }
     }
 }

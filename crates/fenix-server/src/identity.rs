@@ -17,7 +17,9 @@ pub struct Identity {
 /// Instance names: 2 to 32 lowercase ASCII letters, digits or hyphens, not starting or ending with a hyphen.
 pub fn valid_instance_name(name: &str) -> bool {
     (2..=32).contains(&name.len())
-        && name.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         && !name.starts_with('-')
         && !name.ends_with('-')
 }
@@ -28,14 +30,25 @@ impl Identity {
             bail!("invalid instance name {name:?}: use 2-32 lowercase letters, digits or hyphens");
         }
         let key = SigningKey::generate(&mut rand::rngs::OsRng);
-        Ok(Self { name: name.to_owned(), key })
+        Ok(Self {
+            name: name.to_owned(),
+            key,
+        })
     }
 
     pub fn load(name: &str, key_file: &Path) -> Result<Self> {
-        let raw = std::fs::read_to_string(key_file).with_context(|| format!("reading {}", key_file.display()))?;
-        let bytes = URL_SAFE_NO_PAD.decode(raw.trim()).context("instance key is not base64")?;
-        let bytes: [u8; 32] = bytes.try_into().map_err(|_| anyhow::anyhow!("instance key must be 32 bytes"))?;
-        Ok(Self { name: name.to_owned(), key: SigningKey::from_bytes(&bytes) })
+        let raw = std::fs::read_to_string(key_file)
+            .with_context(|| format!("reading {}", key_file.display()))?;
+        let bytes = URL_SAFE_NO_PAD
+            .decode(raw.trim())
+            .context("instance key is not base64")?;
+        let bytes: [u8; 32] = bytes
+            .try_into()
+            .map_err(|_| anyhow::anyhow!("instance key must be 32 bytes"))?;
+        Ok(Self {
+            name: name.to_owned(),
+            key: SigningKey::from_bytes(&bytes),
+        })
     }
 
     pub fn save(&self, key_file: &Path) -> Result<()> {
@@ -71,7 +84,12 @@ impl Identity {
 fn write_private(path: &Path, data: &[u8]) -> Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
-    let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(path).with_context(|| format!("creating {}", path.display()))?;
+    let mut f = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(path)
+        .with_context(|| format!("creating {}", path.display()))?;
     f.write_all(data)?;
     Ok(())
 }
@@ -94,7 +112,16 @@ mod tests {
         for ok in ["aragonite", "my-place", "a1"] {
             assert!(valid_instance_name(ok), "{ok}");
         }
-        for bad in ["", "a", "Aragonite", "-x", "x-", "a.b", "a@b", &"x".repeat(33)] {
+        for bad in [
+            "",
+            "a",
+            "Aragonite",
+            "-x",
+            "x-",
+            "a.b",
+            "a@b",
+            &"x".repeat(33),
+        ] {
             assert!(!valid_instance_name(bad), "{bad}");
         }
     }
@@ -110,7 +137,8 @@ mod tests {
         assert_eq!(id.public_key_b64(), back.public_key_b64());
         assert_eq!(id.handle("clem"), "clem@aragonite");
         let sig = back.sign(b"hello");
-        let sig = ed25519_dalek::Signature::from_slice(&URL_SAFE_NO_PAD.decode(sig).unwrap()).unwrap();
+        let sig =
+            ed25519_dalek::Signature::from_slice(&URL_SAFE_NO_PAD.decode(sig).unwrap()).unwrap();
         id.public_key().verify_strict(b"hello", &sig).unwrap();
         assert!(id.save(&file).is_err(), "never overwrites an existing key");
         std::fs::remove_dir_all(&dir).unwrap();
