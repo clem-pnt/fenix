@@ -5,6 +5,11 @@ pub fn version() -> u32 {
     option_env!("PHX_VERSION_CODE").and_then(|v| v.parse().ok()).unwrap_or(0)
 }
 
+/// Version affichée (`0.3.0`), la même que celle du desktop et du serveur.
+pub fn nom_version() -> &'static str {
+    option_env!("PHX_VERSION_NAME").unwrap_or("dev")
+}
+
 pub const URL: &str = match option_env!("PHX_UPDATE_URL") {
     Some(url) => url,
     // manifeste joint à la dernière release publiée de Fenix

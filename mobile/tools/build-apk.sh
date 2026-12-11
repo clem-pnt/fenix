@@ -8,9 +8,11 @@ export ANDROID_NDK_HOME=$SDK/ndk/27.2.12479018
 export ANDROID_NDK=$ANDROID_NDK_HOME
 ABIS=${ABIS:-"arm64-v8a x86_64"}
 T=""; for a in $ABIS; do T="$T -t $a"; done
-PHX_VERSION_CODE=$(git rev-list --count HEAD)
-# nom de version : celui du dépôt Fenix (Cargo.toml racine)
+# Version : celle de tout Fenix (Cargo.toml racine), voir packaging/VERSIONS.md.
 PHX_VERSION_NAME=$(sed -n 's/^version = "\([^"]*\)"/\1/p' ../Cargo.toml | head -n1)
+mobile=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n1)
+[[ $mobile == "$PHX_VERSION_NAME" ]] || { echo "mobile/Cargo.toml ($mobile) ≠ Cargo.toml racine ($PHX_VERSION_NAME) : packaging/bump-version.sh" >&2; exit 1; }
+PHX_VERSION_CODE=$(../packaging/version-code.sh "$PHX_VERSION_NAME")
 export PHX_VERSION_CODE PHX_VERSION_NAME
 cargo ndk -P 26 $T -o target/jniLibs build --release -p phx-android
 OUT=target/apk; rm -rf $OUT; mkdir -p $OUT/lib
@@ -25,5 +27,14 @@ $BT/d8 --release --min-api 26 --lib $SDK/platforms/android-36/android.jar --outp
 for a in $ABIS; do mkdir -p $OUT/lib/$a; cp target/jniLibs/$a/libphoenix.so $OUT/lib/$a/; done
 (cd $OUT && zip -q -0 -r base.apk lib)
 $BT/zipalign -f -P 16 4 $OUT/base.apk $OUT/aligned.apk
-$BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --out $OUT/fenix.apk $OUT/aligned.apk
+# Clé de release Fenix (toutes les versions publiées doivent être signées par elle, sinon Android
+# refuse la mise à jour) ; clé de debug si elle est absente ou si PHX_DEBUG_KEY=1.
+KS=${FENIX_KEYSTORE:-$HOME/.android/fenix-signing/fenix-release.jks}
+if [[ -f $KS && -z ${PHX_DEBUG_KEY:-} ]]; then
+    PASS=$(cat "$(dirname "$KS")/password")
+    $BT/apksigner sign --ks "$KS" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --out $OUT/fenix.apk $OUT/aligned.apk
+else
+    echo "attention : APK signé avec la clé de debug" >&2
+    $BT/apksigner sign --ks ~/.android/debug.keystore --ks-pass pass:android --key-pass pass:android --out $OUT/fenix.apk $OUT/aligned.apk
+fi
 ls -la $OUT/fenix.apk

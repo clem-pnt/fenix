@@ -536,6 +536,31 @@ fn open_path_in_os(path: &Path) {
     }
 }
 
+/// Installs a downloaded `.deb` over the running one through `pkexec` (the desktop asks for the
+/// password). Returns the installed binary, to restart into, or `None` if refused or failed.
+fn try_install_deb(downloaded: &Path) -> Option<PathBuf> {
+    if Platform::current() != Platform::LinuxDeb
+        || downloaded.extension().is_none_or(|e| e != "deb")
+        || !Path::new("/usr/bin/pkexec").exists()
+    {
+        return None;
+    }
+    let status = std::process::Command::new("/usr/bin/pkexec")
+        .args(["/usr/bin/apt-get", "install", "-y", "--no-install-recommends"])
+        .arg(downloaded)
+        .status()
+        .ok()?;
+    if !status.success() {
+        tracing::warn!(?status, "updater: installing the package failed or was refused");
+        return None;
+    }
+    std::env::current_exe().ok().map(|p| {
+        // The running file was replaced on disk; Linux shows it as "<path> (deleted)".
+        let s = p.to_string_lossy();
+        PathBuf::from(s.strip_suffix(" (deleted)").unwrap_or(&s).to_owned())
+    })
+}
+
 fn try_atomic_replace_appimage(downloaded: &Path) -> Option<PathBuf> {
     #[cfg(unix)]
     {
@@ -652,7 +677,9 @@ pub fn download_and_install(release: ReleaseInfo, on_change: Arc<dyn Fn() + Send
 
         match res {
             Ok(path) => {
-                if let Some(replaced) = try_atomic_replace_appimage(&path) {
+                if let Some(replaced) =
+                    try_atomic_replace_appimage(&path).or_else(|| try_install_deb(&path))
+                {
                     set_status(
                         UpdateStatus::ReadyToRestart {
                             release,
@@ -752,6 +779,21 @@ pub fn parse_changelog(json: &str) -> Vec<ChangelogEntry> {
             }
         })
         .collect()
+}
+
+/// How often a running client looks for a new release.
+pub const CHECK_EVERY: Duration = Duration::from_secs(6 * 3600);
+
+/// True when a periodic check would only hide an update already found or installed.
+pub fn update_pending() -> bool {
+    matches!(
+        status(),
+        UpdateStatus::Available(_)
+            | UpdateStatus::Downloading { .. }
+            | UpdateStatus::Verifying(_)
+            | UpdateStatus::ReadyToRestart { .. }
+            | UpdateStatus::Installed { .. }
+    )
 }
 
 pub fn spawn_check<T: 'static>(include_beta: bool, cx: &mut gpui::Context<T>) {
