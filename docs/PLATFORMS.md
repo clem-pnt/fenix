@@ -120,13 +120,13 @@ On FreeBSD, install the build dependencies and build from the repository root:
 ```sh
 pkg install rust git cmake pkgconf llvm19 fontconfig libxkbcommon wayland vulkan-loader libxcb alsa-lib opus
 export LIBCLANG_PATH=/usr/local/llvm19/lib
-cargo build --locked -p phoenix-app --bin discord-phoenix
+cargo build --locked -p phoenix-app --bin fenix
 ```
 
 From an X11 or Wayland session with a working Vulkan driver, start with demo data to check that the window opens:
 
 ```sh
-PHOENIX_MOCK=1 PHOENIX_MOCK_AUTOLOGIN=1 target/debug/discord-phoenix
+PHOENIX_MOCK=1 PHOENIX_MOCK_AUTOLOGIN=1 target/debug/fenix
 ```
 
 Linux-specific integrations such as the camera picker, screen sharing through the portal, the system tray and global voice shortcuts still need FreeBSD support.

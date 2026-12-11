@@ -39,9 +39,9 @@ opt-level = 2
 debug = false
 
 [patch.crates-io]
-gpui-pre = { git = "https://github.com/clem-pnt/project-phoenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
-gpui-pre-wgpu = { git = "https://github.com/clem-pnt/project-phoenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
-gpui-base = { git = "https://github.com/clem-pnt/project-phoenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
-gpui-pre-linux = { git = "https://github.com/clem-pnt/project-phoenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
-gpui-pre-windows = { git = "https://github.com/clem-pnt/project-phoenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
+gpui-pre = { git = "https://github.com/clem-pnt/fenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
+gpui-pre-wgpu = { git = "https://github.com/clem-pnt/fenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
+gpui-base = { git = "https://github.com/clem-pnt/fenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
+gpui-pre-linux = { git = "https://github.com/clem-pnt/fenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
+gpui-pre-windows = { git = "https://github.com/clem-pnt/fenix", rev = "b473519ab94c68d70355fee0ea16f1b1c87b94e8" }
 cosmic-text = { path = "vendor/cosmic-text" }

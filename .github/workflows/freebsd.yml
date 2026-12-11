@@ -3,7 +3,7 @@ name: FreeBSD build
 on:
   workflow_dispatch:
   push:
-    branches: [fix/issue-89]
+    branches: [main]
 
 permissions:
   contents: read
@@ -26,4 +26,4 @@ jobs:
             pkg install -y rust git cmake pkgconf llvm19 fontconfig libxkbcommon wayland vulkan-loader libxcb alsa-lib opus
           run: |
             export LIBCLANG_PATH=/usr/local/llvm19/lib
-            cargo --config 'profile.dev.package."*".opt-level=0' build --locked -p phoenix-app --bin discord-phoenix
+            cargo --config 'profile.dev.package."*".opt-level=0' build --locked -p phoenix-app --bin fenix

@@ -206,7 +206,7 @@ Requires a recent stable Rust toolchain (`rustup`).
 
 ```sh
 git clone https://github.com/clem-pnt/fenix
-cd project-phoenix
+cd fenix
 cargo run -p phoenix-app --release
 ```
 
