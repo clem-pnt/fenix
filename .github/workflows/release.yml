@@ -11,6 +11,11 @@ on:
         required: false
         default: ""
         type: string
+      draft:
+        description: "Create the GitHub Release as a draft (only visible to maintainers until published)"
+        required: false
+        default: true
+        type: boolean
       prerelease:
         description: "Mark GitHub Release as prerelease"
         required: false
@@ -186,10 +191,11 @@ jobs:
           name: Fenix ${{ needs.prepare.outputs.tag }}
           files: dist/*
           generate_release_notes: true
-          draft: false
+          draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft }}
           prerelease: ${{ needs.prepare.outputs.prerelease == 'true' }}
           body: |
             Unofficial third-party client, not affiliated with or endorsed by Discord Inc.
+            Fenix is an independent fork of [Discord Phoenix](https://github.com/RoxasYTB/project-phoenix) by RoxasYTB and its contributors.
 
             - **Windows (x86_64)**: extract `fenix-${{ needs.prepare.outputs.version }}-windows-x86_64.zip` or run the standalone `.exe`.
             - **Linux (x86_64)**: use the `.AppImage`, `.deb` package, or `.tar.gz` archive.
