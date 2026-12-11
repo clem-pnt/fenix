@@ -110,3 +110,23 @@ Status: never built or run on macOS by the maintainers. Everything below comes f
 - Packaging: no `.app` bundle, signing or notarization. Auto-update to a new `.app` is not wired.
 - `main.rs` allocator tuning is glibc only (no effect on macOS).
 - Global voice keybinds (`keybinds.rs`) use Windows and Linux portal backends only.
+
+## FreeBSD (experimental)
+
+The FreeBSD build targets amd64 and uses GPUI's X11 or Wayland backend. The FreeBSD build workflow checks the desktop executable in a FreeBSD 14.4 VM.
+
+On FreeBSD, install the build dependencies and build from the repository root:
+
+```sh
+pkg install rust git cmake pkgconf llvm19 fontconfig libxkbcommon wayland vulkan-loader libxcb alsa-lib opus
+export LIBCLANG_PATH=/usr/local/llvm19/lib
+cargo build --locked -p phoenix-app --bin discord-phoenix
+```
+
+From an X11 or Wayland session with a working Vulkan driver, start with demo data to check that the window opens:
+
+```sh
+PHOENIX_MOCK=1 PHOENIX_MOCK_AUTOLOGIN=1 target/debug/discord-phoenix
+```
+
+Linux-specific integrations such as the camera picker, screen sharing through the portal, the system tray and global voice shortcuts still need FreeBSD support.
