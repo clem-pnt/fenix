@@ -27,7 +27,7 @@ Fenix has two halves that speak the same language:
 
 - **`fenix-server`**: one small binary and one SQLite file. Run it on a VPS, a home server or a Raspberry Pi
   and you have an *instance*: your community, your data, your rules.
-- **The Fenix client**: a native desktop app (Linux, Windows, macOS, FreeBSD) rendered on the GPU with
+- **The Fenix client**: a native desktop app for Linux (`.deb` for now) rendered on the GPU with
   [GPUI]. No Electron, no Chromium, no JavaScript runtime. It feels like Discord because it was built,
   screen by screen, to match it.
 
@@ -71,8 +71,8 @@ closed with `open_registration = false` in `fenix.toml`.
 
 ## Connect the client
 
-Download a build from the [releases page](https://github.com/clem-pnt/fenix/releases) (macOS builds are
-not notarized: right-click the app and choose **Open** the first time), then point it at your instance:
+Download the `.deb` from the [releases page](https://github.com/clem-pnt/fenix/releases), install it with
+`sudo apt install ./fenix_*_amd64.deb`, then point it at your instance:
 
 ```sh
 FENIX_INSTANCE=https://chat.example.org fenix
@@ -107,7 +107,8 @@ sudo apt install pkg-config libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev
   libvulkan-dev libxcb1-dev libfontconfig-dev libssl-dev libasound2-dev
 ```
 
-**macOS** needs the Xcode command line tools. **Windows** needs the MSVC build tools.
+Fenix targets Linux for now. The code still carries the Windows, macOS and FreeBSD support inherited from
+Discord Phoenix, but it is not built or tested at the moment.
 `scripts/dev-run.sh` gives a much faster edit-build-run loop, see [docs/DEV_LOOP.md](docs/DEV_LOOP.md).
 
 ## Project layout

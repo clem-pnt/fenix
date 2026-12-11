@@ -26,7 +26,7 @@ done
 
 mkdir -p "$WORK/$NAME"
 cp -r "$FHS/bin" "$FHS/share" "$WORK/$NAME/"
-tar -C "$WORK" -czf "$OUT/$NAME.tar.gz" "$NAME"
+[ "${SKIP_TARGZ:-0}" = 1 ] || tar -C "$WORK" -czf "$OUT/$NAME.tar.gz" "$NAME"
 
 DEB="$WORK/deb"
 mkdir -p "$DEB/DEBIAN"; cp -r "$WORK/fhs/usr" "$DEB/"
@@ -40,9 +40,10 @@ Homepage: https://github.com/clem-pnt/fenix
 Section: net
 Priority: optional
 Depends: libc6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1, libxcb1, libfontconfig1, libasound2 | libasound2t64, libssl3 | libssl3t64
-Description: Unofficial native Discord client
- GPU-accelerated desktop client written in Rust with GPUI.
- Not affiliated with or endorsed by Discord Inc.
+Description: Self-hostable Discord-like chat, native client
+ Desktop client for Fenix instances (accounts like you@your-instance),
+ GPU-rendered and written in Rust with GPUI. Not affiliated with or
+ endorsed by Discord Inc.
 CTRL
 dpkg-deb --root-owner-group --build "$DEB" "$OUT/fenix_${DEBVER}_${DEBARCH}.deb"
 

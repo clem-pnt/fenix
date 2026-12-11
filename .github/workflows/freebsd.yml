@@ -1,9 +1,8 @@
 name: FreeBSD build
 
+# Paused: Fenix targets Linux (.deb) for now. Still runnable by hand.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
