@@ -39,7 +39,7 @@ Maintainer: Fenix contributors <noreply@github.com>
 Homepage: https://github.com/clem-pnt/fenix
 Section: net
 Priority: optional
-Depends: libc6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1, libxcb1, libfontconfig1, libasound2 | libasound2t64, libssl3 | libssl3t64
+Depends: libc6, libopus0, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1, libxcb1, libfontconfig1, libasound2 | libasound2t64, libssl3 | libssl3t64
 Description: Self-hostable Discord-like chat, native client
  Desktop client for Fenix instances (accounts like you@your-instance),
  GPU-rendered and written in Rust with GPUI. Not affiliated with or
