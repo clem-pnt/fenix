@@ -1,11 +1,11 @@
 [Unit]
-Description=Discord Phoenix shared offscreen instance for agents (demo data, automation)
+Description=Fenix shared offscreen instance for agents (demo data, automation)
 
 [Service]
 Environment=PHX_AUTOMATION=1
 Environment=PHX_DEV=1
 Environment=PHX_AUTOMATION_NAME=demo
-ExecStart=%h/discord-phoenix/int-bin/automation_host
+ExecStart=%h/fenix/int-bin/automation_host
 Restart=always
 RestartSec=3
 Nice=15

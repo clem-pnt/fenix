@@ -3,7 +3,7 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-pub const APP_DIR: &str = "discord-phoenix";
+pub const APP_DIR: &str = "fenix";
 pub const DATA_DIR_ENV: &str = "PHOENIX_DATA_DIR";
 pub const CONFIG_DIR_ENV: &str = "PHOENIX_CONFIG_DIR";
 

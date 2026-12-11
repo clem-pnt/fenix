@@ -1,7 +1,7 @@
 use std::io;
 use std::path::{Path, PathBuf};
 
-pub const FILE_NAME: &str = "discord-phoenix.desktop";
+pub const FILE_NAME: &str = "fenix.desktop";
 pub const DIR_ENV: &str = "PHOENIX_AUTOSTART_DIR";
 
 pub fn dir() -> Option<PathBuf> {
@@ -90,10 +90,10 @@ mod tests {
 
     #[test]
     fn entry_matches_the_client_layout() {
-        let e = entry(Path::new("/opt/phoenix/discord-phoenix"));
+        let e = entry(Path::new("/opt/phoenix/fenix"));
         assert_eq!(
             e,
-            "[Desktop Entry]\nType=Application\nExec=/opt/phoenix/discord-phoenix\nHidden=false\nNoDisplay=false\nName=discord-phoenix\nIcon=discord-phoenix\nComment=Text and voice chat for gamers.\nX-GNOME-Autostart-enabled=true\n"
+            "[Desktop Entry]\nType=Application\nExec=/opt/phoenix/fenix\nHidden=false\nNoDisplay=false\nName=fenix\nIcon=fenix\nComment=Text and voice chat for gamers.\nX-GNOME-Autostart-enabled=true\n"
         );
         assert!(entry(Path::new("/home/a b/my \"app\"")).contains("Exec=\"/home/a b/my \\\"app\\\"\"\n"));
     }
@@ -102,9 +102,9 @@ mod tests {
     fn install_and_uninstall_in_a_temp_dir() {
         let d = temp_dir("roundtrip");
         assert!(!is_installed_in(&d));
-        install_in(&d, Path::new("/usr/bin/discord-phoenix")).unwrap();
+        install_in(&d, Path::new("/usr/bin/fenix")).unwrap();
         assert!(is_installed_in(&d));
-        assert!(std::fs::read_to_string(d.join(FILE_NAME)).unwrap().contains("Exec=/usr/bin/discord-phoenix\n"));
+        assert!(std::fs::read_to_string(d.join(FILE_NAME)).unwrap().contains("Exec=/usr/bin/fenix\n"));
         uninstall_in(&d).unwrap();
         assert!(!is_installed_in(&d));
         uninstall_in(&d).unwrap();

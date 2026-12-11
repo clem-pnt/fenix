@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 cd "$(dirname "$0")/.."
-bin=discord-phoenix
+bin=fenix
 pkg=phoenix-app
 features=()
 mode=run

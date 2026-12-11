@@ -6,9 +6,9 @@ Releases are built and published automatically by `.github/workflows/release.yml
 
 | Platform | Target | Artifacts |
 |---|---|---|
-| Windows | `x86_64-pc-windows-msvc` | `discord-phoenix-<version>-windows-x86_64.zip`, `discord-phoenix-<version>-windows-x86_64.exe` |
-| Linux | `x86_64-unknown-linux-gnu` | `discord-phoenix-<version>-x86_64.AppImage`, `discord-phoenix_<deb_version>_amd64.deb`, `discord-phoenix-<version>-linux-x86_64.tar.gz` |
-| macOS | Universal (`aarch64-apple-darwin` + `x86_64-apple-darwin` via `lipo`) | `discord-phoenix-<version>-macos-universal.dmg`, `discord-phoenix-<version>-macos-universal.app.zip` |
+| Windows | `x86_64-pc-windows-msvc` | `fenix-<version>-windows-x86_64.zip`, `fenix-<version>-windows-x86_64.exe` |
+| Linux | `x86_64-unknown-linux-gnu` | `fenix-<version>-x86_64.AppImage`, `fenix_<deb_version>_amd64.deb`, `fenix-<version>-linux-x86_64.tar.gz` |
+| macOS | Universal (`aarch64-apple-darwin` + `x86_64-apple-darwin` via `lipo`) | `fenix-<version>-macos-universal.dmg`, `fenix-<version>-macos-universal.app.zip` |
 | Checksums | All | `SHA256SUMS.txt` |
 
 ## Triggering a release

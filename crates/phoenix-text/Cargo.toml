@@ -2,7 +2,7 @@
 name = "phoenix-text"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - markdown, rich text, emoji parsing and fonts"
+description = "Fenix - markdown, rich text, emoji parsing and fonts"
 
 [lib]
 name = "phoenix_text"

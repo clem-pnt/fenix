@@ -6,15 +6,15 @@ actions!(phoenix_menu, [Quit, Hide, HideOthers, ShowAll]);
 pub fn menus() -> Vec<Menu> {
     vec![
         Menu {
-            name: "Discord Phoenix".into(),
+            name: "Fenix".into(),
             items: vec![
                 MenuItem::action("Settings…", crate::ui::settings::OpenSettings),
                 MenuItem::separator(),
-                MenuItem::action("Hide Discord Phoenix", Hide),
+                MenuItem::action("Hide Fenix", Hide),
                 MenuItem::action("Hide Others", HideOthers),
                 MenuItem::action("Show All", ShowAll),
                 MenuItem::separator(),
-                MenuItem::action("Quit Discord Phoenix", Quit),
+                MenuItem::action("Quit Fenix", Quit),
             ],
             disabled: false,
         },

@@ -2,7 +2,7 @@
 name = "phoenix-backend"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - backend data types and services"
+description = "Fenix - backend data types and services"
 
 [lib]
 name = "phoenix_backend"

@@ -2,7 +2,7 @@
 name = "phoenix-shop-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - collectibles shop, quests and checkout"
+description = "Fenix - collectibles shop, quests and checkout"
 
 [lib]
 name = "phoenix_shop_ui"

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-pub const DIR_NAME: &str = "discord-phoenix-automation";
+pub const DIR_NAME: &str = "fenix-automation";
 const REPLY_TIMEOUT: Duration = Duration::from_secs(120);
 const IDLE: Duration = Duration::from_secs(120);
 const PASSIVE: [&str; 3] = ["state", "logs", "ping"];

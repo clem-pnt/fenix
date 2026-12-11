@@ -201,7 +201,7 @@ async fn serve(mut rx: mpsc::UnboundedReceiver<Cmd>, clicks: mpsc::UnboundedSend
                         None => None,
                     };
                     let body = if markup { escape_markup(&t.body) } else { t.body.clone() };
-                    let args = ("Discord Phoenix", live.replaces(t.tag), phoenix_base::APP_ID, t.title.as_str(), body.as_str(), &actions, hints(image.as_ref()), -1i32);
+                    let args = ("Fenix", live.replaces(t.tag), phoenix_base::APP_ID, t.title.as_str(), body.as_str(), &actions, hints(image.as_ref()), -1i32);
                     match proxy.call::<_, _, u32>("Notify", &args).await {
                         Ok(id) => live.shown(t.tag, id, t.target),
                         Err(e) => tracing::warn!("notification failed: {e}"),

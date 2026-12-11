@@ -12,7 +12,7 @@ There are two pieces:
 | Host | What it is | Screenshots |
 | --- | --- | --- |
 | `automation_host` (example) | Offscreen Phoenix on the demo data (MockBackend). It never opens a window and never connects to Discord. | Yes, read from the rendered frame at the real device scale. |
-| `discord-phoenix` with `PHX_AUTOMATION=1` | The real client and its window. | No: the on-screen surface cannot be read back without a GPUI patch. Use the offscreen host for pictures. |
+| `fenix` with `PHX_AUTOMATION=1` | The real client and its window. | No: the on-screen surface cannot be read back without a GPUI patch. Use the offscreen host for pictures. |
 
 ### Shared instance (default for agents)
 
@@ -26,7 +26,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now phoenix-automation.service
 ```
 
-It listens as `demo` (`$XDG_RUNTIME_DIR/discord-phoenix-automation/demo.sock`), with nice 15, CPUQuota 150 % and MemoryMax 1.8 GB.
+It listens as `demo` (`$XDG_RUNTIME_DIR/fenix-automation/demo.sock`), with nice 15, CPUQuota 150 % and MemoryMax 1.8 GB.
 
 The instance serves one agent at a time. The first tool call of a session takes a lease that every call renews for 180 s. While it is held, calls from other sessions get `instance busy` with the remaining time. Call `release` when done (the bridge also releases when its stdin closes). A session is `PHX_MCP_SESSION` when set, otherwise one per MCP process (`mcp-<pid>`) or one per calling shell for `phoenix-mcp call` (`cli-<parent pid>`).
 
@@ -37,7 +37,7 @@ Views of the real account still come from `real_shots`, one at a time: the share
 For QA as a real user (sending, reacting, editing, uploading, joining voice), the same host logs in on the user's account from the keyring:
 
 ```sh
-PHX_AUTOMATION=1 PHX_QA_REAL=1 phoenix-nice ~/discord-phoenix/int-bin/automation_host &
+PHX_AUTOMATION=1 PHX_QA_REAL=1 phoenix-nice ~/fenix/int-bin/automation_host &
 PHX_AUTOMATION_NAME=qa phoenix-mcp call state
 ```
 
@@ -53,20 +53,20 @@ Scenarios live in `scripts/qa/` (see `scripts/qa/README.md`). Each step asserts 
 ## Setup in Claude Code
 
 ```sh
-claude mcp add phoenix -- ~/discord-phoenix/int-bin/phoenix-mcp
+claude mcp add phoenix -- ~/fenix/int-bin/phoenix-mcp
 ```
 
 The bridge picks the socket from `PHX_AUTOMATION_SOCKET` (full path), else `PHX_AUTOMATION_NAME`, else the shared `demo` instance. When the shared instance exists, the bridge only ever talks to it and waits up to 30 s while it restarts (the integrator restarts it after every merge), so a restart never sends an agent's clicks to another Phoenix, such as the user's own window. Only when there is no shared instance does it fall back to the newest socket that accepts a connection. To give a session a stable name across calls:
 
 ```sh
-claude mcp add phoenix -e PHX_MCP_SESSION=qa-menus -- ~/discord-phoenix/int-bin/phoenix-mcp
+claude mcp add phoenix -e PHX_MCP_SESSION=qa-menus -- ~/fenix/int-bin/phoenix-mcp
 ```
 
 For Codex, in `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.phoenix]
-command = "/home/yohan/discord-phoenix/int-bin/phoenix-mcp"
+command = "/home/yohan/fenix/int-bin/phoenix-mcp"
 args = []
 ```
 
@@ -84,7 +84,7 @@ phoenix-mcp tools
 A private instance (for example to test a branch binary) starts with:
 
 ```sh
-PHX_AUTOMATION=1 PHX_AUTOMATION_NAME=mine ~/discord-phoenix/int-bin/automation_host
+PHX_AUTOMATION=1 PHX_AUTOMATION_NAME=mine ~/fenix/int-bin/automation_host
 PHX_AUTOMATION_NAME=mine phoenix-mcp call state
 ```
 
@@ -116,7 +116,7 @@ In the demo, guild `100` is the first server and `1006` its `#general`. The demo
 ## Safety
 
 - Off unless the Developer setting is on or `PHX_AUTOMATION=1` is in the environment of the process. With the setting off, a running server refuses every request.
-- Local only: a Unix socket in `$XDG_RUNTIME_DIR/discord-phoenix-automation/` (directory 0700, socket 0600). No TCP port. If `XDG_RUNTIME_DIR` is not set, the server does not start.
+- Local only: a Unix socket in `$XDG_RUNTIME_DIR/fenix-automation/` (directory 0700, socket 0600). No TCP port. If `XDG_RUNTIME_DIR` is not set, the server does not start.
 - Every request carries a random 256-bit token read from `<name>.token` (0600, created next to the socket, removed on exit). A wrong token is refused before anything runs.
 - An automation process is an agent session: `agent_session()` is true, so the REST client refuses every write outside the test channel `1576039645127385188` (and its threads) and the test voice channel `1574900893613039696`, the protected-writes switch stays off, acks are not sent, and the agent posting rights on the other test channel are withdrawn too. The tools add their own check: `Enter` and newlines in `type_text` are refused unless the open channel is one of those two (the offscreen demo host has no network, so it allows them).
 - No tool reads the token store, the login token or request headers. `logs` re-applies the log redaction.
@@ -132,7 +132,7 @@ With the variable absent and the setting off, the code is inert: `main` never st
 
    ```sh
    systemctl --user stop phoenix-automation.service
-   PHX_AUTOMATION=1 PHX_AUTOMATION_NAME=demo ~/discord-phoenix/int-bin/automation_host.prev &
+   PHX_AUTOMATION=1 PHX_AUTOMATION_NAME=demo ~/fenix/int-bin/automation_host.prev &
    phoenix-mcp call navigate '{"route":"/channels/100/1006"}'
    phoenix-mcp call screenshot '{"path":"before.png"}'
    phoenix-mcp call restart
@@ -168,9 +168,9 @@ When the user switches by hand, voice is left, the gateway is suspended with clo
 `scripts/compare/mcp_cdp.py` puts one view of the official client next to the same view of Phoenix, measured at the same window size and the same device scale. Agents use it instead of `real_shots` or `views` renders for layout checks.
 
 ```sh
-~/discord-phoenix-ref/.venv/bin/python scripts/compare/mcp_cdp.py channel
-~/discord-phoenix-ref/.venv/bin/python scripts/compare/mcp_cdp.py dm
-~/discord-phoenix-ref/.venv/bin/python scripts/compare/mcp_cdp.py current --phoenix-route /channels/100/1006
+~/fenix-ref/.venv/bin/python scripts/compare/mcp_cdp.py channel
+~/fenix-ref/.venv/bin/python scripts/compare/mcp_cdp.py dm
+~/fenix-ref/.venv/bin/python scripts/compare/mcp_cdp.py current --phoenix-route /channels/100/1006
 ```
 
 What it does:

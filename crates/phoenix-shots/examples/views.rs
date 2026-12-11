@@ -802,7 +802,7 @@ fn main() -> anyhow::Result<()> {
     if std::env::var_os("PHX_UPDATE_MOCK").is_some() {
         phoenix_app::updater::set_mock_available(phoenix_app::updater::ReleaseInfo {
             tag: "v0.2.0-beta.4".into(),
-            name: "Discord Phoenix v0.2.0-beta.4".into(),
+            name: "Fenix v0.2.0-beta.4".into(),
             body: String::new(),
             html_url: String::new(),
             prerelease: true,

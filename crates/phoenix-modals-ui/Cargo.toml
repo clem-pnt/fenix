@@ -2,7 +2,7 @@
 name = "phoenix-modals-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - modals and server settings sections"
+description = "Fenix - modals and server settings sections"
 
 [lib]
 name = "phoenix_modals_ui"

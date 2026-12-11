@@ -40,7 +40,7 @@ impl CdnHttpClient {
         Self {
             client,
             rt,
-            user_agent: HeaderValue::from_str(user_agent).unwrap_or(HeaderValue::from_static("discord-phoenix")),
+            user_agent: HeaderValue::from_str(user_agent).unwrap_or(HeaderValue::from_static("fenix")),
         }
     }
 }

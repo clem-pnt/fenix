@@ -2,7 +2,7 @@
 name = "phoenix-spell"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - composer spell checking: Hunspell dictionaries, word extraction, learned words"
+description = "Fenix - composer spell checking: Hunspell dictionaries, word extraction, learned words"
 
 [lib]
 name = "phoenix_spell"

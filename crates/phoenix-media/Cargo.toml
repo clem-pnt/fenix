@@ -2,7 +2,7 @@
 name = "phoenix-media"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - image, GIF, sticker, video and audio media"
+description = "Fenix - image, GIF, sticker, video and audio media"
 
 [lib]
 name = "phoenix_media"

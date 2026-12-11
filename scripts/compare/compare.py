@@ -2,7 +2,7 @@
 """Side-by-side + diff heatmap + per-region mismatch scores, Discord vs Phoenix.
 
 Usage (see README.md):
-  ~/discord-phoenix-ref/.venv/bin/python scripts/compare/compare.py            # capture both, compare
+  ~/fenix-ref/.venv/bin/python scripts/compare/compare.py            # capture both, compare
   ... compare.py --discord d.png --phoenix p.png [--regions regions.json]      # compare existing shots
 Output: /mnt/windata/project-phoenix/compare/<timestamp>/ (PRIVATE data: never commit or post images).
 """
@@ -11,10 +11,10 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HOME = Path.home()
-CDP = HOME / "discord-phoenix-ref" / "cdp.mjs"
+CDP = HOME / "fenix-ref" / "cdp.mjs"
 REPO = Path(__file__).resolve().parents[2]
 OUT_ROOT = Path("/mnt/windata/project-phoenix/compare")
-BIN = Path(os.environ.get("PHX_REAL_SHOTS", "/home/yohan/discord-phoenix/target/debug/examples/real_shots"))
+BIN = Path(os.environ.get("PHX_REAL_SHOTS", "/home/yohan/fenix/target/debug/examples/real_shots"))
 
 BOXES_JS = r"""(()=>{const q=s=>{const e=document.querySelector(s);if(!e)return null;const b=e.getBoundingClientRect();
 return b.width&&b.height?[b.x,b.y,b.width,b.height].map(Math.round):null};

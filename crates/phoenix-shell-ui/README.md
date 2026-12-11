@@ -1,6 +1,6 @@
 # phoenix-shell-ui
 
-The window shell of Discord Phoenix: everything around the actual views.
+The window shell of Fenix: everything around the actual views.
 
 ## Contents
 - `title_bar`: title bar buttons and pieces.

@@ -2,7 +2,7 @@
 name = "phoenix-shell-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - window shell: title bar pieces, window chrome, screen shake, small shared widgets"
+description = "Fenix - window shell: title bar pieces, window chrome, screen shake, small shared widgets"
 
 [lib]
 name = "phoenix_shell_ui"

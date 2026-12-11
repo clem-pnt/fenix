@@ -155,7 +155,7 @@ pub fn register_protocol() -> Result<(), String> {
         return Ok(());
     }
     let ok = std::process::Command::new("xdg-mime")
-        .args(["default", "discord-phoenix.desktop", &format!("x-scheme-handler/{PROTOCOL}")])
+        .args(["default", "fenix.desktop", &format!("x-scheme-handler/{PROTOCOL}")])
         .status()
         .map_err(|e| e.to_string())?
         .success();
@@ -232,8 +232,8 @@ mod tests {
 
     #[test]
     fn windows_command_passes_the_url_like_the_official_host() {
-        assert_eq!(windows_command("C:\\P\\discord-phoenix.exe"), "\"C:\\P\\discord-phoenix.exe\" --url -- \"%1\"");
-        let a = ["C:\\P\\discord-phoenix.exe".to_owned(), "--url".to_owned(), "--".to_owned(), "discord://-/channels/1/2".to_owned()];
+        assert_eq!(windows_command("C:\\P\\fenix.exe"), "\"C:\\P\\fenix.exe\" --url -- \"%1\"");
+        let a = ["C:\\P\\fenix.exe".to_owned(), "--url".to_owned(), "--".to_owned(), "discord://-/channels/1/2".to_owned()];
         assert_eq!(url_from_args(&a).as_deref(), Some("discord://-/channels/1/2"));
     }
 

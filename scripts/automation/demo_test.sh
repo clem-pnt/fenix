@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-BIN=${PHX_BIN:-$HOME/discord-phoenix/int-bin}
+BIN=${PHX_BIN:-$HOME/fenix/int-bin}
 OUT=${1:-./automation-demo}
 mkdir -p "$OUT"
 export PHX_AUTOMATION=1
@@ -10,7 +10,7 @@ export PHX_MCP_SESSION="demo-test-$$"
 "$BIN/automation_host" >"$OUT/host.log" 2>&1 &
 host=$!
 trap 'kill "$host" 2>/dev/null || true' EXIT INT TERM
-sock="$XDG_RUNTIME_DIR/discord-phoenix-automation/$PHX_AUTOMATION_NAME.sock"
+sock="$XDG_RUNTIME_DIR/fenix-automation/$PHX_AUTOMATION_NAME.sock"
 n=0
 until [ -S "$sock" ]; do
   n=$((n + 1))

@@ -20,7 +20,7 @@ pub fn account_key(id: u64) -> String {
     format!("account:{id}")
 }
 
-pub const SERVICE: &str = "discord-phoenix";
+pub const SERVICE: &str = "fenix";
 pub const ACCOUNT: &str = "token";
 
 #[derive(Debug, Default)]

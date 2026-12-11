@@ -2,7 +2,7 @@
 name = "phoenix-captcha"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - captcha challenge modal and request replay"
+description = "Fenix - captcha challenge modal and request replay"
 
 [lib]
 name = "phoenix_captcha"

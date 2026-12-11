@@ -150,7 +150,7 @@ mod tests {
 
     fn sample() -> Report {
         Report {
-            version: "Discord Phoenix 1.2.3 (abc)".into(),
+            version: "Fenix 1.2.3 (abc)".into(),
             os: "Debian GNU/Linux forky/sid, kernel 7.3.4".into(),
             arch: "x86_64",
             session: "Wayland (KDE)".into(),
@@ -170,7 +170,7 @@ mod tests {
     fn report_lists_every_field() {
         let text = sample().render();
         let lines: Vec<&str> = text.lines().collect();
-        assert_eq!(lines[0], "Discord Phoenix 1.2.3 (abc)");
+        assert_eq!(lines[0], "Fenix 1.2.3 (abc)");
         assert_eq!(lines[1], "OS: Debian GNU/Linux forky/sid, kernel 7.3.4 (x86_64)");
         assert_eq!(lines[2], "Session: Wayland (KDE)");
         assert_eq!(lines[3], "GPU: NVIDIA GeForce GTX 1080 | driver: NVIDIA 580.196.07");

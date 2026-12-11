@@ -2,7 +2,7 @@
 name = "phoenix-host"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - the AppHost interface UI crates use instead of PhoenixApp"
+description = "Fenix - the AppHost interface UI crates use instead of PhoenixApp"
 
 [lib]
 name = "phoenix_host"

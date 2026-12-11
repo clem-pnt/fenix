@@ -2,7 +2,7 @@
 name = "phoenix-profile-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - profile popouts, panels and editor"
+description = "Fenix - profile popouts, panels and editor"
 
 [lib]
 name = "phoenix_profile_ui"

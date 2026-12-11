@@ -2,7 +2,7 @@
 name = "phoenix-home-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - home views: friends, DM home, shop, quests, nitro, discovery"
+description = "Fenix - home views: friends, DM home, shop, quests, nitro, discovery"
 
 [lib]
 name = "phoenix_home_ui"

@@ -2,9 +2,9 @@
 set -eu
 case "${PHX_QA_REAL:-}" in 1) echo "private-demo: PHX_QA_REAL=1 is refused, private instances use demo data only" >&2; exit 1 ;; esac
 case "${PHOENIX_MOCK:-1}" in 1) ;; *) echo "private-demo: PHOENIX_MOCK must be 1" >&2; exit 1 ;; esac
-BIN=${PHX_BIN:-$HOME/discord-phoenix/int-bin}
+BIN=${PHX_BIN:-$HOME/fenix/int-bin}
 id=${1:-$$}
-base="$XDG_RUNTIME_DIR/discord-phoenix-automation/private"
+base="$XDG_RUNTIME_DIR/fenix-automation/private"
 run="$base/$id"
 mkdir -p -m 700 "$base" "$run" "$run/config"
 d=$(( 200 + ($$ % 600) ))

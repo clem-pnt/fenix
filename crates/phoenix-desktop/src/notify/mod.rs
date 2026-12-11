@@ -571,7 +571,7 @@ pub fn show(t: Toast) {
     #[cfg(all(not(target_os = "linux"), not(windows)))]
     std::thread::spawn(move || {
         let mut n = notify_rust::Notification::new();
-        n.appname("Discord Phoenix").icon(phoenix_base::APP_ID).summary(&t.title).body(&t.body);
+        n.appname("Fenix").icon(phoenix_base::APP_ID).summary(&t.title).body(&t.body);
         let _ = n.show();
     });
 }

@@ -2,10 +2,10 @@
 name = "phoenix-app"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - native GPUI desktop client (UI shell)"
+description = "Fenix - native GPUI desktop client (UI shell)"
 
 [[bin]]
-name = "discord-phoenix"
+name = "fenix"
 path = "src/main.rs"
 
 [lib]

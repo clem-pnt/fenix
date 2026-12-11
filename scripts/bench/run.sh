@@ -3,12 +3,12 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 here=scripts/bench
 target=$(cargo metadata --format-version 1 --no-deps | python3 -c 'import json,sys;print(json.load(sys.stdin)["target_directory"])')
-bin=$target/release/discord-phoenix
+bin=$target/release/fenix
 window=1; build=1
 for a in "$@"; do case $a in --no-window) window=0;; --skip-build) build=0;; esac; done
 
 if (( build )); then
-  nice -n 19 cargo rustc --release -p phoenix-app --bin discord-phoenix -- -L "$HOME/.local/lib/devlinks"
+  nice -n 19 cargo rustc --release -p phoenix-app --bin fenix -- -L "$HOME/.local/lib/devlinks"
   nice -n 19 cargo build --release -p phoenix-shots --example bench
 fi
 echo "== hardware"

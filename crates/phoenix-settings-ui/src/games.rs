@@ -13,7 +13,7 @@ fn running_apps() -> std::io::Result<Vec<String>> {
         use std::os::windows::process::CommandExt;
         std::process::Command::new("powershell.exe")
             .args(["-NoProfile", "-NonInteractive", "-Command",
-                "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -notlike 'Phoenix*' -and $_.ProcessName -ne 'discord-phoenix' } | Select-Object -ExpandProperty ProcessName"])
+                "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -notlike 'Phoenix*' -and $_.ProcessName -ne 'fenix' } | Select-Object -ExpandProperty ProcessName"])
             .creation_flags(0x0800_0000)
             .output()?
     };

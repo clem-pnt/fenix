@@ -2,7 +2,7 @@
 name = "phoenix-discord"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - Discord gateway and REST backend"
+description = "Fenix - Discord gateway and REST backend"
 
 [lib]
 name = "phoenix_discord"

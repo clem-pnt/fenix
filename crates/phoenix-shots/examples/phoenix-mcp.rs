@@ -249,7 +249,7 @@ mod imp {
                     "protocolVersion": params.get("protocolVersion").and_then(Value::as_str).unwrap_or(PROTOCOL),
                     "capabilities": { "tools": {} },
                     "serverInfo": { "name": "phoenix", "version": env!("CARGO_PKG_VERSION") },
-                    "instructions": "Drives the Discord Phoenix client. Call ui_tree to find element ids, then click, hover or right_click them, and screenshot to check the result. Writes to Discord are refused outside the test channels. Call release when done so other agents can use the shared instance."
+                    "instructions": "Drives the Fenix client. Call ui_tree to find element ids, then click, hover or right_click them, and screenshot to check the result. Writes to Discord are refused outside the test channels. Call release when done so other agents can use the shared instance."
                 })),
                 "ping" => Ok(json!({})),
                 "tools/list" => Ok(json!({ "tools": tools() })),

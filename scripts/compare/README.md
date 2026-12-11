@@ -8,7 +8,7 @@ Renders Phoenix offscreen on the user's **real account**, on the screen the user
 
 ## Run
 
-    ~/discord-phoenix-ref/.venv/bin/python scripts/compare/compare.py
+    ~/fenix-ref/.venv/bin/python scripts/compare/compare.py
 
 Phoenix is rendered at Discord's `devicePixelRatio` (`PHX_SCALE` overrides) and compared at that scale.
 

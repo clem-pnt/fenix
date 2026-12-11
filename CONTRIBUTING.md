@@ -1,6 +1,6 @@
-# Contributing to Discord Phoenix
+# Contributing to Fenix
 
-Thanks for helping. Discord Phoenix is an **unofficial** client. It is not affiliated with, endorsed by, or supported by Discord Inc. "Discord" is a trademark of Discord Inc. and is used here only to describe what the client connects to.
+Thanks for helping. Fenix is an **unofficial** client. It is not affiliated with, endorsed by, or supported by Discord Inc. "Discord" is a trademark of Discord Inc. and is used here only to describe what the client connects to.
 
 ## Reporting bugs
 

@@ -32,7 +32,7 @@ pub fn read_rev(dir: &Path) -> Option<String> {
 pub fn release_for(rev: &str) -> ReleaseInfo {
     ReleaseInfo {
         tag: format!("main@{rev}"),
-        name: format!("Discord Phoenix main@{rev}"),
+        name: format!("Fenix main@{rev}"),
         body: String::new(),
         html_url: String::new(),
         prerelease: true,
@@ -231,7 +231,7 @@ mod tests {
 
     #[test]
     fn rev_change_marks_ready_and_same_rev_does_not() {
-        let exe = Path::new("/opt/phx/discord-phoenix");
+        let exe = Path::new("/opt/phx/fenix");
         assert_eq!(observe(Some("abc"), Some("abc"), exe), None);
         assert_eq!(observe(Some("abc"), None, exe), None);
         let Some(UpdateStatus::ReadyToRestart { release, path }) = observe(Some("abc"), Some("def"), exe) else { panic!("not ready") };
@@ -244,7 +244,7 @@ mod tests {
     fn rev_file_is_read_trimmed_and_locates_the_install() {
         let dir = std::env::temp_dir().join(format!("phx-local-update-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let exe = dir.join("discord-phoenix");
+        let exe = dir.join("fenix");
         assert_eq!(install_dir(&exe), None);
         std::fs::write(dir.join(REV_FILE), "d1dd79a5\n").unwrap();
         assert_eq!(install_dir(&exe).as_deref(), Some(dir.as_path()));
@@ -259,7 +259,7 @@ mod tests {
     fn inotify_names_are_parsed_from_packed_events() {
         let head = std::mem::size_of::<libc::inotify_event>();
         let mut buf = Vec::new();
-        for name in ["discord-phoenix.new", "REV"] {
+        for name in ["fenix.new", "REV"] {
             let mut ev = vec![0u8; head];
             let len = 32u32;
             ev[12..16].copy_from_slice(&len.to_ne_bytes());
@@ -268,7 +268,7 @@ mod tests {
             buf.extend(ev);
             buf.extend(n);
         }
-        assert_eq!(event_names(&buf), vec!["discord-phoenix.new".to_string(), "REV".to_string()]);
+        assert_eq!(event_names(&buf), vec!["fenix.new".to_string(), "REV".to_string()]);
     }
 
     #[test]

@@ -2,7 +2,7 @@
 name = "phoenix-model"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - message, guild and user data types"
+description = "Fenix - message, guild and user data types"
 
 [lib]
 name = "phoenix_model"

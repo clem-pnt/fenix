@@ -2,7 +2,7 @@
 name = "phoenix-menus-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - context menus and menu builders"
+description = "Fenix - context menus and menu builders"
 
 [lib]
 name = "phoenix_menus_ui"

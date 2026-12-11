@@ -369,7 +369,7 @@ pub fn emoji_source(emoji: u64) -> serde_json::Value {
         ])
     };
     match emoji {
-        1572196395941892188 => serde_json::json!({"type": "GUILD", "guild": {"id": "102", "name": "Discord Phoenix", "icon": null, "features": [], "emojis": kanna(true)}}),
+        1572196395941892188 => serde_json::json!({"type": "GUILD", "guild": {"id": "102", "name": "Fenix", "icon": null, "features": [], "emojis": kanna(true)}}),
         1572196427612815391 => serde_json::json!({"type": "GUILD", "guild": {"id": "9001", "name": "Kanna Club", "icon": null, "features": ["DISCOVERABLE", "COMMUNITY"], "approximate_presence_count": 1284, "approximate_member_count": 9120, "emojis": kanna(true)}}),
         1572196459565158461 => serde_json::json!({"type": "GUILD", "guild": {"id": "9002", "name": "Secret Garden", "icon": null, "features": [], "emojis": kanna(true)}}),
         _ => serde_json::Value::Null,

@@ -2,7 +2,7 @@
 name = "phoenix-forum-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - forums, threads, pins and scheduled events UI"
+description = "Fenix - forums, threads, pins and scheduled events UI"
 
 [lib]
 name = "phoenix_forum_ui"

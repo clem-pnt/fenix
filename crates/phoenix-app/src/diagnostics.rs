@@ -4,7 +4,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const COMMIT: &str = env!("PHOENIX_COMMIT");
 
 pub fn version_line() -> String {
-    format!("Discord Phoenix {VERSION} ({COMMIT})")
+    format!("Fenix {VERSION} ({COMMIT})")
 }
 
 pub fn collect(gpu: Option<Gpu>, prefs: &crate::ui::settings::LocalPrefs) -> Report {
@@ -27,7 +27,7 @@ mod tests {
     fn collected_report_has_no_account_data() {
         let prefs = crate::ui::settings::LocalPrefs::default();
         let text = collect(None, &prefs).render();
-        assert!(text.starts_with("Discord Phoenix "));
+        assert!(text.starts_with("Fenix "));
         for word in ["token", "email", "@", "user", "guild", "channel"] {
             assert!(!text.to_lowercase().contains(word), "{word} in {text}");
         }

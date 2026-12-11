@@ -26,8 +26,8 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
-  BIN: discord-phoenix
-  APP_NAME: Discord Phoenix
+  BIN: fenix
+  APP_NAME: Fenix
 
 jobs:
   prepare:
@@ -109,12 +109,12 @@ jobs:
           $v = "${{ needs.prepare.outputs.version }}"
           $bin = "target/x86_64-pc-windows-msvc/release/$env:BIN.exe"
           New-Item -ItemType Directory -Force dist | Out-Null
-          $stage = "discord-phoenix-$v-windows-x86_64"
+          $stage = "fenix-$v-windows-x86_64"
           New-Item -ItemType Directory -Force $stage | Out-Null
-          Copy-Item $bin "$stage/discord-phoenix.exe"
+          Copy-Item $bin "$stage/fenix.exe"
           Copy-Item LICENSE-MIT, LICENSE-APACHE, README.md $stage/
           Compress-Archive -Path $stage -DestinationPath "dist/$stage.zip"
-          Copy-Item $bin "dist/discord-phoenix-$v-windows-x86_64.exe"
+          Copy-Item $bin "dist/fenix-$v-windows-x86_64.exe"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: dist-windows
@@ -152,7 +152,7 @@ jobs:
             "target/x86_64-apple-darwin/release/${BIN}" \
             -output "target/universal-apple-darwin/release/${BIN}"
           lipo -info "target/universal-apple-darwin/release/${BIN}"
-      - name: Package Discord Phoenix.app, .app.zip and .dmg
+      - name: Package Fenix.app, .app.zip and .dmg
         run: |
           packaging/macos/bundle.sh "${{ needs.prepare.outputs.version }}" \
             "target/universal-apple-darwin/release/${BIN}" \
@@ -183,7 +183,7 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.prepare.outputs.tag }}
-          name: Discord Phoenix ${{ needs.prepare.outputs.tag }}
+          name: Fenix ${{ needs.prepare.outputs.tag }}
           files: dist/*
           generate_release_notes: true
           draft: false
@@ -191,8 +191,8 @@ jobs:
           body: |
             Unofficial third-party client, not affiliated with or endorsed by Discord Inc.
 
-            - **Windows (x86_64)**: extract `discord-phoenix-${{ needs.prepare.outputs.version }}-windows-x86_64.zip` or run the standalone `.exe`.
+            - **Windows (x86_64)**: extract `fenix-${{ needs.prepare.outputs.version }}-windows-x86_64.zip` or run the standalone `.exe`.
             - **Linux (x86_64)**: use the `.AppImage`, `.deb` package, or `.tar.gz` archive.
-            - **macOS (Universal — Apple Silicon & Intel)**: open the `.dmg` (or `.app.zip`). Builds are unsigned: right-click → Open, or run `xattr -dr com.apple.quarantine "Discord Phoenix.app"`.
+            - **macOS (Universal — Apple Silicon & Intel)**: open the `.dmg` (or `.app.zip`). Builds are unsigned: right-click → Open, or run `xattr -dr com.apple.quarantine "Fenix.app"`.
 
             Verify downloads with `sha256sum -c SHA256SUMS.txt`.

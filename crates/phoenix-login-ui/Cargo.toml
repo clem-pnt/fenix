@@ -2,7 +2,7 @@
 name = "phoenix-login-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - login, MFA, suspension and appeal screens"
+description = "Fenix - login, MFA, suspension and appeal screens"
 
 [lib]
 name = "phoenix_login_ui"

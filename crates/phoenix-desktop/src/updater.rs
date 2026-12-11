@@ -13,8 +13,8 @@ use parking_lot::RwLock;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-pub const RELEASES_API_URL: &str = "https://api.github.com/repos/clem-pnt/project-phoenix/releases";
-pub const RELEASES_PAGE_URL: &str = "https://github.com/clem-pnt/project-phoenix/releases";
+pub const RELEASES_API_URL: &str = "https://api.github.com/repos/clem-pnt/fenix/releases";
+pub const RELEASES_PAGE_URL: &str = "https://github.com/clem-pnt/fenix/releases";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PreId {
@@ -383,7 +383,7 @@ pub fn set_mock_available(release: ReleaseInfo) {
 
 pub fn http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
-        .user_agent(format!("Discord-Phoenix/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("Fenix/{}", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(|e| e.to_string())
@@ -486,7 +486,7 @@ pub fn download_and_install(release: ReleaseInfo, on_change: Arc<dyn Fn() + Send
             let part_path = dir.join(format!("{}.part", asset.name));
             let final_path = dir.join(&asset.name);
             let client = reqwest::Client::builder()
-                .user_agent(format!("Discord-Phoenix/{}", env!("CARGO_PKG_VERSION")))
+                .user_agent(format!("Fenix/{}", env!("CARGO_PKG_VERSION")))
                 .timeout(Duration::from_secs(300))
                 .build()
                 .map_err(|e| e.to_string())?;
@@ -744,12 +744,12 @@ mod tests {
     #[test]
     fn artifact_selection_matches_each_os() {
         let assets = vec![
-            ReleaseAsset { name: "discord-phoenix-0.2.0-windows-x86_64.exe".into(), download_url: "u/win.exe".into(), size: 10 },
-            ReleaseAsset { name: "discord-phoenix-0.2.0-windows-x86_64.zip".into(), download_url: "u/win.zip".into(), size: 11 },
-            ReleaseAsset { name: "discord-phoenix-0.2.0-x86_64.AppImage".into(), download_url: "u/appimage".into(), size: 12 },
-            ReleaseAsset { name: "discord-phoenix-0.2.0-amd64.deb".into(), download_url: "u/deb".into(), size: 13 },
-            ReleaseAsset { name: "discord-phoenix-0.2.0-linux-x86_64.tar.gz".into(), download_url: "u/tar.gz".into(), size: 14 },
-            ReleaseAsset { name: "discord-phoenix-0.2.0-macos-universal.dmg".into(), download_url: "u/dmg".into(), size: 15 },
+            ReleaseAsset { name: "fenix-0.2.0-windows-x86_64.exe".into(), download_url: "u/win.exe".into(), size: 10 },
+            ReleaseAsset { name: "fenix-0.2.0-windows-x86_64.zip".into(), download_url: "u/win.zip".into(), size: 11 },
+            ReleaseAsset { name: "fenix-0.2.0-x86_64.AppImage".into(), download_url: "u/appimage".into(), size: 12 },
+            ReleaseAsset { name: "fenix-0.2.0-amd64.deb".into(), download_url: "u/deb".into(), size: 13 },
+            ReleaseAsset { name: "fenix-0.2.0-linux-x86_64.tar.gz".into(), download_url: "u/tar.gz".into(), size: 14 },
+            ReleaseAsset { name: "fenix-0.2.0-macos-universal.dmg".into(), download_url: "u/dmg".into(), size: 15 },
             ReleaseAsset { name: "SHA256SUMS.txt".into(), download_url: "u/sums".into(), size: 16 },
         ];
         assert_eq!(select_asset(&assets, Platform::WindowsX64).unwrap().download_url, "u/win.exe");
@@ -776,9 +776,9 @@ mod tests {
         assert!(!verify_sha256(data, "not-a-hash"));
 
         let sums = format!(
-            "# checksums\n{digest}  dist/discord-phoenix-0.2.0-x86_64.AppImage\n0000000000000000000000000000000000000000000000000000000000000000 *other.zip\n"
+            "# checksums\n{digest}  dist/fenix-0.2.0-x86_64.AppImage\n0000000000000000000000000000000000000000000000000000000000000000 *other.zip\n"
         );
-        assert_eq!(parse_sha256sums(&sums, "discord-phoenix-0.2.0-x86_64.AppImage").as_deref(), Some(digest.as_str()));
+        assert_eq!(parse_sha256sums(&sums, "fenix-0.2.0-x86_64.AppImage").as_deref(), Some(digest.as_str()));
         assert_eq!(
             parse_sha256sums(&sums, "other.zip").as_deref(),
             Some("0000000000000000000000000000000000000000000000000000000000000000")

@@ -179,12 +179,12 @@ mod tests {
 
     #[test]
     fn preview_links_get_link_color_and_never_mention_emoji() {
-        let parsed = phoenix_text::markdown::parse("see https://github.com/RoxasYTB/project-phoenix/releases and [docs](https://example.com) 😢", &phoenix_text::markdown::NoResolve);
+        let parsed = phoenix_text::markdown::parse("see https://github.com/clem-pnt/fenix/releases and [docs](https://example.com) 😢", &phoenix_text::markdown::NoResolve);
         let (text, spans) = phoenix_text::richtext::preview_with_mentions(&parsed);
         let url = text.find("https://github.com").unwrap();
         let label = text.find("docs").unwrap();
         let links: Vec<_> = spans.iter().filter(|s| s.kind == PreviewKind::Link).map(|s| &text[s.range.clone()]).collect();
-        assert_eq!(links, vec!["https://github.com/RoxasYTB/project-phoenix/releases", "docs"]);
+        assert_eq!(links, vec!["https://github.com/clem-pnt/fenix/releases", "docs"]);
         assert_eq!(segment_highlights(&spans, url, text.len())[0], (0..links[0].len(), PreviewKind::Link));
         assert_eq!(segment_highlights(&spans, label, label + 4), vec![(0..4, PreviewKind::Link)]);
         assert_eq!(span_highlight(PreviewKind::Link).color, Some(c(tok(idx::TEXT_LINK))));

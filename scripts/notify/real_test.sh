@@ -2,7 +2,7 @@
 set -eu
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT=${1:-/mnt/windata/project-phoenix/compare/notifs}
-PROBE=${PROBE:-$HOME/discord-phoenix/target/debug/examples/notify_probe}
+PROBE=${PROBE:-$HOME/fenix/target/debug/examples/notify_probe}
 SECS=${SECS:-180}
 mkdir -p "$OUT"
 rm -f "$OUT"/notifications.jsonl* "$OUT"/monitor.log

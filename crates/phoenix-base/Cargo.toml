@@ -2,7 +2,7 @@
 name = "phoenix-base"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - paths, logging, perf probes and effective preferences"
+description = "Fenix - paths, logging, perf probes and effective preferences"
 
 [lib]
 name = "phoenix_base"

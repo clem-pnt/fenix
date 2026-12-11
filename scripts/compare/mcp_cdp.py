@@ -15,10 +15,10 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw
 
 HOME = Path.home()
-CDP = HOME / "discord-phoenix-ref" / "cdp.mjs"
-BIN = Path(os.environ.get("PHX_BIN", HOME / "discord-phoenix" / "int-bin"))
+CDP = HOME / "fenix-ref" / "cdp.mjs"
+BIN = Path(os.environ.get("PHX_BIN", HOME / "fenix" / "int-bin"))
 OUT_ROOT = Path("/mnt/windata/project-phoenix/compare/mcp-cdp")
-SOCK_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())) / "discord-phoenix-automation"
+SOCK_DIR = Path(os.environ.get("XDG_RUNTIME_DIR", "/run/user/%d" % os.getuid())) / "fenix-automation"
 CDP_LOCK = "/tmp/discord-cdp-driver.lock"
 RENDER_LOCK = "/tmp/phoenix-render.lock"
 

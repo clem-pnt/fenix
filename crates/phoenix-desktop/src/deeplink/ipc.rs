@@ -26,7 +26,7 @@ pub fn endpoint() -> Option<PathBuf> {
     if !cfg!(unix) || path.as_os_str().len() < MAX_SOCKET_PATH {
         return Some(path);
     }
-    Some(std::env::temp_dir().join(format!("discord-phoenix-{:016x}.sock", fnv(path.as_os_str().as_encoded_bytes()))))
+    Some(std::env::temp_dir().join(format!("fenix-{:016x}.sock", fnv(path.as_os_str().as_encoded_bytes()))))
 }
 
 pub fn fnv(bytes: &[u8]) -> u64 {

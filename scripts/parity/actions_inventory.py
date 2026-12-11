@@ -21,7 +21,7 @@ Re-run after every client update; the output is deterministic.
 import argparse, glob, json, os, re, sys
 
 HOME = os.path.expanduser("~")
-DEFAULT_JS_GLOB = HOME + "/discord-phoenix-ref/current-client/*/web.*.js"
+DEFAULT_JS_GLOB = HOME + "/fenix-ref/current-client/*/web.*.js"
 
 # Feature category from the endpoint key / event name, with priority and
 # whether a desktop chat client needs it. First match wins.

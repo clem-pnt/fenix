@@ -178,13 +178,7 @@ impl History {
     }
 }
 
-pub const SUPPORT_GUILD: Id = Id(1_574_895_284_901_777_448);
-pub const SUPPORT_CHANNEL: Id = Id(1_574_895_979_386_380_461);
-pub const SUPPORT_INVITE: &str = "https://discord.gg/uF3wtckHkN";
-
-pub fn support_is_joined(mut guilds: impl Iterator<Item = Id>) -> bool {
-    guilds.any(|g| g == SUPPORT_GUILD)
-}
+pub const HELP_URL: &str = "https://github.com/clem-pnt/fenix/issues";
 
 pub const MESSAGE_SHORTCUTS: &[(&str, &str)] = &[
     ("e", "shortcuts.msg.edit"),
@@ -415,13 +409,6 @@ pub fn help_card(window: &gpui::Window, arrows: gpui::AnyElement) -> gpui::AnyEl
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn support_goes_to_the_channel_only_for_members() {
-        assert!(support_is_joined([Id(1), SUPPORT_GUILD].into_iter()));
-        assert!(!support_is_joined([Id(1), Id(2)].into_iter()));
-        assert!(!support_is_joined(std::iter::empty()));
-    }
 
     #[test]
     fn zoom_steps_follow_the_client() {

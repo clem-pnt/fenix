@@ -2,7 +2,7 @@
 name = "phoenix-search-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - message search: query parsing, filters, results"
+description = "Fenix - message search: query parsing, filters, results"
 
 [lib]
 name = "phoenix_search_ui"

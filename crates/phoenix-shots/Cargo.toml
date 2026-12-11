@@ -2,7 +2,7 @@
 name = "phoenix-shots"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - offscreen render, probe and automation tools built on phoenix-app"
+description = "Fenix - offscreen render, probe and automation tools built on phoenix-app"
 publish = false
 
 [lib]

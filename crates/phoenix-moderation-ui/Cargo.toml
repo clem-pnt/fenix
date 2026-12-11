@@ -2,7 +2,7 @@
 name = "phoenix-moderation-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - moderation views: join flow, member verification, mod view"
+description = "Fenix - moderation views: join flow, member verification, mod view"
 
 [lib]
 name = "phoenix_moderation_ui"

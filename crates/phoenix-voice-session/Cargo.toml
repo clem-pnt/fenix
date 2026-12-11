@@ -2,7 +2,7 @@
 name = "phoenix-voice-session"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - voice call session, media pipelines and voice preferences"
+description = "Fenix - voice call session, media pipelines and voice preferences"
 
 [lib]
 name = "phoenix_voice_session"

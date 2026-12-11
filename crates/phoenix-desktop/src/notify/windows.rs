@@ -1,11 +1,11 @@
 fn toast_dir() -> std::path::PathBuf {
-    std::env::temp_dir().join("discord-phoenix")
+    std::env::temp_dir().join("fenix")
 }
 
-pub const APP_USER_MODEL_ID: &str = "RoxasYTB.DiscordPhoenix";
-pub const DISPLAY_NAME: &str = "Discord Phoenix";
+pub const APP_USER_MODEL_ID: &str = "ClemPnt.Fenix";
+pub const DISPLAY_NAME: &str = "Fenix";
 
-const ICON: &[u8] = include_bytes!("../../../../packaging/icons/discord-phoenix.ico");
+const ICON: &[u8] = include_bytes!("../../../../packaging/icons/fenix.ico");
 
 pub fn registry_key() -> String {
     format!("HKCU\\Software\\Classes\\AppUserModelId\\{APP_USER_MODEL_ID}")
@@ -147,9 +147,9 @@ mod tests {
 
     #[test]
     fn toasts_register_a_named_app_id_under_the_user_classes() {
-        assert_eq!(registry_key(), "HKCU\\Software\\Classes\\AppUserModelId\\RoxasYTB.DiscordPhoenix");
+        assert_eq!(registry_key(), "HKCU\\Software\\Classes\\AppUserModelId\\ClemPnt.Fenix");
         let v = registry_values("C:\\cache\\notification-icon.ico");
-        assert_eq!(v[0], ("DisplayName", "REG_EXPAND_SZ", "Discord Phoenix".to_owned()));
+        assert_eq!(v[0], ("DisplayName", "REG_EXPAND_SZ", "Fenix".to_owned()));
         assert_eq!(v[1], ("IconUri", "REG_EXPAND_SZ", "C:\\cache\\notification-icon.ico".to_owned()));
         assert_eq!(&ICON[..4], &[0, 0, 1, 0]);
     }
@@ -157,7 +157,7 @@ mod tests {
     #[test]
     fn start_shortcut_lives_in_the_user_start_menu() {
         let p = shortcut_path(std::path::Path::new(r"C:\Users\x\AppData\Roaming"));
-        assert_eq!(p, std::path::Path::new(r"C:\Users\x\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Discord Phoenix.lnk"));
+        assert_eq!(p, std::path::Path::new(r"C:\Users\x\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Fenix.lnk"));
         assert_eq!(PKEY_APP_USER_MODEL_ID.pid, 5);
     }
 

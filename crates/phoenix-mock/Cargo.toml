@@ -2,7 +2,7 @@
 name = "phoenix-mock"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - offline demo backend and demo data"
+description = "Fenix - offline demo backend and demo data"
 
 [lib]
 name = "phoenix_mock"

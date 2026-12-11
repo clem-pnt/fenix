@@ -2,7 +2,7 @@
 name = "phoenix-pickers-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - emoji, GIF, sticker and soundboard pickers"
+description = "Fenix - emoji, GIF, sticker and soundboard pickers"
 
 [lib]
 name = "phoenix_pickers_ui"

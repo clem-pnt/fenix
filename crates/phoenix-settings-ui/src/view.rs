@@ -175,7 +175,7 @@ pub fn devices() -> Div {
         phoenix_i18n::t!("settings.page.devices"),
         vec![
             note(phoenix_i18n::t!("settings.devices.note")).into_any_element(),
-            controls::control_item("Linux · Discord Phoenix", Some(phoenix_i18n::t!("settings.devices.this")), None).into_any_element(),
+            controls::control_item("Linux · Fenix", Some(phoenix_i18n::t!("settings.devices.this")), None).into_any_element(),
         ],
     )
 }

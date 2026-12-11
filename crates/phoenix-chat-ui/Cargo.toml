@@ -2,7 +2,7 @@
 name = "phoenix-chat-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - chat view components (message list, rendering, composer pieces)"
+description = "Fenix - chat view components (message list, rendering, composer pieces)"
 
 [lib]
 name = "phoenix_chat_ui"

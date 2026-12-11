@@ -2,7 +2,7 @@
 name = "phoenix-nav-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - navigation: guild rail, channel list, sidebar"
+description = "Fenix - navigation: guild rail, channel list, sidebar"
 
 [lib]
 name = "phoenix_nav_ui"

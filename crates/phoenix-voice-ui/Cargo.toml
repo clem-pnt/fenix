@@ -2,7 +2,7 @@
 name = "phoenix-voice-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - voice and call UI components"
+description = "Fenix - voice and call UI components"
 
 [lib]
 name = "phoenix_voice_ui"

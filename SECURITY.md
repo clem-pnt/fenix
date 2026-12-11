@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please **do not open a public issue**. Use [GitHub private vulnerability reporting](https://github.com/clem-pnt/project-phoenix/security/advisories/new). Include affected version/commit, platform, and reproduction steps. We aim to acknowledge within 7 days and fix serious issues before disclosure.
+Please **do not open a public issue**. Use [GitHub private vulnerability reporting](https://github.com/clem-pnt/fenix/security/advisories/new). Include affected version/commit, platform, and reproduction steps. We aim to acknowledge within 7 days and fix serious issues before disclosure.
 
 Vulnerabilities in Discord's own services should go to Discord's bug bounty programme, not to us.
 
@@ -12,7 +12,7 @@ Only the latest release (including pre-releases) receives fixes.
 
 ## Token handling
 
-A Discord token gives full access to an account. Discord Phoenix handles it as follows, and contributions must keep it that way:
+A Discord token gives full access to an account. Fenix handles it as follows, and contributions must keep it that way:
 
 - The token is stored only in the OS credential store (Secret Service/KWallet on Linux, Credential Manager on Windows, Keychain on macOS), never in plain-text config files.
 - It is sent only to Discord's official API/gateway hosts over TLS, never to third-party servers, telemetry or update endpoints.

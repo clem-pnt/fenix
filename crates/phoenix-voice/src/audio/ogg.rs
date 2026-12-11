@@ -2,7 +2,7 @@ use std::sync::OnceLock;
 
 pub const OPUS_RATE: u32 = 48_000;
 pub const PRE_SKIP: u16 = 312;
-const VENDOR: &str = "discord-phoenix";
+const VENDOR: &str = "fenix";
 const PACKETS_PER_PAGE: usize = 50;
 
 fn crc_table() -> &'static [u32; 256] {

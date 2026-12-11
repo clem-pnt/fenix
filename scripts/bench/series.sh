@@ -3,8 +3,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 here=scripts/bench
 passes=${1:-3}
-bench_bin=${PHX_BENCH_BIN:-$HOME/discord-phoenix/int-bin/bench}
-live_bin=${PHX_LIVE_BIN:-$HOME/.local/opt/discord-phoenix-main/discord-phoenix}
+bench_bin=${PHX_BENCH_BIN:-$HOME/fenix/int-bin/bench}
+live_bin=${PHX_LIVE_BIN:-$HOME/.local/opt/fenix-main/fenix}
 out=docs/bench-results/$(date +%Y-%m-%dT%H%M)
 mkdir -p "$out"
 log() { echo "$*" | tee -a "$out/raw.txt"; }

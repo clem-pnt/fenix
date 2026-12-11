@@ -1,12 +1,12 @@
 param(
-  [string]$Exe = (Join-Path $PSScriptRoot "discord-phoenix.exe"),
+  [string]$Exe = (Join-Path $PSScriptRoot "fenix.exe"),
   [switch]$Unregister
 )
 $ErrorActionPreference = "Stop"
 $key = "HKCU:\Software\Classes\discord"
 if ($Unregister) {
   if (Test-Path $key) { Remove-Item -Recurse -Force $key }
-  Write-Host "discord:// links are no longer handled by Discord Phoenix."
+  Write-Host "discord:// links are no longer handled by Fenix."
   exit 0
 }
 $Exe = (Resolve-Path $Exe).Path

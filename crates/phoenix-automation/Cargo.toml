@@ -2,7 +2,7 @@
 name = "phoenix-automation"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - UI automation tools (element tree, input, state) behind the AutomationHost trait"
+description = "Fenix - UI automation tools (element tree, input, state) behind the AutomationHost trait"
 publish = false
 
 [lib]

@@ -2,7 +2,7 @@
 name = "phoenix-inbox-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - inbox: unreads, mentions, for you"
+description = "Fenix - inbox: unreads, mentions, for you"
 
 [lib]
 name = "phoenix_inbox_ui"

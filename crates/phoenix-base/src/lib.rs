@@ -7,4 +7,4 @@ pub mod paths;
 pub mod perf;
 pub mod prefs;
 
-pub const APP_ID: &str = "discord-phoenix";
+pub const APP_ID: &str = "fenix";

@@ -57,7 +57,7 @@ pub fn unread_icon(badge: bool, any_unread: bool, mentions: u32, pending: u32) -
     badge && (any_unread || mentions > 0 || pending > 0)
 }
 
-pub const LAUNCHER_PATH: &str = "/com/canonical/unity/launcherentry/discord_phoenix";
+pub const LAUNCHER_PATH: &str = "/com/canonical/unity/launcherentry/fenix";
 
 pub fn launcher_uri() -> String {
     format!("application://{}.desktop", phoenix_base::APP_ID)
@@ -245,7 +245,7 @@ impl Item {
     }
     #[zbus(property)]
     fn title(&self) -> String {
-        "Discord Phoenix".into()
+        "Fenix".into()
     }
     #[zbus(property)]
     fn status(&self) -> String {
@@ -261,7 +261,7 @@ impl Item {
     }
     #[zbus(property)]
     fn tool_tip(&self) -> (String, Pixmap, String, String) {
-        (String::new(), Vec::new(), "Discord Phoenix".into(), String::new())
+        (String::new(), Vec::new(), "Fenix".into(), String::new())
     }
     #[zbus(property)]
     fn item_is_menu(&self) -> bool {
@@ -634,7 +634,7 @@ mod tests {
 
     #[test]
     fn launcher_entry_carries_the_count() {
-        assert_eq!(launcher_uri(), "application://discord-phoenix.desktop");
+        assert_eq!(launcher_uri(), "application://fenix.desktop");
         let p = launcher_props(4);
         assert_eq!(p["count"], zbus::zvariant::Value::from(4i64));
         assert_eq!(p["count-visible"], zbus::zvariant::Value::from(true));

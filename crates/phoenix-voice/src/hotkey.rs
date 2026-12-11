@@ -7,7 +7,7 @@ use tokio::sync::oneshot;
 use crate::audio::AudioControl;
 
 pub const SHORTCUT_ID: &str = "push-to-talk";
-pub const APP_ID: &str = "io.github.roxasytb.DiscordPhoenix";
+pub const APP_ID: &str = "io.github.clem_pnt.Fenix";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PortalStatus {

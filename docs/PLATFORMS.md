@@ -13,7 +13,7 @@ Status as of 2026-11-30. Legend: ✅ works, 🟡 partial or untested, ❌ missin
 | UI font (gg sans) | ✅ | ✅ | gg sans is extracted at runtime from the local Discord install or cache, same code path on every OS. |
 | Font fallback | ✅ fontconfig (`fc-match`) | ✅ DirectWrite native fallback | `fonts/fallback.rs`: `fc-match` is never called on Windows. The CSS stack `gg sans, Noto Sans, Helvetica Neue, Helvetica, Arial` ends in Arial on a stock Windows install, like the official client. Script fonts per locale include Yu Gothic, Malgun Gothic, Microsoft YaHei/JhengHei, Leelawadee UI, Nirmala UI and Segoe UI. |
 | Code block font | ✅ | ✅ (fixed 2026-11-30) | Without fontconfig the code font used to fall back to "DejaVu Sans Mono", which Windows does not ship. It now falls back to Consolas, the first font of Discord's code stack present on Windows. |
-| Config, cache and data paths | ✅ XDG | ✅ (fixed 2026-11-30) | Config: `%APPDATA%\discord-phoenix`. Cache: `%LOCALAPPDATA%\discord-phoenix`. Before the fix, config landed in `%USERPROFILE%\.config\discord-phoenix` when `HOME` was set (Git Bash, MSYS) and nowhere at all otherwise, because the home directory only came from `HOME`. `USERPROFILE` is now the home fallback. |
+| Config, cache and data paths | ✅ XDG | ✅ (fixed 2026-11-30) | Config: `%APPDATA%\fenix`. Cache: `%LOCALAPPDATA%\fenix`. Before the fix, config landed in `%USERPROFILE%\.config\fenix` when `HOME` was set (Git Bash, MSYS) and nowhere at all otherwise, because the home directory only came from `HOME`. `USERPROFILE` is now the home fallback. |
 | Local Discord install (build number, splash, sounds, icons) | ✅ | ✅ (fixed 2026-11-30) | Splash and resources scan `%LOCALAPPDATA%\Discord*\app-*\resources`. Icons and fonts scan `%APPDATA%\discord*\Cache\Cache_Data`. The build-info probe now also looks at `%LOCALAPPDATA%\Discord` (its `app-x.y.z` folders) and `%APPDATA%\discord`, so the client build number matches the installed client. |
 | Token storage | ✅ Secret Service | 🟡 Windows Credential Manager | `keyring` with `windows-native`. Untested by the main developers. |
 | Notifications | ✅ D-Bus, actions, click to open, close by tag | 🟡 | `notify-rust` (WinRT toast) with title and body only. No click action, no "clear when read": both need a registered AppUserModelID (Start menu shortcut) and the `windows` crate `ToastNotification` API with an `Activated` handler, which cannot be tested without a Windows machine. |
@@ -38,7 +38,7 @@ Status as of 2026-11-30. Legend: ✅ works, 🟡 partial or untested, ❌ missin
 ## Known Windows problems already fixed
 
 - Window buttons missing (issue #14, PR #17): the client draws its own buttons on Windows.
-- Stack overflow when opening settings in debug builds (issue #44, PR #49): `build.rs` links `discord-phoenix` with `/STACK:33554432` on MSVC.
+- Stack overflow when opening settings in debug builds (issue #44, PR #49): `build.rs` links `fenix` with `/STACK:33554432` on MSVC.
 - Build broken by a GPUI change to `FontRun` (issue #55, PR #56). GPUI is a pinned git revision, so check Windows when bumping the GPUI `rev`.
 - Mixed path separators in the NVIDIA driver test (issue #57, PR #58). Compare `Path` values in tests, never strings with `/`.
 
@@ -53,23 +53,23 @@ Requirements:
 - Optional, for parity assets: the official Discord client installed and opened once, so `%LOCALAPPDATA%\Discord` and `%APPDATA%\discord\Cache` exist. Phoenix reads fonts, icons and sounds from there at runtime and never ships them.
 
 ```powershell
-git clone https://github.com/clem-pnt/project-phoenix
+git clone https://github.com/clem-pnt/fenix
 cd project-phoenix
-cargo build -p phoenix-app --bin discord-phoenix
-.\target\debug\discord-phoenix.exe
+cargo build -p phoenix-app --bin fenix
+.\target\debug\fenix.exe
 ```
 
 Release build, same command as the release workflow:
 
 ```powershell
-cargo build --release --locked -p phoenix-app --bin discord-phoenix --target x86_64-pc-windows-msvc
+cargo build --release --locked -p phoenix-app --bin fenix --target x86_64-pc-windows-msvc
 ```
 
 Debug builds open a console window; release builds use the Windows subsystem (`main.rs`). Logs: set `RUST_LOG` (for example `$env:RUST_LOG="debug"`) before launching.
 
 ## Testing on Windows
 
-- Demo data, no account needed: `$env:PHOENIX_MOCK=1; .\target\debug\discord-phoenix.exe`.
+- Demo data, no account needed: `$env:PHOENIX_MOCK=1; .\target\debug\fenix.exe`.
 - Isolated profile, so a test run never touches your real config: `$env:PHOENIX_DATA_DIR="$env:TEMP\phoenix-test"`.
 - Unit tests: `cargo test -p phoenix-api` and `cargo test -p phoenix-app`. Tests run in a sandbox under `%TEMP%` and never read your Discord install. A few tests are Linux-only (`cfg(target_os = "linux")`).
 - Before opening a PR, run `cargo clippy --workspace --all-targets -- -D warnings` on Windows. The main developers cannot build Windows locally, so a Windows-only warning or compile error will otherwise only show up in the release workflow.
@@ -99,14 +99,14 @@ Status: never built or run on macOS by the maintainers. Everything below comes f
 
 ### Missing or unverified
 - Title bar layout: the official macOS client leaves room for the traffic lights on the left (about 72 px) and the whole top bar is a drag region. `ui/title_bar.rs` only sets drag areas and custom min/max/close buttons for Windows; on macOS the custom window buttons may still render next to the traffic lights and the left inset is not reserved. Needs a real Mac to measure.
-- App menu bar: added 2026-11-30, untested. `app_menu.rs` sets a "Discord Phoenix" menu (Settings, Hide `⌘H`, Hide Others `⌥⌘H`, Show All, Quit), an Edit menu wired to the OS Undo/Redo/Cut/Copy/Paste/Select All actions and the text input actions, and a Window menu. The menu is built on every platform (so Linux builds type-check it) and only installed on macOS. Labels are English, not translated yet.
+- App menu bar: added 2026-11-30, untested. `app_menu.rs` sets a "Fenix" menu (Settings, Hide `⌘H`, Hide Others `⌥⌘H`, Show All, Quit), an Edit menu wired to the OS Undo/Redo/Cut/Copy/Paste/Select All actions and the text input actions, and a Window menu. The menu is built on every platform (so Linux builds type-check it) and only installed on macOS. Labels are English, not translated yet.
 - Tray / dock: `tray.rs` is Linux only (StatusNotifier). No menu bar icon, no dock badge for unread mentions. The badge needs `NSApp.dockTile.badgeLabel` through `objc2-app-kit`, fed by the same count as the Linux launcher entry.
 - Notifications: off Linux, `notifications.rs` shows them through `notify-rust` (`mac-notification-sys`, the legacy `NSUserNotification` path): title and body, no click to open, no clear when read. `UNUserNotificationCenter` would add both but requires a signed `.app` bundle.
 - Idle detection: added 2026-11-30, untested. `phoenix-base/src/idle.rs` polls `CGEventSourceSecondsSinceLastEventType` (CoreGraphics) every 5 s. Screen lock is not tracked.
 - Deep links: macOS has no runtime registration. The `.app` bundle must declare the scheme in `Info.plist` (`CFBundleURLTypes` with `CFBundleURLSchemes = [discord]`), and the URL then arrives through `cx.on_open_urls`, which `deeplink.rs` does not listen to yet. Both wait for packaging.
 - The local self-update (`local_update.rs`) is Linux only.
 - Voice: audio goes through cpal (CoreAudio should work). Screen capture and camera (`phoenix-voice/src/media/*`, `streamer.rs`) are Linux backends (PipeWire / V4L2); macOS needs ScreenCaptureKit / AVFoundation, plus camera, microphone and screen recording permissions in `Info.plist`.
-- Config and cache dirs: since 2026-11-30, `~/Library/Application Support/discord-phoenix` and `~/Library/Caches/discord-phoenix` (`phoenix-api/src/paths.rs`). `XDG_CONFIG_HOME` / `XDG_CACHE_HOME` still win when set. An existing `~/.config/discord-phoenix` or `~/.cache/discord-phoenix` is moved once to the new place (`migrate_dir`, unit tested), never over an existing folder. Untested on a Mac.
+- Config and cache dirs: since 2026-11-30, `~/Library/Application Support/fenix` and `~/Library/Caches/fenix` (`phoenix-api/src/paths.rs`). `XDG_CONFIG_HOME` / `XDG_CACHE_HOME` still win when set. An existing `~/.config/fenix` or `~/.cache/fenix` is moved once to the new place (`migrate_dir`, unit tested), never over an existing folder. Untested on a Mac.
 - Packaging: no `.app` bundle, signing or notarization. Auto-update to a new `.app` is not wired.
 - `main.rs` allocator tuning is glibc only (no effect on macOS).
 - Global voice keybinds (`keybinds.rs`) use Windows and Linux portal backends only.

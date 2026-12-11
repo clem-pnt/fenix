@@ -555,7 +555,7 @@ fn updates_section<H: PagesHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     let status = updater::status();
     let beta = app.prefs().local.beta_channel;
     let status_text: SharedString = match &status {
-        UpdateStatus::Idle => format!("Discord Phoenix v{}", env!("CARGO_PKG_VERSION")).into(),
+        UpdateStatus::Idle => format!("Fenix v{}", env!("CARGO_PKG_VERSION")).into(),
         UpdateStatus::Checking => phoenix_i18n::t!("update.checking"),
         UpdateStatus::UpToDate => format!("{} (v{})", phoenix_i18n::t!("update.up_to_date"), env!("CARGO_PKG_VERSION")).into(),
         UpdateStatus::Available(r)
@@ -591,7 +591,7 @@ fn updates_section<H: PagesHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     row.into_any_element()
 }
 
-pub const MCP_DOC_URL: &str = "https://github.com/clem-pnt/project-phoenix/blob/main/docs/MCP.md";
+pub const MCP_DOC_URL: &str = "https://github.com/clem-pnt/fenix/blob/main/docs/MCP.md";
 
 fn mcp_row<H: PagesHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     let style = gpui::HighlightStyle { color: Some(c(tok(idx::TEXT_LINK))), ..Default::default() };

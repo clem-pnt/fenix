@@ -2,7 +2,7 @@
 name = "phoenix-i18n"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - translations, t!() and date formatting"
+description = "Fenix - translations, t!() and date formatting"
 
 [lib]
 name = "phoenix_i18n"

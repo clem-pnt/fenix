@@ -1,6 +1,6 @@
 # phoenix-shop-ui
 
-The collectibles shop and the quest helpers of Discord Phoenix.
+The collectibles shop and the quest helpers of Fenix.
 
 ## What it holds
 

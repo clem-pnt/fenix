@@ -2,7 +2,7 @@
 name = "phoenix-theme"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - colour tokens, theme state, icons and profile themes"
+description = "Fenix - colour tokens, theme state, icons and profile themes"
 
 [lib]
 name = "phoenix_theme"

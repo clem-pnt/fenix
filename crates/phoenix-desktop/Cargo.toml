@@ -2,7 +2,7 @@
 name = "phoenix-desktop"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - desktop platform glue: notifications, sounds, deep links, autostart, window activation"
+description = "Fenix - desktop platform glue: notifications, sounds, deep links, autostart, window activation"
 
 [lib]
 name = "phoenix_desktop"

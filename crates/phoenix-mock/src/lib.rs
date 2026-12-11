@@ -201,7 +201,7 @@ impl MockBackend {
         let guild_names = [
             ("Rust Programming", Some(0xCE422B)),
             ("GPUI Devs", None),
-            ("Discord Phoenix", Some(0xCE422B)),
+            ("Fenix", Some(0xCE422B)),
             ("Linux Gaming", None),
             ("KDE Community", Some(0x1D99F3)),
             ("Wayland Club", None),
@@ -1014,7 +1014,7 @@ impl Backend for MockBackend {
                 let inner = self.inner.clone();
                 self.delayed(move || {
                     let guild = inner.lock().ok().and_then(|i| i.guilds.iter().find(|g| g.id == Id(102)).map(|g| (g.id, g.name.clone(), g.icon.clone())));
-                    let (id, name, icon) = guild.unwrap_or((Id(102), "Discord Phoenix".into(), ImageRef::Default(2)));
+                    let (id, name, icon) = guild.unwrap_or((Id(102), "Fenix".into(), ImageRef::Default(2)));
                     NavReply::Invite(Box::new(InvitePreview {
                         code: code.into(),
                         guild: Some(id),
@@ -1085,7 +1085,7 @@ impl Backend for MockBackend {
     }
     fn directory_get(&self, path: String) -> BoxFuture<serde_json::Value> {
         let v = if path.contains("/sessions/demo-session/") {
-            serde_json::json!({"button_urls": ["https://github.com/RoxasYTB/project-phoenix", "https://github.com/RoxasYTB/project-phoenix/releases"]})
+            serde_json::json!({"button_urls": ["https://github.com/clem-pnt/fenix", "https://github.com/clem-pnt/fenix/releases"]})
         } else {
             demo_directory_app(&path).unwrap_or(serde_json::Value::Null)
         };

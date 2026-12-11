@@ -2,7 +2,7 @@
 name = "phoenix-ui-kit"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - reusable GPUI pieces that do not depend on the app"
+description = "Fenix - reusable GPUI pieces that do not depend on the app"
 
 [lib]
 name = "phoenix_ui_kit"

@@ -54,7 +54,7 @@ pub fn open<H: CallPopoutHost>(app: Entity<H>, cx: &mut App) {
         }
         clear_handle();
     }
-    let title = format!("Discord Phoenix - {}", phoenix_i18n::t!("call.title"));
+    let title = format!("Fenix - {}", phoenix_i18n::t!("call.title"));
     let bounds = Bounds::centered(None, size(px(860.), px(560.)), cx);
     let opts = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),

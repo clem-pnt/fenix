@@ -9,13 +9,13 @@ body:
 - type: markdown
   attributes:
     value: |
-      **Before you start / Avant de commencer** — read the [reporting guide](https://github.com/clem-pnt/project-phoenix/blob/main/docs/REPORTING_BUGS.md) · lis le [guide de signalement](https://github.com/clem-pnt/project-phoenix/blob/main/docs/SIGNALER_UN_BUG.md).
+      **Before you start / Avant de commencer** — read the [reporting guide](https://github.com/clem-pnt/fenix/blob/main/docs/REPORTING_BUGS.md) · lis le [guide de signalement](https://github.com/clem-pnt/fenix/blob/main/docs/SIGNALER_UN_BUG.md).
 
       🔒 **Never paste a token, cookies, a HAR file or `journal.log`. Blur usernames, messages, emails and private servers in screenshots.**
 
       🔒 **Ne colle jamais de token, de cookies, de fichier HAR ni `journal.log`. Floute pseudos, messages, e-mails et serveurs privés sur les captures.**
 
-      Discord Phoenix is unofficial: don't report its bugs to Discord. · Phoenix n'est pas officiel : ne signale pas ses bugs à Discord.
+      Fenix is unofficial: don't report its bugs to Discord. · Phoenix n'est pas officiel : ne signale pas ses bugs à Discord.
 
       **Logs are required for crashes.** Launch Phoenix from a terminal to also get the panic message (see the guide). · **Les logs sont obligatoires pour un plantage.** Lance Phoenix depuis un terminal pour avoir aussi le message de panique (voir le guide).
 - type: checkboxes
@@ -79,7 +79,7 @@ body:
   id: logs
   attributes:
     label: Logs (required / obligatoires)
-    description: 'Linux/macOS: `~/.cache/discord-phoenix/logs/phoenix.log` · Windows: `%LOCALAPPDATA%\discord-phoenix\logs\phoenix.log` (or Settings › **Open logs folder** / ou Paramètres › **Ouvrir le dossier des logs**). Paste the last ~200 lines. **Read them before pasting** and remove anything private. · Colle les ~200 dernières lignes. **Relis-les avant de coller** et retire tout ce qui est privé. If Phoenix won''t start, paste the terminal output instead. · Si Phoenix ne démarre pas, colle plutôt la sortie du terminal.'
+    description: 'Linux/macOS: `~/.cache/fenix/logs/phoenix.log` · Windows: `%LOCALAPPDATA%\fenix\logs\phoenix.log` (or Settings › **Open logs folder** / ou Paramètres › **Ouvrir le dossier des logs**). Paste the last ~200 lines. **Read them before pasting** and remove anything private. · Colle les ~200 dernières lignes. **Relis-les avant de coller** et retire tout ce qui est privé. If Phoenix won''t start, paste the terminal output instead. · Si Phoenix ne démarre pas, colle plutôt la sortie du terminal.'
     render: text
   validations:
     required: true
@@ -87,7 +87,7 @@ body:
   id: terminal
   attributes:
     label: Terminal output / Sortie du terminal
-    description: '`RUST_LOG=debug RUST_BACKTRACE=1 discord-phoenix` (see the guide for Windows/macOS). Read it before pasting. · Relis-la avant de coller.'
+    description: '`RUST_LOG=debug RUST_BACKTRACE=1 fenix` (see the guide for Windows/macOS). Read it before pasting. · Relis-la avant de coller.'
     render: text
   validations:
     required: false
@@ -97,7 +97,7 @@ body:
     label: Debug info / Infos de débogage
     description: Settings › bottom of the left sidebar › **Copy debug info**, then paste here. · Paramètres › bas de la barre de gauche › **Copier les infos de débogage**, puis colle ici.
     placeholder: |
-      Discord Phoenix 0.1.0-beta.1 (abcd1234)
+      Fenix 0.1.0-beta.1 (abcd1234)
       OS: ...
       Session: ...
       GPU: ...

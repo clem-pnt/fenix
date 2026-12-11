@@ -2,7 +2,7 @@
 name = "phoenix-members-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - member list: rows, tags, activity sub-text"
+description = "Fenix - member list: rows, tags, activity sub-text"
 
 [lib]
 name = "phoenix_members_ui"

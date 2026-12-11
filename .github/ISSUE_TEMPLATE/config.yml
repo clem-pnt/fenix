@@ -1,11 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: "📖 How to report a bug / Comment signaler un bug"
-    url: https://github.com/clem-pnt/project-phoenix/blob/main/docs/REPORTING_BUGS.md
+    url: https://github.com/clem-pnt/fenix/blob/main/docs/REPORTING_BUGS.md
     about: "Read this first: version, debug info, logs, screenshots. Guide en français : docs/SIGNALER_UN_BUG.md"
-  - name: "💬 Project Discord server / Serveur Discord du projet"
-    url: https://discord.gg/uF3wtckHkN
-    about: "Questions, help and discussion (in English, French welcome). Questions, aide et discussion. Bugs go in an issue."
   - name: "🔒 Security vulnerability / Faille de sécurité"
-    url: https://github.com/clem-pnt/project-phoenix/security/advisories/new
+    url: https://github.com/clem-pnt/fenix/security/advisories/new
     about: "Report privately, never in a public issue. Signalement privé, jamais dans une issue publique."

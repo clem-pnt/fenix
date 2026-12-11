@@ -18,27 +18,27 @@ More internals (hosts, shared instance, QA scenarios): [AUTOMATION.md](AUTOMATIO
 **From the environment (demo and QA instances):** `PHX_AUTOMATION=1` turns automation on whatever the setting says. This is what `scripts/automation/phoenix-automation.service`, the offscreen `automation_host` example and `scripts/qa/run.sh` use. It makes the whole process an *agent session*, with the write guard described below, because these instances have nobody at the keyboard. The offscreen host refuses to start without it.
 
 ```sh
-PHX_AUTOMATION=1 PHX_AUTOMATION_NAME=mine ~/discord-phoenix/int-bin/automation_host
+PHX_AUTOMATION=1 PHX_AUTOMATION_NAME=mine ~/fenix/int-bin/automation_host
 ```
 
 Note that on the on-screen client, `screenshot` returns an error: the window surface cannot be read back. Use the offscreen `automation_host` for pictures.
 
 ## Connecting a client
 
-The bridge picks the socket in this order: `PHX_MCP_TARGET` (a socket path, or a name in the automation directory), `PHX_AUTOMATION_SOCKET` (full path), `PHX_AUTOMATION_NAME` (`$XDG_RUNTIME_DIR/discord-phoenix-automation/<name>.sock`), the shared `demo` instance, then the newest socket. When the shared instance is installed it is the only candidate: the bridge waits up to 30 s while it restarts instead of falling back to another socket. `PHX_MCP_SESSION` gives the client a stable session name for the lease.
+The bridge picks the socket in this order: `PHX_MCP_TARGET` (a socket path, or a name in the automation directory), `PHX_AUTOMATION_SOCKET` (full path), `PHX_AUTOMATION_NAME` (`$XDG_RUNTIME_DIR/fenix-automation/<name>.sock`), the shared `demo` instance, then the newest socket. When the shared instance is installed it is the only candidate: the bridge waits up to 30 s while it restarts instead of falling back to another socket. `PHX_MCP_SESSION` gives the client a stable session name for the lease.
 
 Claude Code:
 
 ```sh
-claude mcp add phoenix -- ~/discord-phoenix/int-bin/phoenix-mcp
-claude mcp add phoenix -e PHX_AUTOMATION_NAME=qa -e PHX_MCP_SESSION=qa-menus -- ~/discord-phoenix/int-bin/phoenix-mcp
+claude mcp add phoenix -- ~/fenix/int-bin/phoenix-mcp
+claude mcp add phoenix -e PHX_AUTOMATION_NAME=qa -e PHX_MCP_SESSION=qa-menus -- ~/fenix/int-bin/phoenix-mcp
 ```
 
 Codex, in `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.phoenix]
-command = "/home/you/discord-phoenix/int-bin/phoenix-mcp"
+command = "/home/you/fenix/int-bin/phoenix-mcp"
 args = []
 env = { PHX_MCP_SESSION = "codex" }
 ```
@@ -49,7 +49,7 @@ Other clients (Claude Desktop, Cursor, Gemini CLI, Zed and so on) take the usual
 {
   "mcpServers": {
     "phoenix": {
-      "command": "/home/you/discord-phoenix/int-bin/phoenix-mcp",
+      "command": "/home/you/fenix/int-bin/phoenix-mcp",
       "args": [],
       "env": { "PHX_MCP_SESSION": "desktop" }
     }
@@ -110,7 +110,7 @@ What they return:
 
 ## Security
 
-- Local only. The server is a Unix socket in `$XDG_RUNTIME_DIR/discord-phoenix-automation/` (directory 0700, socket 0600). There is no TCP port. Without `XDG_RUNTIME_DIR`, it does not start.
+- Local only. The server is a Unix socket in `$XDG_RUNTIME_DIR/fenix-automation/` (directory 0700, socket 0600). There is no TCP port. Without `XDG_RUNTIME_DIR`, it does not start.
 - Each request carries a random 256-bit token from `<name>.token` (0600, next to the socket, removed on exit). Requests with a wrong token are refused before anything runs. Any program running as your user can read that file, so only turn the setting on when you trust what runs in your session.
 - What an agent can see: everything shown in the window (messages, names, avatars, servers, DMs, settings pages), the text of on-screen elements, the composer text, the current route and the redacted log. With the setting on, what it does goes through the guards above: it can open menus, pages and settings, but anything that writes to Discord outside the test channels is refused, and so are protected actions.
 - What it cannot see: the login token, the keyring, request headers and files outside the QA assets folder. No tool reads them.
@@ -127,7 +127,7 @@ eval "$(scripts/qa/private-demo.sh | grep ^PHX_MCP_TARGET=)"; export PHX_MCP_TAR
 The script prints `PHX_MCP_TARGET=<socket>` and a `stop:` line. What it does:
 
 - starts its own Xvfb on a free display and waits for `xdpyinfo` to answer before Phoenix starts;
-- runs `int-bin/automation_host` with `PHOENIX_MOCK=1`, `PHOENIX_MULTI_INSTANCE=1`, `PHX_AGENT=1`, `PHX_AUTOMATION=1`, its own `PHOENIX_CONFIG_DIR` and its own socket in `PHX_AUTOMATION_ADDR` (`$XDG_RUNTIME_DIR/discord-phoenix-automation/private/<id>/demo.sock`);
+- runs `int-bin/automation_host` with `PHOENIX_MOCK=1`, `PHOENIX_MULTI_INSTANCE=1`, `PHX_AGENT=1`, `PHX_AUTOMATION=1`, its own `PHOENIX_CONFIG_DIR` and its own socket in `PHX_AUTOMATION_ADDR` (`$XDG_RUNTIME_DIR/fenix-automation/private/<id>/demo.sock`);
 - refuses to start with `PHX_QA_REAL=1` or `PHOENIX_MOCK` other than `1`. `automation_host` refuses the same thing on its side whenever `PHX_AUTOMATION_ADDR` is set, so a private instance never reaches the real account.
 
 Point the bridge at it with `PHX_MCP_TARGET=<socket>` (in the MCP client config, or in the environment of `phoenix-mcp call ...`). An optional first argument gives the instance id, `$$` by default. When you are done, run `"$(dirname "$PHX_MCP_TARGET")/stop.sh"`: it kills the host and its Xvfb and removes the directory.

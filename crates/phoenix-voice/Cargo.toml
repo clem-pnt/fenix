@@ -2,7 +2,7 @@
 name = "phoenix-voice"
 version = "0.1.0"
 edition = "2024"
-description = "Voice/video transport (voice gateway v8, RTP, DAVE) for Discord Phoenix, an unofficial client"
+description = "Voice/video transport (voice gateway v8, RTP, DAVE) for Fenix, an unofficial client"
 license = "MIT OR Apache-2.0"
 
 [features]

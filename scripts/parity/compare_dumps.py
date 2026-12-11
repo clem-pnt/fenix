@@ -20,7 +20,7 @@ OUT = Path("/mnt/windata/project-phoenix/compare")
 MAP = Path(__file__).with_name("dump_map.json")
 ROWS = Path(__file__).with_name("row_map.json")
 PARITY_MOCK = Path(os.environ.get("PHX_MOCK_PARITY", OUT / "parity-mock.json"))
-BIN = Path(os.environ.get("PHX_BIN", Path.home() / "discord-phoenix/int-bin")) / "automation_host"
+BIN = Path(os.environ.get("PHX_BIN", Path.home() / "fenix/int-bin")) / "automation_host"
 TOL = 1.0
 DPRS = (1, 1.25, 1.5, 1.75, 2, 2.5, 3)
 SNAPPED = ("border-top", "border-bottom", "border-left", "border-right", "outline")
@@ -31,7 +31,7 @@ class Instance:
     def __init__(self, w, h, name, widths=None):
         self.name = name
         widths = widths or {}
-        base = Path(os.environ["XDG_RUNTIME_DIR"]) / "discord-phoenix-automation"
+        base = Path(os.environ["XDG_RUNTIME_DIR"]) / "fenix-automation"
         self.run = base / "private" / name
         self.sock = base / f"{name}.sock"
         if self.run.exists():

@@ -29,7 +29,7 @@ pub fn window_options(cx: &App) -> WindowOptions {
         window_bounds: Some(crate::local_update::restored_bounds().unwrap_or_else(|| main_window_bounds(display.as_ref().map(|d| d.visible_bounds())))),
         display_id: display.map(|d| d.id()),
         titlebar: Some(TitlebarOptions {
-            title: Some("Discord Phoenix".into()),
+            title: Some("Fenix".into()),
             appears_transparent: true,
             ..Default::default()
         }),

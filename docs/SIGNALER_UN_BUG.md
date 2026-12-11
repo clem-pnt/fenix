@@ -2,9 +2,9 @@
 
 *English version: [REPORTING_BUGS.md](REPORTING_BUGS.md).*
 
-Discord Phoenix est en bêta : tes signalements sont ce qui aide le plus. Un bon signalement permet à un mainteneur de voir le bug sur sa propre machine en quelques minutes. Cette page explique quoi récupérer, comment, et ce qu'il ne faut **jamais** publier.
+Fenix est en bêta : tes signalements sont ce qui aide le plus. Un bon signalement permet à un mainteneur de voir le bug sur sa propre machine en quelques minutes. Cette page explique quoi récupérer, comment, et ce qu'il ne faut **jamais** publier.
 
-Ouvre un signalement depuis [New issue](https://github.com/clem-pnt/project-phoenix/issues/new/choose) et choisis le bon formulaire :
+Ouvre un signalement depuis [New issue](https://github.com/clem-pnt/fenix/issues/new/choose) et choisis le bon formulaire :
 
 | Formulaire | Pour |
 |---|---|
@@ -16,7 +16,7 @@ Ouvre un signalement depuis [New issue](https://github.com/clem-pnt/project-phoe
 
 Les formulaires sont bilingues : tu peux les remplir en français.
 
-Pour les questions et l'aide, passe par le [serveur Discord du projet](https://discord.gg/uF3wtckHkN) (en anglais, le français reste bienvenu). Les problèmes de sécurité, surtout tout ce qui pourrait faire fuiter un token, passent par le [signalement privé](https://github.com/clem-pnt/project-phoenix/security/advisories/new), jamais par une issue publique.
+Pour les questions et l'aide, passe par les [issues GitHub](https://github.com/clem-pnt/fenix/issues). Les problèmes de sécurité, surtout tout ce qui pourrait faire fuiter un token, passent par le [signalement privé](https://github.com/clem-pnt/fenix/security/advisories/new), jamais par une issue publique.
 
 ## 1. Trouver ta version
 
@@ -24,19 +24,19 @@ Ouvre les **Paramètres** (la roue dentée à côté de ton nom). Le bas de la b
 
 ```
 stable 471091 • 1.0.9215 x64
-Discord Phoenix 0.1.0-beta.1 (abcd1234)
+Fenix 0.1.0-beta.1 (abcd1234)
 ```
 
 La première ligne est le build Discord sous lequel Phoenix se présente. La seconde est la version de Phoenix et le commit dont elle vient. Copie la seconde dans le champ **Version de Phoenix**.
 
-Avant de signaler, vérifie que tu as la dernière [version publiée](https://github.com/clem-pnt/project-phoenix/releases) : ton bug est peut-être déjà corrigé.
+Avant de signaler, vérifie que tu as la dernière [version publiée](https://github.com/clem-pnt/fenix/releases) : ton bug est peut-être déjà corrigé.
 
 ## 2. Copier les infos de débogage
 
 Sous la version, clique sur **Copier les infos de débogage**. Le lien devient **Copié !** et ton presse-papiers contient par exemple :
 
 ```
-Discord Phoenix 0.1.0-beta.1 (abcd1234)
+Fenix 0.1.0-beta.1 (abcd1234)
 OS: Debian GNU/Linux 13 (trixie), kernel 6.12.48 (x86_64)
 Session: Wayland (KDE)
 GPU: NVIDIA GeForce GTX 1080 | driver: NVIDIA 580.95.05
@@ -57,9 +57,9 @@ Phoenix écrit son journal de débogage dans un fichier. Clique sur **Ouvrir le 
 
 | OS | Dossier |
 |---|---|
-| Linux | `~/.cache/discord-phoenix/logs/` (ou `$XDG_CACHE_HOME/discord-phoenix/logs/`) |
-| Windows | `%LOCALAPPDATA%\discord-phoenix\logs\` |
-| macOS | `~/.cache/discord-phoenix/logs/` |
+| Linux | `~/.cache/fenix/logs/` (ou `$XDG_CACHE_HOME/fenix/logs/`) |
+| Windows | `%LOCALAPPDATA%\fenix\logs\` |
+| macOS | `~/.cache/fenix/logs/` |
 
 Le fichier courant est `phoenix.log`. À 5 Mo, il devient `phoenix.log.1`, puis `phoenix.log.2` ; les plus anciens sont supprimés. Colle les 200 dernières lignes environ, à partir d'un peu avant le bug. Après un plantage suivi d'un redémarrage, les lignes utiles sont peut-être à la fin de `phoenix.log.1`.
 
@@ -72,21 +72,21 @@ Pour un plantage, une fenêtre noire, ou quand on te demande plus de détails, l
 **Linux**
 
 ```sh
-RUST_LOG=debug RUST_BACKTRACE=1 discord-phoenix 2>&1 | tee ~/phoenix-run.txt
+RUST_LOG=debug RUST_BACKTRACE=1 fenix 2>&1 | tee ~/phoenix-run.txt
 ```
 
-Avec l'AppImage : `RUST_LOG=debug RUST_BACKTRACE=1 ./discord-phoenix-*.AppImage 2>&1 | tee ~/phoenix-run.txt`.
+Avec l'AppImage : `RUST_LOG=debug RUST_BACKTRACE=1 ./fenix-*.AppImage 2>&1 | tee ~/phoenix-run.txt`.
 
-**Windows** (PowerShell, dans le dossier qui contient `discord-phoenix.exe`)
+**Windows** (PowerShell, dans le dossier qui contient `fenix.exe`)
 
 ```powershell
-$env:RUST_LOG="debug"; $env:RUST_BACKTRACE="1"; .\discord-phoenix.exe 2>&1 | Tee-Object $HOME\phoenix-run.txt
+$env:RUST_LOG="debug"; $env:RUST_BACKTRACE="1"; .\fenix.exe 2>&1 | Tee-Object $HOME\phoenix-run.txt
 ```
 
 **macOS**
 
 ```sh
-RUST_LOG=debug RUST_BACKTRACE=1 "/Applications/Discord Phoenix.app/Contents/MacOS/discord-phoenix" 2>&1 | tee ~/phoenix-run.txt
+RUST_LOG=debug RUST_BACKTRACE=1 "/Applications/Fenix.app/Contents/MacOS/fenix" 2>&1 | tee ~/phoenix-run.txt
 ```
 
 `RUST_LOG` règle le niveau : `info` (par défaut), `debug`, ou `trace` pour un seul module (`RUST_LOG=info,phoenix_voice=trace`). `trace` partout produit énormément de lignes : ne l'utilise que si on te le demande.
@@ -134,7 +134,7 @@ Si le client officiel a le même bug, c'est un bug de Discord, pas de Phoenix, e
 Rien de tout ceci n'a sa place dans une issue, un commentaire, une capture ou un message Discord, même « juste pour cette fois » :
 
 - **Ton token Discord**, ou quoi que ce soit venant du `localStorage`, du trousseau ou du Gestionnaire d'identification. Avec lui, n'importe qui contrôle ton compte. Personne du projet ne te le demandera jamais.
-- **`journal.log`** (dans `~/.cache/discord-phoenix/session/`). C'est une copie locale de tes **messages**, pas un journal de débogage. Les seuls logs de débogage sont `phoenix.log` et ses copies dans `logs/`.
+- **`journal.log`** (dans `~/.cache/fenix/session/`). C'est une copie locale de tes **messages**, pas un journal de débogage. Les seuls logs de débogage sont `phoenix.log` et ses copies dans `logs/`.
 - Les **fichiers HAR** ou exports réseau des DevTools : ils contiennent ton token et tes cookies.
 - Les **cookies** et en-têtes de requête (`Authorization`, `Cookie`, `X-Super-Properties`).
 - Ton adresse e-mail, ton numéro de téléphone, tes moyens de paiement, et les messages ou profils d'autres personnes.
@@ -163,7 +163,7 @@ Si tu as publié l'un de ces éléments par erreur, supprime le commentaire ou m
 >
 > **Infos de débogage**
 > ```
-> Discord Phoenix 0.1.0-beta.2 (9f8e7d6c)
+> Fenix 0.1.0-beta.2 (9f8e7d6c)
 > OS: Fedora Linux 43 (KDE Plasma), kernel 6.17.4 (x86_64)
 > Session: Wayland (KDE)
 > GPU: AMD Radeon RX 6700 XT (RADV NAVI22) | driver: radv Mesa 25.2.4

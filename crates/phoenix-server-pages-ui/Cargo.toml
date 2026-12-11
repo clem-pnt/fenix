@@ -2,7 +2,7 @@
 name = "phoenix-server-pages-ui"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - server settings pages"
+description = "Fenix - server settings pages"
 
 [lib]
 name = "phoenix_server_pages_ui"

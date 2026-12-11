@@ -2,9 +2,9 @@
 
 *Version française : [SIGNALER_UN_BUG.md](SIGNALER_UN_BUG.md).*
 
-Discord Phoenix is in beta, so bug reports are the most useful thing you can send. A good report lets a maintainer see the bug on their own machine within a few minutes. This page explains what to collect and how, and what you should **never** post.
+Fenix is in beta, so bug reports are the most useful thing you can send. A good report lets a maintainer see the bug on their own machine within a few minutes. This page explains what to collect and how, and what you should **never** post.
 
-Open a report from [New issue](https://github.com/clem-pnt/project-phoenix/issues/new/choose) and pick the form that fits:
+Open a report from [New issue](https://github.com/clem-pnt/fenix/issues/new/choose) and pick the form that fits:
 
 | Form | Use it for |
 |---|---|
@@ -14,7 +14,7 @@ Open a report from [New issue](https://github.com/clem-pnt/project-phoenix/issue
 | 🔊 Voice or video | Audio, microphone, camera, screen share, soundboard |
 | ✨ Feature request | Something the official client has that Phoenix doesn't, or a new idea |
 
-Questions and help go to the [project Discord server](https://discord.gg/uF3wtckHkN) (in English, French is welcome too). Security problems, especially anything that could leak a token, go to [private vulnerability reporting](https://github.com/clem-pnt/project-phoenix/security/advisories/new), never to a public issue.
+Questions and help go to [GitHub issues](https://github.com/clem-pnt/fenix/issues). Security problems, especially anything that could leak a token, go to [private vulnerability reporting](https://github.com/clem-pnt/fenix/security/advisories/new), never to a public issue.
 
 ## 1. Find your version
 
@@ -22,19 +22,19 @@ Open **Settings** (the gear next to your name). The bottom of the left sidebar s
 
 ```
 stable 471091 • 1.0.9215 x64
-Discord Phoenix 0.1.0-beta.1 (abcd1234)
+Fenix 0.1.0-beta.1 (abcd1234)
 ```
 
 The first line is the Discord build Phoenix presents itself as. The second is the Phoenix version and the commit it was built from. Copy the second line into the **Phoenix version** field.
 
-Before reporting, check that you have the latest [release](https://github.com/clem-pnt/project-phoenix/releases): your bug may already be fixed.
+Before reporting, check that you have the latest [release](https://github.com/clem-pnt/fenix/releases): your bug may already be fixed.
 
 ## 2. Copy the debug info
 
 Under the version, click **Copy debug info**. The link changes to **Copied!** and your clipboard now holds something like:
 
 ```
-Discord Phoenix 0.1.0-beta.1 (abcd1234)
+Fenix 0.1.0-beta.1 (abcd1234)
 OS: Debian GNU/Linux 13 (trixie), kernel 6.12.48 (x86_64)
 Session: Wayland (KDE)
 GPU: NVIDIA GeForce GTX 1080 | driver: NVIDIA 580.95.05
@@ -55,9 +55,9 @@ Phoenix writes its log to a file. Click **Open logs folder** (next to **Copy deb
 
 | OS | Folder |
 |---|---|
-| Linux | `~/.cache/discord-phoenix/logs/` (or `$XDG_CACHE_HOME/discord-phoenix/logs/`) |
-| Windows | `%LOCALAPPDATA%\discord-phoenix\logs\` |
-| macOS | `~/.cache/discord-phoenix/logs/` |
+| Linux | `~/.cache/fenix/logs/` (or `$XDG_CACHE_HOME/fenix/logs/`) |
+| Windows | `%LOCALAPPDATA%\fenix\logs\` |
+| macOS | `~/.cache/fenix/logs/` |
 
 The current file is `phoenix.log`. When it reaches 5 MB it becomes `phoenix.log.1`, then `phoenix.log.2`; older files are deleted. Paste the last 200 lines or so, from just before the bug. For a crash after a restart, the lines you need may be at the end of `phoenix.log.1`.
 
@@ -70,21 +70,21 @@ For crashes, a black window, or when you are asked for more detail, launch Phoen
 **Linux**
 
 ```sh
-RUST_LOG=debug RUST_BACKTRACE=1 discord-phoenix 2>&1 | tee ~/phoenix-run.txt
+RUST_LOG=debug RUST_BACKTRACE=1 fenix 2>&1 | tee ~/phoenix-run.txt
 ```
 
-With the AppImage: `RUST_LOG=debug RUST_BACKTRACE=1 ./discord-phoenix-*.AppImage 2>&1 | tee ~/phoenix-run.txt`.
+With the AppImage: `RUST_LOG=debug RUST_BACKTRACE=1 ./fenix-*.AppImage 2>&1 | tee ~/phoenix-run.txt`.
 
-**Windows** (PowerShell, in the folder that holds `discord-phoenix.exe`)
+**Windows** (PowerShell, in the folder that holds `fenix.exe`)
 
 ```powershell
-$env:RUST_LOG="debug"; $env:RUST_BACKTRACE="1"; .\discord-phoenix.exe 2>&1 | Tee-Object $HOME\phoenix-run.txt
+$env:RUST_LOG="debug"; $env:RUST_BACKTRACE="1"; .\fenix.exe 2>&1 | Tee-Object $HOME\phoenix-run.txt
 ```
 
 **macOS**
 
 ```sh
-RUST_LOG=debug RUST_BACKTRACE=1 "/Applications/Discord Phoenix.app/Contents/MacOS/discord-phoenix" 2>&1 | tee ~/phoenix-run.txt
+RUST_LOG=debug RUST_BACKTRACE=1 "/Applications/Fenix.app/Contents/MacOS/fenix" 2>&1 | tee ~/phoenix-run.txt
 ```
 
 `RUST_LOG` sets the level: `info` (default), `debug`, or `trace` for one module only (`RUST_LOG=info,phoenix_voice=trace`). `trace` everywhere produces a lot of output; use it only if asked.
@@ -132,7 +132,7 @@ If the official client has the same bug, it's a Discord bug, not a Phoenix one, 
 None of these belong in an issue, a comment, a screenshot or a Discord message, even "just this once":
 
 - **Your Discord token**, or anything from `localStorage`, the keyring or the Credential Manager. Anyone with it controls your account. Nobody from this project will ever ask for it.
-- **`journal.log`** (in `~/.cache/discord-phoenix/session/`). It's a local copy of your **messages**, not a debug log. Only `phoenix.log` and its rotated copies under `logs/` are debug logs.
+- **`journal.log`** (in `~/.cache/fenix/session/`). It's a local copy of your **messages**, not a debug log. Only `phoenix.log` and its rotated copies under `logs/` are debug logs.
 - **HAR files** or DevTools network exports. They contain your token and cookies.
 - **Cookies** and request headers (`Authorization`, `Cookie`, `X-Super-Properties`).
 - Your email address, phone number, payment details, and other people's messages or profiles.
@@ -161,7 +161,7 @@ If you posted any of these by mistake, delete the comment or edit the issue righ
 >
 > **Debug info**
 > ```
-> Discord Phoenix 0.1.0-beta.2 (9f8e7d6c)
+> Fenix 0.1.0-beta.2 (9f8e7d6c)
 > OS: Fedora Linux 43 (KDE Plasma), kernel 6.17.4 (x86_64)
 > Session: Wayland (KDE)
 > GPU: AMD Radeon RX 6700 XT (RADV NAVI22) | driver: radv Mesa 25.2.4

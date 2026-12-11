@@ -2,7 +2,7 @@
 name = "phoenix-actions"
 version.workspace = true
 edition.workspace = true
-description = "Discord Phoenix - protected HTTP actions behind the ActionHost trait"
+description = "Fenix - protected HTTP actions behind the ActionHost trait"
 
 [lib]
 name = "phoenix_actions"

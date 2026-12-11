@@ -153,7 +153,7 @@ pub fn init(version: &str, commit: &str) -> Option<PathBuf> {
         let file = log_dir().and_then(|d| match Rotating::open(&d, MAX_BYTES, KEEP) {
             Ok(r) => Some(Arc::new(Mutex::new(r))),
             Err(e) => {
-                eprintln!("discord-phoenix: log file unavailable: {e}");
+                eprintln!("fenix: log file unavailable: {e}");
                 None
             }
         });
@@ -167,7 +167,7 @@ pub fn init(version: &str, commit: &str) -> Option<PathBuf> {
             .is_ok();
         if ok {
             install_panic_hook();
-            tracing::info!(version, commit, "Discord Phoenix starting");
+            tracing::info!(version, commit, "Fenix starting");
         }
         path
     })

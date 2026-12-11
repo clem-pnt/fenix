@@ -1,6 +1,6 @@
 # phoenix-server-pages-ui
 
-Server settings pages of Discord Phoenix, generic over the `Host: ModalsHost` trait defined in `src/lib.rs`.
+Server settings pages of Fenix, generic over the `Host: ModalsHost` trait defined in `src/lib.rs`.
 
 Contents:
 - `safety`, `automod`, `integrations`, `onboarding`, `tag`, `boost`, `analytics`, `template`, `presence`, `delete`, `expr_upload`, `guide_editors`, `community`: the server settings sections and their shared store.

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="packaging/icons/discord-phoenix.png" width="128" height="128" alt="Discord Phoenix icon">
+  <img src="packaging/icons/fenix.png" width="128" height="128" alt="Fenix icon">
 </p>
 
-<h1 align="center">Discord Phoenix</h1>
+<h1 align="center">Fenix</h1>
 
 <p align="center">
   A native Discord desktop client written in Rust and rendered on the GPU with <a href="https://gpui.rs">GPUI</a>.<br>
@@ -11,30 +11,29 @@
 
 <p align="center">
 
-  <a href="https://github.com/clem-pnt/project-phoenix/releases"><img src="https://img.shields.io/github/v/release/clem-pnt/project-phoenix?include_prereleases&label=release" alt="Latest release"></a>
+  <a href="https://github.com/clem-pnt/fenix/releases"><img src="https://img.shields.io/github/v/release/clem-pnt/fenix?include_prereleases&label=release" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue" alt="License: Apache-2.0 OR MIT">
   <img src="https://img.shields.io/badge/status-beta-orange" alt="Status: beta">
-  <a href="https://discord.gg/uF3wtckHkN"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white" alt="Join the community on Discord"></a>
 </p>
 
-<p align="center"><b><a href="https://discord.gg/uF3wtckHkN">Join the community on Discord</a></b></p>
-
 > [!NOTE]
-> This is an independent continuation of [RoxasYTB/project-phoenix](https://github.com/RoxasYTB/project-phoenix), which its author has put on pause. Releases and the built-in updater use this repository.
+> Fenix is an independent fork of **Discord Phoenix** by [RoxasYTB](https://github.com/RoxasYTB) ([RoxasYTB/project-phoenix](https://github.com/RoxasYTB/project-phoenix)),
+> which its author has put on pause. Almost all of the code comes from Discord Phoenix and its contributors; thanks to them.
+> Releases and the built-in updater use this repository.
 
 > [!WARNING]
-> **Discord Phoenix is not affiliated with, endorsed by, or sponsored by Discord Inc.**
+> **Fenix is not affiliated with, endorsed by, or sponsored by Discord Inc.**
 > "Discord" and the Discord logo are trademarks of Discord Inc. This is an independent, unofficial project.
 > Third-party clients are not permitted by Discord's Terms of Service, and using one can lead to your
 > account being limited or terminated. You use this software at your own risk.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/RoxasYTB/project-phoenix/5e5783e58105d01f83ec9ff6db2c68bc6d8f5c47/pr-48/narrow-after.png" alt="Discord Phoenix demo showing a text channel and member list in a narrow window" width="900">
+  <img src="https://raw.githubusercontent.com/RoxasYTB/project-phoenix/5e5783e58105d01f83ec9ff6db2c68bc6d8f5c47/pr-48/narrow-after.png" alt="Fenix demo showing a text channel and member list in a narrow window" width="900">
 </p>
 
 ## Why
 
-The official desktop client is a web application shipped inside Electron. Discord Phoenix reimplements it
+The official desktop client is a web application shipped inside Electron. Fenix reimplements it
 as a native application with the goals of:
 
 - **Looking and behaving like the official client**, so there is nothing new to learn.
@@ -45,7 +44,7 @@ as a native application with the goals of:
 
 ## Status
 
-Public beta. Prebuilt previews are on the [releases page](https://github.com/clem-pnt/project-phoenix/releases). The code has been split into feature crates; the split changes nothing visible. Screens were compared side by side with the official 2026 client
+Public beta. Prebuilt previews are on the [releases page](https://github.com/clem-pnt/fenix/releases). The code has been split into feature crates; the split changes nothing visible. Screens were compared side by side with the official 2026 client
 (same size, same zoom, same account) and measured values come from the client's own CSS. Since December 2026 the focus is on stability,
 missing features and performance rather than pixel-level differences. The parity
 tables in [`docs/parity/`](docs/parity) track about 1,950 checked items.
@@ -137,7 +136,7 @@ red broken, grey missing.
 **Settings and desktop**
 - The 2026 settings modal with page search, synced with your other clients.
 - Appearance, accessibility, notifications, voice and video, language, Streamer Mode, keybinds.
-- Arabic (العربية) since 0.1.0-beta.3.2. The official client does not ship it, so Phoenix has its own translation. Text is right-aligned and mixed Arabic/Latin lines are reordered with the Unicode bidi rules. The layout itself is not mirrored yet: the server list stays on the left.
+- Arabic (العربية) since 0.1.0-beta.3.2. The official client does not ship it, so Fenix has its own translation. Text is right-aligned and mixed Arabic/Latin lines are reordered with the Unicode bidi rules. The layout itself is not mirrored yet: the server list stays on the left.
 - Server and channel settings on the 2026 layout.
 - Discover, Quests, Shop, Nitro and Server Boost pages with real data.
 - Desktop notifications, taskbar badge, tray icon, sound effects, Lottie hover animations.
@@ -154,7 +153,7 @@ red broken, grey missing.
 > [!WARNING]
 > <strong><ins>WORK IN PROGRESS. THESE SCREENSHOTS SHOW A DEVELOPMENT PREVIEW.</ins></strong>
 
-Discord Phoenix rendered these views with demo data. The images were published on 2026-11-28 and come from an older development build.
+Fenix rendered these views with demo data. The images were published on 2026-11-28 and come from an older development build.
 The media commits record the publication date. The exact capture date and build revision were not recorded.
 
 <p align="center">
@@ -173,7 +172,7 @@ Measured on 2026-11-25 against the official client 1.0.171 on the same machine
 (i7-6700K, GTX 1050 Ti, Wayland). Every process of each app is summed from `/proc`.
 Full method and caveats: [docs/perf.md](docs/perf.md) and [docs/BENCHMARKS.md](docs/BENCHMARKS.md).
 
-| | Official Discord 1.0.171 | Phoenix, real account (dev build) | Phoenix, release build (mock data) |
+| | Official Discord 1.0.171 | Fenix, real account (dev build) | Fenix, release build (mock data) |
 |---|---|---|---|
 | Memory (PSS) | 880 to 963 MiB | **342 MiB** | **202 MiB** |
 | Memory (RSS) | 1,427 to 1,504 MiB | 423 MiB | 287 MiB |
@@ -183,7 +182,7 @@ Full method and caveats: [docs/perf.md](docs/perf.md) and [docs/BENCHMARKS.md](d
 | Wakeups per second | 243 to 303 | 186 | 127 |
 | On disk | 560 MB install + 708 MB profile | | **55.9 MB** binary |
 
-PSS counts shared pages once, so it is the fair number for memory: Phoenix uses 2.6 to 2.8 times
+PSS counts shared pages once, so it is the fair number for memory: Fenix uses 2.6 to 2.8 times
 less than Discord on a real account, and 4.4 to 4.8 times less in the release build.
 The CPU columns are not like for like (the real-account run is an unoptimized dev build).
 
@@ -198,7 +197,7 @@ Reproduce with `scripts/bench/run.sh`.
 ## Installing
 
 Prebuilt beta builds for Linux (AppImage, `.deb`, tarball), Windows and macOS are attached to
-[releases](https://github.com/clem-pnt/project-phoenix/releases). macOS builds are not notarized:
+[releases](https://github.com/clem-pnt/fenix/releases). macOS builds are not notarized:
 right-click the app and choose **Open** the first time.
 
 ## Building from source
@@ -206,7 +205,7 @@ right-click the app and choose **Open** the first time.
 Requires a recent stable Rust toolchain (`rustup`).
 
 ```sh
-git clone https://github.com/clem-pnt/project-phoenix
+git clone https://github.com/clem-pnt/fenix
 cd project-phoenix
 cargo run -p phoenix-app --release
 ```
@@ -267,7 +266,7 @@ The local MCP server that lets AI agents drive the client is off by default, see
 
 ## Contributing
 
-Questions, help and news are on the [project Discord server](https://discord.gg/uF3wtckHkN). Bugs are tracked only through GitHub issues.
+Questions, help and bugs go through [GitHub issues](https://github.com/clem-pnt/fenix/issues).
 
 Found a bug? Read [how to report it](docs/REPORTING_BUGS.md) ([en français](docs/SIGNALER_UN_BUG.md)): version, debug info, logs and screenshots, and what never to post.
 

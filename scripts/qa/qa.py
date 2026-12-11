@@ -4,7 +4,7 @@ import subprocess
 import sys
 import time
 
-MCP = os.environ.get("PHX_MCP", os.path.expanduser("~/discord-phoenix/int-bin/phoenix-mcp"))
+MCP = os.environ.get("PHX_MCP", os.path.expanduser("~/fenix/int-bin/phoenix-mcp"))
 GUILD = os.environ.get("PHX_QA_DRY_GUILD", "1369382919948210248")
 TEXT = os.environ.get("PHX_QA_DRY_TEXT", "1576039645127385188")
 VOICE = "1574900893613039696"

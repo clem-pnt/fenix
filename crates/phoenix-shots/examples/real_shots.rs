@@ -771,7 +771,7 @@ fn env_favorites() -> Option<phoenix_api::rest::favorites::Favorites> {
 fn cdp(expr: &str) -> Option<String> {
     let home = std::env::var("HOME").ok()?;
     let out = std::process::Command::new("node")
-        .arg(format!("{home}/discord-phoenix-ref/cdp.mjs"))
+        .arg(format!("{home}/fenix-ref/cdp.mjs"))
         .args(["eval", expr])
         .output()
         .ok()?;
@@ -2447,17 +2447,17 @@ fn main() -> anyhow::Result<()> {
     if let Ok(mode) = std::env::var("PHX_UPDATE_MOCK") {
         phoenix_app::updater::set_mock_available(phoenix_app::updater::ReleaseInfo {
             tag: "v0.2.0-beta.2".into(),
-            name: "Discord Phoenix v0.2.0-beta.2".into(),
+            name: "Fenix v0.2.0-beta.2".into(),
             body: "## Nouveautés\n- Vérification automatique des mises à jour GitHub\n- Bouton vert dans la barre de titre et modale de notes de version\n- Vérification `SHA256SUMS.txt` avant installation\n\n## Corrections\n- Meilleure stabilité du rendu GPUI".into(),
-            html_url: "https://github.com/RoxasYTB/project-phoenix/releases/tag/v0.2.0-beta.2".into(),
+            html_url: "https://github.com/clem-pnt/fenix/releases/tag/v0.2.0-beta.2".into(),
             prerelease: true,
             published_at: "2026-11-25T14:00:00Z".into(),
             asset: Some(phoenix_app::updater::ReleaseAsset {
-                name: "discord-phoenix-0.2.0-beta.2-x86_64.AppImage".into(),
-                download_url: "https://github.com/RoxasYTB/project-phoenix/releases/download/v0.2.0-beta.2/discord-phoenix-0.2.0-beta.2-x86_64.AppImage".into(),
+                name: "fenix-0.2.0-beta.2-x86_64.AppImage".into(),
+                download_url: "https://github.com/clem-pnt/fenix/releases/download/v0.2.0-beta.2/fenix-0.2.0-beta.2-x86_64.AppImage".into(),
                 size: 28_450_816,
             }),
-            sha256sums_url: Some("https://github.com/RoxasYTB/project-phoenix/releases/download/v0.2.0-beta.2/SHA256SUMS.txt".into()),
+            sha256sums_url: Some("https://github.com/clem-pnt/fenix/releases/download/v0.2.0-beta.2/SHA256SUMS.txt".into()),
         });
         cx.update_window(win.into(), |_, window, cx| {
             if mode == "modal" {

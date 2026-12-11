@@ -40,23 +40,9 @@ pub fn main_app() -> Option<gpui::Entity<PhoenixApp>> {
 }
 
 impl PhoenixApp {
-    pub fn open_support(&mut self, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        if support_is_joined(self.guilds.iter().map(|g| g.id)) {
-            self.go_to_invite(SUPPORT_GUILD, Some(SUPPORT_CHANNEL), cx);
-            return;
-        }
-        self.open_add_server(window, cx);
-        ui::add_server::set_step(ui::add_server::Step::Join);
-        if let Some(input) = self.nav.invite_input.clone() {
-            input.update(cx, |s, cx| {
-                s.set_value(SUPPORT_INVITE, window, cx);
-                s.focus(window, cx);
-            });
-            self.preview_invite(cx);
-        } else {
-            cx.open_url(SUPPORT_INVITE);
-        }
-        cx.notify();
+    /// Help opens the project's GitHub issues: Fenix has no support server of its own.
+    pub fn open_support(&mut self, _window: &mut gpui::Window, cx: &mut Context<Self>) {
+        cx.open_url(phoenix_desktop::shortcuts::HELP_URL);
     }
 }
 
@@ -433,10 +419,6 @@ mod tests {
         assert_eq!(section(&mut vcx, "shift-f6"), Some(secs[secs.len() - 2]));
     }
 
-    #[test]
-    fn support_invite_code_parses() {
-        assert_eq!(crate::ui::home::data::invite_code(SUPPORT_INVITE).as_deref(), Some("uF3wtckHkN"));
-    }
 
     #[test]
     fn every_listed_key_is_bound() {
