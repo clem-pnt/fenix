@@ -271,6 +271,8 @@ mod tests {
 
     #[test]
     fn log_dir_is_inside_the_sandbox() {
+        // Only Linux arms the sandbox before main; elsewhere it is armed on first use of crate::paths.
+        crate::paths::sandbox();
         let root = phoenix_api::paths::sandbox_root().unwrap();
         let dir = log_dir().unwrap();
         assert!(dir.starts_with(&root), "{dir:?}");
