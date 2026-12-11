@@ -17,6 +17,9 @@ struct Chat {
 }
 
 fn setup(cx: &mut TestAppContext) -> Chat {
+    // Page layout on a background thread is invisible to the test scheduler, which then fails the
+    // test as non-deterministic whenever that thread finishes while the test runs (often on Windows).
+    phoenix_app::history_ui::use_inline_layout();
     let mock = MockBackend::synchronous();
     let ready = futures::executor::block_on(mock.login(Credentials::Token("x".into()))).unwrap();
     cx.update(gpui_component::init);
