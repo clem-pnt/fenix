@@ -8,7 +8,8 @@ use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::response::Response;
 use serde_json::{Value, json};
 
-use crate::{Shared, store, views};
+use crate::hub::Status;
+use crate::{Shared, presence, store, views};
 
 pub const HEARTBEAT_MS: u64 = 41_250;
 
@@ -30,7 +31,7 @@ async fn session(s: Shared, mut ws: WebSocket) {
     }
     let mut seq: u64 = 0;
     // Wait for IDENTIFY (or RESUME, which we cannot honour across restarts: ask for IDENTIFY).
-    let user = loop {
+    let (user, status) = loop {
         let msg = match tokio::time::timeout(Duration::from_secs(60), ws.recv()).await {
             Ok(Some(Ok(m))) => m,
             _ => return,
@@ -40,9 +41,10 @@ async fn session(s: Shared, mut ws: WebSocket) {
         match v["op"].as_u64() {
             Some(2) => {
                 let token = v["d"]["token"].as_str().unwrap_or_default().to_owned();
+                let status = Status::parse(v["d"]["presence"]["status"].as_str().unwrap_or("online"));
                 let found = s.db.run(move |c| store::user_for_token(c, &token)).await;
                 match found {
-                    Ok(Some(u)) => break u,
+                    Ok(Some(u)) => break (u, status),
                     _ => {
                         close(&mut ws, 4004, "Authentication failed.").await;
                         return;
@@ -58,7 +60,8 @@ async fn session(s: Shared, mut ws: WebSocket) {
             _ => {}
         }
     };
-    let (sid, mut rx) = s.hub.join(user);
+    let before = s.hub.status(user);
+    let (sid, mut rx) = s.hub.join(user, status);
     let session_id = format!("{:016x}{sid:08x}", s.ids.next());
     let instance = s.id.name.clone();
     let gw = crate::http::gateway_url(&s.cfg.public_url);
@@ -67,18 +70,22 @@ async fn session(s: Shared, mut ws: WebSocket) {
         Ok(r) => r,
         Err(e) => {
             tracing::error!("READY for {user}: {e:#}");
-            s.hub.leave(sid);
+            end(&s, sid, user).await;
             close(&mut ws, 4000, "Unknown error.").await;
             return;
         }
     };
     seq += 1;
     if !send(&mut ws, json!({ "op": 0, "t": "READY", "s": seq, "d": ready })).await {
-        s.hub.leave(sid);
+        end(&s, sid, user).await;
         return;
     }
-    seq += 1;
-    let _ = send(&mut ws, json!({ "op": 0, "t": "READY_SUPPLEMENTAL", "s": seq, "d": { "guilds": [], "merged_presences": { "guilds": [], "friends": [] }, "merged_members": [], "lazy_private_channels": [] } })).await;
+    let online = s.hub.statuses();
+    if let Ok(sup) = s.db.run(move |c| views::ready_supplemental(c, user, &online)).await {
+        seq += 1;
+        let _ = send(&mut ws, json!({ "op": 0, "t": "READY_SUPPLEMENTAL", "s": seq, "d": sup })).await;
+    }
+    presence::announce(&s, user, before).await;
     tracing::info!(user, sid, "gateway session ready");
     loop {
         tokio::select! {
@@ -94,8 +101,18 @@ async fn session(s: Shared, mut ws: WebSocket) {
                 match msg {
                     Message::Text(text) => {
                         let Ok(v) = serde_json::from_str::<Value>(&text) else { continue };
-                        if matches!(v["op"].as_u64(), Some(1) | Some(40)) && !send(&mut ws, json!({ "op": 11 })).await {
-                            break;
+                        match v["op"].as_u64() {
+                            Some(1) | Some(40) => {
+                                if !send(&mut ws, json!({ "op": 11 })).await {
+                                    break;
+                                }
+                            }
+                            Some(3) => {
+                                let before = s.hub.status(user);
+                                s.hub.set_status(sid, Status::parse(v["d"]["status"].as_str().unwrap_or("online")));
+                                presence::announce(&s, user, before).await;
+                            }
+                            _ => {}
                         }
                     }
                     Message::Close(_) => break,
@@ -104,6 +121,12 @@ async fn session(s: Shared, mut ws: WebSocket) {
             }
         }
     }
-    s.hub.leave(sid);
+    end(&s, sid, user).await;
     tracing::info!(user, sid, "gateway session closed");
+}
+
+async fn end(s: &Shared, sid: u64, user: u64) {
+    let before = s.hub.status(user);
+    s.hub.leave(sid);
+    presence::announce(s, user, before).await;
 }

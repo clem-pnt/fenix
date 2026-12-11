@@ -71,7 +71,8 @@ fn host_boundary(text: &str, at: usize) -> bool {
 pub fn links(content: &str) -> Vec<InviteLink> {
     let text = strip_code(content);
     let mut found: Vec<(usize, InviteLink)> = Vec::new();
-    for host in HOSTS {
+    let instance = phoenix_api::instance::invite_prefix();
+    for host in HOSTS.iter().copied().chain(instance.as_deref()) {
         let mut from = 0;
         while let Some(off) = text[from..].find(host) {
             let at = from + off;

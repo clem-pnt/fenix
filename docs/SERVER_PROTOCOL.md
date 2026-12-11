@@ -43,6 +43,18 @@ Paths are relative to `crates/`.
 - `POST /guilds` `{name, icon, channels:[{id,parent_id,name,type}], system_channel_id, ...}` → `{"id":"<string>"}`
   plus GUILD_CREATE. 403 code 10008 makes the client retry with `{name}`.
 - `POST /guilds/{gid}/channels` `{name, type, parent_id?, permission_overwrites?}` → `{"id":"<string>"}` plus CHANNEL_CREATE.
+- Messages: `PATCH /channels/{c}/messages/{m}` `{content}` (author only) → Message + MESSAGE_UPDATE;
+  `DELETE` (author or guild owner) → 204 + MESSAGE_DELETE `{id, channel_id, guild_id?}`.
+- Reactions: `PUT .../reactions/{emoji}/@me`, `DELETE .../reactions/{emoji}/{type}/{@me|user}`, `GET .../reactions/{emoji}`
+  → MESSAGE_REACTION_ADD/REMOVE. `emoji` is the unicode text or `name:id`. Messages carry `reactions` with `me` per viewer.
+- Invites: `POST /channels/{id}/invites` `{max_age, max_uses, temporary}`, `GET /invites/{code}`, `POST /invites/{code}`
+  (join: GUILD_CREATE to the joiner, GUILD_MEMBER_ADD + a type 7 join message to members), `DELETE /invites/{code}`,
+  `GET /guilds/{id}/invites`, `GET /channels/{id}/invites`. Links are `<instance>/invite/CODE`.
+- `DELETE /users/@me/guilds/{id}` leaves (not the owner): GUILD_DELETE to the leaver, GUILD_MEMBER_REMOVE to the others.
+- Friends: `GET|POST /users/@me/relationships` (`{username}` = `name` or `name@instance`), `PUT|DELETE /users/@me/relationships/{id}`
+  (`{}` sends or accepts, `{type:2}` blocks) → RELATIONSHIP_ADD/REMOVE to both sides. Other instances answer 80004 until federation.
+- DMs: `GET|POST /users/@me/channels` `{recipients:[id]}`: one DM per pair, group DM for 2–9 others. Allowed with friends
+  and guild co-members, never when blocked (50007). The others get CHANNEL_CREATE with the first message.
 - Authorization header is the raw token (no `Bearer`). Other headers (super properties, locale, cookies) can be ignored.
 - 429 with `retry_after` is retried; 502/504/507/522-524/598/599 too.
 
@@ -62,6 +74,9 @@ Paths are relative to `crates/`.
   Snowflakes as strings or numbers, permissions as string or number.
 - `@everyone` role id = guild id. No member entry for me = all permissions. Give `@everyone` VIEW_CHANNEL + SEND_MESSAGES.
 - MESSAGE_CREATE: Message with `guild_id`, `author.username` (empty names are not cached), `nonce` (dedupe).
+- Presence: IDENTIFY `presence.status` and op 3 set the session status; the best status over a user's sessions is
+  public (`invisible` shows `offline`). PRESENCE_UPDATE goes to guild co-members and friends; READY_SUPPLEMENTAL
+  `merged_presences` lists who is online, per guild (READY order) and among friends.
 - CHANNEL_CREATE must carry `guild_id`. GUILD_CREATE: full guild with channels, roles, members (incl. me).
 
 ## Running an instance (milestone 1)

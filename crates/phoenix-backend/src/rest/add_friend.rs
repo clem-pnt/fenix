@@ -68,8 +68,15 @@ fn legacy_tag(s: &str) -> bool {
     n >= 6 && chars[n - 5] == '#' && chars[n - 4..].iter().all(char::is_ascii_digit)
 }
 
+/// A Fenix handle, `name@instance` (only meaningful on a Fenix instance).
+fn handle(s: &str) -> bool {
+    s.split_once('@').is_some_and(|(name, host)| {
+        plain_username(name) && !host.is_empty() && host.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '.'))
+    })
+}
+
 pub fn valid(tag: &str) -> bool {
-    !tag.contains('\n') && (plain_username(tag) || (tag.contains('#') && (email_like(tag) || legacy_tag(tag))))
+    !tag.contains('\n') && (plain_username(tag) || (phoenix_api::instance::is_fenix() && handle(tag)) || (tag.contains('#') && (email_like(tag) || legacy_tag(tag))))
 }
 
 fn parse_int(s: Option<&str>) -> Option<i64> {
@@ -180,6 +187,8 @@ mod tests {
         assert!(!valid("with space"));
         assert!(!valid("old#123"));
         assert!(!valid("me@x.io"));
+        assert!(handle("clem@aragonite") && handle("a.b_c@fenix.aragonite.fr"));
+        assert!(!handle("clem@") && !handle("@aragonite") && !handle("cl em@aragonite"));
         assert!(!valid(""));
         assert!(!valid("é"));
     }

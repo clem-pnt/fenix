@@ -237,3 +237,274 @@ pub fn messages(c: &Connection, channel: u64, page: Page, limit: u32) -> Result<
     out.sort_by_key(|m| std::cmp::Reverse(m.id));
     Ok(out)
 }
+
+pub fn message(c: &Connection, channel: u64, id: u64) -> Result<Option<StoredMessage>> {
+    Ok(c.query_row(
+        "SELECT id, author_id, content, type, edited_ms, reference_id, nonce FROM messages WHERE id = ?1 AND channel_id = ?2",
+        params![id as i64, channel as i64],
+        |r| {
+            Ok(StoredMessage {
+                id: r.get::<_, i64>(0)? as u64,
+                author_id: r.get::<_, i64>(1)? as u64,
+                content: r.get(2)?,
+                kind: r.get(3)?,
+                edited_ms: opt_id(r.get(4)?),
+                reference_id: opt_id(r.get(5)?),
+                nonce: r.get(6)?,
+            })
+        },
+    )
+    .optional()?)
+}
+
+pub fn insert_system_message(c: &Connection, id: u64, channel: u64, author: u64, kind: u8) -> Result<()> {
+    c.execute("INSERT INTO messages (id, channel_id, author_id, content, type) VALUES (?1, ?2, ?3, '', ?4)", params![id as i64, channel as i64, author as i64, kind])?;
+    c.execute("UPDATE channels SET last_message_id = ?1 WHERE id = ?2", params![id as i64, channel as i64])?;
+    Ok(())
+}
+
+pub fn edit_message(c: &Connection, id: u64, content: &str, now: u64) -> Result<()> {
+    c.execute("UPDATE messages SET content = ?1, edited_ms = ?2 WHERE id = ?3", params![content, now as i64, id as i64])?;
+    Ok(())
+}
+
+pub fn delete_message(c: &Connection, id: u64) -> Result<()> {
+    c.execute("DELETE FROM messages WHERE id = ?1", [id as i64])?;
+    Ok(())
+}
+
+// --- Reactions ---------------------------------------------------------------------------------
+
+/// A reaction emoji: unicode (`name` only) or custom (`id`, with its name).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Emoji {
+    pub name: Option<String>,
+    pub id: Option<u64>,
+}
+
+impl Emoji {
+    /// Parses the route form: `👍`, `name:id` or `_:id`.
+    pub fn parse(raw: &str) -> Option<Self> {
+        let raw = raw.trim();
+        if raw.is_empty() || raw.chars().count() > 64 {
+            return None;
+        }
+        match raw.rsplit_once(':') {
+            Some((name, id)) if id.chars().all(|c| c.is_ascii_digit()) && !id.is_empty() => {
+                Some(Self { name: (name != "_" && !name.is_empty()).then(|| name.to_owned()), id: Some(id.parse().ok()?) })
+            }
+            _ => Some(Self { name: Some(raw.to_owned()), id: None }),
+        }
+    }
+
+    pub fn key(&self) -> String {
+        self.id.map_or_else(|| self.name.clone().unwrap_or_default(), |i| i.to_string())
+    }
+
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({ "id": self.id.map(|i| i.to_string()), "name": self.name, "animated": false })
+    }
+}
+
+/// Adds a reaction; `false` when it was already there.
+pub fn add_reaction(c: &Connection, message: u64, user: u64, e: &Emoji, now: u64) -> Result<bool> {
+    let n = c.execute(
+        "INSERT OR IGNORE INTO reactions (message_id, user_id, emoji_key, emoji_name, emoji_id, created_ms) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![message as i64, user as i64, e.key(), e.name, e.id.map(|i| i as i64), now as i64],
+    )?;
+    Ok(n > 0)
+}
+
+pub fn remove_reaction(c: &Connection, message: u64, user: u64, e: &Emoji) -> Result<bool> {
+    let n = c.execute("DELETE FROM reactions WHERE message_id = ?1 AND user_id = ?2 AND emoji_key = ?3", params![message as i64, user as i64, e.key()])?;
+    Ok(n > 0)
+}
+
+/// Reactions of a message, in the order they were first added: (emoji, count, includes `viewer`).
+pub fn reactions(c: &Connection, message: u64, viewer: u64) -> Result<Vec<(Emoji, u32, bool)>> {
+    let mut st = c.prepare(
+        "SELECT emoji_name, emoji_id, COUNT(*), MAX(user_id = ?2) FROM reactions WHERE message_id = ?1 GROUP BY emoji_key ORDER BY MIN(created_ms), MIN(rowid)",
+    )?;
+    let rows = st
+        .query_map(params![message as i64, viewer as i64], |r| {
+            Ok((Emoji { name: r.get(0)?, id: opt_id(r.get(1)?) }, r.get::<_, i64>(2)? as u32, r.get::<_, i64>(3)? != 0))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+pub fn reaction_users(c: &Connection, message: u64, e: &Emoji, limit: u32) -> Result<Vec<u64>> {
+    let mut st = c.prepare("SELECT user_id FROM reactions WHERE message_id = ?1 AND emoji_key = ?2 ORDER BY created_ms LIMIT ?3")?;
+    let rows = st.query_map(params![message as i64, e.key(), i64::from(limit.clamp(1, 100))], |r| r.get::<_, i64>(0).map(|v| v as u64))?.collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+// --- Invites -----------------------------------------------------------------------------------
+
+pub struct InviteRow {
+    pub code: String,
+    pub guild_id: u64,
+    pub channel_id: u64,
+    pub inviter_id: u64,
+    pub max_age: u64,
+    pub max_uses: u64,
+    pub uses: u64,
+    pub temporary: bool,
+    pub created_ms: u64,
+}
+
+impl InviteRow {
+    pub fn expires_ms(&self) -> Option<u64> {
+        (self.max_age > 0).then(|| self.created_ms + self.max_age * 1000)
+    }
+
+    pub fn usable(&self, now: u64) -> bool {
+        self.expires_ms().is_none_or(|e| now < e) && (self.max_uses == 0 || self.uses < self.max_uses)
+    }
+}
+
+const INVITE_COLS: &str = "code, guild_id, channel_id, inviter_id, max_age, max_uses, uses, temporary, created_ms";
+
+fn invite_row(r: &Row) -> rusqlite::Result<InviteRow> {
+    Ok(InviteRow {
+        code: r.get(0)?,
+        guild_id: r.get::<_, i64>(1)? as u64,
+        channel_id: r.get::<_, i64>(2)? as u64,
+        inviter_id: r.get::<_, i64>(3)? as u64,
+        max_age: r.get::<_, i64>(4)? as u64,
+        max_uses: r.get::<_, i64>(5)? as u64,
+        uses: r.get::<_, i64>(6)? as u64,
+        temporary: r.get(7)?,
+        created_ms: r.get::<_, i64>(8)? as u64,
+    })
+}
+
+pub fn insert_invite(c: &Connection, i: &InviteRow) -> Result<()> {
+    c.execute(
+        &format!("INSERT INTO invites ({INVITE_COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)"),
+        params![i.code, i.guild_id as i64, i.channel_id as i64, i.inviter_id as i64, i.max_age as i64, i.max_uses as i64, i.uses as i64, i.temporary, i.created_ms as i64],
+    )?;
+    Ok(())
+}
+
+pub fn invite(c: &Connection, code: &str) -> Result<Option<InviteRow>> {
+    Ok(c.query_row(&format!("SELECT {INVITE_COLS} FROM invites WHERE code = ?1"), [code], invite_row).optional()?)
+}
+
+pub fn invites_where(c: &Connection, column: &str, id: u64) -> Result<Vec<InviteRow>> {
+    debug_assert!(matches!(column, "guild_id" | "channel_id"));
+    let mut st = c.prepare(&format!("SELECT {INVITE_COLS} FROM invites WHERE {column} = ?1 ORDER BY created_ms"))?;
+    let rows = st.query_map([id as i64], invite_row)?.collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+pub fn use_invite(c: &Connection, code: &str) -> Result<()> {
+    c.execute("UPDATE invites SET uses = uses + 1 WHERE code = ?1", [code])?;
+    Ok(())
+}
+
+pub fn delete_invite(c: &Connection, code: &str) -> Result<()> {
+    c.execute("DELETE FROM invites WHERE code = ?1", [code])?;
+    Ok(())
+}
+
+pub fn remove_member(c: &Connection, guild: u64, user: u64) -> Result<bool> {
+    Ok(c.execute("DELETE FROM members WHERE guild_id = ?1 AND user_id = ?2", params![guild as i64, user as i64])? > 0)
+}
+
+// --- Relationships -----------------------------------------------------------------------------
+
+pub const FRIEND: u8 = 1;
+pub const BLOCKED: u8 = 2;
+pub const INCOMING: u8 = 3;
+pub const OUTGOING: u8 = 4;
+
+pub fn relationship(c: &Connection, user: u64, other: u64) -> Result<Option<(u8, u64)>> {
+    Ok(c.query_row("SELECT type, since_ms FROM relationships WHERE user_id = ?1 AND other_id = ?2", params![user as i64, other as i64], |r| {
+        Ok((r.get::<_, u8>(0)?, r.get::<_, i64>(1)? as u64))
+    })
+    .optional()?)
+}
+
+pub fn set_relationship(c: &Connection, user: u64, other: u64, kind: u8, now: u64) -> Result<()> {
+    c.execute(
+        "INSERT INTO relationships (user_id, other_id, type, since_ms) VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (user_id, other_id) DO UPDATE SET type = excluded.type, since_ms = excluded.since_ms",
+        params![user as i64, other as i64, kind, now as i64],
+    )?;
+    Ok(())
+}
+
+pub fn delete_relationship(c: &Connection, user: u64, other: u64) -> Result<Option<u8>> {
+    let old = relationship(c, user, other)?.map(|(k, _)| k);
+    c.execute("DELETE FROM relationships WHERE user_id = ?1 AND other_id = ?2", params![user as i64, other as i64])?;
+    Ok(old)
+}
+
+pub fn relationships(c: &Connection, user: u64) -> Result<Vec<(u64, u8, u64)>> {
+    let mut st = c.prepare("SELECT other_id, type, since_ms FROM relationships WHERE user_id = ?1 ORDER BY since_ms")?;
+    let rows = st
+        .query_map([user as i64], |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, u8>(1)?, r.get::<_, i64>(2)? as u64)))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+pub fn user_by_name(c: &Connection, username: &str) -> Result<Option<u64>> {
+    Ok(c.query_row("SELECT id FROM users WHERE username = ?1", [username], |r| r.get::<_, i64>(0)).optional()?.map(|v| v as u64))
+}
+
+pub fn share_guild(c: &Connection, a: u64, b: u64) -> Result<bool> {
+    Ok(c.query_row(
+        "SELECT 1 FROM members m1 JOIN members m2 ON m1.guild_id = m2.guild_id WHERE m1.user_id = ?1 AND m2.user_id = ?2 LIMIT 1",
+        params![a as i64, b as i64],
+        |_| Ok(()),
+    )
+    .optional()?
+    .is_some())
+}
+
+// --- Private channels --------------------------------------------------------------------------
+
+pub fn recipients(c: &Connection, channel: u64) -> Result<Vec<u64>> {
+    let mut st = c.prepare("SELECT user_id FROM channel_recipients WHERE channel_id = ?1 ORDER BY rowid")?;
+    let rows = st.query_map([channel as i64], |r| r.get::<_, i64>(0).map(|v| v as u64))?.collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+pub fn private_channels(c: &Connection, user: u64) -> Result<Vec<ChannelRow>> {
+    let mut st = c.prepare(&format!(
+        "SELECT {} FROM channels ch JOIN channel_recipients r ON r.channel_id = ch.id WHERE r.user_id = ?1 AND ch.guild_id IS NULL ORDER BY COALESCE(ch.last_message_id, ch.id) DESC",
+        CHANNEL_COLS.split(", ").map(|c| format!("ch.{c}")).collect::<Vec<_>>().join(", ")
+    ))?;
+    let rows = st.query_map([user as i64], channel_row)?.collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+/// The one-to-one DM between `a` and `b`, if it exists.
+pub fn find_dm(c: &Connection, a: u64, b: u64) -> Result<Option<u64>> {
+    Ok(c.query_row(
+        "SELECT ch.id FROM channels ch
+         JOIN channel_recipients ra ON ra.channel_id = ch.id AND ra.user_id = ?1
+         JOIN channel_recipients rb ON rb.channel_id = ch.id AND rb.user_id = ?2
+         WHERE ch.type = 1 LIMIT 1",
+        params![a as i64, b as i64],
+        |r| r.get::<_, i64>(0),
+    )
+    .optional()?
+    .map(|v| v as u64))
+}
+
+pub fn create_private_channel(c: &mut Connection, ids: &Snowflakes, kind: u8, owner: u64, members: &[u64]) -> Result<u64> {
+    let tx = c.transaction()?;
+    let id = ids.next();
+    tx.execute("INSERT INTO channels (id, type, owner_id) VALUES (?1, ?2, ?3)", params![id as i64, kind, owner as i64])?;
+    for u in members {
+        tx.execute("INSERT OR IGNORE INTO channel_recipients (channel_id, user_id) VALUES (?1, ?2)", params![id as i64, *u as i64])?;
+    }
+    tx.commit()?;
+    Ok(id)
+}
+
+pub fn channel_owner(c: &Connection, channel: u64) -> Result<Option<u64>> {
+    Ok(c.query_row("SELECT owner_id FROM channels WHERE id = ?1", [channel as i64], |r| r.get::<_, Option<i64>>(0)).optional()?.flatten().map(|v| v as u64))
+}

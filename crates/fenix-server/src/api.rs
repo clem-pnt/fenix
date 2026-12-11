@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use axum::extract::{FromRequestParts, Path, Query, State as Ext};
+use axum::extract::{FromRequestParts, Path, State as Ext};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use axum::routing::{get, post};
@@ -11,9 +11,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::error::{ApiError, ApiResult};
-use crate::json::{self, MessageRow};
+use crate::json;
 use crate::snowflake::now_ms;
-use crate::store::{self, NewChannel, Page};
+use crate::messages::id_param;
+use crate::store::{self, NewChannel};
 use crate::{Shared, auth, views};
 
 pub fn routes() -> Router<Shared> {
@@ -22,16 +23,15 @@ pub fn routes() -> Router<Shared> {
         .route("/auth/register", post(register))
         .route("/experiments", get(experiments))
         .route("/users/@me", get(me))
-        .route("/users/@me/relationships", get(empty_list))
         .route("/users/@me/settings-proto/{n}", get(settings_proto))
         .route("/users/@me/settings", get(empty_object))
         .route("/users/@me/consent", get(consent))
         .route("/users/@me/email-settings", get(empty_object))
-        .route("/channels/{id}/messages", get(list_messages).post(send_message))
-        .route("/channels/{id}/typing", post(typing))
-        .route("/channels/{c}/messages/{m}/ack", post(ack))
         .route("/guilds", post(create_guild))
         .route("/guilds/{id}/channels", post(create_channel))
+        .merge(crate::messages::routes())
+        .merge(crate::invites::routes())
+        .merge(crate::social::routes())
         .fallback(not_found)
 }
 
@@ -53,10 +53,6 @@ impl FromRequestParts<Shared> for Me {
 
 async fn not_found() -> ApiError {
     ApiError::new(StatusCode::NOT_FOUND, 0, "404: Not Found")
-}
-
-async fn empty_list() -> Json<Value> {
-    Json(json!([]))
 }
 
 async fn empty_object() -> Json<Value> {
@@ -151,110 +147,6 @@ async fn me(Ext(s): Ext<Shared>, Me(user): Me) -> ApiResult<Json<Value>> {
     let instance = s.id.name.clone();
     let row = s.db.run(move |c| store::user(c, user)).await?.ok_or_else(ApiError::unauthorized)?;
     Ok(Json(json::me(&row, &instance)))
-}
-
-/// Checks that `user` can see `channel`; returns its guild.
-async fn channel_access(s: &Shared, user: u64, channel: u64) -> ApiResult<Option<u64>> {
-    let r = s
-        .db
-        .run(move |c| {
-            let Some(ch) = store::channel(c, channel)? else { return Ok(Err(ApiError::not_found(10003, "Channel"))) };
-            match ch.guild_id {
-                Some(g) if store::is_member(c, g, user)? => Ok(Ok(Some(g))),
-                Some(_) => Ok(Err(ApiError::forbidden())),
-                None => Ok(Err(ApiError::forbidden())),
-            }
-        })
-        .await??;
-    Ok(r)
-}
-
-fn id_param(raw: &str, code: u32, what: &str) -> ApiResult<u64> {
-    raw.parse().map_err(|_| ApiError::not_found(code, what))
-}
-
-async fn list_messages(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Query(q): Query<HashMap<String, String>>) -> ApiResult<Json<Value>> {
-    let channel = id_param(&id, 10003, "Channel")?;
-    let guild = channel_access(&s, user, channel).await?;
-    let limit = q.get("limit").and_then(|l| l.parse().ok()).unwrap_or(50);
-    let num = |k: &str| q.get(k).and_then(|v| v.parse::<u64>().ok());
-    let page = if let Some(b) = num("before") {
-        Page::Before(b)
-    } else if let Some(a) = num("after") {
-        Page::After(a)
-    } else if let Some(m) = num("around") {
-        Page::Around(m)
-    } else {
-        Page::Latest
-    };
-    let instance = s.id.name.clone();
-    let out = s
-        .db
-        .run(move |c| {
-            let mut users = views::Users::new(c, &instance);
-            let rows = store::messages(c, channel, page, limit)?;
-            rows.iter()
-                .map(|m| {
-                    Ok(json::message(&MessageRow { id: m.id, channel_id: channel, guild_id: guild, author: users.get(m.author_id)?, content: m.content.clone(), kind: m.kind, edited_ms: m.edited_ms, reference_id: m.reference_id, nonce: m.nonce.clone() }))
-                })
-                .collect::<anyhow::Result<Vec<_>>>()
-        })
-        .await?;
-    Ok(Json(Value::Array(out)))
-}
-
-#[derive(Deserialize)]
-struct SendBody {
-    #[serde(default)]
-    content: String,
-    nonce: Option<Value>,
-    message_reference: Option<Value>,
-}
-
-async fn send_message(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Json(b): Json<SendBody>) -> ApiResult<Json<Value>> {
-    let channel = id_param(&id, 10003, "Channel")?;
-    let guild = channel_access(&s, user, channel).await?;
-    let content = b.content;
-    if content.trim().is_empty() {
-        return Err(ApiError::new(StatusCode::BAD_REQUEST, 50006, "Cannot send an empty message"));
-    }
-    if content.chars().count() > 4000 {
-        return Err(ApiError::field("content", "Must be 4000 or fewer in length."));
-    }
-    let nonce = b.nonce.map(|n| n.as_str().map(str::to_owned).unwrap_or_else(|| n.to_string()));
-    let reference = b.message_reference.as_ref().and_then(|r| r["message_id"].as_str()).and_then(|m| m.parse().ok());
-    let id = s.ids.next();
-    let instance = s.id.name.clone();
-    let (msg, audience) = s
-        .db
-        .run(move |c| {
-            store::insert_message(c, id, channel, user, &content, reference, nonce.as_deref())?;
-            let author = views::Users::new(c, &instance).get(user)?;
-            let msg = json::message(&MessageRow { id, channel_id: channel, guild_id: guild, author, content, kind: if reference.is_some() { 19 } else { 0 }, edited_ms: None, reference_id: reference, nonce });
-            let audience = match guild {
-                Some(g) => store::member_ids(c, g)?,
-                None => vec![user],
-            };
-            Ok((msg, audience))
-        })
-        .await?;
-    s.hub.send_to(&audience, "MESSAGE_CREATE", &msg);
-    Ok(Json(msg))
-}
-
-async fn typing(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>) -> ApiResult<StatusCode> {
-    let channel = id_param(&id, 10003, "Channel")?;
-    let guild = channel_access(&s, user, channel).await?;
-    if let Some(g) = guild {
-        let others: Vec<u64> = s.db.run(move |c| store::member_ids(c, g)).await?.into_iter().filter(|u| *u != user).collect();
-        let ev = json!({ "channel_id": channel.to_string(), "guild_id": g.to_string(), "user_id": user.to_string(), "timestamp": now_ms() / 1000 });
-        s.hub.send_to(&others, "TYPING_START", &ev);
-    }
-    Ok(StatusCode::NO_CONTENT)
-}
-
-async fn ack() -> Json<Value> {
-    Json(json!({ "token": null }))
 }
 
 #[derive(Deserialize)]

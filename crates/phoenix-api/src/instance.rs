@@ -54,6 +54,19 @@ pub fn host() -> Option<String> {
     Some(rest.split('/').next().unwrap_or(rest).to_ascii_lowercase())
 }
 
+/// Shareable invite link: `https://discord.gg/CODE`, or `<instance>/invite/CODE` on Fenix.
+pub fn invite_url(code: &str) -> String {
+    match base() {
+        Some(b) => format!("{b}/invite/{code}"),
+        None => format!("https://discord.gg/{code}"),
+    }
+}
+
+/// The instance's invite prefix as it appears in text (`fenix.aragonite.fr/invite/`).
+pub fn invite_prefix() -> Option<String> {
+    host().map(|h| format!("{h}/invite/"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::normalize;

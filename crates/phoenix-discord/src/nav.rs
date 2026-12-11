@@ -753,7 +753,7 @@ pub async fn request(rest: RestClient, req: NavRequest) -> Result<NavReply, Back
             )
             .await?;
             let code = v.get("code").and_then(Value::as_str).unwrap_or_default();
-            NavReply::Text(format!("https://discord.gg/{code}").into())
+            NavReply::Text(phoenix_api::instance::invite_url(code).into())
         }
         NavRequest::LeaveGuild { guild, lurking } => {
             call(Method::DELETE, format!("/users/@me/guilds/{}", sf(guild)), Some(json!({ "lurking": lurking }))).await?;

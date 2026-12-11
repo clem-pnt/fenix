@@ -74,6 +74,36 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_by_channel ON messages(channel_id, id);
 CREATE INDEX members_by_user ON members(user_id);
+"#, r#"
+CREATE TABLE invites (
+    code TEXT PRIMARY KEY,
+    guild_id INTEGER NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+    channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    inviter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    max_age INTEGER NOT NULL,
+    max_uses INTEGER NOT NULL,
+    uses INTEGER NOT NULL DEFAULT 0,
+    temporary INTEGER NOT NULL DEFAULT 0,
+    created_ms INTEGER NOT NULL
+);
+CREATE INDEX invites_by_guild ON invites(guild_id);
+CREATE TABLE reactions (
+    message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    emoji_key TEXT NOT NULL,
+    emoji_name TEXT,
+    emoji_id INTEGER,
+    created_ms INTEGER NOT NULL,
+    PRIMARY KEY (message_id, emoji_key, user_id)
+);
+CREATE TABLE relationships (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    other_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type INTEGER NOT NULL,
+    since_ms INTEGER NOT NULL,
+    PRIMARY KEY (user_id, other_id)
+);
+ALTER TABLE channels ADD COLUMN owner_id INTEGER;
 "#];
 
 #[derive(Clone)]

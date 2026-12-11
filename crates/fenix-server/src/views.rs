@@ -31,6 +31,11 @@ impl<'a> Users<'a> {
     }
 }
 
+/// Where join messages go: the first text channel.
+pub fn system_channel(c: &Connection, guild: u64) -> Result<Option<u64>> {
+    Ok(store::guild_channels(c, guild)?.into_iter().find(|ch| ch.kind == 0).map(|ch| ch.id))
+}
+
 /// Full guild object, flat properties (the client also accepts them nested under `properties`).
 /// `with_users` embeds users in members (GUILD_CREATE); READY sends them in `merged_members`.
 pub fn guild(c: &Connection, users: &mut Users, id: u64, me: u64, with_users: bool) -> Result<Value> {
@@ -44,7 +49,7 @@ pub fn guild(c: &Connection, users: &mut Users, id: u64, me: u64, with_users: bo
     } else {
         Vec::new()
     };
-    let system_channel = store::guild_channels(c, id)?.into_iter().find(|ch| ch.kind == 0).map(|ch| ch.id.to_string());
+    let system_channel = system_channel(c, id)?.map(|ch| ch.to_string());
     Ok(json!({
         "id": g.id.to_string(),
         "name": g.name,
@@ -84,6 +89,114 @@ pub fn guild(c: &Connection, users: &mut Users, id: u64, me: u64, with_users: bo
     }))
 }
 
+/// A stored message as `viewer` sees it (reactions carry `me`).
+pub fn message(c: &Connection, users: &mut Users, m: &store::StoredMessage, channel: u64, guild: Option<u64>, viewer: u64) -> Result<Value> {
+    let mut v = json::message(&json::MessageRow {
+        id: m.id,
+        channel_id: channel,
+        guild_id: guild,
+        author: users.get(m.author_id)?,
+        content: m.content.clone(),
+        kind: m.kind,
+        edited_ms: m.edited_ms,
+        reference_id: m.reference_id,
+        nonce: m.nonce.clone(),
+    });
+    let reactions: Vec<Value> = store::reactions(c, m.id, viewer)?
+        .into_iter()
+        .map(|(e, count, me)| {
+            json!({
+                "emoji": e.json(),
+                "count": count,
+                "count_details": { "burst": 0, "normal": count },
+                "me": me,
+                "me_burst": false,
+                "burst_colors": [],
+            })
+        })
+        .collect();
+    v["reactions"] = Value::Array(reactions);
+    Ok(v)
+}
+
+/// A DM or group DM as `viewer` sees it: `recipients` are the other people.
+pub fn private_channel(c: &Connection, users: &mut Users, id: u64, viewer: u64) -> Result<Value> {
+    let row = store::channel(c, id)?.ok_or_else(|| anyhow!("unknown channel {id}"))?;
+    let others: Vec<Value> = store::recipients(c, id)?.into_iter().filter(|u| *u != viewer).map(|u| users.get(u)).collect::<Result<_>>()?;
+    let mut v = json::channel(&row, Some(others));
+    if row.kind == 3 {
+        v["owner_id"] = json!(store::channel_owner(c, id)?.map(|o| o.to_string()));
+        v["icon"] = Value::Null;
+    }
+    Ok(v)
+}
+
+pub fn relationship(users: &mut Users, other: u64, kind: u8, since_ms: u64) -> Result<Value> {
+    Ok(json!({
+        "id": other.to_string(),
+        "type": kind,
+        "user": users.get(other)?,
+        "since": json::iso(since_ms),
+        "nickname": null,
+        "user_ignored": false,
+        "is_spam_request": false,
+    }))
+}
+
+pub fn presence(user: u64, status: &str, guild: Option<u64>) -> Value {
+    let mut v = json!({
+        "user": { "id": user.to_string() },
+        "user_id": user.to_string(),
+        "status": status,
+        "activities": [],
+        "client_status": if status == "offline" { json!({}) } else { json!({ "desktop": status }) },
+        "broadcast": null,
+    });
+    if let Some(g) = guild {
+        v["guild_id"] = json!(g.to_string());
+    }
+    v
+}
+
+/// Everyone who should hear about `user`'s presence: guild co-members and friends.
+pub fn presence_audience(c: &Connection, user: u64) -> Result<Vec<u64>> {
+    let mut out: Vec<u64> = Vec::new();
+    for g in store::guilds_of(c, user)? {
+        out.extend(store::member_ids(c, g)?);
+    }
+    out.extend(store::relationships(c, user)?.into_iter().filter(|(_, k, _)| *k == store::FRIEND).map(|(u, _, _)| u));
+    out.sort_unstable();
+    out.dedup();
+    out.retain(|u| *u != user);
+    Ok(out)
+}
+
+/// READY_SUPPLEMENTAL: who is online, per guild (in READY order) and among friends.
+pub fn ready_supplemental(c: &Connection, me: u64, online: &HashMap<u64, &'static str>) -> Result<Value> {
+    let mut guilds = Vec::new();
+    let mut ids = Vec::new();
+    for gid in store::guilds_of(c, me)? {
+        let ps: Vec<Value> = store::member_ids(c, gid)?
+            .into_iter()
+            .filter(|u| *u != me)
+            .filter_map(|u| online.get(&u).map(|st| presence(u, st, None)))
+            .collect();
+        guilds.push(Value::Array(ps));
+        ids.push(json!({ "id": gid.to_string(), "voice_states": [], "activity_instances": [] }));
+    }
+    let friends: Vec<Value> = store::relationships(c, me)?
+        .into_iter()
+        .filter(|(_, k, _)| *k == store::FRIEND)
+        .filter_map(|(u, _, _)| online.get(&u).map(|st| presence(u, st, None)))
+        .collect();
+    Ok(json!({
+        "guilds": ids,
+        "merged_presences": { "guilds": guilds, "friends": friends },
+        "merged_members": [],
+        "lazy_private_channels": [],
+    }))
+}
+
 pub fn ready(c: &Connection, instance: &str, me: u64, session_id: &str, gateway_url: &str) -> Result<Value> {
     let me_row = store::user(c, me)?.ok_or_else(|| anyhow!("unknown user {me}"))?;
     let mut users = Users::new(c, instance);
@@ -100,6 +213,8 @@ pub fn ready(c: &Connection, instance: &str, me: u64, session_id: &str, gateway_
             }
         }
     }
+    let private: Vec<Value> = store::private_channels(c, me)?.iter().map(|ch| private_channel(c, &mut users, ch.id, me)).collect::<Result<_>>()?;
+    let relationships: Vec<Value> = store::relationships(c, me)?.into_iter().map(|(u, k, since)| relationship(&mut users, u, k, since)).collect::<Result<_>>()?;
     let users_list: Vec<Value> = known.iter().map(|u| users.get(*u)).collect::<Result<_>>()?;
     Ok(json!({
         "v": 9,
@@ -110,8 +225,8 @@ pub fn ready(c: &Connection, instance: &str, me: u64, session_id: &str, gateway_
         "guilds": guilds,
         "merged_members": merged,
         "users": users_list,
-        "private_channels": [],
-        "relationships": [],
+        "private_channels": private,
+        "relationships": relationships,
         "read_state": { "entries": [], "partial": false, "version": 0 },
         "user_guild_settings": { "entries": [], "partial": false, "version": 0 },
         "guild_join_requests": [],
