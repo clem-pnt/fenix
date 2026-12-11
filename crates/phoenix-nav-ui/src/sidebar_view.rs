@@ -515,24 +515,26 @@ pub fn guild_top<H: SidebarHost>(app: &H, entity: Entity<H>, cx: &App) -> impl I
                 false,
             ))
         })
-        .child(
-            div()
-                .id("g-boosts-open")
-                .on_click(move |_, _, cx| {
-                    boost_entity.update(cx, |a, cx| {
-                        if let Some(g) = a.selected_guild() {
-                            H::open_boost_layer(g);
-                            cx.notify();
-                        }
+        .when(app.backend().commerce(), |d| {
+            d.child(
+                div()
+                    .id("g-boosts-open")
+                    .on_click(move |_, _, cx| {
+                        boost_entity.update(cx, |a, cx| {
+                            if let Some(g) = a.selected_guild() {
+                                H::open_boost_layer(g);
+                                cx.notify();
+                            }
+                        })
                     })
-                })
-                .child(item(
-                    "g-boosts",
-                    "boost",
-                    phoenix_i18n::t!("guild.top.boosts"),
-                    false,
-                )),
-        )
+                    .child(item(
+                        "g-boosts",
+                        "boost",
+                        phoenix_i18n::t!("guild.top.boosts"),
+                        false,
+                    )),
+            )
+        })
         .child(
             div()
                 .mt(z(space::sm() - 1.))

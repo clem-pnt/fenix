@@ -348,15 +348,18 @@ fn render_text_area<H: ComposerHost>(
             blocked,
         )
     });
-    let mut buttons = vec![
-        composer_button_ext("gift", Icon::Gift, 20., false)
-            .node("button", || "composer-gift".into())
-            .on_click(cx.listener(|a: &mut H, _, _, cx| {
-                let recipient = a.cmp_dm_peer();
-                a.open_gift_nitro(recipient, cx);
-            }))
-            .into_any_element(),
-    ];
+    let mut buttons = Vec::new();
+    if app.backend().commerce() {
+        buttons.push(
+            composer_button_ext("gift", Icon::Gift, 20., false)
+                .node("button", || "composer-gift".into())
+                .on_click(cx.listener(|a: &mut H, _, _, cx| {
+                    let recipient = a.cmp_dm_peer();
+                    a.open_gift_nitro(recipient, cx);
+                }))
+                .into_any_element(),
+        );
+    }
     if full_buttons() {
         buttons.push(
             composer_button("gif", Icon::Gif)

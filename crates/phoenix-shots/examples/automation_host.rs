@@ -206,9 +206,16 @@ mod imp {
             });
             Arc::new(real)
         } else if fenix {
-            Arc::new(DiscordBackend::with_store(Arc::new(
+            let real = DiscordBackend::with_store(Arc::new(
                 phoenix_app::discord_backend::store::MemoryStore(std::sync::Mutex::new(None)),
-            )))
+            ));
+            let http = real.http_client();
+            cx.update(|cx| {
+                cx.set_http_client(Arc::new(phoenix_app::media::cache::CachingHttpClient::new(
+                    http,
+                )))
+            });
+            Arc::new(real)
         } else {
             Arc::new(MockBackend::new())
         };
