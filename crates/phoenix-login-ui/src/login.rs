@@ -199,6 +199,20 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
                 .child(if app.login().with_token { phoenix_i18n::t!("login.paste_token") } else { phoenix_i18n::t!("login.excited") })
                 .tag(|| "login-subtitle".into()),
         );
+    let server = div()
+        .mb(z(20.))
+        .flex()
+        .flex_col()
+        .child(label(phoenix_i18n::t!("login.server")).tag(|| "login-server-label".into()))
+        .child(field(&app.login().server, 44., 10., false, None, window, cx).tag(|| "login-server".into()))
+        .child(
+            div()
+                .mt(z(8.))
+                .text_size(z(12.))
+                .line_height(z(16.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(phoenix_i18n::t!("login.server_hint")),
+        );
     let fields = if app.login().with_token {
         div()
             .flex()
@@ -292,7 +306,7 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .flex_col()
         .justify_center()
         .child(header)
-        .child(div().w_full().min_w_0().mt(z(20.)).flex().flex_col().child(fields).child(submit).child(footer).when(show_toggle, |d| d.child(div().flex().child(toggle))));
+        .child(div().w_full().min_w_0().mt(z(20.)).flex().flex_col().child(server).child(fields).child(submit).child(footer).when(show_toggle, |d| d.child(div().flex().child(toggle))));
 
     backdrop()
         .child(

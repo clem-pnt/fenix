@@ -1,13 +1,17 @@
 //! Which network the client talks to: Discord (default) or a self-hosted Fenix instance.
 //!
-//! The choice is made once per process, before the first client is built: from `FENIX_INSTANCE`
-//! (e.g. `https://fenix.aragonite.fr` or `http://127.0.0.1:8080`) or from [`set`].
+//! Initially from `FENIX_INSTANCE` (e.g. `https://fenix.aragonite.fr` or `http://127.0.0.1:8080`),
+//! else from the address remembered from the last login ([`load_saved`]). The login screen changes
+//! it with [`set`] before signing in; clients built afterwards use the new address.
 
-use std::sync::OnceLock;
+use std::sync::RwLock;
 
 pub const ENV: &str = "FENIX_INSTANCE";
 
-static INSTANCE: OnceLock<Option<String>> = OnceLock::new();
+/// File in the config directory holding the last instance signed in to.
+const SAVED: &str = "instance";
+
+static INSTANCE: RwLock<Option<Option<String>>> = RwLock::new(None);
 
 fn normalize(url: &str) -> Option<String> {
     let url = url.trim().trim_end_matches('/');
@@ -16,18 +20,59 @@ fn normalize(url: &str) -> Option<String> {
 }
 
 /// Base URL of the Fenix instance, or `None` when talking to Discord.
-pub fn base() -> Option<&'static str> {
-    INSTANCE.get_or_init(|| std::env::var(ENV).ok().as_deref().and_then(normalize)).as_deref()
+pub fn base() -> Option<String> {
+    if let Some(v) = INSTANCE.read().ok().and_then(|g| g.clone()) {
+        return v;
+    }
+    let initial = std::env::var(ENV).ok().as_deref().and_then(normalize);
+    let mut g = INSTANCE.write().unwrap_or_else(|e| e.into_inner());
+    g.get_or_insert(initial).clone()
 }
 
-/// Picks the instance for this process. Fails once the choice has been made (by an earlier call or
-/// by the first client reading it).
+/// Accepts `chat.example.org`, `http://127.0.0.1:8080/` or a full URL; bare hosts get `https://`.
+pub fn parse(input: &str) -> Option<String> {
+    let t = input.trim();
+    if t.is_empty() {
+        return None;
+    }
+    if t.contains("://") { normalize(t) } else { normalize(&format!("https://{t}")) }.filter(|u| {
+        let host = u.split_once("://").map_or("", |(_, r)| r);
+        !host.is_empty() && !host.contains(char::is_whitespace)
+    })
+}
+
+/// Picks the network: an instance URL, or `None` for Discord. Clients built afterwards follow it.
 pub fn set(url: Option<&str>) -> Result<(), String> {
     let wanted = match url {
-        Some(u) => Some(normalize(u).ok_or_else(|| format!("not an http(s) URL: {u}"))?),
+        Some(u) => Some(parse(u).ok_or_else(|| format!("not an instance address: {u}"))?),
         None => None,
     };
-    INSTANCE.set(wanted.clone()).or_else(|_| if base().map(str::to_owned) == wanted { Ok(()) } else { Err("the network was already chosen for this session".into()) })
+    *INSTANCE.write().unwrap_or_else(|e| e.into_inner()) = Some(wanted);
+    Ok(())
+}
+
+/// Uses the instance remembered from the last login, unless `FENIX_INSTANCE` chose already.
+pub fn load_saved() {
+    if std::env::var_os(ENV).is_some() || crate::paths::is_sandboxed() {
+        return;
+    }
+    let saved = crate::paths::config_dir().and_then(|d| std::fs::read_to_string(d.join(SAVED)).ok());
+    if let Some(url) = saved.as_deref().and_then(parse) {
+        let _ = set(Some(&url));
+    }
+}
+
+/// Remembers the current choice for the next launch.
+pub fn save() {
+    if crate::paths::is_sandboxed() {
+        return;
+    }
+    let Some(dir) = crate::paths::config_dir() else { return };
+    let path = dir.join(SAVED);
+    let _ = match base() {
+        Some(b) => std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, b)),
+        None => std::fs::remove_file(&path).or(Ok(())),
+    };
 }
 
 pub fn is_fenix() -> bool {
@@ -44,13 +89,13 @@ pub fn gateway_url() -> String {
 
 /// Origin the client claims in `Origin` and `Referer`.
 pub fn origin() -> String {
-    base().unwrap_or("https://discord.com").to_owned()
+    base().unwrap_or_else(|| "https://discord.com".to_owned())
 }
 
 /// Host of the instance (`fenix.aragonite.fr`, `127.0.0.1:8080`), used to keep its secrets apart.
 pub fn host() -> Option<String> {
     let b = base()?;
-    let rest = b.split_once("://").map_or(b, |(_, r)| r);
+    let rest = b.split_once("://").map_or(b.as_str(), |(_, r)| r);
     Some(rest.split('/').next().unwrap_or(rest).to_ascii_lowercase())
 }
 
@@ -69,12 +114,21 @@ pub fn invite_prefix() -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::normalize;
+    use super::{normalize, parse};
 
     #[test]
     fn urls_are_normalized() {
         assert_eq!(normalize("https://fenix.aragonite.fr/").as_deref(), Some("https://fenix.aragonite.fr"));
         assert_eq!(normalize(" http://127.0.0.1:8080/api/v9 ").as_deref(), Some("http://127.0.0.1:8080"));
         assert_eq!(normalize("fenix.aragonite.fr"), None);
+    }
+
+    #[test]
+    fn typed_addresses_are_accepted() {
+        assert_eq!(parse("fenix.aragonite.fr").as_deref(), Some("https://fenix.aragonite.fr"));
+        assert_eq!(parse(" http://127.0.0.1:8080/ ").as_deref(), Some("http://127.0.0.1:8080"));
+        assert_eq!(parse(""), None);
+        assert_eq!(parse("https://"), None);
+        assert_eq!(parse("pas une adresse"), None);
     }
 }

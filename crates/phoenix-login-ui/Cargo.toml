@@ -9,6 +9,7 @@ name = "phoenix_login_ui"
 path = "src/lib.rs"
 
 [dependencies]
+phoenix-api = { path = "../phoenix-api" }
 gpui = { package = "gpui-pre", version = "=0.3.12" }
 gpui-component = "0.10.0"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

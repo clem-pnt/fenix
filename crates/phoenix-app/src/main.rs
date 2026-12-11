@@ -70,6 +70,7 @@ fn main() {
             cx.set_http_client(phoenix_app::demo_media::client());
             Arc::new(MockBackend::new())
         } else {
+            phoenix_api::instance::load_saved();
             let b = DiscordBackend::new();
             cx.set_http_client(Arc::new(phoenix_app::media::cache::CachingHttpClient::new(b.http_client())));
             Arc::new(b)

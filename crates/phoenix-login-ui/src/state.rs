@@ -71,6 +71,8 @@ pub enum QrState {
 }
 
 pub struct LoginForm {
+    /// Fenix instance address; empty means Discord.
+    pub server: Entity<InputState>,
     pub email: Entity<InputState>,
     pub password: Entity<InputState>,
     pub token: Entity<InputState>,
@@ -85,7 +87,13 @@ pub struct LoginForm {
 
 impl LoginForm {
     pub fn new<T: 'static>(window: &mut Window, cx: &mut Context<T>) -> Self {
+        let current = phoenix_api::instance::base().unwrap_or_default();
         Self {
+            server: cx.new(|cx| {
+                let mut s = InputState::new(window, cx).placeholder("chat.exemple.org");
+                s.set_value(current, window, cx);
+                s
+            }),
             email: cx.new(|cx| InputState::new(window, cx)),
             password: cx.new(|cx| InputState::new(window, cx).masked(true)),
             token: cx.new(|cx| InputState::new(window, cx).masked(true)),

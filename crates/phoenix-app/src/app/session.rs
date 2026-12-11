@@ -17,8 +17,35 @@ impl PhoenixApp {
         cx.notify();
     }
 
+    /// Points the app at the instance typed on the login screen (empty = Discord). Shows an error
+    /// and returns false when the address is not usable.
+    pub(crate) fn apply_instance_field(&mut self, cx: &mut Context<Self>) -> bool {
+        let typed = self.login.server.read(cx).value().to_string();
+        let wanted = if typed.trim().is_empty() {
+            None
+        } else {
+            match phoenix_api::instance::parse(&typed) {
+                Some(u) => Some(u),
+                None => {
+                    self.login.error = Some(crate::t!("login.server_invalid"));
+                    cx.notify();
+                    return false;
+                }
+            }
+        };
+        if wanted != phoenix_api::instance::base() {
+            let _ = phoenix_api::instance::set(wanted.as_deref());
+            phoenix_api::instance::save();
+            crate::auth::retry_qr(self, cx);
+        }
+        true
+    }
+
     pub(crate) fn login_with_undelete(&mut self, undelete: bool, _window: &mut Window, cx: &mut Context<Self>) {
         if self.login.busy {
+            return;
+        }
+        if !self.login.mfa_step && !self.apply_instance_field(cx) {
             return;
         }
         if self.login.mfa_step && !self.login.with_token {

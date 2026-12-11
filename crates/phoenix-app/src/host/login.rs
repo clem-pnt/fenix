@@ -55,6 +55,7 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
                 crate::actions::close_modal();
                 self.leave_demo(cx);
             }
+            A::Register(phoenix_login_ui::register::RegisterAction::Open) if !self.apply_instance_field(cx) => {}
             A::Register(action) => phoenix_login_ui::register::action(self, action, window, cx),
             A::LogOut => {
                 let fut = self.backend.forget_account(self.me.id.0);

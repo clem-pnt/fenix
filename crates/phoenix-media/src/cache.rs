@@ -122,6 +122,14 @@ impl CachingHttpClient {
     }
 }
 
+/// On a Fenix instance, Discord CDN URLs built by the client (avatars, icons, default avatars) are
+/// served by the instance itself, under the same paths.
+pub fn instance_media(url: &str) -> Option<String> {
+    let base = phoenix_api::instance::base()?;
+    let rest = url.strip_prefix("https://cdn.discordapp.com/").or_else(|| url.strip_prefix("https://media.discordapp.net/"))?;
+    Some(format!("{base}/{rest}"))
+}
+
 impl HttpClient for CachingHttpClient {
     fn user_agent(&self) -> Option<&HeaderValue> {
         self.inner.user_agent()
@@ -131,7 +139,10 @@ impl HttpClient for CachingHttpClient {
         self.inner.proxy()
     }
 
-    fn send(&self, req: Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
+    fn send(&self, mut req: Request<AsyncBody>) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
+        if let Some(uri) = instance_media(&req.uri().to_string()).and_then(|u| u.parse().ok()) {
+            *req.uri_mut() = uri;
+        }
         let Some(store) = self.store.clone().filter(|_| req.method() == "GET") else {
             return self.inner.send(req);
         };
