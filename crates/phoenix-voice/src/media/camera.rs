@@ -208,7 +208,7 @@ pub fn macos_cameras() -> Vec<String> {
     avfoundation_devices().into_iter().map(|(_, name)| name).collect()
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", test))]
 fn parse_avfoundation_devices(stderr: &str) -> Vec<(usize, String)> {
     let mut devices = Vec::new();
     let mut video_section = false;
@@ -227,6 +227,10 @@ fn parse_avfoundation_devices(stderr: &str) -> Vec<(usize, String)> {
         let Some((_, entry)) = line.rsplit_once("] [") else { continue };
         let Some((index, name)) = entry.split_once("] ") else { continue };
         let (Ok(index), true) = (index.parse(), !name.is_empty()) else { continue };
+        // AVFoundation lists the displays as video devices too; they belong to Go Live, not the camera picker.
+        if name.starts_with("Capture screen") {
+            continue;
+        }
         devices.push((index, name.to_owned()));
     }
     devices
@@ -288,9 +292,10 @@ impl DeviceReader {
             } else {
                 devices.iter().find(|(_, name)| name == dev).ok_or_else(|| Error::Encoder(format!("video capture device not found: {dev}")))?
             };
-            let size = format!("{width}x{height}");
+            // No -video_size: AVFoundation refuses any size the camera does not list, and the
+            // scale/crop filter below brings the native mode to the requested size anyway.
             let source = format!("{index}:none");
-            cmd.args(["-f", "avfoundation", "-framerate", &fps.to_string(), "-video_size", &size, "-i", &source]);
+            cmd.args(["-f", "avfoundation", "-framerate", &fps.to_string(), "-i", &source]);
         }
         #[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
         {
@@ -565,8 +570,13 @@ mod tests {
     fn input_names() {
         assert_eq!(Input::from_name(Some(TEST_PATTERN)), Input::TestPattern);
         assert_eq!(Input::from_name(Some("/dev/video2")), Input::Device("/dev/video2".into()));
-        #[cfg(all(not(windows), not(target_os = "linux")))]
+        #[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
         assert_eq!(Input::from_name(None), Input::Device("/dev/video0".into()));
+        #[cfg(target_os = "macos")]
+        {
+            assert_eq!(Input::from_name(None), Input::Device(String::new()));
+            assert_eq!(Input::from_name(Some("FaceTime HD Camera")), Input::Device("FaceTime HD Camera".into()));
+        }
         #[cfg(windows)]
         {
             assert_eq!(Input::from_name(None), Input::Device(String::new()));
@@ -606,6 +616,19 @@ mod tests {
         assert_eq!(v4l2_cameras(&root), vec!["USB Camera", "OBS Virtual Camera"]);
         assert_eq!(v4l2_default(&root).as_deref(), Some("/dev/video1"));
         std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn avfoundation_listing_keeps_cameras_only() {
+        let stderr = "[AVFoundation indev @ 0x7f8] AVFoundation video devices:
+[AVFoundation indev @ 0x7f8] [0] FaceTime HD Camera
+[AVFoundation indev @ 0x7f8] [1] OBS Virtual Camera
+[AVFoundation indev @ 0x7f8] [2] Capture screen 0
+[AVFoundation indev @ 0x7f8] AVFoundation audio devices:
+[AVFoundation indev @ 0x7f8] [0] MacBook Pro Microphone
+[in#0 @ 0x7f9] Error opening input: Input/output error";
+        assert_eq!(parse_avfoundation_devices(stderr), vec![(0, "FaceTime HD Camera".to_owned()), (1, "OBS Virtual Camera".to_owned())]);
+        assert_eq!(parse_avfoundation_devices(""), Vec::new());
     }
 
     #[test]
