@@ -157,3 +157,38 @@ async fn mentions_and_mutual_friends() {
     assert_eq!(mutual.len(), 1);
     assert_eq!(mutual[0]["id"].as_str(), Some(bob.id.as_str()));
 }
+
+/// Every Discord-only route the desktop client called on a real instance answers without a 404
+/// (a burst of 404s got a user's IP banned by CrowdSec).
+#[tokio::test]
+async fn discord_only_routes_do_not_404() {
+    let base = start().await;
+    let api = format!("{base}/api/v9");
+    let a = account(&api, "sansquatre").await;
+    for path in [
+        "/auth/sessions",
+        "/safety-hub/@me",
+        "/oauth2/tokens",
+        "/users/@me/connections",
+        "/users/@me/affinities/guilds",
+        "/users/@me/billing/subscriptions",
+        "/users/@me/billing/payment-sources",
+        "/users/@me/billing/history?limit=30",
+        "/users/@me/billing/country-code",
+        "/users/@me/premium-group/membership",
+        "/users/@me/applications/521842831262875670/entitlements?exclude_consumed=true",
+        "/users/@me/virtual-currency/balance",
+        "/quests/@me",
+        "/quests/decision?placement=1",
+        "/quests/get-decisions?placement=3&num_decisions_requested=1",
+    ] {
+        a.rest
+            .request_json(Method::GET, path, None)
+            .await
+            .unwrap_or_else(|e| panic!("{path}: {e}"));
+    }
+    for path in ["/", "/favicon.ico"] {
+        let r = reqwest::get(format!("{base}{path}")).await.unwrap();
+        assert!(r.status().is_success(), "{path}: {}", r.status());
+    }
+}

@@ -19,6 +19,7 @@ pub fn router(state: Shared) -> Router {
             crate::api::routes().layer(axum::extract::DefaultBodyLimit::max(12 << 20)),
         )
         .merge(crate::media::file_routes())
+        .merge(crate::stubs::site_routes())
         .fallback(unknown)
         .with_state(state)
 }

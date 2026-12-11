@@ -39,6 +39,7 @@ pub fn routes() -> Router<Shared> {
         .merge(crate::social::routes())
         .merge(crate::media::api_routes())
         .merge(crate::manage::routes())
+        .merge(crate::stubs::api_routes())
         .fallback(not_found)
 }
 

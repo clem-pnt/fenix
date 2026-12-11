@@ -19,6 +19,7 @@ pub mod presence;
 pub mod snowflake;
 pub mod social;
 pub mod store;
+pub mod stubs;
 pub mod views;
 pub mod voice;
 
