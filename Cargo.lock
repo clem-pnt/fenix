@@ -8190,6 +8190,7 @@ name = "phoenix-shell-ui"
 version = "0.3.0"
 dependencies = [
  "gpui-pre",
+ "phoenix-api",
  "phoenix-base",
  "phoenix-desktop",
  "phoenix-host",

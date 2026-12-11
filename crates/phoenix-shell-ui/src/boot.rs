@@ -446,7 +446,9 @@ pub fn render<H: BootHost>(app: &mut H, window: &mut Window) -> Option<AnyElemen
     }
     let f = f?;
     window.request_animation_frame();
-    if f.problems > 0. {
+    // Tips, Discord's support account and status page only make sense when talking to Discord.
+    let discord = !phoenix_api::instance::is_fenix();
+    if discord && f.problems > 0. {
         check_incidents(H::boot_http_get);
     }
     let incident = incident();
@@ -559,9 +561,9 @@ pub fn render<H: BootHost>(app: &mut H, window: &mut Window) -> Option<AnyElemen
                             .justify_center()
                             .child(div().size(px(spin_size)).opacity(f.content).child(spinner)),
                     )
-                    .child(text),
+                    .when(discord, |d| d.child(text)),
             )
-            .child(problems)
+            .when(discord, |d| d.child(problems))
             .into_any_element(),
     )
 }

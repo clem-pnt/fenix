@@ -620,8 +620,19 @@ fn install(fonts: Vec<Decoded>, cx: &mut gpui::App) -> bool {
 
 static EXTRACTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// How long the boot screen waits for fonts. Reading a large Discord cache on a busy disk can take
+/// minutes; past this the app shows with system fonts and swaps them in when they arrive.
+const READY_WITHIN: std::time::Duration = std::time::Duration::from_secs(4);
+
+static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
 pub fn ready() -> bool {
-    fallback::ready() && (EXTRACTED.load(Ordering::Relaxed) || GG_SANS.load(Ordering::Relaxed))
+    let waited = STARTED
+        .get()
+        .is_some_and(|t| t.elapsed() >= READY_WITHIN);
+    waited
+        || fallback::ready()
+            && (EXTRACTED.load(Ordering::Relaxed) || GG_SANS.load(Ordering::Relaxed))
 }
 
 pub fn register(cx: &mut gpui::App) {
@@ -635,6 +646,7 @@ pub fn register_deferred(cx: &mut gpui::App) {
 }
 
 fn register_faces(threaded: bool, cx: &mut gpui::App) {
+    STARTED.get_or_init(std::time::Instant::now);
     let cached = out_dir().map(|d| load_decoded(&d)).unwrap_or_default();
     install(cached, cx);
     apply_theme_fonts(cx);

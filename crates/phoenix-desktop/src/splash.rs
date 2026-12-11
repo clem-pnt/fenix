@@ -117,11 +117,17 @@ pub fn client_file(inner: &str) -> Option<Vec<u8>> {
 
 static SPINNER: OnceLock<Option<Arc<gpui::Image>>> = OnceLock::new();
 
+/// Fenix logo shown on the splash and boot screens, with the margin Discord's animation had.
+static LOGO: &[u8] = include_bytes!("../assets/fenix-logo.png");
+
+/// The Fenix logo. Discord's own connecting animation is no longer read from its install.
 pub fn spinner() -> Option<Arc<gpui::Image>> {
     SPINNER
         .get_or_init(|| {
-            client_file(SPINNER_ASSET)
-                .map(|b| Arc::new(gpui::Image::from_bytes(gpui::ImageFormat::Webp, b)))
+            Some(Arc::new(gpui::Image::from_bytes(
+                gpui::ImageFormat::Png,
+                LOGO.to_vec(),
+            )))
         })
         .clone()
 }

@@ -11,6 +11,12 @@ pub const ENV: &str = "FENIX_INSTANCE";
 /// File in the config directory holding the last instance signed in to.
 const SAVED: &str = "instance";
 
+/// Instance used until the user picks another one on the login screen.
+pub const DEFAULT: &str = "https://fenix.aragonite.fr";
+
+/// What the saved file holds when the user chose Discord itself.
+const DISCORD: &str = "discord";
+
 static INSTANCE: RwLock<Option<Option<String>>> = RwLock::new(None);
 
 fn normalize(url: &str) -> Option<String> {
@@ -56,15 +62,24 @@ pub fn set(url: Option<&str>) -> Result<(), String> {
     Ok(())
 }
 
-/// Uses the instance remembered from the last login, unless `FENIX_INSTANCE` chose already.
+/// Uses the instance remembered from the last login, unless `FENIX_INSTANCE` chose already. With
+/// nothing remembered the client starts on [`DEFAULT`].
 pub fn load_saved() {
     if std::env::var_os(ENV).is_some() || crate::paths::is_sandboxed() {
         return;
     }
     let saved =
         crate::paths::config_dir().and_then(|d| std::fs::read_to_string(d.join(SAVED)).ok());
-    if let Some(url) = saved.as_deref().and_then(parse) {
-        let _ = set(Some(&url));
+    match saved.as_deref().map(str::trim) {
+        Some(DISCORD) => {
+            let _ = set(None);
+        }
+        Some(s) if parse(s).is_some() => {
+            let _ = set(Some(s));
+        }
+        _ => {
+            let _ = set(Some(DEFAULT));
+        }
     }
 }
 
@@ -77,10 +92,8 @@ pub fn save() {
         return;
     };
     let path = dir.join(SAVED);
-    let _ = match base() {
-        Some(b) => std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, b)),
-        None => std::fs::remove_file(&path).or(Ok(())),
-    };
+    let value = base().unwrap_or_else(|| DISCORD.to_owned());
+    let _ = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, value));
 }
 
 pub fn is_fenix() -> bool {
