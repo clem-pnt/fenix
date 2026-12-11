@@ -10,13 +10,36 @@ use crate::{Error, Result};
 
 pub fn ffmpeg_command() -> Command {
     #[allow(unused_mut)]
-    let mut cmd = Command::new("ffmpeg");
+    let mut cmd = Command::new(ffmpeg_program());
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000);
     }
     cmd
+}
+
+#[cfg(not(target_os = "macos"))]
+fn ffmpeg_program() -> &'static std::ffi::OsStr {
+    "ffmpeg".as_ref()
+}
+
+/// An app started from Finder or the Dock gets launchd's PATH (`/usr/bin:/bin:/usr/sbin:/sbin`),
+/// which misses Homebrew and MacPorts, so `ffmpeg` alone is only found when launched from a shell.
+#[cfg(target_os = "macos")]
+fn ffmpeg_program() -> &'static std::ffi::OsStr {
+    static PROGRAM: std::sync::OnceLock<std::ffi::OsString> = std::sync::OnceLock::new();
+    PROGRAM.get_or_init(|| {
+        let on_path = std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("ffmpeg").is_file()));
+        if on_path {
+            return "ffmpeg".into();
+        }
+        ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/opt/local/bin/ffmpeg"]
+            .into_iter()
+            .find(|p| std::path::Path::new(p).is_file())
+            .unwrap_or("ffmpeg")
+            .into()
+    })
 }
 
 pub fn available() -> bool {

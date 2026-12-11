@@ -89,7 +89,7 @@ Testing video live: someone joins `〢🔊・phoenix-vocal` with their camera on
 
 ## Sending video (camera and Go Live)
 
-Capture (test pattern, v4l2, PipeWire portal) → `FfmpegH264` (libx264, Annex B with AUD) → `H264Packetizer::prepare_access_unit` (AUD dropped, SPS/PPS repeated before each IDR, 4-byte start codes) → `DaveSession::encrypt` → `packetize_prepared` (single NAL, STAP-A, FU-A, 1100-byte payloads) → RTP payload type 105 on the `video` SSRC from op 2 READY → transport encryption.
+Capture (test pattern, AVFoundation on macOS, v4l2 or PipeWire portal on Linux) → `FfmpegH264` (libx264, Annex B with AUD) → `H264Packetizer::prepare_access_unit` (AUD dropped, SPS/PPS repeated before each IDR, 4-byte start codes) → `DaveSession::encrypt` → `packetize_prepared` (single NAL, STAP-A, FU-A, 1100-byte payloads) → RTP payload type 105 on the `video` SSRC from op 2 READY → transport encryption. macOS camera selection and capture use FFmpeg's AVFoundation input device; the app bundle supplies `NSCameraUsageDescription` for macOS privacy authorization.
 
 Fixed after the first real call with friends (user log of 8fc6cda5, 27/11):
 1. Receiving: the server's op 12 has no `type` in `streams[]` (the client handler does not read a top-level `rtx_ssrc` either). Our decoder required them, so the whole op 12 was dropped (`ignoring undecodable voice gateway frame error=json: missing field type`), the streamer never got a layer, no op 15 asked for its video, and `video_packets` stayed at 0. Every op 12 field now has a default, as in the client's `tr()` (missing type means VIDEO).

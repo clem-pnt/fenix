@@ -56,7 +56,12 @@ pub fn cameras() -> Vec<String> {
     phoenix_voice::media::camera::v4l2_cameras(std::path::Path::new(phoenix_voice::media::camera::V4L2_SYSFS))
 }
 
-#[cfg(all(not(windows), not(target_os = "linux")))]
+#[cfg(target_os = "macos")]
+pub fn cameras() -> Vec<String> {
+    phoenix_voice::media::camera::macos_cameras()
+}
+
+#[cfg(all(not(windows), not(target_os = "linux"), not(target_os = "macos")))]
 pub fn cameras() -> Vec<String> {
     Vec::new()
 }
