@@ -119,6 +119,9 @@ mod imp {
         }
         anyhow::ensure!(phoenix_app::automation::enabled(), "set {}=1 to start the automation host", phoenix_app::automation::AUTOMATION_ENV);
         let qa = qa_mode();
+        // FENIX_INSTANCE + FENIX_TOKEN: render a real session on a self-hosted Fenix instance.
+        let fenix = phoenix_api::instance::is_fenix();
+        anyhow::ensure!(!(fenix && qa), "the qa host targets Discord, unset FENIX_INSTANCE");
         let private = transport::addr_from_env();
         if std::env::var_os(transport::ADDR_ENV).is_some() {
             anyhow::ensure!(private.is_some(), "{} must be an absolute socket path", transport::ADDR_ENV);
@@ -133,7 +136,9 @@ mod imp {
             phoenix_voice::capture_guard::allow_qa_node_only();
         } else {
             phoenix_voice::capture_guard::forbid_devices();
-            phoenix_app::demo_account::start_offline();
+            if !fenix {
+                phoenix_app::demo_account::start_offline();
+            }
         }
         let text = gpui_platform::current_platform(true).text_system();
         let mut cx = HeadlessAppContext::with_platform(text, Arc::new(Assets), gpui_platform::current_headless_renderer);
@@ -143,6 +148,8 @@ mod imp {
             let http = real.http_client();
             cx.update(|cx| cx.set_http_client(Arc::new(phoenix_app::media::cache::CachingHttpClient::new(http))));
             Arc::new(real)
+        } else if fenix {
+            Arc::new(DiscordBackend::with_store(Arc::new(phoenix_app::discord_backend::store::MemoryStore(std::sync::Mutex::new(None)))))
         } else {
             Arc::new(MockBackend::new())
         };
@@ -180,6 +187,21 @@ mod imp {
                 }
             }
             anyhow::ensure!(ready, "no READY on the real account (token missing from the keyring?)");
+        } else if fenix {
+            let token = std::env::var("FENIX_TOKEN").unwrap_or_default();
+            cx.update_window(win, |_, window, cx| {
+                app.update(cx, |a, cx| {
+                    a.login.with_token = true;
+                    a.login.token.update(cx, |s, cx| s.set_value(token.as_str(), window, cx));
+                    a.submit_login(window, cx);
+                });
+            })?;
+            for _ in 0..60 {
+                pump(&mut cx, win, 5);
+                if cx.update(|cx| !app.read(cx).channels.is_empty()) {
+                    break;
+                }
+            }
         } else if std::env::var_os(LOGGED_OUT_ENV).is_some_and(|v| v == "1") {
             pump(&mut cx, win, 30);
         } else {
