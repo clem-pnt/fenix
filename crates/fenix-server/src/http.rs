@@ -9,6 +9,9 @@ pub fn router(state: Shared) -> Router {
     Router::new()
         .route("/.well-known/fenix", get(well_known))
         .route("/api/v9/gateway", get(gateway))
+        .route("/gateway", get(crate::gateway::upgrade))
+        .route("/gateway/", get(crate::gateway::upgrade))
+        .nest("/api/v9", crate::api::routes())
         .with_state(state)
 }
 

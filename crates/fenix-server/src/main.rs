@@ -1,9 +1,8 @@
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use fenix_server::config::{self, Config, Paths};
-use fenix_server::{State, db, http, snowflake};
+use fenix_server::{State, db, http};
 
 const USAGE: &str = "usage:
   fenix-server init --data DIR --name NAME --public-url URL [--listen ADDR]
@@ -44,7 +43,7 @@ async fn run(paths: Paths) -> Result<()> {
     let (cfg, id) = config::load(&paths)?;
     let db = db::Db::open(&paths.db())?;
     let listen = cfg.listen;
-    let state = Arc::new(State { cfg, id, db, ids: snowflake::Snowflakes::new(1) });
+    let state = State::new(cfg, id, db);
     tracing::info!(name = %state.id.name, fingerprint = %state.id.fingerprint(), %listen, "fenix-server starting");
     let listener = tokio::net::TcpListener::bind(listen).await?;
     axum::serve(listener, http::router(state)).with_graceful_shutdown(async { drop(tokio::signal::ctrl_c().await) }).await?;
