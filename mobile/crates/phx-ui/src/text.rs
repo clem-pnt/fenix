@@ -87,7 +87,7 @@ pub fn simple(t: &Text, s: &str, st: Style, width: f32, max_lines: Option<usize>
     ps.set_text_style(&st.to_skia());
     let mut b = ParagraphBuilder::new(&ps, &t.fc);
     b.push_style(&st.to_skia());
-    b.add_text(s);
+    b.add_text(crate::i18n::tr(s));
     let mut p = b.build();
     p.layout(width);
     p

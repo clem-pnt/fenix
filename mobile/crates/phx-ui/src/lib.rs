@@ -1,5 +1,6 @@
 pub mod app;
 pub mod highlight;
+pub mod i18n;
 pub mod icons;
 pub mod markdown;
 pub mod text;

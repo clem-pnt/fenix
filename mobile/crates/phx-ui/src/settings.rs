@@ -7,13 +7,13 @@ use skia_safe::Point;
 pub(crate) enum SA {
     OpenStatus, SetStatus(&'static str), FocusCustom, SaveCustom, ClearCustom, CloseSheet,
     Avatar, Compte, Modifier(Edition), Champ(usize), Enregistrer, Effacer(usize), Oeil(usize), Avertir, FermerAvis,
-    ModifierProfil, OpenSettings, CloseSettings, Appearance, Theme(&'static str), Zoom(u8), LectureAuto, Appareils, AskSession(String), AskSessions, ConfirmSessions, CancelSessions, AskLogout, CancelLogout, Logout, RechercherMaj, Version, Info, Neutral,
+    ModifierProfil, OpenSettings, CloseSettings, Appearance, Theme(&'static str), Zoom(u8), LectureAuto, Langues, Langue(&'static str), Appareils, AskSession(String), AskSessions, ConfirmSessions, CancelSessions, AskLogout, CancelLogout, Logout, RechercherMaj, Version, Info, Neutral,
     Conf(super::confidentialite::CA),
     Applis(super::applis::AA),
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Page { Main, Appearance, Compte, Appareils, Edition(Edition), Conf(super::confidentialite::ConfPage), Applis(super::applis::AppPage) }
+pub(super) enum Page { Main, Appearance, Langue, Compte, Appareils, Edition(Edition), Conf(super::confidentialite::ConfPage), Applis(super::applis::AppPage) }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Edition { Affichage, Utilisateur, MotDePasse }
@@ -36,8 +36,10 @@ pub struct Prefs { pub lecture_auto: bool, pub theme: String, pub zoom: f32, pub
     /// Commandes slash récentes par serveur (`Id(0)` : MP), 10 au plus, la plus récente d'abord.
     pub commandes_recentes: Vec<(Id, Vec<String>)>,
     /// Dossiers du rail ouverts (identifiants) ; absent = fermé.
-    pub dossiers_ouverts: Vec<i64> }
-impl Default for Prefs { fn default() -> Self { Prefs { lecture_auto: true, theme: "midnight".into(), zoom: 1.0, refus_vus: vec![], commandes_recentes: vec![], dossiers_ouverts: vec![] } } }
+    pub dossiers_ouverts: Vec<i64>,
+    /// Langue de l'interface (`fr`, `pt-BR`).
+    pub langue: String }
+impl Default for Prefs { fn default() -> Self { Prefs { lecture_auto: true, theme: "midnight".into(), zoom: 1.0, refus_vus: vec![], commandes_recentes: vec![], dossiers_ouverts: vec![], langue: "fr".into() } } }
 
 pub(crate) struct SettingsUi {
     sheet: bool,
@@ -117,7 +119,7 @@ impl App {
     }
 
     pub fn prefs(&self) -> Prefs { Prefs { lecture_auto: self.set.lecture_auto, theme: self.theme.name.to_string(), zoom: self.set.zoom, refus_vus: self.cand.refus_vus.iter().copied().collect(),
-        dossiers_ouverts: self.gui.dossiers_ouverts.clone(),
+        dossiers_ouverts: self.gui.dossiers_ouverts.clone(), langue: crate::i18n::courante().into(),
         commandes_recentes: { let mut v: Vec<_> = self.slash.recents.iter().filter(|(_, l)| !l.is_empty()).map(|(g, l)| (*g, l.clone())).collect(); v.sort_by_key(|(g, _)| g.0); v } } }
     pub fn apply_prefs(&mut self, p: &Prefs) {
         let name = THEMES.iter().find(|t| t.0 == p.theme).map(|t| t.0).unwrap_or("midnight");
@@ -129,6 +131,7 @@ impl App {
         self.cand.refus_vus.extend(p.refus_vus.iter().copied());
         for (g, l) in &p.commandes_recentes { let mut l = l.clone(); l.truncate(slash::RECENTS_MAX); self.slash.recents.insert(*g, l); }
         self.gui.dossiers_ouverts = p.dossiers_ouverts.clone();
+        crate::i18n::definir(&p.langue);
         self.layouts2.clear();
     }
 
@@ -342,6 +345,8 @@ impl App {
             SA::CloseSettings => { self.settings_back(); }
             SA::Appearance => self.ouvrir_sous_page(Page::Appearance),
             SA::Theme(t) => { let mut p = self.prefs(); p.theme = t.into(); self.apply_prefs(&p); }
+            SA::Langues => self.ouvrir_sous_page(Page::Langue),
+            SA::Langue(code) => { let mut p = self.prefs(); p.langue = code.into(); self.apply_prefs(&p); }
             SA::LectureAuto => { self.set.lecture_auto = !self.set.lecture_auto; }
             SA::Zoom(i) => { let mut p = self.prefs(); p.zoom = ZOOMS[i as usize].0; self.apply_prefs(&p); }
             SA::AskLogout => self.set.confirm_logout = true,
@@ -585,6 +590,7 @@ impl App {
         let title = match page {
             Page::Main => "Paramètres",
             Page::Appearance => "Apparence",
+            Page::Langue => "Langue",
             Page::Compte => "Compte",
             Page::Appareils => "Appareils",
             Page::Edition(e) => e.titre(),
@@ -632,6 +638,7 @@ impl App {
                         "Paramètres de l'appli",
                         &[
                             ("PaintPaletteIcon", "Apparence", "", SA::Appearance),
+                            ("LanguageIcon", "Langue", crate::i18n::LANGUES.iter().find(|l| l.0 == crate::i18n::courante()).map_or("", |l| l.3), SA::Langues),
                             ("UserCircleIcon", "Statut", status, SA::OpenStatus),
                         ],
                     );
@@ -643,7 +650,7 @@ impl App {
                         y,
                         "Paramètres des développeurs",
                         &[
-                            ("GameControllerIcon", "Version de l'application", &format!("Phoenix 0.{} · Discord {}", crate::maj::version(), phx_core::ident::VERSION), SA::Version),
+                            ("GameControllerIcon", "Version de l'application", &format!("Fenix {}", crate::maj::nom_version()), SA::Version),
                             ("ChannelListMagnifyingGlassIcon", "Rechercher une mise à jour", &etat_maj, SA::RechercherMaj),
                             ("MobilePhoneIcon", "Infos de l'appareil", phx_core::ident::model(), SA::Info),
                             ("ClipboardCheckIcon", "Infos du client", "", SA::Neutral),
@@ -692,6 +699,20 @@ impl App {
                     );
                     p.paint(c, Point::new(16.0, y));
                     y += p.height();
+                }
+                Page::Langue => {
+                    let cur = crate::i18n::courante();
+                    y = self.group(
+                        c,
+                        y,
+                        None,
+                        crate::i18n::LANGUES
+                            .iter()
+                            .map(|(code, drapeau, nom, nom_fr)| {
+                                ("", format!("{drapeau}  {nom}\n{}", crate::i18n::tr(nom_fr)), Action::Settings(SA::Langue(code)), Some(cur == *code), false)
+                            })
+                            .collect(),
+                    );
                 }
                 Page::Edition(_) => unreachable!(),
             }
