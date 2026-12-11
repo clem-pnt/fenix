@@ -1,0 +1,65 @@
+# Fenix server: protocol surface used by the client
+
+Spec for `crates/fenix-server`, mapped from the client code on 2026-12-11. The server speaks the
+subset of Discord API v9 the Fenix client already uses, so the client only needs the instance URL.
+Paths are relative to `crates/`.
+
+## Identity
+
+- An instance has a unique short name (`aragonite`) bound to an Ed25519 key generated at `init`
+  (`<data>/instance.key`). Accounts are `user@instance` (`clem@aragonite`); the domain is only an address.
+- `GET /.well-known/fenix` returns `{name, public_key, fingerprint, software, version, api}`.
+- Ids are snowflakes on the Discord epoch (1420070400000): the client shows message times from the id.
+
+## Client changes needed (none of these hosts is configurable today)
+
+- REST base `API_BASE` (`phoenix-api/src/rest/mod.rs:51`), `ORIGIN`/`REFERER` (52-53). `RestClient::with_base`
+  exists but the app uses `new`/`unauthenticated`: `phoenix-discord/src/lib.rs:285, 764, 791`,
+  `phoenix-discord/src/account.rs:112, 131, 140, 149, 172, 180, 195`.
+- Gateway `GATEWAY_URL` (`phoenix-api/src/gateway/mod.rs:27`); `GatewayConfig.url` is never set in
+  `phoenix-discord/src/lib.rs:293-298`. `resume_gateway_url` from READY is honoured.
+- CDN `CDN_BASE` (`phoenix-api/src/models/user.rs:5`) and the image host allowlist (`phoenix-discord/src/http.rs:4-24`,
+  https only).
+- QR login (`phoenix-api/src/remote_auth.rs`) targets Discord: hide it for instances.
+- Registration: the UI exists (`phoenix-login-ui/src/register.rs`) but `DiscordBackend` does not implement
+  `register`; to add.
+- The keyring entry is not isolated by `PHOENIX_DATA_DIR`: a token for an instance must never be sent to discord.com.
+- TLS: webpki roots only, self-signed certificates are rejected; plain `http://` and `ws://` work.
+
+## REST
+
+- `GET /experiments?with_guild_experiments=true`: optional `fingerprint`; errors ignored.
+- `POST /auth/login` `{login, password, undelete, login_source, gift_code_sku_id}` → `{token, user_id}`.
+  Errors: `400 {"code":50035,"errors":{"login":{"_errors":[{"message"}]},"password":{...}}}`, 401 `{message}`.
+  Never put `captcha_key` in an error (it starts hCaptcha).
+- `GET /users/@me` → User (`id` required). Failure aborts the login (401 = invalid token).
+- After READY, non-fatal: `GET /users/@me/relationships`, `/users/@me/settings-proto/1` (`{"settings":""}`),
+  `/users/@me/settings`, `/users/@me/consent`, `/users/@me/email-settings`, `/experiments`.
+- `GET /channels/{id}/messages?limit=50[&before|&after|&around=id]` → array of Message.
+- `POST /channels/{id}/typing` → any 2xx.
+- `POST /channels/{id}/messages` `{mobile_network_type, content, nonce, tts, flags, message_reference?, ...}`
+  → Message (`id`, `channel_id`, `author`, `timestamp`, `nonce` echoed), then MESSAGE_CREATE.
+- `POST /channels/{c}/messages/{m}/ack` `{token, last_viewed}` → `{token:null}`.
+- `POST /guilds` `{name, icon, channels:[{id,parent_id,name,type}], system_channel_id, ...}` → `{"id":"<string>"}`
+  plus GUILD_CREATE. 403 code 10008 makes the client retry with `{name}`.
+- `POST /guilds/{gid}/channels` `{name, type, parent_id?, permission_overwrites?}` → `{"id":"<string>"}` plus CHANNEL_CREATE.
+- Authorization header is the raw token (no `Bearer`). Other headers (super properties, locale, cookies) can be ignored.
+- 429 with `retry_after` is retried; 502/504/507/522-524/598/599 too.
+
+## Gateway
+
+- URL `{base}/?encoding=json&v=9&compress=zstd-stream`. Plain JSON Text frames are accepted: ignore `compress`.
+  Do not accept `permessage-deflate` (the client then reconnects without it).
+- Server: op 10 HELLO `{heartbeat_interval}` first (within 30 s), op 11 HEARTBEAT_ACK for every heartbeat,
+  op 0 DISPATCH `{t, s, d}`, op 9 INVALID_SESSION `false` to force IDENTIFY, close 4004 = bad token (fatal).
+- Client: op 2 IDENTIFY `{token, capabilities, properties, presence, compress:false, client_state}` (no intents),
+  **heartbeat op 40** `{seq, qos}` (not op 1), op 6 RESUME, op 3 presence, op 37 subscriptions, op 43, op 8
+  request members (reply GUILD_MEMBERS_CHUNK `{guild_id, members, not_found}`). Unknown ops can be ignored.
+- READY must parse entirely within 45 s or login fails: required `user` (`id`), `session_id`; useful `guilds`
+  (full objects with `channels`, `roles`, `members`, `owner_id`), `merged_members` (per guild), `private_channels`,
+  `users`, `relationships`, `read_state`, `user_guild_settings`, `resume_gateway_url`.
+- Field types must match: `discriminator` string, `position` i32, `flags` u64, `color` u32, levels u8, `v` u8.
+  Snowflakes as strings or numbers, permissions as string or number.
+- `@everyone` role id = guild id. No member entry for me = all permissions. Give `@everyone` VIEW_CHANNEL + SEND_MESSAGES.
+- MESSAGE_CREATE: Message with `guild_id`, `author.username` (empty names are not cached), `nonce` (dedupe).
+- CHANNEL_CREATE must carry `guild_id`. GUILD_CREATE: full guild with channels, roles, members (incl. me).

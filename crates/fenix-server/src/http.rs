@@ -1,0 +1,44 @@
+use axum::extract::State as Ext;
+use axum::routing::get;
+use axum::{Json, Router};
+use serde_json::{Value, json};
+
+use crate::Shared;
+
+pub fn router(state: Shared) -> Router {
+    Router::new()
+        .route("/.well-known/fenix", get(well_known))
+        .route("/api/v9/gateway", get(gateway))
+        .with_state(state)
+}
+
+/// Public identity of the instance: what another instance or the directory needs to trust it.
+async fn well_known(Ext(s): Ext<Shared>) -> Json<Value> {
+    Json(json!({
+        "name": s.id.name,
+        "public_key": s.id.public_key_b64(),
+        "fingerprint": s.id.fingerprint(),
+        "software": "fenix-server",
+        "version": env!("CARGO_PKG_VERSION"),
+        "api": format!("{}/api/v9", s.cfg.public_url.trim_end_matches('/')),
+    }))
+}
+
+async fn gateway(Ext(s): Ext<Shared>) -> Json<Value> {
+    Json(json!({ "url": gateway_url(&s.cfg.public_url) }))
+}
+
+pub fn gateway_url(public_url: &str) -> String {
+    let base = public_url.trim_end_matches('/');
+    let ws = base.replacen("https://", "wss://", 1).replacen("http://", "ws://", 1);
+    format!("{ws}/gateway")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn gateway_url_follows_the_scheme() {
+        assert_eq!(super::gateway_url("https://fenix.example.org/"), "wss://fenix.example.org/gateway");
+        assert_eq!(super::gateway_url("http://127.0.0.1:8080"), "ws://127.0.0.1:8080/gateway");
+    }
+}
