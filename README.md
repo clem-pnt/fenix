@@ -11,13 +11,16 @@
 
 <p align="center">
 
-  <a href="https://github.com/RoxasYTB/project-phoenix/releases"><img src="https://img.shields.io/github/v/release/RoxasYTB/project-phoenix?include_prereleases&label=release" alt="Latest release"></a>
+  <a href="https://github.com/clem-pnt/project-phoenix/releases"><img src="https://img.shields.io/github/v/release/clem-pnt/project-phoenix?include_prereleases&label=release" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/license-Apache--2.0%20OR%20MIT-blue" alt="License: Apache-2.0 OR MIT">
   <img src="https://img.shields.io/badge/status-beta-orange" alt="Status: beta">
   <a href="https://discord.gg/uF3wtckHkN"><img src="https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white" alt="Join the community on Discord"></a>
 </p>
 
 <p align="center"><b><a href="https://discord.gg/uF3wtckHkN">Join the community on Discord</a></b></p>
+
+> [!NOTE]
+> This is an independent continuation of [RoxasYTB/project-phoenix](https://github.com/RoxasYTB/project-phoenix), which its author has put on pause. Releases and the built-in updater use this repository.
 
 > [!WARNING]
 > **Discord Phoenix is not affiliated with, endorsed by, or sponsored by Discord Inc.**
@@ -42,7 +45,7 @@ as a native application with the goals of:
 
 ## Status
 
-Public beta. Prebuilt previews are on the [releases page](https://github.com/RoxasYTB/project-phoenix/releases). The code has been split into feature crates; the split changes nothing visible. Screens were compared side by side with the official 2026 client
+Public beta. Prebuilt previews are on the [releases page](https://github.com/clem-pnt/project-phoenix/releases). The code has been split into feature crates; the split changes nothing visible. Screens were compared side by side with the official 2026 client
 (same size, same zoom, same account) and measured values come from the client's own CSS. Since December 2026 the focus is on stability,
 missing features and performance rather than pixel-level differences. The parity
 tables in [`docs/parity/`](docs/parity) track about 1,950 checked items.
@@ -195,7 +198,7 @@ Reproduce with `scripts/bench/run.sh`.
 ## Installing
 
 Prebuilt beta builds for Linux (AppImage, `.deb`, tarball), Windows and macOS are attached to
-[releases](https://github.com/RoxasYTB/project-phoenix/releases). macOS builds are not notarized:
+[releases](https://github.com/clem-pnt/project-phoenix/releases). macOS builds are not notarized:
 right-click the app and choose **Open** the first time.
 
 ## Building from source
@@ -203,7 +206,7 @@ right-click the app and choose **Open** the first time.
 Requires a recent stable Rust toolchain (`rustup`).
 
 ```sh
-git clone https://github.com/RoxasYTB/project-phoenix
+git clone https://github.com/clem-pnt/project-phoenix
 cd project-phoenix
 cargo run -p phoenix-app --release
 ```

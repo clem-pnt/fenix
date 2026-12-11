@@ -10,7 +10,7 @@ The data file in the catalog PR must therefore be `data/Discord_Phoenix`
 (currently `data/Project_Phoenix`), containing the release URL:
 
 ```
-https://github.com/RoxasYTB/project-phoenix
+https://github.com/clem-pnt/project-phoenix
 ```
 
 ## Bundled libraries

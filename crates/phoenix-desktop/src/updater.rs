@@ -13,8 +13,8 @@ use parking_lot::RwLock;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-pub const RELEASES_API_URL: &str = "https://api.github.com/repos/RoxasYTB/project-phoenix/releases";
-pub const RELEASES_PAGE_URL: &str = "https://github.com/RoxasYTB/project-phoenix/releases";
+pub const RELEASES_API_URL: &str = "https://api.github.com/repos/clem-pnt/project-phoenix/releases";
+pub const RELEASES_PAGE_URL: &str = "https://github.com/clem-pnt/project-phoenix/releases";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PreId {

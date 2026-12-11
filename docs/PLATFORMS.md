@@ -53,7 +53,7 @@ Requirements:
 - Optional, for parity assets: the official Discord client installed and opened once, so `%LOCALAPPDATA%\Discord` and `%APPDATA%\discord\Cache` exist. Phoenix reads fonts, icons and sounds from there at runtime and never ships them.
 
 ```powershell
-git clone https://github.com/RoxasYTB/project-phoenix
+git clone https://github.com/clem-pnt/project-phoenix
 cd project-phoenix
 cargo build -p phoenix-app --bin discord-phoenix
 .\target\debug\discord-phoenix.exe

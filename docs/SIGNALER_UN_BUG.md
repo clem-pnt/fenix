@@ -4,7 +4,7 @@
 
 Discord Phoenix est en bêta : tes signalements sont ce qui aide le plus. Un bon signalement permet à un mainteneur de voir le bug sur sa propre machine en quelques minutes. Cette page explique quoi récupérer, comment, et ce qu'il ne faut **jamais** publier.
 
-Ouvre un signalement depuis [New issue](https://github.com/RoxasYTB/project-phoenix/issues/new/choose) et choisis le bon formulaire :
+Ouvre un signalement depuis [New issue](https://github.com/clem-pnt/project-phoenix/issues/new/choose) et choisis le bon formulaire :
 
 | Formulaire | Pour |
 |---|---|
@@ -16,7 +16,7 @@ Ouvre un signalement depuis [New issue](https://github.com/RoxasYTB/project-phoe
 
 Les formulaires sont bilingues : tu peux les remplir en français.
 
-Pour les questions et l'aide, passe par le [serveur Discord du projet](https://discord.gg/uF3wtckHkN) (en anglais, le français reste bienvenu). Les problèmes de sécurité, surtout tout ce qui pourrait faire fuiter un token, passent par le [signalement privé](https://github.com/RoxasYTB/project-phoenix/security/advisories/new), jamais par une issue publique.
+Pour les questions et l'aide, passe par le [serveur Discord du projet](https://discord.gg/uF3wtckHkN) (en anglais, le français reste bienvenu). Les problèmes de sécurité, surtout tout ce qui pourrait faire fuiter un token, passent par le [signalement privé](https://github.com/clem-pnt/project-phoenix/security/advisories/new), jamais par une issue publique.
 
 ## 1. Trouver ta version
 
@@ -29,7 +29,7 @@ Discord Phoenix 0.1.0-beta.1 (abcd1234)
 
 La première ligne est le build Discord sous lequel Phoenix se présente. La seconde est la version de Phoenix et le commit dont elle vient. Copie la seconde dans le champ **Version de Phoenix**.
 
-Avant de signaler, vérifie que tu as la dernière [version publiée](https://github.com/RoxasYTB/project-phoenix/releases) : ton bug est peut-être déjà corrigé.
+Avant de signaler, vérifie que tu as la dernière [version publiée](https://github.com/clem-pnt/project-phoenix/releases) : ton bug est peut-être déjà corrigé.
 
 ## 2. Copier les infos de débogage
 

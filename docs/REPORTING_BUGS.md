@@ -4,7 +4,7 @@
 
 Discord Phoenix is in beta, so bug reports are the most useful thing you can send. A good report lets a maintainer see the bug on their own machine within a few minutes. This page explains what to collect and how, and what you should **never** post.
 
-Open a report from [New issue](https://github.com/RoxasYTB/project-phoenix/issues/new/choose) and pick the form that fits:
+Open a report from [New issue](https://github.com/clem-pnt/project-phoenix/issues/new/choose) and pick the form that fits:
 
 | Form | Use it for |
 |---|---|
@@ -14,7 +14,7 @@ Open a report from [New issue](https://github.com/RoxasYTB/project-phoenix/issue
 | 🔊 Voice or video | Audio, microphone, camera, screen share, soundboard |
 | ✨ Feature request | Something the official client has that Phoenix doesn't, or a new idea |
 
-Questions and help go to the [project Discord server](https://discord.gg/uF3wtckHkN) (in English, French is welcome too). Security problems, especially anything that could leak a token, go to [private vulnerability reporting](https://github.com/RoxasYTB/project-phoenix/security/advisories/new), never to a public issue.
+Questions and help go to the [project Discord server](https://discord.gg/uF3wtckHkN) (in English, French is welcome too). Security problems, especially anything that could leak a token, go to [private vulnerability reporting](https://github.com/clem-pnt/project-phoenix/security/advisories/new), never to a public issue.
 
 ## 1. Find your version
 
@@ -27,7 +27,7 @@ Discord Phoenix 0.1.0-beta.1 (abcd1234)
 
 The first line is the Discord build Phoenix presents itself as. The second is the Phoenix version and the commit it was built from. Copy the second line into the **Phoenix version** field.
 
-Before reporting, check that you have the latest [release](https://github.com/RoxasYTB/project-phoenix/releases): your bug may already be fixed.
+Before reporting, check that you have the latest [release](https://github.com/clem-pnt/project-phoenix/releases): your bug may already be fixed.
 
 ## 2. Copy the debug info
 
