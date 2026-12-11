@@ -106,7 +106,7 @@ async fn create(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, body:
         temporary: b.temporary,
         created_ms: now_ms(),
     };
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let st = s.clone();
     let v = s
         .db
@@ -119,7 +119,7 @@ async fn create(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, body:
 }
 
 async fn preview(Ext(s): Ext<Shared>, Me(_): Me, Path(code): Path<String>) -> ApiResult<Json<Value>> {
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let st = s.clone();
     let v = s
         .db
@@ -141,7 +141,7 @@ struct Joined {
 }
 
 async fn join(Ext(s): Ext<Shared>, Me(user): Me, Path(code): Path<String>) -> ApiResult<Json<Value>> {
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let st = s.clone();
     let joined = s
         .db
@@ -205,7 +205,7 @@ async fn join(Ext(s): Ext<Shared>, Me(user): Me, Path(code): Path<String>) -> Ap
 
 /// Guild owner or the invite's creator.
 async fn revoke(Ext(s): Ext<Shared>, Me(user): Me, Path(code): Path<String>) -> ApiResult<Json<Value>> {
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let st = s.clone();
     let v = s
         .db
@@ -224,7 +224,7 @@ async fn revoke(Ext(s): Ext<Shared>, Me(user): Me, Path(code): Path<String>) -> 
 }
 
 async fn list_where(s: Shared, user: u64, column: &'static str, id: u64, guild: u64) -> ApiResult<Json<Value>> {
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let st = s.clone();
     let v = s
         .db
@@ -259,7 +259,7 @@ async fn list_guild(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>) -
 
 async fn leave(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>) -> ApiResult<StatusCode> {
     let guild = id_param(&id, 10004, "Guild")?;
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let (others, who) = s
         .db
         .run(move |c| {

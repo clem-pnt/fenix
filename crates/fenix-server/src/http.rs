@@ -11,7 +11,8 @@ pub fn router(state: Shared) -> Router {
         .route("/api/v9/gateway", get(gateway))
         .route("/gateway", get(crate::gateway::upgrade))
         .route("/gateway/", get(crate::gateway::upgrade))
-        .nest("/api/v9", crate::api::routes())
+        .nest("/api/v9", crate::api::routes().layer(axum::extract::DefaultBodyLimit::max(12 << 20)))
+        .merge(crate::media::file_routes())
         .with_state(state)
 }
 

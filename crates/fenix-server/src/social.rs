@@ -23,7 +23,7 @@ pub fn routes() -> Router<Shared> {
 }
 
 async fn list(Ext(s): Ext<Shared>, Me(user): Me) -> ApiResult<Json<Value>> {
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let v = s
         .db
         .run(move |c| {
@@ -37,7 +37,7 @@ async fn list(Ext(s): Ext<Shared>, Me(user): Me) -> ApiResult<Json<Value>> {
 /// Relationship changes to announce once the transaction is done: (to whom, event, payload).
 type Events = Vec<(u64, &'static str, Value)>;
 
-fn rel_event(c: &rusqlite::Connection, instance: &str, to: u64, other: u64) -> anyhow::Result<(u64, &'static str, Value)> {
+fn rel_event(c: &rusqlite::Connection, instance: &crate::Ctx, to: u64, other: u64) -> anyhow::Result<(u64, &'static str, Value)> {
     Ok(match store::relationship(c, to, other)? {
         Some((k, since)) => (to, "RELATIONSHIP_ADD", views::relationship(&mut views::Users::new(c, instance), other, k, since)?),
         None => (to, "RELATIONSHIP_REMOVE", json!({ "id": other.to_string(), "type": 0 })),
@@ -45,7 +45,7 @@ fn rel_event(c: &rusqlite::Connection, instance: &str, to: u64, other: u64) -> a
 }
 
 /// `user` asks `other` to be friends, or accepts their pending request.
-fn befriend(c: &rusqlite::Connection, instance: &str, user: u64, other: u64) -> anyhow::Result<Result<Events, ApiError>> {
+fn befriend(c: &rusqlite::Connection, instance: &crate::Ctx, user: u64, other: u64) -> anyhow::Result<Result<Events, ApiError>> {
     if other == user {
         return Ok(Err(ApiError::new(StatusCode::BAD_REQUEST, 80003, "Cannot send friend request to self")));
     }
@@ -80,7 +80,7 @@ struct AddBody {
 }
 
 async fn add_by_name(Ext(s): Ext<Shared>, Me(user): Me, Json(b): Json<AddBody>) -> ApiResult<StatusCode> {
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let name = b.username.trim().trim_start_matches('@').to_lowercase();
     let local = name.strip_suffix(&format!("@{instance}")).unwrap_or(&name).to_owned();
     if local.contains('@') {
@@ -109,7 +109,7 @@ struct PutBody {
 async fn put_one(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, body: Option<Json<PutBody>>) -> ApiResult<StatusCode> {
     let other = id_param(&id, 10013, "User")?;
     let kind = body.and_then(|Json(b)| b.kind);
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let events = s
         .db
         .run(move |c| {
@@ -137,7 +137,7 @@ async fn put_one(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, body
 
 async fn remove(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>) -> ApiResult<StatusCode> {
     let other = id_param(&id, 10013, "User")?;
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let events = s
         .db
         .run(move |c| {
@@ -156,7 +156,7 @@ async fn remove(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>) -> Ap
 }
 
 async fn private_channels(Ext(s): Ext<Shared>, Me(user): Me) -> ApiResult<Json<Value>> {
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let v = s
         .db
         .run(move |c| {
@@ -186,7 +186,7 @@ async fn open_private(Ext(s): Ext<Shared>, Me(user): Me, Json(b): Json<OpenBody>
     if others.is_empty() || others.len() > 9 {
         return Err(ApiError::field("recipients", "Entre 1 et 9 destinataires."));
     }
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let st = s.clone();
     let (ch, created) = s
         .db
@@ -223,7 +223,7 @@ async fn open_private(Ext(s): Ext<Shared>, Me(user): Me, Json(b): Json<OpenBody>
 
 async fn user_profile(Ext(s): Ext<Shared>, Me(_): Me, Path(id): Path<String>) -> ApiResult<Json<Value>> {
     let uid = id_param(&id, 10013, "User")?;
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let v = s
         .db
         .run(move |c| match store::user(c, uid)? {

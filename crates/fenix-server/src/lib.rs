@@ -12,6 +12,7 @@ pub mod hub;
 pub mod identity;
 pub mod invites;
 pub mod json;
+pub mod media;
 pub mod messages;
 pub mod presence;
 pub mod social;
@@ -19,6 +20,8 @@ pub mod snowflake;
 pub mod store;
 pub mod views;
 
+use std::ops::Deref;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 pub struct State {
@@ -27,18 +30,46 @@ pub struct State {
     pub db: db::Db,
     pub ids: snowflake::Snowflakes,
     pub hub: hub::Hub,
+    /// Uploaded files: avatars, icons, attachments.
+    pub media: media::Store,
 }
 
 pub type Shared = Arc<State>;
 
+/// What JSON builders need to know about the instance: its name (handles are `user@name`) and its
+/// public URL (file links). Derefs to the name.
+#[derive(Clone)]
+pub struct Ctx {
+    pub name: String,
+    pub public_url: String,
+}
+
+impl Deref for Ctx {
+    type Target = str;
+    fn deref(&self) -> &str {
+        &self.name
+    }
+}
+
+impl std::fmt::Display for Ctx {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.name)
+    }
+}
+
 impl State {
-    pub fn new(cfg: config::Config, id: identity::Identity, db: db::Db) -> Shared {
-        Arc::new(State { cfg, id, db, ids: snowflake::Snowflakes::new(1), hub: hub::Hub::default() })
+    pub fn new(cfg: config::Config, id: identity::Identity, db: db::Db, media_dir: PathBuf) -> Shared {
+        Arc::new(State { cfg, id, db, ids: snowflake::Snowflakes::new(1), hub: hub::Hub::default(), media: media::Store::new(media_dir) })
     }
 
-    /// Throwaway instance on an in-memory database, for tests and demos.
+    /// Throwaway instance on an in-memory database and a temporary media directory.
     pub fn ephemeral(name: &str, public_url: &str) -> anyhow::Result<Shared> {
         let cfg = config::Config { name: name.to_owned(), listen: "127.0.0.1:0".parse()?, public_url: public_url.to_owned(), open_registration: true };
-        Ok(Self::new(cfg, identity::Identity::generate(name)?, db::Db::memory()?))
+        let dir = std::env::temp_dir().join(format!("fenix-{name}-{}-{}", std::process::id(), auth::new_token().replace(['.', '-', '_'], "")));
+        Ok(Self::new(cfg, identity::Identity::generate(name)?, db::Db::memory()?, dir))
+    }
+
+    pub fn ctx(&self) -> Ctx {
+        Ctx { name: self.id.name.clone(), public_url: self.cfg.public_url.trim_end_matches('/').to_owned() }
     }
 }

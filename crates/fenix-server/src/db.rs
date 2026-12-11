@@ -104,6 +104,22 @@ CREATE TABLE relationships (
     PRIMARY KEY (user_id, other_id)
 );
 ALTER TABLE channels ADD COLUMN owner_id INTEGER;
+"#, r#"
+CREATE TABLE attachments (
+    id INTEGER PRIMARY KEY,
+    message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    channel_id INTEGER NOT NULL,
+    filename TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    content_type TEXT,
+    width INTEGER,
+    height INTEGER,
+    key TEXT NOT NULL,
+    description TEXT,
+    duration_secs REAL,
+    waveform TEXT
+);
+CREATE INDEX attachments_by_message ON attachments(message_id);
 "#];
 
 #[derive(Clone)]

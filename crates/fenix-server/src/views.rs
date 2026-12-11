@@ -11,13 +11,13 @@ use crate::store;
 
 pub struct Users<'a> {
     c: &'a Connection,
-    instance: &'a str,
+    pub ctx: &'a crate::Ctx,
     cache: HashMap<u64, Value>,
 }
 
 impl<'a> Users<'a> {
-    pub fn new(c: &'a Connection, instance: &'a str) -> Self {
-        Self { c, instance, cache: HashMap::new() }
+    pub fn new(c: &'a Connection, ctx: &'a crate::Ctx) -> Self {
+        Self { c, ctx, cache: HashMap::new() }
     }
 
     pub fn get(&mut self, id: u64) -> Result<Value> {
@@ -25,7 +25,7 @@ impl<'a> Users<'a> {
             return Ok(v.clone());
         }
         let u = store::user(self.c, id)?.ok_or_else(|| anyhow!("unknown user {id}"))?;
-        let v = json::user(&u, self.instance);
+        let v = json::user(&u, self.ctx);
         self.cache.insert(id, v.clone());
         Ok(v)
     }
@@ -116,6 +116,8 @@ pub fn message(c: &Connection, users: &mut Users, m: &store::StoredMessage, chan
         })
         .collect();
     v["reactions"] = Value::Array(reactions);
+    let files: Vec<Value> = store::attachments(c, m.id)?.iter().map(|a| crate::media::attachment_json(&users.ctx.public_url, a)).collect();
+    v["attachments"] = Value::Array(files);
     Ok(v)
 }
 
@@ -197,7 +199,7 @@ pub fn ready_supplemental(c: &Connection, me: u64, online: &HashMap<u64, &'stati
     }))
 }
 
-pub fn ready(c: &Connection, instance: &str, me: u64, session_id: &str, gateway_url: &str) -> Result<Value> {
+pub fn ready(c: &Connection, instance: &crate::Ctx, me: u64, session_id: &str, gateway_url: &str) -> Result<Value> {
     let me_row = store::user(c, me)?.ok_or_else(|| anyhow!("unknown user {me}"))?;
     let mut users = Users::new(c, instance);
     let mut guilds = Vec::new();
@@ -234,6 +236,6 @@ pub fn ready(c: &Connection, instance: &str, me: u64, session_id: &str, gateway_
         "sessions": [],
         "country_code": "FR",
         "geo_ordered_rtc_regions": [],
-        "fenix": { "instance": instance },
+        "fenix": { "instance": instance.name },
     }))
 }

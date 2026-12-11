@@ -508,3 +508,93 @@ pub fn create_private_channel(c: &mut Connection, ids: &Snowflakes, kind: u8, ow
 pub fn channel_owner(c: &Connection, channel: u64) -> Result<Option<u64>> {
     Ok(c.query_row("SELECT owner_id FROM channels WHERE id = ?1", [channel as i64], |r| r.get::<_, Option<i64>>(0)).optional()?.flatten().map(|v| v as u64))
 }
+
+// --- Attachments -------------------------------------------------------------------------------
+
+pub struct AttachmentRow {
+    pub id: u64,
+    pub channel_id: u64,
+    pub filename: String,
+    pub size: u64,
+    pub content_type: Option<String>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub key: String,
+    pub description: Option<String>,
+    pub duration_secs: Option<f64>,
+    pub waveform: Option<String>,
+}
+
+const ATTACHMENT_COLS: &str = "id, channel_id, filename, size, content_type, width, height, key, description, duration_secs, waveform";
+
+fn attachment_row(r: &Row) -> rusqlite::Result<AttachmentRow> {
+    Ok(AttachmentRow {
+        id: r.get::<_, i64>(0)? as u64,
+        channel_id: r.get::<_, i64>(1)? as u64,
+        filename: r.get(2)?,
+        size: r.get::<_, i64>(3)? as u64,
+        content_type: r.get(4)?,
+        width: r.get::<_, Option<i64>>(5)?.map(|v| v as u32),
+        height: r.get::<_, Option<i64>>(6)?.map(|v| v as u32),
+        key: r.get(7)?,
+        description: r.get(8)?,
+        duration_secs: r.get(9)?,
+        waveform: r.get(10)?,
+    })
+}
+
+pub fn insert_attachment(c: &Connection, message: u64, a: &AttachmentRow) -> Result<()> {
+    c.execute(
+        &format!("INSERT INTO attachments (message_id, {ATTACHMENT_COLS}) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)"),
+        params![
+            message as i64,
+            a.id as i64,
+            a.channel_id as i64,
+            a.filename,
+            a.size as i64,
+            a.content_type,
+            a.width.map(i64::from),
+            a.height.map(i64::from),
+            a.key,
+            a.description,
+            a.duration_secs,
+            a.waveform
+        ],
+    )?;
+    Ok(())
+}
+
+pub fn attachments(c: &Connection, message: u64) -> Result<Vec<AttachmentRow>> {
+    let mut st = c.prepare(&format!("SELECT {ATTACHMENT_COLS} FROM attachments WHERE message_id = ?1 ORDER BY id"))?;
+    let rows = st.query_map([message as i64], attachment_row)?.collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+pub fn attachment(c: &Connection, id: u64) -> Result<Option<AttachmentRow>> {
+    Ok(c.query_row(&format!("SELECT {ATTACHMENT_COLS} FROM attachments WHERE id = ?1"), [id as i64], attachment_row).optional()?)
+}
+
+// --- Profiles and guild settings -----------------------------------------------------------------
+
+pub fn update_user(c: &Connection, id: u64, avatar: Option<Option<&str>>, global_name: Option<Option<&str>>, bio: Option<&str>) -> Result<()> {
+    if let Some(a) = avatar {
+        c.execute("UPDATE users SET avatar = ?1 WHERE id = ?2", params![a, id as i64])?;
+    }
+    if let Some(g) = global_name {
+        c.execute("UPDATE users SET global_name = ?1 WHERE id = ?2", params![g, id as i64])?;
+    }
+    if let Some(b) = bio {
+        c.execute("UPDATE users SET bio = ?1 WHERE id = ?2", params![b, id as i64])?;
+    }
+    Ok(())
+}
+
+pub fn update_guild(c: &Connection, id: u64, name: Option<&str>, icon: Option<Option<&str>>) -> Result<()> {
+    if let Some(n) = name {
+        c.execute("UPDATE guilds SET name = ?1 WHERE id = ?2", params![n, id as i64])?;
+    }
+    if let Some(i) = icon {
+        c.execute("UPDATE guilds SET icon = ?1 WHERE id = ?2", params![i, id as i64])?;
+    }
+    Ok(())
+}

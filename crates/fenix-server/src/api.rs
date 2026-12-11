@@ -22,7 +22,7 @@ pub fn routes() -> Router<Shared> {
         .route("/auth/login", post(login))
         .route("/auth/register", post(register))
         .route("/experiments", get(experiments))
-        .route("/users/@me", get(me))
+        .route("/users/@me", get(me).patch(crate::media::edit_me))
         .route("/users/@me/settings-proto/{n}", get(settings_proto))
         .route("/users/@me/settings", get(empty_object))
         .route("/users/@me/consent", get(consent))
@@ -32,6 +32,7 @@ pub fn routes() -> Router<Shared> {
         .merge(crate::messages::routes())
         .merge(crate::invites::routes())
         .merge(crate::social::routes())
+        .merge(crate::media::api_routes())
         .fallback(not_found)
 }
 
@@ -85,7 +86,7 @@ async fn issue_token(s: &Shared, user: u64) -> ApiResult<Json<Value>> {
 }
 
 async fn login(Ext(s): Ext<Shared>, Json(b): Json<LoginBody>) -> ApiResult<Json<Value>> {
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let login = b.login.clone();
     let found = s.db.run(move |c| store::user_for_login(c, &login, &instance)).await?;
     let Some((user, hash)) = found else {
@@ -144,7 +145,7 @@ async fn register(Ext(s): Ext<Shared>, Json(b): Json<RegisterBody>) -> ApiResult
 }
 
 async fn me(Ext(s): Ext<Shared>, Me(user): Me) -> ApiResult<Json<Value>> {
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let row = s.db.run(move |c| store::user(c, user)).await?.ok_or_else(ApiError::unauthorized)?;
     Ok(Json(json::me(&row, &instance)))
 }
@@ -183,7 +184,7 @@ async fn create_guild(Ext(s): Ext<Shared>, Me(user): Me, Json(b): Json<GuildBody
             GuildChannelSpec { id: None, parent_id: Some(json!("1")), name: "Général".into(), kind: 2 },
         ];
     }
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let s2 = s.clone();
     let guild = s
         .db

@@ -81,7 +81,7 @@ async fn list(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Query(q
     } else {
         Page::Latest
     };
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let out = s
         .db
         .run(move |c| {
@@ -96,7 +96,7 @@ async fn one(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m)): Path<(String, Stri
     let channel = id_param(&c, 10003, "Channel")?;
     let mid = id_param(&m, 10008, "Message")?;
     let a = access(&s, user, channel).await?;
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let v = s
         .db
         .run(move |c| {
@@ -113,6 +113,20 @@ struct SendBody {
     content: String,
     nonce: Option<Value>,
     message_reference: Option<Value>,
+    #[serde(default)]
+    attachments: Vec<AttachmentRef>,
+}
+
+/// An uploaded file referenced by a new message (see `media::slots`).
+#[derive(Deserialize)]
+struct AttachmentRef {
+    filename: String,
+    uploaded_filename: String,
+    description: Option<String>,
+    #[serde(default)]
+    is_spoiler: bool,
+    duration_secs: Option<f64>,
+    waveform: Option<String>,
 }
 
 fn check_content(content: &str) -> ApiResult<()> {
@@ -132,11 +146,25 @@ async fn send(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Json(b)
         return Err(ApiError::new(StatusCode::BAD_REQUEST, 50008, "Cannot send messages in a non-text channel"));
     }
     let content = b.content;
-    check_content(&content)?;
+    if b.attachments.is_empty() || !content.is_empty() {
+        check_content(&content)?;
+    }
+    if b.attachments.len() > 10 {
+        return Err(ApiError::field("attachments", "10 fichiers au plus par message."));
+    }
+    let mut files = Vec::new();
+    for f in &b.attachments {
+        let name = if f.is_spoiler && !f.filename.starts_with("SPOILER_") { format!("SPOILER_{}", f.filename) } else { f.filename.clone() };
+        let mut row = s.media.claim(user, channel, &f.uploaded_filename, s.ids.next(), &name)?;
+        row.description = f.description.clone().filter(|d| !d.trim().is_empty());
+        row.duration_secs = f.duration_secs;
+        row.waveform = f.waveform.clone();
+        files.push(row);
+    }
     let nonce = b.nonce.map(|n| n.as_str().map(str::to_owned).unwrap_or_else(|| n.to_string()));
     let reference = b.message_reference.as_ref().and_then(|r| r["message_id"].as_str()).and_then(|m| m.parse().ok());
     let id = s.ids.next();
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let dm = a.guild.is_none();
     let audience = a.audience.clone();
     let (msg, opened) = s
@@ -151,6 +179,9 @@ async fn send(Ext(s): Ext<Shared>, Me(user): Me, Path(id): Path<String>, Json(b)
                 }
             }
             store::insert_message(c, id, channel, user, &content, reference, nonce.as_deref())?;
+            for f in &files {
+                store::insert_attachment(c, id, f)?;
+            }
             let mut users = views::Users::new(c, &instance);
             let stored = store::StoredMessage { id, author_id: user, content, kind: if reference.is_some() { 19 } else { 0 }, edited_ms: None, reference_id: reference, nonce };
             let msg = views::message(c, &mut users, &stored, channel, a.guild, user)?;
@@ -183,7 +214,7 @@ async fn edit(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m)): Path<(String, Str
     if let Some(c) = &b.content {
         check_content(c)?;
     }
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let guild = a.guild;
     let msg = s
         .db
@@ -215,10 +246,13 @@ async fn remove(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m)): Path<(String, S
         if m.author_id != user && !moderator {
             return Ok(Err(ApiError::new(StatusCode::FORBIDDEN, 50013, "Missing Permissions")));
         }
+        let files = store::attachments(c, mid)?;
         store::delete_message(c, mid)?;
-        Ok(Ok(()))
+        Ok(Ok(files))
     })
-    .await??;
+    .await??
+    .iter()
+    .for_each(|f| s.media.remove_attachment(f.id));
     let mut ev = json!({ "id": mid.to_string(), "channel_id": channel.to_string() });
     if let Some(g) = a.guild {
         ev["guild_id"] = json!(g.to_string());
@@ -310,7 +344,7 @@ async fn reactors(Ext(s): Ext<Shared>, Me(user): Me, Path((c, m, e)): Path<(Stri
     let e = emoji(&e)?;
     access(&s, user, channel).await?;
     let limit = q.get("limit").and_then(|l| l.parse().ok()).unwrap_or(25);
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let out = s
         .db
         .run(move |c| {

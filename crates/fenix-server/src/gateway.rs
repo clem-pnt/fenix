@@ -63,7 +63,7 @@ async fn session(s: Shared, mut ws: WebSocket) {
     let before = s.hub.status(user);
     let (sid, mut rx) = s.hub.join(user, status);
     let session_id = format!("{:016x}{sid:08x}", s.ids.next());
-    let instance = s.id.name.clone();
+    let instance = s.ctx();
     let gw = crate::http::gateway_url(&s.cfg.public_url);
     let ready = s.db.run(move |c| views::ready(c, &instance, user, &session_id, &gw)).await;
     let ready = match ready {
