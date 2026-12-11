@@ -347,7 +347,7 @@ pub fn home<H: RailHost>(app: &H, entity: &Entity<H>) -> AnyElement {
                     hover::EASE_OUT,
                     ICON_RADIUS,
                 ))
-                .child(hover::eased_fade(hover::key(("rail-tile", HOME_KEY)), 150, hover::EASE_OUT, svg().path(phoenix_theme::icons::path("discord-logo")).size(z(24.)).flex_none(), |s, t| s.text_color(hover::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)))),
+                .child(hover::eased_fade(hover::key(("rail-tile", HOME_KEY)), 150, hover::EASE_OUT, svg().path("fenix-logo.svg").size(z(26.)).flex_none(), |s, t| s.text_color(hover::mix(c(Palette::TEXT_NORMAL), gpui::white(), t)))),
             None,
             count(pending),
         ))
