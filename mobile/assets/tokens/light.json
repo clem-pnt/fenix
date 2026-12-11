@@ -1,0 +1,2876 @@
+{
+"ansi-black": [
+0,
+0,
+0,
+1.0
+],
+"ansi-blue": [
+55,
+137,
+234,
+1.0
+],
+"ansi-bright-black": [
+112,
+113,
+122,
+1.0
+],
+"ansi-bright-cyan": [
+0,
+119,
+130,
+1.0
+],
+"ansi-bright-red": [
+202,
+43,
+55,
+1.0
+],
+"ansi-bright-white": [
+255,
+255,
+255,
+1.0
+],
+"ansi-cyan": [
+0,
+152,
+163,
+1.0
+],
+"ansi-green": [
+57,
+155,
+93,
+1.0
+],
+"ansi-magenta": [
+228,
+68,
+187,
+1.0
+],
+"ansi-red": [
+231,
+88,
+88,
+1.0
+],
+"ansi-white": [
+182,
+183,
+188,
+1.0
+],
+"ansi-yellow": [
+192,
+118,
+0,
+1.0
+],
+"app-frame-background": [
+232,
+232,
+234,
+1.0
+],
+"background-accent": [
+109,
+111,
+120,
+1.0
+],
+"background-base-low": [
+251,
+251,
+251,
+1.0
+],
+"background-base-lower": [
+251,
+251,
+251,
+1.0
+],
+"background-base-lowest": [
+243,
+243,
+244,
+1.0
+],
+"background-brand": [
+88,
+101,
+242,
+1.0
+],
+"background-feedback-critical": [
+98,
+6,
+21,
+1.0
+],
+"background-feedback-info": [
+0,
+48,
+100,
+1.0
+],
+"background-feedback-notification": [
+210,
+45,
+57,
+1.0
+],
+"background-feedback-positive": [
+0,
+61,
+25,
+1.0
+],
+"background-feedback-warning": [
+224,
+144,
+0,
+1.0
+],
+"background-mentioned": [
+240,
+178,
+50,
+0.08
+],
+"background-mentioned-hover": [
+240,
+178,
+50,
+0.12
+],
+"background-ephemeral": [
+142,
+138,
+160,
+0.22
+],
+"background-mod-muted": [
+151,
+151,
+159,
+0.0784
+],
+"background-mod-normal": [
+151,
+151,
+159,
+0.1608
+],
+"background-mod-strong": [
+151,
+151,
+159,
+0.2392
+],
+"background-mod-subtle": [
+151,
+151,
+159,
+0.1216
+],
+"background-secondary-alt": [
+235,
+237,
+239,
+1.0
+],
+"background-surface-high": [
+255,
+255,
+255,
+1.0
+],
+"background-surface-higher": [
+255,
+255,
+255,
+1.0
+],
+"background-surface-highest": [
+255,
+255,
+255,
+1.0
+],
+"background-voice-muted": [
+210,
+45,
+57,
+0.1216
+],
+"bar-ephemeral": [
+88,
+101,
+242,
+1.0
+],
+"badge-common-background": [
+151,
+151,
+159,
+0.2392
+],
+"badge-common-border": [
+129,
+130,
+138,
+1.0
+],
+"badge-common-text": [
+95,
+96,
+106,
+1.0
+],
+"badge-critical-background": [
+210,
+45,
+57,
+1.0
+],
+"badge-critical-border": [
+255,
+255,
+255,
+0.0784
+],
+"badge-critical-text": [
+255,
+255,
+255,
+1.0
+],
+"badge-expressive-background": [
+88,
+101,
+242,
+1.0
+],
+"badge-expressive-border": [
+88,
+101,
+242,
+1.0
+],
+"badge-expressive-text": [
+255,
+255,
+255,
+1.0
+],
+"badge-inverted-background": [
+0,
+0,
+0,
+1.0
+],
+"badge-inverted-border": [
+0,
+0,
+0,
+1.0
+],
+"badge-inverted-text": [
+255,
+255,
+255,
+1.0
+],
+"badge-notification-background": [
+210,
+45,
+57,
+1.0
+],
+"badge-notification-border": [
+255,
+255,
+255,
+0.0784
+],
+"badge-notification-text": [
+255,
+255,
+255,
+1.0
+],
+"badge-premium-text": [
+255,
+255,
+255,
+1.0
+],
+"badge-primary-background": [
+88,
+101,
+242,
+1.0
+],
+"badge-primary-border": [
+88,
+101,
+242,
+1.0
+],
+"badge-primary-text": [
+255,
+255,
+255,
+1.0
+],
+"badge-secondary-background": [
+151,
+151,
+159,
+0.1608
+],
+"badge-secondary-border": [
+151,
+151,
+159,
+0.1608
+],
+"badge-secondary-text": [
+40,
+40,
+45,
+1.0
+],
+"badge-success-background": [
+0,
+133,
+69,
+1.0
+],
+"badge-success-border": [
+255,
+255,
+255,
+0.0784
+],
+"badge-success-text": [
+255,
+255,
+255,
+1.0
+],
+"badge-warning-background": [
+250,
+170,
+0,
+1.0
+],
+"badge-warning-border": [
+0,
+0,
+0,
+0.0784
+],
+"badge-warning-text": [
+0,
+0,
+0,
+1.0
+],
+"bg-surface-raised": [
+255,
+255,
+255,
+1.0
+],
+"border-feedback-critical": [
+185,
+39,
+51,
+1.0
+],
+"border-feedback-info": [
+3,
+97,
+188,
+1.0
+],
+"border-feedback-positive": [
+1,
+113,
+58,
+1.0
+],
+"border-feedback-warning": [
+148,
+83,
+0,
+1.0
+],
+"border-focus": [
+64,
+142,
+236,
+1.0
+],
+"border-voice-muted": [
+210,
+45,
+57,
+0.1216
+],
+"button-danger-background-disabled": [
+210,
+45,
+57,
+1.0
+],
+"button-outline-brand-background-hover": [
+88,
+101,
+242,
+1.0
+],
+"button-outline-brand-border-active": [
+71,
+82,
+196,
+1.0
+],
+"button-outline-primary-text": [
+0,
+0,
+0,
+1.0
+],
+"card-background-default": [
+255,
+255,
+255,
+1.0
+],
+"card-primary-pressed-bg": [
+235,
+237,
+239,
+1.0
+],
+"card-secondary-pressed-bg": [
+235,
+237,
+239,
+1.0
+],
+"channel-background-default": [
+251,
+251,
+251,
+1.0
+],
+"channel-icon": [
+102,
+103,
+112,
+1.0
+],
+"channel-text-area-placeholder": [
+128,
+132,
+142,
+1.0
+],
+"channels-default": [
+102,
+103,
+112,
+1.0
+],
+"channeltextarea-background": [
+235,
+237,
+239,
+1.0
+],
+"chart-brand": [
+88,
+101,
+242,
+1.0
+],
+"chart-categorical-1": [
+88,
+101,
+242,
+1.0
+],
+"chart-categorical-10": [
+157,
+90,
+0,
+1.0
+],
+"chart-categorical-4": [
+71,
+179,
+188,
+1.0
+],
+"chart-categorical-5": [
+98,
+183,
+124,
+1.0
+],
+"chart-categorical-6": [
+213,
+63,
+174,
+1.0
+],
+"chart-categorical-7": [
+254,
+189,
+69,
+1.0
+],
+"chart-categorical-8": [
+220,
+66,
+71,
+1.0
+],
+"chart-categorical-9": [
+0,
+70,
+138,
+1.0
+],
+"chart-mono-1": [
+230,
+234,
+255,
+1.0
+],
+"chart-mono-2": [
+182,
+197,
+255,
+1.0
+],
+"chart-mono-3": [
+137,
+157,
+253,
+1.0
+],
+"chart-mono-4": [
+88,
+101,
+242,
+1.0
+],
+"chart-mono-5": [
+68,
+82,
+187,
+1.0
+],
+"chart-mono-6": [
+46,
+60,
+136,
+1.0
+],
+"chart-mono-7": [
+24,
+37,
+87,
+1.0
+],
+"chart-mono-text-1": [
+53,
+54,
+60,
+1.0
+],
+"chart-mono-text-2": [
+27,
+28,
+31,
+1.0
+],
+"chart-mono-text-3": [
+0,
+0,
+0,
+1.0
+],
+"chart-mono-text-4": [
+255,
+255,
+255,
+1.0
+],
+"chart-mono-text-5": [
+255,
+255,
+255,
+1.0
+],
+"chart-mono-text-6": [
+255,
+255,
+255,
+1.0
+],
+"chart-mono-text-7": [
+212,
+213,
+216,
+1.0
+],
+"chart-negative": [
+210,
+45,
+57,
+1.0
+],
+"chart-neutral": [
+150,
+151,
+158,
+1.0
+],
+"chart-positive": [
+98,
+183,
+124,
+1.0
+],
+"chat-background": [
+255,
+255,
+255,
+1.0
+],
+"chat-background-default": [
+255,
+255,
+255,
+1.0
+],
+"chat-text-muted": [
+112,
+113,
+122,
+1.0
+],
+"checkbox-background-active": [
+58,
+72,
+163,
+1.0
+],
+"checkbox-background-default": [
+0,
+0,
+0,
+0.0392
+],
+"checkbox-background-hover": [
+0,
+0,
+0,
+0.0392
+],
+"checkbox-background-selected-default": [
+88,
+101,
+242,
+1.0
+],
+"checkbox-background-selected-hover": [
+68,
+82,
+187,
+1.0
+],
+"checkbox-border-active": [
+151,
+151,
+159,
+0.2784
+],
+"checkbox-border-default": [
+132,
+133,
+141,
+1.0
+],
+"checkbox-border-hover": [
+92,
+93,
+103,
+1.0
+],
+"checkbox-border-selected-default": [
+151,
+151,
+159,
+0.2784
+],
+"checkbox-border-selected-hover": [
+151,
+151,
+159,
+0.2784
+],
+"checkbox-icon-active": [
+255,
+255,
+255,
+1.0
+],
+"chip-blurple-dark-background": [
+48,
+62,
+141,
+1.0
+],
+"chip-blurple-dark-text": [
+230,
+234,
+255,
+1.0
+],
+"chip-blurple-light-background": [
+166,
+184,
+255,
+1.0
+],
+"chip-blurple-light-text": [
+12,
+23,
+58,
+1.0
+],
+"chip-gray-dark-background": [
+41,
+42,
+47,
+1.0
+],
+"chip-gray-dark-text": [
+235,
+236,
+237,
+1.0
+],
+"chip-gray-light-background": [
+220,
+220,
+223,
+1.0
+],
+"chip-gray-light-text": [
+52,
+52,
+58,
+1.0
+],
+"chip-gray-medium-background": [
+112,
+113,
+122,
+1.0
+],
+"chip-gray-medium-text": [
+255,
+255,
+255,
+1.0
+],
+"chip-green-dark-background": [
+0,
+84,
+40,
+1.0
+],
+"chip-green-dark-text": [
+200,
+255,
+216,
+1.0
+],
+"chip-green-light-background": [
+132,
+208,
+154,
+1.0
+],
+"chip-green-light-text": [
+0,
+37,
+10,
+1.0
+],
+"chip-orange-light-background": [
+242,
+168,
+125,
+1.0
+],
+"chip-orange-light-text": [
+55,
+2,
+0,
+1.0
+],
+"chip-red-dark-background": [
+133,
+22,
+33,
+1.0
+],
+"chip-red-dark-text": [
+255,
+222,
+221,
+1.0
+],
+"chip-red-light-background": [
+255,
+154,
+148,
+1.0
+],
+"chip-red-light-text": [
+50,
+0,
+7,
+1.0
+],
+"chip-yellow-light-background": [
+255,
+206,
+118,
+1.0
+],
+"chip-yellow-light-text": [
+86,
+32,
+0,
+1.0
+],
+"collectibles-tab-gradient-inner": [
+169,
+35,
+46,
+0.5
+],
+"collectibles-tab-gradient-orange-inner": [
+189,
+41,
+52,
+0.5
+],
+"collectibles-tab-gradient-orange-outer": [
+133,
+22,
+33,
+0.0
+],
+"collectibles-tab-gradient-outer": [
+66,
+0,
+11,
+0.0
+],
+"control-brand-foreground": [
+88,
+101,
+242,
+1.0
+],
+"control-brand-foreground-new": [
+88,
+101,
+242,
+1.0
+],
+"control-connected-background-active": [
+0,
+95,
+48,
+1.0
+],
+"control-connected-background-default": [
+0,
+133,
+69,
+1.0
+],
+"control-connected-background-hover": [
+0,
+108,
+55,
+1.0
+],
+"control-connected-border-active": [
+255,
+255,
+255,
+0.0784
+],
+"control-connected-border-default": [
+255,
+255,
+255,
+0.0784
+],
+"control-connected-border-hover": [
+255,
+255,
+255,
+0.0784
+],
+"control-connected-icon-active": [
+255,
+255,
+255,
+1.0
+],
+"control-connected-icon-default": [
+255,
+255,
+255,
+1.0
+],
+"control-connected-icon-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-connected-text-active": [
+255,
+255,
+255,
+1.0
+],
+"control-connected-text-default": [
+255,
+255,
+255,
+1.0
+],
+"control-connected-text-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-critical-primary-background-active": [
+151,
+29,
+40,
+1.0
+],
+"control-critical-primary-background-default": [
+210,
+45,
+57,
+1.0
+],
+"control-critical-primary-background-hover": [
+169,
+35,
+46,
+1.0
+],
+"control-critical-primary-border-active": [
+255,
+255,
+255,
+0.0784
+],
+"control-critical-primary-border-default": [
+255,
+255,
+255,
+0.0784
+],
+"control-critical-primary-border-hover": [
+255,
+255,
+255,
+0.0784
+],
+"control-critical-primary-icon-active": [
+255,
+255,
+255,
+1.0
+],
+"control-critical-primary-icon-default": [
+255,
+255,
+255,
+1.0
+],
+"control-critical-primary-icon-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-critical-primary-text-active": [
+255,
+255,
+255,
+1.0
+],
+"control-critical-primary-text-default": [
+255,
+255,
+255,
+1.0
+],
+"control-critical-primary-text-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-critical-secondary-background-active": [
+151,
+151,
+159,
+0.2392
+],
+"control-critical-secondary-background-default": [
+151,
+151,
+159,
+0.1216
+],
+"control-critical-secondary-background-hover": [
+151,
+151,
+159,
+0.1608
+],
+"control-critical-secondary-border-active": [
+151,
+151,
+159,
+0.2
+],
+"control-critical-secondary-border-default": [
+151,
+151,
+159,
+0.2
+],
+"control-critical-secondary-border-hover": [
+151,
+151,
+159,
+0.2
+],
+"control-critical-secondary-icon-active": [
+185,
+39,
+51,
+1.0
+],
+"control-critical-secondary-icon-default": [
+185,
+39,
+51,
+1.0
+],
+"control-critical-secondary-icon-hover": [
+185,
+39,
+51,
+1.0
+],
+"control-critical-secondary-text-active": [
+185,
+39,
+51,
+1.0
+],
+"control-critical-secondary-text-default": [
+185,
+39,
+51,
+1.0
+],
+"control-critical-secondary-text-hover": [
+185,
+39,
+51,
+1.0
+],
+"control-expressive-background-active": [
+58,
+72,
+163,
+1.0
+],
+"control-expressive-background-default": [
+88,
+101,
+242,
+1.0
+],
+"control-expressive-background-hover": [
+68,
+82,
+187,
+1.0
+],
+"control-expressive-border-active": [
+255,
+255,
+255,
+0.0784
+],
+"control-expressive-border-default": [
+255,
+255,
+255,
+0.0784
+],
+"control-expressive-border-hover": [
+255,
+255,
+255,
+0.0784
+],
+"control-expressive-icon-active": [
+255,
+255,
+255,
+1.0
+],
+"control-expressive-icon-default": [
+255,
+255,
+255,
+1.0
+],
+"control-expressive-icon-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-expressive-text-active": [
+255,
+255,
+255,
+1.0
+],
+"control-expressive-text-default": [
+255,
+255,
+255,
+1.0
+],
+"control-expressive-text-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-icon-only-background-active": [
+151,
+151,
+159,
+0.2392
+],
+"control-icon-only-background-hover": [
+151,
+151,
+159,
+0.1608
+],
+"control-icon-only-border-active": [
+151,
+151,
+159,
+0.2
+],
+"control-icon-only-border-hover": [
+151,
+151,
+159,
+0.2
+],
+"control-icon-only-icon-active": [
+40,
+40,
+45,
+1.0
+],
+"control-icon-only-icon-default": [
+89,
+90,
+99,
+1.0
+],
+"control-icon-only-icon-hover": [
+40,
+40,
+45,
+1.0
+],
+"control-overlay-primary-background-active": [
+194,
+194,
+199,
+1.0
+],
+"control-overlay-primary-background-default": [
+255,
+255,
+255,
+1.0
+],
+"control-overlay-primary-background-hover": [
+224,
+224,
+227,
+1.0
+],
+"control-overlay-primary-border-active": [
+255,
+255,
+255,
+0.0784
+],
+"control-overlay-primary-border-default": [
+255,
+255,
+255,
+0.0784
+],
+"control-overlay-primary-border-hover": [
+255,
+255,
+255,
+0.0784
+],
+"control-overlay-primary-icon-active": [
+0,
+0,
+0,
+1.0
+],
+"control-overlay-primary-icon-default": [
+0,
+0,
+0,
+1.0
+],
+"control-overlay-primary-icon-hover": [
+0,
+0,
+0,
+1.0
+],
+"control-overlay-primary-text-active": [
+0,
+0,
+0,
+1.0
+],
+"control-overlay-primary-text-default": [
+0,
+0,
+0,
+1.0
+],
+"control-overlay-primary-text-hover": [
+0,
+0,
+0,
+1.0
+],
+"control-overlay-secondary-background-active": [
+0,
+0,
+0,
+0.5608
+],
+"control-overlay-secondary-background-default": [
+0,
+0,
+0,
+0.5608
+],
+"control-overlay-secondary-background-hover": [
+0,
+0,
+0,
+0.6392
+],
+"control-overlay-secondary-border-active": [
+151,
+151,
+159,
+0.2
+],
+"control-overlay-secondary-border-default": [
+151,
+151,
+159,
+0.2
+],
+"control-overlay-secondary-border-hover": [
+151,
+151,
+159,
+0.2
+],
+"control-overlay-secondary-icon-active": [
+255,
+255,
+255,
+1.0
+],
+"control-overlay-secondary-icon-default": [
+255,
+255,
+255,
+1.0
+],
+"control-overlay-secondary-icon-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-overlay-secondary-text-active": [
+255,
+255,
+255,
+1.0
+],
+"control-overlay-secondary-text-default": [
+255,
+255,
+255,
+1.0
+],
+"control-overlay-secondary-text-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-primary-background-active": [
+58,
+72,
+163,
+1.0
+],
+"control-primary-background-default": [
+88,
+101,
+242,
+1.0
+],
+"control-primary-background-hover": [
+68,
+82,
+187,
+1.0
+],
+"control-primary-border-active": [
+255,
+255,
+255,
+0.0784
+],
+"control-primary-border-default": [
+255,
+255,
+255,
+0.0784
+],
+"control-primary-border-hover": [
+255,
+255,
+255,
+0.0784
+],
+"control-primary-icon-active": [
+255,
+255,
+255,
+1.0
+],
+"control-primary-icon-default": [
+255,
+255,
+255,
+1.0
+],
+"control-primary-icon-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-primary-text-active": [
+255,
+255,
+255,
+1.0
+],
+"control-primary-text-default": [
+255,
+255,
+255,
+1.0
+],
+"control-primary-text-hover": [
+255,
+255,
+255,
+1.0
+],
+"control-secondary-background-active": [
+151,
+151,
+159,
+0.2392
+],
+"control-secondary-background-default": [
+151,
+151,
+159,
+0.1216
+],
+"control-secondary-background-hover": [
+151,
+151,
+159,
+0.1608
+],
+"control-secondary-border-hover": [
+151,
+151,
+159,
+0.2
+],
+"control-secondary-icon-active": [
+40,
+40,
+45,
+1.0
+],
+"control-secondary-icon-default": [
+40,
+40,
+45,
+1.0
+],
+"control-secondary-icon-hover": [
+40,
+40,
+45,
+1.0
+],
+"control-secondary-text-active": [
+40,
+40,
+45,
+1.0
+],
+"control-secondary-text-default": [
+40,
+40,
+45,
+1.0
+],
+"control-secondary-text-hover": [
+40,
+40,
+45,
+1.0
+],
+"creator-revenue-icon-gradient-end": [
+36,
+141,
+161,
+1.0
+],
+"creator-revenue-icon-gradient-start": [
+46,
+176,
+201,
+1.0
+],
+"creator-revenue-info-box-border": [
+36,
+141,
+161,
+1.0
+],
+"creator-revenue-locked-channel-icon": [
+36,
+141,
+161,
+1.0
+],
+"creator-revenue-progress-bar": [
+46,
+176,
+201,
+1.0
+],
+"embed-background": [
+255,
+255,
+255,
+1.0
+],
+"embed-background-alternate": [
+255,
+255,
+255,
+1.0
+],
+"global-banner-nitro-icon": [
+0,
+0,
+0,
+1.0
+],
+"global-banner-nitro-middle": [
+151,
+171,
+255,
+1.0
+],
+"global-banner-nitro-start": [
+255,
+164,
+232,
+1.0
+],
+"global-banner-nitro-text": [
+0,
+0,
+0,
+1.0
+],
+"gradient-progress-pill-background": [
+190,
+190,
+195,
+1.0
+],
+"guild-profile-banner-background-default": [
+112,
+113,
+122,
+1.0
+],
+"hexagon-campaign-promo-gradient-shade": [
+0,
+0,
+0,
+0.52
+],
+"home-background": [
+249,
+249,
+249,
+1.0
+],
+"icon-brand": [
+82,
+95,
+224,
+1.0
+],
+"icon-default": [
+46,
+46,
+52,
+1.0
+],
+"icon-feedback-critical": [
+185,
+39,
+51,
+1.0
+],
+"icon-feedback-info": [
+3,
+97,
+188,
+1.0
+],
+"icon-feedback-notification": [
+210,
+45,
+57,
+1.0
+],
+"icon-feedback-positive": [
+1,
+113,
+58,
+1.0
+],
+"icon-feedback-warning": [
+148,
+83,
+0,
+1.0
+],
+"icon-invert": [
+255,
+255,
+255,
+1.0
+],
+"icon-link": [
+0,
+109,
+212,
+1.0
+],
+"icon-muted": [
+108,
+109,
+118,
+1.0
+],
+"icon-overlay-dark": [
+0,
+0,
+0,
+1.0
+],
+"icon-overlay-light": [
+255,
+255,
+255,
+1.0
+],
+"icon-status-dnd": [
+210,
+45,
+57,
+1.0
+],
+"icon-status-idle": [
+250,
+170,
+0,
+1.0
+],
+"icon-status-offline": [
+95,
+96,
+106,
+1.0
+],
+"icon-status-online": [
+1,
+120,
+62,
+1.0
+],
+"icon-strong": [
+40,
+40,
+45,
+1.0
+],
+"icon-subtle": [
+89,
+90,
+99,
+1.0
+],
+"icon-voice-connected": [
+1,
+120,
+62,
+1.0
+],
+"icon-voice-disconnected": [
+185,
+39,
+51,
+1.0
+],
+"icon-voice-muted": [
+210,
+45,
+57,
+1.0
+],
+"icon-voice-speaking": [
+38,
+145,
+83,
+1.0
+],
+"input-border-active": [
+88,
+101,
+242,
+1.0
+],
+"input-border-error-default": [
+185,
+39,
+51,
+1.0
+],
+"input-icon-default": [
+89,
+90,
+99,
+1.0
+],
+"input-placeholder-text-default": [
+105,
+106,
+115,
+1.0
+],
+"input-text-default": [
+46,
+46,
+52,
+1.0
+],
+"input-text-error-default": [
+46,
+46,
+52,
+1.0
+],
+"interactive-accent-background-active": [
+58,
+72,
+163,
+1.0
+],
+"interactive-accent-background-hover": [
+88,
+101,
+242,
+1.0
+],
+"interactive-accent-background-selected": [
+88,
+101,
+242,
+1.0
+],
+"interactive-icon-active": [
+40,
+40,
+45,
+1.0
+],
+"interactive-icon-default": [
+89,
+90,
+99,
+1.0
+],
+"interactive-icon-hover": [
+40,
+40,
+45,
+1.0
+],
+"interactive-muted": [
+196,
+201,
+206,
+1.0
+],
+"interactive-text-active": [
+40,
+40,
+45,
+1.0
+],
+"interactive-text-default": [
+89,
+90,
+99,
+1.0
+],
+"interactive-text-hover": [
+40,
+40,
+45,
+1.0
+],
+"logo-primary": [
+88,
+101,
+242,
+1.0
+],
+"mention-foreground": [
+46,
+60,
+136,
+1.0
+],
+"mobile-background-scrim-opaque": [
+0,
+0,
+0,
+1.0
+],
+"mobile-expression-picker-background-default": [
+255,
+255,
+255,
+1.0
+],
+"mobile-guildbar-icon-default": [
+89,
+90,
+99,
+1.0
+],
+"mobile-searchbar-gradient-background": [
+251,
+251,
+251,
+1.0
+],
+"mobile-text-heading-primary": [
+40,
+40,
+45,
+1.0
+],
+"modal-background": [
+255,
+255,
+255,
+1.0
+],
+"modal-footer-background": [
+255,
+255,
+255,
+1.0
+],
+"navigator-header-tint": [
+78,
+80,
+88,
+1.0
+],
+"nitro-tab-gradient-outer-ring": [
+255,
+255,
+255,
+0.0
+],
+"notice-background-critical": [
+255,
+222,
+221,
+1.0
+],
+"notice-background-info": [
+229,
+239,
+255,
+1.0
+],
+"notice-background-positive": [
+200,
+255,
+216,
+1.0
+],
+"notice-background-warning": [
+255,
+231,
+207,
+1.0
+],
+"notice-text-critical": [
+105,
+9,
+23,
+1.0
+],
+"notice-text-info": [
+0,
+56,
+115,
+1.0
+],
+"notice-text-positive": [
+0,
+70,
+31,
+1.0
+],
+"notice-text-warning": [
+94,
+39,
+0,
+1.0
+],
+"panel-bg": [
+251,
+251,
+251,
+1.0
+],
+"polls-normal-image-background": [
+255,
+255,
+255,
+1.0
+],
+"premium-nitro-pink-text": [
+198,
+57,
+162,
+1.0
+],
+"progressbar-indicator-background": [
+88,
+101,
+242,
+1.0
+],
+"quest-home-tab-gradient-blurple-center": [
+88,
+101,
+242,
+1.0
+],
+"quest-home-tab-gradient-blurple-inner": [
+88,
+101,
+242,
+0.5
+],
+"quest-home-tab-gradient-blurple-outer": [
+88,
+101,
+242,
+0.0
+],
+"quest-home-tab-gradient-bright-blue-center": [
+64,
+142,
+236,
+1.0
+],
+"quest-home-tab-gradient-bright-blue-inner": [
+0,
+79,
+154,
+0.5
+],
+"quest-home-tab-gradient-bright-blue-outer": [
+0,
+43,
+93,
+0.0
+],
+"quest-home-tab-gradient-copper-center": [
+232,
+147,
+97,
+1.0
+],
+"quest-home-tab-gradient-copper-inner": [
+201,
+97,
+33,
+0.5
+],
+"quest-home-tab-gradient-copper-outer": [
+125,
+45,
+0,
+0.0
+],
+"quest-home-tab-gradient-crimson-center": [
+220,
+66,
+71,
+1.0
+],
+"quest-home-tab-gradient-crimson-inner": [
+151,
+29,
+40,
+0.5
+],
+"quest-home-tab-gradient-crimson-outer": [
+79,
+0,
+15,
+0.0
+],
+"quest-home-tab-gradient-forest-green-center": [
+0,
+95,
+48,
+1.0
+],
+"quest-home-tab-gradient-forest-green-inner": [
+0,
+61,
+25,
+0.5
+],
+"quest-home-tab-gradient-forest-green-outer": [
+0,
+29,
+6,
+0.0
+],
+"quest-home-tab-gradient-golden-center": [
+234,
+152,
+0,
+1.0
+],
+"quest-home-tab-gradient-golden-inner": [
+161,
+93,
+0,
+0.5
+],
+"quest-home-tab-gradient-golden-outer": [
+115,
+55,
+0,
+0.0
+],
+"quest-home-tab-gradient-silver-center": [
+122,
+123,
+131,
+1.0
+],
+"quest-home-tab-gradient-silver-inner": [
+50,
+51,
+57,
+0.5
+],
+"quest-home-tab-gradient-silver-outer": [
+5,
+5,
+6,
+0.0
+],
+"quest-home-tab-gradient-teal-center": [
+40,
+167,
+177,
+1.0
+],
+"quest-home-tab-gradient-teal-inner": [
+0,
+127,
+138,
+0.5
+],
+"quest-home-tab-gradient-teal-outer": [
+0,
+102,
+112,
+0.0
+],
+"radio-background-active": [
+58,
+72,
+163,
+1.0
+],
+"radio-background-default": [
+151,
+151,
+159,
+0.0392
+],
+"radio-background-hover": [
+151,
+151,
+159,
+0.0392
+],
+"radio-background-selected-default": [
+88,
+101,
+242,
+1.0
+],
+"radio-background-selected-hover": [
+68,
+82,
+187,
+1.0
+],
+"radio-border-active": [
+151,
+151,
+159,
+0.2784
+],
+"radio-border-default": [
+132,
+133,
+141,
+1.0
+],
+"radio-border-hover": [
+92,
+93,
+103,
+1.0
+],
+"radio-border-selected-default": [
+151,
+151,
+159,
+0.2784
+],
+"radio-border-selected-hover": [
+151,
+151,
+159,
+0.2784
+],
+"radio-foreground-active": [
+88,
+101,
+242,
+1.0
+],
+"radio-foreground-default": [
+151,
+151,
+159,
+0.0392
+],
+"radio-foreground-hover": [
+151,
+151,
+159,
+0.0392
+],
+"radio-thumb-background-active": [
+255,
+255,
+255,
+1.0
+],
+"reaction-border-reacted-default": [
+88,
+101,
+242,
+1.0
+],
+"reaction-text-active": [
+40,
+40,
+45,
+1.0
+],
+"reaction-text-default": [
+89,
+90,
+99,
+1.0
+],
+"reaction-text-hover": [
+40,
+40,
+45,
+1.0
+],
+"reaction-text-reacted-default": [
+39,
+52,
+120,
+1.0
+],
+"redesign-button-tertiary-pressed-text": [
+78,
+80,
+88,
+1.0
+],
+"redesign-button-tertiary-text": [
+46,
+46,
+52,
+1.0
+],
+"scrollbar-auto-scrollbar-color-thumb": [
+136,
+137,
+145,
+1.0
+],
+"scrollbar-auto-scrollbar-color-track": [
+239,
+239,
+241,
+1.0
+],
+"scrollbar-auto-thumb": [
+143,
+144,
+151,
+1.0
+],
+"scrollbar-thin-thumb": [
+139,
+140,
+148,
+1.0
+],
+"slider-indicator-background": [
+88,
+101,
+242,
+1.0
+],
+"slider-track-background": [
+197,
+198,
+202,
+1.0
+],
+"spine-default": [
+197,
+198,
+202,
+1.0
+],
+"spoiler-hidden-background": [
+143,
+144,
+151,
+1.0
+],
+"spoiler-hidden-background-hover": [
+112,
+113,
+122,
+1.0
+],
+"spoiler-revealed-background": [
+235,
+237,
+239,
+1.0
+],
+"status-danger": [
+218,
+55,
+60,
+1.0
+],
+"status-online": [
+36,
+147,
+78,
+1.0
+],
+"status-positive": [
+36,
+147,
+78,
+1.0
+],
+"status-positive-background": [
+36,
+128,
+69,
+1.0
+],
+"status-positive-text": [
+255,
+255,
+255,
+1.0
+],
+"status-speaking": [
+35,
+165,
+90,
+1.0
+],
+"status-warning": [
+175,
+118,
+21,
+1.0
+],
+"status-warning-background": [
+175,
+118,
+21,
+1.0
+],
+"status-warning-text": [
+255,
+255,
+255,
+1.0
+],
+"steam-review-text-mixed": [
+136,
+72,
+0,
+1.0
+],
+"steam-review-text-negative": [
+210,
+45,
+57,
+1.0
+],
+"steam-review-text-positive": [
+0,
+109,
+212,
+1.0
+],
+"switch-background-active": [
+58,
+72,
+163,
+1.0
+],
+"switch-background-default": [
+0,
+0,
+0,
+0.0196
+],
+"switch-background-hover": [
+0,
+0,
+0,
+0.0196
+],
+"switch-background-selected-default": [
+88,
+101,
+242,
+1.0
+],
+"switch-background-selected-hover": [
+68,
+82,
+187,
+1.0
+],
+"switch-border-default": [
+0,
+0,
+0,
+0.1608
+],
+"switch-border-hover": [
+0,
+0,
+0,
+0.4392
+],
+"switch-border-selected-default": [
+151,
+151,
+159,
+0.2784
+],
+"switch-border-selected-hover": [
+151,
+151,
+159,
+0.2784
+],
+"switch-thumb-background-default": [
+98,
+99,
+109,
+1.0
+],
+"switch-thumb-background-selected-default": [
+255,
+255,
+255,
+1.0
+],
+"switch-thumb-icon-active": [
+88,
+101,
+242,
+1.0
+],
+"switch-thumb-icon-default": [
+255,
+255,
+255,
+1.0
+],
+"tabs-indicator-default": [
+82,
+95,
+224,
+1.0
+],
+"tabs-indicator-overlay": [
+40,
+40,
+45,
+1.0
+],
+"text-brand": [
+82,
+95,
+224,
+1.0
+],
+"text-code": [
+54,
+55,
+62,
+1.0
+],
+"text-code-addition": [
+0,
+95,
+48,
+1.0
+],
+"text-code-attribute": [
+1,
+88,
+171,
+1.0
+],
+"text-code-builtin": [
+136,
+72,
+0,
+1.0
+],
+"text-code-bullet": [
+1,
+88,
+171,
+1.0
+],
+"text-code-comment": [
+105,
+106,
+115,
+1.0
+],
+"text-code-decorator": [
+136,
+72,
+0,
+1.0
+],
+"text-code-deletion": [
+158,
+31,
+42,
+1.0
+],
+"text-code-error": [
+169,
+35,
+46,
+1.0
+],
+"text-code-escape": [
+155,
+39,
+126,
+1.0
+],
+"text-code-keyword": [
+169,
+35,
+46,
+1.0
+],
+"text-code-link": [
+1,
+88,
+171,
+1.0
+],
+"text-code-namespace": [
+1,
+88,
+171,
+1.0
+],
+"text-code-number": [
+150,
+59,
+3,
+1.0
+],
+"text-code-operator": [
+151,
+29,
+40,
+1.0
+],
+"text-code-property": [
+0,
+99,
+110,
+1.0
+],
+"text-code-regexp": [
+0,
+103,
+52,
+1.0
+],
+"text-code-section": [
+169,
+35,
+46,
+1.0
+],
+"text-code-string": [
+0,
+103,
+52,
+1.0
+],
+"text-code-tag": [
+155,
+39,
+126,
+1.0
+],
+"text-code-title": [
+64,
+78,
+177,
+1.0
+],
+"text-code-type": [
+155,
+39,
+126,
+1.0
+],
+"text-code-variable": [
+54,
+55,
+62,
+1.0
+],
+"text-default": [
+46,
+46,
+52,
+1.0
+],
+"text-feedback-critical": [
+185,
+39,
+51,
+1.0
+],
+"text-feedback-info": [
+3,
+97,
+188,
+1.0
+],
+"text-feedback-positive": [
+1,
+113,
+58,
+1.0
+],
+"text-feedback-warning": [
+148,
+83,
+0,
+1.0
+],
+"text-invert": [
+255,
+255,
+255,
+1.0
+],
+"text-link": [
+0,
+109,
+212,
+1.0
+],
+"text-muted": [
+108,
+109,
+118,
+1.0
+],
+"text-overlay-dark": [
+0,
+0,
+0,
+1.0
+],
+"text-overlay-light": [
+255,
+255,
+255,
+1.0
+],
+"text-status-dnd": [
+210,
+45,
+57,
+1.0
+],
+"text-status-idle": [
+250,
+170,
+0,
+1.0
+],
+"text-status-offline": [
+95,
+96,
+106,
+1.0
+],
+"text-status-online": [
+1,
+120,
+62,
+1.0
+],
+"text-strong": [
+40,
+40,
+45,
+1.0
+],
+"text-subtle": [
+89,
+90,
+99,
+1.0
+],
+"text-voice-connected": [
+1,
+120,
+62,
+1.0
+],
+"text-voice-disconnected": [
+185,
+39,
+51,
+1.0
+],
+"text-voice-speaking": [
+38,
+145,
+83,
+1.0
+],
+"textbox-markdown-syntax": [
+65,
+67,
+74,
+1.0
+],
+"thread-channel-spine": [
+196,
+201,
+206,
+1.0
+],
+"toast-critical-background": [
+210,
+45,
+57,
+0.1216
+],
+"toast-critical-border": [
+226,
+77,
+80,
+1.0
+],
+"toast-success-background": [
+0,
+133,
+69,
+0.1216
+],
+"toast-success-border": [
+52,
+153,
+91,
+1.0
+],
+"togglebutton-border-selected": [
+88,
+101,
+242,
+1.0
+],
+"togglebutton-critical-icon-active": [
+210,
+45,
+57,
+1.0
+],
+"togglebutton-critical-icon-default": [
+46,
+46,
+52,
+1.0
+],
+"togglebutton-critical-icon-hover": [
+46,
+46,
+52,
+1.0
+],
+"togglebutton-critical-icon-selected": [
+210,
+45,
+57,
+1.0
+],
+"togglebutton-critical-icon-selected-hover": [
+210,
+45,
+57,
+1.0
+],
+"togglebutton-icon-active": [
+46,
+46,
+52,
+1.0
+],
+"togglebutton-icon-default": [
+46,
+46,
+52,
+1.0
+],
+"togglebutton-icon-hover": [
+46,
+46,
+52,
+1.0
+],
+"togglebutton-icon-only-icon-active": [
+40,
+40,
+45,
+1.0
+],
+"togglebutton-icon-only-icon-default": [
+46,
+46,
+52,
+1.0
+],
+"togglebutton-icon-only-icon-hover": [
+40,
+40,
+45,
+1.0
+],
+"togglebutton-icon-only-icon-selected": [
+40,
+40,
+45,
+1.0
+],
+"togglebutton-icon-only-icon-selected-hover": [
+40,
+40,
+45,
+1.0
+],
+"togglebutton-icon-selected": [
+40,
+40,
+45,
+1.0
+],
+"togglebutton-icon-selected-hover": [
+40,
+40,
+45,
+1.0
+],
+"user-profile-activity-toolbar-background": [
+255,
+255,
+255,
+1.0
+],
+"user-profile-note-background-focus": [
+243,
+243,
+244,
+1.0
+],
+"user-profile-overlay-background": [
+255,
+255,
+255,
+1.0
+],
+"user-profile-toolbar-background": [
+255,
+255,
+255,
+1.0
+]
+}

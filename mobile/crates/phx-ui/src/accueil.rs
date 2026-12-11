@@ -1,0 +1,448 @@
+//! Accueil, connexion et inscription, comme l'application officielle (refs-connexion).
+//! - Accueil : fond dessiné (dégradé, planètes floues, étoiles), logo, « BIENVENUE SUR DISCORD »
+//!   (police ABC Ginto Nord, déjà embarquée), boutons « S'inscrire » / « Connexion ».
+//! - Connexion : même flux qu'avant (mot de passe, MFA, mot de passe oublié) avec l'habillage officiel.
+//! - Inscription : 4 étapes en UI seulement (contact téléphone/e-mail, nom d'affichage,
+//!   nom d'utilisateur + mot de passe, date de naissance).
+//!   ATTENTION : `POST /auth/register` n'est JAMAIS envoyé. La création de compte n'est pas autorisée pour
+//!   l'instant (risque de signalement du client) : la dernière étape affiche « Bientôt ».
+use super::*;
+use skia_safe::{BlurStyle, MaskFilter, Paint};
+
+/// Police d'affichage des grands titres (ABC Ginto Nord, officielle, déjà embarquée avec les polices de pseudo).
+const AFFICHAGE: &str = crate::text::FAMILY;
+const MARGE: f32 = 16.0;
+const CH_H: f32 = 47.0;
+const RAYON: f32 = 12.0;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum AA {
+    /// Accueil → première étape d'inscription.
+    Inscrire,
+    /// Onglet du contact : vrai = téléphone, faux = e-mail.
+    Onglet(bool),
+    Suivant,
+    Retour,
+    /// Champ actif de l'étape (index).
+    Champ(u8),
+    /// Fonction pas encore disponible : message « Bientôt ».
+    Bientot,
+    Oeil,
+}
+
+#[derive(Default)]
+pub struct Accueil {
+    /// Étape d'inscription : 0 contact, 1 nom d'affichage, 2 identifiants, 3 date de naissance.
+    pub etape: u8,
+    pub tel: bool,
+    pub num: String,
+    pub mail: String,
+    pub nom: String,
+    pub pseudo: String,
+    pub mdp: String,
+    pub jour: String,
+    pub mois: String,
+    pub annee: String,
+    pub champ: u8,
+    /// Mot de passe visible (œil), connexion et inscription.
+    pub oeil: bool,
+}
+
+/// Contact valide : numéro d'au moins 6 chiffres, ou e-mail avec « @ » et un point après.
+pub(crate) fn contact_valide(tel: bool, v: &str) -> bool {
+    let v = v.trim();
+    if tel { v.chars().filter(|c| c.is_ascii_digit()).count() >= 6 && v.chars().all(|c| c.is_ascii_digit() || " .-()".contains(c)) }
+    else { match v.split_once('@') { Some((a, b)) => !a.is_empty() && b.contains('.') && !b.starts_with('.') && !b.ends_with('.'), None => false } }
+}
+
+/// Date de naissance plausible (jour/mois/année saisis), âge minimal de 13 ans par rapport à `annee_courante`.
+pub(crate) fn date_valide(j: &str, m: &str, a: &str, annee_courante: i32) -> bool {
+    let (Ok(j), Ok(m), Ok(a)) = (j.parse::<u32>(), m.parse::<u32>(), a.parse::<i32>()) else { return false };
+    if !(1..=12).contains(&m) || a < 1900 || a > annee_courante - 13 { return false; }
+    let bissextile = (a % 4 == 0 && a % 100 != 0) || a % 400 == 0;
+    let max = match m { 2 => if bissextile { 29 } else { 28 }, 4 | 6 | 9 | 11 => 30, _ => 31 };
+    (1..=max).contains(&j)
+}
+
+fn rgb(r: u8, g: u8, b: u8) -> Color { Color::from_rgb(r, g, b) }
+
+impl Accueil {
+    fn texte_mut(&mut self) -> Option<&mut String> {
+        Some(match (self.etape, self.champ) {
+            (0, _) => if self.tel { &mut self.num } else { &mut self.mail },
+            (1, _) => &mut self.nom,
+            (2, 0) => &mut self.pseudo,
+            (2, _) => &mut self.mdp,
+            (3, 0) => &mut self.jour,
+            (3, 1) => &mut self.mois,
+            (3, _) => &mut self.annee,
+            _ => return None,
+        })
+    }
+    fn peut_continuer(&self, annee: i32) -> bool {
+        match self.etape {
+            0 => contact_valide(self.tel, if self.tel { &self.num } else { &self.mail }),
+            1 => !self.nom.trim().is_empty(),
+            2 => !self.pseudo.trim().is_empty() && self.mdp.chars().count() >= 6,
+            _ => date_valide(&self.jour, &self.mois, &self.annee, annee),
+        }
+    }
+}
+
+impl App {
+    pub(crate) fn acc_texte_mut(&mut self) -> Option<&mut String> { self.acc.texte_mut() }
+    pub(crate) fn acc_ime(&self) -> Option<(i32, String)> {
+        let (t, ty) = match (self.acc.etape, self.acc.champ) {
+            (0, _) => if self.acc.tel { (self.acc.num.clone(), 3) } else { (self.acc.mail.clone(), 1) },
+            (1, _) => (self.acc.nom.clone(), 0),
+            (2, 0) => (self.acc.pseudo.clone(), 0),
+            (2, _) => (self.acc.mdp.clone(), 2),
+            (3, 0) => (self.acc.jour.clone(), 3),
+            (3, 1) => (self.acc.mois.clone(), 3),
+            _ => (self.acc.annee.clone(), 3),
+        };
+        Some((ty, t))
+    }
+
+    fn annee_courante(&self) -> i32 {
+        let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+        1970 + (s / 31_556_952) as i32
+    }
+
+    /// Retour système / flèche de l'inscription : étape précédente, puis accueil.
+    pub(crate) fn insc_retour(&mut self) {
+        if self.acc.etape > 0 { self.acc.etape -= 1; self.acc.champ = 0; self.focus = Focus::Insc; }
+        else { self.screen = Screen::Landing; self.focus = Focus::None; }
+    }
+
+    pub(crate) fn acc_act(&mut self, a: AA) {
+        match a {
+            AA::Inscrire => { self.acc = Accueil { tel: true, ..Default::default() }; self.screen = Screen::Inscription; self.focus = Focus::Insc; }
+            AA::Onglet(t) => { self.acc.tel = t; self.focus = Focus::Insc; }
+            AA::Retour => self.insc_retour(),
+            AA::Champ(i) => { self.acc.champ = i; self.focus = Focus::Insc; }
+            AA::Oeil => self.acc.oeil = !self.acc.oeil,
+            AA::Bientot => self.friends.toast = 2.0,
+            AA::Suivant => {
+                let an = self.annee_courante();
+                if !self.acc.peut_continuer(an) { return; }
+                if self.acc.etape < 3 { self.acc.etape += 1; self.acc.champ = 0; self.focus = Focus::Insc; }
+                else {
+                    // Dernière étape : on N'ENVOIE PAS `POST /auth/register` (création de compte non autorisée
+                    // pour l'instant, risque de signalement). Aucune commande réseau ici, seulement « Bientôt ».
+                    self.friends.toast = 2.0;
+                }
+            }
+        }
+    }
+
+    fn bouton_off(&mut self, c: &Canvas, r: Rect, label: &str, bg: Color, fg: Color, a: Option<Action>) {
+        ui::rrect(c, r, RAYON, bg);
+        ui::label_centered(c, &self.text, label, r, Style::new(17.0, 600, fg), Some(1));
+        if let Some(a) = a { self.hits.push((r, a)); }
+    }
+
+    /// Champ à l'habillage officiel : libellé au-dessus, cadre arrondi, œil optionnel. Renvoie le bas.
+    fn champ_off(&mut self, c: &Canvas, y: f32, label: &str, valeur: &str, secret: bool, oeil: bool, f: Focus, actif: bool, a: Action, indicatif: Option<&str>) -> f32 {
+        let w = self.w;
+        ui::label(c, &self.text, label, MARGE, y, self.st(15.0, 600, "text-subtle"), w - 2.0 * MARGE);
+        let r = Rect::from_xywh(MARGE, y + 26.0, w - 2.0 * MARGE, CH_H);
+        ui::rrect(c, r, RAYON, rgb(27, 26, 31));
+        let contour = if actif { self.theme.c("text-link") } else { ui::alpha(self.theme.c("text-muted"), 0.35) };
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), RAYON, 1.0, contour);
+        let mut x = r.left + 14.0;
+        if let Some(ind) = indicatif {
+            let iw = ui::label_vc(c, &self.text, ind, x, r.top, CH_H, self.st(17.0, 500, "text-default"), 90.0);
+            x += iw + 14.0;
+            ui::fill(c, Rect::from_xywh(x, r.top, 1.0, CH_H), ui::alpha(self.theme.c("text-muted"), 0.35));
+            x += 14.0;
+        }
+        let droite = r.right - 14.0 - if oeil { 30.0 } else { 0.0 };
+        let masque = secret && !self.acc.oeil;
+        let shown: String = if masque { "•".repeat(valeur.chars().count()) } else { valeur.to_string() };
+        if valeur.is_empty() && indicatif.is_some() { ui::label_vc(c, &self.text, "Numéro de téléphone", x, r.top, CH_H, self.st(17.0, 400, "text-muted"), droite - x); }
+        let st = self.st(17.0, 400, "input-text-default");
+        let tw = ui::label_vc(c, &self.text, &shown, x, r.top, CH_H, st, droite - x);
+        if actif && self.blink_on() { ui::fill(c, Rect::from_xywh(x + tw + 1.0, r.top + 13.0, 1.5, 21.0), self.theme.c("text-default")); }
+        if oeil {
+            let ic = if self.acc.oeil { "EyeSlashIcon" } else { "EyeIcon" };
+            self.icons.draw(c, ic, r.right - 38.0, r.top + (CH_H - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
+            self.hits.push((Rect::from_xywh(r.right - 48.0, r.top, 48.0, CH_H), Action::Accueil(AA::Oeil)));
+        }
+        let _ = f;
+        self.hits.push((r, a));
+        r.bottom
+    }
+
+    fn fleche_retour(&mut self, c: &Canvas, a: Action) {
+        let top = self.inset_top;
+        self.icons.draw(c, "ArrowLargeLeftIcon", 21.0, top + 20.0, 24.0, self.theme.c("icon-default"));
+        self.hits.push((Rect::from_xywh(0.0, top, 64.0, 64.0), a));
+    }
+
+    fn titre_off(&mut self, c: &Canvas, y: f32, titre: &str) -> f32 {
+        let st = self.st(24.0, 800, "text-strong").lh(29.0);
+        let p = text::simple(&self.text, titre, st, self.w - 2.0 * MARGE - 16.0, Some(3), TextAlign::Center);
+        p.paint(c, (MARGE + 8.0, y));
+        y + p.height()
+    }
+
+    /// Formes décoratives discrètes du fond des écrans de connexion (losange, disque, rectangle), comme l'officiel.
+    fn deco_fond(&self, c: &Canvas) {
+        let (w, top) = (self.w, self.inset_top);
+        let col = ui::alpha(self.theme.c("text-default"), 0.035);
+        c.save();
+        c.translate((-18.0, top + 40.0)); c.rotate(45.0, None);
+        ui::rrect(c, Rect::from_xywh(0.0, 0.0, 74.0, 74.0), 4.0, col);
+        c.restore();
+        ui::circle(c, w * 0.5, top + 105.0, 40.0, col);
+        ui::circle(c, w + 6.0, top + 340.0, 50.0, col);
+        ui::rrect(c, Rect::from_xywh(50.0, top + 260.0, 118.0, 30.0), 3.0, col);
+    }
+
+    pub(crate) fn draw_landing(&mut self, c: &Canvas) {
+        let (w, h) = (self.w, self.h);
+        let k = h / 700.0;
+        // dégradé bleu nuit -> bleu roi (mesuré sur la référence)
+        let cols = [rgb(7, 7, 71), rgb(8, 10, 78), rgb(12, 22, 107), rgb(30, 55, 160), rgb(57, 78, 206), rgb(60, 76, 211)];
+        let pos = [0.0f32, 0.40, 0.62, 0.80, 0.92, 1.0];
+        let mut p = Paint::default();
+        if let Some(sh) = skia_safe::Shader::linear_gradient(((0.0, 0.0), (0.0, h)), skia_safe::gradient_shader::GradientShaderColors::Colors(&cols), Some(&pos[..]), skia_safe::TileMode::Clamp, None, None) { p.set_shader(sh); }
+        c.draw_rect(Rect::from_xywh(0.0, 0.0, w, h), &p);
+        // planètes floues
+        let planetes: [(f32, f32, f32, (u8, u8, u8), u8); 5] = [
+            (0.80, 140.0, 27.0, (150, 150, 235), 150),
+            (0.13, 255.0, 42.0, (130, 40, 120), 190),
+            (0.50, 35.0, 19.0, (70, 80, 200), 110),
+            (0.78, 525.0, 26.0, (110, 90, 210), 130),
+            (0.12, 232.0, 16.0, (60, 40, 150), 140),
+        ];
+        for (fx, y, r, (cr, cg, cb), a) in planetes {
+            let mut pp = Paint::default();
+            pp.set_anti_alias(true); pp.set_color(Color::from_argb(a, cr, cg, cb));
+            pp.set_mask_filter(MaskFilter::blur(BlurStyle::Normal, 4.5, true));
+            c.draw_circle((w * fx, y * k), r, &pp);
+        }
+        // étoiles : petits carrés pâles (graine fixe) et quelques croix
+        let mut s: u32 = 0x9E37_79B9;
+        let mut alea = || { s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223); (s >> 8) as f32 / 16_777_216.0 };
+        for i in 0..46 {
+            let (x, y, t, a) = (alea() * w, alea() * h * 0.95, 1.5 + alea() * 2.5, 40.0 + alea() * 110.0);
+            if i % 9 == 0 {
+                let col = Color::from_argb(a as u8, 190, 190, 255);
+                ui::fill(c, Rect::from_xywh(x - 6.0, y - 0.5, 12.0, 1.0), col);
+                ui::fill(c, Rect::from_xywh(x - 0.5, y - 6.0, 1.0, 12.0), col);
+            } else { ui::fill(c, Rect::from_xywh(x, y, t, t), Color::from_argb(a as u8, 170, 170, 255)); }
+        }
+        // logo
+        self.icons.draw(c, "ClydeIcon", w / 2.0 - 52.0, 201.0 - 52.0, 104.0, Color::WHITE);
+        // titre (ABC Ginto Nord, majuscules)
+        let mut st = Style::new(26.0, 800, Color::WHITE); st.family = AFFICHAGE; st = st.lh(28.0);
+        let titre = text::simple(&self.text, "BIENVENUE SUR DISCORD", st, w - 24.0, Some(3), TextAlign::Center);
+        titre.paint(c, (12.0, 258.0));
+        let by = 258.0 + titre.height() + 6.0;
+        let corps = text::simple(&self.text, "Détends-toi, joue à des jeux ou viens simplement discuter. Touche le bouton ci-dessous pour commencer !",
+            Style::new(17.0, 500, Color::WHITE).lh(21.5), w - 56.0, Some(5), TextAlign::Center);
+        corps.paint(c, (28.0, by));
+        // boutons
+        let m = (w * 0.14).max(24.0);
+        let b2 = Rect::from_xywh(m, h - self.inset_bottom - 24.0 - CH_H, w - 2.0 * m, CH_H);
+        let b1 = Rect::from_xywh(m, b2.top - 8.0 - CH_H, w - 2.0 * m, CH_H);
+        self.bouton_off(c, b1, "S'inscrire", Color::WHITE, Color::BLACK, Some(Action::Accueil(AA::Inscrire)));
+        self.bouton_off(c, b2, "Connexion", rgb(17, 28, 84), Color::WHITE, Some(Action::GotoLogin));
+    }
+
+    pub(crate) fn draw_login(&mut self, c: &Canvas) {
+        let w = self.w;
+        c.clear(rgb(37, 36, 41));
+        self.deco_fond(c);
+        let top = self.inset_top;
+        self.fleche_retour(c, Action::BackFromLogin);
+        let mut y = self.titre_off(c, top + 56.0, "Ha, te revoilà !") + 8.0;
+        let p = text::simple(&self.text, "Nous sommes si heureux de te revoir !", self.st(16.0, 500, "text-default"), w - 32.0, Some(2), TextAlign::Center);
+        p.paint(c, (16.0, y)); y += p.height() + 22.0;
+        let (id, pw) = (self.login_id.clone(), self.login_pw.clone());
+        if self.mfa_ticket.is_some() {
+            let code = self.mfa_code.clone();
+            ui::label_centered(c, &self.text, "Double authentification : entre le code de ton appli d'authentification.", Rect::from_xywh(16.0, y, w - 32.0, 40.0), self.st(14.0, 500, "text-subtle"), Some(2));
+            y += 48.0;
+            y = self.champ_off(c, y, "Code à 6 chiffres", &code, false, false, Focus::Mfa, self.focus == Focus::Mfa, Action::Focus(Focus::Mfa), None) + 14.0;
+        } else {
+            y = self.champ_off(c, y, "E-mail ou numéro de téléphone", &id, false, false, Focus::LoginId, self.focus == Focus::LoginId, Action::Focus(Focus::LoginId), None) + 16.0;
+            y = self.champ_off(c, y, "Mot de passe", &pw, true, true, Focus::LoginPassword, self.focus == Focus::LoginPassword, Action::Focus(Focus::LoginPassword), None) + 10.0;
+            let lien = self.st(15.0, 500, "text-link");
+            ui::label(c, &self.text, "Tu as oublié ton mot de passe ?", MARGE, y, lien, w - 32.0);
+            self.hits.push((Rect::from_xywh(MARGE, y - 6.0, w - 32.0, 30.0), Action::MotDePasseOublie));
+            y += 25.0;
+            ui::label(c, &self.text, "Utiliser un gestionnaire de mot de passe ?", MARGE, y, lien, w - 32.0);
+            self.hits.push((Rect::from_xywh(MARGE, y - 6.0, w - 32.0, 30.0), Action::Accueil(AA::Bientot)));
+            y += 30.0;
+        }
+        if self.instructions_envoyees {
+            let p = text::simple(&self.text, "Nous t’avons envoyé des instructions pour réinitialiser ton mot de passe.", self.st(14.0, 500, "text-default"), w - 32.0, None, TextAlign::Left);
+            p.paint(c, (16.0, y)); y += p.height() + 10.0;
+        }
+        if let Some(e) = self.store.login_error.clone() {
+            let p = text::simple(&self.text, &e, self.st(14.0, 500, "text-feedback-critical"), w - 32.0, None, TextAlign::Left);
+            p.paint(c, (16.0, y)); y += p.height() + 10.0;
+        }
+        let (bg, fg) = (self.theme.c("control-primary-background-default"), self.theme.c("control-primary-text-default"));
+        let label = if self.login_busy { "Connexion…" } else { "Connexion" };
+        self.bouton_off(c, Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, CH_H), label, bg, fg, Some(Action::Login));
+        y += CH_H + 14.0;
+        if self.mfa_ticket.is_none() {
+            // séparateur « ou » et clé d'accès (pas encore gérée)
+            let mid = y + 10.0;
+            let col = ui::alpha(self.theme.c("text-muted"), 0.3);
+            let tw = ui::measure(&self.text, "ou", self.st(15.0, 600, "text-subtle")).0;
+            ui::fill(c, Rect::from_xywh(MARGE + 22.0, mid, w / 2.0 - tw / 2.0 - 12.0 - MARGE - 22.0, 1.0), col);
+            ui::fill(c, Rect::from_xywh(w / 2.0 + tw / 2.0 + 12.0, mid, w / 2.0 - tw / 2.0 - 12.0 - MARGE - 22.0, 1.0), col);
+            ui::label_centered(c, &self.text, "ou", Rect::from_xywh(w / 2.0 - 30.0, y, 60.0, 20.0), self.st(15.0, 600, "text-subtle"), Some(1));
+            y += 36.0;
+            let r = Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, CH_H);
+            ui::rrect(c, r, RAYON, self.theme.c("control-secondary-background-default"));
+            let cle = self.theme.c("icon-default");
+            // clé dessinée : anneau + tige + deux dents
+            let (kx, ky) = (r.left + 20.0, r.top + CH_H / 2.0);
+            let mut pc = Paint::default(); pc.set_anti_alias(true); pc.set_color(cle); pc.set_style(skia_safe::PaintStyle::Stroke); pc.set_stroke_width(2.4);
+            c.draw_circle((kx + 4.0, ky - 4.0), 4.6, &pc);
+            ui::line(c, (kx + 7.5, ky - 0.8), (kx + 17.0, ky + 8.5), 2.6, cle);
+            ui::line(c, (kx + 13.0, ky + 4.5), (kx + 10.0, ky + 7.5), 2.2, cle);
+            let lw = ui::measure(&self.text, "Connecte-toi avec une clé d'accès", self.st(16.0, 600, "control-secondary-text-default")).0.min(r.width() - 70.0);
+            let lx = (r.left + 40.0).max(w / 2.0 - lw / 2.0 + 14.0);
+            ui::label_vc(c, &self.text, "Connecte-toi avec une clé d'accès", lx, r.top, CH_H, self.st(16.0, 600, "control-secondary-text-default"), r.right - lx - 10.0);
+            self.hits.push((r, Action::Accueil(AA::Bientot)));
+        }
+        self.dessiner_bientot(c);
+    }
+
+    pub(crate) fn draw_inscription(&mut self, c: &Canvas) {
+        let w = self.w;
+        c.clear(rgb(37, 36, 41));
+        self.deco_fond(c);
+        let top = self.inset_top;
+        self.fleche_retour(c, Action::Accueil(AA::Retour));
+        // longueurs des champs numériques
+        self.acc.jour.retain(|c| c.is_ascii_digit()); self.acc.jour.truncate(2);
+        self.acc.mois.retain(|c| c.is_ascii_digit()); self.acc.mois.truncate(2);
+        self.acc.annee.retain(|c| c.is_ascii_digit()); self.acc.annee.truncate(4);
+        let etape = self.acc.etape;
+        let mut y;
+        match etape {
+            0 => {
+                y = self.titre_off(c, top + 56.0, "Saisis un numéro de téléphone ou une adresse e-mail") + 24.0;
+                // onglets Téléphone / E-mail
+                let bar = Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, 50.0);
+                ui::rrect(c, bar, RAYON, rgb(30, 29, 35));
+                let moitie = (bar.width() - 8.0) / 2.0;
+                for (i, (nom, tel)) in [("Téléphone", true), ("E-mail", false)].into_iter().enumerate() {
+                    let r = Rect::from_xywh(bar.left + 4.0 + i as f32 * moitie, bar.top + 4.0, moitie, 42.0);
+                    let actif = self.acc.tel == tel;
+                    if actif { ui::rrect(c, r, 9.0, self.theme.c("background-mod-strong")); }
+                    ui::label_centered(c, &self.text, nom, r, self.st(16.0, 700, if actif { "text-strong" } else { "text-subtle" }), Some(1));
+                    self.hits.push((r, Action::Accueil(AA::Onglet(tel))));
+                }
+                y = bar.bottom + 24.0;
+                if self.acc.tel {
+                    let v = self.acc.num.clone();
+                    y = self.champ_off(c, y, "Numéro de téléphone", &v, false, false, Focus::Insc, true, Action::Accueil(AA::Champ(0)), Some("FR +33"));
+                    // l'indicatif n'est pas modifiable pour l'instant
+                    self.hits.push((Rect::from_xywh(MARGE, y - CH_H, 88.0, CH_H), Action::Accueil(AA::Bientot)));
+                } else {
+                    let v = self.acc.mail.clone();
+                    y = self.champ_off(c, y, "E-mail", &v, false, false, Focus::Insc, true, Action::Accueil(AA::Champ(0)), None);
+                }
+            }
+            1 => {
+                y = self.titre_off(c, top + 56.0, "Comment doit-on t'appeler ?") + 8.0;
+                let p = text::simple(&self.text, "C'est le nom que les autres verront. Tu pourras le changer quand tu veux.", self.st(16.0, 500, "text-default"), w - 32.0, Some(3), TextAlign::Center);
+                p.paint(c, (16.0, y)); y += p.height() + 22.0;
+                let v = self.acc.nom.clone();
+                y = self.champ_off(c, y, "Nom d'affichage", &v, false, false, Focus::Insc, true, Action::Accueil(AA::Champ(0)), None);
+            }
+            2 => {
+                y = self.titre_off(c, top + 56.0, "Crée ton compte") + 22.0;
+                let (p, m) = (self.acc.pseudo.clone(), self.acc.mdp.clone());
+                y = self.champ_off(c, y, "Nom d'utilisateur", &p, false, false, Focus::Insc, self.acc.champ == 0, Action::Accueil(AA::Champ(0)), None) + 16.0;
+                y = self.champ_off(c, y, "Mot de passe", &m, true, true, Focus::Insc, self.acc.champ == 1, Action::Accueil(AA::Champ(1)), None);
+            }
+            _ => {
+                y = self.titre_off(c, top + 56.0, "Quelle est ta date de naissance ?") + 8.0;
+                let p = text::simple(&self.text, "Discord demande ton âge pour adapter l'expérience. Il ne sera pas affiché.", self.st(16.0, 500, "text-default"), w - 32.0, Some(3), TextAlign::Center);
+                p.paint(c, (16.0, y)); y += p.height() + 22.0;
+                ui::label(c, &self.text, "Date de naissance", MARGE, y, self.st(15.0, 600, "text-subtle"), w - 32.0);
+                let (jour, mois, an) = (self.acc.jour.clone(), self.acc.mois.clone(), self.acc.annee.clone());
+                let largeurs = [(w - 2.0 * MARGE - 16.0) * 0.27, (w - 2.0 * MARGE - 16.0) * 0.27, (w - 2.0 * MARGE - 16.0) * 0.46];
+                let mut x = MARGE;
+                for (i, (v, ph)) in [(jour, "JJ"), (mois, "MM"), (an, "AAAA")].into_iter().enumerate() {
+                    let r = Rect::from_xywh(x, y + 26.0, largeurs[i], CH_H);
+                    ui::rrect(c, r, RAYON, self.theme.c("background-base-lowest"));
+                    let actif = self.acc.champ as usize == i;
+                    ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), RAYON, 1.0, if actif { self.theme.c("text-link") } else { ui::alpha(self.theme.c("text-muted"), 0.35) });
+                    let (txt, st) = if v.is_empty() { (ph.to_string(), self.st(17.0, 400, "text-muted")) } else { (v.clone(), self.st(17.0, 400, "input-text-default")) };
+                    let tw = ui::label_vc(c, &self.text, &txt, r.left + 14.0, r.top, CH_H, st, r.width() - 28.0);
+                    if actif && self.blink_on() && !v.is_empty() { ui::fill(c, Rect::from_xywh(r.left + 15.0 + tw, r.top + 13.0, 1.5, 21.0), self.theme.c("text-default")); }
+                    self.hits.push((r, Action::Accueil(AA::Champ(i as u8))));
+                    x += largeurs[i] + 8.0;
+                }
+                y += 26.0 + CH_H;
+            }
+        }
+        y += 24.0;
+        let ok = self.acc.peut_continuer(self.annee_courante());
+        let (bg, fg) = (self.theme.c("control-primary-background-default"), self.theme.c("control-primary-text-default"));
+        let (bg, fg) = if ok { (bg, fg) } else { (ui::alpha(bg, 0.5), ui::alpha(fg, 0.55)) };
+        let label = if etape == 3 { "Créer un compte" } else { "Suivant" };
+        self.bouton_off(c, Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, CH_H), label, bg, fg, if ok { Some(Action::Accueil(AA::Suivant)) } else { None });
+        self.dessiner_bientot(c);
+    }
+
+    /// Message éphémère « Bientôt » (partagé avec le toast de l'écran Amis).
+    fn dessiner_bientot(&mut self, c: &Canvas) {
+        if self.friends.toast > 0.0 {
+            let r = Rect::from_xywh(self.w / 2.0 - 40.0, self.h - self.inset_bottom - 64.0, 80.0, 32.0);
+            ui::rrect(c, r, 16.0, Color::from_argb(230, 30, 31, 34));
+            ui::label_centered(c, &self.text, "Bientôt", r, Style::new(14.0, 600, Color::WHITE), Some(1));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn contacts() {
+        assert!(contact_valide(true, "06 12 34 56 78"));
+        assert!(!contact_valide(true, "12"));
+        assert!(!contact_valide(true, "abc123456"));
+        assert!(contact_valide(false, "a@b.fr"));
+        assert!(!contact_valide(false, "a@b"));
+        assert!(!contact_valide(false, "@b.fr"));
+        assert!(!contact_valide(false, ""));
+    }
+    #[test]
+    fn dates() {
+        assert!(date_valide("29", "2", "2000", 2026));
+        assert!(!date_valide("29", "2", "2001", 2026));
+        assert!(!date_valide("31", "4", "2000", 2026));
+        assert!(!date_valide("1", "13", "2000", 2026));
+        assert!(!date_valide("1", "1", "2020", 2026)); // moins de 13 ans
+        assert!(!date_valide("", "1", "2000", 2026));
+    }
+    #[test]
+    fn etapes() {
+        let mut a = Accueil { tel: true, ..Default::default() };
+        assert!(!a.peut_continuer(2026));
+        a.num = "0612345678".into();
+        assert!(a.peut_continuer(2026));
+        a.etape = 2; a.pseudo = "lou".into(); a.mdp = "abc".into();
+        assert!(!a.peut_continuer(2026));
+        a.mdp = "abcdef".into();
+        assert!(a.peut_continuer(2026));
+    }
+}
+
+impl App {
+    /// Capture : ouvre l'inscription (0 téléphone, 1 e-mail).
+    pub fn acc_demo(&mut self, mode: u8) { self.acc_act(AA::Inscrire); self.acc_act(AA::Onglet(mode == 0)); }
+}

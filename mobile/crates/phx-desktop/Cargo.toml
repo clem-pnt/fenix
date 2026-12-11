@@ -1,0 +1,11 @@
+[package]
+name = "phx-desktop"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde_json = "1"
+phx-core = { version = "0.1.0", path = "../phx-core" }
+phx-model = { version = "0.1.0", path = "../phx-model" }
+phx-ui = { version = "0.1.0", path = "../phx-ui" }
+skia-safe = "0.158.0"

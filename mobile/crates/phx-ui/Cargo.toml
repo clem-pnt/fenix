@@ -1,0 +1,15 @@
+[package]
+name = "phx-ui"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+phx-core = { version = "0.1.0", path = "../phx-core" }
+phx-model = { version = "0.1.0", path = "../phx-model" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+skia-safe = { version = "0.158.0", features = ["gl", "textlayout"] }
+
+[features]
+# Autocollants Lottie animés (Skia compilé avec skottie : Android seulement)
+lottie = ["skia-safe/skottie"]

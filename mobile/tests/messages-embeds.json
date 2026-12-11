@@ -1,0 +1,13 @@
+[
+ {"id":"1300000000000000101","channel_id":"500000000000000001","author":{"id":"77","username":"goliath","global_name":"Goliath","avatar":null,"discriminator":"0","bot":true,"public_flags":65536},"type":0,"content":"","timestamp":"2026-09-27T14:50:00.000000+00:00","flags":0,"components":[],"attachments":[],"mentions":[],"mention_roles":[],"pinned":false,"mention_everyone":false,"tts":false,
+  "embeds":[{"type":"rich","title":"📖 Commandes - Utilitaire","color":49151,"description":"`voice` : Fait dire un message par le bot dans un canal vocal.\n`common` : Affiche les serveurs en commun avec le bot.\n`help` : Affiche toutes les commandes"}]},
+ {"id":"1300000000000000102","channel_id":"500000000000000001","author":{"id":"77","username":"goliath","global_name":"Goliath","avatar":null,"discriminator":"0","bot":true,"public_flags":65536},"type":0,"content":"","timestamp":"2026-09-27T14:51:00.000000+00:00","flags":0,"components":[],"attachments":[],"mentions":[],"mention_roles":[],"pinned":false,"mention_everyone":false,"tts":false,
+  "embeds":[{"type":"rich","title":"Utilisateur blacklisté","color":65280,"timestamp":"2026-09-27T14:51:00.000000+00:00","thumbnail":{"url":"http://127.0.0.1:8819/cdn/embed/avatars/2.png","width":128,"height":128},"fields":[{"name":"User","value":"@Ryukku (`154403899103`)","inline":false},{"name":"Raison","value":"tipeu100arguments","inline":false},{"name":"DM","value":"✅","inline":false}]}]},
+ {"id":"1300000000000000103","channel_id":"500000000000000001","author":{"id":"78","username":"bienvenue","global_name":"Bienvenue","avatar":null,"discriminator":"0","bot":true,"public_flags":0},"type":0,"content":"","timestamp":"2026-12-03T10:00:00.000000+00:00","flags":32768,"attachments":[],"embeds":[],"mentions":[],"mention_roles":[],"pinned":false,"mention_everyone":false,"tts":false,
+  "components":[{"type":17,"accent_color":5793266,"components":[
+   {"type":9,"components":[{"type":10,"content":"# Bienvenue !"},{"type":10,"content":"Lis le **règlement** puis présente-toi.\n-# Message automatique"}],"accessory":{"type":11,"media":{"url":"http://127.0.0.1:8819/cdn/embed/avatars/1.png"}}},
+   {"type":14,"divider":true,"spacing":1},
+   {"type":12,"items":[{"media":{"url":"http://127.0.0.1:8819/cdn/embed/avatars/3.png","width":400,"height":200}},{"media":{"url":"http://127.0.0.1:8819/cdn/embed/avatars/4.png","width":400,"height":200}}]},
+   {"type":10,"content":"- Salons\n- Rôles"},
+   {"type":1,"components":[{"type":2,"style":1,"label":"Accepter","custom_id":"ok"}]}]}]}
+]
