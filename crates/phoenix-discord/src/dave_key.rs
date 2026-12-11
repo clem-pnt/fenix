@@ -26,7 +26,7 @@ impl KeyringKeyStore {
 
 impl KeyStore for KeyringKeyStore {
     fn get(&self, id: &str) -> Result<Option<Vec<u8>>, String> {
-        if phoenix_base::paths::is_sandboxed() {
+        if cfg!(test) || phoenix_base::paths::is_sandboxed() {
             return Err("keyring disabled in sandbox".into());
         }
         match Self::entry(id)?.get_secret() {
@@ -36,13 +36,13 @@ impl KeyStore for KeyringKeyStore {
         }
     }
     fn set(&self, id: &str, value: &[u8]) -> Result<(), String> {
-        if phoenix_base::paths::is_sandboxed() {
+        if cfg!(test) || phoenix_base::paths::is_sandboxed() {
             return Err("keyring disabled in sandbox".into());
         }
         Self::entry(id)?.set_secret(value).map_err(|e| e.to_string())
     }
     fn delete(&self, id: &str) -> Result<(), String> {
-        if phoenix_base::paths::is_sandboxed() {
+        if cfg!(test) || phoenix_base::paths::is_sandboxed() {
             return Ok(());
         }
         match Self::entry(id)?.delete_credential() {

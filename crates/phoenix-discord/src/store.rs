@@ -41,9 +41,15 @@ impl KeyringStore {
     }
 }
 
+/// Tests never touch the real keyring. Only Linux arms the path sandbox before `main`, so the test
+/// build of this crate checks `cfg!(test)` itself.
+fn keyring_off() -> bool {
+    cfg!(test) || phoenix_base::paths::is_sandboxed()
+}
+
 impl TokenStore for KeyringStore {
     fn load(&self) -> Result<Option<Secret>, String> {
-        if phoenix_base::paths::is_sandboxed() {
+        if keyring_off() {
             return Ok(None);
         }
         match Self::entry()?.get_password() {
@@ -53,13 +59,13 @@ impl TokenStore for KeyringStore {
         }
     }
     fn save(&self, token: &Secret) -> Result<(), String> {
-        if phoenix_base::paths::is_sandboxed() {
+        if keyring_off() {
             return Err("keyring disabled in sandbox".into());
         }
         Self::entry()?.set_password(token.expose()).map_err(|e| e.to_string())
     }
     fn clear(&self) -> Result<(), String> {
-        if phoenix_base::paths::is_sandboxed() {
+        if keyring_off() {
             return Ok(());
         }
         match Self::entry()?.delete_credential() {
@@ -68,7 +74,7 @@ impl TokenStore for KeyringStore {
         }
     }
     fn load_account(&self, id: u64) -> Result<Option<Secret>, String> {
-        if phoenix_base::paths::is_sandboxed() {
+        if keyring_off() {
             return Ok(None);
         }
         match Self::account_entry(id)?.get_password() {
@@ -78,7 +84,7 @@ impl TokenStore for KeyringStore {
         }
     }
     fn save_account(&self, id: u64, token: &Secret) -> Result<(), String> {
-        if phoenix_base::paths::is_sandboxed() {
+        if keyring_off() {
             return Err("keyring disabled in sandbox".into());
         }
         let e = Self::account_entry(id)?;
@@ -88,7 +94,7 @@ impl TokenStore for KeyringStore {
         e.set_password(token.expose()).map_err(|e| e.to_string())
     }
     fn clear_account(&self, id: u64) -> Result<(), String> {
-        if phoenix_base::paths::is_sandboxed() {
+        if keyring_off() {
             return Ok(());
         }
         match Self::account_entry(id)?.delete_credential() {
