@@ -1,4 +1,4 @@
-//! Couleurs : tokens sémantiques extraits du design system Discord (assets/tokens).
+//! Couleurs : tokens sémantiques du thème (assets/tokens).
 use skia_safe::Color;
 use std::collections::HashMap;
 
@@ -14,7 +14,6 @@ fn parse(json: &str) -> HashMap<String, Color> {
     }).collect()
 }
 
-static PALETTE: &str = include_str!("../../../assets/tokens/palette.json");
 static DARK: &str = include_str!("../../../assets/tokens/dark.json");
 static DARKER: &str = include_str!("../../../assets/tokens/darker.json");
 static MIDNIGHT: &str = include_str!("../../../assets/tokens/midnight.json");
@@ -22,10 +21,8 @@ static LIGHT: &str = include_str!("../../../assets/tokens/light.json");
 
 impl Theme {
     pub fn load(name: &'static str) -> Theme {
-        let mut map = parse(PALETTE);
         let src = match name { "light" => LIGHT, "darker" => DARKER, "midnight" => MIDNIGHT, _ => DARK };
-        map.extend(parse(src));
-        Theme { map, name }
+        Theme { map: parse(src), name }
     }
     /// Couleur d'un token ; magenta si absent (repérable à l'œil).
     pub fn c(&self, token: &str) -> Color {
