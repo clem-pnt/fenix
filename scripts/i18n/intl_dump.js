@@ -1,13 +1,10 @@
 (() => {
-  const L = ["bg","cs","da","de","el","en-GB","en-US","es-419","es-ES","fi","fr","hi","hr","hu","id","it","ja","ko","lt","nl","no","pl","pt-BR","ro","ru","sv-SE","th","tr","uk","vi","zh-CN","zh-TW"];
+  const L = ["en-US", "fr"];
   const S = { L: { dateStyle: "short" }, ll: { dateStyle: "medium" }, LL: { dateStyle: "long" }, LLL: { dateStyle: "long", timeStyle: "short" }, LLLL: { dateStyle: "full", timeStyle: "short" }, LT: { timeStyle: "short" }, LTS: { timeStyle: "medium" }, "L LT": { dateStyle: "short", timeStyle: "short" }, "L LTS": { dateStyle: "short", timeStyle: "medium" } };
   const dates = [new Date(2009, 1, 5, 3, 4, 6), new Date(2009, 10, 25, 15, 44, 56)];
   const out = {};
   for (const l of L) {
     const o = {};
-    const pr = new Intl.PluralRules(l);
-    o.plural = [];
-    for (let n = 0; n <= 200; n++) o.plural.push(pr.select(n));
     o.fmt = {};
     for (const [k, s] of Object.entries(S)) {
       o.fmt[k] = {};

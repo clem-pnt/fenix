@@ -7839,10 +7839,8 @@ version = "0.1.1"
 dependencies = [
  "chrono",
  "gpui-pre",
- "parking_lot 0.13.0",
  "phoenix-base",
  "regex",
- "serde_json",
  "sys-locale",
 ]
 
@@ -8269,14 +8267,10 @@ dependencies = [
 name = "phoenix-text"
 version = "0.1.1"
 dependencies = [
- "brotli-decompressor 6.4.1",
  "chrono",
- "flate2",
  "futures",
  "gpui-component",
  "gpui-pre",
- "gpui-pre-platform",
- "memchr",
  "parking_lot 0.13.0",
  "phoenix-api",
  "phoenix-base",
@@ -8288,7 +8282,6 @@ dependencies = [
  "tracing",
  "ttf-parser",
  "unicode-segmentation",
- "wuff",
 ]
 
 [[package]]
@@ -13632,17 +13625,6 @@ dependencies = [
  "windows 0.62.2",
  "windows-core 0.62.2",
  "windows-version",
-]
-
-[[package]]
-name = "wuff"
-version = "0.2.10"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6a992b57b3d1ee972b2e3fd9225e44793104d49818836dd812d5459187712dd"
-dependencies = [
- "brotli-decompressor 6.4.1",
- "bytes",
- "flate2",
 ]
 
 [[package]]

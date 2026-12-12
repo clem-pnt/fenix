@@ -5,8 +5,8 @@ from common import holes, load
 
 
 def main():
-    parser = argparse.ArgumentParser(description="List en-US strings that a locale file does not translate yet, in ar.yml format.")
-    parser.add_argument("locale", nargs="?", default="ar")
+    parser = argparse.ArgumentParser(description="List en-US strings that a locale file does not translate yet, in catalog format.")
+    parser.add_argument("locale", nargs="?", default="fr")
     parser.add_argument("--prefix", action="append", default=[], help="only keys starting with this prefix (repeatable)")
     parser.add_argument("--limit", type=int, default=0)
     args = parser.parse_args()

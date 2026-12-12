@@ -68,8 +68,7 @@ pub fn hwaccel_banner<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElemen
 }
 
 pub fn language_row<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
-    let local = phoenix_i18n::local_locale();
-    let cur = phoenix_i18n::languages::normalize(local.as_deref().unwrap_or(&app.synced().locale));
+    let cur = phoenix_i18n::locale();
     let langs = phoenix_i18n::languages::LANGUAGES;
     let ix = phoenix_i18n::languages::index_of(cur);
     let opts: Vec<SharedString> = langs.iter().map(|l| SharedString::from(l.native)).collect();
@@ -132,12 +131,6 @@ pub fn language_row<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement
                 s.open_select = None;
             }
             let code = phoenix_i18n::languages::LANGUAGES[i].code;
-            if phoenix_i18n::languages::is_local_only(code) {
-                phoenix_i18n::set_local_locale(Some(code));
-                cx.notify();
-                return;
-            }
-            phoenix_i18n::set_local_locale(None);
             a.save_settings(SettingsPatch::Locale(code.into()), cx)
         },
         cx,

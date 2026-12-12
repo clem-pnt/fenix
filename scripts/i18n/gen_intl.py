@@ -53,7 +53,6 @@ def main():
         lines.append(f"first\t{o['week']['firstDay']}")
         lines.append(f"dir\t{o['dir']}")
         lines.append(f"num\t{number(o['num'], o['num4'])}")
-        lines.append("plural\t" + "".join({"zero": "z", "one": "o", "two": "t", "few": "f", "many": "m", "other": "x"}[c] for c in o["plural"]))
         for style, by_hc in o["fmt"].items():
             base = pattern(by_hc["auto"][0])
             lines.append(f"{style}\t{base}")

@@ -25,7 +25,7 @@ impl Default for SyncedSettings {
             theme: AppTheme::Dark,
             compact: false,
             developer_mode: false,
-            locale: "en-US".into(),
+            locale: phoenix_i18n::locale().into(),
             allow_server_dms: true,
             proto: Default::default(),
             density: phoenix_theme::Density::default(),

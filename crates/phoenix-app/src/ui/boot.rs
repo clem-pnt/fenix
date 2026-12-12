@@ -8,17 +8,12 @@ pub fn new() -> Boot {
     let seed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos() as u64);
-    Boot::new(pick_tip(seed, crate::i18n::locale()))
+    Boot::new(pick_tip(seed))
 }
 
-pub fn pick_tip(seed: u64, locale: &str) -> usize {
-    let n = if locale.starts_with("en-") {
-        TIPS + 1
-    } else {
-        TIPS
-    };
+pub fn pick_tip(seed: u64) -> usize {
     let mut r = crate::ui::chat::skeleton::Rng::new(seed);
-    r.int(0, n as u32 - 1) as usize
+    r.int(0, TIPS as u32 - 1) as usize
 }
 
 pub fn stable(app: &PhoenixApp) -> bool {
@@ -75,10 +70,6 @@ impl BootHost for PhoenixApp {
         crate::shortcuts::combo(keys)
     }
 
-    fn boot_http_get(url: &str) -> Option<Vec<u8>> {
-        crate::ui::burst::http_get(url)
-    }
-
     fn boot_font_family() -> &'static str {
         crate::fonts::ui_family()
     }
@@ -97,14 +88,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_tip_has_a_string_and_the_english_only_one_is_last() {
-        for i in 0..=EN_ONLY_TIP {
-            let s = crate::i18n::t_in("en-US", &tip_key(i), &[]);
-            assert!(!s.starts_with("boot."), "{s}");
-        }
-        for seed in 0..200 {
-            assert!(pick_tip(seed, "fr") < TIPS);
-            assert!(pick_tip(seed, "en-US") <= EN_ONLY_TIP);
+    fn every_tip_has_a_translation() {
+        for code in ["en-US", "fr"] {
+            for i in 0..TIPS {
+                let key = tip_key(i);
+                assert_ne!(crate::i18n::t_in(code, &key, &[]).as_ref(), key);
+            }
         }
     }
 }

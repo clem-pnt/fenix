@@ -1,10 +1,10 @@
 # phoenix-i18n
 
-Translations and formatting: the `t!()` macro, message catalogs, language list, remote catalog refresh and date/number formatting.
+Translations and formatting: the `t!()` macro, message catalogs, embedded English and French catalogs and date/number formatting.
 
 ## Contents
 
-`messages.rs`, `languages.rs`, `intl.rs`, `remote.rs`.
+`lib.rs`, `languages.rs`, `intl.rs`, `../phoenix-app/locales/{en,fr}.yml`.
 
 ## Dependencies
 

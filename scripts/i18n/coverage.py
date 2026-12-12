@@ -5,8 +5,8 @@ from common import load
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Translation coverage of a Phoenix locale against en.yml.")
-    parser.add_argument("locale", nargs="?", default="ar")
+    parser = argparse.ArgumentParser(description="Translation coverage of an Ignis locale against en.yml.")
+    parser.add_argument("locale", nargs="?", default="fr")
     parser.add_argument("--missing", action="store_true", help="print the untranslated keys")
     args = parser.parse_args()
     en = load("en.yml")

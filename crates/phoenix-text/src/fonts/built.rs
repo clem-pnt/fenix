@@ -3,7 +3,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
-pub const FORMAT: u64 = 1;
+pub const FORMAT: u64 = 2;
 const CURRENT: &str = "current.json";
 const BUILD_PREFIX: &str = "b-";
 
@@ -130,7 +130,6 @@ pub struct Manifest {
     pub key: Key,
     pub build: String,
     pub chain: Vec<String>,
-    pub web_noto: bool,
     pub blobs: Vec<Origin>,
 }
 
@@ -140,7 +139,6 @@ impl Manifest {
             "key": self.key.to_json(),
             "build": self.build,
             "chain": self.chain,
-            "web_noto": self.web_noto,
             "blobs": self.blobs.iter().map(Origin::to_json).collect::<Vec<_>>(),
         })
     }
@@ -155,7 +153,6 @@ impl Manifest {
                 .iter()
                 .map(|s| s.as_str().map(str::to_owned))
                 .collect::<Option<_>>()?,
-            web_noto: v.get("web_noto")?.as_bool()?,
             blobs: v
                 .get("blobs")?
                 .as_array()?
@@ -168,7 +165,6 @@ impl Manifest {
 
 pub struct Loaded {
     pub chain: Vec<String>,
-    pub web_noto: bool,
     pub blobs: Vec<Cow<'static, [u8]>>,
 }
 
@@ -198,7 +194,6 @@ pub fn load(dir: &Path, fontconfig: u64) -> Option<Loaded> {
     }
     Some(Loaded {
         chain: m.chain,
-        web_noto: m.web_noto,
         blobs,
     })
 }
@@ -207,7 +202,6 @@ pub fn save(
     dir: &Path,
     key: Key,
     chain: &[String],
-    web_noto: bool,
     blobs: &[(Option<String>, &[u8])],
 ) -> std::io::Result<()> {
     let nanos = std::time::SystemTime::now()
@@ -234,7 +228,6 @@ pub fn save(
         key,
         build: build.clone(),
         chain: chain.to_vec(),
-        web_noto,
         blobs: origins,
     };
     let tmp = dir.join(format!("{CURRENT}.{}.tmp", std::process::id()));
@@ -279,10 +272,9 @@ mod tests {
         let built: &[u8] = b"built-bytes";
         let items: Vec<(Option<String>, &[u8])> =
             vec![(None, built), (Some(src.clone()), b"ignored".as_slice())];
-        save(&d, key, &chain, true, &items).unwrap();
+        save(&d, key, &chain, &items).unwrap();
         let l = load(&d, 7).expect("cache hit");
         assert_eq!(l.chain, chain);
-        assert!(l.web_noto);
         assert_eq!(
             l.blobs.iter().map(|b| &b[..]).collect::<Vec<_>>(),
             vec![built, b"source-bytes".as_slice()]
@@ -301,7 +293,6 @@ mod tests {
             &d,
             Key::current(1, [src.clone()]),
             &[],
-            false,
             &[(None, b"x".as_slice())],
         )
         .unwrap();
@@ -312,7 +303,6 @@ mod tests {
             &d,
             Key::current(1, [src.clone()]),
             &[],
-            false,
             &[(None, b"y".as_slice())],
         )
         .unwrap();
@@ -358,7 +348,6 @@ mod tests {
             },
             build: "b-1".into(),
             chain: vec!["A".into()],
-            web_noto: false,
             blobs: vec![
                 Origin::Built {
                     file: "00.ttf".into(),
