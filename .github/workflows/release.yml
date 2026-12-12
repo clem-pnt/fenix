@@ -132,7 +132,7 @@ jobs:
             Fenix: a self-hostable Discord-like chat, server and native client. Not affiliated with or endorsed by Discord Inc.
             The client is an independent fork of [Discord Phoenix](https://github.com/RoxasYTB/project-phoenix) by RoxasYTB and its contributors.
 
-            - **Linux (x86_64, Debian/Ubuntu)**: `sudo apt install ./fenix_*_amd64.deb`. Other platforms are paused for now.
+            - **Linux (x86_64, Debian/Ubuntu)**: `sudo apt install ./fenix-desktop_*_amd64.deb`. Other platforms are paused for now.
             - **Server (x86_64, Debian/Ubuntu)**: `sudo apt install ./fenix-server_*_amd64.deb`, then follow [the server guide](https://github.com/clem-pnt/fenix/tree/main/crates/fenix-server#install-on-debianubuntu).
 
             Verify downloads with `sha256sum -c SHA256SUMS.txt`.

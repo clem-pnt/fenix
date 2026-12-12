@@ -2734,7 +2734,7 @@ dependencies = [
 
 [[package]]
 name = "fenix-server"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "argon2",
@@ -7508,7 +7508,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-actions"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-pre",
@@ -7524,7 +7524,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-api"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.23.1",
  "bitflags 2.13.2",
@@ -7552,7 +7552,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -7616,7 +7616,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-automation"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "futures",
  "gpui-pre",
@@ -7628,7 +7628,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-backend"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-pre",
@@ -7647,7 +7647,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-base"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "brotli-decompressor 6.4.1",
  "flate2",
@@ -7667,7 +7667,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-captcha"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "futures",
  "gpui-pre",
@@ -7683,7 +7683,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-chat-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -7715,7 +7715,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-desktop"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "futures",
@@ -7751,7 +7751,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-discord"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -7777,7 +7777,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-forum-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-component",
@@ -7801,7 +7801,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-home-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-component",
@@ -7823,7 +7823,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-host"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gpui-component",
  "gpui-pre",
@@ -7833,7 +7833,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-i18n"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-pre",
@@ -7844,7 +7844,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-inbox-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-component",
@@ -7866,7 +7866,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-login-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-component",
@@ -7884,7 +7884,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-media"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "cpal",
@@ -7905,7 +7905,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-members-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gpui-pre",
  "phoenix-backend",
@@ -7921,7 +7921,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-menus-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "futures",
@@ -7949,7 +7949,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-mock"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -7972,7 +7972,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-modals-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -8000,7 +8000,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-model"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gpui-pre",
  "parking_lot 0.13.0",
@@ -8011,7 +8011,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-moderation-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-component",
@@ -8031,7 +8031,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-nav-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gpui-component",
  "gpui-pre",
@@ -8056,7 +8056,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-pickers-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-component",
@@ -8078,7 +8078,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-profile-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "chrono",
@@ -8111,7 +8111,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-search-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-component",
@@ -8129,7 +8129,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-server-pages-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -8156,7 +8156,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-settings-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "futures",
@@ -8183,7 +8183,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-shell-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gpui-pre",
  "phoenix-api",
@@ -8200,7 +8200,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-shop-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "gpui-component",
@@ -8222,7 +8222,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-shots"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -8247,7 +8247,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-spell"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "gpui-pre",
  "parking_lot 0.13.0",
@@ -8263,7 +8263,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-text"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "futures",
@@ -8284,7 +8284,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-theme"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.23.1",
  "futures",
@@ -8302,7 +8302,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-ui-kit"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "futures",
@@ -8355,7 +8355,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-voice-session"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.23.1",
  "image",
@@ -8372,7 +8372,7 @@ dependencies = [
 
 [[package]]
 name = "phoenix-voice-ui"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "chrono",
  "futures",

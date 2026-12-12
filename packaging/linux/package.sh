@@ -45,7 +45,7 @@ Description: Self-hostable Discord-like chat, native client
  GPU-rendered and written in Rust with GPUI. Not affiliated with or
  endorsed by Discord Inc.
 CTRL
-dpkg-deb --root-owner-group --build "$DEB" "$OUT/fenix_${DEBVER}_${DEBARCH}.deb"
+dpkg-deb --root-owner-group --build "$DEB" "$OUT/fenix-desktop_${DEBVER}_${DEBARCH}.deb"
 
 if [ "${SKIP_APPIMAGE:-0}" != 1 ]; then
   APPDIR="$WORK/AppDir"

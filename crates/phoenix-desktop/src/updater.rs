@@ -194,11 +194,14 @@ pub struct ReleaseInfo {
 }
 
 pub fn select_asset(assets: &[ReleaseAsset], platform: Platform) -> Option<ReleaseAsset> {
+    // Releases also carry the server package (`fenix-server_*.deb`): never the client's update.
+    let client = |a: &&ReleaseAsset| !a.name.to_ascii_lowercase().contains("server");
     let find_any = |needles: &[&str]| -> Option<ReleaseAsset> {
         for needle in needles {
             let n = needle.to_ascii_lowercase();
             if let Some(a) = assets
                 .iter()
+                .filter(client)
                 .find(|a| a.name.to_ascii_lowercase().ends_with(&n))
             {
                 return Some(a.clone());
@@ -931,6 +934,32 @@ mod tests {
             parse_releases_json(json, &v("0.1.0-beta.3.3"), true, Platform::LinuxAppImage)
                 .is_none()
         );
+    }
+
+    #[test]
+    fn deb_update_skips_the_server_package() {
+        // GitHub lists assets by name: the server package comes first.
+        let assets: Vec<ReleaseAsset> = [
+            "SHA256SUMS.txt",
+            "fenix-0.1.2.apk",
+            "fenix-desktop_0.1.2_amd64.deb",
+            "fenix-server_0.1.2_amd64.deb",
+        ]
+        .iter()
+        .map(|n| ReleaseAsset {
+            name: (*n).into(),
+            download_url: format!("u/{n}"),
+            size: 1,
+        })
+        .collect();
+        let mut by_name = assets.clone();
+        by_name.swap(2, 3);
+        for list in [assets, by_name] {
+            assert_eq!(
+                select_asset(&list, Platform::LinuxDeb).map(|a| a.name),
+                Some("fenix-desktop_0.1.2_amd64.deb".to_owned())
+            );
+        }
     }
 
     #[test]

@@ -72,7 +72,7 @@ closed with `open_registration = false` in `fenix.toml`.
 ## Connect the client
 
 Download the `.deb` from the [releases page](https://github.com/clem-pnt/fenix/releases), install it with
-`sudo apt install ./fenix_*_amd64.deb`, then point it at your instance:
+`sudo apt install ./fenix-desktop_*_amd64.deb`, then point it at your instance:
 
 ```sh
 FENIX_INSTANCE=https://chat.example.org fenix
