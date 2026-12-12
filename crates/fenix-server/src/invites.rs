@@ -235,7 +235,7 @@ async fn join(
             };
             let mut invite = invite_json(c, &mut users, &i, &|u| st.hub.online(u), false)?;
             invite["new_member"] = json!(true);
-            let guild = views::guild(c, &mut users, i.guild_id, user, true)?;
+            let guild = views::guild(c, &mut users, i.guild_id, user, true, &st.hub.statuses())?;
             Ok(Ok(Ok(Joined {
                 invite,
                 guild,

@@ -106,6 +106,8 @@ pub enum Command {
     CommandeSlashFichiers { body: Value, channel: Id, files: Vec<upload::File> },
     MotDePasseOublie { login: String },
     Login { login: String, password: String },
+    /// Création de compte sur l'instance (POST /auth/register) : `LoginOk` en cas de succès, sinon `InscriptionErreur`.
+    Register { username: String, password: String, email: Option<String>, global_name: Option<String> },
     /// Second facteur (code TOTP ou code de secours) après une réponse `mfa: true`.
     Mfa { ticket: String, code: String },
     Connect { token: String },
@@ -334,6 +336,8 @@ pub enum Event {
     LoginOk { token: String },
     InstructionsEnvoyees,
     LoginError(String),
+    /// Inscription refusée : champ en cause (`username`, `password`, `email`) s'il est connu, et message à afficher.
+    InscriptionErreur { champ: Option<String>, message: String },
     /// Le compte demande la double authentification.
     MfaRequired { ticket: String },
     Ready(Box<Ready>),
@@ -473,6 +477,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
         if cfg.read_only {
             match &c {
                 Command::MotDePasseOublie { .. } => { emit(Event::LoginError("Mode lecture seule.".into())); continue; }
+                Command::Register { .. } => { emit(Event::InscriptionErreur { champ: None, message: "Mode lecture seule.".into() }); continue; }
                 Command::Logout { .. } => continue,
                 Command::LogoutSessions { .. } => { emit(Event::Sessions(Err("Mode lecture seule.".into()))); continue; }
                 Command::PatchMembre { guild, .. } => { emit(Event::MembreModifie { guild: *guild, result: Err("Mode lecture seule.".into()) }); continue; }
@@ -519,6 +524,11 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
             Command::Login { login, password } => {
                 let r = api.req_anonyme("POST", "/auth/login").json(&json!({ "login": login, "password": password }));
                 emit(login_result(api.call(r, true).await));
+            }
+            Command::Register { username, password, email, global_name } => {
+                let corps = json!({ "username": username, "password": password, "email": email, "global_name": global_name });
+                let r = api.req_anonyme("POST", "/auth/register").json(&corps);
+                emit(register_result(api.call(r, true).await));
             }
             Command::Mfa { ticket, code } => {
                 let r = api.req_anonyme("POST", "/auth/mfa/totp").json(&json!({ "code": code, "ticket": ticket }));
@@ -1176,6 +1186,25 @@ fn login_result(r: Result<HttpResp, String>) -> Event {
     Event::LoginError(msg)
 }
 
+/// Réponse de `POST /auth/register` : jeton, ou erreur de formulaire (premier champ en cause), ou refus global
+/// (inscriptions fermées : 403, code 40002).
+fn register_result(r: Result<HttpResp, String>) -> Event {
+    let r = match r { Ok(r) => r, Err(e) => return Event::InscriptionErreur { champ: None, message: format!("Réseau : {e}") } };
+    let v: Value = r.json().unwrap_or_default();
+    if let Some(t) = v["token"].as_str().filter(|_| r.ok()) { return Event::LoginOk { token: t.into() }; }
+    for champ in ["username", "password", "email", "global_name"] {
+        if let Some(m) = v["errors"][champ]["_errors"][0]["message"].as_str() { return Event::InscriptionErreur { champ: Some(champ.into()), message: m.into() }; }
+    }
+    let message = match (r.status, v["code"].as_u64(), v["message"].as_str()) {
+        (_, Some(40002), m) => m.unwrap_or("Les inscriptions sont fermées sur cette instance.").to_string(),
+        (404 | 405, _, _) => "Cette instance ne permet pas l'inscription depuis l'appli.".into(),
+        (429, _, _) => "Trop de tentatives, réessaie dans un moment.".into(),
+        (_, _, Some(m)) => m.to_string(),
+        (s, _, None) => format!("Échec de l'inscription ({s})"),
+    };
+    Event::InscriptionErreur { champ: None, message }
+}
+
 /// Limiteur REST : écritures espacées d'au moins 350 ms, 429 respectés (retry_after) avec une seule
 /// nouvelle tentative, et arrêt des écritures pendant une limite globale.
 #[derive(Clone)]
@@ -1506,5 +1535,21 @@ mod tests_ecritures_reglages {
     fn segment_d_url_encode() {
         assert_eq!(chemin_seg("1234567890"), "1234567890");
         assert_eq!(chemin_seg("a/b ../é"), "a%2Fb%20..%2F%C3%A9");
+    }
+}
+
+#[cfg(test)]
+mod tests_inscription {
+    use super::*;
+    fn rep(status: u16, v: Value) -> Result<HttpResp, String> { Ok(HttpResp { status, headers: vec![], body: v.to_string().into_bytes() }) }
+    #[test]
+    fn reponses_de_l_inscription() {
+        assert!(matches!(register_result(rep(200, json!({ "token": "t", "user_id": "1" }))), Event::LoginOk { token } if token == "t"));
+        let pris = json!({ "code": 50035, "message": "Invalid Form Body", "errors": { "username": { "_errors": [{ "code": "INVALID", "message": "Ce nom d'utilisateur est déjà pris." }] } } });
+        assert!(matches!(register_result(rep(400, pris)), Event::InscriptionErreur { champ: Some(c), message } if c == "username" && message.contains("déjà pris")));
+        let ferme = json!({ "code": 40002, "message": "Les inscriptions sont fermées sur cette instance." });
+        assert!(matches!(register_result(rep(403, ferme)), Event::InscriptionErreur { champ: None, message } if message.contains("fermées")));
+        assert!(matches!(register_result(rep(404, json!({}))), Event::InscriptionErreur { champ: None, .. }));
+        assert!(matches!(register_result(Err("hors ligne".into())), Event::InscriptionErreur { champ: None, message } if message.contains("hors ligne")));
     }
 }

@@ -472,6 +472,7 @@ impl App {
             }
             Event::LoginOk { ref token } => {
                 let t = token.clone();
+                self.acc.envoi = false; self.acc.mdp.clear();
                 if self.ajout_compte { self.nouvelle_session(Some(t)); } else { self.login_with_token(&t); }
                 self.login_busy = false;
                 self.mfa_ticket = None; self.mfa_code.clear(); self.login_pw.clear();
@@ -486,6 +487,7 @@ impl App {
             Event::JetonRenouvele(token) => { self.store.token = Some(token); self.memoriser_compte(); }
             Event::InstructionsEnvoyees => { self.login_busy = false; self.instructions_envoyees = true; self.store.login_error = None; }
             Event::LoginError(_) => { self.login_busy = false; self.store.apply(e); }
+            Event::InscriptionErreur { champ, message } => self.inscription_refusee(champ, message),
             Event::Media { url, path } => self.media_event(url, path),
             Event::Profile { .. } | Event::FriendRequest { .. } | Event::DmOpened(_) => self.social_event(e),
             Event::Invite(r) => self.guild_event_invite(r),
