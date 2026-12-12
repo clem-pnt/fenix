@@ -24,7 +24,6 @@ const PART_MI: f32 = 0.6;
 const ENTETE_H: f32 = 325.0;
 /// Marge intérieure des lignes (texte à gauche, interrupteur à droite).
 const PAD: f32 = 14.0;
-const TUILE: f32 = 46.0;
 /// Hauteur d'un titre de section (« Mode développeur »), écarts compris.
 const TITRE_H: f32 = 54.0;
 const EMOJI: f32 = 28.0;
@@ -191,9 +190,9 @@ impl App {
                     for l in ls {
                         let lw = lw_base - 2.0 * PAD - if l.interr.is_some() { 54.0 + 8.0 } else { 0.0 };
                         let al = if l.bientot || l.grise { 0.55 } else { 1.0 };
-                        let col = if l.danger { self.theme.c("text-feedback-critical") } else { self.theme.c("text-strong") };
-                        let titre = text::simple(&self.text, l.label, Style::new(16.0, 500, ui::alpha(col, al)), lw, Some(3), TextAlign::Left);
-                        let sous = l.sous.map(|t| text::simple(&self.text, t, Style::new(13.0, 400, ui::alpha(self.theme.c("text-muted"), al)), lw, Some(4), TextAlign::Left));
+                        let col = if l.danger { self.theme.c("ig-red") } else { self.theme.c("ig-text") };
+                        let titre = text::simple(&self.text, l.label, Style::new(15.0, 500, ui::alpha(col, al)), lw, Some(3), TextAlign::Left);
+                        let sous = l.sous.map(|t| text::simple(&self.text, t, Style::new(12.5, 400, ui::alpha(self.theme.c("ig-muted"), al)), lw, Some(4), TextAlign::Left));
                         let lh = hauteur_ligne(titre.height(), sous.as_ref().map_or(0.0, |p| p.height()));
                         tot += lh; v.push(MLigne { l, titre, sous, h: lh });
                     }
@@ -216,7 +215,7 @@ impl App {
         let defil_max = (contenu + self.inset_bottom - dim.plein).max(0.0);
         self.gui.members_scroll.max = defil_max;
         let p = self.gui.anim.value;
-        let top = self.tiroir_cadre(c, Cle::Guilde(2), p, dim, defil_max, Action::Guild(GA::Close), Action::Guild(GA::Neutral), self.theme.c("background-surface-high"), 24.0);
+        let top = self.tiroir_cadre(c, Cle::Guilde(2), p, dim, defil_max, Action::Guild(GA::Close), Action::Guild(GA::Neutral), self.theme.c("ig-surface"), 30.0);
         c.save();
         c.clip_rect(Rect::from_ltrb(0.0, top + 14.0, w, h), None, true);
         let t = top - self.gui.members_scroll.offset;
@@ -226,17 +225,17 @@ impl App {
         let bientot = self.gui.bientot;
         for (i, s) in ms.into_iter().enumerate() {
             if let Some(titre) = s.titre {
-                ui::label_vc(c, &self.text, titre, MARGE, y + 16.0, 24.0, self.st(16.0, 500, "text-muted"), w - 2.0 * MARGE);
+                ui::label_vc(c, &self.text, &titre.to_uppercase(), MARGE + 4.0, y + 20.0, 24.0, self.st(11.5, 700, "ig-muted"), w - 2.0 * MARGE);
                 y += TITRE_H;
             } else if i > 0 { y += ECART; }
             let gr = Rect::from_xywh(MARGE, y, lw_base, s.h);
-            ui::rrect(c, gr, 16.0, self.theme.c("background-mod-subtle"));
+            self.fond_secondaire(c, gr, 18.0);
             match s.contenu {
                 MContenu::Lignes(ls) => {
                     let mut ry = y;
                     for (k, ml) in ls.into_iter().enumerate() {
                         let rr = Rect::from_xywh(gr.left, ry, gr.width(), ml.h);
-                        if k > 0 { ui::fill(c, Rect::from_xywh(rr.left + PAD, rr.top, rr.width() - PAD, 1.0), self.theme.c("background-mod-strong")); }
+                        if k > 0 { ui::fill(c, Rect::from_xywh(rr.left, rr.top, rr.width(), 1.0), self.theme.c("ig-line")); }
                         let sh = ml.sous.as_ref().map_or(0.0, |p| 4.0 + p.height());
                         let ty = rr.top + (ml.h - ml.titre.height() - sh) / 2.0;
                         ml.titre.paint(c, Point::new(rr.left + PAD, ty));
@@ -271,18 +270,21 @@ impl App {
     fn srv_entete(&mut self, c: &Canvas, g: &Guild, d: &Droits, top: f32) {
         let w = self.w;
         let gid = g.id;
-        self.guild_icon_small(c, g, Rect::from_xywh(MARGE, top + 20.0, 60.0, 60.0));
+        let ic = Rect::from_xywh(MARGE, top + 20.0, 60.0, 60.0);
+        ui::shadow(c, ic, 20.0, self.theme.c("ig-glow"), 24.0, 5.0);
+        self.guild_icon_pub(c, g, ic);
         // nom (maison de communauté à gauche si le serveur en est un)
         let ny = top + 98.0;
         let mut x = MARGE;
         if d.communaute { self.icons.draw(c, "HomeIcon", x, ny + 4.0, 24.0, self.theme.c("icon-default")); x += 24.0 + 8.0; }
-        ui::label_vc(c, &self.text, &g.name, x, ny, 32.0, self.st(21.0, 800, "text-strong"), w - x - MARGE);
+        ui::label_vc(c, &self.text, &g.name, x, ny, 32.0, self.st(22.0, 800, "ig-text"), w - x - MARGE);
         if d.communaute {
             let st = self.st(13.0, 500, "text-default");
             let tw = ui::measure(&self.text, "Serveur de communauté", st).0;
             let pr = Rect::from_xywh(MARGE, top + 142.0, 10.0 + 22.0 + 6.0 + tw + 12.0, 28.0);
-            ui::rrect(c, pr, 14.0, self.theme.c("background-surface-higher"));
-            self.icons.draw(c, "ShieldIcon", pr.left + 10.0, pr.top + 4.0, 20.0, self.theme.c("icon-default"));
+            ui::rrect(c, pr, 14.0, self.theme.c("ig-surface2"));
+            ui::stroke_rrect(c, pr.with_inset((0.5, 0.5)), 14.0, 1.0, self.theme.c("ig-line"));
+            self.icons.draw(c, "ShieldIcon", pr.left + 10.0, pr.top + 4.0, 20.0, self.theme.c("ig-accent"));
             ui::label_vc(c, &self.text, "Serveur de communauté", pr.left + 10.0 + 22.0 + 6.0, pr.top, 28.0, st, tw + 4.0);
         }
         // compteurs (touchables : liste des membres)
@@ -296,30 +298,23 @@ impl App {
         ui::circle(c, x + 4.0, cy + 11.0, 4.0, self.theme.c("icon-status-offline"));
         let mw = ui::label_vc(c, &self.text, &format!("{} membres", g.member_count), x + 12.0, cy, 22.0, self.st(13.0, 500, "text-muted"), 160.0);
         self.hits.push((Rect::from_xywh(MARGE, cy, x + 12.0 + mw - MARGE, 22.0), Action::Guild(GA::Members)));
-        // boutons : espacés régulièrement, libellé dessous
+        // actions principales en tuiles (comme la feuille d'appui long)
         let mut btns: Vec<(&str, &str, GA)> = vec![];
         if self.invite_channel(gid).is_some() { btns.push(("UserPlusIcon", "Inviter", GA::Invite)); }
         btns.push(("BellIcon", "Notifications", GA::Notifs));
         btns.push(("SettingsIcon", "Paramètres", GA::Bientot(101)));
-        let st = self.st(12.0, 500, "text-default");
-        let largeurs: Vec<f32> = btns.iter().map(|b| ui::measure(&self.text, b.1, st).0.max(TUILE)).collect();
-        let marge = 8.0;
-        let reste = w - 2.0 * marge - largeurs.iter().sum::<f32>();
-        let gap = (reste / (btns.len() as f32 - 1.0).max(1.0)).max(8.0);
-        let ty = top + 232.0;
-        let mut x = marge;
-        for ((ic, label, a), bw) in btns.into_iter().zip(largeurs) {
-            let cx = x + bw / 2.0;
-            let br = Rect::from_xywh(cx - TUILE / 2.0, ty, TUILE, TUILE);
-            ui::rrect(c, br, 14.0, self.theme.c("background-mod-subtle"));
-            let col = self.theme.c("icon-default");
+        let n = btns.len() as f32;
+        let tw = (w - 2.0 * MARGE - (n - 1.0) * 8.0) / n;
+        let ty = top + 226.0;
+        for (i, (ic, label, a)) in btns.into_iter().enumerate() {
+            let r = Rect::from_xywh(MARGE + i as f32 * (tw + 8.0), ty, tw, 72.0);
+            self.fond_secondaire(c, r, 18.0);
             let ic = if self.icons.has(ic) { ic } else { "FriendsIcon" };
-            self.icons.draw(c, ic, cx - 12.0, ty + 11.0, 24.0, col);
+            self.icons.draw(c, ic, r.center_x() - 10.5, r.top + 13.0, 21.0, self.theme.c("ig-accent"));
             let soon = matches!(a, GA::Bientot(_));
             let affiche = if soon && self.gui.bientot.map(|b| Some(b.0) == if let GA::Bientot(k) = a { Some(k) } else { None }).unwrap_or(false) { "Bientôt" } else { label };
-            ui::label_centered(c, &self.text, affiche, Rect::from_xywh(x - 4.0, ty + TUILE + 10.0, bw + 8.0, 18.0), st, Some(1));
-            self.hits.push((Rect::from_xywh(x - 4.0, ty - 4.0, bw + 8.0, TUILE + 4.0 + 32.0), Action::Guild(a)));
-            x += bw + gap;
+            ui::label_centered(c, &self.text, affiche, Rect::from_xywh(r.left + 4.0, r.top + 42.0, r.width() - 8.0, 18.0), Style::new(12.0, 600, self.theme.c("ig-soft")), Some(1));
+            self.hits.push((r, Action::Guild(a)));
         }
     }
 }

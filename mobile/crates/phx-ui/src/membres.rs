@@ -281,7 +281,7 @@ impl App {
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, top + ENTETE_DM), self.theme.c("background-base-lower"));
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, top + ENTETE_DM), Action::Mb(MA::Neutre)));
         let fg = self.theme.c("icon-default");
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 20.0, 24.0, fg);
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 20.0, 24.0, fg);
         self.hits.push((Rect::from_xywh(0.0, top + 4.0, 56.0, 56.0), Action::Guild(guild::GA::CloseMembers)));
         for (k, (ic, a)) in [("MagnifyingGlassIcon", MA::DmRecherche), ("BellIcon", MA::DmNotifs), ("SettingsIcon", MA::Acces)].into_iter().enumerate() {
             let cx = w - 40.0 - (2 - k) as f32 * 47.0;
@@ -385,25 +385,26 @@ impl App {
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, top + ENTETE), self.theme.c("background-base-lower"));
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, top + ENTETE), Action::Mb(MA::Neutre)));
         // retour
-        self.icons.draw(c, "ArrowLargeLeftIcon", 12.0, top + 40.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 12.0, top + 40.0, 24.0, self.theme.c("ig-soft"));
         self.hits.push((Rect::from_xywh(0.0, top + 24.0, 44.0, 56.0), Action::Guild(guild::GA::CloseMembers)));
         // champ
         let fr = Rect::from_xywh(44.0, top + 28.0, w - 44.0 - 67.0, 47.0);
-        ui::rrect(c, fr, 12.0, self.theme.c("background-base-lowest"));
-        ui::stroke_rrect(c, fr, 12.0, 1.0, if self.focus == Focus::MembresRecherche { self.theme.c("text-link") } else { self.theme.c("background-mod-strong") });
-        self.icons.draw(c, "MagnifyingGlassIcon", fr.left + 10.0, fr.center_y() - 10.0, 20.0, self.theme.c("icon-default"));
+        ui::rrect(c, fr, 13.0, self.theme.c("ig-surface2"));
+        ui::stroke_rrect(c, fr.with_inset((0.5, 0.5)), 13.0, 1.0, self.theme.c(if self.focus == Focus::MembresRecherche { "ig-accent" } else { "ig-line" }));
+        self.icons.draw(c, "MagnifyingGlassIcon", fr.left + 11.0, fr.center_y() - 9.0, 18.0, self.theme.c("ig-muted"));
         let nom = self.store.channel(ch).and_then(|x| x.name.clone()).unwrap_or_default();
-        let st_chip = self.st(15.0, 500, "text-default");
+        let st_chip = self.st(14.0, 600, "ig-soft");
         let (nw, _) = ui::measure(&self.text, &nom, st_chip);
         let chip_w = (nw + 16.0).min(fr.width() - 52.0);
         let chip = Rect::from_xywh(fr.left + 36.0, fr.center_y() - 15.0, chip_w, 30.0);
-        ui::rrect(c, chip, 6.0, self.theme.c("background-mod-normal"));
+        ui::rrect(c, chip, 10.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, chip.with_inset((0.5, 0.5)), 10.0, 1.0, self.theme.c("ig-line"));
         ui::label_vc(c, &self.text, &nom, chip.left + 8.0, chip.top, chip.height(), st_chip, chip_w - 12.0);
         let q = self.gui.mb.query.clone();
         let tx = chip.right + 8.0;
         let mut cur = tx;
         if !q.is_empty() { cur += ui::label_vc(c, &self.text, &q, tx, fr.top, fr.height(), self.st(15.0, 500, "text-strong"), (fr.right - tx - 34.0).max(10.0)); }
-        if self.focus == Focus::MembresRecherche && self.blink_on() { ui::fill(c, Rect::from_xywh(cur + 1.0, fr.center_y() - 10.0, 1.5, 20.0), self.theme.c("text-default")); }
+        if self.focus == Focus::MembresRecherche && self.blink_on() { ui::fill(c, Rect::from_xywh(cur + 1.0, fr.center_y() - 10.0, 2.0, 20.0), self.theme.c("ig-accent")); }
         self.hits.push((fr, Action::Mb(MA::Focus)));
         if !q.is_empty() {
             ui::circle(c, fr.right - 18.0, fr.center_y(), 9.0, self.theme.c("icon-muted"));
@@ -411,8 +412,7 @@ impl App {
             self.hits.push((Rect::from_xywh(fr.right - 38.0, fr.top, 38.0, fr.height()), Action::Mb(MA::Effacer)));
         }
         // filtres
-        self.icons.draw(c, "FiltersHorizontalIcon", w - 47.0, fr.center_y() - 12.0, 24.0, self.theme.c("icon-default"));
-        self.hits.push((Rect::from_xywh(w - 56.0, top + 24.0, 56.0, 56.0), Action::Mb(MA::Filtres)));
+        self.boite_icone(c, Rect::from_xywh(w - 16.0 - 42.0, fr.center_y() - 21.0, 42.0, 42.0), "FiltersHorizontalIcon", Action::Mb(MA::Filtres));
         self.mb_onglets(c, top);
     }
 
@@ -421,7 +421,7 @@ impl App {
         let w = self.w;
         let ent = self.mb_entete_h();
         let ty = top + ent - 45.0;
-        let st = |app: &App, actif: bool| app.st(16.0, 600, if actif { "text-link" } else { "text-default" });
+        let st = |app: &App, actif: bool| app.st(15.0, if actif { 700 } else { 600 }, if actif { "ig-text" } else { "ig-muted" });
         let mut pos: Vec<(f32, f32)> = vec![];
         let mut x = 16.0;
         for (o, nom) in ONGLETS {
@@ -440,11 +440,11 @@ impl App {
             let (x, tw) = pos[k];
             let actif = *o == self.gui.mb.onglet;
             ui::label_vc(c, &self.text, nom, x - off, ty, 41.0, st(self, actif), tw + 4.0);
-            if actif { ui::rrect_radii(c, Rect::from_xywh(x - off, ty + 40.0, tw, 3.0), [1.5, 1.5, 0.0, 0.0], self.theme.c("text-link")); }
+            if actif { let (cols, pos) = self.theme.flamme(); ui::grad_rrect_radii(c, Rect::from_xywh(x - off, ty + 40.0, tw, 3.0), [1.5, 1.5, 0.0, 0.0], &cols, &pos); }
             self.hits.push((Rect::from_xywh(x - off - 12.0, ty, tw + 24.0, 44.0), Action::Mb(MA::Onglet(*o))));
         }
         c.restore();
-        ui::fill(c, Rect::from_xywh(0.0, top + ent, w, 0.9), self.theme.c("background-mod-subtle"));
+        ui::fill(c, Rect::from_xywh(0.0, top + ent, w, 1.0), self.theme.c("ig-line"));
     }
 
     fn mb_bientot(&mut self, c: &Canvas, list_top: f32) {
@@ -475,10 +475,12 @@ impl App {
             y += self.mb_carte_nouveau_groupe(c, y);
         } else if terme.is_empty() {
             let r = Rect::from_xywh(16.0, y, w - 32.0, 55.0);
-            ui::rrect(c, r, 16.0, self.theme.c("background-surface-higher"));
-            self.icons.draw(c, "SettingsIcon", r.left + 14.0, r.center_y() - 12.0, 24.0, self.theme.c("icon-default"));
-            ui::label_vc(c, &self.text, "Gérer l'accès au salon", r.left + 52.0, r.top, r.height(), self.st(16.0, 500, "text-strong"), r.width() - 90.0);
-            self.icons.draw(c, "ChevronSmallRightIcon", r.right - 38.0, r.center_y() - 12.0, 24.0, self.theme.c("icon-muted"));
+            self.fond_secondaire(c, r, 18.0);
+            let ri = Rect::from_xywh(r.left + 12.0, r.center_y() - 16.0, 32.0, 32.0);
+            ui::rrect(c, ri, 10.0, self.theme.c("ig-surface"));
+            self.icons.draw(c, "SettingsIcon", ri.left + 7.5, ri.top + 7.5, 17.0, self.theme.c("ig-accent"));
+            ui::label_vc(c, &self.text, "Gérer l'accès au salon", r.left + 56.0, r.top, r.height(), self.st(15.0, 500, "ig-text"), r.width() - 90.0);
+            self.icons.draw(c, "ChevronSmallRightIcon", r.right - 32.0, r.center_y() - 9.0, 18.0, self.theme.c("ig-muted"));
             self.hits.push((r, Action::Mb(MA::Acces)));
             y += 55.0;
         }
@@ -501,10 +503,10 @@ impl App {
             if y + 36.0 > list_top && y < bottom {
                 let mut x = 16.0;
                 match emoji {
-                    Some(e) => { x += ui::label_vc(c, &self.text, &e, x, y, 32.0, self.st(21.0, 500, "text-default"), 40.0) + 6.0; }
-                    None => { x += ui::label_vc(c, &self.text, &nom, x, y, 32.0, self.st(16.0, 500, "text-muted"), w - 80.0) + 6.0; }
+                    Some(e) => { x += ui::label_vc(c, &self.text, &e, x, y, 32.0, self.st(18.0, 500, "ig-text"), 40.0) + 6.0; }
+                    None => { x += ui::label_vc(c, &self.text, &nom.to_uppercase(), x + 4.0, y, 32.0, self.st(11.5, 700, "ig-muted"), w - 80.0) + 10.0; }
                 }
-                ui::label_vc(c, &self.text, &format!("— {}", gr.n), x, y, 32.0, self.st(16.0, 500, "text-muted"), 80.0);
+                ui::label_vc(c, &self.text, &format!("— {}", gr.n), x, y, 32.0, self.st(11.5, 700, "ig-muted"), 80.0);
             }
             y += 36.0;
             let nb = gr.lignes.len() + gr.fantomes;
@@ -512,13 +514,13 @@ impl App {
             if carte.bottom > list_top && carte.top < bottom {
                 c.save();
                 c.clip_rrect(RRect::new_rect_xy(carte, 16.0, 16.0), None, true);
-                ui::fill(c, carte, self.theme.c("background-surface-higher"));
+                ui::fill(c, carte, self.theme.c("ig-surface"));
                 for (k, &i) in gr.lignes.iter().enumerate() {
                     let ry = y + k as f32 * LIGNE_H;
                     if ry + LIGNE_H < list_top || ry > bottom { continue; }
                     let Some(MItem::Member(m)) = &items[i] else { continue };
                     derniere = derniere.max(i);
-                    if k > 0 { ui::fill(c, Rect::from_xywh(carte.left + 62.0, ry, carte.width() - 62.0, 0.8), self.theme.c("background-mod-subtle")); }
+                    if k > 0 { ui::fill(c, Rect::from_xywh(carte.left + 62.0, ry, carte.width() - 62.0, 1.0), self.theme.c("ig-line")); }
                     self.mb_ligne(c, g, m, Rect::from_xywh(carte.left, ry, carte.width(), LIGNE_H));
                     self.hits.push((Rect::from_xywh(carte.left, ry, carte.width(), LIGNE_H), Action::Profile(profile::PA::Open(m.user.id, if dm { None } else { Some(gid) }))));
                 }
@@ -528,6 +530,7 @@ impl App {
                     self.mb_fantome(c, ry, k);
                 }
                 c.restore();
+                ui::stroke_rrect(c, carte.with_inset((0.5, 0.5)), 16.0, 1.0, self.theme.c("ig-line"));
             }
             // plage non chargée : abonnement aux plages suivantes quand les fantômes approchent
             if gr.fantomes > 0 && terme.is_empty() && carte.top < bottom { derniere = derniere.max(items.len().saturating_sub(1)); }
@@ -556,10 +559,10 @@ impl App {
         let montre = User { global_name: Some(m.nick.clone().unwrap_or_else(|| u.display_name().to_string())), ..u.clone() };
         let reserve = if u.a_etiquette() { self.app_tag_w(&u) + 6.0 } else { 0.0 };
         let col = self.role_of(g, &m.roles).map(|r| ui::rgb(r.color)).unwrap_or(self.theme.c("text-strong"));
-        let nw = ui::label_bl(c, &self.text, montre.display_name(), x, bl, Style::new(17.0, 600, col), (max - reserve).max(40.0));
+        let nw = ui::label_bl(c, &self.text, montre.display_name(), x, bl, Style::new(15.5, 600, col), (max - reserve).max(40.0));
         let nx = x + nw + 6.0;
         if u.a_etiquette() { self.app_tag(c, &u, nx, bl); }
-        if let Some(a) = &m.activity { ui::label_bl(c, &self.text, a, x, bl + 20.0, self.st(14.0, 500, "text-muted"), max); }
+        if let Some(a) = &m.activity { ui::label_bl(c, &self.text, a, x, bl + 19.0, self.st(12.5, 500, "ig-muted"), max); }
         if hors { c.restore(); }
     }
 
