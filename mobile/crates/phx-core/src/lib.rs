@@ -1049,6 +1049,15 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                         let r = a.req("POST", "/channels/preload-messages").json(&json!({ "channels": ids }));
                         let list: Vec<Value> = match a.call(r, false).await {
                             Ok(r) if r.ok() => r.json().unwrap_or_default(),
+                            // instance sans preload-messages (Fenix) : dernier message de chaque salon, un par un
+                            Ok(r) if r.status == 404 || r.status == 405 => {
+                                let mut v = Vec::new();
+                                for c in &batch {
+                                    let r = a.req("GET", &format!("/channels/{}/messages?limit=1", c.0));
+                                    if let Ok(r) = a.call(r, false).await { if r.ok() { v.extend(r.json::<Vec<Value>>().unwrap_or_default().into_iter().take(1)); } }
+                                }
+                                v
+                            }
                             Ok(r) if r.status >= 500 => { log::warn!("aperçus des MP : HTTP {}", r.status); vec![] } // panne passagère de l'instance
                             Ok(r) => { diag::report("aperçus des MP", &format!("HTTP {}", r.status)); vec![] }
                             Err(e) => { log::warn!("aperçus des MP : {e}"); vec![] }
