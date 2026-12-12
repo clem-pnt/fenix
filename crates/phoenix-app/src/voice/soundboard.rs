@@ -19,8 +19,8 @@ pub fn setting_volume(app: &PhoenixApp) -> f32 {
     phoenix_settings_ui::voice_sounds::soundboard_volume(&app.prefs.synced)
 }
 
-fn decoded() -> &'static Mutex<HashMap<Id, Arc<Pcm>>> {
-    static C: OnceLock<Mutex<HashMap<Id, Arc<Pcm>>>> = OnceLock::new();
+fn decoded() -> &'static Mutex<HashMap<String, Arc<Pcm>>> {
+    static C: OnceLock<Mutex<HashMap<String, Arc<Pcm>>>> = OnceLock::new();
     C.get_or_init(Default::default)
 }
 
@@ -36,25 +36,26 @@ pub fn decode(bytes: &[u8]) -> Option<Pcm> {
     crate::sounds::assets::decode(bytes)
 }
 
-fn download(id: Id) -> Option<Vec<u8>> {
+fn download(url: &str) -> Option<Vec<u8>> {
     if phoenix_api::offline::active() {
         return None;
     }
-    phoenix_base::net::get(&sound_url(id), Some(Duration::from_secs(20)))
+    phoenix_base::net::get(url, Some(Duration::from_secs(20)))
 }
 
 pub fn load(id: Id) -> Option<Arc<Pcm>> {
-    if let Some(p) = decoded().lock().get(&id) {
+    let url = sound_url(id);
+    if let Some(p) = decoded().lock().get(&url) {
         return Some(p.clone());
     }
-    let p = Arc::new(decode(&download(id)?)?);
+    let p = Arc::new(decode(&download(&url)?)?);
     let mut cache = decoded().lock();
     if cache.len() >= 64
-        && let Some(&old) = cache.keys().next()
+        && let Some(old) = cache.keys().next().cloned()
     {
         cache.remove(&old);
     }
-    cache.insert(id, p.clone());
+    cache.insert(url, p.clone());
     Some(p)
 }
 

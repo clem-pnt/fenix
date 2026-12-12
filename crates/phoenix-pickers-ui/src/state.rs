@@ -42,7 +42,6 @@ pub struct OpenPicker {
     pub selected: usize,
     pub hovered: Option<usize>,
     pub tone_open: bool,
-    pub burst: bool,
     pub anchor: Option<Point<Pixels>>,
     pub _sub: Subscription,
 }
@@ -130,18 +129,17 @@ impl Default for SoundboardState {
     }
 }
 
-pub fn placeholder(tab: Tab, reaction: bool, burst: bool) -> SharedString {
+pub fn placeholder(tab: Tab, reaction: bool) -> SharedString {
     match tab {
         Tab::Gif => phoenix_i18n::t!("picker.search_klipy"),
         Tab::Sticker => phoenix_i18n::t!("picker.search_stickers"),
-        Tab::Emoji => phoenix_i18n::t(placeholder_key(reaction, burst), &[]),
+        Tab::Emoji => phoenix_i18n::t(placeholder_key(reaction), &[]),
     }
 }
 
-pub fn placeholder_key(reaction: bool, burst: bool) -> &'static str {
-    match (reaction, burst) {
-        (true, true) => "picker.search_super_reaction",
-        (true, false) => "picker.search_reaction",
-        _ => "picker.search_emoji",
+pub fn placeholder_key(reaction: bool) -> &'static str {
+    match reaction {
+        true => "picker.search_reaction",
+        false => "picker.search_emoji",
     }
 }

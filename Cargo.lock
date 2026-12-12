@@ -7717,13 +7717,11 @@ dependencies = [
 name = "phoenix-desktop"
 version = "0.1.1"
 dependencies = [
- "brotli-decompressor 6.4.1",
  "chrono",
  "futures",
  "gpui-pre",
  "image",
  "libc",
- "memchr",
  "notify-rust",
  "parking_lot 0.13.0",
  "phoenix-api",

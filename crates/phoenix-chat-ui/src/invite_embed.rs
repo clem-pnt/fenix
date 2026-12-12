@@ -379,15 +379,6 @@ fn profile_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePreview
             .flex()
             .items_center()
             .gap(z(2.))
-            .when_some(prof.badge_hash.clone(), |d, h| {
-                d.child(
-                    img(SharedString::from(format!(
-                        "https://cdn.discordapp.com/guild-tag-badges/{}/{h}.png?size=16",
-                        gid.0
-                    )))
-                    .size(z(14.)),
-                )
-            })
             .child(text(12., 16., FontWeight::SEMIBOLD, idx::TEXT_DEFAULT).child(tag))
     });
     let subtle = |s: SharedString| text(14., 18., FontWeight::NORMAL, idx::TEXT_SUBTLE).child(s);

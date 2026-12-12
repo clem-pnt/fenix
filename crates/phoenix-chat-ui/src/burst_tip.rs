@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use gpui::{
     AnyElement, App, Bounds, Context, Entity, FontWeight, InteractiveElement, IntoElement,
     ParentElement, Pixels, SharedString, StatefulInteractiveElement, Styled, anchored, canvas, div,
-    point, prelude::*, px,
+    point, px,
 };
 use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::actions::{ActionReply, ActionRequest};
@@ -20,9 +20,8 @@ pub trait BurstTipHost: PopoutHost {
     fn reactor_hidden(&self, user: Id) -> bool;
     fn reactor_nick(&self, guild: Option<Id>, user: Id) -> Option<SharedString>;
     fn reaction_label(r: &Reaction) -> String;
-    fn reaction_tab(list: &[Reaction], r: &Reaction, burst: bool) -> usize;
+    fn reaction_tab(list: &[Reaction], r: &Reaction) -> usize;
     fn open_reaction_list(&mut self, channel: Id, msg: Id, selected: usize, cx: &mut Context<Self>);
-    fn toggle_burst(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>);
     fn collapse_reaction_emoji(pill: u64);
     fn reaction_emoji_block(
         &self,
@@ -362,15 +361,6 @@ fn bounds_probe(pill: u64) -> AnyElement {
     .into_any_element()
 }
 
-fn body_text(s: impl Into<SharedString>) -> gpui::Div {
-    div()
-        .text_size(z(14.))
-        .line_height(z(18.))
-        .font_weight(FontWeight::NORMAL)
-        .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .child(s.into())
-}
-
 pub fn others_label(n: u32) -> Option<SharedString> {
     let ns = n.to_string();
     match n {
@@ -409,15 +399,6 @@ fn tip_text(line: SharedString, others: Option<SharedString>, hovered: bool) -> 
         .font_weight(FontWeight::NORMAL)
         .text_color(c(tok(idx::TEXT_DEFAULT)))
         .child(styled)
-}
-
-fn nitro_icon() -> gpui::Svg {
-    gpui::svg()
-        .path(phoenix_theme::icons::path("nitro"))
-        .size(z(24.))
-        .flex_none()
-        .mr(z(5.))
-        .text_color(c(tok(idx::TEXT_DEFAULT)))
 }
 
 pub fn layer<H: BurstTipHost>(
@@ -479,13 +460,9 @@ pub fn layer<H: BurstTipHost>(
     });
     let others =
         others_label((if burst { r.burst_count } else { r.count }).saturating_sub(shown_names));
-    let premium = app.backend().has_premium();
     let (ch, id) = (msg.channel, msg.id);
     let e_open = entity.clone();
-    let e_add = entity.clone();
-    let e_unlock = entity.clone();
-    let rc = r.clone();
-    let selected = H::reaction_tab(&msg.reactions, r, burst);
+    let selected = H::reaction_tab(&msg.reactions, r);
     let inner = div()
         .id(("reaction-tip-inner", pill))
         .cursor_pointer()
@@ -514,62 +491,6 @@ pub fn layer<H: BurstTipHost>(
             window.refresh();
             e_open.update(cx, |a, cx| a.open_reaction_list(ch, id, selected, cx));
         });
-    let prompt = div()
-        .mt(z(12.))
-        .pt(z(8.))
-        .border_t_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .w_full()
-        .flex()
-        .items_center();
-    let footer = burst.then(|| {
-        if r.me_burst {
-            prompt
-                .when(premium, |d| d.child(nitro_icon()))
-                .child(body_text(phoenix_i18n::t!("burst.tip_sent")).ml(z(12.)))
-                .into_any_element()
-        } else if premium {
-            prompt
-                .id(("burst-tip-add", pill))
-                .cursor_pointer()
-                .child(nitro_icon())
-                .child(body_text(phoenix_i18n::t!("burst.tip_add")).ml(z(12.)))
-                .on_click(move |_, window, cx| {
-                    cx.stop_propagation();
-                    dismiss::<H>(pill);
-                    window.refresh();
-                    e_add.update(cx, |a, cx| a.toggle_burst(ch, id, &rc, cx));
-                })
-                .into_any_element()
-        } else {
-            prompt
-                .child(
-                    div()
-                        .w_full()
-                        .flex()
-                        .flex_col()
-                        .child(body_text(phoenix_i18n::t!("burst.tip_upsell")))
-                        .child(
-                            div().mt(z(8.)).w_full().flex().child(
-                                phoenix_ui_kit::controls::button_icon(
-                                    ("burst-tip-unlock", pill),
-                                    "nitro",
-                                    phoenix_i18n::t!("burst.tip_unlock"),
-                                    phoenix_ui_kit::controls::BtnKind::Expressive,
-                                )
-                                .flex_1()
-                                .on_click(move |_, window, cx| {
-                                    cx.stop_propagation();
-                                    dismiss::<H>(pill);
-                                    window.refresh();
-                                    e_unlock.update(cx, |a, cx| a.open_nitro_upsell(cx));
-                                }),
-                            ),
-                        ),
-                )
-                .into_any_element()
-        }
-    });
     let card = div()
         .id(("reaction-tip", pill))
         .max_w(z(MAX_W + 32.))
@@ -591,7 +512,6 @@ pub fn layer<H: BurstTipHost>(
         })
         .child(inner)
         .child(states::hover_guard(tip))
-        .children(footer)
         .children(app.reaction_emoji_block(entity, pill, &r.emoji));
     let top = f32::from(b.origin.y);
     let mid = f32::from(b.origin.x + b.size.width / 2.);

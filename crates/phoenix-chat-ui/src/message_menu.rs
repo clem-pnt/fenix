@@ -272,7 +272,7 @@ pub fn message_menu<H: crate::favorites::ReactionPickerHost>(
         );
     }
 
-    let has_reactions = msg.is_some_and(|x| !x.reactions.is_empty());
+    let has_reactions = msg.is_some_and(|x| x.reactions.iter().any(|r| r.count > 0));
     let guild = app.channel(ch).and_then(|c| c.guild);
     let in_guild = guild.is_some();
     let reactions_off = crate::message_ext::gate_for(app, ch).creates_off;

@@ -73,5 +73,4 @@ pub trait PickerHost: phoenix_host::AppHost + PickersHost {
     ) -> gpui::AnyElement;
     fn picker_notify(&self, cx: &mut Context<Self>);
     fn picker_side_width(&self) -> f32;
-    fn picker_mark_burst_education(&mut self);
 }

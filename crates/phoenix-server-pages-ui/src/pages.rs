@@ -5,7 +5,6 @@ use phoenix_model::Id;
 use crate::*;
 
 pub fn prepare<H: Host>(window: &mut Window, cx: &mut Context<H>) {
-    tag_colors::sync_hex(window, cx);
     let areas = with(|s| std::mem::take(&mut s.want_area));
     for (g, k, init, rows) in areas {
         let e = cx.new(|cx| {

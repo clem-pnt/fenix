@@ -197,6 +197,7 @@ fn forum_post_bar<H: ChatPanelsHost>(
         reactions: m
             .reactions
             .iter()
+            .filter(|r| r.count > 0)
             .map(|r| Reaction {
                 emoji: reaction_token(r).into(),
                 ..r.clone()
@@ -220,12 +221,7 @@ fn forum_post_bar<H: ChatPanelsHost>(
         let mut pills = Vec::new();
         if has {
             for (ix, r) in m.reactions.iter().enumerate().take(max) {
-                if r.burst_count > 0 {
-                    pills.push(crate::message_ext::burst_pill(app, &entity, m, ix, r));
-                }
-                if r.count > 0 {
-                    pills.push(crate::message_ext::normal_pill(app, &entity, m, ix, r));
-                }
+                pills.push(crate::message_ext::normal_pill(app, &entity, m, ix, r));
             }
         }
         PostStarter {

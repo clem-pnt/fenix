@@ -63,7 +63,6 @@ pub fn open<H: PickerHost>(
         InputState::new(window, cx).placeholder(placeholder(
             tab,
             matches!(target, EmojiTarget::Reaction { .. }),
-            false,
         ))
     });
     let sub = cx.subscribe_in(
@@ -79,7 +78,6 @@ pub fn open<H: PickerHost>(
     let anchor = (!matches!(target, EmojiTarget::Composer)).then(|| window.mouse_position());
     let grid = grid::build(app, "", matches!(target, EmojiTarget::Reaction { .. }), cx);
     let list = ListState::new(grid.rows.len(), gpui::ListAlignment::Top, px(400.));
-    grid::reset_burst_education();
     cx.global_mut::<Pickers>().open = Some(OpenPicker {
         tab,
         target,
@@ -89,7 +87,6 @@ pub fn open<H: PickerHost>(
         selected: 0,
         hovered: None,
         tone_open: false,
-        burst: false,
         anchor,
         _sub: sub,
     });
@@ -99,7 +96,6 @@ pub fn open<H: PickerHost>(
 
 pub fn close<H: PickerHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
     app.picker_clear_chat_target();
-    grid::reset_burst_education();
     if let Some(op) = cx.global_mut::<Pickers>().open.take() {
         let prefs = &mut cx.global_mut::<Pickers>().prefs;
         prefs.newly_commit();

@@ -948,10 +948,7 @@ fn poll_result<H: SysHost>(
         (votes as f64 * 100. / total as f64).round() as u32
     };
     let emoji_el = emoji.map(|n| {
-        let src: SharedString = match emoji_id {
-            Some(id) => format!("https://cdn.discordapp.com/emojis/{id}.webp?size=48").into(),
-            None => phoenix_text::emoji::twemoji_url(&n).unwrap_or_default(),
-        };
+        let token = emoji_id.map_or_else(|| n.to_string(), |id| format!("<:{n}:{id}>"));
         div()
             .size(z(40.))
             .flex_none()
@@ -960,7 +957,10 @@ fn poll_result<H: SysHost>(
             .flex()
             .items_center()
             .justify_center()
-            .child(gpui::img(src).size(z(22.)))
+            .child(phoenix_media::emoji::emoji_element(
+                &token,
+                f32::from(z(22.)),
+            ))
     });
     let has_image = emoji_el.is_some();
     let description = if victor.is_some() && votes > 0 {

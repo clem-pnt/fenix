@@ -58,7 +58,7 @@ impl BootHost for PhoenixApp {
             .local
             .flag(crate::ui::server_bar::DISCODO_KEY, false)
         {
-            crate::sounds::play("discodo", 1.);
+            crate::sounds::play("reconnect", 1.);
         }
     }
 

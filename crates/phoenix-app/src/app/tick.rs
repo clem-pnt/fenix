@@ -6,10 +6,7 @@ thread_local! {
 
 impl PhoenixApp {
     fn wants_second_tick(&self) -> bool {
-        self.composing.typing.values().any(|v| !v.is_empty())
-            || crate::voice::start_time::ticking()
-            || crate::ui::burst::any_replaying()
-            || crate::ui::modals::burst_upsell::holds_art()
+        self.composing.typing.values().any(|v| !v.is_empty()) || crate::voice::start_time::ticking()
     }
 
     pub(super) fn arm_second_tick(&self, cx: &mut Context<Self>) {
@@ -32,8 +29,6 @@ impl PhoenixApp {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 let more = this.update(cx, |this, cx| {
                     this.expire_typing(cx);
-                    crate::ui::modals::burst_upsell::release_art();
-                    crate::ui::burst::tick(cx);
                     if crate::voice::start_time::ticking() {
                         cx.notify();
                     }

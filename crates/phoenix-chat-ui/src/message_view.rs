@@ -471,7 +471,7 @@ pub fn message<H: ChatViewHost>(
                 .child(edited_marker(edited_at)),
         );
     }
-    if !msg.reactions.is_empty() && app.synced().flag("reactions") {
+    if msg.reactions.iter().any(|r| r.count > 0) && app.synced().flag("reactions") {
         let after_accessory = !msg.attachments.is_empty()
             || msg.embeds.iter().any(|e| show_embed(&e))
             || msg.forward.is_some();

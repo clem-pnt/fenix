@@ -2,7 +2,6 @@ pub mod accept_invite;
 pub mod account_edit;
 pub mod active_threads;
 pub mod app_install;
-pub mod burst_upsell;
 pub mod card;
 pub mod channel_overview;
 pub mod channel_perms;

@@ -374,7 +374,7 @@ fn main() -> anyhow::Result<()> {
                             }
                             "update" => phoenix_app::actions::open_modal(Modal::Update, Some(&mut *window)),
                             "captcha" => phoenix_captcha::preview(),
-                            _ => phoenix_app::actions::open_modal(Modal::BurstUpsell, Some(&mut *window)),
+                            _ => {}
                         }
                     }
                     m if m.starts_with("mod-") => {
@@ -434,9 +434,6 @@ fn main() -> anyhow::Result<()> {
                             guild.owner = Some(me);
                         }
                         app.open_server_settings(g, phoenix_app::ui::modals::server_settings::section_index("menu.gs.tag"), cx);
-                        if m != "gs-tag" && m != "gs-tag-enter" {
-                            phoenix_app::ui::server_pages::tag::set_badge(g, 3);
-                        }
                     }
                     m if m.starts_with("gs-role-") => {
                         let g = phoenix_app::model::Id(100);
@@ -857,15 +854,8 @@ fn main() -> anyhow::Result<()> {
         pump(&mut cx, 10);
         cx.update_window(win.into(), |_, _, cx| {
             v.update(cx, |_, cx| {
-                match scene.as_str() {
-                    "gs-tag-enter" => phoenix_app::ui::server_pages::tag::set_badge(
-                        phoenix_app::model::Id(100),
-                        3,
-                    ),
-                    "gs-tag-emph" => {
-                        phoenix_app::ui::unsaved::block();
-                    }
-                    _ => {}
+                if scene == "gs-tag-emph" {
+                    phoenix_app::ui::unsaved::block();
                 }
                 cx.notify();
             });

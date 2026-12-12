@@ -1,10 +1,8 @@
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, Context, ListOffset, ParentElement, SharedString, Styled, Window, div, list,
-    prelude::*, px,
+    AnyElement, Context, ListOffset, ParentElement, SharedString, Styled, div, list, prelude::*, px,
 };
-use phoenix_backend::backend::Backend;
 use phoenix_media::emoji::emoji_element;
 use phoenix_text::emoji_table as emoji;
 use phoenix_theme::generated::idx;
@@ -16,8 +14,7 @@ use phoenix_ui_kit::{
 
 use crate::{
     grid::{
-        BURST_EDU_DELAY, BURST_EDU_KEY, CellEvents, PickItem, Row, SectionIcon,
-        begin_burst_education, burst_education_started, inspector, item_element, newly_badge,
+        CellEvents, PickItem, Row, SectionIcon, inspector, item_element, newly_badge,
         popular_badge, rail, rail_guild_icon, rail_item, rail_lock, rail_shell, render_row,
     },
     host::{PickerHost, with_host},
@@ -251,33 +248,4 @@ pub fn render_body<H: PickerHost>(cx: &mut Context<H>) -> AnyElement {
                 .child(footer),
         )
         .into_any_element()
-}
-
-fn start_burst_education<H: PickerHost>(app: &H, cx: &mut Context<H>) {
-    if !app.backend().has_premium()
-        || app.local_prefs().flag(BURST_EDU_KEY, false)
-        || burst_education_started()
-    {
-        return;
-    }
-    begin_burst_education();
-    cx.spawn(async move |this, cx| {
-        let _ = this.update(cx, |a, _| a.picker_mark_burst_education());
-        cx.background_executor().timer(BURST_EDU_DELAY).await;
-        let _ = this.update(cx, |_, cx| cx.notify());
-    })
-    .detach();
-}
-
-pub fn burst_toggle<H: PickerHost>(
-    app: &H,
-    on: bool,
-    room_above: bool,
-    window: &mut Window,
-    cx: &mut Context<H>,
-) -> AnyElement {
-    start_burst_education(app, cx);
-    let premium = app.backend().has_premium();
-    let reduced = phoenix_base::prefs::reduced_motion();
-    crate::grid::burst_toggle(premium, on, room_above, reduced, window, cx)
 }

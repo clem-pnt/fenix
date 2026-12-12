@@ -20,9 +20,6 @@ impl PhoenixApp {
         self.vc.pending_entrance_sound =
             ch.filter(|ch| play_sound && Some(*ch) != self.vc.voice_channel);
         crate::voice::soundboard::stop_all();
-        if ch.is_some() {
-            crate::ui::voice_effects::prewarm();
-        }
         self.backend.join_voice(ch).detach_ok_chat();
         crate::voice::on_join_clicked(self, ch);
         cx.notify();

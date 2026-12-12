@@ -190,9 +190,6 @@ pub fn server_tag_chip(tag: &(SharedString, Option<SharedString>), in_reply: boo
         .line_height(z(16.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(tk(idx::TEXT_DEFAULT))
-        .when_some(tag.1.clone(), |d, u| {
-            d.child(img(u).size(z(if in_reply { 12. } else { 14. })).flex_none())
-        })
         .child(tag.0.clone())
 }
 

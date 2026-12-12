@@ -251,7 +251,7 @@ pub fn apps_button<H: 'static>(
     on_click: fn(&mut H, &mut Window, &mut Context<H>),
     cx: &mut Context<H>,
 ) -> gpui::Stateful<gpui::Div> {
-    use phoenix_ui_kit::{hover::key, hover::track, hover_icon};
+    use phoenix_ui_kit::{hover::key, hover::track};
     let ic = c(Palette::INTERACTIVE);
     let k = key(("composer-btn", "apps"));
     phoenix_ui_kit::focus_ring::ring_inset(
@@ -266,33 +266,23 @@ pub fn apps_button<H: 'static>(
             .cursor_pointer()
             .group("apps")
             .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED))))
-            .child(hover_icon::icon(
-                k,
-                phoenix_theme::icons::lottie_icons::Lottie::Activities,
-                false,
-                20. * phoenix_theme::zoom(),
-                (ic, c(tok(idx::INTERACTIVE_TEXT_HOVER))),
-                || {
-                    gpui::svg()
-                        .path(phoenix_theme::icons::path("apps"))
-                        .size(z(20.))
-                        .flex_none()
-                        .text_color(ic)
-                        .group_hover("apps", |s| {
-                            s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))
-                        })
-                        .id("g")
-                        .group_active("apps", |s| {
-                            s.text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))
-                        })
-                        .into_any_element()
-                },
-            ))
+            .child(
+                gpui::svg()
+                    .path(phoenix_theme::icons::path("apps"))
+                    .size(z(20.))
+                    .flex_none()
+                    .text_color(ic)
+                    .group_hover("apps", |s| {
+                        s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))
+                    })
+                    .id("g")
+                    .group_active("apps", |s| {
+                        s.text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE)))
+                    })
+                    .into_any_element(),
+            )
             .child(probe)
-            .on_click(cx.listener(move |a, _, w, cx| {
-                hover_icon::clicked(k);
-                on_click(a, w, cx)
-            })),
+            .on_click(cx.listener(move |a, _, w, cx| on_click(a, w, cx))),
         k,
         8.,
         -4.,

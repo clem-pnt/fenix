@@ -626,16 +626,6 @@ fn main() -> anyhow::Result<()> {
     if let Some(at) = point("PHX_MOUSE") {
         move_to(&mut cx, at)?;
         pump(&mut cx, 4);
-        if let Ok(spec) = std::env::var("PHX_HOVER_ANIM") {
-            for ms in spec.split(',').filter_map(|v| v.trim().parse::<u64>().ok()) {
-                phoenix_app::ui::hover_icon::freeze(Some(std::time::Duration::from_millis(ms)));
-                snap(
-                    &mut cx,
-                    &format!("{}-t{ms:04}.png", out.trim_end_matches(".png")),
-                )?;
-            }
-            phoenix_app::ui::hover_icon::freeze(None);
-        }
         if let Some(away) = point("PHX_MOUSE_LEAVE") {
             move_to(&mut cx, away)?;
             pump(&mut cx, 4);

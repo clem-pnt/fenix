@@ -64,7 +64,7 @@ pub fn switch_tab<H: PickerHost>(app: &mut H, tab: Tab, window: &mut Window, cx:
     let input = op.input.clone();
     input.update(cx, |s, cx| {
         s.set_value("", window, cx);
-        s.set_placeholder(placeholder(tab, false, false), window, cx);
+        s.set_placeholder(placeholder(tab, false), window, cx);
         s.focus(window, cx);
     });
     crate::control::ensure_tab_data(app, tab, cx);
@@ -176,8 +176,7 @@ pub fn render_picker<H: PickerHost>(
     cx: &mut Context<H>,
 ) -> Option<AnyElement> {
     let op = cx.global::<Pickers>().open.as_ref()?;
-    let (tab, target, anchor, input, burst) =
-        (op.tab, op.target, op.anchor, op.input.clone(), op.burst);
+    let (tab, target, anchor, input) = (op.tab, op.target, op.anchor, op.input.clone());
     let has_tabs = matches!(target, EmojiTarget::Composer);
     let ph = if has_tabs { PICKER_H } else { PICKER_H_NO_TABS };
     let vp = window.viewport_size();
@@ -244,15 +243,6 @@ pub fn render_picker<H: PickerHost>(
         .gap(px(12.))
         .child(search_box(&input));
     if tab == Tab::Emoji {
-        if matches!(target, EmojiTarget::Reaction { .. }) {
-            header = header.child(crate::emoji_view::burst_toggle(
-                app,
-                burst,
-                top > 120.,
-                window,
-                cx,
-            ));
-        }
         header = header.child(crate::grid::tone_button(cx));
         if has_tabs {
             header = header.child(add_emoji_button());
@@ -296,24 +286,6 @@ pub fn render_picker<H: PickerHost>(
                         spread_radius: px(0.),
                         inset: false,
                     }])
-                    .when(burst, |d| {
-                        d.shadow(vec![
-                            gpui::BoxShadow {
-                                color: tk(idx::BACKGROUND_BRAND),
-                                offset: gpui::point(px(0.), px(0.)),
-                                blur_radius: px(0.),
-                                spread_radius: px(2.),
-                                inset: false,
-                            },
-                            gpui::BoxShadow {
-                                color: tk(idx::BACKGROUND_BRAND).opacity(0.5),
-                                offset: gpui::point(px(0.), px(0.)),
-                                blur_radius: px(100.),
-                                spread_radius: px(0.),
-                                inset: false,
-                            },
-                        ])
-                    })
                     .when(embed.is_some(), |d| {
                         d.rounded(px(0.))
                             .border_0()
@@ -424,10 +396,8 @@ mod tests {
 
     #[test]
     fn reaction_pickers_use_the_client_search_placeholders() {
-        assert_eq!(placeholder_key(false, false), "picker.search_emoji");
-        assert_eq!(placeholder_key(true, false), "picker.search_reaction");
-        assert_eq!(placeholder_key(true, true), "picker.search_super_reaction");
-        assert_eq!(placeholder_key(false, true), "picker.search_emoji");
+        assert_eq!(placeholder_key(false), "picker.search_emoji");
+        assert_eq!(placeholder_key(true), "picker.search_reaction");
     }
 
     #[test]

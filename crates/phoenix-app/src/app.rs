@@ -284,9 +284,6 @@ impl PhoenixApp {
         }
         self.vc.voice_channel = self.vc.pending_own_voice.take().or(in_call);
         crate::voice::roster::reapply(self);
-        if self.vc.voice_channel.is_some() {
-            crate::ui::voice_effects::prewarm();
-        }
         for ch in r.dm_channels {
             if ch.guild.is_none() && !self.channels.contains_key(&ch.id) {
                 self.dms.push(ch.id);
@@ -644,7 +641,6 @@ impl PhoenixApp {
                     crate::voice::roster::reset(self);
                 }
                 if channel.is_some() {
-                    crate::ui::voice_effects::prewarm();
                     self.vc.voice_taken_elsewhere = None;
                 }
                 self.vc.voice_channel = channel;

@@ -73,23 +73,6 @@ pub fn call_key(id: &'static str) -> u64 {
     phoenix_ui_kit::hover::key(("call-btn", id))
 }
 
-pub fn anim(
-    id: &'static str,
-    kind: phoenix_theme::icons::lottie_icons::Lottie,
-    on: bool,
-    color: Hsla,
-    fallback: gpui::Svg,
-) -> AnyElement {
-    phoenix_ui_kit::hover_icon::icon(
-        call_key(id),
-        kind,
-        on,
-        20. * phoenix_theme::zoom(),
-        (color, color),
-        || fallback.into_any_element(),
-    )
-}
-
 pub fn named(name: &str, size: f32, color: Hsla) -> gpui::Svg {
     glyph(phoenix_theme::icons::path(name), size, color)
 }

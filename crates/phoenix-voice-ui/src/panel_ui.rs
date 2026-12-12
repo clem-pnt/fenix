@@ -12,13 +12,13 @@ use phoenix_model::Id;
 use phoenix_settings_ui::slider::{DB_MIN, meter_bar, slider};
 use phoenix_settings_ui::voice_video::{NoiseMode, cameras};
 use phoenix_text::fonts::styled_name;
-use phoenix_theme::icons::{self, lottie_icons::Lottie};
+use phoenix_theme::icons;
 use phoenix_theme::{Palette, c, generated::idx, tok, z};
 use phoenix_ui_kit::context_menu::{self, MenuItem};
 use phoenix_ui_kit::icon::{Icon, icon};
 use phoenix_ui_kit::tag::Tag as _;
 use phoenix_ui_kit::tooltip::Tipped as _;
-use phoenix_ui_kit::{focus_ring, hover, hover_icon};
+use phoenix_ui_kit::{focus_ring, hover};
 use phoenix_voice_session::call::refresh_video_preferences;
 use phoenix_voice_session::prefs::{self, PROFILE_STUDIO, prefs, update};
 use phoenix_voice_session::soundboard::is_user_playing;
@@ -89,33 +89,6 @@ pub fn panel_key(id: &str, red: bool) -> u64 {
     ))
 }
 
-pub fn lottie_glyph(
-    key: u64,
-    kind: Lottie,
-    on: bool,
-    red: bool,
-    fallback: impl FnOnce() -> AnyElement,
-) -> AnyElement {
-    let rest = tk(if red {
-        idx::ICON_FEEDBACK_CRITICAL
-    } else {
-        idx::ICON_SUBTLE
-    });
-    let hover = if red {
-        rest
-    } else {
-        tk(idx::INTERACTIVE_TEXT_HOVER)
-    };
-    hover_icon::icon(
-        key,
-        kind,
-        on,
-        20. * phoenix_theme::zoom(),
-        (rest, hover),
-        fallback,
-    )
-}
-
 pub fn panel_glyph(i: Icon, red: bool) -> AnyElement {
     let g = icon(
         i,
@@ -163,10 +136,6 @@ pub fn audio_button<H: VoicePanelHost>(
     };
     let open = AUDIO_MENU.with(|m| m.borrow().as_ref().is_some_and(|(k, _, _)| *k == kind));
     let hk = hover::key(("audio-btn", format!("{kind:?}")));
-    let lottie = match kind {
-        Audio::Mic => Lottie::Mute,
-        Audio::Deafen => Lottie::Deafen,
-    };
     div()
         .group(group.clone())
         .relative()
@@ -210,7 +179,7 @@ pub fn audio_button<H: VoicePanelHost>(
                 Audio::Mic => "user-panel-mic".into(),
                 Audio::Deafen => "user-panel-deafen".into(),
             })
-            .child(lottie_glyph(hk, lottie, red, red, || panel_glyph(i, red)))
+            .child(panel_glyph(i, red))
             .tip(tip)
             .on_mouse_down(
                 MouseButton::Right,
@@ -652,19 +621,9 @@ fn action_button<H: VoicePanelHost>(
         .flex()
         .items_center()
         .justify_center()
-        .child(hover_icon::icon(
-            hk,
-            Lottie::Activities,
-            false,
-            20. * phoenix_theme::zoom(),
-            (fg, fg),
-            || asset_icon(path, 20. * phoenix_theme::zoom(), fg).into_any_element(),
-        ))
+        .child(asset_icon(path, 20. * phoenix_theme::zoom(), fg).into_any_element())
         .tip(label)
-        .on_click(cx.listener(move |a, _, _, cx| {
-            hover_icon::clicked(hk);
-            a.open_activities(cx)
-        }))
+        .on_click(cx.listener(move |a, _, _, cx| a.open_activities(cx)))
 }
 
 fn camera_button<H: VoicePanelHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
@@ -699,25 +658,18 @@ fn camera_button<H: VoicePanelHost>(app: &H, cx: &mut Context<H>) -> impl IntoEl
         .flex()
         .items_center()
         .justify_center()
-        .child(hover_icon::icon(
-            hk,
-            Lottie::Camera,
-            on,
-            20. * phoenix_theme::zoom(),
-            (fg, fg),
-            || {
-                asset_icon(
-                    if on {
-                        CAMERA
-                    } else {
-                        "icons/call/camera-off.svg"
-                    },
-                    20. * phoenix_theme::zoom(),
-                    fg,
-                )
-                .into_any_element()
-            },
-        ))
+        .child(
+            asset_icon(
+                if on {
+                    CAMERA
+                } else {
+                    "icons/call/camera-off.svg"
+                },
+                20. * phoenix_theme::zoom(),
+                fg,
+            )
+            .into_any_element(),
+        )
         .tip(if on {
             t!("voice.camera_off")
         } else {
@@ -767,14 +719,7 @@ fn screen_button<H: VoicePanelHost>(app: &H, cx: &mut Context<H>) -> impl IntoEl
         .flex()
         .items_center()
         .justify_center()
-        .child(hover_icon::icon(
-            hk,
-            Lottie::Stream,
-            on,
-            20. * phoenix_theme::zoom(),
-            (fg, fg),
-            || asset_icon(SCREEN, 20. * phoenix_theme::zoom(), fg).into_any_element(),
-        ))
+        .child(asset_icon(SCREEN, 20. * phoenix_theme::zoom(), fg).into_any_element())
         .tip(crate::go_live::label(app))
         .on_mouse_down(
             MouseButton::Right,
@@ -964,20 +909,12 @@ pub fn voice_panel<H: VoicePanelHost>(app: &H, cx: &mut Context<H>) -> impl Into
                         .child(
                             panel_button(
                                 "voice-noise",
-                                lottie_glyph(
-                                    panel_key("voice-noise", false),
-                                    Lottie::Krisp,
-                                    noise,
-                                    false,
-                                    || {
-                                        asset_icon(
-                                            if noise { NOISE } else { NOISE_OFF },
-                                            20. * phoenix_theme::zoom(),
-                                            tk(idx::ICON_SUBTLE),
-                                        )
-                                        .into_any_element()
-                                    },
-                                ),
+                                asset_icon(
+                                    if noise { NOISE } else { NOISE_OFF },
+                                    20. * phoenix_theme::zoom(),
+                                    tk(idx::ICON_SUBTLE),
+                                )
+                                .into_any_element(),
                                 false,
                             )
                             .node("button", || "voice-noise".into())
@@ -1020,20 +957,10 @@ pub fn voice_panel<H: VoicePanelHost>(app: &H, cx: &mut Context<H>) -> impl Into
                             }),
                         )
                         .child(
-                            panel_button(
-                                "hangup",
-                                lottie_glyph(
-                                    panel_key("hangup", false),
-                                    Lottie::Disconnect,
-                                    false,
-                                    false,
-                                    || panel_glyph(Icon::PhoneHangup, false),
-                                ),
-                                false,
-                            )
-                            .node("button", || "voice-disconnect".into())
-                            .tip(t!("voice.disconnect"))
-                            .on_click(cx.listener(|a, _, _, cx| a.leave_voice(cx))),
+                            panel_button("hangup", panel_glyph(Icon::PhoneHangup, false), false)
+                                .node("button", || "voice-disconnect".into())
+                                .tip(t!("voice.disconnect"))
+                                .on_click(cx.listener(|a, _, _, cx| a.leave_voice(cx))),
                         ),
                 ),
         )
@@ -1143,7 +1070,7 @@ pub fn voice_user_row<H: VoicePanelHost>(app: &H, entity: &Entity<H>, user: Id) 
                     )
                     .child(app.voice_user_label(user)),
                 )
-                .when_some(tag, |d, t| d.child(server_tag(&t, 12.))),
+                .when_some(tag, |d, t| d.child(server_tag(&t))),
         )
         .child(
             div()

@@ -70,7 +70,7 @@ pub fn bottom_controls<H: AppHost>(
                     section()
                         .child(center_button_full(
                             "call-mic",
-                            anim("call-mic", phoenix_theme::icons::lottie_icons::Lottie::Mute, muted, icon_color(mic_look), icon(mic_i, 20. * phoenix_theme::zoom(), icon_color(mic_look))),
+                            icon(mic_i, 20. * phoenix_theme::zoom(), icon_color(mic_look)).into_any_element(),
                             mic_look,
                             true,
                             Some(std::rc::Rc::new(|a: &mut H, pos: gpui::Point<gpui::Pixels>, cx: &mut Context<H>| a.toggle_call_audio_menu(pos, cx))),
@@ -82,13 +82,7 @@ pub fn bottom_controls<H: AppHost>(
                         ))
                         .child(center_button_full(
                             "call-camera",
-                            anim(
-                                "call-camera",
-                                phoenix_theme::icons::lottie_icons::Lottie::Camera,
-                                video,
-                                icon_color(cam_look),
-                                glyph(if video { "icons/voice/camera.svg" } else { CAMERA_OFF }, 20., icon_color(cam_look)),
-                            ),
+                            glyph(if video { "icons/voice/camera.svg" } else { CAMERA_OFF }, 20., icon_color(cam_look)).into_any_element(),
                             cam_look,
                             true,
                             Some(std::rc::Rc::new(|a: &mut H, pos: gpui::Point<gpui::Pixels>, cx: &mut Context<H>| a.toggle_call_camera_menu(pos, cx))),
@@ -109,7 +103,7 @@ pub fn bottom_controls<H: AppHost>(
                                 .relative()
                                 .child(center_button_full(
                                     "call-screen",
-                                    anim("call-screen", phoenix_theme::icons::lottie_icons::Lottie::Stream, live, icon_color(screen_look), glyph("icons/voice/screen.svg", 20., icon_color(screen_look))),
+                                    glyph("icons/voice/screen.svg", 20., icon_color(screen_look)).into_any_element(),
                                     screen_look,
                                     live,
                                     Some(std::rc::Rc::new(|a: &mut H, _: gpui::Point<gpui::Pixels>, cx: &mut Context<H>| a.toggle_call_tray(false, cx))),
@@ -123,7 +117,7 @@ pub fn bottom_controls<H: AppHost>(
                         )
                         .child(center_button(
                             "call-activity",
-                            anim("call-activity", phoenix_theme::icons::lottie_icons::Lottie::Activities, false, white, glyph("icons/voice/activity.svg", 20., white)),
+                            glyph("icons/voice/activity.svg", 20., white).into_any_element(),
                             Look::Dark,
                             false,
                             phoenix_i18n::t!("voice.start_activity"),
@@ -163,13 +157,7 @@ pub fn bottom_controls<H: AppHost>(
                         .occlude()
                         .tip(hangup_label)
                         .child(if hangup_disconnects {
-                            anim(
-                                "call-disconnect",
-                                phoenix_theme::icons::lottie_icons::Lottie::Disconnect,
-                                false,
-                                hangup_fg,
-                                icon(Icon::PhoneHangup, 20. * phoenix_theme::zoom(), hangup_fg),
-                            )
+                            icon(Icon::PhoneHangup, 20. * phoenix_theme::zoom(), hangup_fg).into_any_element()
                             .into_any_element()
                         } else {
                             glyph(hangup_icon, 20., hangup_fg).into_any_element()

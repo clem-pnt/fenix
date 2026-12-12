@@ -4,7 +4,6 @@ pub mod accounts;
 pub mod active_threads;
 pub mod add_account;
 pub mod app_install;
-pub mod burst_upsell;
 pub use phoenix_modals_ui::channel_overview;
 pub use phoenix_modals_ui::channel_perms;
 pub use phoenix_modals_ui::channel_perms_data;
@@ -156,7 +155,6 @@ pub enum Modal {
     SpamRequests,
     Update,
     ShopPurchase(Box<phoenix_shop_ui::buy::State>),
-    BurstUpsell,
     VoiceStatus(voice_status::State),
     VoicePick(voice_pick::VoicePick),
     VoiceSwitch(voice_pick::VoiceSwitch),
@@ -325,7 +323,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             Modal::SpamRequests => friend_requests::render_spam(app, cx),
             Modal::Update => update::render(cx),
             Modal::ShopPurchase(s) => phoenix_shop_ui::buy::render(app, s, cx),
-            Modal::BurstUpsell => burst_upsell::render(cx),
             Modal::VoiceStatus(s) => voice_status::render(s, cx),
             Modal::VoicePick(p) => voice_pick::render_pick(app, p, cx),
             Modal::VoiceSwitch(s) => voice_pick::render_switch(app, s, cx),
