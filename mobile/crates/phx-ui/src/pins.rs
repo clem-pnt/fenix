@@ -252,7 +252,7 @@ impl App {
         let w = self.w;
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, top + HDR), self.theme.c("background-base-lower"));
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, top + HDR), Action::Ct(CtAction::Noop)));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Ct(CtAction::Pop)));
         match sub {
             Some(s) => {
@@ -270,7 +270,7 @@ impl App {
         let top = self.inset_top;
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lower"));
         let Some(ch) = self.store.channel(chid).cloned() else { return };
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Ct(CtAction::Pop)));
         let mut y = top + HDR + 8.0;
         let (title, icon) = self.channel_title(&ch);

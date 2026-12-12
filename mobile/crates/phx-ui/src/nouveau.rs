@@ -90,7 +90,7 @@ impl App {
 
         // ---- en-tête fixe : retour, titre, champ
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("background-base-lower"));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 20.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 20.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top + 4.0, 56.0, 56.0), Action::Friends(FA::CloseNouveau)));
         ui::label_vc(c, &self.text, "Nouveau message", 71.0, top + 4.0, 56.0, self.st(19.0, 600, "text-strong"), w - 90.0);
         let fr = Rect::from_xywh(16.0, top + 60.0, w - 32.0, 45.0);

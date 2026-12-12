@@ -385,7 +385,7 @@ impl App {
         };
         ui::label_centered(c, &self.text, &titre, Rect::from_xywh(60.0, top + 20.0, w - 120.0, 36.0), self.st(19.0, 700, "text-strong"), Some(1));
         if let Vue::Detail(..) = vue {
-            self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 26.0, 24.0, self.theme.c("icon-default"));
+            self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 26.0, 24.0, self.theme.c("icon-default"));
             self.hits.push((Rect::from_xywh(0.0, top + 14.0, 60.0, 48.0), Action::Evts(EA::BackListe)));
         } else if peut {
             let st = Style::new(18.0, 600, self.theme.c("control-primary-background-default"));
@@ -664,7 +664,7 @@ impl App {
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, zone_haut), self.theme.c("background-base-lowest"));
         ui::label_centered(c, &self.text, &format!("Étape {etape} sur 3"), Rect::from_xywh(60.0, top, w - 120.0, 56.0), self.st(19.0, 500, "text-strong"), Some(1));
         if etape > 1 {
-            self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+            self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
             self.hits.push((Rect::from_xywh(0.0, top, 60.0, 56.0), Action::Evts(EA::CrBack)));
         }
         self.icons.draw(c, "XLargeIcon", w - 16.0 - 24.0, top + 16.0, 24.0, self.theme.c("icon-default"));

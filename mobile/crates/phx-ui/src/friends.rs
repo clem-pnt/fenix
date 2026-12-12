@@ -303,7 +303,7 @@ impl App {
 
     fn header(&mut self, c: &Canvas, title: &str, back: Action, right_w: f32) {
         let top = self.inset_top;
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), back));
         ui::label_vc(c, &self.text, title, 56.0, top, HDR, self.st(17.0, 800, "mobile-text-heading-primary"), self.w - 72.0 - right_w);
     }
@@ -356,7 +356,7 @@ impl App {
 
         // ---- en-tête et recherche (fixes)
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("background-base-lowest"));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Friends(FA::Close)));
         let st = self.st(13.8, 600, "text-brand");
         let lw = ui::measure(&self.text, "Ajouter des amis", st).0;
@@ -410,7 +410,7 @@ impl App {
         // ---- fixes : en-tête, onglets, « Tout effacer »
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("background-base-lowest"));
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, top + HDR), self.theme.c("background-surface-high"));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Friends(FA::CloseRequests)));
         ui::label_centered(c, &self.text, "Demandes d'amis", Rect::from_xywh(56.0, top, w - 112.0, HDR), self.st(17.0, 800, "mobile-text-heading-primary"), Some(1));
         self.icons.draw(c, "SettingsIcon", w - 16.0 - 24.0 - 6.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-strong"));

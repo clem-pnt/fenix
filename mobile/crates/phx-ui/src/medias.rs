@@ -431,7 +431,7 @@ impl App {
         let cw = w - 2.0 * marge;
         // en-tête : retour, titre et nom du salon
         let zone_haut = top + HDR;
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Medias(MA::Close)));
         let salon = self.medias.canal.and_then(|id| self.store.channel(id)).and_then(|ch| ch.name.clone()).unwrap_or_default();
         ui::label_bl(c, &self.text, "Nouveau fil", 54.0, top + 24.0, self.st(17.0, 700, "text-strong"), w - 70.0);

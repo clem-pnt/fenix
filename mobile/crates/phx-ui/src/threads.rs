@@ -149,7 +149,7 @@ impl App {
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("chat-background"));
         ui::fill(c, Rect::from_xywh(0.0, list_top - 0.9, w, 0.9), ui::alpha(Color::WHITE, 0.14));
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, list_top), Action::Ct(CtAction::Noop)));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.4, top + 20.4, 24.0, self.theme.c("icon-muted"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.4, top + 20.4, 24.0, self.theme.c("icon-muted"));
         self.hits.push((Rect::from_xywh(0.0, top, 52.0, hdr), Action::CloseChat));
         let tx = 56.0;
         self.icons.draw(c, "ForumIcon", tx, top + 19.5, 20.0, self.theme.c("icon-muted"));
