@@ -1323,8 +1323,8 @@ mod tests {
 
     #[test]
     fn sections() {
-        assert_eq!(SECTIONS.len(), 22);
-        assert_eq!(section_index("menu.gs.roles"), 8);
+        assert_eq!(SECTIONS.len(), 17);
+        assert_eq!(section_index("menu.gs.roles"), 6);
         for k in SECTIONS {
             assert!(section_icon(k).is_some(), "{k}");
         }
