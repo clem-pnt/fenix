@@ -752,14 +752,6 @@ fn banner<H: crate::Host>(
             .on_click(cx.listener(goto("menu.gs.access"))),
         );
     }
-    buttons = buttons.child(
-        button_sm(
-            "com2-insights",
-            phoenix_i18n::t!("com2.insights"),
-            BtnKind::Secondary,
-        )
-        .on_click(cx.listener(goto("menu.gs.analytics"))),
-    );
     Some(
         div()
             .relative()

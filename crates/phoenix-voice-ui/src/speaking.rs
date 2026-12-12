@@ -45,20 +45,7 @@ pub fn speaking_avatar(user: Option<&User>, size: f32, cdn: Option<u32>, play: b
 }
 
 pub fn speaking_deco_avatar(user: Option<&User>, size: f32, play: bool) -> AnyElement {
-    let face = speaking_avatar(user, size, None, play);
-    match user.and_then(|u| u.decoration.clone()) {
-        Some(deco) => div()
-            .relative()
-            .flex_none()
-            .size(px(size))
-            .child(face)
-            .child(phoenix_ui_kit::deco::layer(
-                phoenix_ui_kit::deco::src(&deco, play),
-                size,
-            ))
-            .into_any_element(),
-        None => face,
-    }
+    speaking_avatar(user, size, None, play)
 }
 
 #[cfg(test)]

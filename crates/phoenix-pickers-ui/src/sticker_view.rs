@@ -112,7 +112,7 @@ pub fn render_body<H: PickerHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
         .as_ref()
         .map(|o| o.input.read(cx).value().trim().to_lowercase())
         .unwrap_or_default();
-    let premium = app.backend().has_premium();
+    let premium = true;
     let sel_guild = app.selected_guild();
     let mut sections: Vec<Section> = Vec::new();
     let mut guilds: Vec<_> = app.guilds().iter().collect();

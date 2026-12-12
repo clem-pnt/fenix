@@ -148,7 +148,7 @@ pub fn can_play(app: &PhoenixApp, sound: &SoundboardSound) -> bool {
     }
     let voice_guild = app.channels.get(&ch).and_then(|c| c.guild);
     let home = sound.guild.filter(|g| g.0 != 0);
-    sound.available && (home.is_none() || home == voice_guild || app.backend.has_premium())
+    sound.available && (home.is_none() || home == voice_guild || true)
 }
 
 pub fn play_own(app: &mut PhoenixApp, sound: SoundboardSound, cx: &mut Context<PhoenixApp>) {

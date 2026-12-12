@@ -206,7 +206,6 @@ pub(crate) fn user(i: usize) -> User {
         verified_bot: n == "clyde",
         tag: p.tag.map(|t| (t.1.into(), p.badge_url().map(Into::into))),
         tag_guild: p.tag.map(|t| Id(t.0)),
-        nameplate: None,
         name_style: match i {
             2 => Some((11, 3, vec![0x691ced])),
             3 => Some((11, 4, vec![0xf42098])),
@@ -214,7 +213,6 @@ pub(crate) fn user(i: usize) -> User {
             5 => Some((11, 8, vec![0xe9a9d5, 0xa9ddf0, 0xb9a7ee, 0xb9eacb])),
             _ => (i % 5 == 1).then(|| (17, 1, Vec::new())),
         },
-        decoration: std::env::var("PHX_MOCK_DECO").ok().map(Into::into),
         flags: if i == 1 && dm_peer_state().as_deref() == Some("provisional") {
             User::PROVISIONAL_ACCOUNT
         } else {
@@ -466,8 +464,6 @@ impl MockBackend {
                     activity,
                     nick: None,
                     avatar: None,
-                    decoration: None,
-                    nameplate: None,
                     joined_at: None,
                     rejoined: false,
                     premium_since: None,
@@ -1217,12 +1213,6 @@ fn other_active_threads(parent: &Channel) -> Vec<Channel> {
 
 const DEMO_INVITE: &str = "phoenix-demo";
 
-const DEMO_WISHLIST: [(&str, &str, &str); 3] = [
-    ("3", "Fall Leaves", "2026-10-02T12:00:00+00:00"),
-    ("5", "Ramen", "2026-11-25T12:00:00+00:00"),
-    ("6", "Koi Pond", "2026-11-27T12:00:00+00:00"),
-];
-
 const DEMO_EMOJIS: [(u64, &str); 3] = [
     (1572196395941892188, "a_Kanna1"),
     (1572196427612815391, "a_Kanna2"),
@@ -1275,30 +1265,6 @@ fn demo_gif_search(query: &str) -> Vec<phoenix_backend::types::pickers::GifItem>
 }
 
 impl Backend for MockBackend {
-    fn shop_storefront(&self) -> BoxFuture<serde_json::Value> {
-        let v = parity::shop("storefront");
-        Box::pin(async move { Ok(v) })
-    }
-    fn shop_home(&self) -> BoxFuture<serde_json::Value> {
-        let v = parity::shop_home();
-        Box::pin(async move { Ok(v) })
-    }
-    fn storefront_promotions(&self) -> BoxFuture<serde_json::Value> {
-        let v = parity::shop_promo("promotions");
-        Box::pin(async move { Ok(v) })
-    }
-    fn sequenced_offers(&self) -> BoxFuture<serde_json::Value> {
-        let v = parity::shop_promo("sequenced_offers");
-        Box::pin(async move { Ok(v) })
-    }
-    fn game_shops(&self) -> BoxFuture<serde_json::Value> {
-        let v = parity::shop("game_shops");
-        Box::pin(async move { Ok(v) })
-    }
-    fn game_storefront(&self, _app: u64) -> BoxFuture<serde_json::Value> {
-        let v = parity::shop("game_storefront");
-        Box::pin(async move { Ok(v) })
-    }
     fn guild_permissions(&self, guild: Id) -> u64 {
         parity::guild_permissions(guild)
     }
@@ -1491,52 +1457,6 @@ impl Backend for MockBackend {
                 .collect())
         })
     }
-    fn activity_shelf(&self, _guild: Option<Id>) -> BoxFuture<serde_json::Value> {
-        let act = |id: u64, rank: i64| serde_json::json!({"application_id": id.to_string(), "shelf_rank": rank});
-        let app = |id: u64, name: &str, desc: &str, max: u64| serde_json::json!({"id": id.to_string(), "name": name, "description": desc, "max_participants": max});
-        let v = serde_json::json!({
-            "activities": [act(9004, 1), act(9001, 2), act(9003, 3), act(9006, 4)],
-            "applications": [
-                app(9001, "Pixel Garden", "Grow a shared garden with friends.", 8),
-                app(9003, "Tiny Racers", "Quick races for up to eight players.", 8),
-                app(9004, "Watch Party", "Watch videos together in sync.", 0),
-                app(9006, "Sudoku Club", "Solve the daily grid together.", 4),
-            ],
-            "assets": {}
-        });
-        Box::pin(async move { Ok(v) })
-    }
-    fn directory_get(&self, path: String) -> BoxFuture<serde_json::Value> {
-        let v = if path.contains("/sessions/demo-session/") {
-            serde_json::json!({"button_urls": ["https://github.com/clem-pnt/fenix", "https://github.com/clem-pnt/fenix/releases"]})
-        } else {
-            demo_directory_app(&path).unwrap_or(serde_json::Value::Null)
-        };
-        Box::pin(async move { Ok(v) })
-    }
-    fn app_directory_collections(&self, _locale: String) -> BoxFuture<serde_json::Value> {
-        let app = |id: u64, name: &str, desc: &str, pos: i64| serde_json::json!({"type": 1, "position": pos, "application": {"id": id.to_string(), "name": name, "description": desc}});
-        let v = serde_json::json!([
-            {"title": "Promoted", "type": 5, "position": 1, "application_directory_collection_items": [
-                app(9001, "Pixel Garden", "Grow a shared garden with friends.", 1),
-                app(9002, "Word Ladder", "One daily word puzzle for the whole server.", 2),
-                app(9003, "Tiny Racers", "Quick races for up to eight players.", 3),
-                app(9004, "Watch Party", "Watch videos together in sync.", 4),
-            ]},
-            {"title": "Puzzle Games", "type": 4, "position": 2, "application_directory_collection_items": [
-                app(9002, "Word Ladder", "One daily word puzzle for the whole server.", 1),
-                app(9005, "Hex Tiles", "Slide hexagons into place.", 2),
-                app(9006, "Sudoku Club", "Solve the daily grid together.", 3),
-                app(9007, "Block Drop", "Clear lines before the stack fills.", 4),
-                app(9008, "Maze Run", "Find the exit first.", 5),
-            ]},
-            {"title": "Chill Together", "type": 4, "position": 3, "application_directory_collection_items": [
-                app(9004, "Watch Party", "Watch videos together in sync.", 1),
-                app(9009, "Sketchboard", "Draw on one canvas.", 2),
-            ]},
-        ]);
-        Box::pin(async move { Ok(v) })
-    }
     fn notify_prefs(&self) -> Option<Arc<phoenix_backend::types::notify_prefs::NotifyPrefs>> {
         static PREFS: std::sync::OnceLock<Arc<phoenix_backend::types::notify_prefs::NotifyPrefs>> =
             std::sync::OnceLock::new();
@@ -1556,149 +1476,6 @@ impl Backend for MockBackend {
             }
             Arc::new(p)
         }).clone())
-    }
-    fn games(&self, ids: Vec<u64>) -> BoxFuture<Vec<phoenix_backend::types::profile_games::Game>> {
-        let games = ids
-            .into_iter()
-            .filter(|i| *i == 50)
-            .map(|id| phoenix_backend::types::profile_games::Game {
-                id,
-                name: "Ferris Quest".into(),
-                cover: None,
-                icon: Some(NAMES[5].avatar_url().into()),
-            })
-            .collect();
-        Box::pin(async move { Ok(games) })
-    }
-    fn profile_widgets(
-        &self,
-        user: Id,
-    ) -> BoxFuture<Vec<phoenix_backend::types::profile_widgets::AppWidget>> {
-        let widgets: Vec<_> = (user == ME)
-            .then(parity::account_widget)
-            .flatten()
-            .into_iter()
-            .collect();
-        Box::pin(async move { Ok(widgets) })
-    }
-    fn game_widgets(
-        &self,
-        user: Id,
-    ) -> BoxFuture<Vec<phoenix_backend::types::profile_games::GameWidget>> {
-        use phoenix_backend::types::profile_games::Game;
-        use phoenix_backend::types::profile_games::GameWidget;
-        use phoenix_backend::types::profile_games::Kind;
-        let g = |id: u64, n: &str| Game {
-            id,
-            name: n.to_owned().into(),
-            cover: None,
-            icon: None,
-        };
-        let icon = |id: u64, n: &str, who: usize| Game {
-            icon: Some(NAMES[who].avatar_url().into()),
-            ..g(id, n)
-        };
-        let widgets = if user == Id(2) {
-            vec![
-                GameWidget {
-                    kind: Kind::Favorite,
-                    games: vec![icon(1, "Ferris Quest", 3)],
-                    order: 0,
-                },
-                GameWidget {
-                    kind: Kind::Current,
-                    games: vec![icon(2, "Crab Kart", 5), icon(3, "Borrow Checker", 6)],
-                    order: 1,
-                },
-                GameWidget {
-                    kind: Kind::WantToPlay,
-                    games: vec![icon(5, "Lifetime Legends", 7), g(6, "Cargo Cult")],
-                    order: 2,
-                },
-                GameWidget {
-                    kind: Kind::Played,
-                    games: vec![
-                        icon(4, "Rustlings", 4),
-                        icon(7, "Unsafe Island", 2),
-                        g(8, "Trait Bound"),
-                        g(9, "Macro Maze"),
-                        g(10, "Async Odyssey"),
-                        g(11, "Pin Project"),
-                    ],
-                    order: 3,
-                },
-            ]
-        } else {
-            vec![
-                GameWidget {
-                    kind: Kind::Favorite,
-                    games: vec![g(1, "Ferris Quest")],
-                    order: 1,
-                },
-                GameWidget {
-                    kind: Kind::Played,
-                    games: vec![g(2, "Crab Kart"), g(3, "Borrow Checker"), g(4, "Rustlings")],
-                    order: 2,
-                },
-            ]
-        };
-        Box::pin(async move { Ok(widgets) })
-    }
-    fn wishlist(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::wishlist::WishItem>> {
-        use phoenix_backend::types::wishlist::WishItem;
-        use phoenix_backend::types::wishlist::parse_ms;
-        let it = |sku: &str, name: &str, at: &str| WishItem {
-            name: name.to_owned().into(),
-            image: sku
-                .parse::<usize>()
-                .ok()
-                .map(|i| NAMES[i % NAMES.len()].avatar_url().into()),
-            sku: sku.to_owned().into(),
-            wishlist: "7".into(),
-            added_at: parse_ms(at),
-        };
-        let items = if user == Id(2) {
-            DEMO_WISHLIST
-                .iter()
-                .map(|(sku, name, at)| it(sku, name, at))
-                .collect()
-        } else {
-            Vec::new()
-        };
-        Box::pin(async move { Ok(items) })
-    }
-    fn storefront_skus(
-        &self,
-        skus: Vec<u64>,
-    ) -> BoxFuture<Vec<phoenix_api::rest::collectibles::LookSku>> {
-        let found = DEMO_WISHLIST
-            .iter()
-            .filter_map(|(sku, name, _)| {
-                let id = sku.parse::<u64>().ok().filter(|id| skus.contains(id))?;
-                Some(phoenix_api::rest::collectibles::LookSku {
-                    sku: id,
-                    kind: 1,
-                    name: (*name).to_owned(),
-                    shoppable: true,
-                    item: serde_json::json!({ "staticFrameSrc": NAMES[id as usize % NAMES.len()].avatar_url() }),
-                    summary: "A demo profile effect from the wishlist.".to_owned(),
-                    background: None,
-                    prices: serde_json::Value::Null,
-                })
-            })
-            .collect();
-        Box::pin(async move { Ok(found) })
-    }
-    fn wishlist_acked(&self, user: Id) -> BoxFuture<Option<i64>> {
-        let seen = if parity::load().is_some() {
-            "2026-12-01T00:00:00+00:00"
-        } else {
-            "2026-11-01T00:00:00+00:00"
-        };
-        let at = (user == Id(2))
-            .then(|| phoenix_backend::types::wishlist::parse_ms(seen))
-            .flatten();
-        Box::pin(async move { Ok(at) })
     }
     fn nitro_tier(&self) -> Option<u8> {
         if std::env::var_os("PHX_NO_PREMIUM").is_some() {
@@ -1791,34 +1568,6 @@ impl Backend for MockBackend {
     fn user_affinities(&self) -> BoxFuture<Vec<phoenix_backend::types::friends::Affinity>> {
         Box::pin(async { Ok(profile_mock::affinities()) })
     }
-    fn quests(&self) -> BoxFuture<serde_json::Value> {
-        let v = std::env::var("PHX_MOCK_QUEST").ok().and_then(|p| p.parse::<f64>().ok()).map_or(serde_json::Value::Null, |p| {
-            serde_json::json!({"quests": [{"id": "1", "config": {"expires_at": "2999-01-01T00:00:00+00:00",
-                "messages": {"quest_name": "Phoenix", "game_title": "Ferris Quest", "game_publisher": "Phoenix"},
-                "rewards_config": {"rewards": [{"type": 4, "orb_quantity": 700, "messages": {"name": "700 Orbs"}}]},
-                "task_config_v2": {"tasks": {"PLAY_ON_DESKTOP": {"target": 900}}}},
-                "user_status": {"enrolled_at": "2026-11-20T00:00:00+00:00", "completed_at": null, "claimed_at": null, "dismissed_quest_content": 0,
-                "progress": {"PLAY_ON_DESKTOP": {"value": 900. * p}}}}]})
-        });
-        Box::pin(async move { Ok(v) })
-    }
-    fn quest_decision(&self) -> BoxFuture<serde_json::Value> {
-        let v = (std::env::var("PHX_MOCK_QUEST").as_deref() == Ok("new")).then(|| {
-            serde_json::json!({"creative": {"creative_type": 1, "creative_content": {"id": "2", "expires_at": "2999-01-01T00:00:00+00:00", "assets": {"hero": phoenix_backend::rest::quests::HERO_ART},
-                "messages": {"quest_name": "Ferris Quest", "game_title": "Ferris Quest", "game_publisher": "Phoenix"},
-                "rewards_config": {"rewards": [{"type": 4, "orb_quantity": 700, "messages": {"name": "700 Orbs"}}]},
-                "task_config_v2": {"tasks": {"PLAY_ON_DESKTOP": {"target": 900}}}}}, "user_status": null})
-        });
-        let enrolled = std::env::var("PHX_MOCK_QUEST").ok().and_then(|p| p.parse::<f64>().ok()).map(|p| {
-            serde_json::json!({"creative": {"creative_type": 1, "creative_content": {"id": "1", "expires_at": "2999-01-01T00:00:00+00:00",
-                "messages": {"quest_name": "Phoenix", "game_title": "Ferris Quest", "game_publisher": "Phoenix"},
-                "rewards_config": {"rewards": [{"type": 4, "orb_quantity": 700, "messages": {"name": "700 Orbs"}}]},
-                "task_config_v2": {"tasks": {"PLAY_ON_DESKTOP": {"target": 900}}}}},
-                "user_status": {"quest_id": "1", "enrolled_at": "2026-11-20T00:00:00+00:00", "completed_at": null, "claimed_at": null, "dismissed_quest_content": 0,
-                "progress": {"PLAY_ON_DESKTOP": {"value": 900. * p}}}})
-        });
-        Box::pin(async move { Ok(v.or(enrolled).unwrap_or(serde_json::Value::Null)) })
-    }
     fn emoji_source(&self, emoji: Id) -> BoxFuture<serde_json::Value> {
         let v = crate::showcase::emoji_source(emoji.0);
         Box::pin(async move { Ok(v) })
@@ -1832,83 +1581,6 @@ impl Backend for MockBackend {
     fn sticker_json(&self, sticker: Id, guild: bool) -> BoxFuture<serde_json::Value> {
         let v = crate::showcase::sticker_json(sticker.0, guild);
         Box::pin(async move { Ok(v) })
-    }
-    fn premium_tier2(&self) -> bool {
-        std::env::var_os("PHX_NO_PREMIUM").is_none()
-    }
-    fn premium_group_member(&self) -> bool {
-        parity::boost_wanted()
-    }
-    fn has_premium(&self) -> bool {
-        std::env::var_os("PHX_NO_PREMIUM").is_none()
-    }
-    fn activity_test_mode(&self, app: Id) -> BoxFuture<Option<String>> {
-        Box::pin(async move { Ok((app.0 > 1).then(|| format!("Phoenix Demo App {}", app.0))) })
-    }
-    fn billing(&self) -> BoxFuture<Option<phoenix_backend::types::billing::Billing>> {
-        let n: usize = std::env::var("PHX_MOCK_BILLING")
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(0);
-        if n == 0
-            && let Some(b) = crate::parity::billing()
-        {
-            return Box::pin(async move { Ok(Some(b)) });
-        }
-        Box::pin(async move {
-            Ok((n > 0).then(|| phoenix_backend::types::billing::Billing {
-                country: Some("US".into()),
-                sources: (0..n)
-                    .map(|i| phoenix_backend::types::billing::Source {
-                        brand: "PayPal".into(),
-                        sub: "demo@example.com".into(),
-                        default: i == 0,
-                    })
-                    .collect(),
-                ..Default::default()
-            }))
-        })
-    }
-    fn subscriptions(&self) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
-        let has_nitro = self.nitro_tier() == Some(2);
-        let users: Vec<User> = self
-            .inner
-            .lock()
-            .map(|i| i.users.iter().take(6).cloned().collect())
-            .unwrap_or_default();
-        Box::pin(async move {
-            let mut members: Vec<phoenix_backend::types::subscriptions::Member> = users
-                .into_iter()
-                .enumerate()
-                .map(|(k, user)| phoenix_backend::types::subscriptions::Member {
-                    owner: k == 1,
-                    me: user.id == ME,
-                    user,
-                })
-                .collect();
-            members.sort_by_key(|m| !m.owner);
-            let credits = vec![phoenix_backend::types::subscriptions::Credit {
-                plan: "sp.su.plan_basic_month",
-                tier: 0,
-                months: 1,
-            }];
-            let personal = has_nitro
-                .then(|| phoenix_backend::types::subscriptions::Subscription {
-                    plan: "sp.su.plan_nitro_month",
-                    tier: 2,
-                    period_end: chrono::DateTime::from_timestamp(now() + 30 * 86_400, 0)
-                        .map(|d| d.fixed_offset()),
-                    canceled: false,
-                })
-                .into_iter()
-                .collect();
-            Ok(Some(phoenix_backend::types::subscriptions::Subs {
-                squad: has_nitro
-                    .then_some(phoenix_backend::types::subscriptions::Squad { members }),
-                credits,
-                personal: Some(personal),
-            }))
-        })
     }
     fn update_profile(
         &self,
@@ -2668,10 +2340,6 @@ impl Backend for MockBackend {
             }
             Ok(m)
         })
-    }
-
-    fn orbs_balance(&self) -> BoxFuture<Option<u64>> {
-        Box::pin(async { Ok(Some(114_444)) })
     }
 
     fn send_voice_message(
@@ -3554,32 +3222,6 @@ static ARM_BEFORE_MAIN: extern "C" fn() = {
     arm_before_main
 };
 
-fn demo_directory_app(path: &str) -> Option<serde_json::Value> {
-    let rest = path.strip_prefix("/application-directory-static/applications/")?;
-    let id = rest.split_once('?').map_or(rest, |(id, _)| id);
-    if let Some(id) = id.strip_suffix("/similar") {
-        id.parse::<u64>().ok()?;
-        return Some(serde_json::json!([]));
-    }
-    let (name, desc) = match id.parse::<u64>().ok()? {
-        9001 => ("Pixel Garden", "Grow a shared garden with friends."),
-        9002 => ("Word Ladder", "One daily word puzzle for the whole server."),
-        9003 => ("Tiny Racers", "Quick races for up to eight players."),
-        9004 => ("Watch Party", "Watch videos together in sync."),
-        9005 => ("Hex Tiles", "Slide hexagons into place."),
-        9006 => ("Sudoku Club", "Solve the daily grid together."),
-        9007 => ("Block Drop", "Clear lines before the stack fills."),
-        _ => return None,
-    };
-    Some(serde_json::json!({
-        "id": id,
-        "name": name,
-        "description": desc,
-        "categories": [{"id": 2, "name": "Games"}],
-        "directory_entry": {"short_description": desc, "guild_count": 12400, "supported_locales": ["en-US", "fr"]},
-    }))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3659,23 +3301,6 @@ mod tests {
             }
         }
         assert!(b.guild_tag(DEMO_TAG_GUILD).is_some());
-    }
-
-    #[test]
-    fn demo_server_badge_resolves_to_a_real_cdn_badge() {
-        let fake = phoenix_backend::rest::guild_tag::badge_url(
-            DEMO_TAG_GUILD,
-            crate::demo_media::SERVER_TAG_BADGE,
-            32,
-        );
-        assert_eq!(
-            crate::demo_media::alias(&fake),
-            Some(crate::demo_media::server_badge_url(32))
-        );
-        assert_eq!(
-            crate::demo_media::alias(&crate::demo_media::server_badge_url(16)),
-            None
-        );
     }
 
     #[test]

@@ -19,7 +19,6 @@ use phoenix_ui_kit::{
 
 use crate::{
     autocomplete::{COMPOSER_MIN_H, Kind, max_height},
-    game_mention::{self, GameHit},
     tk,
 };
 
@@ -58,8 +57,6 @@ pub enum Item {
         color: Option<u32>,
     },
     Everyone(&'static str),
-    GameEntry,
-    Game(GameHit),
     Channel(Id),
     Sticker {
         data: StickerData,
@@ -93,32 +90,6 @@ pub fn dismiss(cx: &mut App) {
     }
 }
 
-pub fn game_items(hits: Vec<GameHit>) -> Vec<Item> {
-    hits.into_iter().map(Item::Game).collect()
-}
-
-pub fn games_arrived<H: AppHost>(_host: &H, cx: &mut Context<H>) {
-    let Some(a) = cx
-        .try_global::<Autocomplete>()
-        .and_then(|a| a.active.as_ref())
-    else {
-        return;
-    };
-    if a.kind != Kind::Game {
-        return;
-    }
-    let items = game_items(
-        game_mention::closest(&a.query)
-            .map(|(_, r)| r)
-            .unwrap_or_default(),
-    );
-    if let Some(a) = cx.global_mut::<Autocomplete>().active.as_mut() {
-        a.selected = a.selected.min(items.len().saturating_sub(1));
-        a.items = items;
-    }
-    cx.notify();
-}
-
 pub fn insertion(item: &Item, tone: u8) -> String {
     match item {
         Item::Emoji(PickItem::Unicode(ix)) => emoji::toned(*ix, tone),
@@ -126,8 +97,6 @@ pub fn insertion(item: &Item, tone: u8) -> String {
         Item::User(id) => format!("<@{}>", id.0),
         Item::Role { id, .. } => format!("<@&{}>", id.0),
         Item::Everyone(e) => format!("@{e}"),
-        Item::GameEntry => game_mention::SENTINEL.to_owned(),
-        Item::Game(g) => game_mention::token(g.id),
         Item::Channel(id) => format!("<#{}>", id.0),
         Item::Sticker { .. } => String::new(),
     }
@@ -221,13 +190,6 @@ fn popup<H: AutocompleteHost>(host: &H, max_h: f32, cx: &mut Context<H>) -> Opti
                 phoenix_i18n::t!("ac.channels", q = a.query)
             }
         }
-        Kind::Game => {
-            if a.query.trim().is_empty() {
-                phoenix_i18n::t!("ac.games")
-            } else {
-                phoenix_i18n::t!("ac.games_matching", q = a.query)
-            }
-        }
     };
     let mut rows = Vec::with_capacity(a.items.len());
     for (i, item) in a.items.iter().enumerate() {
@@ -289,19 +251,6 @@ fn popup<H: AutocompleteHost>(host: &H, max_h: f32, cx: &mut Context<H>) -> Opti
                 } else {
                     phoenix_i18n::t!("ac.everyone")
                 }),
-            ),
-            Item::GameEntry => (
-                div().w(z(16.)).child("@").into_any_element(),
-                "@game".into(),
-                Some(phoenix_i18n::t!("ac.game_entry")),
-            ),
-            Item::Game(g) => (
-                match &g.icon {
-                    Some(u) => gpui::img(u.clone()).size(z(16.)).into_any_element(),
-                    None => div().size(z(16.)).into_any_element(),
-                },
-                g.name.clone(),
-                None,
             ),
             Item::Channel(id) => {
                 let ch = host.channel(*id);

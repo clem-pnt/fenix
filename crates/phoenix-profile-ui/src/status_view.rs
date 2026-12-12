@@ -207,15 +207,6 @@ fn render_inner<H: StatusViewHost>(
     if let Some(bio) = i.prof.map(|p| p.bio.clone()).filter(|b| !b.is_empty()) {
         body = body.child(crate::header::bio_block::<H>(bio, true, None));
     }
-    if let Some(w) = crate::board::get(app, me, cx).widgets.first() {
-        let col = crate::widgets::WidgetColors {
-            strong: c(tok(idx::TEXT_STRONG)),
-            muted: c(tok(idx::TEXT_MUTED)),
-            card: c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)),
-            more: false,
-        };
-        body = body.child(crate::widgets::render_compact(w, &col));
-    }
     if presence != Presence::Offline {
         for a in i.acts {
             if let Some(b) = crate::parts::activity_block(a, false, false) {

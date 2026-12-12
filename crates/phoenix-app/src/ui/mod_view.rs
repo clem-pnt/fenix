@@ -123,7 +123,7 @@ impl ModViewHost for PhoenixApp {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.open_tag_popout(guild, tag, badge, at, window, cx);
+        let _ = (guild, tag, badge, at, window, cx);
     }
 
     fn mod_view_message(&mut self, user: Id, cx: &mut Context<Self>) {

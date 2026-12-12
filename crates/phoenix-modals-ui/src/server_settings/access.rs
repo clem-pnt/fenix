@@ -2763,67 +2763,11 @@ fn sub_header(title: SharedString, required: bool, desc: SharedString) -> AnyEle
         .into_any_element()
 }
 
-fn guild_counts<H: ModalsHost>(app: &H, s: &State) -> (Option<u64>, Option<u64>) {
-    let p = s.get("profile");
-    let g = s.guild_json();
-    let pick = |k: &str, alt: &str| {
-        p.and_then(|p| p.get(k))
-            .or_else(|| g.get(alt))
-            .and_then(Value::as_u64)
-    };
-    let members = pick("member_count", "approximate_member_count").or_else(|| {
-        app.guilds()
-            .iter()
-            .find(|x| x.id == s.guild)
-            .and_then(|x| x.member_count)
-            .map(u64::from)
-    });
-    (pick("online_count", "approximate_presence_count"), members)
-}
-
-pub fn card_guild<H: ModalsHost>(app: &H, s: &State) -> super::hooks::DiscoveryCard {
-    let g = s.guild_json();
-    let id = s.guild.0;
-    let name = app
-        .guilds()
-        .iter()
-        .find(|x| x.id == s.guild)
-        .map(|x| x.name.clone())
-        .unwrap_or_else(|| kit::s(g, "name").into());
-    let description = s
-        .access
-        .draft
-        .as_ref()
-        .and_then(|d| d.description.clone())
-        .unwrap_or_else(|| kit::s(g, "description"));
-    let banner: Option<SharedString> = g
-        .get("discovery_splash")
-        .and_then(Value::as_str)
-        .filter(|h| !h.is_empty())
-        .map(|h| {
-            format!(
-                "{}/discovery-splashes/{id}/{h}.jpg?size=480",
-                phoenix_api::instance::base()
-            )
-            .into()
-        });
-    let (online, members) = guild_counts(app, s);
-    super::hooks::DiscoveryCard {
-        id,
-        name,
-        description: description.into(),
-        icon: super::profile::icon_url(id, g, 40),
-        banner,
-        verified: has(g, "VERIFIED"),
-        partnered: has(g, "PARTNERED"),
-        online,
-        members,
-        local_splash: s.uploads.get("discovery_splash").cloned(),
-    }
-}
-
-fn discovery_card<H: ModalsHost>(app: &H, s: &State) -> AnyElement {
-    (super::hooks::get().discovery_card)(&card_guild(app, s), 254., 266.)
+fn discovery_card(s: &State) -> AnyElement {
+    div()
+        .w(z(254.))
+        .child(super::profile::preview(s, s.guild.0))
+        .into_any_element()
 }
 
 fn clear_box(
@@ -3122,7 +3066,7 @@ fn subcategory_select<H: ModalsHost>(
     )
 }
 
-fn discovery_form<H: ModalsHost>(app: &H, s: &State, view: View, cx: &mut Cx<H>) -> AnyElement {
+fn discovery_form<H: ModalsHost>(s: &State, view: View, cx: &mut Cx<H>) -> AnyElement {
     let required = view == View::EligibleDisabled;
     let d = s.access.draft.as_ref();
     let meta = s.get("disc_meta").cloned().unwrap_or(Value::Null);
@@ -3206,7 +3150,7 @@ fn discovery_form<H: ModalsHost>(app: &H, s: &State, view: View, cx: &mut Cx<H>)
                         .child(div().mt(z(16.)).child(desc)),
                 ),
         )
-        .child(discovery_card(app, s));
+        .child(discovery_card(s));
     let (primary_cats, all_cats) = categories(
         s.get("disc_cats").unwrap_or(&Value::Null),
         phoenix_i18n::locale(),
@@ -3898,7 +3842,15 @@ fn check_texts<H: ModalsHost>(
 }
 
 fn discovery_count(n: u64) -> String {
-    (super::hooks::get().group_digits)(n)
+    let digits = n.to_string();
+    let mut out = String::new();
+    for (i, ch) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(ch);
+    }
+    out
 }
 
 fn checklist<H: ModalsHost>(app: &H, s: &State, header: AnyElement, cx: &mut Cx<H>) -> AnyElement {
@@ -4045,7 +3997,7 @@ fn discoverable_block<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyE
                 .into_any_element(),
             cx,
         ),
-        Some(v) => discovery_form(app, s, v, cx),
+        Some(v) => discovery_form(s, v, cx),
     }
 }
 
@@ -4345,7 +4297,7 @@ fn requirement(level: u64) -> Option<AnyElement> {
     )
 }
 
-fn sidebar_card<H: ModalsHost>(app: &H, s: &State) -> (AnyElement, gpui::Background) {
+fn sidebar_card(s: &State) -> (AnyElement, gpui::Background) {
     let lower = c(tok(idx::BACKGROUND_BASE_LOWER));
     let lowest = c(tok(idx::BACKGROUND_BASE_LOWEST));
     if let Some(p) = s.get("profile").filter(|p| p.is_object()) {
@@ -4368,11 +4320,10 @@ fn sidebar_card<H: ModalsHost>(app: &H, s: &State) -> (AnyElement, gpui::Backgro
             bg,
         );
     }
-    let card = (super::hooks::get().discovery_card)(
-        &card_guild(app, s),
-        280.,
-        super::hooks::get().static_card_h,
-    );
+    let card = div()
+        .w(z(280.))
+        .child(super::profile::preview(s, s.guild.0))
+        .into_any_element();
     let (from, to) = icon_gradient(
         palette_url(s)
             .and_then(|u| (super::hooks::get().icon_palette)(&u))
@@ -4913,7 +4864,7 @@ fn preview_modal<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElemen
     if let Some(u) = palette_url(s) {
         (super::hooks::get().ensure_palette)(&u, cx);
     }
-    let (card, gradient) = sidebar_card(app, s);
+    let (card, gradient) = sidebar_card(s);
     let mut content = div()
         .w_full()
         .max_w(z(640.))

@@ -266,9 +266,7 @@ fn insert_system_notice<H: PendingHost>(
         flags: 0,
         tag: None,
         tag_guild: None,
-        nameplate: None,
         name_style: None,
-        decoration: None,
     });
     let notice = Message {
         id: Id(nonce + 1),

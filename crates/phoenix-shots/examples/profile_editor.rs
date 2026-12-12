@@ -126,43 +126,11 @@ impl Backend for ReadOnly {
     fn guild_emojis(&self, g: Id) -> Vec<phoenix_app::ui::pickers::types::GuildEmoji> {
         self.0.guild_emojis(g)
     }
-    fn has_premium(&self) -> bool {
-        self.0.has_premium()
-    }
     fn user_profile(&self, u: Id, g: Option<Id>) -> BoxFuture<phoenix_app::presence::Profile> {
         self.0.user_profile(u, g)
     }
-    fn recent_activity(
-        &self,
-        u: Id,
-    ) -> BoxFuture<Vec<phoenix_app::ui::settings::profile_activity::RecentGame>> {
-        self.0.recent_activity(u)
-    }
-    fn owned_collectibles(
-        &self,
-    ) -> BoxFuture<Vec<phoenix_app::ui::settings::collectibles::Collectible>> {
-        self.0.owned_collectibles()
-    }
-    fn collectibles_shop(&self) -> BoxFuture<phoenix_app::ui::settings::collectibles::ShopCatalog> {
-        self.0.collectibles_shop()
-    }
-    fn collectible_product(
-        &self,
-        sku: u64,
-    ) -> BoxFuture<Option<phoenix_app::ui::settings::collectibles::Collectible>> {
-        self.0.collectible_product(sku)
-    }
-    fn profile_widgets(
-        &self,
-        u: Id,
-    ) -> BoxFuture<Vec<phoenix_app::ui::settings::profile_widgets::AppWidget>> {
-        self.0.profile_widgets(u)
-    }
     fn subscribe_member_ranges(&self, g: Id, c: Id, r: Vec<[u32; 2]>) -> BoxFuture<()> {
         self.0.subscribe_member_ranges(g, c, r)
-    }
-    fn guild_boosts(&self, g: Id) -> Option<(u32, bool)> {
-        self.0.guild_boosts(g)
     }
     fn guild_features(&self, g: Id) -> Vec<String> {
         self.0.guild_features(g)
@@ -296,17 +264,6 @@ fn main() -> anyhow::Result<()> {
                 if let Some(e) = app.settings.as_mut().and_then(|s| s.profile.as_mut()) {
                     e.tab = tab;
                     e.switcher_open = std::env::var_os("PHX_SWITCHER").is_some();
-                }
-                use phoenix_app::ui::settings::collectibles::Kind;
-                let kind = match std::env::var("PHX_PICKER").as_deref() {
-                    Ok("decoration") => Some(Kind::Decoration),
-                    Ok("effect") => Some(Kind::Effect),
-                    Ok("frame") => Some(Kind::Frame),
-                    Ok("nameplate") => Some(Kind::Nameplate),
-                    _ => None,
-                };
-                if let Some(k) = kind {
-                    phoenix_profile_ui::collectible_picker::open(app, k, cx);
                 }
                 cx.notify();
             });

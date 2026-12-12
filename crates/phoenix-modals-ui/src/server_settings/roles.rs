@@ -61,7 +61,6 @@ pub const GRADIENTS: [(&str, u32, u32); 12] = [
 pub enum Tab {
     Display,
     Permissions,
-    Links,
     Members,
 }
 
@@ -120,8 +119,6 @@ pub struct Editor {
     pub icon: Option<IconDraft>,
     pub icon_modal: Option<IconTab>,
     pub icon_too_big: bool,
-    pub links: Option<Value>,
-    pub links_modal: bool,
     pub link_inputs: std::collections::HashMap<String, Entity<InputState>>,
 }
 
@@ -158,8 +155,6 @@ impl Editor {
             icon: None,
             icon_modal: None,
             icon_too_big: false,
-            links: None,
-            links_modal: false,
             link_inputs: std::collections::HashMap::new(),
         }
     }
@@ -170,7 +165,6 @@ impl Editor {
             || self.hoist != self.hoist0
             || self.mention != self.mention0
             || self.icon.is_some()
-            || self.links.is_some()
     }
 
     pub fn reset(&mut self) {
@@ -180,7 +174,6 @@ impl Editor {
         self.mention = self.mention0;
         self.name = None;
         self.icon = None;
-        self.links = None;
         self.link_inputs.clear();
     }
 
@@ -200,7 +193,6 @@ impl Editor {
         self.hoist0 = self.hoist;
         self.mention0 = self.mention;
         self.icon = None;
-        self.links = None;
         self.link_inputs.clear();
     }
 
@@ -365,119 +357,6 @@ pub const LINK_TYPES: [&str; 22] = [
 ];
 
 pub const LINKS_MAX: usize = 10;
-
-fn link_key(v: &Value) -> String {
-    format!(
-        "{}:{}",
-        kit::s(v, "connection_type"),
-        v.get("application_id")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-    )
-}
-
-pub fn link_items(groups: &Value) -> Vec<Value> {
-    groups
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_array)
-        .flatten()
-        .cloned()
-        .collect()
-}
-
-pub fn links_or(groups: &Value) -> bool {
-    groups.as_array().is_some_and(|g| g.len() > 1)
-}
-
-pub fn regroup(items: &[Value], or: bool) -> Value {
-    if !or {
-        return if items.is_empty() {
-            serde_json::json!([])
-        } else {
-            serde_json::json!([items])
-        };
-    }
-    let mut keys: Vec<String> = Vec::new();
-    let mut groups: Vec<Vec<Value>> = Vec::new();
-    for it in items {
-        let k = link_key(it);
-        match keys.iter().position(|x| *x == k) {
-            Some(i) => groups[i].push(it.clone()),
-            None => {
-                keys.push(k);
-                groups.push(vec![it.clone()]);
-            }
-        }
-    }
-    serde_json::json!(groups)
-}
-
-pub fn add_link(groups: &Value, kind: &str) -> Value {
-    let mut items = link_items(groups);
-    items.push(serde_json::json!({ "connection_type": kind }));
-    regroup(&items, links_or(groups))
-}
-
-pub fn add_app_link(groups: &Value, app: &str) -> Value {
-    let mut items = link_items(groups);
-    items.push(serde_json::json!({ "connection_type": super::role_links::APPLICATION, "application_id": app }));
-    regroup(&items, links_or(groups))
-}
-
-pub fn set_rule(groups: &Value, key: &str, field: &str, rule: Option<(i64, String)>) -> Value {
-    regroup(
-        &super::role_links::set_rule(&link_items(groups), key, field, rule),
-        links_or(groups),
-    )
-}
-
-pub fn remove_link(groups: &Value, key: &str) -> Value {
-    let items: Vec<Value> = link_items(groups)
-        .into_iter()
-        .filter(|v| link_key(v) != key)
-        .collect();
-    regroup(&items, links_or(groups))
-}
-
-pub fn link_kinds(groups: &Value) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for it in link_items(groups) {
-        let k = link_key(&it);
-        if !out.contains(&k) {
-            out.push(k);
-        }
-    }
-    out
-}
-
-fn links_call(guild: u64, role: u64) -> phoenix_api::rest::guild_server::ServerCall {
-    phoenix_api::rest::guild_server::ServerCall::RoleConnections {
-        guild: Snowflake(guild),
-        role: Snowflake(role),
-    }
-}
-
-pub fn links_write(guild: u64, e: &Editor) -> Option<AdminCall> {
-    let config = e.links.clone()?;
-    Some(AdminCall::Server(
-        phoenix_api::rest::guild_server::ServerCall::SetRoleConnections {
-            guild: Snowflake(guild),
-            role: Snowflake(e.id),
-            config,
-        },
-    ))
-}
-
-fn set_links(f: impl FnOnce(&Value) -> Value, base: Value) {
-    with_state(|s| {
-        if let Some(e) = s.role.as_mut() {
-            let cur = e.links.clone().unwrap_or(base);
-            e.links = Some(f(&cur));
-        }
-    });
-}
 
 pub const ROLE_ICON_MAX_BYTES: u64 = 256_000;
 
@@ -914,20 +793,7 @@ fn draft_icon(guild: u64, r: &Value, e: &Editor, size: f32) -> AnyElement {
     }
 }
 
-fn pick_role_icon<H: ModalsHost>(a: &mut H, cx: &mut Cx<H>) {
-    let Some(guild) = with_state(|s| s.guild) else {
-        return;
-    };
-    if !a
-        .backend()
-        .guild_features(guild)
-        .iter()
-        .any(|f| f == "ROLE_ICONS")
-    {
-        (super::hooks::get().boost_layer)(guild);
-        cx.notify();
-        return;
-    }
+fn pick_role_icon<H: ModalsHost>(cx: &mut Cx<H>) {
     with_state(|s| {
         if let Some(e) = s.role.as_mut() {
             e.icon_modal = Some(IconTab::Upload);
@@ -1164,7 +1030,6 @@ fn open_editor<H: ModalsHost>(
             e = Editor::new(&r, everyone);
         }
         e.icon_modal = None;
-        e.links_modal = false;
         if members_tab {
             e.tab = Tab::Members;
         }
@@ -1699,7 +1564,7 @@ pub fn list<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
 }
 
 pub fn has_changes(e: &Editor, cx: &gpui::App) -> bool {
-    e.edit(cx).is_some() || e.links.is_some()
+    e.edit(cx).is_some()
 }
 
 fn park_draft(s: &mut State, cx: &gpui::App) -> Option<Editor> {
@@ -1951,7 +1816,6 @@ fn tabs<H: ModalsHost>(e: &Editor, cx: &mut Cx<H>) -> AnyElement {
         vec![
             (Tab::Display, phoenix_i18n::t!("gs.role.tab_display")),
             (Tab::Permissions, phoenix_i18n::t!("gs.role.tab_perms")),
-            (Tab::Links, phoenix_i18n::t!("gs.role.tab_links")),
             (
                 Tab::Members,
                 phoenix_i18n::t!("gs.role.tab_members", n = count),
@@ -2841,7 +2705,7 @@ fn display<H: ModalsHost>(app: &H, s: &State, e: &Editor, cx: &mut Cx<H>) -> Any
                                 phoenix_i18n::t!("gs.role.icon_pick"),
                                 BtnKind::Primary,
                             )
-                            .on_click(cx.listener(|a, _, _, cx| pick_role_icon(a, cx))),
+                            .on_click(cx.listener(|_, _, _, cx| pick_role_icon(cx))),
                         )
                         .when(has_icon(&role, e), |d| {
                             d.child(
@@ -3018,729 +2882,12 @@ fn theme_preview(guild: u64, role: &Value, e: &Editor) -> AnyElement {
     out.into_any_element()
 }
 
-fn platform_icon(kind: &str, size: f32) -> AnyElement {
-    match phoenix_settings_ui::art::connection_icon(kind) {
-        Some((url, app_icon)) => gpui::img(SharedString::from(url))
-            .flex_none()
-            .size(z(size))
-            .when(app_icon, |i| i.rounded(z(size)))
-            .object_fit(gpui::ObjectFit::Contain)
-            .into_any_element(),
-        None => gpui::svg()
-            .path(phoenix_theme::icons::path("chat/link"))
-            .flex_none()
-            .size(z(size))
-            .text_color(c(tok(idx::ICON_DEFAULT)))
-            .into_any_element(),
-    }
-}
-
 fn disabled_when(d: gpui::Stateful<gpui::Div>, off: bool) -> gpui::Stateful<gpui::Div> {
     if off {
         d.opacity(0.5).cursor_not_allowed()
     } else {
         d
     }
-}
-
-fn open_grid<H: ModalsHost>(
-    off: bool,
-    cx: &mut Cx<H>,
-) -> impl Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static {
-    cx.listener(move |_, _, _, cx| {
-        if off {
-            return;
-        }
-        with_state(|s| {
-            if let Some(e) = s.role.as_mut() {
-                e.links_modal = true;
-            }
-        });
-        cx.notify();
-    })
-}
-
-fn integrations_call(guild: phoenix_model::Id) -> phoenix_api::rest::guild_server::ServerCall {
-    phoenix_api::rest::guild_server::ServerCall::Integrations { guild: sf(guild) }
-}
-
-fn link_base(guild: phoenix_model::Id, role: u64) -> Value {
-    (super::hooks::get().cached)(guild, &links_call(guild.0, role))
-        .filter(Value::is_array)
-        .unwrap_or_else(|| serde_json::json!([]))
-}
-
-fn split_link_key(key: &str) -> (&str, &str) {
-    key.split_once(':').unwrap_or((key, ""))
-}
-
-struct RuleView {
-    field: String,
-    title: SharedString,
-    text: SharedString,
-    hook: bool,
-    flag: bool,
-    op: i64,
-}
-
-fn rule_views(key: &str, ints: &Value) -> Vec<RuleView> {
-    use super::role_links as rl;
-    let (kind, app) = split_link_key(key);
-    if kind == rl::APPLICATION {
-        return rl::integration_for(ints, app)
-            .map(rl::app_rules)
-            .unwrap_or_default()
-            .into_iter()
-            .map(|r| RuleView {
-                field: r.field,
-                title: r.name.into(),
-                text: r.description.into(),
-                hook: false,
-                flag: r.flag,
-                op: r.op,
-            })
-            .collect();
-    }
-    rl::rules(kind)
-        .iter()
-        .map(|r| RuleView {
-            field: r.field.to_owned(),
-            title: match r.game {
-                Some(g) => phoenix_i18n::t!(r.title, gameName = phoenix_i18n::t!(g)),
-                None => phoenix_i18n::t!(r.title),
-            },
-            text: if r.flag {
-                phoenix_i18n::t!(r.text)
-            } else {
-                SharedString::new_static(r.text)
-            },
-            hook: !r.flag,
-            flag: r.flag,
-            op: r.op,
-        })
-        .collect()
-}
-
-pub fn prepare_links<H: ModalsHost>(s: &mut State, window: &mut gpui::Window, cx: &mut Cx<H>) {
-    use super::role_links as rl;
-    use gpui_component::input::InputEvent;
-    let guild = s.guild;
-    let Some(role) = s.role.as_ref().map(|e| e.id) else {
-        return;
-    };
-    let ints =
-        (super::hooks::get().cached)(guild, &integrations_call(guild)).unwrap_or(Value::Null);
-    let Some(e) = s.role.as_ref() else { return };
-    let groups = e.links.clone().unwrap_or_else(|| link_base(guild, role));
-    let items = link_items(&groups);
-    let mut want = Vec::new();
-    for key in link_kinds(&groups) {
-        for r in rule_views(&key, &ints).into_iter().filter(|r| !r.flag) {
-            let k = rl::input_key(&key, &r.field);
-            if !e.link_inputs.contains_key(&k) {
-                let init = rl::shown(rl::value_of(&items, &key, &r.field).as_deref(), r.op);
-                want.push((k, key.clone(), r.field, r.op, init));
-            }
-        }
-    }
-    for (k, key, field, op, init) in want {
-        let i = cx.new(|cx| InputState::new(window, cx));
-        i.update(cx, |st, cx| st.set_value(init.to_string(), window, cx));
-        let sub = cx.subscribe_in(&i, window, move |_, st, ev: &InputEvent, _, cx| {
-            if !matches!(ev, InputEvent::Change) {
-                return;
-            }
-            let Ok(n) = st.read(cx).value().trim().parse::<i64>() else {
-                return;
-            };
-            let n = n.max(rl::min_for(op));
-            with_state(|s| {
-                let base = link_base(s.guild, s.role.as_ref().map_or(0, |e| e.id));
-                if let Some(e) = s.role.as_mut() {
-                    let cur = e.links.clone().unwrap_or(base);
-                    if rl::rule_of(&link_items(&cur), &key, &field).is_some() {
-                        e.links = Some(set_rule(&cur, &key, &field, Some((op, rl::stored(n, op)))));
-                    }
-                }
-            });
-            cx.notify();
-        });
-        s.subs.push(sub);
-        if let Some(e) = s.role.as_mut() {
-            e.link_inputs.insert(k, i);
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn rule_row<H: ModalsHost>(
-    ix: usize,
-    last: bool,
-    key: &str,
-    r: &RuleView,
-    items: &[Value],
-    input: Option<&Entity<InputState>>,
-    lock: bool,
-    base: Value,
-    cx: &mut Cx<H>,
-) -> AnyElement {
-    use super::role_links as rl;
-    let on = rl::rule_of(items, key, &r.field).is_some();
-    let typed = input
-        .and_then(|i| i.read(cx).value().trim().parse::<i64>().ok())
-        .map(|n| n.max(rl::min_for(r.op)));
-    let shown =
-        typed.unwrap_or_else(|| rl::shown(rl::value_of(items, key, &r.field).as_deref(), r.op));
-    let body: AnyElement = if r.hook {
-        let raw = phoenix_i18n::t(&r.text, &[("n", &shown.to_string())]);
-        let (plain, ranges) = crate::card::strong_ranges(&raw);
-        div()
-            .child(
-                gpui::StyledText::new(plain).with_highlights(ranges.into_iter().map(|g| {
-                    (
-                        g,
-                        gpui::HighlightStyle {
-                            font_weight: Some(FontWeight::SEMIBOLD),
-                            ..Default::default()
-                        },
-                    )
-                })),
-            )
-            .into_any_element()
-    } else {
-        div().pl(z(4.)).child(r.text.clone()).into_any_element()
-    };
-    let label = div()
-        .flex_1()
-        .min_w_0()
-        .flex()
-        .flex_col()
-        .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .child(text(
-            r.title.clone(),
-            16.,
-            20.,
-            FontWeight::SEMIBOLD,
-            idx::TEXT_DEFAULT,
-        ))
-        .child(
-            div()
-                .w_full()
-                .min_w_0()
-                .whitespace_normal()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .child(body),
-        );
-    let field = r.field.clone();
-    let key_s = key.to_owned();
-    let (op, flag) = (r.op, r.flag);
-    let toggle = phoenix_ui_kit::controls::switch(
-        SharedString::from(format!("ss-role-rule-{ix}-{}", r.field)),
-        on,
-    )
-    .when(lock, |d| d.opacity(0.5))
-    .on_click(cx.listener(move |_, _, _, cx| {
-        if lock {
-            return;
-        }
-        let rule = (!on).then(|| {
-            if flag {
-                (rl::EQUAL, "1".to_owned())
-            } else {
-                (op, rl::stored(shown, op))
-            }
-        });
-        let (key, field) = (key_s.clone(), field.clone());
-        set_links(move |g| set_rule(g, &key, &field, rule), base.clone());
-        cx.notify();
-    }));
-    div()
-        .w_full()
-        .pt(z(16.))
-        .when(!last, |d| d.pb(z(16.)))
-        .border_t_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .flex()
-        .items_center()
-        .child(label)
-        .when(!r.flag, |d| {
-            d.child(
-                div()
-                    .mx(z(16.))
-                    .w(z(50.))
-                    .flex_none()
-                    .relative()
-                    .children(input.map(|i| crate::card::input_box(i).px(z(8.))))
-                    .when(lock || !on, |d| {
-                        d.opacity(0.5).child(
-                            div()
-                                .absolute()
-                                .inset_0()
-                                .cursor(gpui::CursorStyle::OperationNotAllowed)
-                                .on_mouse_down(gpui::MouseButton::Left, |_, _, cx| {
-                                    cx.stop_propagation()
-                                }),
-                        )
-                    }),
-            )
-        })
-        .child(toggle)
-        .into_any_element()
-}
-
-fn links<H: ModalsHost>(app: &H, s: &State, e: &Editor, cx: &mut Cx<H>) -> AnyElement {
-    let role = s
-        .list("roles")
-        .iter()
-        .find(|r| kit::n(r, "id") == e.id)
-        .cloned()
-        .unwrap_or(Value::Null);
-    let lock = locked(app, s, &role);
-    let has_members = e.members.as_ref().is_some_and(|m| !m.is_empty());
-    let fetched = app
-        .server_fetch(s.guild, links_call(s.guild.0, e.id), cx)
-        .filter(Value::is_array)
-        .unwrap_or_else(|| serde_json::json!([]));
-    let groups = e.links.clone().unwrap_or_else(|| fetched.clone());
-    let kinds = link_kinds(&groups);
-    let mut out = div().mt(z(24.)).flex().flex_col();
-    if has_members {
-        out = out.child(
-            div()
-                .mb(z(16.))
-                .p(z(8.))
-                .flex()
-                .items_center()
-                .rounded(z(4.))
-                .border_1()
-                .border_color(c(tok(idx::STATUS_WARNING_BACKGROUND)))
-                .bg(gpui::rgba(0xFAA61A1A))
-                .child(
-                    gpui::svg()
-                        .path(phoenix_theme::icons::path("settings/circle-error"))
-                        .flex_none()
-                        .size(z(40.))
-                        .mr(z(8.))
-                        .text_color(c(tok(idx::STATUS_WARNING_BACKGROUND))),
-                )
-                .child(
-                    text(
-                        phoenix_i18n::t!("gs.role.links_notice"),
-                        14.,
-                        18.,
-                        FontWeight::NORMAL,
-                        idx::TEXT_DEFAULT,
-                    )
-                    .flex_1()
-                    .whitespace_normal(),
-                ),
-        );
-    }
-    if kinds.is_empty() {
-        let off = lock || has_members;
-        let btn = disabled_when(
-            phoenix_ui_kit::controls::button(
-                "ss-role-link-add",
-                phoenix_i18n::t!("gs.role.links_add"),
-                BtnKind::Primary,
-            )
-            .w_full(),
-            off,
-        )
-        .on_click(open_grid(off, cx));
-        return out
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(z(8.))
-                    .child(text(
-                        phoenix_i18n::t!("gs.role.links_title"),
-                        14.,
-                        18.,
-                        FontWeight::MEDIUM,
-                        idx::TEXT_STRONG,
-                    ))
-                    .child(
-                        text(
-                            phoenix_i18n::t!("gs.role.links_desc"),
-                            14.,
-                            18.,
-                            FontWeight::NORMAL,
-                            idx::TEXT_DEFAULT,
-                        )
-                        .mb(z(8.))
-                        .whitespace_normal(),
-                    )
-                    .child(btn),
-            )
-            .into_any_element();
-    }
-    let base = fetched.clone();
-    let clear = disabled_when(
-        div()
-            .id("ss-role-link-clear")
-            .flex_none()
-            .cursor_pointer()
-            .text_size(z(14.))
-            .line_height(z(18.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(c(tok(idx::TEXT_FEEDBACK_CRITICAL)))
-            .hover(|s| s.underline())
-            .child(phoenix_i18n::t!("gs.role.links_clear")),
-        lock,
-    )
-    .on_click(cx.listener(move |_, _, _, cx| {
-        if lock {
-            return;
-        }
-        with_state(|s| {
-            if let Some(e) = s.role.as_mut() {
-                e.links = Some(serde_json::json!([]));
-            }
-        });
-        cx.notify();
-    }));
-    let or = links_or(&groups);
-    let can_or = regroup(&link_items(&groups), true)
-        .as_array()
-        .map_or(0, Vec::len)
-        >= 2;
-    let opts = vec![
-        phoenix_i18n::t!("gs.role.links_any"),
-        phoenix_i18n::t!("gs.role.links_all"),
-    ];
-    let b2 = base.clone();
-    let on_pick: kit::OnPick<H> = std::rc::Rc::new(move |_, i, cx| {
-        set_links(|g| regroup(&link_items(g), i == 0), b2.clone());
-        cx.notify();
-    });
-    let cur = usize::from(!or);
-    let mut select = div().w_full().child(kit::dropdown(
-        s,
-        "role-links-op",
-        opts[cur].clone().into_any_element(),
-        opts,
-        Some(cur),
-        on_pick,
-        cx,
-    ));
-    if lock || !can_or {
-        select = select.opacity(0.5);
-    }
-    let ints = app
-        .server_fetch(s.guild, integrations_call(s.guild), cx)
-        .unwrap_or(Value::Null);
-    let items = link_items(&groups);
-    let mut rows: Vec<AnyElement> = Vec::new();
-    for (i, key) in kinds.iter().enumerate() {
-        let (kind, app_id) = split_link_key(key);
-        let integration = (kind == super::role_links::APPLICATION)
-            .then(|| super::role_links::integration_for(&ints, app_id))
-            .flatten();
-        if kind == super::role_links::APPLICATION && integration.is_none() && !ints.is_null() {
-            continue;
-        }
-        let (label, icon): (SharedString, AnyElement) =
-            match integration.and_then(|i| i.get("application")) {
-                Some(a) => (
-                    kit::s(a, "name").into(),
-                    a.get("bot").map_or_else(
-                        || div().size(z(24.)).into_any_element(),
-                        |b| kit::avatar(kit::user_avatar(b, 48), 24.),
-                    ),
-                ),
-                None => (
-                    phoenix_settings_ui::platforms::platform_label(kind).into(),
-                    platform_icon(kind, 24.),
-                ),
-            };
-        let views = rule_views(key, &ints);
-        let rm_key = key.clone();
-        let b3 = base.clone();
-        let mut card = div()
-            .mb(z(8.))
-            .p(z(16.))
-            .rounded(z(8.))
-            .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .w_full()
-                    .flex()
-                    .items_center()
-                    .when(!views.is_empty(), |d| d.mb(z(16.)))
-                    .child(div().mr(z(4.)).child(icon))
-                    .child(
-                        text(
-                            phoenix_i18n::t!("gs.role.links_must", platformName = label),
-                            16.,
-                            20.,
-                            FontWeight::MEDIUM,
-                            idx::TEXT_DEFAULT,
-                        )
-                        .flex_1(),
-                    )
-                    .child(
-                        disabled_when(
-                            kit::icon_btn(("ss-role-link-rm", i), "close-small", 32., 16., false),
-                            lock,
-                        )
-                        .tooltip(phoenix_ui_kit::tooltip::tip(phoenix_i18n::t!(
-                            "gs.link.remove"
-                        )))
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            if lock {
-                                return;
-                            }
-                            set_links(|g| remove_link(g, &rm_key), b3.clone());
-                            cx.notify();
-                        })),
-                    ),
-            );
-        let last = views.len().saturating_sub(1);
-        for (j, r) in views.iter().enumerate() {
-            let input = e
-                .link_inputs
-                .get(&super::role_links::input_key(key, &r.field));
-            card = card.child(rule_row(
-                i * 16 + j,
-                j == last,
-                key,
-                r,
-                &items,
-                input,
-                lock,
-                base.clone(),
-                cx,
-            ));
-        }
-        rows.push(card.into_any_element());
-    }
-    out = out
-        .child(
-            div()
-                .mb(z(8.))
-                .flex()
-                .items_center()
-                .child(div().flex_1().child(text(
-                    phoenix_i18n::t!("gs.role.links_title"),
-                    14.,
-                    18.,
-                    FontWeight::MEDIUM,
-                    idx::TEXT_STRONG,
-                )))
-                .child(clear),
-        )
-        .child(
-            text(
-                phoenix_i18n::t!("gs.role.links_desc"),
-                14.,
-                18.,
-                FontWeight::NORMAL,
-                idx::TEXT_DEFAULT,
-            )
-            .whitespace_normal(),
-        )
-        .child(
-            div()
-                .mt(z(16.))
-                .flex()
-                .flex_col()
-                .gap(z(8.))
-                .child(text(
-                    phoenix_i18n::t!("gs.role.links_requirements"),
-                    14.,
-                    18.,
-                    FontWeight::MEDIUM,
-                    idx::TEXT_STRONG,
-                ))
-                .child(select),
-        )
-        .child(div().mt(z(16.)).flex().flex_col().children(rows));
-    if items.len() < LINKS_MAX {
-        out = out.child(
-            disabled_when(
-                phoenix_ui_kit::controls::button_icon(
-                    "ss-role-link-more",
-                    "plus-circle",
-                    phoenix_i18n::t!("gs.role.links_add"),
-                    BtnKind::Secondary,
-                )
-                .w_full(),
-                lock,
-            )
-            .on_click(open_grid(lock, cx)),
-        );
-    }
-    out.into_any_element()
-}
-
-pub fn links_modal<H: ModalsHost>(app: &H, s: &State, e: &Editor, cx: &mut Cx<H>) -> AnyElement {
-    let ent = cx.entity();
-    let close: phoenix_ui_kit::modal::Action = std::rc::Rc::new(move |_, cx| {
-        with_state(|s| {
-            if let Some(e) = s.role.as_mut() {
-                e.links_modal = false;
-            }
-        });
-        ent.update(cx, |_, cx| cx.notify());
-    });
-    let fetched = app
-        .server_fetch(s.guild, links_call(s.guild.0, e.id), cx)
-        .filter(Value::is_array)
-        .unwrap_or_else(|| serde_json::json!([]));
-    let groups = e.links.clone().unwrap_or_else(|| fetched.clone());
-    let used: Vec<String> = link_items(&groups)
-        .iter()
-        .map(|v| kit::s(v, "connection_type"))
-        .collect();
-    let ints = app
-        .server_fetch(s.guild, integrations_call(s.guild), cx)
-        .unwrap_or(Value::Null);
-    let tiles = LINK_TYPES
-        .iter()
-        .enumerate()
-        .filter(|(_, k)| !used.iter().any(|u| u == *k))
-        .map(|(i, k)| {
-            let kind = (*k).to_owned();
-            let base = fetched.clone();
-            div()
-                .id(("ss-role-link-tile", i))
-                .mr(z(8.))
-                .mb(z(8.))
-                .size(z(44.))
-                .rounded(z(8.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-                .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
-                .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-                .tooltip(phoenix_ui_kit::tooltip::tip(
-                    phoenix_settings_ui::platforms::platform_label(&kind),
-                ))
-                .child(platform_icon(&kind, 28.))
-                .on_click(cx.listener(move |_, _, _, cx| {
-                    let kind = kind.clone();
-                    set_links(|g| add_link(g, &kind), base.clone());
-                    with_state(|s| {
-                        if let Some(e) = s.role.as_mut() {
-                            e.links_modal = false;
-                        }
-                    });
-                    cx.notify();
-                }))
-                .into_any_element()
-        });
-    let apps: Vec<AnyElement> = super::role_links::linkable_apps(&ints)
-        .iter()
-        .enumerate()
-        .filter_map(|(i, int)| {
-            let a = int.get("application")?;
-            let id = kit::s(a, "id");
-            let base = fetched.clone();
-            let desc = kit::s(a, "description");
-            Some(
-                div()
-                    .id(("ss-role-link-app", i))
-                    .w(z(184.))
-                    .p(z(16.))
-                    .gap(z(12.))
-                    .rounded(z(8.))
-                    .flex()
-                    .items_center()
-                    .cursor_pointer()
-                    .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
-                    .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-                    .children(
-                        a.get("bot")
-                            .map(|b| kit::avatar(kit::user_avatar(b, 64), 32.)),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_shrink(1.)
-                            .min_w_0()
-                            .overflow_hidden()
-                            .child(
-                                text(
-                                    kit::s(a, "name"),
-                                    12.,
-                                    16.,
-                                    FontWeight::SEMIBOLD,
-                                    idx::TEXT_STRONG,
-                                )
-                                .truncate(),
-                            )
-                            .when(!desc.is_empty(), |d| {
-                                d.child(
-                                    text(desc, 12., 16., FontWeight::NORMAL, idx::TEXT_DEFAULT)
-                                        .truncate(),
-                                )
-                            }),
-                    )
-                    .on_click(cx.listener(move |_, _, _, cx| {
-                        let id = id.clone();
-                        set_links(|g| add_app_link(g, &id), base.clone());
-                        with_state(|s| {
-                            if let Some(e) = s.role.as_mut() {
-                                e.links_modal = false;
-                            }
-                        });
-                        cx.notify();
-                    }))
-                    .into_any_element(),
-            )
-        })
-        .collect();
-    let has_apps = !apps.is_empty();
-    let body = div()
-        .flex()
-        .flex_col()
-        .child(
-            div()
-                .mt(z(16.))
-                .mb(z(8.))
-                .mr(z(-8.))
-                .flex()
-                .flex_wrap()
-                .justify_center()
-                .children(tiles),
-        )
-        .when(has_apps, |d| {
-            d.child(
-                text(
-                    phoenix_i18n::t!("gs.link.apps"),
-                    14.,
-                    18.,
-                    FontWeight::MEDIUM,
-                    idx::INTERACTIVE_TEXT_DEFAULT,
-                )
-                .mt(z(16.)),
-            )
-            .child(
-                div()
-                    .mt(z(12.))
-                    .mb(z(16.))
-                    .mr(z(-8.))
-                    .flex()
-                    .flex_wrap()
-                    .gap(z(8.))
-                    .children(apps),
-            )
-        });
-    crate::card::card_with(
-        440.,
-        phoenix_i18n::t!("gs.role.links_modal_title"),
-        None,
-        body.into_any_element(),
-        None,
-        close,
-    )
 }
 
 pub fn member_matches(q: &str, name: &str, tag: &str) -> bool {
@@ -4095,7 +3242,6 @@ pub fn editor<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
     let body = match e.tab {
         Tab::Display => display(app, s, e, cx),
         Tab::Permissions => permissions(app, s, e, cx),
-        Tab::Links => links(app, s, e, cx),
         Tab::Members => members(app, s, e, cx),
     };
     let header = div()
@@ -4493,46 +3639,6 @@ mod tests {
         assert!(has_icon(&r, &e));
         e.icon = Some(IconDraft::Clear);
         assert!(!has_icon(&r, &e));
-    }
-
-    #[test]
-    fn role_links_group_like_the_client() {
-        let empty = json!([]);
-        let one = add_link(&empty, "steam");
-        assert_eq!(one, json!([[{ "connection_type": "steam" }]]));
-        let two = add_link(&one, "twitch");
-        assert_eq!(
-            two,
-            json!([[{ "connection_type": "steam" }, { "connection_type": "twitch" }]])
-        );
-        assert!(!links_or(&two));
-        let any = regroup(&link_items(&two), true);
-        assert_eq!(
-            any,
-            json!([[{ "connection_type": "steam" }], [{ "connection_type": "twitch" }]])
-        );
-        assert!(links_or(&any));
-        assert_eq!(link_kinds(&any), ["steam:", "twitch:"]);
-        let three = add_link(&any, "github");
-        assert_eq!(three.as_array().map(Vec::len), Some(3));
-        let metadata = json!([[{ "connection_type": "steam", "connection_metadata_field": "steam_game_count", "operator": 3, "value": "5" }, { "connection_type": "steam" }]]);
-        assert_eq!(remove_link(&metadata, "steam:"), json!([]));
-        let mut e = Editor::new(&json!({ "id": "6", "name": "Linked" }), false);
-        assert!(links_write(5, &e).is_none());
-        e.links = Some(two.clone());
-        assert!(e.dirty());
-        let w = phoenix_api::rest::guild_manage::build(&links_write(5, &e).unwrap());
-        assert_eq!(
-            (w.method.as_str(), w.path.as_str(), w.body),
-            (
-                "PUT",
-                "/guilds/5/roles/6/connections/configuration",
-                Some(two)
-            )
-        );
-        assert!(!phoenix_backend::guard::read_only_action(
-            &phoenix_backend::types::actions::ActionRequest::Admin(links_write(5, &e).unwrap())
-        ));
     }
 
     #[test]

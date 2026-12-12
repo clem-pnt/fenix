@@ -102,7 +102,6 @@ fn main() -> anyhow::Result<()> {
                         "system" => Page::System,
                         "activity" => Page::ActivityPrivacy,
                         "devices" => Page::Devices,
-                        "connections" => Page::Connections,
                         "notifications" => Page::Notifications,
                         "keybinds" => Page::Keybinds,
                         "language" => Page::Language,
@@ -110,10 +109,6 @@ fn main() -> anyhow::Result<()> {
                         "accessibility" => Page::Accessibility,
                         "voice" => Page::VoiceVideo,
                         "advanced" => Page::Advanced,
-                        "games" => Page::RegisteredGames,
-                        "nitro" => Page::Nitro,
-                        "billing" => Page::Billing,
-                        "subscriptions" => Page::Subscriptions,
                         _ => Page::MyAccount,
                     };
                     if let Some(s) = app.settings.as_mut() {

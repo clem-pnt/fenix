@@ -1,6 +1,5 @@
 use gpui::{Context, SharedString};
 use phoenix_backend::backend::Backend;
-use phoenix_backend::guard::GuardedWrite;
 use phoenix_backend::types::presence::Profile;
 use phoenix_model::Id;
 use phoenix_settings_ui::editor::{Draft, EditorState, diff};
@@ -11,7 +10,6 @@ use crate::editor_view::EditorHost;
 pub trait EditorFlowHost: EditorHost + phoenix_host::AppHost<Settings = SettingsState> {
     fn set_my_display_name(&mut self, name: SharedString);
     fn set_settings(&mut self, settings: SettingsState);
-    fn put_profile_widgets(&mut self, write: GuardedWrite, cx: &mut Context<Self>);
 }
 
 pub fn ed<H: EditorFlowHost>(app: &mut H) -> Option<&mut EditorState> {
@@ -25,11 +23,8 @@ pub fn original<H: EditorFlowHost>(app: &H, scope: Option<Id>) -> Draft {
 pub fn on_escape<H: EditorFlowHost>(s: &mut SettingsState) -> bool {
     if let Some(e) = s.profile.as_mut()
         && (e.switcher_open
-            || e.palette.is_some()
-            || e.picker.is_some()
-            || crate::game_draft::close_picker())
+            || e.palette.is_some())
     {
-        e.picker = None;
         e.switcher_open = false;
         e.palette = None;
         return false;
@@ -67,32 +62,6 @@ pub fn fetch<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
     };
     let (scope, generation) = (e.scope, e.generation);
     let fut = app.backend().user_profile(app.me().id, scope);
-    let wfut = app.backend().profile_widgets(app.me().id);
-    let afut = app.backend().recent_activity(app.me().id);
-    cx.spawn(async move |this, cx| {
-        let Ok(r) = afut.await else { return };
-        let _ = this.update(cx, |this, cx| {
-            if let Some(e) = ed(this)
-                && e.generation == generation
-            {
-                e.recent = r;
-                cx.notify();
-            }
-        });
-    })
-    .detach();
-    cx.spawn(async move |this, cx| {
-        let Ok(w) = wfut.await else { return };
-        let _ = this.update(cx, |this, cx| {
-            if let Some(e) = ed(this)
-                && e.generation == generation
-            {
-                e.widgets = w;
-                cx.notify();
-            }
-        });
-    })
-    .detach();
     cx.spawn(async move |this, cx| {
         let res = fut.await;
         let _ = this.update(cx, |this, cx| {
@@ -165,11 +134,9 @@ pub fn reset<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
         e.avatar_cleared = false;
         e.banner_cleared = false;
         e.theme = e.original.theme;
-        e.game_drafts.clear();
         e.error = None;
         e.rebuild = true;
     }
-    crate::game_draft::reset();
     cx.notify();
 }
 
@@ -200,18 +167,6 @@ pub fn save<H: EditorFlowHost>(app: &mut H, cx: &mut Context<H>) {
         pick(&avatar, e.avatar_cleared),
         pick(&banner, e.banner_cleared),
     );
-    if e.game_drafts.iter().any(|d| !d.games.is_empty()) {
-        let board = crate::board::get(app, app.me().id, cx);
-        let w = phoenix_backend::guard::GuardedWrite::put_profile_widgets(crate::game_draft::body(
-            &e.game_drafts,
-            &board,
-        ));
-        app.put_profile_widgets(w, cx);
-    }
-    if let Some(e) = ed(app) {
-        e.game_drafts.clear();
-    }
-    crate::game_draft::reset();
     if patch.is_empty() {
         cx.notify();
         return;

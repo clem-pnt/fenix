@@ -72,7 +72,6 @@ pub fn render<H: AppHost>(host: &H, cx: &mut Context<H>) -> impl IntoElement {
         .flex()
         .items_center()
         .gap(z(space::xs()))
-        .when_some(host.account_nameplate(m::USER_PANEL_H), |d, l| d.child(l))
         .child(
             a11y::named(div().id("me"), gpui::Role::Button, || {
                 phoenix_i18n::t!("a11y.manage_profile")
@@ -110,7 +109,7 @@ pub fn render<H: AppHost>(host: &H, cx: &mut Context<H>) -> impl IntoElement {
                     4.,
                 )
             })
-            .child(host.self_avatar(32., deco))
+            .child(host.self_avatar(32.))
             .child(
                 div()
                     .flex_1()

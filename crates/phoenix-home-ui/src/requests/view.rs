@@ -376,7 +376,6 @@ fn row<H: FriendsHost>(
                 })),
             )
     };
-    let deco = H::deco_source(u);
     let group: SharedString = format!("req-row-{}", ch.0).into();
     let second_line = div()
         .relative()
@@ -425,10 +424,7 @@ fn row<H: FriendsHost>(
                 .mr(z(12.))
                 .size(z(40.))
                 .flex_none()
-                .child(phoenix_ui_kit::avatar::avatar(u, 40.))
-                .when_some(deco, |d, src| {
-                    d.child(phoenix_ui_kit::deco::layer(src, 40.))
-                }),
+                .child(phoenix_ui_kit::avatar::avatar(u, 40.)),
         )
         .child(
             div()

@@ -44,7 +44,8 @@ impl AutomodHost for PhoenixApp {
         tag: &(SharedString, Option<SharedString>),
         entity: Entity<Self>,
     ) -> AnyElement {
-        crate::ui::tag_popout::clickable(chip, id, guild, tag, entity).into_any_element()
+        let _ = (id, guild, tag, entity);
+        chip.into_any_element()
     }
 
     fn from_now(secs: i64) -> String {

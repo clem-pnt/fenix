@@ -53,13 +53,8 @@ pub fn profile(user: Id, users: &[User]) -> Profile {
         mutual_friends_count: mutual_friends.len(),
         mutual_friends,
         mutual_guild_ids: vec![Id(100), Id(101)],
-        premium_since: Some(1_620_000_000),
         theme: parity.is_none().then_some((0x2b1a5e, 0x8a3ffc)),
         badges: crate::parity::badges(user),
-        decoration: users
-            .iter()
-            .find(|u| u.id == user)
-            .and_then(|u| u.decoration.clone()),
         popular_commands: if bot {
             crate::demo_commands::POPULAR
                 .iter()

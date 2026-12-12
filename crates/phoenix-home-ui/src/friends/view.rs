@@ -723,10 +723,6 @@ fn empty_state<H: FriendsHost>(
 }
 
 thread_local! {
-    static DISCOVERY_ARROW_W: std::cell::Cell<f32> = const { std::cell::Cell::new(20.) };
-}
-
-thread_local! {
     static FRIENDS_SCROLL: gpui::ScrollHandle = gpui::ScrollHandle::new();
 }
 
@@ -946,11 +942,8 @@ fn friend_row<H: FriendsHost>(app: &H, r: &Relationship, cx: &mut Context<H>) ->
                                 .relative()
                                 .size(z(32.))
                                 .child(phoenix_ui_kit::avatar::avatar(u, 32.))
-                                .when_some(H::deco_source(u), |d, src| {
-                                    d.child(phoenix_ui_kit::deco::layer(src, 32.))
-                                })
                         } else {
-                            phoenix_ui_kit::avatar::avatar_with_status_deco(
+                            phoenix_ui_kit::avatar::avatar_with_status_overlay(
                                 u,
                                 32.,
                                 p,
@@ -960,7 +953,6 @@ fn friend_row<H: FriendsHost>(app: &H, r: &Relationship, cx: &mut Context<H>) ->
                                         s.bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
                                     })
                                 },
-                                H::deco_source(u),
                             )
                         }),
                 )
@@ -1296,110 +1288,6 @@ fn add_friend<H: FriendsHost>(app: &H, window: &Window, cx: &mut Context<H>) -> 
                     ),
                 ),
         );
-    let explore_label: SharedString = phoenix_i18n::t!("friends.explore_discovery");
-    let explore_w = {
-        let mut font = phoenix_text::richtext::ui_font();
-        font.weight = FontWeight::MEDIUM;
-        let run = gpui::TextRun {
-            len: explore_label.len(),
-            font,
-            color: c(tok(idx::TEXT_DEFAULT)),
-            background_color: None,
-            underline: None,
-            strikethrough: None,
-        };
-        window
-            .text_system()
-            .shape_line(explore_label.clone(), z(16.), &[run], None)
-            .width
-    };
-    let explore = div()
-        .id("add-friend-discovery")
-        .group("add-friend-discovery")
-        .w_full()
-        .min_w_0()
-        .px(z(6.))
-        .py(z(1.))
-        .flex()
-        .items_center()
-        .rounded(z(8.))
-        .border(hair)
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .bg(c(tok(idx::BACKGROUND_BASE_LOWER)))
-        .hover(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_HOVER))))
-        .active(|s| s.bg(c(tok(idx::INTERACTIVE_BACKGROUND_ACTIVE))))
-        .cursor_pointer()
-        .node("button", || "add-friend-discovery".into())
-        .on_click(cx.listener(|_, _, _, cx| {
-            H::open_discovery_servers();
-            cx.notify();
-        }))
-        .child(
-            div()
-                .m(z(8.))
-                .size(z(36.))
-                .flex_none()
-                .rounded(z(8.))
-                .bg(c(tok(idx::GREEN_360)))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    gpui::svg()
-                        .path(phoenix_theme::icons::path("compass"))
-                        .size(z(24.))
-                        .text_color(gpui::white()),
-                ),
-        )
-        .child(
-            div()
-                .flex_initial()
-                .flex_basis(explore_w)
-                .min_w_0()
-                .text_size(z(16.))
-                .line_height(z(20.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(c(tok(idx::TEXT_DEFAULT)))
-                .child(explore_label),
-        )
-        .child({
-            let w = DISCOVERY_ARROW_W.with(std::cell::Cell::get);
-            div()
-                .relative()
-                .flex_initial()
-                .flex_basis(z(20.))
-                .min_w_0()
-                .h(z(20.))
-                .ml_auto()
-                .mr(z(16.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    gpui::svg()
-                        .path(phoenix_theme::icons::path("friends/discovery-arrow"))
-                        .flex_none()
-                        .size(gpui::px(w))
-                        .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
-                        .group_hover("add-friend-discovery", |s| {
-                            s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER)))
-                        }),
-                )
-                .child(
-                    gpui::canvas(
-                        |b, window, _| {
-                            let side = f32::from(b.size.width).min(f32::from(b.size.height));
-                            if (DISCOVERY_ARROW_W.with(std::cell::Cell::get) - side).abs() > 0.1 {
-                                DISCOVERY_ARROW_W.with(|c| c.set(side));
-                                window.refresh();
-                            }
-                        },
-                        |_, _, _, _| {},
-                    )
-                    .absolute()
-                    .inset_0(),
-                )
-        });
     div()
         .id("add-friend-page")
         .size_full()
@@ -1444,25 +1332,5 @@ fn add_friend<H: FriendsHost>(app: &H, window: &Window, cx: &mut Context<H>) -> 
                 )
                 .child(form_box)
                 .child(message),
-        )
-        .child(
-            div()
-                .flex_none()
-                .px(z(30.))
-                .py(z(20.))
-                .flex()
-                .flex_col()
-                .gap(z(8.))
-                .child(heading(phoenix_i18n::t!("friends.other_places")))
-                .child(lead(phoenix_i18n::t!("friends.other_places_body"))),
-        )
-        .child(
-            div()
-                .flex_none()
-                .px(z(20.))
-                .flex()
-                .gap(z(32.))
-                .child(div().flex_1().min_w_0().child(explore))
-                .child(div().flex_1()),
         )
 }

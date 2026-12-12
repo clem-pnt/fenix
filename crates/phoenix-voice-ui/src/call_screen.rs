@@ -87,7 +87,7 @@ fn report_video_view<H: CallRoomHost>(
     };
     view.others = voice_users.iter().filter(|u| **u != me).count();
     view.selected = focus
-        .filter(|t| !t.stream && t.activity.is_none() && t.user != me)
+        .filter(|t| !t.stream && t.user != me)
         .map(|t| t.user.0);
     {
         let prefs = prefs::prefs().lock();
@@ -118,7 +118,6 @@ struct Tile {
     user: Id,
     stream: bool,
     invite: bool,
-    activity: Option<u64>,
 }
 
 pub fn render<H: CallRoomHost>(
@@ -475,7 +474,6 @@ fn call_tiles<H: CallRoomHost>(app: &H, ch_id: Id, users: &[Id]) -> Vec<Tile> {
                     user: u,
                     stream: true,
                     invite: false,
-                    activity: None,
                 },
             ));
         }
@@ -486,21 +484,9 @@ fn call_tiles<H: CallRoomHost>(app: &H, ch_id: Id, users: &[Id]) -> Vec<Tile> {
                     user: u,
                     stream: false,
                     invite: false,
-                    activity: None,
                 },
             ));
         }
-    }
-    for (app_id, _) in app.call_channel_activities(ch_id) {
-        keyed.push((
-            format!("\u{1}{app_id}"),
-            Tile {
-                user: Id(app_id),
-                stream: false,
-                invite: false,
-                activity: Some(app_id),
-            },
-        ));
     }
     keyed.sort_by(|a, b| a.0.cmp(&b.0));
     tiles.extend(keyed.into_iter().map(|(_, t)| t));
@@ -513,7 +499,6 @@ fn call_tiles<H: CallRoomHost>(app: &H, ch_id: Id, users: &[Id]) -> Vec<Tile> {
             user,
             stream: false,
             invite: true,
-            activity: None,
         });
     }
     tiles
@@ -590,10 +575,7 @@ fn render_tile<H: CallRoomHost>(
     cx: &mut Context<H>,
 ) -> AnyElement {
     if tile.invite {
-        return crate::call_header::solo_tile(w, h, H::call_choose_activity, cx);
-    }
-    if let Some(app_id) = tile.activity {
-        return app.call_activity_tile(app_id, w, h, cx);
+        return crate::call_header::solo_tile(w, h, cx);
     }
     let me = tile.user == app.me().id;
     DRAWN.with(|d| d.borrow_mut().push((tile.user, tile.stream, w, h)));
@@ -686,11 +668,7 @@ fn user_tile<H: CallRoomHost>(
     let avatar = (video.is_none() && !loading)
         .then(|| app.call_deco_avatar(user, look.avatar * phoenix_theme::zoom(), speaking));
     let effect = H::call_effect_overlay(user, w, h);
-    let badge = if look.show_name {
-        app.call_activity_badge(user, rule_w, cx)
-    } else {
-        None
-    };
+    let badge = None;
     UserTile {
         state_icon: voice_status_icon(f, local_muted),
         ring_alpha: speaking_alpha(speaking || sb),

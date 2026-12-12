@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Context};
+use gpui::Context;
 
 use phoenix_menus_ui::nav_build::NavBuildHost;
 pub use phoenix_menus_ui::nav_build::{guild_dropdown, render, render_inbox_bell};
@@ -150,25 +150,6 @@ impl NavBuildHost for PhoenixApp {
         self.clear_voice_channel_status(channel, cx);
     }
 
-    fn guild_tag_chip(&self, guild: Id) -> Option<AnyElement> {
-        let (tag, badge) = crate::ui::modals::guild_tag::tag_of(self, guild)?;
-        let chip = crate::ui::modals::guild_tag::chip(
-            guild,
-            &tag,
-            badge.as_deref(),
-            &crate::ui::modals::guild_tag::MENU_CHIP,
-        );
-        Some(gpui::IntoElement::into_any_element(chip))
-    }
-
-    fn server_settings_visible(&self, guild: Id, key: &str) -> bool {
-        crate::ui::modals::server_settings::visible(self, guild, key)
-    }
-
-    fn server_settings_section(&self, key: &str) -> usize {
-        crate::ui::modals::server_settings::section_index(key)
-    }
-
     fn has_active_threads(&self, guild: Id) -> bool {
         !crate::ui::modals::active_threads::active_threads(self, guild).is_empty()
     }
@@ -268,15 +249,6 @@ impl NavBuildHost for PhoenixApp {
         crate::ui::thread_menu::notify_item(self, e, thread)
     }
 
-    fn open_boost(&mut self, guild: Id, cx: &mut Context<Self>) {
-        crate::ui::boost_layer::open(guild);
-        cx.notify();
-    }
-
-    fn open_guild_tag_adopt(&mut self, guild: Id, cx: &mut Context<Self>) {
-        PhoenixApp::open_guild_tag_adopt(self, guild, cx)
-    }
-
     fn open_create_channel(
         &mut self,
         guild: Id,
@@ -289,10 +261,6 @@ impl NavBuildHost for PhoenixApp {
 
     fn open_active_threads(&mut self, guild: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_active_threads(self, guild, cx)
-    }
-
-    fn open_app_directory(&mut self, cx: &mut Context<Self>) {
-        crate::ui::modals::server_settings::open_app_directory(cx)
     }
 
     fn open_guild_notify(&mut self, guild: Id, cx: &mut Context<Self>) {

@@ -3,7 +3,6 @@ pub enum Kind {
     Emoji,
     Mention,
     Channel,
-    Game,
 }
 
 pub fn token_at(text: &str, cursor: usize) -> Option<(Kind, String, usize)> {

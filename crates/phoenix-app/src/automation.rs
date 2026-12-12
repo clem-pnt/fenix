@@ -119,7 +119,6 @@ impl AutomationHost for PhoenixApp {
     fn main_covered(&self) -> bool {
         self.settings.is_some()
             || self.switcher.is_some()
-            || crate::ui::boost_layer::is_open()
             || crate::actions::with_modal(|m| m.is_some())
             || crate::ui::modals::add_account::is_open()
             || self.people.modal.is_some()
@@ -170,22 +169,8 @@ impl AutomationHost for PhoenixApp {
 
     fn open_home_page(&mut self, page: &str, cx: &mut Context<Self>) -> Result<(), String> {
         let view = match page {
-            "store" => crate::ui::home::data::HomeView::Nitro,
-            "shop" => crate::ui::home::data::HomeView::Shop,
-            "quest-home" => crate::ui::home::data::HomeView::Quests,
-            "discovery" | "discovery/applications" => {
-                self.settings = None;
-                self.select_guild(None, cx);
-                self.sel.channel = None;
-                let tab = if page == "discovery" {
-                    crate::ui::discovery::Tab::Servers
-                } else {
-                    crate::ui::discovery::Tab::Apps
-                };
-                crate::ui::discovery::open(tab);
-                cx.notify();
-                return Ok(());
-            }
+            "friends" => crate::ui::home::data::HomeView::Friends,
+            "message-requests" => crate::ui::home::data::HomeView::MessageRequests,
             _ => return Err(format!("unknown home page {page}")),
         };
         self.settings = None;

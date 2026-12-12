@@ -433,9 +433,6 @@ impl Backend for ReadOnly {
         }
         self.0.send_soundboard_sound(channel, sound)
     }
-    fn premium_tier2(&self) -> bool {
-        self.0.premium_tier2()
-    }
     fn upload_stream_preview(&self, key: String, thumbnail: String) -> BoxFuture<()> {
         if std::env::var_os("PHX_VOICE").is_none()
             || !key.starts_with(&format!("guild:1369382919948210248:{VOICE_TEST_CHANNEL}:"))
@@ -560,43 +557,11 @@ impl Backend for ReadOnly {
     fn guild_emojis(&self, g: Id) -> Vec<phoenix_app::ui::pickers::types::GuildEmoji> {
         self.0.guild_emojis(g)
     }
-    fn has_premium(&self) -> bool {
-        self.0.has_premium()
-    }
-    fn premium_group_member(&self) -> bool {
-        self.0.premium_group_member()
-    }
-    fn premium_with_group(&self) -> bool {
-        self.0.premium_with_group()
-    }
     fn user_profile(&self, u: Id, g: Option<Id>) -> BoxFuture<phoenix_app::presence::Profile> {
         self.0.user_profile(u, g)
     }
     fn guild_profile(&self, g: Id) -> BoxFuture<phoenix_app::commands::guide::GuildProfile> {
         self.0.guild_profile(g)
-    }
-    fn authorized_apps(
-        &self,
-    ) -> BoxFuture<Option<Vec<phoenix_app::ui::settings::authorized_apps::AuthorizedApp>>> {
-        self.0.authorized_apps()
-    }
-    fn user_connections(
-        &self,
-    ) -> BoxFuture<Option<Vec<phoenix_app::ui::settings::connections::LinkedAccount>>> {
-        self.0.user_connections()
-    }
-    fn billing(&self) -> BoxFuture<Option<phoenix_app::ui::settings::billing::Billing>> {
-        self.0.billing()
-    }
-    fn billing_history(
-        &self,
-        before: Option<String>,
-        limit: u32,
-    ) -> BoxFuture<Option<phoenix_app::ui::settings::billing::History>> {
-        self.0.billing_history(before, limit)
-    }
-    fn subscriptions(&self) -> BoxFuture<Option<phoenix_app::ui::settings::subscriptions::Subs>> {
-        self.0.subscriptions()
     }
     fn guild_affinities(&self) -> BoxFuture<Vec<Id>> {
         self.0.guild_affinities()
@@ -612,35 +577,11 @@ impl Backend for ReadOnly {
     ) -> BoxFuture<Option<Vec<phoenix_app::ui::settings::sessions::Session>>> {
         self.0.auth_sessions()
     }
-    fn profile_widgets(
-        &self,
-        u: Id,
-    ) -> BoxFuture<Vec<phoenix_app::ui::settings::profile_widgets::AppWidget>> {
-        self.0.profile_widgets(u)
-    }
-    fn wishlist(&self, u: Id) -> BoxFuture<Vec<phoenix_app::ui::profile_wishlist::WishItem>> {
-        self.0.wishlist(u)
-    }
-    fn game_widgets(&self, u: Id) -> BoxFuture<Vec<phoenix_app::ui::profile_games::GameWidget>> {
-        self.0.game_widgets(u)
-    }
-    fn wishlist_acked(&self, u: Id) -> BoxFuture<Option<i64>> {
-        self.0.wishlist_acked(u)
-    }
-    fn recent_activity(
-        &self,
-        u: Id,
-    ) -> BoxFuture<Vec<phoenix_app::ui::settings::profile_activity::RecentGame>> {
-        self.0.recent_activity(u)
-    }
     fn subscribe_member_ranges(&self, g: Id, c: Id, r: Vec<[u32; 2]>) -> BoxFuture<()> {
         self.0.subscribe_member_ranges(g, c, r)
     }
     fn thread_members(&self, t: Id) -> BoxFuture<Vec<phoenix_app::model::Member>> {
         self.0.thread_members(t)
-    }
-    fn guild_boosts(&self, g: Id) -> Option<(u32, bool)> {
-        self.0.guild_boosts(g)
     }
     fn guild_tag(&self, g: Id) -> Option<(String, Option<String>)> {
         self.0.guild_tag(g)
@@ -693,36 +634,6 @@ impl Backend for ReadOnly {
     }
     fn forum_tags(&self, f: Id) -> Vec<phoenix_app::commands::ForumTag> {
         self.0.forum_tags(f)
-    }
-    fn collectible_product(
-        &self,
-        sku: u64,
-    ) -> BoxFuture<Option<phoenix_app::ui::settings::collectibles::Collectible>> {
-        self.0.collectible_product(sku)
-    }
-    fn storefront_skus(
-        &self,
-        skus: Vec<u64>,
-    ) -> BoxFuture<Vec<phoenix_api::rest::collectibles::LookSku>> {
-        self.0.storefront_skus(skus)
-    }
-    fn storefront_pricing(&self, skus: Vec<u64>) -> BoxFuture<serde_json::Value> {
-        self.0.storefront_pricing(skus)
-    }
-    fn storefront_promotions(&self) -> BoxFuture<serde_json::Value> {
-        self.0.storefront_promotions()
-    }
-    fn sequenced_offers(&self) -> BoxFuture<serde_json::Value> {
-        self.0.sequenced_offers()
-    }
-    fn game_shops(&self) -> BoxFuture<serde_json::Value> {
-        self.0.game_shops()
-    }
-    fn game_storefront(&self, app: u64) -> BoxFuture<serde_json::Value> {
-        self.0.game_storefront(app)
-    }
-    fn shop_search(&self, query: String) -> BoxFuture<serde_json::Value> {
-        self.0.shop_search(query)
     }
     fn guarded_write(&self, w: phoenix_app::actions::guard::GuardedWrite) -> BoxFuture<()> {
         eprintln!("real_shots: {}", w.refusal());
@@ -832,48 +743,8 @@ impl Backend for ReadOnly {
     fn inbox_unreads(&self, order: &[Id]) -> Vec<phoenix_app::ui::inbox_unreads::Entry> {
         self.0.inbox_unreads(order)
     }
-    fn quests(&self) -> BoxFuture<serde_json::Value> {
-        self.0.quests()
-    }
-    fn quest_decision(&self) -> BoxFuture<serde_json::Value> {
-        self.0.quest_decision()
-    }
-    fn quest_home_hero(&self) -> BoxFuture<serde_json::Value> {
-        self.0.quest_home_hero()
-    }
-    fn discoverable_guilds(
-        &self,
-        category: Option<u32>,
-        offset: u32,
-    ) -> BoxFuture<serde_json::Value> {
-        self.0.discoverable_guilds(category, offset)
-    }
-    fn discovery_categories(&self, locale: String) -> BoxFuture<serde_json::Value> {
-        self.0.discovery_categories(locale)
-    }
-    fn app_directory_collections(&self, locale: String) -> BoxFuture<serde_json::Value> {
-        self.0.app_directory_collections(locale)
-    }
-    fn activity_shelf(&self, guild: Option<Id>) -> BoxFuture<serde_json::Value> {
-        self.0.activity_shelf(guild)
-    }
-    fn orbs_balance(&self) -> BoxFuture<Option<u64>> {
-        self.0.orbs_balance()
-    }
-    fn directory_get(&self, path: String) -> BoxFuture<serde_json::Value> {
-        self.0.directory_get(path)
-    }
     fn emoji_source(&self, emoji: Id) -> BoxFuture<serde_json::Value> {
         self.0.emoji_source(emoji)
-    }
-    fn shop_storefront(&self) -> BoxFuture<serde_json::Value> {
-        self.0.shop_storefront()
-    }
-    fn shop_home(&self) -> BoxFuture<serde_json::Value> {
-        self.0.shop_home()
-    }
-    fn shop_tab(&self, tab: &'static str) -> BoxFuture<serde_json::Value> {
-        self.0.shop_tab(tab)
     }
     fn load_pins(&self, c: Id) -> BoxFuture<Vec<Message>> {
         self.0.load_pins(c)
@@ -1515,26 +1386,6 @@ fn main() -> anyhow::Result<()> {
                 app.nav.home = phoenix_app::ui::home::data::HomeView::MessageRequests;
                 app.nav.requests_spam_tab = tab == "spam";
                 app.sel.channel = None;
-            } else if view == "discovery" {
-                app.select_guild(None, cx);
-                app.sel.channel = None;
-                phoenix_app::ui::discovery::open(if tab == "apps" {
-                    phoenix_app::ui::discovery::Tab::Apps
-                } else {
-                    phoenix_app::ui::discovery::Tab::Servers
-                });
-            } else if view == "shop" {
-                app.select_guild(None, cx);
-                app.nav.home = phoenix_app::ui::home::data::HomeView::Shop;
-                app.sel.channel = None;
-            } else if view == "quests" {
-                app.select_guild(None, cx);
-                app.nav.home = phoenix_app::ui::home::data::HomeView::Quests;
-                app.sel.channel = None;
-            } else if view == "nitro" {
-                app.select_guild(None, cx);
-                app.nav.home = phoenix_app::ui::home::data::HomeView::Nitro;
-                app.sel.channel = None;
             } else if let (Some(g), None) = (guild, channel) {
                 app.select_guild(Some(g), cx);
                 let first = app.guild_channels.get(&g).and_then(|l| {
@@ -1755,16 +1606,6 @@ fn main() -> anyhow::Result<()> {
             }
         });
     }
-    if std::env::var_os("PHX_DEBUG_FX").is_some() {
-        cx.update(|cx| {
-            for (u, p) in &v.read(cx).people.profiles {
-                println!(
-                    "profile {} effect={:?} frame={:?}",
-                    u.0, p.effect_sku, p.frame_sku
-                );
-            }
-        });
-    }
     if std::env::var_os("PHX_NO_FEED_SYNC").is_none()
         && let Some(cards) = cdp(FEED_JS)
     {
@@ -1888,9 +1729,6 @@ fn main() -> anyhow::Result<()> {
         }
         eprintln!("[{:.1}s] jumped", t0.elapsed().as_secs_f32());
     }
-    if std::env::var_os("PHX_NO_FX").is_some() {
-        phoenix_app::ui::profile_fx::DISABLED.store(true, std::sync::atomic::Ordering::Relaxed);
-    }
     let peer = cx.update(|cx| phoenix_app::ui::dm_profile_panel::peer(v.read(cx)));
     let want = std::env::var("PHX_PROFILE").ok();
     let nth = want
@@ -1923,15 +1761,10 @@ fn main() -> anyhow::Result<()> {
                 let (x, y) = at.unwrap_or((900., 200.));
                 app.open_profile(uid, g, gpui::point(px(x + 316.), px(y + 60.)), window, cx);
                 if modal {
-                    use phoenix_app::ui::profile::{
-                        TAB_BOARD, TAB_FRIENDS, TAB_SERVERS, TAB_WISHLIST,
-                    };
+                    use phoenix_app::ui::profile::{TAB_FRIENDS, TAB_SERVERS};
                     let tab = match std::env::var("PHX_PROFILE_TAB").as_deref() {
-                        Ok("activity") => 0,
-                        Ok("wishlist") => TAB_WISHLIST,
-                        Ok("friends") => TAB_FRIENDS,
                         Ok("servers") => TAB_SERVERS,
-                        _ => TAB_BOARD,
+                        _ => TAB_FRIENDS,
                     };
                     app.open_profile_modal_at(uid, tab, cx);
                 }
@@ -1982,21 +1815,6 @@ fn main() -> anyhow::Result<()> {
                 "bell" => {
                     if let Some(ch) = app.sel.channel {
                         phoenix_app::ui::nav_menus::toggle_bell(ch, gpui::point(gpui::px(820.), gpui::px(48.)), window);
-                    }
-                }
-                "tagpopout" => {
-                    let target = arg
-                        .parse::<u64>()
-                        .ok()
-                        .map(|g| (phoenix_app::model::Id(g), gpui::SharedString::from("TAG"), None))
-                        .or_else(|| {
-                            app.users
-                                .values()
-                                .find_map(|u| Some((u.tag_guild?, u.tag.as_ref()?.0.clone(), u.tag.as_ref()?.1.clone())))
-                        })
-                        .or_else(|| app.sel.guild.map(|g| (g, gpui::SharedString::from("TAG"), None)));
-                    if let Some((gid, tag, badge)) = target {
-                        app.open_tag_popout(gid, tag, badge, gpui::point(gpui::px(560.), gpui::px(220.)), window, cx);
                     }
                 }
                 "threadmenu" => {
@@ -2068,15 +1886,13 @@ fn main() -> anyhow::Result<()> {
                     };
                     app.open_account_edit(flow, window, cx);
                 }
-                "imagemenu" | "wishmenu" | "announcemenu" => {
+                "imagemenu" | "announcemenu" => {
                     use phoenix_app::ui::extra_menus::{Target, open};
                     let target = match (kind.as_str(), arg.as_str()) {
                         ("imagemenu", _) => match &app.me.avatar {
                             phoenix_app::model::ImageRef::Url(u) => Some(Target::Image(u.clone())),
                             phoenix_app::model::ImageRef::Default(_) => None,
                         },
-                        ("wishmenu", "more") => Some(Target::WishlistMore(None)),
-                        ("wishmenu", _) => Some(Target::WishlistAdd),
                         _ => app.sel.channel.map(|channel| Target::AnnouncementSend { channel, can_thread: true }),
                     };
                     let x = std::env::var("PHX_MENU_X").ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(600.);
@@ -2156,9 +1972,7 @@ fn main() -> anyhow::Result<()> {
                     if let Some(g) = app.sel.guild {
                         let (section, sub) = arg.split_once('/').unwrap_or((arg.as_str(), ""));
                         let index = section.parse().unwrap_or_else(|_| phoenix_app::ui::modals::server_settings::section_index(&if section.starts_with("menu.") { section.to_owned() } else { format!("menu.gs.{section}") }));
-                        if phoenix_app::ui::modals::server_settings::opens_app_directory(index) {
-                            phoenix_app::ui::modals::server_settings::open_app_directory(cx);
-                        } else {
+                        {
                             app.open_server_settings(g, index, cx);
                             phoenix_app::ui::server_pages::open_sub(g, sub);
                             if section == "access" && !sub.is_empty() {
@@ -2211,16 +2025,6 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "guilddrop" => app.nav.guild_menu = true,
-                "guildtag" => {
-                    if let Some(g) = app.sel.guild {
-                        app.open_guild_tag_adopt(g, cx);
-                    }
-                }
-                "boostmenu" => {
-                    if let Some(g) = app.sel.guild {
-                        phoenix_app::ui::extra_menus::open(phoenix_app::ui::extra_menus::Target::BoostBar(g), gpui::point(px(160.), px(130.)), window);
-                    }
-                }
                 "shiftbar" => app.chat.shift_held = true,
                 "usermenu" => {
                     let direct = arg.parse::<u64>().ok().filter(|v| *v > 1 << 32).map(phoenix_app::model::Id);
@@ -2397,7 +2201,6 @@ fn main() -> anyhow::Result<()> {
                     app.toggle_status_picker(window, cx);
                     phoenix_app::ui::status_picker::debug_open_status_submenu(arg == "sub");
                     phoenix_app::ui::status_picker::debug_open_accounts_submenu(arg == "accounts");
-                    phoenix_app::ui::status_picker::debug_open_wallet(arg == "wallet");
                 }
                 "accounts" => app.open_switch_accounts(cx),
                 "gdmclean" => app.open_gdm_cleanup(cx),
@@ -2418,25 +2221,6 @@ fn main() -> anyhow::Result<()> {
                         _ => app.nav.add_friend.on_change(&arg),
                     }
                     cx.notify();
-                }
-                "discovery" => {
-                    use phoenix_app::ui::discovery as d;
-                    let apps = arg == "apps" || arg.starts_with("app:");
-                    d::open(if apps { d::Tab::Apps } else { d::Tab::Servers });
-                    if let Some(id) = arg.strip_prefix("app:").and_then(|x| x.parse().ok()) {
-                        phoenix_app::ui::app_profile::open(id);
-                    } else if let Some(c) = arg.strip_prefix("cat:").and_then(|x| x.parse().ok()) {
-                        d::set_category(d::Category::Id(c));
-                    } else if let Some(q) = arg.strip_prefix("search:") {
-                        d::start_search(app, q.to_owned(), None, true, cx);
-                    }
-                    cx.notify();
-                }
-                "boost" => {
-                    if let Some(g) = app.sel.guild {
-                        phoenix_app::ui::boost_layer::open(g);
-                        cx.notify();
-                    }
                 }
                 "customstatus" => {
                     app.open_custom_status(cx);
@@ -2561,11 +2345,6 @@ fn main() -> anyhow::Result<()> {
                     }
                 }
                 "textmenu" => phoenix_app::ui::extra_menus::open(phoenix_app::ui::extra_menus::Target::Textarea, gpui::point(px(500.), px(560.)), window),
-                "appinstall" => {
-                    if let Ok(id) = arg.parse::<u64>() {
-                        phoenix_app::ui::modals::app_install::start(app, id, window, cx);
-                    }
-                }
                 "profileoverflow" => {
                     let (user, sub) = arg.split_once(',').unwrap_or((arg.as_str(), ""));
                     if let Some(user) = parse_id(user) {
@@ -2886,11 +2665,8 @@ fn main() -> anyhow::Result<()> {
         cx.update_window(win.into(), |_, window, cx| {
             v.update(cx, |app, cx| {
                 let sec = app.sel.guild.map(|g| app.security_state(g));
-                if which == "widget-add" {
-                    phoenix_app::ui::settings::widget_add::open(app, cx);
-                }
                 if let Some(rest) = which.strip_prefix("role-") {
-                    use phoenix_app::ui::modals::server_settings::roles::{Editor, IconTab, Tab};
+                    use phoenix_app::ui::modals::server_settings::roles::{Editor, IconTab};
                     let want = std::env::var("PHX_SS_ROLE").ok().and_then(|v| v.parse::<u64>().ok());
                     phoenix_app::ui::modals::server_settings::with_state(|s| {
                         let roles = phoenix_app::ui::modals::server_settings::roles::sorted_roles(s);
@@ -2901,23 +2677,6 @@ fn main() -> anyhow::Result<()> {
                                 "icon" => e.icon_modal = Some(IconTab::Upload),
                                 "icon-emoji" => e.icon_modal = Some(IconTab::Emoji),
                                 "icon-unicode" => e.icon = Some(phoenix_app::ui::modals::server_settings::roles::IconDraft::Unicode("\u{1F525}".into())),
-                                "links" => e.tab = Tab::Links,
-                                "links-grid" => {
-                                    e.tab = Tab::Links;
-                                    e.links_modal = true;
-                                }
-                                "links-set" => {
-                                    e.tab = Tab::Links;
-                                    let g = phoenix_app::ui::modals::server_settings::roles::add_link(&serde_json::json!([]), "steam");
-                                    e.links = Some(phoenix_app::ui::modals::server_settings::roles::add_link(&g, "twitch"));
-                                }
-                                "links-rules" => {
-                                    use phoenix_app::ui::modals::server_settings::roles as r;
-                                    e.tab = Tab::Links;
-                                    let g = r::add_link(&r::add_link(&serde_json::json!([]), "steam"), "twitter");
-                                    let g = r::set_rule(&g, "steam:", "game_count", Some((4, "9".into())));
-                                    e.links = Some(r::set_rule(&g, "twitter:", "verified", Some((1, "1".into()))));
-                                }
                                 "drafts" => {
                                     if let Some(next) = roles.iter().find(|o| o.get("id") != r.get("id") && o.get("managed").and_then(|m| m.as_bool()) != Some(true)) {
                                         e.hoist = !e.hoist;

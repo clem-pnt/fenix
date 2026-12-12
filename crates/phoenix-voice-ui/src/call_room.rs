@@ -49,14 +49,9 @@ pub trait CallRoomHost: StageHost + VoicePanelHost + phoenix_host::SharedHost {
     ) -> Option<AnyElement>;
     fn call_menus(&self, ch: Id, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn call_header_status(&self, ch: Id, cx: &mut Context<Self>) -> Option<gpui::Div>;
-    fn call_channel_activities(&self, ch: Id) -> Vec<(u64, Vec<u64>)>;
-    fn call_activity_tile(&self, app_id: u64, w: f32, h: f32, cx: &mut Context<Self>)
-    -> AnyElement;
-    fn call_activity_badge(&self, user: Id, width: f32, cx: &mut App) -> Option<AnyElement>;
     fn call_deco_avatar(&self, user: Id, size: f32, speaking: bool) -> AnyElement;
     fn call_profile_theme(&self, user: Id, cx: &mut Context<Self>) -> Option<(u32, u32)>;
     fn call_avatar_color(url: &str, cx: &mut Context<Self>) -> Option<u32>;
-    fn call_choose_activity(&mut self, cx: &mut Context<Self>);
     fn close_call_popout(cx: &mut App);
     fn call_sidebar_width() -> f32;
     fn call_effects_active() -> bool;

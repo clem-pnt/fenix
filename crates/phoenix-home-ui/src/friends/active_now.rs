@@ -305,11 +305,7 @@ fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) ->
     };
     let icon: Option<AnyElement> = match line {
         HeaderLine::Multiple => Some(multiple_icon()),
-        HeaderLine::Xbox => platform_icon::<H>("xbox", 24.),
-        HeaderLine::Listening if first.is_some_and(|g| g.game.spotify) => {
-            platform_icon::<H>("spotify", 24.)
-        }
-        HeaderLine::Timer if first.is_some_and(|g| g.game.xbox) => platform_icon::<H>("xbox", 24.),
+        HeaderLine::Xbox => None,
         HeaderLine::Timer | HeaderLine::Twitch | HeaderLine::Listening | HeaderLine::Watching => {
             first_act
                 .and_then(|a| a.image.clone())
@@ -339,7 +335,6 @@ fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) ->
             app,
             g,
             card_info.games.len(),
-            card_info.partied.len() == 1,
             card_info.voice,
             cx,
         ) {
@@ -373,7 +368,7 @@ fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) ->
                         .flex()
                         .items_center()
                         .gap(z(12.))
-                        .child(phoenix_ui_kit::avatar::avatar_with_status_deco(
+                        .child(phoenix_ui_kit::avatar::avatar_with_status_overlay(
                             u,
                             32.,
                             app.presence_of(user),
@@ -384,7 +379,6 @@ fn now_card<H: FriendsHost>(app: &H, card_info: NowCard, cx: &mut Context<H>) ->
                                         s.bg(c(Palette::BG_MOD_HOVER))
                                     })
                             },
-                            H::deco_source(u),
                         ))
                         .child(
                             div()
@@ -456,22 +450,10 @@ fn party_pile<H: FriendsHost>(app: &H, members: &[Id]) -> gpui::Div {
     pile
 }
 
-fn platform_icon<H: FriendsHost>(kind: &str, size: f32) -> Option<AnyElement> {
-    let (url, _) = H::connection_icon(kind)?;
-    Some(
-        gpui::img(SharedString::from(url))
-            .size(z(size))
-            .flex_none()
-            .object_fit(gpui::ObjectFit::Contain)
-            .into_any_element(),
-    )
-}
-
 fn game_section<H: FriendsHost>(
     app: &H,
     g: &CardGame,
     games: usize,
-    solo: bool,
     voice: Option<Id>,
     cx: &mut Context<H>,
 ) -> Option<AnyElement> {
@@ -483,7 +465,7 @@ fn game_section<H: FriendsHost>(
         return Some(twitch_section(app, g.user, a));
     }
     if a.kind == K::Listening && a.is_spotify() {
-        return Some(spotify_section(app, g, a, solo));
+        return Some(spotify_section(app, g, a));
     }
     if a.kind == K::Playing
         && a.is_embedded()
@@ -547,7 +529,6 @@ fn spotify_section<H: FriendsHost>(
     app: &H,
     g: &CardGame,
     a: &phoenix_backend::types::presence::Activity,
-    solo: bool,
 ) -> AnyElement {
     let art = div()
         .relative()
@@ -560,17 +541,7 @@ fn spotify_section<H: FriendsHost>(
                     .object_fit(gpui::ObjectFit::Cover),
             )
         })
-        .when(!solo, |d| {
-            d.children(platform_icon::<H>("spotify", 16.).map(|i| {
-                div()
-                    .absolute()
-                    .right(z(-4.))
-                    .bottom(z(-4.))
-                    .size(z(16.))
-                    .rounded_full()
-                    .child(i)
-            }))
-        });
+        ;
     div()
         .p(z(16.))
         .flex()

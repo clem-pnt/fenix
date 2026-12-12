@@ -30,7 +30,6 @@ pub trait BotHost: AppHost {
         window: &mut gpui::Window,
     );
     fn bot_message_user(&mut self, uid: Id, cx: &mut Context<Self>);
-    fn bot_add_app(&mut self, app_id: u64, window: &mut gpui::Window, cx: &mut Context<Self>);
     fn bot_open_guild(&mut self, gid: Id, cx: &mut Context<Self>);
 }
 
@@ -169,16 +168,6 @@ pub fn card<H: BotHost>(
             )
             .on_click(move |_, _, cx| e.update(cx, |a, cx| a.bot_message_user(uid, cx)))
     };
-    let add_app = secondary(("bot-profile-add-app", uid.0))
-        .px(z(11.))
-        .child(
-            gpui::svg()
-                .path(phoenix_theme::icons::path("plus"))
-                .size(z(16.))
-                .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT))),
-        )
-        .child(phoenix_i18n::t!("profile.add_app"))
-        .on_click(cx.listener(move |a, _, window, cx| a.bot_add_app(uid.0, window, cx)));
 
     let header = div()
         .relative()
@@ -212,8 +201,7 @@ pub fn card<H: BotHost>(
                 .items_center()
                 .justify_end()
                 .gap(z(8.))
-                .child(message)
-                .child(add_app),
+                .child(message),
         );
 
     let username = i

@@ -114,7 +114,6 @@ pub fn plain_text(k: &Kind, app: &PhoenixApp) -> Option<String> {
             app.roles.values().flatten().find(|r| r.id.0 == *id)?.name
         ),
         Kind::Channel(id) => format!("#{}", app.channels.get(&crate::model::Id(*id))?.name),
-        Kind::Game(id) => format!("@{}", crate::ui::game_mention::name(*id)?),
         Kind::Emoji { name, .. } => format!(":{name}:"),
     })
 }

@@ -1,9 +1,6 @@
-pub mod app_directory;
 pub mod bio;
-pub mod board;
 pub mod bot;
 pub mod card;
-pub mod collectible_picker;
 pub mod dm_panel;
 pub mod dm_view;
 pub mod edit_menus;
@@ -11,9 +8,6 @@ pub mod editor;
 pub mod editor_flow;
 pub mod editor_view;
 pub mod fade_image;
-pub mod fx;
-pub mod game_draft;
-pub mod games;
 pub mod header;
 pub mod note;
 pub mod parts;
@@ -26,7 +20,6 @@ pub mod status_picker;
 pub mod status_view;
 pub mod toolbar;
 pub mod voice;
-pub mod widgets;
 
 pub fn tk(i: usize) -> gpui::Hsla {
     phoenix_theme::c(phoenix_theme::tok(i))

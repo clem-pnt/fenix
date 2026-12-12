@@ -3,13 +3,10 @@ use gpui::{
     div, img, prelude::*, px,
 };
 use gpui_component::input::{Input, InputState, Textarea, TextareaState};
-use phoenix_backend::backend::Backend;
-use phoenix_backend::types::collectibles;
 use phoenix_host::AppHost;
 use phoenix_i18n::t;
 use phoenix_model::Id;
 use phoenix_settings_ui::editor::EditorState;
-use phoenix_settings_ui::{profile_activity, widget_add};
 use phoenix_text::fonts;
 use phoenix_theme::{c, generated::idx, icons, tok, z};
 use phoenix_ui_kit::avatar::{avatar, avatar_with_status};
@@ -20,8 +17,8 @@ use phoenix_ui_kit::tooltip;
 
 use crate::editor::*;
 use crate::parts::{ModalBox, modal_box};
-use crate::sections::{SectionsHost, format_date, member_since_section, wishlist_panel};
-use crate::{board, fx, note, voice, widgets};
+use crate::sections::{SectionsHost, format_date, member_since_section};
+use crate::{note, voice};
 
 pub trait EditorHost: AppHost + SectionsHost {
     fn editor(&self) -> Option<&EditorState>;
@@ -31,22 +28,6 @@ pub trait EditorHost: AppHost + SectionsHost {
     fn editor_reset(&mut self, cx: &mut Context<Self>);
     fn editor_save(&mut self, cx: &mut Context<Self>);
     fn editor_name_text(&self, text: SharedString, size: f32) -> AnyElement;
-    fn open_collectibles(&mut self, kind: collectibles::Kind, cx: &mut Context<Self>);
-    fn editor_collectible_picker(&self, cx: &mut Context<Self>) -> Option<AnyElement>;
-    fn editor_widget_add(&self, viewport_h: f32, cx: &mut Context<Self>) -> Option<AnyElement>;
-    fn editor_game_drafts(
-        &self,
-        strong: gpui::Hsla,
-        muted: gpui::Hsla,
-        card: gpui::Hsla,
-        cx: &mut Context<Self>,
-    ) -> Vec<Div>;
-    fn editor_effect(
-        &self,
-        c: &collectibles::Collectible,
-        w: f32,
-        cx: &mut Context<Self>,
-    ) -> Option<AnyElement>;
     fn editor_roles(&self, scope: Option<Id>, cx: &mut Context<Self>) -> Option<Div>;
     fn editor_status(
         &self,
@@ -153,8 +134,6 @@ pub fn styles_panel<H: EditorHost>(
     modal: Option<ModalBox>,
     cx: &mut Context<H>,
 ) -> Div {
-    let nitro = app.backend().has_premium();
-    let locked = !nitro;
     let me = app.me();
     let header = div()
         .flex()
@@ -287,7 +266,7 @@ pub fn styles_panel<H: EditorHost>(
             .bg(hex(col))
             .cursor_pointer()
             .on_click(cx.listener(move |a, _, _, cx| {
-                if !a.backend().has_premium() {
+                if !true {
                     return;
                 }
                 if let Some(e) = a.editor_mut() {
@@ -316,8 +295,7 @@ pub fn styles_panel<H: EditorHost>(
         .justify_between()
         .py(z(4.))
         .child(swatch(0, theme.0))
-        .child(swatch(1, theme.1))
-        .when(locked, |d| d.opacity(0.5));
+        .child(swatch(1, theme.1));
     let palette = e.palette.map(|which| {
         div()
             .flex()
@@ -347,62 +325,11 @@ pub fn styles_panel<H: EditorHost>(
                     }))
             }))
     });
-    let plate = nameplate_url(app, e).map(|u| {
-        div()
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .rounded(z(8.))
-            .overflow_hidden()
-            .child(
-                img(u)
-                    .absolute()
-                    .top_0()
-                    .right_0()
-                    .h_full()
-                    .w(z(48. * 213. / 40.))
-                    .opacity(0.6),
-            )
-    });
-    let nameplate = div()
-        .relative()
-        .flex()
-        .items_center()
-        .justify_between()
-        .w_full()
-        .px(z(8.))
-        .children(plate)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(z(8.))
-                .child(avatar(Some(me), 32.))
-                .child(
-                    div()
-                        .w(z(110.))
-                        .h(z(10.))
-                        .rounded_full()
-                        .bg(c(tok(idx::BACKGROUND_MOD_STRONG))),
-                ),
-        );
     let content = div()
         .flex()
         .flex_col()
         .gap(z(24.))
         .p(z(16.))
-        .child(group(
-            group_label("sp.pf.nameplate", false),
-            tile("nameplate", 208., 42., false)
-                .child(nameplate.child(plus_icon(20.)))
-                .on_click(
-                    cx.listener(|a, _, _, cx| {
-                        a.open_collectibles(collectibles::Kind::Nameplate, cx)
-                    }),
-                )
-                .into_any_element(),
-        ))
         .child(group(
             group_label("sp.pf.avatar", false),
             div()
@@ -413,29 +340,11 @@ pub fn styles_panel<H: EditorHost>(
                         .child(avatar_preview)
                         .on_click(cx.listener(|_, _, _, cx| pick_image(false, cx))),
                 )
-                .child(
-                    tile("decoration", 100., 100., false)
-                        .map(|t| match decoration_url(e) {
-                            Some(d) => t.child(
-                                div()
-                                    .relative()
-                                    .size(z(72.))
-                                    .child(avatar(Some(me), 72.))
-                                    .child(
-                                        img(d).absolute().size(z(86.4)).left(z(-7.2)).top(z(-7.2)),
-                                    ),
-                            ),
-                            None => t.child(plus_icon(24.)),
-                        })
-                        .on_click(cx.listener(|a, _, _, cx| {
-                            a.open_collectibles(collectibles::Kind::Decoration, cx)
-                        })),
-                )
                 .into_any_element(),
         ))
         .child(group(
             group_label("sp.pf.name_style", true),
-            tile("name-style", 208., 42., locked)
+            tile("name-style", 208., 42., false)
                 .child(
                     fonts::styled_name(
                         div()
@@ -465,37 +374,12 @@ pub fn styles_panel<H: EditorHost>(
                 .gap(z(8.))
                 .child(
                     div().flex().gap(z(8.)).child(theme_tile).child(
-                        tile("banner", 100., 100., locked)
+                        tile("banner", 100., 100., false)
                             .child(banner_tile)
-                            .on_click(cx.listener(|a, _, _, cx| {
-                                if a.backend().has_premium() {
-                                    pick_image(true, cx)
-                                }
-                            })),
+                            .on_click(cx.listener(|_, _, _, cx| pick_image(true, cx))),
                     ),
                 )
                 .children(palette)
-                .into_any_element(),
-        ))
-        .child(group(
-            group_label("sp.pf.effect", false),
-            div()
-                .flex()
-                .gap(z(8.))
-                .child(
-                    tile("effect", 100., 100., false)
-                        .child(plus_icon(24.))
-                        .on_click(cx.listener(|a, _, _, cx| {
-                            a.open_collectibles(collectibles::Kind::Effect, cx)
-                        })),
-                )
-                .child(
-                    tile("frame", 100., 100., false)
-                        .child(plus_icon(24.))
-                        .on_click(cx.listener(|a, _, _, cx| {
-                            a.open_collectibles(collectibles::Kind::Frame, cx)
-                        })),
-                )
                 .into_any_element(),
         ));
     let panel = match modal {
@@ -926,7 +810,6 @@ pub fn card<H: EditorHost>(
                     .opacity(0.5)
                     .when_some(e.theme, |b, t| b.bg(hex(gradient_button_color(t.0)))),
                 )
-                .child(sec_btn("shop", "shop"))
                 .child(sec_btn("more", "chat/more")),
         )
         .child(bio_section(
@@ -1023,9 +906,6 @@ pub fn card<H: EditorHost>(
                 ))
             },
         );
-    let effect = applied(app, e, collectibles::Kind::Effect, cx)
-        .and_then(|c| app.editor_effect(&c, 400., cx));
-    let frame = applied(app, e, collectibles::Kind::Frame, cx).and_then(|c| c.frame);
     let inner =
         div()
             .w(z(400.))
@@ -1081,9 +961,6 @@ pub fn card<H: EditorHost>(
                             .items_center()
                             .justify_center()
                             .child(av)
-                            .children(decoration_url(e).map(|d| {
-                                img(d).absolute().size(z(134.4)).left(z(-7.2)).top(z(-7.2))
-                            }))
                             .child(
                                 div()
                                     .absolute()
@@ -1111,72 +988,14 @@ pub fn card<H: EditorHost>(
                     .min_h_0()
                     .overflow_y_scroll()
                     .child(body),
-            )
-            .children(effect);
+            );
     div()
         .relative()
         .w(z(400.))
         .h_full()
         .flex_none()
         .flex()
-        .children(frame.as_ref().and_then(|f| fx::frame(f, 400., false, cx)))
         .child(inner)
-        .children(frame.as_ref().and_then(|f| fx::frame(f, 400., true, cx)))
-}
-
-fn applied<H: EditorHost>(
-    app: &H,
-    e: &EditorState,
-    kind: collectibles::Kind,
-    cx: &mut Context<H>,
-) -> Option<collectibles::Collectible> {
-    use collectibles::Kind;
-    let sku = match e.equipped.get(kind) {
-        Some(s) => s?,
-        None => match kind {
-            Kind::Effect => e.profile.as_ref()?.effect_sku?,
-            Kind::Frame => e.profile.as_ref()?.frame_sku?,
-            _ => return None,
-        },
-    };
-    applied_item(e, kind, sku)
-        .cloned()
-        .or_else(|| fx::product(app, sku, cx))
-}
-
-fn nameplate_url<H: EditorHost>(app: &H, e: &EditorState) -> Option<SharedString> {
-    use collectibles::Kind;
-    match e.equipped.get(Kind::Nameplate) {
-        Some(Some(sku)) => applied_item(e, Kind::Nameplate, sku)?.preview.clone(),
-        Some(None) => None,
-        None => app.me().nameplate.as_ref().map(|n| n.0.clone()),
-    }
-}
-
-fn applied_item(
-    e: &EditorState,
-    kind: collectibles::Kind,
-    sku: u64,
-) -> Option<&collectibles::Collectible> {
-    let shop = e
-        .shop
-        .as_ref()
-        .into_iter()
-        .flat_map(|s| s.nitro.iter().chain(&s.shop));
-    e.collectibles
-        .iter()
-        .flatten()
-        .chain(shop)
-        .find(|c| c.sku == sku && c.kind == kind)
-}
-
-fn decoration_url(e: &EditorState) -> Option<SharedString> {
-    use collectibles::Kind;
-    match e.equipped.get(Kind::Decoration) {
-        Some(Some(sku)) => applied_item(e, Kind::Decoration, sku)?.preview.clone(),
-        Some(None) => None,
-        None => e.profile.as_ref()?.decoration.clone(),
-    }
 }
 
 pub fn tabs<H: EditorHost>(app: &H, e: &EditorState, cx: &mut Context<H>) -> Div {
@@ -1191,7 +1010,7 @@ pub fn tabs<H: EditorHost>(app: &H, e: &EditorState, cx: &mut Context<H>) -> Div
     } else {
         c(tok(idx::TEXT_SUBTLE))
     };
-    let labels = ["pe.tab.board", "pe.tab.activity", "pe.tab.wishlist"];
+    let labels = ["pe.tab.activity"];
     let bar = div()
         .flex()
         .gap(z(30.))
@@ -1222,97 +1041,32 @@ pub fn tabs<H: EditorHost>(app: &H, e: &EditorState, cx: &mut Context<H>) -> Div
                     cx.notify();
                 }))
         }));
-    let wcol = widgets::WidgetColors {
-        strong,
-        muted: dim,
-        card: if themed {
-            gpui::hsla(240. / 360., 0.04, 0.61, 0.16)
-        } else {
-            c(tok(idx::BACKGROUND_MOD_SUBTLE))
-        },
-        more: false,
-    };
-    let board: Vec<Div> = if e.tab == 0 {
-        app.editor_game_drafts(strong, dim, wcol.card, cx)
-            .into_iter()
-            .chain(e.widgets.iter().map(|w| widgets::render(w, &wcol)))
-            .collect()
+    let card = if themed {
+        gpui::hsla(240. / 360., 0.04, 0.61, 0.16)
     } else {
-        Vec::new()
+        c(tok(idx::BACKGROUND_MOD_SUBTLE))
     };
-    let panel = match e.tab {
-        0 => div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(
-                div()
-                    .text_size(z(14.))
-                    .line_height(z(18.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(dim)
-                    .child(t!("pe.widgets")),
-            )
-            .child(
-                controls::button_icon_sm_bg(
-                    "pe-add-widget",
-                    "plus",
-                    t!("pe.add_widget"),
-                    BtnKind::Secondary,
-                    gpui::hsla(0., 0., 1., 0.08),
-                )
-                .h(z(31.))
-                .on_click(cx.listener(|a, _, _, cx| {
-                    widget_add::open(a, cx);
-                    cx.notify();
-                })),
-            ),
-        1 => {
-            let current = app.editor_current_activity(
-                e.scope,
-                voice::Colors {
-                    header: strong,
-                    strong,
-                    subtle: dim,
-                    card: wcol.card,
-                    themed,
-                    popout: false,
-                    menu: true,
-                    header_size: 12.,
-                },
-                cx,
-            );
-            let recent = (!e.recent.is_empty()).then(|| {
-                profile_activity::render(
-                    &e.recent,
-                    true,
-                    &profile_activity::Colors {
-                        strong,
-                        muted: dim,
-                        card: wcol.card,
-                        link: c(tok(idx::TEXT_LINK)),
-                    },
-                )
-            });
-            if current.is_none() && recent.is_none() {
-                div()
-                    .text_size(z(14.))
-                    .text_color(c(tok(idx::TEXT_MUTED)))
-                    .child(t!("pe.no_activity"))
-            } else {
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(z(24.))
-                    .children(current)
-                    .children(recent)
-            }
-        }
-        _ => {
-            let board = board::get(app, app.me().id, cx);
-            wishlist_panel(app, app.me().id, &board.wishlist, cx)
-        }
-    };
+    let panel = app
+        .editor_current_activity(
+            e.scope,
+            voice::Colors {
+                header: strong,
+                strong,
+                subtle: dim,
+                card,
+                themed,
+                popout: false,
+                menu: true,
+                header_size: 12.,
+            },
+            cx,
+        )
+        .unwrap_or_else(|| {
+            div()
+                .text_size(z(14.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(t!("pe.no_activity"))
+        });
     div()
         .flex_1()
         .min_w_0()
@@ -1328,8 +1082,7 @@ pub fn tabs<H: EditorHost>(app: &H, e: &EditorState, cx: &mut Context<H>) -> Div
                 .flex()
                 .flex_col()
                 .gap(z(12.))
-                .child(panel)
-                .children(board),
+                .child(panel),
         )
 }
 
@@ -1612,7 +1365,6 @@ pub fn render<H: EditorHost>(app: &H, window: &mut Window, cx: &mut Context<H>) 
                     .child(right)
                     .when(e.switcher_open, |d| d.child(switcher(app, e, cx))),
             )
-            .children(app.editor_collectible_picker(cx))
             .into_any_element();
     }
     let right = div()
@@ -1656,7 +1408,5 @@ pub fn render<H: EditorHost>(app: &H, window: &mut Window, cx: &mut Context<H>) 
                 .child(close)
                 .when(e.switcher_open, |d| d.child(switcher(app, e, cx))),
         )
-        .children(app.editor_collectible_picker(cx))
-        .children(app.editor_widget_add(f32::from(window.viewport_size().height), cx))
         .into_any_element()
 }

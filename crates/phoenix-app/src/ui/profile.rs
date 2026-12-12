@@ -108,7 +108,7 @@ impl PhoenixApp {
     }
 
     pub fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>) {
-        self.open_profile_modal_at(user, TAB_BOARD, cx);
+        self.open_profile_modal_at(user, TAB_FRIENDS, cx);
     }
 
     pub fn open_profile_modal_at(&mut self, user: Id, tab: u8, cx: &mut Context<Self>) {
@@ -116,12 +116,7 @@ impl PhoenixApp {
         self.people.popout = None;
         if user == self.me.id {
             self.people.close_overlays();
-            let tab = match tab {
-                TAB_BOARD => 0,
-                TAB_WISHLIST => 2,
-                _ => 1,
-            };
-            crate::ui::settings::profile_editor::open_modal(self, self.sel.guild, tab, cx);
+            crate::ui::settings::profile_editor::open_modal(self, self.sel.guild, 1, cx);
             return;
         }
         set_modal_tab(tab);
@@ -148,7 +143,6 @@ pub fn overlays(
     cx: &mut Context<PhoenixApp>,
 ) -> Vec<AnyElement> {
     let mut out: Vec<AnyElement> = crate::ui::user_menu::render(app, cx).into_iter().collect();
-    let widget_menu = crate::ui::profile_board::menu();
     let stream_menu = crate::ui::voice_row::stream_menu(cx.entity());
     out.extend(crate::ui::nav_menus::render(app, cx));
     out.extend(crate::ui::thread_menu::render(app, cx));
@@ -247,21 +241,16 @@ pub fn overlays(
     if app.people.status_picker {
         out.push(status_picker::render(app, window, cx));
     }
-    out.extend(widget_menu);
     out
 }
 
 pub use phoenix_profile_ui::card::{
-    TAB_BOARD, TAB_FRIENDS, TAB_SERVERS, TAB_WISHLIST, set_modal_tab,
+    TAB_FRIENDS, TAB_SERVERS, set_modal_tab,
 };
 pub use phoenix_profile_ui::profile_view::{ProfileViewHost, banner_buttons, roles_section};
 use phoenix_profile_ui::profile_view::{modal_card, popout_card};
 
 impl ProfileViewHost for PhoenixApp {
-    fn fx_clock(&self) -> &phoenix_profile_ui::fx::PlaybackClock {
-        &self.profile_fx_clock
-    }
-
     fn can_dm(&self, user: Id, guild: Option<Id>) -> bool {
         crate::ui::profile_toolbar::can_dm(self, user, guild)
     }
@@ -356,28 +345,7 @@ impl CardHost for PhoenixApp {
     }
 }
 
-impl SectionsHost for PhoenixApp {
-    fn platform_label(kind: &str) -> &'static str {
-        crate::ui::settings::connections::platform_label(kind)
-    }
-
-    fn wishlist_add_open() -> bool {
-        crate::ui::extra_menus::opened() == Some(crate::ui::extra_menus::Target::WishlistAdd)
-    }
-
-    fn open_wishlist_menu(add: bool, pos: Point<Pixels>, window: &mut Window) {
-        use crate::ui::extra_menus::{Target, open};
-        open(
-            if add {
-                Target::WishlistAdd
-            } else {
-                Target::WishlistMore(None)
-            },
-            pos,
-            window,
-        )
-    }
-}
+impl SectionsHost for PhoenixApp {}
 
 impl HeaderHost for PhoenixApp {
     fn member_roles(&self, guild: Id, user: Id) -> Option<&[Id]> {
@@ -401,7 +369,7 @@ impl HeaderHost for PhoenixApp {
     }
 
     fn deco_ambient() -> bool {
-        crate::ui::avatar_deco::ambient()
+        crate::ui::avatar_motion::ambient()
     }
 
     fn name_text(text: SharedString, user: Option<&crate::model::User>, size: f32) -> AnyElement {
@@ -412,15 +380,4 @@ impl HeaderHost for PhoenixApp {
         crate::ui::extra_menus::open(crate::ui::extra_menus::Target::Image(url), pos, window)
     }
 
-    fn open_tag_popout(
-        &mut self,
-        guild: Id,
-        tag: SharedString,
-        badge: Option<SharedString>,
-        pos: Point<Pixels>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        PhoenixApp::open_tag_popout(self, guild, tag, badge, pos, window, cx)
-    }
 }

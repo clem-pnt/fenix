@@ -116,17 +116,6 @@ fn main() -> anyhow::Result<()> {
         })?;
         pump(&mut cx, 2);
     }
-    if std::env::var_os("PHX_LAUNCHER").is_some() {
-        cx.update_window(win.into(), |_, window, _| window.refresh())?;
-        pump(&mut cx, 2);
-        let v = view.borrow().clone().expect("view");
-        cx.update_window(win.into(), |_, window, cx| {
-            v.update(cx, |app, cx| {
-                phoenix_app::ui::chat::app_launcher::toggle(app, window, cx)
-            });
-        })?;
-        pump(&mut cx, 4);
-    }
     if let Some(dm) = std::env::var("PHX_DM")
         .ok()
         .and_then(|v| v.parse::<u64>().ok())

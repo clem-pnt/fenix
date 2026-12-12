@@ -92,7 +92,6 @@ pub struct Profile {
     pub user: Id,
     pub banner: Option<SharedString>,
     pub accent: Option<u32>,
-    pub decoration: Option<SharedString>,
     pub pronouns: SharedString,
     pub bio: SharedString,
     pub roles: Vec<Id>,
@@ -105,13 +104,8 @@ pub struct Profile {
     pub mutual_friends: Vec<phoenix_model::User>,
     pub mutual_guild_ids: Vec<Id>,
     pub badges: Vec<Badge>,
-    pub premium_since: Option<i64>,
     pub theme: Option<(u32, u32)>,
-    pub effect_sku: Option<u64>,
-    pub frame_sku: Option<u64>,
-    pub look_skus: Vec<u64>,
     pub discriminator: Option<SharedString>,
-    pub connections: Vec<Connection>,
     pub private: bool,
     pub popular_commands: Vec<Id>,
 }
@@ -135,10 +129,3 @@ pub struct BadgeCatalog {
     pub nitro: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Connection {
-    pub kind: SharedString,
-    pub name: SharedString,
-    pub url: Option<SharedString>,
-    pub since: Option<i64>,
-}

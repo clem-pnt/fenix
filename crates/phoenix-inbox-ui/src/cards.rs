@@ -222,7 +222,6 @@ pub fn cozy_message_with<H: AppHost>(
     let bot = u.is_some_and(|u| u.bot).then(|| app.bot_tag_chip(u, false));
     let reply = reply_line(app, m, guild);
     let open_author = app.open_user_click(m.author, m.channel, cx);
-    let deco = app.avatar_deco(u, 40. * phoenix_theme::zoom());
     let dot = role_dot
         .map(|(col, gradient)| app.role_dot(("inbox-role-dot", m.id.0).into(), col, gradient));
     let tag = app.member_server_tag(m.author, u);
@@ -241,8 +240,7 @@ pub fn cozy_message_with<H: AppHost>(
                 .absolute()
                 .left(z(20.))
                 .top(z(pad_y + 2. + reply_h))
-                .child(avatar(u, 40.))
-                .children(deco),
+                .child(avatar(u, 40.)),
         )
         .child(
             div()

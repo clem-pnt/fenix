@@ -1,5 +1,4 @@
 use gpui::{AnyElement, Context, Entity, IntoElement, SharedString, Window, prelude::*};
-use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::home::RelationshipKind;
 use phoenix_model::{Channel, ChannelKind, Id};
 use phoenix_theme::{c, generated::idx, tok};
@@ -18,7 +17,7 @@ use crate::composer_input::{
 };
 use crate::state::{PendingFile, Tray};
 use crate::voice_msg_view::VoiceMsgHost;
-use crate::{app_launcher, autocomplete_state, composer_bars, slash_state, tk, voice_msg_view};
+use crate::{autocomplete_state, composer_bars, slash_state, tk, voice_msg_view};
 
 pub trait ChatSlices: phoenix_home_ui::slices::UiSlices {
     fn chat_mut(&mut self) -> &mut crate::state::ChatState;
@@ -303,9 +302,7 @@ fn render_text_area<H: ComposerHost>(
     let area = app.composer().clone();
     let placeholder_text = placeholder(app);
     let placeholder_empty = area.read(cx).value().is_empty();
-    let (remaining, show_count) = char_count(
-        app.backend().premium_tier2(),
-        area.read(cx).value().chars().count() as i64,
+    let (remaining, show_count) = char_count(area.read(cx).value().chars().count() as i64,
     );
     let reply = reply_bar(app, cx);
     let sched = if reply.is_none() {
@@ -371,14 +368,6 @@ fn render_text_area<H: ComposerHost>(
             .on_click(cx.listener(|a: &mut H, _, _, cx| a.open_composer_emoji(cx)))
             .into_any_element()
     });
-    buttons.push(
-        ci::apps_button(
-            app_launcher::anchor_probe(),
-            |a: &mut H, w, cx| app_launcher::toggle(a, w, cx),
-            cx,
-        )
-        .into_any_element(),
-    );
     let send = show_send_button.then(|| {
         composer_bars::send_button(can_send, |a: &mut H, w, cx| a.submit_composer(w, cx), cx)
             .node("button", || "composer-send".into())

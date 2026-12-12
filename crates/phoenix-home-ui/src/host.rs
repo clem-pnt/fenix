@@ -31,7 +31,6 @@ pub trait FriendsHost: AppHost + phoenix_host::SharedHost + crate::slices::UiSli
     fn open_notice_dialog(title: SharedString, body: SharedString, ok: SharedString);
     fn open_friend_row_menu(user: Id, at: Point<Pixels>, window: &mut Window);
     fn open_user_menu(user: Id, at: Point<Pixels>, window: &mut Window);
-    fn open_discovery_servers();
     fn server_tag(tag: &(SharedString, Option<SharedString>)) -> gpui::Div;
     fn activity_icon(a: &Activity) -> Option<&'static str>;
     fn activity_text(a: &Activity) -> Option<SharedString>;
@@ -49,7 +48,6 @@ pub trait FriendsHost: AppHost + phoenix_host::SharedHost + crate::slices::UiSli
     fn watching_stream(key: &str) -> bool;
     fn stream_empty_preview(light: bool) -> &'static str;
     fn active_now_width() -> f32;
-    fn deco_source(user: Option<&User>) -> Option<SharedString>;
     fn now() -> i64;
     fn since_short(start_ms: i64, now_s: i64) -> String;
     fn elapsed(start_ms: i64, now_s: i64) -> String;

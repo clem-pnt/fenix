@@ -5,7 +5,6 @@ use phoenix_ui_kit::context_menu::MenuItem;
 
 thread_local! {
     static ANNOUNCE: RefCell<HashMap<Id, (bool, bool)>> = RefCell::new(HashMap::new());
-    static WISHLIST_PUBLIC: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
 pub fn announce_flags(channel: Id) -> (bool, bool) {
@@ -14,10 +13,6 @@ pub fn announce_flags(channel: Id) -> (bool, bool) {
 
 pub fn set_announce(channel: Id, f: impl FnOnce(&mut (bool, bool))) {
     ANNOUNCE.with(|a| f(a.borrow_mut().entry(channel).or_insert((true, true))));
-}
-
-pub fn wishlist_public() -> bool {
-    WISHLIST_PUBLIC.with(|w| w.get())
 }
 
 pub fn announcement_items(channel: Id, can_thread: bool) -> Vec<MenuItem> {

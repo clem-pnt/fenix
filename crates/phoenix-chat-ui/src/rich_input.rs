@@ -15,7 +15,6 @@ pub enum Kind {
     User(u64),
     Role(u64),
     Channel(u64),
-    Game(u64),
     Emoji { name: String, animated: bool },
 }
 
@@ -27,9 +26,6 @@ fn id_of(s: &str) -> Option<u64> {
 }
 
 pub fn kind(inner: &str) -> Option<Kind> {
-    if let Some(g) = inner.strip_prefix("@$") {
-        return id_of(g).map(Kind::Game);
-    }
     if let Some(r) = inner.strip_prefix("@&") {
         return id_of(r).map(Kind::Role);
     }
@@ -90,12 +86,6 @@ pub fn label(k: &Kind, r: &dyn MentionResolver) -> String {
             "#{}",
             r.channel(*id)
                 .unwrap_or_else(|| phoenix_i18n::t!("tts.unknown_channel").to_string())
-        ),
-        Kind::Game(id) => format!(
-            "@{}",
-            crate::game_mention::name(*id)
-                .map(|n| n.to_string())
-                .unwrap_or_else(|| phoenix_i18n::t!("common.unknown").to_string())
         ),
         Kind::Emoji { name, .. } => format!(":{name}:"),
     }

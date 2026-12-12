@@ -6,7 +6,6 @@ pub mod hooks;
 pub mod kit;
 pub mod people;
 mod profile;
-pub use crate::role_links;
 pub mod roles;
 
 use std::collections::{HashMap, HashSet};
@@ -27,11 +26,9 @@ use phoenix_backend::backend::Backend as _;
 pub use phoenix_backend::types::server_settings::ExprOp;
 use phoenix_model::Id;
 
-pub const SECTIONS: [&str; 22] = [
+pub const SECTIONS: [&str; 17] = [
     "menu.gs.profile",
-    "menu.gs.tag",
     "menu.gs.engagement",
-    "menu.gs.boost_perks",
     "menu.gs.emoji",
     "menu.gs.stickers",
     "menu.gs.soundboard",
@@ -40,14 +37,11 @@ pub const SECTIONS: [&str; 22] = [
     "menu.gs.invites",
     "menu.gs.access",
     "menu.gs.integrations",
-    "menu.gs.app_directory",
     "menu.gs.safety",
     "menu.gs.audit_log",
     "menu.gs.bans",
     "menu.gs.community",
     "menu.gs.onboarding",
-    "menu.gs.analytics",
-    "menu.gs.discovery",
     "menu.gs.templates",
     "menu.gs.delete",
 ];
@@ -57,9 +51,7 @@ const GROUPS: [(Option<&str>, &[&str]); 7] = [
         None,
         &[
             "menu.gs.profile",
-            "menu.gs.tag",
             "menu.gs.engagement",
-            "menu.gs.boost_perks",
         ],
     ),
     (
@@ -77,7 +69,7 @@ const GROUPS: [(Option<&str>, &[&str]); 7] = [
     ),
     (
         Some("gs.group.apps"),
-        &["menu.gs.integrations", "menu.gs.app_directory"],
+        &["menu.gs.integrations"],
     ),
     (
         Some("gs.group.moderation"),
@@ -88,8 +80,6 @@ const GROUPS: [(Option<&str>, &[&str]); 7] = [
         &[
             "menu.gs.community",
             "menu.gs.onboarding",
-            "menu.gs.analytics",
-            "menu.gs.discovery",
         ],
     ),
     (Some(""), &["menu.gs.templates"]),
@@ -108,9 +98,7 @@ pub fn section_index(key: &str) -> usize {
 pub fn section_icon(key: &str) -> Option<&'static str> {
     Some(match key {
         "menu.gs.profile" => "user",
-        "menu.gs.tag" => "tag",
         "menu.gs.engagement" => "friends",
-        "menu.gs.boost_perks" => "boost",
         "menu.gs.emoji" => "emoji",
         "menu.gs.stickers" => "sticker",
         "menu.gs.soundboard" => "voice/soundboard",
@@ -119,14 +107,11 @@ pub fn section_icon(key: &str) -> Option<&'static str> {
         "menu.gs.invites" => "invite",
         "menu.gs.access" => "server/envelope",
         "menu.gs.integrations" => "settings/puzzle",
-        "menu.gs.app_directory" => "apps",
         "menu.gs.safety" => "shield-lock",
         "menu.gs.audit_log" => "server/clipboard",
         "menu.gs.bans" => "deny",
         "menu.gs.community" => "server/server",
         "menu.gs.onboarding" => "server/list-numbered",
-        "menu.gs.analytics" => "picker/trending",
-        "menu.gs.discovery" => "server/grid-horizontal",
         "menu.gs.templates" => "server/server-grid",
         "menu.gs.delete" => "chat/trash",
         _ => return None,
@@ -152,7 +137,7 @@ pub fn visible_for(perms: u64, owner: bool, community: bool, key: &str) -> bool 
         return community
             || !matches!(
                 key,
-                "menu.gs.onboarding" | "menu.gs.analytics" | "menu.gs.discovery"
+                "menu.gs.onboarding"
             );
     }
     let has = |b: u64| perms & b != 0;
@@ -166,7 +151,7 @@ pub fn visible_for(perms: u64, owner: bool, community: bool, key: &str) -> bool 
         "menu.gs.roles" => has(MANAGE_ROLES),
         "menu.gs.audit_log" => has(VIEW_AUDIT_LOG),
         "menu.gs.bans" => has(BAN_MEMBERS),
-        "menu.gs.onboarding" | "menu.gs.analytics" | "menu.gs.discovery" => {
+        "menu.gs.onboarding" => {
             community && has(MANAGE_GUILD)
         }
         _ => has(MANAGE_GUILD),
@@ -227,7 +212,7 @@ pub fn side_items<H: ModalsHost>(app: &H, guild: Id) -> Vec<SideItem> {
                 index: section_index(k),
                 danger: false,
                 icon: section_icon(k),
-                external: matches!(k, "menu.gs.members" | "menu.gs.app_directory"),
+                external: k == "menu.gs.members",
             });
         }
     }
@@ -641,26 +626,12 @@ pub fn reload<H: ModalsHost>(a: &mut H, key: &'static str, cx: &mut Context<H>) 
     load(a, cx);
 }
 
-pub fn opens_app_directory(i: usize) -> bool {
-    SECTIONS.get(i) == Some(&"menu.gs.app_directory")
-}
-
-pub fn open_app_directory<H: ModalsHost>(cx: &mut Context<H>) {
-    (hooks::get().close_modal)();
-    (hooks::get().open_app_directory)();
-    cx.notify();
-}
-
 pub fn preselect_access(sub: &str) {
     with_state(|s| access::preselect(s, sub));
 }
 
 pub fn pick<H: ModalsHost>(i: usize, a: &mut H, cx: &mut Context<H>) {
     if with_state(|s| SECTIONS.get(i).is_some_and(|key| visible(a, s.guild, key))) != Some(true) {
-        return;
-    }
-    if opens_app_directory(i) {
-        open_app_directory(cx);
         return;
     }
     with_state(|s| {
@@ -854,9 +825,6 @@ pub fn prepare<H: ModalsHost>(s: &mut State, window: &mut Window, cx: &mut Conte
         q.update(cx, |st, cx| st.focus(window, cx));
         s.subs.push(cx.observe(&q, |_, _, cx| cx.notify()));
         a.search = Some(q);
-    }
-    if s.role.as_ref().is_some_and(|r| r.tab == roles::Tab::Links) {
-        roles::prepare_links(s, window, cx);
     }
     if let Some(r) = s.role.as_mut()
         && r.name.is_none()
@@ -1136,9 +1104,6 @@ pub fn pending_writes(s: &State, cx: &gpui::App) -> Vec<AdminCall> {
                 edit,
             });
         }
-        if let Some(w) = roles::links_write(s.guild.0, r) {
-            out.push(w);
-        }
     }
     out
 }
@@ -1274,12 +1239,6 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                 .map(|t| gpui::deferred(roles::icon_modal(e, t, cx)).with_priority(25))
         }))
         .children(
-            s.role
-                .as_ref()
-                .filter(|e| e.links_modal)
-                .map(|e| gpui::deferred(roles::links_modal(app, s, e, cx)).with_priority(25)),
-        )
-        .children(
             s.ban_open
                 .and_then(|u| people::ban_modal(s, u, cx))
                 .map(|m| gpui::deferred(m).with_priority(25)),
@@ -1345,13 +1304,6 @@ mod tests {
             false
         ));
         assert_eq!(data["bans"][0]["user"]["id"], "7");
-    }
-
-    #[test]
-    fn app_directory_entry_leaves_the_settings() {
-        assert!(opens_app_directory(section_index("menu.gs.app_directory")));
-        assert!(!opens_app_directory(section_index("menu.gs.integrations")));
-        assert!(!opens_app_directory(SECTIONS.len()));
     }
 
     #[test]

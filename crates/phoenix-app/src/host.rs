@@ -164,10 +164,6 @@ impl AppHost for PhoenixApp {
         ui::call_menus::probe(tray_menu(more)).into_any_element()
     }
 
-    fn open_call_activities(&mut self, cx: &mut Context<Self>) {
-        ui::chat::app_launcher::open_activities(self, cx);
-    }
-
     fn call_soundboard_button(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         ui::pickers::soundboard::call_button(self, cx)
     }
@@ -335,27 +331,6 @@ impl AppHost for PhoenixApp {
         PhoenixApp::report_user(self, user, guild, cx);
     }
 
-    fn open_nitro_home(&mut self, cx: &mut Context<Self>) {
-        self.settings = None;
-        self.open_home_view(crate::ui::home::data::HomeView::Nitro, cx);
-    }
-
-    fn open_nitro_settings(&mut self, cx: &mut Context<Self>) {
-        crate::ui::settings::view::go_to_page(self, crate::ui::settings::Page::Nitro, cx);
-    }
-
-    fn open_subscriptions_settings(&mut self, cx: &mut Context<Self>) {
-        crate::ui::settings::view::go_to_page(self, crate::ui::settings::Page::Subscriptions, cx);
-    }
-
-    fn open_gift_nitro(&mut self, recipient: Option<Id>, cx: &mut Context<Self>) {
-        PhoenixApp::open_gift_nitro(self, recipient, cx);
-    }
-
-    fn connect_account(&mut self, kind: &str, cx: &mut Context<Self>) {
-        crate::ui::settings::connections::connect(self, kind, cx);
-    }
-
     fn preview_sound(&self, name: &str) {
         crate::sounds::preview(name);
     }
@@ -407,13 +382,12 @@ impl AppHost for PhoenixApp {
         self.people.activities.get(&user).map(|v| v.as_slice())
     }
 
-    fn self_avatar(&self, size: f32, deco_key: u64) -> AnyElement {
+    fn self_avatar(&self, size: f32) -> AnyElement {
         phoenix_ui_kit::avatar::avatar_with_status_tagged(
             Some(&self.me),
             size,
             self.presence,
             crate::theme::c(crate::theme::Palette::BG_SECONDARY_ALT),
-            ui::avatar_deco::source(Some(&self.me), Some(deco_key)),
             false,
             ui::voice_panel::self_speaking_ring(self),
             phoenix_ui_kit::tag::id_for(|| "user-panel-avatar".into())
@@ -441,10 +415,6 @@ impl AppHost for PhoenixApp {
         ui::emoji_text::status_label(text, font_px)
     }
 
-    fn account_nameplate(&self, h: f32) -> Option<AnyElement> {
-        ui::nameplate::layer(&self.me, h, ui::nameplate::Place::Account, false, false)
-    }
-
     fn self_audio_controls(&self, cx: &mut Context<Self>) -> AnyElement {
         ui::sidebar::self_audio_controls(self, cx).into_any_element()
     }
@@ -454,15 +424,15 @@ impl AppHost for PhoenixApp {
     }
 
     fn avatar_hover_guard(&self, key: u64) -> AnyElement {
-        ui::avatar_deco::guard(key)
+        ui::avatar_motion::guard(key)
     }
 
     fn set_avatar_hover(key: u64, on: bool, cx: &mut gpui::App) -> bool {
-        ui::avatar_deco::set_hover(key, on, cx)
+        ui::avatar_motion::set_hover(key, on, cx)
     }
 
     fn avatar_hover_key(kind: u8, id: u64) -> u64 {
-        ui::avatar_deco::hover_key(kind, id)
+        ui::avatar_motion::hover_key(kind, id)
     }
 
     fn hover_roll(&self, key: u64, line: f32, rest: AnyElement, hovered: AnyElement) -> gpui::Div {
@@ -573,11 +543,6 @@ impl AppHost for PhoenixApp {
             out.push(ui::chat::bot_tag(author).into_any_element());
         }
         out
-    }
-
-    fn avatar_deco(&self, user: Option<&User>, size: f32) -> Option<AnyElement> {
-        ui::avatar_deco::source(user, None)
-            .map(|src| ui::avatar_deco::layer(src, size).into_any_element())
     }
 
     fn reply_placeholder(
@@ -777,20 +742,6 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
         cx.notify();
     }
 
-    fn wishlist_add_nitro(&mut self, cx: &mut Context<Self>) {
-        self.blocked_write(
-            crate::actions::guard::GuardedWrite::wishlist_add_sku(ui::extra_menus::NITRO_SKU),
-            cx,
-        );
-    }
-
-    fn set_wishlist_public(&mut self, wishlist: &str, public: bool, cx: &mut Context<Self>) {
-        self.blocked_write(
-            crate::actions::guard::GuardedWrite::wishlist_visibility(wishlist, public),
-            cx,
-        );
-    }
-
     fn member_roles(&self, guild: Id, user: Id) -> Vec<Id> {
         self.members
             .get(&guild)
@@ -837,21 +788,6 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
         crate::voice::soundboard::sound_url(sound)
     }
 
-    fn set_boost_bar(&mut self, guild: Id, on: bool, cx: &mut Context<Self>) {
-        let edit = phoenix_api::rest::guild_server::SafetyEdit {
-            premium_progress_bar_enabled: Some(on),
-            ..Default::default()
-        };
-        ui::server_pages::write(
-            self,
-            phoenix_api::rest::guild_server::ServerCall::EditSafety {
-                guild: ui::server_pages::sf(guild),
-                edit,
-            },
-            None,
-            cx,
-        );
-    }
 }
 
 fn tray_menu(more: bool) -> ui::call_menus::TrayMenu {

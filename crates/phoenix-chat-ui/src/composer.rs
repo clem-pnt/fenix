@@ -64,17 +64,16 @@ pub fn can_create_poll(channel_permissions: Option<u64>, guild_permissions: Opti
     })
 }
 
-pub fn char_count(premium: bool, len: i64) -> (i64, bool) {
-    let max = if premium { 4000 } else { 2000 };
-    let remaining = max - len;
-    (
-        remaining,
-        remaining <= max / 10 || (premium && len > 2000 && remaining >= 0),
-    )
+/// Longest message the instance accepts.
+pub const MAX_MESSAGE: i64 = 4000;
+
+pub fn char_count(len: i64) -> (i64, bool) {
+    let remaining = MAX_MESSAGE - len;
+    (remaining, remaining <= MAX_MESSAGE / 10 || (len > 2000 && remaining >= 0))
 }
 
-pub fn too_long(premium: bool, text: &str) -> bool {
-    char_count(premium, text.chars().count() as i64).0 < 0
+pub fn too_long(text: &str) -> bool {
+    char_count(text.chars().count() as i64).0 < 0
 }
 
 pub fn should_show_send_button(enabled: bool, blocked: bool) -> bool {
@@ -422,24 +421,16 @@ mod tests {
 
     #[test]
     fn counter_follows_the_client() {
-        assert_eq!(char_count(false, 1799), (201, false));
-        assert_eq!(char_count(false, 1800), (200, true));
-        assert_eq!(char_count(false, 2100), (-100, true));
-        assert_eq!(char_count(true, 2000), (2000, false));
-        assert_eq!(char_count(true, 2001), (1999, true));
-        assert_eq!(char_count(true, 3600), (400, true));
+        assert_eq!(char_count(2000), (2000, false));
+        assert_eq!(char_count(2001), (1999, true));
+        assert_eq!(char_count(3600), (400, true));
     }
 
     #[test]
     fn send_limit_counts_characters() {
-        assert!(!too_long(false, &"a".repeat(2000)));
-        assert!(too_long(false, &"a".repeat(2001)));
-        assert!(!too_long(false, &"я".repeat(2000)));
-        assert!(!too_long(false, &"字".repeat(2000)));
-        assert!(too_long(false, &"字".repeat(2001)));
-        assert!(!too_long(true, &"a".repeat(4000)));
-        assert!(too_long(true, &"a".repeat(4001)));
-        assert!(!too_long(true, &"я".repeat(4000)));
+        assert!(!too_long(&"a".repeat(4000)));
+        assert!(too_long(&"a".repeat(4001)));
+        assert!(!too_long(&"я".repeat(4000)));
     }
 
     #[test]

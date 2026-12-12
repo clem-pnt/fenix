@@ -10,8 +10,6 @@ use phoenix_model::{Guild, Id};
 use phoenix_theme::{c, generated::idx, tok, z};
 
 pub trait GuideHost: crate::Host + phoenix_host::SharedHost {
-    fn tag_popout(&self) -> Option<&crate::tag_popout::TagPopout>;
-    fn tag_popout_slot(&mut self) -> &mut Option<crate::tag_popout::TagPopout>;
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id>;
     fn ensure_my_profile(&self, guild: Id, cx: &mut Context<Self>);
     fn my_profile_column(&self, guild: Id) -> gpui::Div;

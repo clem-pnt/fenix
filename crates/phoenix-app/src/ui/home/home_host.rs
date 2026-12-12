@@ -84,10 +84,6 @@ impl FriendsHost for PhoenixApp {
         crate::ui::user_menu::open(user, None, at, window);
     }
 
-    fn open_discovery_servers() {
-        crate::ui::discovery::open(crate::ui::discovery::Tab::Servers);
-    }
-
     fn server_tag(tag: &(SharedString, Option<SharedString>)) -> gpui::Div {
         crate::ui::members::server_tag(tag)
     }
@@ -175,10 +171,6 @@ impl FriendsHost for PhoenixApp {
         crate::ui::title_bar::active_now_w(
             vw - crate::theme::m::SERVER_BAR_W - crate::ui::sidebar_resize::width(),
         )
-    }
-
-    fn deco_source(user: Option<&User>) -> Option<SharedString> {
-        crate::ui::avatar_deco::source(user, None)
     }
 
     fn now() -> i64 {

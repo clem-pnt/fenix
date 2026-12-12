@@ -155,25 +155,6 @@ pub fn sounds_dismissed(proto: &[u8]) -> HashMap<u64, u64> {
     out
 }
 
-pub fn quest_onboarding_dismissed(proto: &[u8]) -> bool {
-    let Some(uc) = fields(proto)
-        .into_iter()
-        .find(|f| f.0 == 4 && f.1 == 2)
-        .map(|f| f.2)
-    else {
-        return false;
-    };
-    let contents = fields(uc)
-        .into_iter()
-        .find(|f| f.0 == 1 && f.1 == 2)
-        .map(|f| f.2)
-        .unwrap_or_default();
-    phoenix_backend::rest::quests::dismissed(
-        contents,
-        phoenix_backend::rest::quests::QUEST_HOME_ENTRYPOINT_ONBOARDING,
-    )
-}
-
 pub fn sounds_seen(cache: &Cache, proto: &[u8]) -> Vec<(Id, u64)> {
     let dismissed = sounds_dismissed(proto);
     let since = phoenix_backend::types::inbox::snowflake_from_ms(NEW_SOUNDS_SINCE_MS);
@@ -552,9 +533,6 @@ pub fn snapshot(cache: &Cache, ready: &Ready) -> Vec<AppEvent> {
         AppEvent::Nav(NavEvent::GameRequests(games)),
         AppEvent::Nav(NavEvent::Banners(banners)),
         AppEvent::Nav(NavEvent::SoundsSeen(sounds_seen(cache, &proto))),
-        AppEvent::Nav(NavEvent::QuestOnboardingDismissed(
-            quest_onboarding_dismissed(&proto),
-        )),
     ];
     out.extend(active);
     out
@@ -651,14 +629,6 @@ pub fn on_gateway(cache: &Cache, ev: &GatewayEvent) -> Vec<AppEvent> {
                     .unwrap_or_default();
                 if !seen.is_empty() {
                     out.push(AppEvent::Nav(NavEvent::SoundsSeen(seen)));
-                }
-                if let Some(b) = bytes
-                    .as_deref()
-                    .filter(|b| fields(b).iter().any(|f| f.0 == 4))
-                {
-                    out.push(AppEvent::Nav(NavEvent::QuestOnboardingDismissed(
-                        quest_onboarding_dismissed(b),
-                    )));
                 }
             }
         }

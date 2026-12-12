@@ -748,68 +748,6 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                     ))),
             ),
     };
-    body = body.child(
-        div()
-            .id("join-open-discover")
-            .mb(z(16.))
-            .p(z(12.))
-            .rounded(z(8.))
-            .bg(c(Palette::BG_SECONDARY))
-            .flex()
-            .items_center()
-            .gap(z(12.))
-            .cursor_pointer()
-            .hover(|s| s.bg(c(Palette::BG_MOD_HOVER)))
-            .on_click(cx.listener(|a, _, _, cx| {
-                reset();
-                a.close_overlay(cx);
-                H::open_discovery_servers();
-                cx.notify();
-            }))
-            .child(
-                div()
-                    .size(z(40.))
-                    .rounded_full()
-                    .bg(c(Palette::GREEN))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        svg()
-                            .path(phoenix_theme::icons::path("compass"))
-                            .size(z(22.))
-                            .text_color(gpui::white()),
-                    ),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .text_size(z(16.))
-                            .line_height(z(20.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(c(Palette::TEXT_HEADER))
-                            .child(phoenix_i18n::t!("add_server.no_invite_title")),
-                    )
-                    .child(
-                        div()
-                            .text_size(z(12.))
-                            .line_height(z(16.))
-                            .text_color(c(Palette::TEXT_MUTED))
-                            .child(phoenix_i18n::t!("add_server.no_invite_sub")),
-                    ),
-            )
-            .child(
-                svg()
-                    .path(phoenix_theme::icons::path("chevron-right"))
-                    .size(z(18.))
-                    .text_color(c(Palette::INTERACTIVE)),
-            ),
-    );
     div()
         .flex()
         .flex_col()

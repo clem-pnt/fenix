@@ -123,7 +123,6 @@ impl DeepLinkHost for PhoenixApp {
 
     fn leave_overlays_for_route(&mut self) {
         self.parity.inbox.open = false;
-        crate::ui::discovery::close();
     }
 
     fn open_channel_chat(&mut self, channel: Id, cx: &mut Context<Self>) {

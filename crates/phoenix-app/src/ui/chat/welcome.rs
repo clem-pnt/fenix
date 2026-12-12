@@ -35,14 +35,6 @@ impl WelcomeHost for PhoenixApp {
     fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.composer.update(cx, |s, cx| s.focus(window, cx));
     }
-
-    fn open_app_directory(&mut self, cx: &mut Context<Self>) {
-        crate::ui::modals::server_settings::open_app_directory(cx);
-    }
-
-    fn open_boost(guild: Id) {
-        crate::ui::boost_layer::open(guild);
-    }
 }
 
 #[cfg(test)]

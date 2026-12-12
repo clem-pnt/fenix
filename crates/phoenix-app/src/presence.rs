@@ -5,7 +5,7 @@ use gpui_component::input::InputState;
 
 use crate::model::{Id, Presence};
 pub use phoenix_backend::types::presence::{
-    Activity, ActivityKind, Badge, BadgeCatalog, Connection, ListEntry, Profile,
+    Activity, ActivityKind, Badge, BadgeCatalog, ListEntry, Profile,
 };
 
 pub use phoenix_backend::types::presence::{EMBEDDED_FLAG, XBOX_APPLICATION_ID};
@@ -13,8 +13,8 @@ pub use phoenix_backend::types::presence::{EMBEDDED_FLAG, XBOX_APPLICATION_ID};
 pub use phoenix_profile_ui::status_picker::status_label;
 
 pub use crate::discord_backend::presence_parse::{
-    apply_badge_catalog, asset_url, catalog_badge_id, connection_url, list_rows, look_skus,
-    parse_activities, parse_activity, parse_connections, profile_from_api, s, sku_of, status_str,
+    apply_badge_catalog, asset_url, catalog_badge_id, list_rows,
+    parse_activities, parse_activity, profile_from_api, s, status_str,
     summary,
 };
 pub use crate::discord_backend::presence_parse::{iso_to_unix, ranges_for};
@@ -37,7 +37,6 @@ pub struct Popout {
     pub _sub: gpui::Subscription,
 }
 
-pub use phoenix_server_pages_ui::tag_popout::TagPopout;
 
 #[derive(Clone, Copy)]
 pub(crate) enum ProfileRequestState {
@@ -52,7 +51,6 @@ pub struct People {
     pub profiles: HashMap<Id, Profile>,
     pub(crate) profile_requests: std::cell::RefCell<HashMap<Id, ProfileRequestState>>,
     pub popout: Option<Popout>,
-    pub tag_popout: Option<TagPopout>,
     pub modal: Option<Id>,
     pub status_picker: bool,
     pub custom_input: Option<Entity<InputState>>,
@@ -127,7 +125,6 @@ impl People {
     pub fn close_overlays(&mut self) {
         crate::ui::profile_toolbar::reset();
         self.popout = None;
-        self.tag_popout = None;
         self.modal = None;
         self.status_picker = false;
         self.custom_sub = None;

@@ -163,14 +163,13 @@ fn preview_button<H: ForumViewHost>(
     })
 }
 
-fn compose_counter<H: ForumViewHost>(
-    app: &H,
+fn compose_counter(
     comp: &ForumCompose,
     cx: &gpui::App,
 ) -> Option<AnyElement> {
     use phoenix_ui_kit::tooltip::Tipped as _;
     let len = comp.body.read(cx).value().chars().count() as i64;
-    let (remaining, show) = phoenix_chat_ui::composer::char_count(app.backend().has_premium(), len);
+    let (remaining, show) = phoenix_chat_ui::composer::char_count(len);
     show.then(|| {
         div()
             .id("compose-count")
@@ -1078,7 +1077,7 @@ fn compose_card<H: ForumViewHost>(
                         .justify_end()
                         .items_center()
                         .gap_x(z(8.))
-                        .children(compose_counter(app, comp, cx))
+                        .children(compose_counter(comp, cx))
                         .children(compose_slowmode(app, forum)),
                 )
                 .when(has_guide, |d| {

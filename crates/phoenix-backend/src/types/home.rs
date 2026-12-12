@@ -126,7 +126,6 @@ pub enum NavEvent {
     Banners(Vec<(Id, Option<String>)>),
     Folders(Vec<GuildFolder>),
     SoundsSeen(Vec<(Id, u64)>),
-    QuestOnboardingDismissed(bool),
 }
 
 #[derive(Clone, Debug)]

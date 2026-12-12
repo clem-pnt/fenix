@@ -22,9 +22,6 @@ pub enum HomeView {
     Friends,
     MessageRequests,
     Dm,
-    Shop,
-    Nitro,
-    Quests,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,7 +56,6 @@ pub struct NavState {
     pub game_requests: Vec<(Id, Id)>,
     pub folders: Vec<GuildFolder>,
     pub sounds_seen: HashMap<Id, u64>,
-    pub quest_onboarding_dismissed: bool,
     pub expanded_folders: HashSet<u64>,
     pub threads: HashMap<Id, Vec<Channel>>,
     pub other_threads: HashMap<Id, Vec<Channel>>,
@@ -210,7 +206,6 @@ impl NavState {
             NavEvent::ThreadActive(t) => self.add_other_thread(t),
             NavEvent::Folders(f) => self.folders = f,
             NavEvent::SoundsSeen(s) => self.sounds_seen.extend(s),
-            NavEvent::QuestOnboardingDismissed(d) => self.quest_onboarding_dismissed = d,
             NavEvent::ThreadDelete(id) => {
                 for v in self
                     .threads

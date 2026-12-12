@@ -140,7 +140,7 @@ impl MembersHost for PhoenixApp {
         crate::mock::now()
     }
     fn ago(created: i64, now: i64) -> SharedString {
-        crate::ui::settings::profile_activity::ago(created, now)
+        phoenix_model::thread_recent::ago(now - created)
     }
     fn note_row_anchor(user: Id, bounds: gpui::Bounds<Pixels>) {
         crate::ui::profile::note_row_anchor(user, bounds)
@@ -151,14 +151,11 @@ impl MembersHost for PhoenixApp {
     fn remeasure_members(&mut self) {
         self.lists.member_list.remeasure();
     }
-    fn deco_source(user: Option<&User>, key: Option<u64>) -> Option<SharedString> {
-        crate::ui::avatar_deco::source(user, key)
-    }
     fn deco_plays(key: u64) -> bool {
-        crate::ui::avatar_deco::plays(key)
+        crate::ui::avatar_motion::plays(key)
     }
     fn deco_hovered(key: u64) -> bool {
-        crate::ui::avatar_deco::hovered(key)
+        crate::ui::avatar_motion::hovered(key)
     }
     fn tag_chip(
         chip: Div,
@@ -167,7 +164,8 @@ impl MembersHost for PhoenixApp {
         tag: &(SharedString, Option<SharedString>),
         entity: Entity<Self>,
     ) -> AnyElement {
-        crate::ui::tag_popout::clickable(chip, id, guild, tag, entity).into_any_element()
+        let _ = (id, guild, tag, entity);
+        chip.into_any_element()
     }
     fn role_name_text(
         name: SharedString,

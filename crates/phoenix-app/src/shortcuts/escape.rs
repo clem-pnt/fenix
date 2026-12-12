@@ -66,14 +66,7 @@ impl EscapeHost for PhoenixApp {
                 .is_some_and(|f| std::mem::take(&mut f.guidelines_modal)),
             Step::Overlay => app.nav.overlay.take().is_some(),
             Step::ShortcutHelp => crate::shortcuts::on_escape(),
-            Step::Boost => {
-                ui::boost_layer::is_open() && {
-                    ui::boost_layer::close();
-                    true
-                }
-            }
             Step::EmojiPopout => ui::chat::emoji_popout::close(),
-            Step::TagPopout => app.people.tag_popout.take().is_some(),
             Step::PeopleOverlays => {
                 app.people.any_overlay() && {
                     app.people.close_overlays();
@@ -94,7 +87,6 @@ impl EscapeHost for PhoenixApp {
                 }
             }
             Step::HeaderPopouts => app.escape_header_popouts(cx),
-            Step::Launcher => ui::chat::app_launcher::close(app, window, cx),
             Step::Switcher => {
                 app.switcher.is_some() && {
                     app.close_switcher(window, cx);

@@ -1,15 +1,9 @@
-pub const NITRO_SKU: &str = "521847234246082599";
-pub const WISHLIST_ARTICLE: &str = "4403147417623#h_01K6DY1CJBBQHBFPETCDTJHE9B";
 pub const SLASH_SUGGEST: &str = "slash-suggest";
 pub const SPELLCHECK: &str = "spellcheck";
 pub const SPELLCHECK_ARTICLE: &str = "360000877191";
 
 pub fn support_article_url(_article: &str) -> String {
     "https://github.com/clem-pnt/fenix".to_owned()
-}
-
-pub fn wishlist_article_url() -> String {
-    support_article_url(WISHLIST_ARTICLE)
 }
 
 pub fn spellcheck_article_url() -> String {
@@ -47,10 +41,6 @@ pub fn contact_of(url: &str) -> Option<(&str, &str)> {
     Some((scheme, addr))
 }
 
-pub fn quest_link(quest: u64) -> String {
-    format!("https://discord.com/quests/{quest}")
-}
-
 pub fn sized(url: &str, size: u32) -> String {
     let (base, query) = url.split_once('?').unwrap_or((url, ""));
     let mut parts: Vec<String> = query
@@ -83,14 +73,6 @@ pub fn file_name(url: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn quest_share_link_matches_the_client() {
-        assert_eq!(
-            quest_link(1412491570820812933),
-            "https://discord.com/quests/1412491570820812933"
-        );
-    }
 
     #[test]
     fn avatar_links_are_copied_at_1024() {
@@ -154,11 +136,5 @@ mod tests {
             .expect("entry");
         assert_eq!(e.path, &[6, 8]);
         assert_eq!(e.default, 1);
-    }
-
-    #[test]
-    fn wishlist_writes_carry_the_sku() {
-        let w = phoenix_api::rest::guard::GuardedWrite::wishlist_add_sku(NITRO_SKU);
-        assert_eq!(w.body, Some(serde_json::json!({ "sku_id": NITRO_SKU })));
     }
 }

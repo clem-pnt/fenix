@@ -1,23 +1,11 @@
 pub mod account;
-pub use phoenix_settings_ui::art;
-pub use phoenix_settings_ui::authorized_apps;
-pub use phoenix_settings_ui::billing;
-use phoenix_settings_ui::boost;
-pub use phoenix_settings_ui::connections;
-use phoenix_settings_ui::games;
 pub use phoenix_settings_ui::nested;
 pub use phoenix_settings_ui::sessions;
 pub mod effects;
-pub mod game_draft;
 mod pages;
-pub mod subscriptions;
 pub mod synced_map;
-pub mod widget_add;
 pub use phoenix_settings_ui::emoticons;
-pub mod collectibles;
 pub(crate) mod profile_editor;
-pub use phoenix_settings_ui::profile_activity;
-pub mod profile_widgets;
 pub(crate) mod view;
 pub(crate) mod voice;
 
@@ -70,11 +58,6 @@ pub fn open(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         nested::reset();
         view::reset_nav();
         account::fetch_sessions(app, cx);
-        billing::fetch(app, cx);
-        subscriptions::fetch(app, cx);
-        authorized_apps::fetch(app, cx);
-        connections::fetch(app, cx);
-        boost::fetch(app, cx);
         cx.notify();
     }
 }
@@ -92,18 +75,10 @@ pub fn on_escape(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) -> bool {
     let Some(s) = app.settings.as_mut() else {
         return false;
     };
-    if widget_add::close() {
-        cx.notify();
-        return true;
-    }
     if s.page == Page::Profiles {
         if profile_editor::on_escape(s) {
             app.settings = None;
         }
-        cx.notify();
-        return true;
-    }
-    if authorized_apps::close_confirm() {
         cx.notify();
         return true;
     }
@@ -167,4 +142,14 @@ pub fn local_prefs_changed(app: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
     crate::automation::sync(app.prefs.local.mcp_automation(), cx);
     app.prefs.local.save();
     cx.notify();
+}
+
+impl PhoenixApp {
+    pub fn open_profile_settings(&mut self, cx: &mut Context<Self>) {
+        open(self, cx);
+        if let Some(s) = self.settings.as_mut() {
+            s.page = Page::Profiles;
+        }
+        cx.notify();
+    }
 }

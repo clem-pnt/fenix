@@ -22,7 +22,6 @@ pub trait VoicePanelHost: AppHost + phoenix_backend::state::Slices {
     fn leave_voice(&mut self, cx: &mut Context<Self>);
     fn set_camera(&mut self, on: bool, cx: &mut Context<Self>);
     fn set_camera_device(&self, name: String);
-    fn open_activities(&mut self, cx: &mut Context<Self>);
     fn open_voice_settings(&mut self, cx: &mut Context<Self>);
     fn open_profile_at(
         &mut self,

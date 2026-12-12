@@ -820,7 +820,6 @@ pub fn dm_media_state(
 }
 
 pub const ADD_KEY: u64 = 2;
-pub const DISCOVER_KEY: u64 = 3;
 
 pub const DISCODO_KEY: &str = "discodo-easter-egg";
 pub const DISCODO_CLICKS: u32 = 16;

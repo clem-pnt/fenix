@@ -260,53 +260,6 @@ fn overview<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEleme
             .on_click(|_, _, cx| cx.open_url(&following_article()))
             .into_any_element(),
         ));
-    for (n, (name, desc, cta, col)) in [
-        (
-            "Twitch",
-            "gs2.twitch_desc",
-            "gs2.twitch_connect",
-            0x9146FFu32,
-        ),
-        (
-            "YouTube",
-            "gs2.youtube_desc",
-            "gs2.youtube_connect",
-            0xE3302Fu32,
-        ),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        p = p.child(card_row(
-            ("gs2-int-platform", n),
-            div()
-                .size(z(48.))
-                .rounded_full()
-                .bg(phoenix_theme::c(col))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(icon(if n == 0 { "tv" } else { "play" }, 28., idx::WHITE))
-                .into_any_element(),
-            name.into(),
-            text(
-                12.,
-                16.,
-                FontWeight::NORMAL,
-                idx::TEXT_DEFAULT,
-                phoenix_i18n::t!(desc),
-            ),
-            button_sm(
-                ("gs2-int-connect", n),
-                phoenix_i18n::t!(cta),
-                BtnKind::Primary,
-            )
-            .on_click(cx.listener(move |a, _, _, cx| {
-                a.connect_account(if n == 0 { "twitch" } else { "youtube" }, cx)
-            }))
-            .into_any_element(),
-        ));
-    }
     p = p.child(divider(32.)).child(div().mb(z(16.)).child(text(
         16.,
         20.,

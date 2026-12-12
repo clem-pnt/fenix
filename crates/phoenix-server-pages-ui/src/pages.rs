@@ -31,14 +31,7 @@ pub fn prepare<H: Host>(window: &mut Window, cx: &mut Context<H>) {
     }
     for (g, k, init) in want {
         with(|s| s.seeded.insert((g, k.clone()), init.clone()));
-        let e = cx.new(|cx| {
-            let st = InputState::new(window, cx).masked(k == "delete-mfa-code");
-            if k == "tag" {
-                st.placeholder(tag::PLACEHOLDER)
-            } else {
-                st
-            }
-        });
+        let e = cx.new(|cx| InputState::new(window, cx).masked(k == "delete-mfa-code"));
         if !init.is_empty() {
             e.update(cx, |s, cx| s.set_value(init, window, cx));
         }
@@ -47,14 +40,6 @@ pub fn prepare<H: Host>(window: &mut Window, cx: &mut Context<H>) {
             &e,
             window,
             move |_, st, ev: &gpui_component::input::InputEvent, w, cx| match ev {
-                gpui_component::input::InputEvent::Change if enter_key.1 == "tag" => {
-                    let v = st.read(cx).value().to_string();
-                    let clamped = tag::clamp_tag(&v);
-                    if clamped != v {
-                        st.update(cx, |s, cx| s.set_value(clamped, w, cx));
-                    }
-                    cx.notify();
-                }
                 gpui_component::input::InputEvent::Change => cx.notify(),
                 gpui_component::input::InputEvent::PressEnter { .. }
                     if enter_key.1.starts_with("am-rx:") =>
@@ -137,14 +122,10 @@ pub fn open_sub<H: Host>(guild: Id, s: &str) {
 
 pub fn content<H: Host>(app: &H, guild: Id, key: &str, cx: &mut Context<H>) -> Option<AnyElement> {
     let page = match key {
-        "menu.gs.tag" => tag::render(app, guild, cx),
-        "menu.gs.boost_perks" => boost::render(app, guild, cx),
         "menu.gs.integrations" => integrations::render(app, guild, cx),
         "menu.gs.safety" => safety::render(app, guild, cx),
         "menu.gs.community" => community::render(app, guild, cx),
         "menu.gs.onboarding" => community::onboarding(app, guild, cx),
-        "menu.gs.analytics" => analytics::render(app, guild, cx),
-        "menu.gs.discovery" => presence::render(app, guild, cx),
         "menu.gs.templates" => template::render(app, guild, cx),
         "menu.gs.delete" => delete::render(app, guild, cx),
         _ => return None,
@@ -156,7 +137,6 @@ pub fn notice<H: Host>(app: &H, guild: Id, key: &str, cx: &mut Context<H>) -> Op
     match key {
         "menu.gs.onboarding" => onboarding::notice(app, guild, cx),
         "menu.gs.community" => community::notice(app, guild, cx),
-        "menu.gs.tag" => tag::notice(app, guild, cx),
         _ => None,
     }
 }

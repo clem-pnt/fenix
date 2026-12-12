@@ -70,17 +70,11 @@ pub fn member_user<'a>(
 ) -> Option<Cow<'a, User>> {
     let u = users.get(&user)?;
     match member_in(members, guild, user) {
-        Some(m) if m.avatar.is_some() || m.decoration.is_some() || m.nameplate.is_some() => {
+        Some(Member {
+            avatar: Some(a), ..
+        }) => {
             let mut u = u.clone();
-            if let Some(a) = &m.avatar {
-                u.avatar = ImageRef::Url(a.clone());
-            }
-            if m.decoration.is_some() {
-                u.decoration = m.decoration.clone();
-            }
-            if m.nameplate.is_some() {
-                u.nameplate = m.nameplate.clone();
-            }
+            u.avatar = ImageRef::Url(a.clone());
             Some(Cow::Owned(u))
         }
         _ => Some(Cow::Borrowed(u)),
@@ -196,8 +190,6 @@ mod tests {
             activity: None,
             nick: None,
             avatar: None,
-            decoration: None,
-            nameplate: None,
             joined_at: None,
             rejoined: false,
             premium_since: None,

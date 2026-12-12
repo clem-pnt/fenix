@@ -33,15 +33,12 @@ pub enum Step {
     ForumGuidelines,
     Overlay,
     ShortcutHelp,
-    Boost,
     EmojiPopout,
-    TagPopout,
     PeopleOverlays,
     ChatMenus,
     UserMenu,
     GuildMenu,
     HeaderPopouts,
-    Launcher,
     Switcher,
     ModView,
     ThreadForm,
@@ -65,17 +62,14 @@ const MODALS: &[Step] = &[
     Step::ForumGuidelines,
     Step::Overlay,
     Step::ShortcutHelp,
-    Step::Boost,
 ];
 const POPOUTS: &[Step] = &[
     Step::EmojiPopout,
-    Step::TagPopout,
     Step::PeopleOverlays,
     Step::ChatMenus,
     Step::UserMenu,
     Step::GuildMenu,
     Step::HeaderPopouts,
-    Step::Launcher,
 ];
 const CHAT: &[Step] = &[
     Step::Switcher,

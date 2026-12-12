@@ -618,9 +618,6 @@ pub fn related<H: SettingsHost>(
                 s.page = page;
                 s.open_select = None;
             }
-            if page == Page::RegisteredGames {
-                crate::games::refresh(a, cx);
-            }
             cx.notify();
         }))
         .child(lead)

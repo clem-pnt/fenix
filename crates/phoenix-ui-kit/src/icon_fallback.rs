@@ -633,11 +633,9 @@ pub fn shortcut_icon(name: &'static str, size: f32) -> gpui::Div {
 
     let icon = match name {
         "events" => "calendar",
-        "boosts" | "welcome-boost" => "boost",
         "welcome-invite" => "invite",
         "welcome-icon" => "image-plus",
         "welcome-message" => "chat",
-        "welcome-app" => "game-controller",
         other => other,
     };
     gpui::div()

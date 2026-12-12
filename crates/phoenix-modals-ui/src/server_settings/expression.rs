@@ -758,21 +758,6 @@ pub fn stickers<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement
                 )
                 .into_any_element(),
             )
-        } else if level == t as usize && level < 3 {
-            Some(
-                kit::btn_sm(
-                    "ss-sticker-unlock",
-                    phoenix_i18n::t!("gs.st.unlock"),
-                    BtnKind::Primary,
-                )
-                .on_click(cx.listener(|_, _, _, cx| {
-                    if let Some(g) = super::with_state(|s| s.guild) {
-                        (super::hooks::get().boost_layer)(g);
-                    }
-                    cx.notify();
-                }))
-                .into_any_element(),
-            )
         } else {
             None
         };

@@ -1,4 +1,4 @@
-use gpui::{AnyElement, Context, Window};
+use gpui::Window;
 
 use crate::app::PhoenixApp;
 
@@ -12,14 +12,6 @@ pub const VOICE_SOUNDS: &[B] = Pages::VOICE_SOUNDS;
 impl PagesHost for PhoenixApp {
     const CLIPS: &'static [B] = phoenix_voice_ui::game_media::GameMedia::<PhoenixApp>::CLIPS;
     const OVERLAY: &'static [B] = phoenix_voice_ui::game_media::GameMedia::<PhoenixApp>::OVERLAY;
-
-    fn connections(&self, cx: &mut Context<Self>) -> AnyElement {
-        super::connections::render(self, cx)
-    }
-
-    fn authorized_apps(&self, cx: &mut Context<Self>) -> AnyElement {
-        super::authorized_apps::render(self, cx)
-    }
 
     fn open_update(window: &mut Window) {
         crate::actions::open_modal(crate::ui::modals::Modal::Update, Some(window));

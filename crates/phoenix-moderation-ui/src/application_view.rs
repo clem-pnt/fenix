@@ -37,12 +37,6 @@ pub trait ApplicationHost: ModalsHost {
         cx: &mut Context<Self>,
         done: impl FnOnce(&mut Self, Result<NavReply, BackendError>, &mut Context<Self>) + 'static,
     );
-    fn application_guild_card(
-        &self,
-        guild: Id,
-        members: Option<u64>,
-        icon: Option<SharedString>,
-    ) -> AnyElement;
     fn application_icon_palette(url: &str) -> Option<Vec<[u8; 3]>>;
     fn application_ensure_palette(url: &str, cx: &mut App);
 }
@@ -426,6 +420,52 @@ fn render_field<H: ApplicationHost>(
         .into_any_element()
 }
 
+fn simple_guild_card(
+    name: SharedString,
+    members: Option<u64>,
+    icon: Option<SharedString>,
+) -> AnyElement {
+    let face: AnyElement = match icon {
+        Some(u) => gpui::img(u)
+            .size(z(64.))
+            .rounded(z(16.))
+            .into_any_element(),
+        None => div()
+            .size(z(64.))
+            .rounded(z(16.))
+            .bg(c(tok(idx::BACKGROUND_MOD_NORMAL)))
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(c(tok(idx::TEXT_STRONG)))
+            .child(phoenix_model::acronym(&name))
+            .into_any_element(),
+    };
+    div()
+        .w(z(280.))
+        .p(z(16.))
+        .rounded(z(global::RADIUS_MD))
+        .bg(c(tok(idx::BACKGROUND_SURFACE_HIGH)))
+        .flex()
+        .flex_col()
+        .gap(z(12.))
+        .child(face)
+        .child(
+            div()
+                .text_size(z(16.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(c(tok(idx::TEXT_STRONG)))
+                .child(name),
+        )
+        .children(members.map(|n| {
+            div()
+                .text_size(z(12.))
+                .text_color(c(tok(idx::TEXT_MUTED)))
+                .child(phoenix_i18n::t!("invite.members", n = n))
+        }))
+        .into_any_element()
+}
+
 fn guild_card<H: ApplicationHost>(app: &H, guild: Id) -> (AnyElement, gpui::Background) {
     let lower = c(tok(idx::BACKGROUND_BASE_LOWER));
     let lowest = c(tok(idx::BACKGROUND_BASE_LOWEST));
@@ -440,7 +480,7 @@ fn guild_card<H: ApplicationHost>(app: &H, guild: Id) -> (AnyElement, gpui::Back
         .and_then(|u| H::application_icon_palette(u.as_ref()));
     let (from, to) = access::icon_gradient(palette.as_deref(), lower, lowest);
     (
-        app.application_guild_card(guild, members, icon),
+        simple_guild_card(g.map(|g| g.name.clone()).unwrap_or_default(), members, icon),
         gpui::linear_gradient(
             315.,
             gpui::linear_color_stop(from, 0.),

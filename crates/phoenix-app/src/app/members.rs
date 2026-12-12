@@ -29,9 +29,6 @@ impl PhoenixApp {
         &self,
         channel: Id,
     ) -> Option<phoenix_api::rest::settings::JoinSound> {
-        if !self.backend.premium_tier2() {
-            return None;
-        }
         let channel_data = self.channels.get(&channel)?;
         let guild = channel_data.guild?;
         if channel_data.kind != crate::model::ChannelKind::Voice {

@@ -1,9 +1,8 @@
 use std::time::{Duration, SystemTime};
-use std::{path::PathBuf, sync::LazyLock};
 
 use gpui::{
-    Context, Div, Entity, FontWeight, InteractiveText, IntoElement, ParentElement, SharedString,
-    Styled, StyledText, Window, div, prelude::*,
+    Context, Div, Entity, FontWeight, ParentElement, SharedString, Styled, Window, div,
+    prelude::*,
 };
 use phoenix_backend::backend::Backend as _;
 use phoenix_host::AppHost;
@@ -19,58 +18,10 @@ pub trait WelcomeHost: AppHost + phoenix_host::SharedHost {
     fn is_thread(&self, channel: Id) -> bool;
     fn cached_messages(&self, channel: Id) -> Option<&[Message]>;
     fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>);
-    fn open_app_directory(&mut self, cx: &mut Context<Self>);
-    fn open_boost(guild: Id);
 }
 
 fn step_icon(name: &'static str) -> Div {
-    const ART: [(&str, &str); 5] = [
-        (
-            "welcome-invite",
-            "https://discord.com/assets/ea08bfae3e0ab96d.svg",
-        ),
-        (
-            "welcome-icon",
-            "https://discord.com/assets/428a003b3c729aa6.svg",
-        ),
-        (
-            "welcome-message",
-            "https://discord.com/assets/2ed198e767bd5423.svg",
-        ),
-        (
-            "welcome-app",
-            "https://discord.com/assets/261f952bf028fa34.svg",
-        ),
-        (
-            "welcome-boost",
-            "https://cdn.discordapp.com/assets/content/bc3217e772906510d881b75ebefea754b9c3ba903ddf6f994e46e5c5a85770a3.svg",
-        ),
-    ];
-    static LOCAL_ART: LazyLock<[Option<PathBuf>; ART.len()]> = LazyLock::new(|| {
-        let directory = phoenix_base::paths::cache_dir().map(|dir| dir.join("icons/welcome"));
-        ART.map(|(name, _)| {
-            let path = directory.as_ref()?.join(format!("{name}.svg"));
-            path.is_file().then_some(path)
-        })
-    });
-
-    let Some(index) = ART.iter().position(|(entry, _)| *entry == name) else {
-        return phoenix_ui_kit::icon_fallback::shortcut_icon(name, 24.);
-    };
-    let source = LOCAL_ART[index]
-        .clone()
-        .map_or_else(|| ART[index].1.into(), gpui::ImageSource::from);
-    div().size(z(24.)).flex_none().child(
-        gpui::img(source)
-            .size_full()
-            .object_fit(gpui::ObjectFit::Contain)
-            .with_loading(move || {
-                phoenix_ui_kit::icon_fallback::shortcut_icon(name, 24.).into_any_element()
-            })
-            .with_fallback(move || {
-                phoenix_ui_kit::icon_fallback::shortcut_icon(name, 24.).into_any_element()
-            }),
-    )
+    phoenix_ui_kit::icon_fallback::shortcut_icon(name, 24.)
 }
 
 pub fn channel_key(guild: Id) -> String {
@@ -212,16 +163,7 @@ pub fn render<H: WelcomeHost>(app: &H, entity: &Entity<H>, ch: Id) -> Option<Div
         || app
             .cached_messages(ch)
             .is_some_and(|msgs| msgs.iter().any(|message| own_message(app, message)));
-    let commerce = app.backend().commerce();
-    let app_added =
-        !commerce || app.backend().guild_has_application(g) || people.clone().any(|user| user.bot);
-    let boosted = !commerce
-        || guild.boosts > 0
-        || app
-            .backend()
-            .guild_boosts(g)
-            .is_some_and(|(count, _)| count > 0);
-    if [invited, icon_set, sent, app_added, boosted]
+    if [invited, icon_set, sent]
         .into_iter()
         .all(|done| done)
     {
@@ -288,39 +230,9 @@ pub fn render<H: WelcomeHost>(app: &H, entity: &Entity<H>, ch: Id) -> Option<Div
                 )
             })
     };
-    let (e1, e2, e3, e4) = (
-        entity.clone(),
-        entity.clone(),
-        entity.clone(),
-        entity.clone(),
-    );
+    let (e1, e2, e3) = (entity.clone(), entity.clone(), entity.clone());
     let desc = phoenix_i18n::t!("chat.new_server_desc");
-    let guide = phoenix_i18n::t!("chat.new_server_guide");
-    let full: SharedString = if commerce {
-        format!(
-            "{desc} {}",
-            phoenix_i18n::t!("chat.new_server_guide_sentence", guide = guide.clone())
-        )
-        .into()
-    } else {
-        desc.clone()
-    };
-    let link = commerce
-        .then(|| full.find(&*guide).map(|i| i..i + guide.len()))
-        .flatten();
-    let styled = StyledText::new(full.clone()).with_highlights(link.clone().map(|r| {
-        (
-            r,
-            gpui::HighlightStyle {
-                color: Some(tk(idx::TEXT_LINK)),
-                ..Default::default()
-            },
-        )
-    }));
-    let desc_el = InteractiveText::new("nsw-guide", styled)
-        .on_click(link.into_iter().collect(), |_, _, cx| {
-            cx.open_url("https://github.com/clem-pnt/fenix")
-        });
+    let desc_el = desc.clone();
     Some(
         div()
             .w_full()
@@ -414,37 +326,6 @@ pub fn render<H: WelcomeHost>(app: &H, entity: &Entity<H>, ch: Id) -> Option<Div
                                     })
                                 }),
                             )
-                            .when(commerce, |d| {
-                                d.child(
-                                    step(
-                                        "nsw-app",
-                                        "welcome-app",
-                                        phoenix_i18n::t!("chat.new_server_app"),
-                                        app_added,
-                                    )
-                                    .when(!app_added, |d| {
-                                        d.on_click(move |_, _, cx| {
-                                            e4.update(cx, |a, cx| a.open_app_directory(cx))
-                                        })
-                                    }),
-                                )
-                            })
-                            .when(commerce, |d| {
-                                d.child(
-                                    step(
-                                        "nsw-boost",
-                                        "welcome-boost",
-                                        phoenix_i18n::t!("chat.new_server_boost"),
-                                        boosted,
-                                    )
-                                    .when(!boosted, |d| {
-                                        d.on_click(move |_, w, _| {
-                                            H::open_boost(g);
-                                            w.refresh();
-                                        })
-                                    }),
-                                )
-                            }),
                     ),
             ),
     )

@@ -138,22 +138,7 @@ pub fn render<H: RailHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
                 phoenix_i18n::t!("rail.add_server"),
             )
             .on_click(move |_, w, cx| e.update(cx, |a, cx| a.open_join_server(w, cx))),
-        )
-        .child({
-            let e = entity.clone();
-            action(
-                &entity,
-                "discover",
-                Icon::Compass,
-                phoenix_i18n::t!("rail.discover"),
-            )
-            .on_click(move |_, _, cx| {
-                e.update(cx, |_, cx| {
-                    phoenix_home_ui::discovery_page::open(phoenix_home_ui::discovery::Tab::Servers);
-                    cx.notify();
-                })
-            })
-        });
+        );
     slots.extend([None; TRAILING_SLOTS]);
     let (top_bar, bottom_bar) = unread_bars(&scroll, &slots, cx);
     a11y::named(div().id("servers-nav"), gpui::Role::Navigation, || {
@@ -462,8 +447,7 @@ pub fn unread_dm_items<H: RailHost>(app: &H, entity: &Entity<H>) -> Vec<AnyEleme
 
 pub fn home<H: RailHost>(app: &H, entity: &Entity<H>) -> AnyElement {
     let selected = app.selected_guild().is_none()
-        && !app.side().favorites_view
-        && !phoenix_home_ui::discovery_page::current().is_some();
+        && !app.side().favorites_view;
     let hover = hovered(HOME_KEY);
     let pending = app.home_pending();
     let e = entity.clone();
@@ -874,13 +858,9 @@ pub fn action<H: RailHost>(
     i: Icon,
     label: SharedString,
 ) -> gpui::Stateful<gpui::Div> {
-    let key = if id == "add-server" {
-        ADD_KEY
-    } else {
-        DISCOVER_KEY
-    };
+    let key = ADD_KEY;
     let hover = hovered(key);
-    let selected = key == DISCOVER_KEY && phoenix_home_ui::discovery_page::current().is_some();
+    let selected = false;
     a11y::named(
         row(id, key, entity).tag(move || {
             format!(

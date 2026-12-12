@@ -520,17 +520,6 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn deauthorize_app_impl(&self, token_id: u64) -> BoxFuture<()> {
-        self.with_session(move |_, s| async move {
-            let (_, path) = phoenix_backend::types::authorized_apps::deauth_request(token_id);
-            s.rest
-                .request_json(reqwest::Method::DELETE, &path, None)
-                .await
-                .map_err(api_err)?;
-            Ok(())
-        })
-    }
-
     pub(super) fn account_standing_impl(&self) -> BoxFuture<Option<u64>> {
         self.with_session(move |_, s| async move {
             let v = s
@@ -555,137 +544,6 @@ impl DiscordBackend {
                 .await
                 .map_err(api_err)?;
             Ok(())
-        })
-    }
-}
-
-impl DiscordBackend {
-    pub(super) fn billing_impl(
-        &self,
-    ) -> BoxFuture<Option<phoenix_backend::types::billing::Billing>> {
-        use phoenix_backend::types::billing as b;
-        self.with_session(move |_, s| async move {
-            let get = |p: String| {
-                let rest = s.rest.clone();
-                async move { rest.request_json(reqwest::Method::GET, &p, None).await.ok() }
-            };
-            let raw_sources = get("/users/@me/billing/payment-sources".into())
-                .await
-                .unwrap_or(serde_json::Value::Null);
-            let sources = b::mark_default(b::parse_sources(&raw_sources));
-            let history = get(b::history_path(None, b::FIRST_PAGE))
-                .await
-                .map(|v| b::parse_history(&v));
-            let failed = history.is_none();
-            let b::History {
-                receipts: payments,
-                cursor,
-            } = history.unwrap_or_default();
-            let code = get("/users/@me/billing/country-code".into())
-                .await
-                .and_then(|v| {
-                    v.get("country_code")
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::to_owned)
-                });
-            let country = b::source_country(&raw_sources, code);
-            Ok(Some(b::Billing {
-                country,
-                sources,
-                payments,
-                cursor,
-                failed,
-            }))
-        })
-    }
-
-    pub(super) fn activity_test_mode_impl(
-        &self,
-        app: phoenix_model::Id,
-    ) -> BoxFuture<Option<String>> {
-        self.with_session(move |_, s| async move {
-            if s.rest
-                .request_json(
-                    reqwest::Method::GET,
-                    &format!("/activities/{}/test-mode", app.0),
-                    None,
-                )
-                .await
-                .is_err()
-            {
-                return Ok(None);
-            }
-            let name = s
-                .rest
-                .request_json(
-                    reqwest::Method::GET,
-                    &format!("/oauth2/applications/{}/rpc", app.0),
-                    None,
-                )
-                .await
-                .ok()
-                .and_then(|v| {
-                    v.get("name")
-                        .and_then(serde_json::Value::as_str)
-                        .map(str::to_owned)
-                });
-            Ok(Some(name.unwrap_or_else(|| app.0.to_string())))
-        })
-    }
-
-    pub(super) fn billing_history_impl(
-        &self,
-        before: Option<String>,
-        limit: u32,
-    ) -> BoxFuture<Option<phoenix_backend::types::billing::History>> {
-        use phoenix_backend::types::billing as b;
-        self.with_session(move |_, s| async move {
-            let v = s
-                .rest
-                .request_json(
-                    reqwest::Method::GET,
-                    &b::history_path(before.as_deref(), limit),
-                    None,
-                )
-                .await
-                .map_err(api_err)?;
-            Ok(Some(b::parse_history(&v)))
-        })
-    }
-
-    pub(super) fn subscriptions_impl(
-        &self,
-    ) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
-        self.with_session(move |_, s| async move {
-            let get = |p: String| {
-                let rest = s.rest.clone();
-                async move { rest.request_json(reqwest::Method::GET, &p, None).await.ok() }
-            };
-            let me = s.cache.current_user().map(|u| u.id.0).unwrap_or(0);
-            let mut squad = None;
-            if let Some(m) = get("/users/@me/premium-group/membership".into()).await
-                && let Some(id) = m.get("subscription_id").and_then(serde_json::Value::as_str)
-                && let Some(v) = get(format!("/users/@me/billing/subscriptions/{id}/members")).await
-            {
-                squad = Some(crate::squad::parse_members(&v, me));
-            }
-            let credits = get(format!(
-                "/users/@me/applications/{}/entitlements?exclude_consumed=true",
-                phoenix_backend::types::subscriptions::NITRO_APP
-            ))
-            .await
-            .map(|v| phoenix_backend::types::subscriptions::parse_credits(&v))
-            .unwrap_or_default();
-            let personal = get("/users/@me/billing/subscriptions".into())
-                .await
-                .and_then(|value| {
-                    phoenix_backend::types::subscriptions::parse_subscriptions(&value)
-                });
-            Ok(Some(phoenix_backend::types::subscriptions::Subs {
-                squad,
-                credits,
-                personal,
-            }))
         })
     }
 }
@@ -719,44 +577,6 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn authorized_apps_impl(
-        &self,
-    ) -> BoxFuture<Option<Vec<phoenix_backend::types::authorized_apps::AuthorizedApp>>> {
-        self.with_session(move |_, s| async move {
-            let v = s
-                .rest
-                .request_json(reqwest::Method::GET, "/oauth2/tokens", None)
-                .await
-                .map_err(api_err)?;
-            Ok(Some(phoenix_backend::types::authorized_apps::parse(&v)))
-        })
-    }
-    pub(super) fn user_connections_impl(
-        &self,
-    ) -> BoxFuture<Option<Vec<phoenix_backend::types::connections::LinkedAccount>>> {
-        self.with_session(move |_, s| async move {
-            let v = s
-                .rest
-                .request_json(reqwest::Method::GET, "/users/@me/connections", None)
-                .await
-                .map_err(api_err)?;
-            Ok(Some(phoenix_backend::types::connections::parse(&v)))
-        })
-    }
-
-    pub(super) fn connection_authorize_impl(&self, path: String) -> BoxFuture<Option<String>> {
-        self.with_session(move |_, s| async move {
-            let v = s
-                .rest
-                .request_json(reqwest::Method::GET, &path, None)
-                .await
-                .map_err(api_err)?;
-            Ok(v.get("url")
-                .and_then(serde_json::Value::as_str)
-                .filter(|u| u.starts_with("https://"))
-                .map(str::to_owned))
-        })
-    }
 }
 
 pub fn parse_guild_affinities(v: &serde_json::Value) -> Vec<phoenix_model::Id> {

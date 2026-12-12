@@ -31,8 +31,6 @@ pub enum Target {
     SettingsMore,
     DmMore,
     Image(SharedString),
-    WishlistAdd,
-    WishlistMore(Option<String>),
     AnnouncementSend {
         channel: Id,
         can_thread: bool,
@@ -46,7 +44,6 @@ pub enum Target {
         name: SharedString,
         last: bool,
     },
-    BoostBar(Id),
     Role {
         guild: Id,
         role: u64,
@@ -122,9 +119,7 @@ pub fn place(target: &Target, pos: Point<Pixels>, items: Vec<MenuItem>) -> Optio
     });
     let corner = match target {
         Target::DmMore | Target::Role { .. } => gpui::Anchor::TopLeft,
-        Target::WishlistAdd
-        | Target::WishlistMore(_)
-        | Target::SecurityKey { .. }
+        Target::SecurityKey { .. }
         | Target::MemberActivity => gpui::Anchor::TopRight,
         Target::AnnouncementSend { .. } => gpui::Anchor::BottomRight,
         Target::SettingsMore => gpui::Anchor::BottomCenter,

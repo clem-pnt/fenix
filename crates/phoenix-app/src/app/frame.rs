@@ -5,9 +5,6 @@ impl FrameHost for PhoenixApp {
     fn frame_begin(&mut self, cx: &mut Context<Self>) -> bool {
         let full = ui::region::begin_frame();
         crate::media::lru::next_frame(self.sel.channel.map_or(0, |c| c.0), full);
-        if full {
-            ui::profile_fx::sweep(cx);
-        }
         crate::perf::frame_painted();
         crate::automation::frame();
         crate::perf::on_render(

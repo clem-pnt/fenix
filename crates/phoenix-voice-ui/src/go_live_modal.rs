@@ -15,7 +15,6 @@ use phoenix_ui_kit::tooltip::Tipped as _;
 
 pub trait GoLiveHost: AppHost {
     fn with_go_live(f: &mut dyn FnMut(&mut State));
-    fn open_go_live_upsell(&mut self, cx: &mut Context<Self>);
 }
 
 #[derive(Debug, Clone, Default)]
@@ -438,9 +437,9 @@ pub fn resolution_label(r: u32) -> SharedString {
     }
 }
 
-fn summary<H: AppHost>(app: &H) -> AnyElement {
+fn summary() -> AnyElement {
     let q = crate::go_live::quality();
-    let (r, f) = stream::resolve(q, crate::go_live::perks(app));
+    let (r, f) = stream::resolve(q);
     let dot = || div().text_color(t(idx::BACKGROUND_MOD_SUBTLE)).child("•");
     let mut detail = div()
         .flex()
@@ -499,7 +498,6 @@ pub fn group_label(text: SharedString) -> AnyElement {
 
 pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<MenuItem> {
     let q = crate::go_live::quality();
-    let perks = crate::go_live::perks(app);
     let set = move |entity: &gpui::Entity<H>, cx: &mut gpui::App, q: Quality| {
         crate::go_live::set_quality(q);
         entity.update(cx, |_, cx| cx.notify());
@@ -508,7 +506,7 @@ pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<Me
     let preset_sub = |p: Preset| {
         let &(r, f) = stream::preset_choices(p)
             .iter()
-            .find(|&&(r, f)| stream::allowed(perks, r, f, p == Preset::Documents))
+            .find(|&&(r, f)| stream::allowed(r, f, p == Preset::Documents))
             .unwrap_or(&(720, 30));
         let key = if p == Preset::Video {
             "golive.gaming_d"
@@ -523,12 +521,6 @@ pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<Me
             set(&e, cx, Quality { preset: p, ..q })
         })
     };
-    let upsell = |entity: &gpui::Entity<H>, cx: &mut gpui::App| {
-        entity.update(cx, |a, cx| {
-            a.open_go_live_upsell(cx);
-            cx.notify();
-        });
-    };
     let mut res_items = Vec::new();
     let camera = crate::go_live::camera_source();
     for r in OPTION_RESOLUTIONS
@@ -536,7 +528,7 @@ pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<Me
         .filter(|&r| !(camera && r == 0))
     {
         let (e, set) = (entity.clone(), set.clone());
-        let ok = stream::allowed(perks, r, q.fps, false);
+        let ok = stream::allowed(r, q.fps, false);
         res_items.push(MenuItem::radio(
             resolution_label(r),
             q.resolution == r,
@@ -551,8 +543,6 @@ pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<Me
                             ..q
                         },
                     )
-                } else {
-                    upsell(&e, cx)
                 }
             },
         ));
@@ -560,7 +550,7 @@ pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<Me
     let mut fps_items = Vec::new();
     for f in stream::FRAME_RATES {
         let (e, set) = (entity.clone(), set.clone());
-        let ok = stream::allowed(perks, q.resolution, f, false);
+        let ok = stream::allowed(q.resolution, f, false);
         fps_items.push(MenuItem::radio(
             fps_label(f),
             q.fps == f,
@@ -575,8 +565,6 @@ pub fn settings_items<H: GoLiveHost>(app: &H, entity: gpui::Entity<H>) -> Vec<Me
                             ..q
                         },
                     )
-                } else {
-                    upsell(&e, cx)
                 }
             },
         ));
@@ -781,7 +769,7 @@ pub fn render<H: GoLiveHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                             .gap(z(32.))
                             .pt(z(16.))
                             .px(z(24.))
-                            .child(summary(app))
+                            .child(summary())
                             .child(
                                 div()
                                     .flex()

@@ -37,20 +37,6 @@ pub fn main_pane(
     page
 }
 
-fn framed_top(page: AnyElement) -> AnyElement {
-    div()
-        .size_full()
-        .min_w_0()
-        .flex()
-        .flex_col()
-        .border_t(crate::theme::z(phoenix_ui_kit::viewport::hairline_css()))
-        .border_color(crate::theme::c(crate::theme::tok(
-            crate::theme::generated::idx::APP_FRAME_BORDER,
-        )))
-        .child(page)
-        .into_any_element()
-}
-
 fn page_content(
     app: &mut PhoenixApp,
     window: &mut Window,
@@ -58,9 +44,6 @@ fn page_content(
 ) -> AnyElement {
     if let Some(call) = crate::ui::call_view::render(app, window, cx) {
         return call;
-    }
-    if crate::ui::discovery::current().is_some() {
-        return framed_top(crate::ui::discovery::page(app, window, cx));
     }
     if let Some(page) = crate::ui::guide::render(app, cx) {
         return page;

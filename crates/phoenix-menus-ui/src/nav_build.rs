@@ -12,7 +12,7 @@ use phoenix_modals_ui::gdm::{Dest, RailRef, placement};
 use phoenix_model::{ChannelKind, Id};
 use phoenix_nav_ui::favorites_ops::FavoritesHost;
 use phoenix_theme::icons;
-use phoenix_ui_kit::context_menu::{self, Handler, MenuItem};
+use phoenix_ui_kit::context_menu::{self, MenuItem};
 
 use crate::host::MenusHost;
 use crate::items::{act, copy};
@@ -31,9 +31,6 @@ pub trait NavBuildHost: NavMenusHost + MenusHost + UiSlices + FavoritesHost {
     fn rehide_spoiler(&mut self, channel: Id, cx: &mut Context<Self>);
     fn voice_status_set(&self, channel: Id) -> bool;
     fn clear_voice_status(&mut self, channel: Id, cx: &mut Context<Self>);
-    fn guild_tag_chip(&self, guild: Id) -> Option<AnyElement>;
-    fn server_settings_visible(&self, guild: Id, key: &str) -> bool;
-    fn server_settings_section(&self, key: &str) -> usize;
     fn has_active_threads(&self, guild: Id) -> bool;
     fn report_raid_visible(&self, guild: Id) -> bool;
     fn note_label(&self, user: Id) -> &'static str;
@@ -128,8 +125,6 @@ pub trait NavBuildHost: NavMenusHost + MenusHost + UiSlices + FavoritesHost {
             }),
         ]
     }
-    fn open_boost(&mut self, guild: Id, cx: &mut Context<Self>);
-    fn open_guild_tag_adopt(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_create_channel(
         &mut self,
         guild: Id,
@@ -138,7 +133,6 @@ pub trait NavBuildHost: NavMenusHost + MenusHost + UiSlices + FavoritesHost {
         cx: &mut Context<Self>,
     );
     fn open_active_threads(&mut self, guild: Id, cx: &mut Context<Self>);
-    fn open_app_directory(&mut self, cx: &mut Context<Self>);
     fn open_guild_notify(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_privacy_settings(&mut self, guild: Id, cx: &mut Context<Self>);
     fn toggle_hide_muted(&mut self, guild: Id, cx: &mut Context<Self>);
@@ -241,23 +235,6 @@ pub fn guild_dropdown<H: NavBuildHost>(app: &H, g: Id, cx: &mut Context<H>) -> V
     let owner = is_owner(app, g);
     let (manage_channels, events) = (perms(app, g, MANAGE_CHANNELS), perms(app, g, MANAGE_EVENTS));
     let community = app.guilds().iter().any(|x| x.id == g && x.community);
-    items.push(
-        act(&e, t!("settings.page.server_boost"), move |a, _, cx| {
-            a.open_boost(g, cx)
-        })
-        .with_icon("chat/boost"),
-    );
-    if let Some(chip) = app.guild_tag_chip(g) {
-        let ee = e.clone();
-        let open: Handler =
-            Rc::new(move |_, _, cx: &mut App| ee.update(cx, |a, cx| a.open_guild_tag_adopt(g, cx)));
-        items.push(MenuItem::leading(
-            t!("guild_tag.menu"),
-            chip,
-            None,
-            Some(open),
-        ));
-    }
     items.push(MenuItem::Separator);
     items.push(
         act(&e, t!("menu.invite_to_server"), move |a, _, cx| {
@@ -272,15 +249,6 @@ pub fn guild_dropdown<H: NavBuildHost>(app: &H, g: Id, cx: &mut Context<H>) -> V
                 window.refresh();
             })
             .with_icon("gear"),
-        );
-    }
-    if app.server_settings_visible(g, "menu.gs.analytics") {
-        let section = app.server_settings_section("menu.gs.analytics");
-        items.push(
-            act(&e, t!("menu.gs.analytics"), move |a, _, cx| {
-                a.open_server_settings(g, section, cx)
-            })
-            .with_icon("picker/trending"),
         );
     }
     if manage_channels {
@@ -313,12 +281,6 @@ pub fn guild_dropdown<H: NavBuildHost>(app: &H, g: Id, cx: &mut Context<H>) -> V
             .with_icon("chat"),
         );
     }
-    items.push(
-        act(&e, t!("menu.gs.app_directory"), |a, _, cx| {
-            a.open_app_directory(cx)
-        })
-        .with_icon("apps"),
-    );
     items.push(MenuItem::Separator);
     items.extend(app.show_all_item(&e, g).map(|i| i.with_icon("chat/eye")));
     items.push(

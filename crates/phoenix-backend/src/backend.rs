@@ -495,9 +495,6 @@ pub trait Backend: Send + Sync + 'static {
     fn nitro_tier(&self) -> Option<u8> {
         None
     }
-    fn has_premium(&self) -> bool {
-        true
-    }
     fn sticker_packs(&self) -> BoxFuture<Vec<crate::types::pickers::StickerPackData>> {
         Box::pin(async { Ok(Vec::new()) })
     }
@@ -649,19 +646,6 @@ pub trait Backend: Send + Sync + 'static {
     fn member_timeout_until(&self, _guild: Id, _user: Id) -> Option<String> {
         None
     }
-    fn premium_group_member(&self) -> bool {
-        false
-    }
-    fn premium_with_group(&self) -> bool {
-        false
-    }
-    fn premium_tier2(&self) -> bool {
-        false
-    }
-    /// Whether Discord's paid surfaces (Nitro, Shop, Quests, boosts) exist on this backend.
-    fn commerce(&self) -> bool {
-        true
-    }
     fn load_settings(&self) -> BoxFuture<crate::types::synced::SyncedSettings> {
         Box::pin(async { Ok(Default::default()) })
     }
@@ -760,66 +744,6 @@ pub trait Backend: Send + Sync + 'static {
             ))
         })
     }
-    fn profile_widgets(
-        &self,
-        _user: Id,
-    ) -> BoxFuture<Vec<crate::types::profile_widgets::AppWidget>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn wishlist(&self, _user: Id) -> BoxFuture<Vec<crate::types::wishlist::WishItem>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn game_widgets(&self, _user: Id) -> BoxFuture<Vec<crate::types::profile_games::GameWidget>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn wishlist_acked(&self, _user: Id) -> BoxFuture<Option<i64>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn games(&self, _ids: Vec<u64>) -> BoxFuture<Vec<crate::types::profile_games::Game>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn games_autocomplete(
-        &self,
-        _query: String,
-    ) -> BoxFuture<Vec<crate::types::game_mention::GameHit>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn recent_activity(
-        &self,
-        _user: Id,
-    ) -> BoxFuture<Vec<crate::types::profile_activity::RecentGame>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn authorized_apps(
-        &self,
-    ) -> BoxFuture<Option<Vec<crate::types::authorized_apps::AuthorizedApp>>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn user_connections(&self) -> BoxFuture<Option<Vec<crate::types::connections::LinkedAccount>>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn connection_authorize(&self, _path: String) -> BoxFuture<Option<String>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn billing(&self) -> BoxFuture<Option<crate::types::billing::Billing>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn activity_test_mode(&self, _app: Id) -> BoxFuture<Option<String>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn billing_history(
-        &self,
-        _before: Option<String>,
-        _limit: u32,
-    ) -> BoxFuture<Option<crate::types::billing::History>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn subscriptions(&self) -> BoxFuture<Option<crate::types::subscriptions::Subs>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn deauthorize_app(&self, _token_id: u64) -> BoxFuture<()> {
-        Box::pin(async { Err(BackendError("read-only backend".into())) })
-    }
     fn account_standing(&self) -> BoxFuture<Option<u64>> {
         Box::pin(async { Ok(None) })
     }
@@ -838,53 +762,7 @@ pub trait Backend: Send + Sync + 'static {
     fn logout_sessions(&self, _hashes: Vec<String>) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError("read-only backend".into())) })
     }
-    fn owned_collectibles(&self) -> BoxFuture<Vec<crate::types::collectibles::Collectible>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn collectibles_shop(&self) -> BoxFuture<crate::types::collectibles::ShopCatalog> {
-        Box::pin(async { Ok(Default::default()) })
-    }
-    fn shop_storefront(&self) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn shop_home(&self) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn shop_tab(&self, _tab: &'static str) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn quests(&self) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn quest_decision(&self) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn quest_home_hero(&self) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn discoverable_guilds(
-        &self,
-        _category: Option<u32>,
-        _offset: u32,
-    ) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn discovery_categories(&self, _locale: String) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn app_directory_collections(&self, _locale: String) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn activity_shelf(&self, _guild: Option<Id>) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
     fn channel_summaries(&self, _channel: Id) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn orbs_balance(&self) -> BoxFuture<Option<u64>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn directory_get(&self, _path: String) -> BoxFuture<serde_json::Value> {
         Box::pin(async { Ok(serde_json::Value::Null) })
     }
     fn emoji_source(&self, _emoji: Id) -> BoxFuture<serde_json::Value> {
@@ -898,39 +776,6 @@ pub trait Backend: Send + Sync + 'static {
     }
     fn teams(&self) -> BoxFuture<serde_json::Value> {
         Box::pin(async { Ok(serde_json::json!([])) })
-    }
-    fn lurk_guild(&self, _guild: Id) -> BoxFuture<()> {
-        Box::pin(async { Err(BackendError("lurking is not available".into())) })
-    }
-    fn collectible_product(
-        &self,
-        _sku: u64,
-    ) -> BoxFuture<Option<crate::types::collectibles::Collectible>> {
-        Box::pin(async { Ok(None) })
-    }
-    fn storefront_skus(
-        &self,
-        _skus: Vec<u64>,
-    ) -> BoxFuture<Vec<phoenix_api::rest::collectibles::LookSku>> {
-        Box::pin(async { Ok(Vec::new()) })
-    }
-    fn storefront_pricing(&self, _skus: Vec<u64>) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn storefront_promotions(&self) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn sequenced_offers(&self) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn game_shops(&self) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn game_storefront(&self, _app: u64) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
-    }
-    fn shop_search(&self, _query: String) -> BoxFuture<serde_json::Value> {
-        Box::pin(async { Ok(serde_json::Value::Null) })
     }
     fn set_status(&self, _status: Presence, _custom: Option<String>) -> BoxFuture<()> {
         Box::pin(async { Ok(()) })
@@ -998,9 +843,6 @@ pub trait Backend: Send + Sync + 'static {
     }
     fn guild_has_application(&self, _guild: Id) -> bool {
         false
-    }
-    fn guild_boosts(&self, _guild: Id) -> Option<(u32, bool)> {
-        None
     }
     fn guild_home_header(&self, _guild: Id) -> Option<String> {
         None

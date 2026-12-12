@@ -1,5 +1,5 @@
 use gpui::{
-    AnyElement, Context, Div, Entity, FontWeight, IntoElement, ParentElement, Pixels, Point,
+    AnyElement, Div, Entity, FontWeight, IntoElement, ParentElement, Pixels, Point,
     SharedString, Styled, Window, div, img, prelude::*,
 };
 
@@ -22,15 +22,6 @@ pub trait HeaderHost: CardHost {
     fn deco_ambient() -> bool;
     fn name_text(text: SharedString, user: Option<&User>, size: f32) -> AnyElement;
     fn open_image_menu(url: SharedString, pos: Point<Pixels>, window: &mut Window);
-    fn open_tag_popout(
-        &mut self,
-        guild: Id,
-        tag: SharedString,
-        badge: Option<SharedString>,
-        pos: Point<Pixels>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    );
 }
 
 pub fn info<H: HeaderHost>(app: &H, uid: Id, guild: Option<Id>) -> Info<'_> {
@@ -183,22 +174,17 @@ pub fn image_menu<H: HeaderHost>(
 }
 
 pub fn avatar_block<H: HeaderHost>(i: &Info, size: f32, ring: f32, ring_color: u32) -> Div {
-    use phoenix_ui_kit::deco;
     let src = i.user.as_deref().and_then(|u| match &u.avatar {
         ImageRef::Url(url) => Some(url.clone()),
         ImageRef::Default(_) => None,
     });
     let is_system = i.user.as_deref().is_some_and(User::is_system);
     let (cx, _, s) = phoenix_ui_kit::status_svg::geometry(size);
-    let inner = phoenix_ui_kit::avatar::avatar_with_status_deco_hover(
+    let inner = phoenix_ui_kit::avatar::avatar_with_status_hover(
         i.user.as_deref(),
         size,
         i.presence,
         c(ring_color),
-        |d| d,
-        i.prof
-            .and_then(|p| p.decoration.clone())
-            .map(|d| deco::src(&d, H::deco_ambient())),
         H::deco_ambient(),
     )
     .node("avatar", || "profile-avatar".into())
@@ -303,19 +289,7 @@ pub fn name_block_with<H: HeaderHost>(
     trailing: Option<AnyElement>,
     underline_on_hover: bool,
 ) -> Div {
-    name_block_clickable::<H>(i, big, trailing, underline_on_hover, None)
-}
-
-pub fn name_block_clickable<H: HeaderHost>(
-    i: &Info,
-    big: bool,
-    trailing: Option<AnyElement>,
-    underline_on_hover: bool,
-    entity: Option<Entity<H>>,
-) -> Div {
     use phoenix_text::fonts;
-    let tag = i.user.as_deref().and_then(|u| u.tag.clone());
-    let tag_guild = i.user.as_deref().and_then(|u| u.tag_guild);
     let pronouns = i.prof.map(|p| p.pronouns.clone()).filter(|p| !p.is_empty());
     let bot = i.user.as_deref().is_some_and(|u| u.bot);
     div()
@@ -379,50 +353,8 @@ pub fn name_block_clickable<H: HeaderHost>(
                             .child(p),
                     )
                 })
-                .when_some(tag, |d, (t, badge)| {
-                    d.child(guild_tag_pill(t, badge, tag_guild, entity))
-                })
                 .when_some(badges(i), |d, b| d.child(b)),
         )
-}
-
-fn guild_tag_pill<H: HeaderHost>(
-    t: SharedString,
-    badge: Option<SharedString>,
-    guild_id: Option<Id>,
-    entity: Option<Entity<H>>,
-) -> impl IntoElement {
-    let tip = phoenix_i18n::t!("tag_popout.tooltip", tag = t.as_ref());
-    let tag_s = t.clone();
-    let badge_s = badge.clone();
-    div()
-        .id(SharedString::from(format!("guild-tag-{t}")))
-        .debug_selector(|| "profile-server-tag".into())
-        .h(z(24.))
-        .px(z(8.))
-        .flex()
-        .items_center()
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_MUTED)))
-        .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-        .hover(|s| s.bg(c(tok(idx::BACKGROUND_MOD_STRONG))))
-        .cursor_pointer()
-        .tooltip(phoenix_ui_kit::tooltip::tip(tip))
-        .when_some(guild_id.zip(entity), |d, (gid, ent)| {
-            d.on_mouse_down(gpui::MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(move |ev, w, cx| {
-                    cx.stop_propagation();
-                    ent.update(cx, |a, cx| {
-                        a.open_tag_popout(gid, tag_s.clone(), badge_s.clone(), ev.position(), w, cx)
-                    });
-                })
-        })
-        .text_size(z(12.))
-        .line_height(z(16.))
-        .text_color(c(tok(idx::TEXT_STRONG)))
-        .whitespace_nowrap()
-        .child(t)
 }
 
 pub fn can_manage_roles<H: HeaderHost>(app: &H, guild: Id) -> bool {

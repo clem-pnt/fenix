@@ -302,7 +302,6 @@ fn solo_veil(rgb: u32) -> std::sync::Arc<gpui::RenderImage> {
 pub fn solo_tile<H: AppHost>(
     w: f32,
     h: f32,
-    on_activity: fn(&mut H, &mut Context<H>),
     cx: &mut Context<H>,
 ) -> AnyElement {
     let lower = c(idx::BACKGROUND_BASE_LOWER);
@@ -351,17 +350,10 @@ pub fn solo_tile<H: AppHost>(
                         .mb(z(24.)),
                 )
                 .child(
-                    div()
-                        .flex()
-                        .gap(z(8.))
-                        .child(
-                            solo_button("call-solo-invite", "invite", t!("call.invite_voice"))
-                                .on_click(cx.listener(|a, _, _, cx| a.invite_to_voice(cx))),
-                        )
-                        .child(
-                            solo_button("call-solo-activity", "apps", t!("call.choose_activity"))
-                                .on_click(cx.listener(move |a, _, _, cx| on_activity(a, cx))),
-                        ),
+                    div().flex().gap(z(8.)).child(
+                        solo_button("call-solo-invite", "invite", t!("call.invite_voice"))
+                            .on_click(cx.listener(|a, _, _, cx| a.invite_to_voice(cx))),
+                    ),
                 ),
         )
         .into_any_element()

@@ -294,11 +294,11 @@ fn main() -> anyhow::Result<()> {
                                     cx,
                                 );
                             }
-                            "onboarding" | "onboarding-q" | "onboarding-picked" | "onboarding-dd" | "onboarding-rules" | "onboarding-conn" => {
+                            "onboarding" | "onboarding-q" | "onboarding-picked" | "onboarding-dd" | "onboarding-rules" => {
                                 if let Some(g) = g {
                                     let role = app.roles.get(&g).and_then(|r| r.iter().find(|r| r.name != "@everyone")).map(|r| r.id.0.to_string()).unwrap_or_default();
                                     let chan = app.guild_channels.get(&g).and_then(|c| c.first()).map(|c| c.0.to_string()).unwrap_or_default();
-                                    let mut v = serde_json::json!({"guild_id": g.0.to_string(), "enabled": true, "prompts": [
+                                    let v = serde_json::json!({"guild_id": g.0.to_string(), "enabled": true, "prompts": [
                                         {"id": "1", "title": "What brings you here?", "single_select": false, "required": true, "options": [
                                             {"id": "11", "title": "Rust", "description": "Talk about the client", "emoji": {"name": "\u{1F980}"}, "role_ids": [role], "channel_ids": [chan]},
                                             {"id": "12", "title": "Design", "description": "Pixels and parity", "emoji": {"name": "\u{1F3A8}"}},
@@ -306,13 +306,6 @@ fn main() -> anyhow::Result<()> {
                                         {"id": "2", "type": 1, "title": "Which languages do you speak?", "single_select": false, "required": false, "options": [
                                             {"id": "21", "title": "English", "emoji": {"name": "\u{1F1EC}\u{1F1E7}"}},
                                             {"id": "22", "title": "Fran\u{e7}ais", "emoji": {"name": "\u{1F1EB}\u{1F1F7}"}, "role_ids": [role]}]}]});
-                                    if m == "modal-onboarding-conn" {
-                                        v["connections"] = serde_json::json!([
-                                            {"connection_type": 1, "provider_id": "twitch"},
-                                            {"connection_type": 1, "provider_id": "youtube"},
-                                            {"connection_type": 0, "application_id": "1402418491272986635", "description": "Link your game account to get your rank role."}]);
-                                        phoenix_app::ui::join_flow::preview_applications(vec![("1402418491272986635".into(), "Phoenix Arena".into(), None)]);
-                                    }
                                     phoenix_app::ui::join_flow::open_onboarding_preview(g, phoenix_app::ui::join_flow::parse_onboarding(&v), cx);
                                     let rules = phoenix_app::ui::join_flow::parse_member_verification(&serde_json::json!({"version": "1", "form_fields": [
                                         {"field_type": "TERMS", "values": ["Be kind to everyone", "No spam or self promotion", "Keep it in the right channel"]}]}));
@@ -327,7 +320,6 @@ fn main() -> anyhow::Result<()> {
                                             phoenix_app::ui::join_flow::preview_select("2", "22", None, true);
                                         }
                                         "onboarding-rules" => phoenix_app::ui::join_flow::preview_jump(phoenix_app::ui::join_flow::Step::Rules, Some((g, rules))),
-                                        "onboarding-conn" => phoenix_app::ui::join_flow::preview_jump(phoenix_app::ui::join_flow::Step::Connections, Some((g, rules))),
                                         _ => {}
                                     }
                                 }
@@ -358,11 +350,6 @@ fn main() -> anyhow::Result<()> {
                             "ignore" => {
                                 if let Some(u) = user {
                                     phoenix_app::actions::open_modal(Modal::Ignore(u), Some(&mut *window));
-                                }
-                            }
-                            "tag" => {
-                                if let Some(g) = g {
-                                    phoenix_app::ui::modals::guild_tag::open(g, Some(&mut *window));
                                 }
                             }
                             "accounts" => phoenix_app::ui::modals::accounts::open(Some(&mut *window)),
@@ -503,7 +490,6 @@ fn main() -> anyhow::Result<()> {
                             phoenix_app::ui::user_menu::open(u, g, gpui::point(px(250.), px(90.)), window);
                         }
                     }
-                    "games" => page(app, settings::Page::RegisteredGames, cx),
                     "developer" => page(app, settings::Page::Advanced, cx),
                     "profile" | "profile-modal" => {
                         let g = app.guilds.first().map(|g| g.id);
@@ -548,7 +534,6 @@ fn main() -> anyhow::Result<()> {
                                     user: uid,
                                     banner: None,
                                     accent: Some(0x5865F2),
-                                    decoration: None,
                                     pronouns: "they/them".into(),
                                     bio: std::env::var("PHX_BIO").unwrap_or_else(|_| "Building native clients in Rust. Coffee first.".into()).into(),
                                     roles,
@@ -578,7 +563,6 @@ fn main() -> anyhow::Result<()> {
                             }
                         }
                     }
-                    "boost" => page(app, settings::Page::ServerBoost, cx),
                     "guild-notify" => {
                         let g = app.guilds[0].id;
                         let st = phoenix_app::ui::modals::guild_notify::State::new(app, g);

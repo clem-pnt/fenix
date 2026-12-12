@@ -1,9 +1,9 @@
-use gpui::{Context, Window};
+use gpui::Window;
 
 pub use phoenix_voice_ui::go_live_modal::*;
 
 use super::Modal;
-use crate::actions::{close_modal, open_modal, with_modal};
+use crate::actions::{open_modal, with_modal};
 use crate::app::PhoenixApp;
 
 pub fn open(window: Option<&mut Window>) {
@@ -19,11 +19,4 @@ impl GoLiveHost for PhoenixApp {
         });
     }
 
-    fn open_go_live_upsell(&mut self, cx: &mut Context<Self>) {
-        close_modal();
-        crate::ui::settings::open(self, cx);
-        if let Some(s) = self.settings.as_mut() {
-            s.page = crate::ui::settings::Page::Nitro;
-        }
-    }
 }

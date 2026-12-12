@@ -107,11 +107,6 @@ pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
     fn open_call_ui(&mut self, user: Id, cx: &mut Context<Self>);
     fn toggle_ignore(&mut self, user: Id, cx: &mut Context<Self>);
     fn report_user(&mut self, user: Id, guild: Option<Id>, cx: &mut Context<Self>);
-    fn open_nitro_home(&mut self, cx: &mut Context<Self>);
-    fn open_nitro_settings(&mut self, cx: &mut Context<Self>);
-    fn open_subscriptions_settings(&mut self, cx: &mut Context<Self>);
-    fn open_gift_nitro(&mut self, recipient: Option<Id>, cx: &mut Context<Self>);
-    fn connect_account(&mut self, kind: &str, cx: &mut Context<Self>);
     fn preview_sound(&self, name: &str);
     fn local_prefs_changed(&mut self, cx: &mut Context<Self>);
     fn voice_channel(&self) -> Option<Id> {
@@ -139,11 +134,10 @@ pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
     fn self_presence(&self) -> Presence;
     fn custom_status(&self) -> Option<&SharedString>;
     fn activities(&self, user: Id) -> Option<&[Activity]>;
-    fn self_avatar(&self, size: f32, deco_key: u64) -> AnyElement;
+    fn self_avatar(&self, size: f32) -> AnyElement;
     fn styled_user_name(&self, user: Id, font_px: f32) -> AnyElement;
     fn self_sub_text(&self) -> Option<AnyElement>;
     fn status_text(&self, text: SharedString, font_px: f32) -> AnyElement;
-    fn account_nameplate(&self, h: f32) -> Option<AnyElement>;
     fn self_audio_controls(&self, cx: &mut Context<Self>) -> AnyElement;
     fn toggle_status_picker(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn avatar_hover_guard(&self, key: u64) -> AnyElement;
@@ -169,7 +163,6 @@ pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
     fn call_tray_open(&self, more: bool) -> bool;
     fn toggle_call_tray(&mut self, more: bool, cx: &mut Context<Self>);
     fn call_tray_probe(&self, more: bool) -> AnyElement;
-    fn open_call_activities(&mut self, cx: &mut Context<Self>);
     fn call_soundboard_button(&self, cx: &mut Context<Self>) -> AnyElement;
     fn call_volume_control(&self, user: Id, stream: bool, cx: &mut Context<Self>) -> AnyElement;
     fn open_call_popout(&mut self, cx: &mut Context<Self>);
@@ -217,7 +210,6 @@ pub trait AppHost: phoenix_backend::state::Slices + Sized + 'static {
         gradient: Option<RoleGradient>,
     ) -> AnyElement;
     fn author_badges(&self, guild: Option<Id>, user: Id, author: Option<&User>) -> Vec<AnyElement>;
-    fn avatar_deco(&self, user: Option<&User>, size: f32) -> Option<AnyElement>;
     fn reply_placeholder(
         &self,
         msg: &Message,

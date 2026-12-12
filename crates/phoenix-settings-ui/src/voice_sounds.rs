@@ -3,7 +3,7 @@ use std::rc::Rc;
 
 use gpui::{
     AnyElement, Context, Div, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, Styled, div, prelude::*, relative,
+    SharedString, Styled, div, relative,
 };
 use phoenix_api::rest::settings::JoinSound;
 use phoenix_backend::backend::Backend as _;
@@ -127,7 +127,6 @@ fn soundboard_help(id: &'static str, text: SharedString) -> Div {
 }
 
 fn entrance_sound_fields<H: VoicePageHost>(app: &H, cx: &mut Context<H>) -> Div {
-    let premium = app.backend().premium_tier2();
     let mut guilds: Vec<_> = app
         .guilds()
         .iter()
@@ -216,10 +215,8 @@ fn entrance_sound_fields<H: VoicePageHost>(app: &H, cx: &mut Context<H>) -> Div 
         .border_1()
         .border_color(c(tok(idx::INPUT_BORDER_DEFAULT)))
         .bg(c(tok(idx::INPUT_BACKGROUND_DEFAULT)))
-        .when(premium, |d| {
-            d.cursor_pointer()
-                .hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
-        })
+        .cursor_pointer()
+        .hover(|s| s.border_color(c(tok(idx::INPUT_BORDER_HOVER))))
         .text_size(z(16.))
         .text_color(c(tok(idx::TEXT_STRONG)))
         .child(
@@ -238,8 +235,7 @@ fn entrance_sound_fields<H: VoicePageHost>(app: &H, cx: &mut Context<H>) -> Div 
                 .flex_none()
                 .text_color(c(tok(idx::TEXT_SUBTLE))),
         );
-    let sound_field = if premium {
-        dropdown_with(
+    let sound_field = dropdown_with(
             app,
             "entrance-sound",
             field,
@@ -257,14 +253,7 @@ fn entrance_sound_fields<H: VoicePageHost>(app: &H, cx: &mut Context<H>) -> Div 
                 cx.notify();
             },
             cx,
-        )
-    } else {
-        field
-            .w(z(321.))
-            .max_w_full()
-            .opacity(0.6)
-            .into_any_element()
-    };
+        );
     div()
         .child(
             div()
@@ -275,22 +264,8 @@ fn entrance_sound_fields<H: VoicePageHost>(app: &H, cx: &mut Context<H>) -> Div 
         .child(
             div()
                 .mt(z(46.))
-                .child(
-                    div()
-                        .flex()
-                        .items_start()
-                        .gap(z(4.))
-                        .child(h5(t!("sp.vo.entrance_sound")))
-                        .child(div().pt(z(2.)).child(icon(
-                            Icon::Nitro,
-                            14.,
-                            c(tok(idx::TEXT_STRONG)),
-                        ))),
-                )
-                .child(sound_field)
-                .when(!premium, |d| {
-                    d.child(note(t!("sp.vo.entrance_nitro")).mt(z(6.)))
-                }),
+                .child(h5(t!("sp.vo.entrance_sound")))
+                .child(sound_field),
         )
 }
 

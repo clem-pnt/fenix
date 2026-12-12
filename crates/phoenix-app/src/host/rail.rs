@@ -151,7 +151,7 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
     }
 
     fn set_row_avatar_hover(id: Id, hovered: bool, cx: &mut gpui::App) -> bool {
-        ui::avatar_deco::set_hover(ui::avatar_deco::hover_key(4, id.0), hovered, cx)
+        ui::avatar_motion::set_hover(ui::avatar_motion::hover_key(4, id.0), hovered, cx)
     }
 
     fn preload_channel(&mut self, id: Id, cx: &mut Context<Self>) {

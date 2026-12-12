@@ -153,13 +153,13 @@ pub fn usage_text(count: u64, creator: Option<&str>) -> SharedString {
         (1, None) => phoenix_i18n::t!("guild_template.usage_one"),
         (n, None) => phoenix_i18n::t!(
             "guild_template.usage_other",
-            count = phoenix_home_ui::discovery::group_digits(n)
+            count = phoenix_chat_ui::group_digits(n)
         ),
         (0, Some(c)) => phoenix_i18n::t!("guild_template.usage_zero_by", creator = c),
         (1, Some(c)) => phoenix_i18n::t!("guild_template.usage_one_by", creator = c),
         (n, Some(c)) => phoenix_i18n::t!(
             "guild_template.usage_other_by",
-            count = phoenix_home_ui::discovery::group_digits(n),
+            count = phoenix_chat_ui::group_digits(n),
             creator = c
         ),
     }

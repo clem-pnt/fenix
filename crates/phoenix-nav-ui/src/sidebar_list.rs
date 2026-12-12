@@ -27,7 +27,6 @@ pub trait SidebarListHost:
         phoenix_voice_ui::voice_row::names_hidden(channel)
     }
     fn hidden_voice_channel(&self, user: Id) -> Option<Id>;
-    fn discovery_sidebar(cx: &mut Context<Self>) -> Option<AnyElement>;
     fn open_sidebar_blank_menu(guild: Id, pos: Point<Pixels>, window: &mut Window);
     fn unread_bars(&self, cx: &mut Context<Self>) -> Vec<AnyElement>;
     fn guild_menu_overlay(&self, cx: &mut Context<Self>) -> Option<AnyElement>;
@@ -255,19 +254,6 @@ fn frame_border() -> impl IntoElement {
 pub fn render<H: SidebarListHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
     let width = z(sidebar_resize::width() + m::sidebar_extra_w() - 1.
         + phoenix_ui_kit::viewport::hairline_css());
-    if let Some(sidebar) = H::discovery_sidebar(cx) {
-        return div()
-            .w(width)
-            .flex_none()
-            .h_full()
-            .rounded_tl(z(m::FRAME_RADIUS))
-            .overflow_hidden()
-            .relative()
-            .child(sidebar)
-            .child(frame_border())
-            .child(sidebar_resize::handle(cx))
-            .into_any_element();
-    }
     let favorites = app.favorites_view();
     let entity = cx.entity();
     let guild = app.selected_guild();

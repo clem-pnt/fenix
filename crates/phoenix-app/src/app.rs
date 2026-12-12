@@ -79,7 +79,6 @@ pub struct PhoenixApp {
     pub screen: Screen,
     pub focus: FocusHandle,
     pub window_focused: bool,
-    pub(crate) profile_fx_clock: ui::profile_fx::PlaybackClock,
 
     pub login: crate::auth::LoginForm,
     pub boot: crate::ui::boot::Boot,
@@ -165,7 +164,6 @@ impl PhoenixApp {
         Self {
             backend,
             window_focused,
-            profile_fx_clock: ui::profile_fx::PlaybackClock::new(window_focused),
             screen: Screen::Login,
             focus: cx.focus_handle(),
             login,
@@ -180,9 +178,7 @@ impl PhoenixApp {
                 flags: 0,
                 tag: None,
                 tag_guild: None,
-                nameplate: None,
                 name_style: None,
-                decoration: None,
             },
             users: HashMap::new(),
             guilds: Vec::new(),
@@ -310,7 +306,6 @@ impl PhoenixApp {
     }
 
     pub fn select_guild(&mut self, guild: Option<Id>, cx: &mut Context<Self>) {
-        crate::ui::discovery::close();
         crate::memory::release_soon();
         self.sel.guild = guild;
         self.side.favorites_view = false;
@@ -443,7 +438,6 @@ impl PhoenixApp {
     pub fn open_channel_chat(&mut self, id: Id, cx: &mut Context<Self>) {
         self.refuse_trap_in_agent_session(id);
         self.remember_chat_position();
-        crate::ui::discovery::close();
         crate::ui::favorites::on_channel_opened(self, id);
         crate::commands::state::remember_read_mark(self, id);
         let Some(ch) = self.channels.get_mut(&id) else {
@@ -653,10 +647,7 @@ impl PhoenixApp {
         if self.sel.guild != Some(guild) {
             return;
         }
-        if ui::join_flow::is_lurking(guild)
-            && self.sel.channel.is_none()
-            && ui::discovery::current().is_none()
-        {
+        if ui::join_flow::is_lurking(guild) && self.sel.channel.is_none() {
             if let Some(channel) = self.guild_target(Some(guild)) {
                 self.open_channel_chat(channel, cx);
             } else {

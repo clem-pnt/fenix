@@ -860,7 +860,7 @@ pub trait ChatActionsHost: ChatStateHost {
         if text.is_empty() && self.chat().uploads.is_empty() {
             return true;
         }
-        if crate::composer::too_long(self.backend().premium_tier2(), &text) {
+        if crate::composer::too_long(&text) {
             self.chat_mut().error = Some(phoenix_i18n::t!("chat.too_long"));
             cx.notify();
             return true;

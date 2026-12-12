@@ -198,7 +198,7 @@ fn guild_card<H: BurstTipHost>(
             cx.stop_propagation();
             crate::burst_tip::dismiss::<H>(pill);
             window.refresh();
-            e.update(cx, |a, cx| a.lurk_guild(id, cx));
+            e.update(cx, |a, cx| a.open_guild(phoenix_model::Id(id), cx));
         }
     };
     let avatar = div()
@@ -221,7 +221,7 @@ fn guild_card<H: BurstTipHost>(
             .child(xs(
                 phoenix_i18n::t(
                     "reaction_emoji.online",
-                    &[("n", &phoenix_home_ui::discovery::group_digits(n))],
+                    &[("n", &crate::group_digits(n))],
                 ),
                 idx::TEXT_DEFAULT,
             ))
@@ -301,7 +301,7 @@ pub fn block<H: BurstTipHost>(
     if joined(app, emoji.id) {
         return None;
     }
-    let premium = app.backend().has_premium();
+    let premium = true;
     let open = EXPANDED.get() == Some(pill);
     let state = SOURCES.with_borrow(|m| m.get(&emoji.id).cloned());
     let loaded = match &state {
@@ -364,58 +364,14 @@ pub fn block<H: BurstTipHost>(
                                             cx.stop_propagation();
                                             crate::burst_tip::dismiss::<H>(pill);
                                             window.refresh();
-                                            e.update(cx, |a, cx| a.lurk_guild(gid, cx));
+                                            e.update(cx, |a, cx| a.open_guild(phoenix_model::Id(gid), cx));
                                         },
                                     ),
                                 ),
                             ),
-                            Cta::GetPremium => out.child(
-                                div().mt(z(16.)).w_full().flex().child(
-                                    phoenix_ui_kit::controls::button_icon(
-                                        ("reaction-emoji-nitro", pill),
-                                        "nitro",
-                                        phoenix_i18n::t!("reaction_emoji.get_nitro"),
-                                        phoenix_ui_kit::controls::BtnKind::Expressive,
-                                    )
-                                    .flex_1()
-                                    .on_click(
-                                        move |_, window, cx| {
-                                            cx.stop_propagation();
-                                            crate::burst_tip::dismiss::<H>(pill);
-                                            window.refresh();
-                                            e.update(cx, |a, cx| a.open_nitro_upsell(cx));
-                                        },
-                                    ),
-                                ),
-                            ),
-                            Cta::Unavailable => out,
+                            Cta::GetPremium | Cta::Unavailable => out,
                         };
                     }
-                }
-                None if !premium => {
-                    let e = entity.clone();
-                    out = out.child(
-                        div()
-                            .flex()
-                            .flex_wrap()
-                            .child(small(format!("{desc}\u{a0}")))
-                            .child(
-                                div()
-                                    .id(("reaction-emoji-learn", pill))
-                                    .cursor_pointer()
-                                    .hover(|s| s.underline())
-                                    .child(
-                                        small(phoenix_i18n::t!("reaction_emoji.learn_more"))
-                                            .text_color(c(tok(idx::TEXT_LINK))),
-                                    )
-                                    .on_click(move |_, window, cx| {
-                                        cx.stop_propagation();
-                                        crate::burst_tip::dismiss::<H>(pill);
-                                        window.refresh();
-                                        e.update(cx, |a, cx| a.open_nitro_upsell(cx));
-                                    }),
-                            ),
-                    );
                 }
                 None => out = out.child(small(desc)),
             }

@@ -15,7 +15,6 @@ pub enum Page {
     DataPrivacy,
     PrivacySafety,
     Devices,
-    Connections,
     Notifications,
     Keybinds,
     Language,
@@ -25,24 +24,17 @@ pub enum Page {
     Advanced,
     System,
     ActivityPrivacy,
-    RegisteredGames,
     Clips,
     GameOverlay,
-    Nitro,
-    ServerBoost,
-    Subscriptions,
-    GiftInventory,
-    Billing,
 }
 
 impl Page {
-    pub const ALL: [Page; 23] = [
+    pub const ALL: [Page; 16] = [
         Self::MyAccount,
         Self::Profiles,
         Self::DataPrivacy,
         Self::PrivacySafety,
         Self::Devices,
-        Self::Connections,
         Self::Notifications,
         Self::Keybinds,
         Self::Language,
@@ -52,14 +44,8 @@ impl Page {
         Self::Advanced,
         Self::System,
         Self::ActivityPrivacy,
-        Self::RegisteredGames,
         Self::Clips,
         Self::GameOverlay,
-        Self::Nitro,
-        Self::ServerBoost,
-        Self::Subscriptions,
-        Self::GiftInventory,
-        Self::Billing,
     ];
 
     pub fn from_label(name: &str) -> Option<Page> {
@@ -87,7 +73,6 @@ impl Page {
             Self::System => phoenix_i18n::t!("settings.page.system"),
             Self::ActivityPrivacy => phoenix_i18n::t!("settings.page.activity"),
             Self::Devices => phoenix_i18n::t!("settings.page.devices"),
-            Self::Connections => phoenix_i18n::t!("settings.page.connections"),
             Self::Notifications => phoenix_i18n::t!("settings.page.notifications"),
             Self::Keybinds => phoenix_i18n::t!("settings.page.keybinds"),
             Self::Language => phoenix_i18n::t!("settings.page.language"),
@@ -95,14 +80,8 @@ impl Page {
             Self::Accessibility => phoenix_i18n::t!("settings.page.accessibility"),
             Self::VoiceVideo => phoenix_i18n::t!("settings.page.voice_video"),
             Self::Advanced => phoenix_i18n::t!("settings.page.advanced"),
-            Self::RegisteredGames => phoenix_i18n::t!("sp.games"),
             Self::Clips => phoenix_i18n::t!("game.clips"),
             Self::GameOverlay => phoenix_i18n::t!("game.overlay"),
-            Self::Nitro => phoenix_i18n::t!("settings.page.nitro"),
-            Self::ServerBoost => phoenix_i18n::t!("settings.page.server_boost"),
-            Self::Subscriptions => phoenix_i18n::t!("settings.page.subscriptions"),
-            Self::GiftInventory => phoenix_i18n::t!("settings.page.gift_inventory"),
-            Self::Billing => phoenix_i18n::t!("settings.page.billing"),
         }
     }
 }
@@ -192,7 +171,6 @@ pub struct SettingsState {
     pub soundboard_target: u64,
     pub running_game_apps: Option<Result<Vec<String>, ()>>,
     pub scanning_games: bool,
-    pub game_picker_open: bool,
     pub clips_sources: Option<Result<Vec<phoenix_backend::types::clips::Source>, String>>,
     pub clips_scanning: bool,
 }

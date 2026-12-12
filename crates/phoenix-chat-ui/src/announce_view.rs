@@ -15,14 +15,13 @@ use phoenix_theme::{c, fz, generated::idx, space, tok, z};
 use phoenix_ui_kit::icon::Icon;
 
 use crate::announce::*;
-use crate::app_launcher::LauncherHost;
 use crate::autocomplete_state::AutocompleteHost;
 use crate::slash_state::SlashHost;
 use crate::state::{ChatState, PendingFile};
 use crate::welcome::WelcomeHost;
 
 pub trait AnnounceHost:
-    WelcomeHost + LauncherHost + SlashHost + AutocompleteHost + AppHost<Chat = ChatState>
+    WelcomeHost + SlashHost + AutocompleteHost + AppHost<Chat = ChatState>
 {
     fn uploads_mut(&mut self) -> &mut Vec<PendingFile>;
     fn push_upload(&mut self, name: String, bytes: Vec<u8>) -> bool;

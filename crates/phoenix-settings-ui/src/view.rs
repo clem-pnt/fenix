@@ -18,7 +18,6 @@ pub trait SettingsViewHost: NestedHost {
     fn profile_editor(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement;
     fn page_titles(page: Page) -> Vec<SharedString>;
     fn page_matches(page: Page, q: &str) -> bool;
-    fn page_opened(&mut self, page: Page, cx: &mut Context<Self>);
     fn close_settings(&mut self);
     fn log_out(&mut self, cx: &mut Context<Self>);
     fn debug_report(&self, window: &mut Window) -> String;
@@ -28,7 +27,6 @@ pub trait SettingsViewHost: NestedHost {
     fn open_more_menu(at: gpui::Point<gpui::Pixels>, window: &mut Window);
     fn save_hwaccel(&mut self, on: bool);
     fn relaunch(cx: &mut gpui::App);
-    fn settings_overlays(cx: &mut Context<Self>) -> Option<AnyElement>;
 }
 
 pub fn eid(s: impl Into<String>) -> ElementId {
@@ -391,7 +389,6 @@ fn page_icon(p: Page) -> &'static str {
         Page::DataPrivacy => "shield-lock",
         Page::PrivacySafety => "chat-shield",
         Page::Devices => "image",
-        Page::Connections => "link",
         Page::Notifications => "bell",
         Page::Keybinds | Page::System => "keyboard",
         Page::Language => "language",
@@ -400,14 +397,8 @@ fn page_icon(p: Page) -> &'static str {
         Page::VoiceVideo => "mic",
         Page::Advanced => "angle-brackets",
         Page::ActivityPrivacy => "user-platform",
-        Page::RegisteredGames => "game-controller",
         Page::Clips => "video-call",
         Page::GameOverlay => "media/window-top",
-        Page::Nitro => "nitro",
-        Page::ServerBoost => "chat/boost",
-        Page::Subscriptions => "subscription",
-        Page::GiftInventory => "gift",
-        Page::Billing => "credit-card",
     }
 }
 
@@ -732,7 +723,6 @@ fn subnav_keys(p: Page) -> &'static [&'static str] {
             "settings.sub.email",
             "settings.sub.advanced_n",
         ],
-        Page::Billing => &["settings.sub.payment", "settings.sub.transactions"],
         Page::VoiceVideo => &[
             "settings.sub.voice",
             "settings.sub.camera",
@@ -762,7 +752,6 @@ fn subnav_keys(p: Page) -> &'static [&'static str] {
             "settings.sub.default_keys",
             "settings.sub.advanced_n",
         ],
-        Page::RegisteredGames => &["settings.sub.current_game", "settings.sub.added_games"],
         Page::Clips => &[
             "game.clips.capture",
             "game.clips.settings",
@@ -779,7 +768,6 @@ fn subnav_keys(p: Page) -> &'static [&'static str] {
             "settings.sub.where_share",
             "settings.sub.joining",
         ],
-        Page::Connections => &["settings.sub.connections", "settings.sub.authorized"],
         _ => &[],
     }
 }
@@ -844,9 +832,7 @@ pub fn go_to_page<H: SettingsViewHost>(a: &mut H, p: Page, cx: &mut Context<H>) 
         s.nested = None;
         s.active_section = 0;
         s.scroll.set_offset(gpui::Point::default());
-        s.game_picker_open = false;
     }
-    a.page_opened(p, cx);
     cx.notify();
 }
 
@@ -875,10 +861,7 @@ fn nav<H: SettingsViewHost>(app: &H, inner: Option<f32>, cx: &mut Context<H>) ->
                 .relative()
                 .size(gpui::px(48.))
                 .flex_none()
-                .child(avatar(Some(app.me()), 48.))
-                .when_some(app.me().decoration.clone(), |d, src| {
-                    d.child(phoenix_ui_kit::deco::layer(src, 48.))
-                }),
+                .child(avatar(Some(app.me()), 48.)),
         )
         .child(
             div()
@@ -1732,7 +1715,6 @@ pub fn render<H: SettingsViewHost>(
             ))
             .when(confirm, |d| d.child(logout_modal(cx)))
             .when(changelog, |d| d.child(changelog_modal(cx)))
-            .children(H::settings_overlays(cx))
             .when_some(hwaccel, |d, on| d.child(hwaccel_modal(on, cx)))
             .into_any_element(),
     )

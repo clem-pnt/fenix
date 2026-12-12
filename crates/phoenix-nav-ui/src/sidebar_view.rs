@@ -15,7 +15,7 @@ use phoenix_ui_kit::{
 use crate::{
     channel_dnd,
     channel_list::{
-        BoostMenu, DraggedChannel, ROW_RADIUS, boost_goal, boost_goal_max, reorder_line, t,
+        DraggedChannel, ROW_RADIUS, reorder_line, t,
     },
     rail_host::RailHost,
 };
@@ -25,8 +25,6 @@ pub trait SidebarHost: RailHost {
         self.side().favorites_view
     }
     fn open_favorites_add(pos: Point<Pixels>, window: &mut Window);
-    fn open_boost_bar_menu(guild: Id, pos: Point<Pixels>, window: &mut Window);
-    fn open_boost_layer(guild: Id);
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id>;
     fn favorites_guild() -> Id {
         crate::favorites::GUILD
@@ -355,7 +353,6 @@ pub fn sync_prompt<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEl
 
 pub fn guild_top<H: SidebarHost>(app: &H, entity: Entity<H>, cx: &App) -> impl IntoElement {
     let ev_entity = entity.clone();
-    let boost_entity = entity.clone();
     let perms = app
         .selected_guild()
         .map(|g| app.backend().guild_permissions(g))
@@ -431,21 +428,6 @@ pub fn guild_top<H: SidebarHost>(app: &H, entity: Entity<H>, cx: &App) -> impl I
         .pt(z(12.))
         .flex()
         .flex_col()
-        .children(app.selected_guild().and_then(|g| {
-            let (n, on) = app.backend().guild_boosts(g)?;
-            let menu: Option<BoostMenu> = app.is_admin(g).then(|| {
-                Box::new(move |pos: Point<Pixels>, w: &mut Window, _: &mut App| {
-                    H::open_boost_bar_menu(g, pos, w)
-                }) as BoostMenu
-            });
-            boost_goal(
-                n,
-                on,
-                boost_goal_max(&app.guild_features(g)),
-                Box::new(move |_: &mut Window, _: &mut App| H::open_boost_layer(g)),
-                menu,
-            )
-        }))
         .when(guide, |d| {
             let ent = entity.clone();
             d.child(
@@ -505,26 +487,6 @@ pub fn guild_top<H: SidebarHost>(app: &H, entity: Entity<H>, cx: &App) -> impl I
                 phoenix_i18n::t!("guild.top.members"),
                 false,
             ))
-        })
-        .when(app.backend().commerce(), |d| {
-            d.child(
-                div()
-                    .id("g-boosts-open")
-                    .on_click(move |_, _, cx| {
-                        boost_entity.update(cx, |a, cx| {
-                            if let Some(g) = a.selected_guild() {
-                                H::open_boost_layer(g);
-                                cx.notify();
-                            }
-                        })
-                    })
-                    .child(item(
-                        "g-boosts",
-                        "boost",
-                        phoenix_i18n::t!("guild.top.boosts"),
-                        false,
-                    )),
-            )
         })
         .child(
             div()

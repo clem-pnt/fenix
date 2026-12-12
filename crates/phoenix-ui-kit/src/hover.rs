@@ -362,7 +362,7 @@ pub fn hover_guard(key: u64) -> gpui::AnyElement {
 }
 
 pub fn blur_all() {
-    crate::deco::clear();
+    crate::motion::clear();
     phoenix_media::clear_hover();
     for key in hovered_keys() {
         forget(key);

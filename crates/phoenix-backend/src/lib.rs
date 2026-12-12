@@ -10,15 +10,10 @@ pub mod role_gradient;
 pub mod rest {
     pub mod add_friend;
     pub mod add_server;
-    pub mod discovery;
-    pub mod guild_tag;
     pub mod guild_template;
     pub mod join_flow;
     pub mod messages;
-    pub mod nameplate;
-    pub mod quests;
     pub mod search;
-    pub mod shop;
 }
 pub mod builtin_commands;
 pub mod reducers;
@@ -37,16 +32,11 @@ pub mod types {
     pub mod account;
     pub mod actions;
     pub mod auth;
-    pub mod authorized_apps;
-    pub mod billing;
     pub mod clips;
-    pub mod collectibles;
     pub mod commands;
     pub mod commands_state;
-    pub mod connections;
     pub mod events;
     pub mod friends;
-    pub mod game_mention;
     pub mod guide;
     pub mod home;
     pub mod inbox;
@@ -56,10 +46,7 @@ pub mod types {
     pub mod pickers;
     pub mod poll;
     pub mod presence;
-    pub mod profile_activity;
     pub mod profile_editor;
-    pub mod profile_games;
-    pub mod profile_widgets;
     pub mod search;
     pub mod secret;
     pub mod server_settings;
@@ -67,11 +54,9 @@ pub mod types {
     pub mod soundboard;
     pub mod status;
     pub mod stream;
-    pub mod subscriptions;
     pub mod synced;
     pub mod synced_map;
     pub mod voice;
-    pub mod wishlist;
 }
 
 pub fn snowflake_time(id: u64) -> i64 {

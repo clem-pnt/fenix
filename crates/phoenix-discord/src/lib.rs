@@ -22,7 +22,6 @@ pub mod profile_edit;
 pub mod qos_store;
 pub mod self_presence;
 pub mod snapshot;
-pub mod squad;
 pub mod subscriptions;
 pub mod thread_members;
 pub use profile_edit::bodies as profile_edit_bodies;
@@ -1259,7 +1258,6 @@ impl Backend for DiscordBackend {
             })
     }
 
-
     fn guild_incidents(&self, guild: Id) -> Option<phoenix_api::models::IncidentsData> {
         let s = self.inner.session().ok()?;
         s.cache.guild(sf(guild))?.properties.incidents_data.clone()
@@ -2053,30 +2051,6 @@ impl Backend for DiscordBackend {
         );
         message_upload_limit(limit)
     }
-    fn premium_group_member(&self) -> bool {
-        self.inner
-            .session()
-            .ok()
-            .and_then(|s| s.cache.current_user())
-            .is_some_and(|u| u.is_premium_group_member())
-    }
-    fn premium_with_group(&self) -> bool {
-        self.inner
-            .session()
-            .ok()
-            .and_then(|s| s.cache.current_user())
-            .is_some_and(|u| u.is_premium_with_premium_group())
-    }
-    fn commerce(&self) -> bool {
-        false
-    }
-    fn premium_tier2(&self) -> bool {
-        self.inner
-            .session()
-            .ok()
-            .and_then(|s| s.cache.current_user())
-            .is_some_and(|u| u.premium_type == Some(2))
-    }
     fn nitro_tier(&self) -> Option<u8> {
         self.inner
             .session()
@@ -2084,13 +2058,6 @@ impl Backend for DiscordBackend {
             .cache
             .current_user()
             .map(|user| user.premium_type.unwrap_or(0))
-    }
-    fn has_premium(&self) -> bool {
-        self.inner
-            .session()
-            .ok()
-            .and_then(|s| s.cache.current_user())
-            .is_none_or(|u| u.premium_type.unwrap_or(0) > 0)
     }
     fn guild_stickers(&self, guild: Id) -> Vec<phoenix_backend::types::pickers::StickerData> {
         self.inner
@@ -2337,17 +2304,6 @@ impl Backend for DiscordBackend {
                 .map_err(api_err)
         })
     }
-    fn directory_get(&self, path: String) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            if !phoenix_backend::rest::discovery::directory_path_allowed(&path) {
-                return Err(BackendError(format!("directory_get refused: {path}")));
-            }
-            s.rest
-                .request_json(reqwest::Method::GET, &path, None)
-                .await
-                .map_err(api_err)
-        })
-    }
     fn sticker_json(&self, sticker: Id, guild: bool) -> BoxFuture<serde_json::Value> {
         let path = if guild {
             format!("/stickers/{}/guild", sticker.0)
@@ -2396,51 +2352,6 @@ impl Backend for DiscordBackend {
                 .await
                 .map_err(api_err)
         })
-    }
-    fn lurk_guild(&self, guild: Id) -> BoxFuture<()> {
-        self.with_session(move |_, s| async move {
-            let path = phoenix_backend::rest::discovery::lurk_path(
-                guild.0,
-                &phoenix_backend::session::session_id(),
-            );
-            s.rest
-                .request_json(reqwest::Method::PUT, &path, Some(serde_json::json!({})))
-                .await
-                .map_err(api_err)
-                .map(|_| ())
-        })
-    }
-    fn authorized_apps(
-        &self,
-    ) -> BoxFuture<Option<Vec<phoenix_backend::types::authorized_apps::AuthorizedApp>>> {
-        self.authorized_apps_impl()
-    }
-    fn user_connections(
-        &self,
-    ) -> BoxFuture<Option<Vec<phoenix_backend::types::connections::LinkedAccount>>> {
-        self.user_connections_impl()
-    }
-    fn connection_authorize(&self, path: String) -> BoxFuture<Option<String>> {
-        self.connection_authorize_impl(path)
-    }
-    fn billing(&self) -> BoxFuture<Option<phoenix_backend::types::billing::Billing>> {
-        self.billing_impl()
-    }
-    fn activity_test_mode(&self, app: phoenix_model::Id) -> BoxFuture<Option<String>> {
-        self.activity_test_mode_impl(app)
-    }
-    fn billing_history(
-        &self,
-        before: Option<String>,
-        limit: u32,
-    ) -> BoxFuture<Option<phoenix_backend::types::billing::History>> {
-        self.billing_history_impl(before, limit)
-    }
-    fn subscriptions(&self) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
-        self.subscriptions_impl()
-    }
-    fn deauthorize_app(&self, token_id: u64) -> BoxFuture<()> {
-        self.deauthorize_app_impl(token_id)
     }
     fn account_standing(&self) -> BoxFuture<Option<u64>> {
         self.account_standing_impl()

@@ -2,6 +2,7 @@ pub use phoenix_forum_ui::backdrop;
 pub mod add_server;
 pub use phoenix_ui_kit::bidi;
 pub mod a11y;
+pub mod avatar_motion;
 pub mod guild_template;
 pub mod region;
 pub use phoenix_modals_ui::save_batch;
@@ -10,12 +11,10 @@ pub use phoenix_ui_kit::unsaved;
 pub mod boot;
 pub use phoenix_nav_ui::guild_badge;
 pub mod autocomplete;
-pub mod avatar_deco;
 pub mod join_flow;
 pub mod member_application;
 pub mod mobile_status;
 pub use phoenix_theme::profile_theme;
-pub mod call_activity;
 pub mod call_layout;
 pub mod call_menus;
 pub mod call_popout;
@@ -25,11 +24,8 @@ pub mod dm_call;
 pub mod game_overlay;
 pub mod incoming_call;
 pub mod pip;
-pub mod profile_board;
 pub mod profile_bot;
-pub mod profile_games;
 pub mod profile_roles;
-pub mod profile_wishlist;
 pub use phoenix_nav_ui::channel_dnd;
 pub mod chat;
 pub mod code_copy;
@@ -59,15 +55,12 @@ pub mod login_gate;
 pub mod login_mfa;
 pub mod members;
 pub mod mod_view;
-pub mod nameplate;
-pub mod profile_fx;
 pub mod settings;
 pub use phoenix_ui_kit::modal;
 pub mod dm_profile_panel;
 pub mod modals;
 pub mod pickers;
 pub mod profile;
-pub mod tag_popout;
 pub use phoenix_chat_ui::avatar_color;
 pub use phoenix_ui_kit::squircle;
 pub mod fade_image;
@@ -107,24 +100,19 @@ pub mod view_as;
 pub mod voice_effects;
 pub mod wave;
 
-pub mod app_profile;
-pub mod boost_layer;
 pub mod camera_preview;
 pub mod device_suggest;
-pub mod discovery;
 pub mod emoji_text;
-pub mod game_mention;
 pub mod go_live;
 pub mod no_input;
 pub mod safety_detail;
-pub mod test_mode;
 pub mod voice_elsewhere;
 pub mod voice_panel;
 pub mod voice_row;
 pub use phoenix_modals_ui::file_pick;
 pub use phoenix_shell_ui::shake;
 
-use gpui::{Div, IntoElement, ParentElement, SharedString, Styled, div, prelude::*, px};
+use gpui::{Div, IntoElement, ParentElement, Styled, div, px};
 
 use crate::{
     model::{Presence, User},
@@ -139,22 +127,16 @@ pub use phoenix_ui_kit::icon::icon;
 
 pub use phoenix_ui_kit::avatar::{
     TypingGeometry, avatar, avatar_cdn, avatar_hover, avatar_ref, avatar_with_status,
-    avatar_with_status_deco, avatar_with_status_deco_hover, avatar_with_status_overlay,
+    avatar_with_status_hover, avatar_with_status_overlay,
     avatar_with_status_speaking, status_dot,
 };
 
-pub fn avatar_typing(
-    user: Option<&User>,
-    size: f32,
-    p: Presence,
-    deco: Option<SharedString>,
-) -> Div {
+pub fn avatar_typing(user: Option<&User>, size: f32, p: Presence) -> Div {
     typing_cutout(
         div()
             .relative()
             .size(px(size))
-            .child(avatar_hover(user, size, false))
-            .when_some(deco, |d, src| d.child(avatar_deco::layer(src, size))),
+            .child(avatar_hover(user, size, false)),
         size,
         p,
     )

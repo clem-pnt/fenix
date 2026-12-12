@@ -118,10 +118,9 @@ pub trait ChatViewHost:
     fn mv_open_author_menu(entity: &Entity<Self>, msg: &Message) -> MouseFn;
     fn mv_on_right_click(entity: &Entity<Self>, msg: &Message) -> MouseFn;
     fn mv_hovered(key: u64) -> bool {
-        phoenix_ui_kit::deco::hovered(key)
+        phoenix_ui_kit::motion::hovered(key)
     }
     fn mv_plays(key: u64) -> bool;
-    fn mv_deco_src(deco: &SharedString, key: u64) -> SharedString;
     fn mv_focused() -> Option<Id>;
     fn mv_notify_pane(entity: &Entity<Self>, cx: &mut App);
     fn mv_mark_unread_from(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
@@ -991,19 +990,7 @@ pub fn message<H: ChatViewHost>(
                             author,
                             msg_avatar(),
                             H::mv_plays(H::avatar_hover_key(2, id.0)),
-                        ))
-                        .when_some(author.and_then(|u| u.decoration.clone()), |d, deco| {
-                            let s = msg_avatar() * 1.2;
-                            let off = (s - msg_avatar()) / 2.;
-                            d.child(
-                                gpui::img(H::mv_deco_src(&deco, H::avatar_hover_key(2, id.0)))
-                                    .id("deco-frames")
-                                    .absolute()
-                                    .size(z(s))
-                                    .left(z(-off))
-                                    .top(z(-off)),
-                            )
-                        }),
+                        )),
                 )
                 .child(
                     div()
