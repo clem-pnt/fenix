@@ -101,16 +101,16 @@ const CREATE_EVENTS: u64 = 1 << 44;
 
 /// Restrictions calculées pour un serveur (toutes en listes d'ids de salons).
 #[derive(Default)]
-struct Perms {
-    hidden: Vec<String>, no_send: Vec<String>, no_thread: Vec<String>,
+pub(crate) struct Perms {
+    pub(crate) hidden: Vec<String>, pub(crate) no_send: Vec<String>, pub(crate) no_thread: Vec<String>,
     /// Salons où le mode lent ne s'applique pas à moi.
-    exempt: Vec<String>,
+    pub(crate) exempt: Vec<String>,
     /// Salons où je ne peux pas créer d'invitation.
-    no_invite: Vec<String>,
+    pub(crate) no_invite: Vec<String>,
     /// Je peux créer des événements dans ce serveur (CREATE_EVENTS, MANAGE_EVENTS, administrateur, propriétaire).
-    events: bool,
+    pub(crate) events: bool,
     /// Permissions de base du serveur (rôles, sans surcharges de salon) ; `u64::MAX` pour propriétaire et administrateur ; `None` si inconnues.
-    base: Option<u64>,
+    pub(crate) base: Option<u64>,
 }
 
 /// Permissions effectives d'un serveur pour moi (rôles + surcharges, algorithme officiel) :
@@ -124,7 +124,7 @@ fn permissions(g: &Value, me: &str) -> (Vec<String>, Vec<String>, Vec<String>) {
 
 /// Comme `permissions`, avec en plus les salons exemptés du mode lent et ceux sans CREATE_INSTANT_INVITE.
 /// Propriétaire, administrateur ou permissions inconnues : exempté partout (le serveur tranchera).
-fn permissions_full(g: &Value, me: &str) -> Perms {
+pub(crate) fn permissions_full(g: &Value, me: &str) -> Perms {
     let mut out = Perms::default();
     let gid = g["id"].as_str().unwrap_or("");
     let tous = |out: &mut Perms| { out.exempt = g["channels"].as_array().map(|a| a.iter().filter_map(|c| c["id"].as_str().map(String::from)).collect()).unwrap_or_default(); };
