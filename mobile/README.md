@@ -11,5 +11,6 @@ Il se connecte à une instance Fenix (`crates/fenix-server`) avec le même proto
 
 APK : `tools/build-apk.sh` (cargo-ndk, aapt2, d8, apksigner ; pas de Gradle).
 
-Issu de Discord Phoenix (client Android privé de Clem), débarrassé des ressources de Discord : police Inter,
-icônes Material Design Icons, emojis Twemoji. Voir `assets/NOTICE.md`.
+Le client ne parle qu'à une instance Fenix (API, passerelle et médias servis par l'instance).
+Ressources libres uniquement : police Inter, icônes Material Design Icons, emojis Twemoji. Voir `assets/NOTICE.md`.
+`tools/check-no-discord.sh` vérifie qu'aucune référence à l'ancien service ne revient dans `crates/` et `assets/`.
