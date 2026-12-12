@@ -59,6 +59,16 @@ pub fn corps_fil(name: &str, private: bool) -> Value {
     json!({ "name": name, "type": if private { 12 } else { 11 }, "auto_archive_duration": 1440 })
 }
 
+/// Épinglés d'un salon : `/messages/pins` (format récent), repli sur l'ancien `/pins` (seul servi par l'instance).
+async fn fetch_pins(api: &Api, channel: Id) -> Option<Vec<Message>> {
+    let r = api.call(api.req("GET", &format!("/channels/{}/messages/pins?limit=50", channel.0)), false).await;
+    let r = match r {
+        Ok(r) if r.status == 404 || r.status == 405 => api.call(api.req("GET", &format!("/channels/{}/pins", channel.0)), false).await,
+        r => r,
+    };
+    match r { Ok(r) if r.ok() => r.json::<Value>().ok().map(parse_pins), _ => None }
+}
+
 pub async fn run(api: &Api, c: Command) -> Option<Event> {
     match c {
         Command::FetchMessagesAt { channel, around, after } => {
@@ -72,15 +82,7 @@ pub async fn run(api: &Api, c: Command) -> Option<Event> {
             };
             Some(Event::MessagesAt { channel, around, after, messages })
         }
-        Command::FetchPins { channel } => {
-            let r = api.call(api.req("GET", &format!("/channels/{}/messages/pins?limit=50", channel.0)), false).await;
-            let r = match r {
-                Ok(r) if r.status == 404 || r.status == 405 => api.call(api.req("GET", &format!("/channels/{}/pins", channel.0)), false).await,
-                r => r,
-            };
-            let messages = match r { Ok(r) if r.ok() => r.json::<Value>().ok().map(parse_pins), _ => None };
-            Some(Event::Pins { channel, messages })
-        }
+        Command::FetchPins { channel } => Some(Event::Pins { channel, messages: fetch_pins(api, channel).await }),
         Command::Pin { channel, message, pin } => {
             let m = if pin { "PUT" } else { "DELETE" };
             let r = api.call(api.req(m, &format!("/channels/{}/messages/pins/{}", channel.0, message.0)), true).await;
@@ -88,9 +90,7 @@ pub async fn run(api: &Api, c: Command) -> Option<Event> {
                 let _ = api.call(api.req(m, &format!("/channels/{}/pins/{}", channel.0, message.0)), true).await;
             }
             // la liste se met à jour par MESSAGE_UPDATE / CHANNEL_PINS_UPDATE ; on la recharge pour l'écran ouvert
-            let r = api.call(api.req("GET", &format!("/channels/{}/messages/pins?limit=50", channel.0)), false).await;
-            let messages = match r { Ok(r) if r.ok() => r.json::<Value>().ok().map(parse_pins), _ => None };
-            messages.map(|m| Event::Pins { channel, messages: Some(m) })
+            fetch_pins(api, channel).await.map(|m| Event::Pins { channel, messages: Some(m) })
         }
         Command::Search { channel, guild, query, offset } => {
             let q = query_encode(&query);
