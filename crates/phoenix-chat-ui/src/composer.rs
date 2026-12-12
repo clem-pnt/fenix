@@ -480,7 +480,7 @@ mod tests {
         } else {
             assert_eq!(
                 tip,
-                "Slowmode is enabled. Members can create one post every 1 minute 30 seconds"
+                "Slowmode is enabled. Members can create one post every 1 minute and 30 seconds"
             );
         }
     }

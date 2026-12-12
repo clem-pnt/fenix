@@ -1,7 +1,8 @@
 use std::{path::PathBuf, sync::OnceLock};
 
 const PREFIX: &str = "Phx ";
-pub const EMOJI_FAMILY: &str = "Noto Color Emoji";
+pub const EMOJI_FAMILY: &str = "Twemoji";
+static TWEMOJI: &[u8] = include_bytes!("../../assets/fonts/Twemoji.ttf");
 const STACK: [&str; 4] = ["Noto Sans", "Helvetica Neue", "Helvetica", "Arial"];
 const RENAMED: usize = 24;
 const SELECTOR_SUFFIX: &str = "Selector";
@@ -723,7 +724,7 @@ pub fn prepare() -> Option<Prepared> {
 }
 
 fn built_dir() -> Option<PathBuf> {
-    Some(phoenix_base::paths::cache_dir()?.join("fonts/fallback-built"))
+    Some(phoenix_base::paths::cache_dir()?.join("fonts/fallback-built-twemoji"))
 }
 
 type Built = (Vec<String>, Vec<(Option<String>, Vec<u8>)>);
@@ -773,9 +774,9 @@ fn build(reads: &std::cell::RefCell<Vec<String>>) -> Built {
     if entries.len() <= stack.len() {
         after_stack = chain.len();
     }
-    if let Some(file) = fc(&["emoji"], "%{file}").into_iter().next()
-        && let Ok(bytes) = read(&file)
+    // Emoji: embedded Twemoji (COLR), the same set on every machine and on mobile.
     {
+        let bytes = TWEMOJI.to_vec();
         let name = format!("{PREFIX}{EMOJI_FAMILY}");
         if let Some(only) = emoji_presentation_font(&bytes, &name) {
             blobs.push((None, only));
@@ -786,7 +787,7 @@ fn build(reads: &std::cell::RefCell<Vec<String>>) -> Built {
             blobs.push((None, all));
             chain.push(selector);
         }
-        blobs.push((Some(file), bytes));
+        blobs.push((None, bytes));
     }
     for name in preferred_script_fonts(phoenix_i18n::locale()) {
         let _ = fc(&[name], "%{family[0]}\n");
@@ -1009,46 +1010,40 @@ mod tests {
 
     #[test]
     fn emoji_copy_keeps_only_emoji_presentation() {
-        let Ok(b) = std::fs::read("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf") else {
-            return;
-        };
-        let r = super::emoji_presentation_font(&b, "Phx Noto Color Emoji").expect("built");
+        let b = super::TWEMOJI.to_vec();
+        let r = super::emoji_presentation_font(&b, "Phx Twemoji").expect("built");
         let face = ttf_parser::Face::parse(&r, 0).expect("parses");
         assert!(face.glyph_index('🔊').is_some());
         assert!(face.glyph_index('\u{200D}').is_some());
         assert!(face.glyph_index('❄').is_none());
         assert!(face.glyph_index('☺').is_none());
-        assert!(face.glyph_index('m').is_some());
         assert_eq!(
             crate::fonts::ttf_family(&r).as_deref(),
-            Some("Phx Noto Color Emoji")
+            Some("Phx Twemoji")
         );
         let ps = face
             .names()
             .into_iter()
             .find(|n| n.name_id == 6 && n.is_unicode())
             .and_then(|n| n.to_string());
-        assert_eq!(ps.as_deref(), Some("NotoColorEmoji"));
+        assert_eq!(ps.as_deref(), Some("TwemojiMozilla"));
     }
 
     #[test]
     fn emoji_selector_copy_keeps_text_default_emoji() {
-        let Ok(b) = std::fs::read("/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf") else {
-            return;
-        };
-        let r = super::emoji_selector_font(&b, "Phx Noto Color Emoji Selector").expect("built");
+        let b = super::TWEMOJI.to_vec();
+        let r = super::emoji_selector_font(&b, "Phx Twemoji Selector").expect("built");
         let face = ttf_parser::Face::parse(&r, 0).expect("parses");
         for c in ['❄', '❤', '☃', '↔', '©', '🔊', '#', '1', '\u{20E3}'] {
             assert!(face.glyph_index(c).is_some(), "{c}");
         }
-        assert!(face.glyph_index('m').is_some());
         assert!(face.glyph_index('a').is_none());
         let ps = face
             .names()
             .into_iter()
             .find(|n| n.name_id == 6 && n.is_unicode())
             .and_then(|n| n.to_string());
-        assert_eq!(ps.as_deref(), Some("NotoColorEmoji"));
+        assert_eq!(ps.as_deref(), Some("TwemojiMozilla"));
     }
 
     #[test]

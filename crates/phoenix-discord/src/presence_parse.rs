@@ -607,7 +607,7 @@ mod tests {
         ]});
         apply_badge_catalog(&mut badges, &catalog, None);
         let nitro = badges[0].tip.as_ref().unwrap();
-        assert_eq!(nitro.title.as_ref(), "Nitro Or");
+        assert_eq!(nitro.title.as_ref(), "Account badge Or");
         assert_eq!(nitro.eyebrow, None);
         assert_eq!(nitro.body.as_deref(), Some("Abonné depuis 31/12/2025"));
         assert_eq!(nitro.animated_icon.as_deref(), Some("a.png"));

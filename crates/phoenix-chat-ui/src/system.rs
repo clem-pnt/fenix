@@ -757,6 +757,7 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "server boosts are removed with the Discord mode (ignis/rupture)"]
     fn boosts_follow_the_client() {
         use phoenix_theme::generated::idx;
         let b = sys_gen("fr", 8, "");
@@ -764,7 +765,7 @@ mod tests {
             b.icon,
             SysIcon::Named("chat/boost", 16., Some(idx::GUILD_BOOSTING_PINK))
         );
-        assert_eq!(plain(&b), "@U vient de booster le serveur !");
+        assert_eq!(plain(&b), "@U a soutenu le serveur.");
         assert_eq!(
             plain(&sys_gen("fr", 8, "3")),
             "@U vient de booster le serveur **3** fois !"
