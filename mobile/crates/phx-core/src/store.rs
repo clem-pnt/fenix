@@ -679,6 +679,7 @@ impl Store {
 
     fn dispatch(&mut self, t: &str, d: serde_json::Value) {
         match t {
+            "RESUMED" => self.connected = true,
             "USER_UPDATE" => if let Ok(u) = serde_json::from_value(d) { self.actualiser_compte(u); },
             "RELATIONSHIP_ADD" => if let Ok(r) = serde_json::from_value::<Relationship>(d) {
                 self.users.insert(r.user.id, r.user.clone());

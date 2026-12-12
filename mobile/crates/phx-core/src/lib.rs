@@ -1378,6 +1378,9 @@ async fn ecrire_proto_avec(api: &Api, state: &ProtoState, calcul: &dyn Fn(&[u8])
     }
 }
 
+/// Délai maximal d'ACK d'un battement avant de tenir la connexion pour morte.
+const ACK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// Gateway avec reprise de session (RESUME) : on évite de refaire un IDENTIFY à chaque coupure.
 #[allow(clippy::too_many_arguments)]
 async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex<String>>, ev: mpsc::Sender<Event>, wake: Wake,
@@ -1388,6 +1391,9 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
     let mut seq: Option<u64> = None;
     let mut session: Option<(String, String)> = None; // (session_id, resume_gateway_url)
     let headers: Vec<(String, String)> = vec![("user-agent".into(), ident::UA.into())];
+    let identify = || json!({ "op": op::IDENTIFY, "d": { "token": token.lock().unwrap().clone(), "capabilities": 30717,
+        "properties": ident::properties(), "compress": false, "client_state": { "guild_versions": {} },
+        "presence": { "status": "unknown", "since": 0, "activities": [], "afk": false } } });
     loop {
         let base = session.as_ref().map(|s| s.1.clone()).filter(|u| !u.is_empty()).unwrap_or_else(|| url.clone());
         let q = "?v=10&encoding=json";
@@ -1396,6 +1402,8 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                 let mut hb = tokio::time::interval(std::time::Duration::from_secs(3600));
                 hb.tick().await;
                 let mut acked = true;
+                // battement envoyé sans ACK : au-delà de cette échéance la connexion est morte en silence
+                let mut ack_deadline: Option<tokio::time::Instant> = None;
                 let mut fatal = false;
                 let send = |v: Value| tx.send(WsOut::Text(v.to_string())).is_ok();
                 loop {
@@ -1405,17 +1413,23 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                             if !acked { log::warn!("gateway : battement sans réponse"); break; }
                             acked = false;
                             if !send(json!({"op": op::HEARTBEAT, "d": seq})) { break; }
+                            ack_deadline = Some(tokio::time::Instant::now() + ACK_TIMEOUT);
+                        }
+                        _ = tokio::time::sleep_until(ack_deadline.unwrap_or_else(tokio::time::Instant::now)), if ack_deadline.is_some() => {
+                            // connexion zombie (réseau mobile coupé sans fermeture) : on reprend la session tout de suite
+                            log::warn!("gateway : pas d'ACK sous {} s, reconnexion", ACK_TIMEOUT.as_secs());
+                            break;
                         }
                         o = out.recv() => {
                             // émetteur abandonné (déconnexion ou nouvelle session) : on ferme proprement
                             let Some(o) = o else { let _ = tx.send(WsOut::Close); return; };
                             if o["phx"] == "reveil" {
                                 // retour au premier plan : la connexion a pu mourir en veille sans fermeture visible.
-                                // Battement immédiat ; sans ACK sous 10 s, on reprend la session.
+                                // Battement immédiat ; sans ACK sous ACK_TIMEOUT, on reprend la session.
                                 if !acked { break; }
                                 acked = false;
                                 if !send(json!({"op": op::HEARTBEAT, "d": seq})) { break; }
-                                hb.reset_after(std::time::Duration::from_secs(10));
+                                ack_deadline = Some(tokio::time::Instant::now() + ACK_TIMEOUT);
                                 continue;
                             }
                             if !send(o) { break; }
@@ -1444,14 +1458,12 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                                     hb = tokio::time::interval_at(first, std::time::Duration::from_millis(ms));
                                     let msg = match &session {
                                         Some((sid, _)) => json!({ "op": op::RESUME, "d": { "token": token.lock().unwrap().clone(), "session_id": sid, "seq": seq } }),
-                                        None => json!({ "op": op::IDENTIFY, "d": { "token": token.lock().unwrap().clone(), "capabilities": 30717,
-                                            "properties": ident::properties(), "compress": false, "client_state": { "guild_versions": {} },
-                                            "presence": { "status": "unknown", "since": 0, "activities": [], "afk": false } } }),
+                                        None => identify(),
                                     };
                                     if !send(msg) { break; }
                                 }
                                 op::HEARTBEAT => { let _ = send(json!({"op": op::HEARTBEAT, "d": seq})); }
-                                op::HEARTBEAT_ACK => acked = true,
+                                op::HEARTBEAT_ACK => { acked = true; ack_deadline = None; }
                                 op::DISPATCH => {
                                     failures = 0; backoff = 2;
                                     let t = p.t.unwrap_or_default();
@@ -1478,10 +1490,14 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                                 }
                                 op::RECONNECT => { log::info!("gateway : reconnexion demandée"); break; }
                                 op::INVALID_SESSION => {
-                                    // d = true : la session peut être reprise ; sinon nouvel IDENTIFY après 1 à 5 s
-                                    if p.d.as_bool() != Some(true) { session = None; seq = None; }
-                                    tokio::time::sleep(std::time::Duration::from_millis(1000 + 3000 * (seq.unwrap_or(7) % 3))).await;
-                                    break;
+                                    // d = true : la session peut être reprise (nouvelle connexion) ; sinon session perdue
+                                    // (coupure trop longue) : nouvel IDENTIFY sur la même connexion après 1 à 2 s.
+                                    let jitter = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_millis()).unwrap_or(0) as u64;
+                                    tokio::time::sleep(std::time::Duration::from_millis(1000 + jitter)).await;
+                                    if p.d.as_bool() == Some(true) { break; }
+                                    log::info!("gateway : session non reprise, nouvel IDENTIFY");
+                                    session = None; seq = None;
+                                    if !send(identify()) { break; }
                                 }
                                 _ => {}
                             }
