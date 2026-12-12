@@ -80,7 +80,7 @@ pub fn normalize_ready(mut d: Value) -> Value {
     }
     // candidatures d'adhésion : forme API → JoinRequest normalisé (supposé : tableau `guild_join_requests`, ou `entries`)
     let reqs = d["guild_join_requests"].get("entries").cloned().unwrap_or_else(|| d["guild_join_requests"].clone());
-    d["guild_join_requests"] = Value::Array(reqs.as_array().map(|a| a.iter().filter_map(|v| phx_model::JoinRequest::depuis(v)).filter_map(|r| serde_json::to_value(r).ok()).collect()).unwrap_or_default());
+    d["guild_join_requests"] = Value::Array(reqs.as_array().map(|a| a.iter().filter_map(phx_model::JoinRequest::depuis).filter_map(|r| serde_json::to_value(r).ok()).collect()).unwrap_or_default());
     let keep = ["v", "user", "guilds", "session_id", "private_channels", "relationships", "presences", "read_state", "guild_folders", "pinned_dms", "resume_gateway_url", "user_guild_settings", "hidden_channels", "no_send_channels", "no_thread_send_channels", "slowmode_exempt_channels", "no_invite_channels", "event_guilds", "guild_perms", "guild_join_requests"];
     if let Some(o) = d.as_object_mut() { o.retain(|k, _| keep.contains(&k.as_str())); }
     d
@@ -234,7 +234,7 @@ pub fn guild_folders(buf: &[u8]) -> Vec<Value> {
             let mut ids = Vec::new();
             for (n, f) in Pb::new(folder) {
                 match (n, f) {
-                    (1, F::B(packed)) => for ch in packed.chunks_exact(8) { ids.push(Value::String(u64::from_le_bytes(ch.try_into().unwrap()).to_string())); },
+                    (1, F::B(packed)) => for ch in packed.as_chunks::<8>().0 { ids.push(Value::String(u64::from_le_bytes(*ch).to_string())); },
                     (1, F::F64(v)) => ids.push(Value::String(v.to_string())),
                     (2, F::B(w)) => if let Some(v) = wrapped_u64(w) { o.insert("id".into(), json!(v as i64)); },
                     (3, F::B(w)) => if let Some(s) = wrapped_str(w) { o.insert("name".into(), json!(s)); },

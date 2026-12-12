@@ -375,10 +375,10 @@ impl App {
                 if let Some(g) = g { if let Some(ch) = self.invite_channel(g) { self.ouvrir_invitation(ch, "Guild Header"); } }
             }
             GA::CopyInvite => {
-                if let Some(Ok(code)) = &self.gui.invite { self.copy_request = Some(self.lien_invitation(&code)); self.gui.invite_copied = true; }
+                if let Some(Ok(code)) = &self.gui.invite { self.copy_request = Some(self.lien_invitation(code)); self.gui.invite_copied = true; }
             }
             GA::ShareInvite => {
-                if let Some(Ok(code)) = &self.gui.invite { self.share_request = Some(self.lien_invitation(&code)); }
+                if let Some(Ok(code)) = &self.gui.invite { self.share_request = Some(self.lien_invitation(code)); }
             }
             GA::InviteSettings => { if let Some(g) = g { self.gui.sheet = Some((g, Sheet::InviteSettings)); self.gui.inv_open = 0; } }
             GA::SetAge(n) => self.gui.inv_age = n,
@@ -935,7 +935,6 @@ impl App {
         }
         (out, y + h)
     }
-    fn chips_hauteur(&self, items: &[(String, GA, bool)]) -> f32 { self.chips_layout(items).1 }
     /// Pastilles de choix (la sélectionnée en couleur de marque) ; renvoie le bas du bloc.
     fn chips(&mut self, c: &Canvas, y: f32, items: Vec<(String, GA, bool)>) -> f32 {
         let (rects, h) = self.chips_layout(&items);

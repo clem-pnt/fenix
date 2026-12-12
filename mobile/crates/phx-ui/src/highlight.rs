@@ -160,8 +160,7 @@ pub fn highlight(lang: &str, src: &str) -> Vec<(Tok, String)> {
             let is_kw = if lg.nocase { lg.kw.iter().any(|k| k.eq_ignore_ascii_case(w)) } else { lg.kw.contains(&w) };
             let next = at(i);
             tok = if is_kw { Tok::Keyword }
-                else if lg.funcs && next == Some('(') { Tok::Func }
-                else if lg.funcs && next == Some('!') && at(i + 1) == Some('(') { Tok::Func }
+                else if lg.funcs && (next == Some('(') || (next == Some('!') && at(i + 1) == Some('('))) { Tok::Func }
                 else if lg.funcs && w.chars().next().map(|f| f.is_uppercase()).unwrap_or(false) && w.chars().any(|f| f.is_lowercase()) { Tok::Type }
                 else if lg.css && next == Some(':') { Tok::Attr }
                 else { Tok::Plain };

@@ -192,7 +192,7 @@ impl App {
         }
         if let Some(ts) = stamp {
             let mut st = base; st.size = 12.0; st.weight = 500;
-            b.push_style(&st.to_skia()); b.add_text(&format!("  {ts}")); b.pop();
+            b.push_style(&st.to_skia()); b.add_text(format!("  {ts}")); b.pop();
         }
         let mut p = b.build();
         p.layout(width.max(1.0));
@@ -276,7 +276,7 @@ impl App {
         ];
         // « a commencé un fil » : ouvre le fil ; « a épinglé un message » : liste des épinglés
         let a = match m.kind {
-            18 => self.thread_of_message(m).map(|t| super::pins::CtAction::OpenThread(t)),
+            18 => self.thread_of_message(m).map(super::pins::CtAction::OpenThread),
             6 => Some(super::pins::CtAction::OpenPins(m.channel_id)),
             46 => m.message_reference.as_ref().and_then(|r| r.message_id).map(|msg| super::pins::CtAction::Jump { ch: m.channel_id, msg }),
             _ => None,
@@ -418,7 +418,7 @@ impl App {
         let lab = if member { "Aller sur le serveur" } else { "Rejoindre le serveur" };
         let pl = text::simple(&self.text, lab, Style::new(16.0, 600, Color::WHITE), inner, Some(1), TextAlign::Center);
         let ph = pl.height(); parts.push(Part::Para { p: pl, x: br.left, top: br.top + (br.height() - ph) / 2.0 });
-        let act = match info.guild_id.filter(|_| member) { Some(g) => Action::Liens(super::links::LA::GoTo(g)), None => Action::Ct(super::pins::CtAction::OpenLink(self.invite_url(&code))) };
+        let act = match info.guild_id.filter(|_| member) { Some(g) => Action::Liens(super::links::LA::GoTo(g)), None => Action::Ct(super::pins::CtAction::OpenLink(self.invite_url(code))) };
         parts.push(Part::Hit { r: br, a: act });
         y = br.bottom + pad;
         let r = Rect::from_xywh(x, top, ew, y - top);

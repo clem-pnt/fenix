@@ -95,29 +95,6 @@ impl Animations {
         evinces
     }
 
-    /// Durée totale d'un cycle (ms) si l'URL est une animation décodée.
-    pub fn duree(&self, url: &str) -> Option<u64> {
-        self.entrees.iter().find(|a| a.url == url).and_then(|a| a.fins.last().copied())
-    }
-
-    /// Image de l'animation à l'instant `ms` (horloge fournie par l'appelant, bouclée sur la durée).
-    pub fn image_a(&mut self, url: &str, ms: u64) -> Option<Image> {
-        let i = self.entrees.iter().position(|a| a.url == url)?;
-        let mut a = self.entrees.remove(i)?;
-        let index = indice(&a.fins, ms);
-        if a.derniere.as_ref().map(|(i, _)| *i) != Some(index) {
-            let options = Options { frame_index: index, ..Options::default() };
-            let Ok(image) = a.codec.get_image(None, &options) else {
-                self.poids -= a.poids;
-                return None;
-            };
-            a.derniere = Some((index, image));
-        }
-        let image = a.derniere.as_ref().map(|(_, image)| image.clone());
-        self.entrees.push_back(a);
-        image
-    }
-
     pub fn visible(&mut self, url: &str) -> Option<Image> {
         let i = self.entrees.iter().position(|a| a.url == url)?;
         let mut a = self.entrees.remove(i)?;

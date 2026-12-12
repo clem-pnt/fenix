@@ -436,8 +436,7 @@ pub struct Api {
 impl Api {
     fn req_anonyme(&self, method: &'static str, path: &str) -> HttpReq {
         let url = if path.starts_with("http") { path.to_string() } else { format!("{}{}", self.base, path) };
-        let mut r = HttpReq::new(method, url);
-        r.header("user-agent", ident::UA).header("accept-language", locale())
+        HttpReq::new(method, url).header("user-agent", ident::UA).header("accept-language", locale())
     }
     pub fn req(&self, method: &'static str, path: &str) -> HttpReq {
         let mut r = self.req_anonyme(method, path);
@@ -685,7 +684,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                     if let Ok(r) = api.call(api.req("GET", &format!("/guilds/{}/requests/@me/cooldown", guild.0)), false).await {
                         let s = r.json::<Value>().ok().and_then(|v| v["cooldown"].as_u64()).unwrap_or(0);
                         if r.ok() && s > 0 {
-                            let attente = if s >= 3600 { format!("{} h", (s + 3599) / 3600) } else { format!("{} min", (s + 59) / 60) };
+                            let attente = if s >= 3600 { format!("{} h", s.div_ceil(3600)) } else { format!("{} min", s.div_ceil(60)) };
                             result = Err(format!("Tu pourras postuler à nouveau dans {attente}."));
                         }
                     }
@@ -1296,7 +1295,7 @@ fn appliquer_maj_proto(state: &ProtoState, d: &Value) -> Option<Vec<u8>> {
     proto::parse(&upd)?;
     let mut g = state.lock().unwrap();
     let neuf = if d["partial"].as_bool().unwrap_or(false) {
-        match g.as_deref() { Some(cur) => proto::merge_top(cur, &upd)?, None => return None }
+        proto::merge_top(g.as_deref()?, &upd)?
     } else { upd };
     *g = Some(neuf.clone());
     Some(neuf)

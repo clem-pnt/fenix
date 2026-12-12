@@ -110,7 +110,9 @@ pub struct Emoji {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "u8", into = "u8")]
+#[derive(Default)]
 pub enum ChannelType {
+    #[default]
     GuildText, Dm, GuildVoice, GroupDm, GuildCategory, GuildAnnouncement,
     AnnouncementThread, PublicThread, PrivateThread, GuildStageVoice, GuildDirectory, GuildForum, GuildMedia,
     Unknown(u8),
@@ -132,7 +134,6 @@ impl From<ChannelType> for u8 {
     }
 }
 
-impl Default for ChannelType { fn default() -> Self { ChannelType::GuildText } }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Channel {
@@ -266,7 +267,7 @@ pub struct EventMeta { #[serde(default)] pub location: Option<String> }
 impl GuildEvent {
     pub fn lieu(&self) -> Option<&str> { self.entity_metadata.as_ref().and_then(|m| m.location.as_deref()).filter(|l| !l.is_empty()) }
     /// Actif : planifié ou en cours.
-    pub fn actif(&self) -> bool { matches!(self.status, 0 | 1 | 2) }
+    pub fn actif(&self) -> bool { matches!(self.status, 0..=2) }
     pub fn interesse(&self) -> bool { self.user_rsvp.as_ref().map(|v| !v.is_null()).unwrap_or(false) }
 }
 

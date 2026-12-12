@@ -200,7 +200,7 @@ impl App {
                 self.attach_act(attach::AttachAction::Close);
                 self.medias.feuille = Some(Feuille::Applications); self.medias.filtre.clear();
                 let guild = self.chat.and_then(|c| self.store.channel(c)).and_then(|c| c.guild_id);
-                if !self.slash.index.contains_key(&guild) { self.slash.index.insert(guild, serde_json::Value::Null); self.cmd(Command::IndexCommandes { guild }); }
+                if let std::collections::hash_map::Entry::Vacant(e) = self.slash.index.entry(guild) { e.insert(serde_json::Value::Null); self.cmd(Command::IndexCommandes { guild }); }
             }
             MA::Close => { self.medias.anim.target = 0.0; self.medias.feuille = None; if Self::medias_est_focus(self.focus) { self.focus = Focus::None; } }
             MA::FeuilleClose => self.medias_fermer_feuille(),
@@ -618,7 +618,6 @@ impl App {
         }
         if !index.is_null() && cmds.is_empty() && apps_f.is_empty() {
             ui::label_vc(c, &self.text, "Aucune application", marge, y, 30.0, self.st(15.0, 500, "text-muted"), cw);
-            y += 40.0;
         }
         c.restore();
     }

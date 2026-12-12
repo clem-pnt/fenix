@@ -84,7 +84,7 @@ pub(crate) fn correspond(nom: &str, pseudo: &str, q: &str) -> bool {
 /// Amis filtrés par `q` (nom ou pseudo), triés puis regroupés par initiale (voir `cle_groupe`).
 pub(crate) fn grouper_amis(amis: Vec<User>, q: &str) -> Vec<(String, Vec<User>)> {
     let mut v: Vec<User> = amis.into_iter().filter(|u| correspond(u.display_name(), &u.username, q)).collect();
-    v.sort_by(|a, b| (cle_groupe(a.display_name()), a.display_name().to_lowercase()).cmp(&(cle_groupe(b.display_name()), b.display_name().to_lowercase())));
+    v.sort_by_key(|a| (cle_groupe(a.display_name()), a.display_name().to_lowercase()));
     let mut out: Vec<(String, Vec<User>)> = vec![];
     for u in v {
         let k = cle_groupe(u.display_name());
@@ -161,21 +161,11 @@ impl App {
         }
     }
 
-    fn online_friends(&self) -> Vec<User> {
-        self.friend_list(1).into_iter().filter(|u| self.store.status(u.id) != "offline").collect()
-    }
     pub(crate) fn friend_list(&self, kind: u8) -> Vec<User> {
         let mut v: Vec<User> = self.store.relationships.iter().filter(|r| r.kind == kind)
             .map(|r| self.store.users.get(&r.id).cloned().unwrap_or_else(|| r.user.clone())).collect();
         v.sort_by_key(|u| u.display_name().to_lowercase());
         v
-    }
-
-    /// Libellé de présence sous le pseudo (statut perso, jeu, ou statut).
-    pub(crate) fn presence_line(&self, u: Id) -> String {
-        if let Some(cs) = self.store.custom_status(u).and_then(|a| a.state.clone()).filter(|s| !s.is_empty()) { return cs; }
-        if let Some(g) = self.store.game(u) { return format!("Joue à {}", g.name); }
-        match self.store.status(u) { "online" => "En ligne", "idle" => "Inactif", "dnd" => "Ne pas déranger", _ => "Hors ligne" }.into()
     }
 
     // ------------------------------------------------------------------ entrées
@@ -469,7 +459,7 @@ impl App {
         let cy = y + ROW / 2.0;
         self.avatar(c, u, left, cy - 16.0, 32.0, kind == 1);
         let tx = 71.0;
-        let btns_w = if kind == 1 { 100.0 } else { 100.0 };
+        let btns_w = 100.0;
         let maxw = w - 16.0 - btns_w - tx;
         let sub = if kind == 1 { self.activite_ligne(u.id) } else { None };
         let two = kind != 1 || sub.is_some();
@@ -643,7 +633,7 @@ mod tests {
     #[test]
     fn tri_symboles_avant_lettres() {
         let mut v = vec!["Clem", "! x", "arko", "Élodie", "Bob"];
-        v.sort_by(|a, b| (cle_groupe(a), a.to_lowercase()).cmp(&(cle_groupe(b), b.to_lowercase())));
+        v.sort_by_key(|a| (cle_groupe(a), a.to_lowercase()));
         assert_eq!(v, vec!["! x", "arko", "Bob", "Clem", "Élodie"]);
     }
 

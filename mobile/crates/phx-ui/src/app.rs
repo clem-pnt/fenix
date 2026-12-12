@@ -129,11 +129,11 @@ pub enum Tab { Servers, Messages, Notifications, You }
 pub enum Focus { None, Composer, Insc, LoginInstance, LoginId, LoginPassword, Mfa, Search, AddFriend, AmisRecherche, CustomStatus, Compte(usize), ChatSearch, ShareSearch, QuickSearch, CreerNom, CreerLien, EvtNom, EvtDesc, EvtLieu, SalonNom, SalonSujet, CandChamp, MedQuestion, MedRep(usize), MedNom, MedMsg, MedFiltre, Modale(usize), DossierNom, ModoRaison, ModoPseudo, PsNick, PsBio, PsPronoms, MembresRecherche, NouveauMsg }
 
 #[derive(Clone, Debug, PartialEq)]
-enum Action {
+pub(crate) enum Action {
     Maj,
     Mb(membres::MA),
     Slash(slash::Choix), Ignorer(Id, Id), IgnorerInteraction(String),
-    OuvrirComptes, RetourComptes, AjouterCompte, Retirer(Id), Basculer(Id), MotDePasseOublie, GotoLogin, Login, BackFromLogin, Focus(Focus), CloseCrash, CopyCrash,
+    OuvrirComptes, RetourComptes, AjouterCompte, Retirer(Id), Basculer(Id), GotoLogin, Login, BackFromLogin, Focus(Focus), CloseCrash, CopyCrash,
     SelectGuild(Id), SelectHome, OpenChannel(Id), CloseChat, ToggleCategory(Id),
     Tab(Tab), Send, React { ch: Id, msg: Id, emoji: String, me: bool }, RevealSpoiler(u64),
     Ux(actions::UxAction),
@@ -293,7 +293,6 @@ pub struct App {
 }
 
 const RAIL_W: f32 = 72.0;
-const TABBAR_H: f32 = 56.0;
 const HEADER_H: f32 = 56.0;
 
 impl App {
@@ -609,7 +608,7 @@ impl App {
                     // geste horizontal vers la gauche depuis une liste : retour dans le dernier salon
                     else if self.chat.is_none() && !overlay && geste::horizontal(x - p.sx, y - p.sy) && x < p.sx
                         && matches!(p.target, ScrollTarget::Channels | ScrollTarget::Dms | ScrollTarget::Guilds)
-                        && self.dernier_chat.map_or(false, |c| self.store.channel(c).is_some()) {
+                        && self.dernier_chat.is_some_and(|c| self.store.channel(c).is_some()) {
                         p.swipe_open = true;
                         self.chat = self.dernier_chat;
                     }
@@ -836,18 +835,6 @@ impl App {
                     }
                 } else { self.screen = Screen::Main; }
             }
-            Action::MotDePasseOublie => {
-                if self.login_busy { return; }
-                self.instructions_envoyees = false;
-                let login = self.login_id.trim().to_owned();
-                if login.is_empty() {
-                    self.store.login_error = Some("Saisis ton adresse e-mail ou ton numéro de téléphone.".into());
-                    self.focus = Focus::LoginId;
-                } else {
-                    self.login_busy = true; self.store.login_error = None; self.focus = Focus::None;
-                    self.cmd(Command::MotDePasseOublie { login });
-                }
-            }
             Action::GotoLogin => { self.screen = Screen::Login; self.focus = Focus::LoginId; }
             Action::BackFromLogin => {
                 if self.login_busy { return; }
@@ -1048,26 +1035,12 @@ impl App {
         self.button(c, Rect::from_xywh(16.0, h - self.inset_bottom - 60.0, w - 32.0, 44.0), "Fermer", bg2, fg2, Action::CloseCrash);
     }
 
-    fn blink_on(&self) -> bool { !self.cursor_blink || (self.t0.elapsed().as_millis() / 530) % 2 == 0 }
+    fn blink_on(&self) -> bool { !self.cursor_blink || (self.t0.elapsed().as_millis() / 530).is_multiple_of(2) }
 
     fn button(&mut self, c: &Canvas, r: Rect, label: &str, bg: Color, fg: Color, a: Action) {
         ui::rrect(c, r, 8.0, bg);
         ui::label_centered(c, &self.text, label, r, Style::new(16.0, 600, fg), Some(1));
         self.hits.push((r, a));
-    }
-
-    fn field(&mut self, c: &Canvas, y: f32, label: &str, value: &str, secret: bool, f: Focus) -> f32 {
-        let w = self.w;
-        ui::label(c, &self.text, label, 16.0, y, self.st(14.0, 600, "text-subtle"), w - 32.0);
-        let r = Rect::from_xywh(16.0, y + 24.0, w - 32.0, 48.0);
-        ui::rrect(c, r, 8.0, self.theme.c("background-base-low"));
-        if self.focus == f { ui::stroke_rrect(c, r, 8.0, 1.0, self.theme.c("text-link")); }
-        let shown: String = if secret { "•".repeat(value.chars().count()) } else { value.to_string() };
-        let st = self.st(16.0, 400, "input-text-default");
-        let tw = ui::label_vc(c, &self.text, &shown, 28.0, r.top, 48.0, st, w - 56.0);
-        if self.focus == f && self.blink_on() { ui::fill(c, Rect::from_xywh(28.0 + tw + 1.0, r.top + 14.0, 1.5, 20.0), self.theme.c("text-default")); }
-        self.hits.push((r, Action::Focus(f)));
-        y + 24.0 + 48.0
     }
 
     fn draw_main(&mut self, c: &Canvas) {
@@ -1122,25 +1095,6 @@ impl App {
         self.draw_liens(c);
         self.draw_cand(c);
         self.draw_modale(c);
-    }
-
-    fn draw_tabbar(&mut self, c: &Canvas) {
-        let (w, h) = (self.w, self.h);
-        let y = h - self.inset_bottom - TABBAR_H;
-        ui::fill(c, Rect::from_xywh(0.0, y, w, TABBAR_H + self.inset_bottom), self.theme.c("background-base-lowest"));
-        ui::fill(c, Rect::from_xywh(0.0, y, w, 1.0), self.theme.c("background-mod-subtle"));
-        let tabs = [(Tab::Servers, "HomeIcon", "Serveurs"), (Tab::Messages, "ChatIcon", "Messages"), (Tab::Notifications, "BellIcon", "Notifications"), (Tab::You, "", "Vous")];
-        let tw = w / tabs.len() as f32;
-        for (i, (t, icon, label)) in tabs.iter().enumerate() {
-            let x = i as f32 * tw;
-            let sel = self.tab == *t;
-            let col = self.theme.c(if sel { "interactive-text-active" } else { "interactive-text-default" });
-            if icon.is_empty() {
-                if let Some(me) = self.store.me.clone() { self.avatar(c, &me, x + tw / 2.0 - 12.0, y + 7.0, 24.0, false); }
-            } else { self.icons.draw(c, icon, x + tw / 2.0 - 12.0, y + 7.0, 24.0, col); }
-            ui::label_centered(c, &self.text, label, Rect::from_xywh(x, y + 34.0, tw, 16.0), Style::new(12.0, if sel { 600 } else { 500 }, col), Some(1));
-            self.hits.push((Rect::from_xywh(x, y, tw, TABBAR_H), Action::Tab(*t)));
-        }
     }
 
     fn avatar(&mut self, c: &Canvas, u: &User, x: f32, y: f32, size: f32, status: bool) {
@@ -1265,55 +1219,9 @@ impl App {
             yy += 40.0 + 2.0;
             yy = self.draw_thread_rows(c, ch.id, yy, px, sel_ch);
         }
-        self.sc_channels.max = (yy - start + 16.0 - (bottom - list_top)).max(0.0) + if yy - start > bottom - list_top { 0.0 } else { 0.0 };
+        self.sc_channels.max = (yy - start + 16.0 - (bottom - list_top)).max(0.0);
         if yy - start < bottom - list_top { self.sc_channels.max = 0.0; }
         c.restore();
-    }
-
-    fn draw_messages_tab(&mut self, c: &Canvas) {
-        let (w, h) = (self.w, self.h);
-        let top = self.inset_top;
-        let bottom = h - self.inset_bottom - TABBAR_H;
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lower"));
-        ui::label_vc(c, &self.text, "Messages", 16.0, top, 56.0, self.st(20.0, 700, "mobile-text-heading-primary"), w - 32.0);
-        let y0 = top + 56.0;
-        let sr = Rect::from_xywh(16.0, y0, w - 32.0 - 120.0, 36.0);
-        ui::rrect(c, sr, 18.0, self.theme.c("background-base-lowest"));
-        self.icons.draw(c, "MagnifyingGlassIcon", sr.left + 12.0, y0 + 9.0, 18.0, self.theme.c("icon-muted"));
-        ui::label_vc(c, &self.text, "Rechercher", sr.left + 36.0, y0, 36.0, self.st(14.0, 500, "text-muted"), sr.width() - 44.0);
-        self.hits.push((sr, Action::Rech(recherche::RA::Open)));
-        let br = Rect::from_xywh(sr.right + 8.0, y0, 112.0, 36.0);
-        ui::rrect(c, br, 18.0, self.theme.c("background-base-lowest"));
-        self.icons.draw(c, "FriendsIcon", br.left + 12.0, y0 + 9.0, 18.0, self.theme.c("icon-default"));
-        ui::label_vc(c, &self.text, "Ajouter", br.left + 36.0, y0, 36.0, self.st(14.0, 600, "text-default"), 70.0);
-        let list_top = y0 + 52.0;
-        c.save();
-        c.clip_rect(Rect::from_xywh(0.0, list_top, w, bottom - list_top), None, true);
-        let dms: Vec<Channel> = self.store.dms.clone();
-        let mut y = list_top - self.sc_dms.offset;
-        for dm in &dms {
-            let Some(u) = dm.recipients.first().cloned() else { continue };
-            self.avatar(c, &u, 16.0, y + 10.0, 40.0, true);
-            ui::label(c, &self.text, u.display_name(), 68.0, y + 10.0, self.st(16.0, 600, "text-strong"), w - 140.0);
-            let last = self.store.messages.get(&dm.id).and_then(|m| m.list.last()).map(|m| m.content.clone()).unwrap_or_default();
-            if !last.is_empty() { ui::label(c, &self.text, &last.replace('\n', " "), 68.0, y + 32.0, self.st(14.0, 400, "text-muted"), w - 84.0); }
-            if let Some(lm) = dm.last_message_id {
-                let s = self.clock.short_ago(lm.timestamp_ms() as i64);
-                let (tw, _) = ui::measure(&self.text, &s, self.st(12.0, 500, "text-muted"));
-                ui::label(c, &self.text, &s, w - 16.0 - tw, y + 12.0, self.st(12.0, 500, "text-muted"), 80.0);
-            }
-            self.hits.push((Rect::from_xywh(0.0, y, w, 60.0), Action::OpenChannel(dm.id)));
-            y += 64.0;
-        }
-        self.sc_dms.max = (y + self.sc_dms.offset - list_top - (bottom - list_top)).max(0.0);
-        c.restore();
-    }
-
-    fn draw_placeholder(&mut self, c: &Canvas, title: &str, body: &str) {
-        let (w, h) = (self.w, self.h);
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lower"));
-        ui::label_vc(c, &self.text, title, 16.0, self.inset_top, 56.0, self.st(20.0, 700, "mobile-text-heading-primary"), w - 32.0);
-        ui::label_centered(c, &self.text, body, Rect::from_xywh(32.0, h * 0.4, w - 64.0, 44.0), self.st(16.0, 400, "text-muted"), Some(3));
     }
 
     // ------------------------------------------------------------------ chat
@@ -1418,8 +1326,6 @@ impl App {
 
 }
 
-trait WithA { fn with_a(self, a: u8) -> Color; }
-impl WithA for Color { fn with_a(self, a: u8) -> Color { Color::from_argb(a, self.r(), self.g(), self.b()) } }
 
 /// Couleur de texte d'un segment (le style de base utilise un pinceau de premier plan, qui masque `set_color`).
 fn setc(ts: &mut skia_safe::textlayout::TextStyle, c: Color) {

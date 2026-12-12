@@ -74,7 +74,7 @@ fn merged_message(fields: &[Field], num: u32) -> Option<(usize, Vec<u8>)> {
 }
 
 /// Valeur d'un champ à longueur (dernière occurrence).
-fn last<'a>(fields: &'a [Field], num: u32) -> Option<&'a Field> { fields.iter().rev().find(|f| f.num == num) }
+fn last(fields: &[Field], num: u32) -> Option<&Field> { fields.iter().rev().find(|f| f.num == num) }
 
 /// Charge utile du sous-message au chemin donné.
 pub fn get_message(buf: &[u8], path: &[u32]) -> Option<Vec<u8>> {
@@ -114,7 +114,7 @@ pub fn get_ids(buf: &[u8], path: &[u32]) -> Option<Vec<u64>> {
     let mut out = vec![];
     for f in parse(&m)?.iter().filter(|f| f.num == n) {
         match f.wire {
-            2 => { if f.data.len() % 8 != 0 { return None; } for c in f.data.chunks_exact(8) { out.push(u64::from_le_bytes(c.try_into().ok()?)); } }
+            2 => { if f.data.len() % 8 != 0 { return None; } for c in f.data.as_chunks::<8>().0 { out.push(u64::from_le_bytes(*c)); } }
             1 => out.push(u64::from_le_bytes(f.data.as_slice().try_into().ok()?)),
             _ => return None,
         }
@@ -269,7 +269,7 @@ fn lire_dossier(d: &[u8]) -> Option<Dossier> {
     let mut o = Dossier::default();
     for f in parse(d)? {
         match (f.num, f.wire) {
-            (1, 2) => { if f.data.len() % 8 != 0 { return None; } for ch in f.data.chunks_exact(8) { o.serveurs.push(u64::from_le_bytes(ch.try_into().ok()?)); } }
+            (1, 2) => { if f.data.len() % 8 != 0 { return None; } for ch in f.data.as_chunks::<8>().0 { o.serveurs.push(u64::from_le_bytes(*ch)); } }
             (1, 1) => o.serveurs.push(u64::from_le_bytes(f.data.as_slice().try_into().ok()?)),
             (2, 2) => o.id = Some(get_varint(&f.data, &[1]).unwrap_or(0) as i64),
             (3, 2) => o.nom = get_string(&f.data, &[1]),

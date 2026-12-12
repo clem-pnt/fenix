@@ -72,7 +72,7 @@ impl App {
     fn gallery(&self, m: &Message) -> Vec<GItem> {
         let mut out = vec![];
         let (sw, sh) = (self.w, self.h);
-        let fit = |iw: f32, ih: f32| { let s = (sw / iw).min(sh / ih); (iw * s, ih * s) };
+        let _fit = |iw: f32, ih: f32| { let s = (sw / iw).min(sh / ih); (iw * s, ih * s) };
         for a in &m.attachments {
             let ct = a.content_type.clone().unwrap_or_default();
             let (img, vid) = (ct.starts_with("image/"), ct.starts_with("video/"));
@@ -442,6 +442,7 @@ impl super::media::Media {
 }
 
 /// Dégradé noir vers transparent (barres de la visionneuse).
+#[allow(deprecated)] // ancienne API de dégradés/matrices de skia-safe, à migrer avec sa prochaine montée de version
 fn gradient(c: &Canvas, r: Rect, a: u8, down: bool) {
     let (p0, p1) = if down { ((r.left, r.top), (r.left, r.bottom)) } else { ((r.left, r.bottom), (r.left, r.top)) };
     let cols = [Color::from_argb(a, 0, 0, 0), Color::from_argb(0, 0, 0, 0)];

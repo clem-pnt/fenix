@@ -154,7 +154,7 @@ mod tests {
     }
     #[test]
     fn horodatages_messages() {
-        let c = Clock { now: 1796308320_000, fixed_offset: Some(60) }; // jeudi 3 décembre 2026, 15:32 locale
+        let c = Clock { now: 1_796_308_320_000, fixed_offset: Some(60) }; // jeudi 3 décembre 2026, 15:32 locale
         let t = 1796308320;
         assert_eq!(c.horodatage(t, 't'), "15:32");
         assert_eq!(c.horodatage(t + 5, 'T'), "15:32:05");

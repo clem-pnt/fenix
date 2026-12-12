@@ -76,7 +76,7 @@ pub(crate) fn relacher(e: Etat, d: Dim, v: f32) -> Fin {
         return Fin::Mi;
     }
     if marge <= 0.0 { return Fin::Mi; }
-    if v > SEUIL_VITESSE { Fin::Mi } else if v < -SEUIL_VITESSE { Fin::Plein } else if e.ext >= 0.5 { Fin::Plein } else { Fin::Mi }
+    if v > SEUIL_VITESSE { Fin::Mi } else if v < -SEUIL_VITESSE || e.ext >= 0.5 { Fin::Plein } else { Fin::Mi }
 }
 
 /// Opacité du fond assombri (0 à 1) : suit l'ouverture et la position de la feuille.
@@ -113,8 +113,6 @@ pub(crate) enum Cle {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Cadre {
     pub cle: Cle,
-    /// Toute la feuille.
-    pub rect: Rect,
     /// Où le geste vertical est pris en charge (la feuille entière, ou son seul en-tête).
     pub zone: Rect,
     pub poignee: Rect,
@@ -176,7 +174,7 @@ impl App {
         let rect = Rect::from_ltrb(0.0, top, w, h + 40.0);
         let poignee = Rect::from_xywh(0.0, top, w, POIGNEE_H);
         let zone = match zone { Some(zh) => Rect::from_xywh(0.0, top, w, zh), None => rect };
-        self.tir.cadre = Some(Cadre { cle, rect, zone, poignee, dim, defil_max });
+        self.tir.cadre = Some(Cadre { cle, zone, poignee, dim, defil_max });
         top
     }
 

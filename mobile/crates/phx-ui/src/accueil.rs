@@ -200,6 +200,7 @@ impl App {
         ui::rrect(c, Rect::from_xywh(50.0, top + 260.0, 118.0, 30.0), 3.0, col);
     }
 
+    #[allow(deprecated)] // ancienne API de dégradés/matrices de skia-safe, à migrer avec sa prochaine montée de version
     pub(crate) fn draw_landing(&mut self, c: &Canvas) {
         let (w, h) = (self.w, self.h);
         let k = h / 700.0;
@@ -407,6 +408,11 @@ impl App {
     }
 }
 
+impl App {
+    /// Capture : ouvre l'inscription (0 téléphone, 1 e-mail).
+    pub fn acc_demo(&mut self, mode: u8) { self.acc_act(AA::Inscrire); self.acc_act(AA::Onglet(mode == 0)); }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -440,9 +446,4 @@ mod tests {
         a.mdp = "abcdef".into();
         assert!(a.peut_continuer(2026));
     }
-}
-
-impl App {
-    /// Capture : ouvre l'inscription (0 téléphone, 1 e-mail).
-    pub fn acc_demo(&mut self, mode: u8) { self.acc_act(AA::Inscrire); self.acc_act(AA::Onglet(mode == 0)); }
 }

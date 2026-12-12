@@ -806,17 +806,17 @@ mod tests {
     #[test]
     fn date_locale_et_semaine() {
         // jeudi 3 décembre 2026, 15:32 locale (UTC+1)
-        let (y, m, d, h, mi, wd) = local(60, 1796308320_000);
+        let (y, m, d, h, mi, wd) = local(60, 1_796_308_320_000);
         assert_eq!((y, m, d, h, mi, wd), (2026, 12, 3, 15, 32, 4));
     }
     #[test]
-    fn iso_utc() { assert_eq!(iso_ms(1796308320_000), "2026-12-03T14:32:00.000000+00:00"); }
+    fn iso_utc() { assert_eq!(iso_ms(1_796_308_320_000), "2026-12-03T14:32:00.000000+00:00"); }
     #[test]
     fn corps_vocal_et_externe() {
-        let v = corps_creation("Soirée", "", 1796308320_000, None, Some(Id(7)), None);
+        let v = corps_creation("Soirée", "", 1_796_308_320_000, None, Some(Id(7)), None);
         assert_eq!(v["entity_type"], 2); assert_eq!(v["channel_id"], "7"); assert_eq!(v["privacy_level"], 2);
         assert!(v.get("description").is_none() && v.get("scheduled_end_time").is_none() && v.get("entity_metadata").is_none());
-        let e = corps_creation("Tournoi", "Règles", 1796308320_000, Some(1796311920_000), None, Some("Chez moi"));
+        let e = corps_creation("Tournoi", "Règles", 1_796_308_320_000, Some(1_796_311_920_000), None, Some("Chez moi"));
         assert_eq!(e["entity_type"], 3); assert_eq!(e["entity_metadata"]["location"], "Chez moi");
         assert_eq!(e["scheduled_end_time"], "2026-12-03T15:32:00.000000+00:00"); assert!(e.get("channel_id").is_none());
     }

@@ -1,7 +1,7 @@
 //! Écran de conversation (design mobile 2025). Cotes en dp mesurées sur les captures de référence
 //! (clem-18-00-10-01 : groupe Notes, clem-18-00-00-55 : MP), placement par lignes de base.
 use super::*;
-use skia_safe::{Paint, PaintStyle, RRect, Point};
+use skia_safe::{Paint, PaintStyle, Point};
 
 const EPHEMERE_H: f32 = 24.0;
 /// Hauteur d'une ligne de plus quand « Rejeter le message » passe à la ligne.
@@ -256,7 +256,7 @@ impl App {
         let mut name_bl = y0 + GROUP_GAP;
         if header && (m.referenced_message.is_some() || m.commande().is_some()) { reply_bl = Some(name_bl); name_bl += 30.4; }
         // première ligne de base du contenu
-        let mut next_bl = if header { name_bl + NAME_TO_TEXT } else { y0 + cont_first_bl };
+        let next_bl = if header { name_bl + NAME_TO_TEXT } else { y0 + cont_first_bl };
         let mut last_bl: Option<f32> = None;
         let mut bottom = if header { name_bl } else { y0 };
         let base = Style::new(16.0, 400, self.theme.c("text-default")).lh(LH / text::font_scale());
@@ -285,7 +285,7 @@ impl App {
             let s = (maxw / iw).min(350.0 / ih);
             let top = if last_bl.is_none() && header && bottom == name_bl { name_bl + IMG_GAP } else { bottom + 4.0 };
             let r = Rect::from_xywh(CONTENT_X, top, iw * s, ih * s);
-            let spoiler = (a.flags & 8 != 0 || a.filename.starts_with("SPOILER_")).then(|| a.id.0 ^ 0x5B01_1E12);
+            let spoiler = (a.flags & 8 != 0 || a.filename.starts_with("SPOILER_")).then_some(a.id.0 ^ 0x5B01_1E12);
             items.push(Item::Image { url: self.media_url(a), r, spoiler });
             bottom = r.bottom + 4.0;
         }
@@ -390,7 +390,7 @@ impl App {
             // officiel : nom en gris, police normale (pas le style de pseudo), préfixé de « @ » quand la réponse mentionne l'auteur cité
             let nom = Self::nom_reponse(&ra, &m.mentions);
             let nw = ui::label_bl(c, &self.text, &nom, CONTENT_X + 20.0, by, self.st(14.0, 500, "text-muted"), 120.0);
-            let mut x = CONTENT_X + 20.0 + nw + 4.0;
+            let x = CONTENT_X + 20.0 + nw + 4.0;
             // contenu cité : même rendu markdown/mentions/emojis que le message, sur une ligne tronquée
             let runs = Self::runs_apercu(&r.content);
             let (p, _) = self.runs_para_max(&runs, self.st(14.0, 400, "text-muted"), (w - x - RIGHT_PAD).max(1.0), r.id.0 ^ 0x4E9, Some(1));
@@ -876,8 +876,8 @@ mod tests_apercu {
         let a = User { id: Id(1), username: "clem".into(), global_name: Some("Clem".into()), ..Default::default() };
         let b = User { id: Id(2), ..Default::default() };
         assert_eq!(App::nom_reponse(&a, &[]), "Clem");
-        assert_eq!(App::nom_reponse(&a, &[b.clone()]), "Clem");
-        assert_eq!(App::nom_reponse(&a, &[a.clone()]), "@Clem");
+        assert_eq!(App::nom_reponse(&a, std::slice::from_ref(&b)), "Clem");
+        assert_eq!(App::nom_reponse(&a, std::slice::from_ref(&a)), "@Clem");
         let r = App::runs_apercu("\n<@123> salut\nsuite <:x:5>");
         assert!(r.iter().any(|x| x.kind == markdown::RunKind::UserMention(123)));
         assert!(!r.iter().any(|x| x.text.contains("suite")));

@@ -163,15 +163,6 @@ mod tests {
     }
 
     #[test]
-    fn identifiant_vide() {
-        let mut app = App::new(Config::local("localhost"), "midnight");
-        app.login_id = "  ".into();
-        app.act(Action::MotDePasseOublie);
-        assert!(app.store.login_error.is_some() && !app.login_busy);
-        assert_eq!(app.focus, Focus::LoginId);
-    }
-
-    #[test]
     fn ajout_limite_bascule_et_suppression() {
         let mut liste = Comptes::default();
         for n in 1..=5 { assert!(liste.sauver(&User { id: Id(n), ..Default::default() }, n.to_string())); }

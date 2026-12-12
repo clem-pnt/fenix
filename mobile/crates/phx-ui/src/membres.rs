@@ -130,7 +130,7 @@ fn est_image(a: &Attachment) -> bool {
 pub(crate) fn medias_du_salon(msgs: &[Message]) -> Vec<Vignette> {
     let mut v: Vec<Vignette> = msgs.iter().flat_map(|m| m.attachments.iter().filter(|a| est_image(a) || est_video(a))
         .map(move |a| Vignette { pj: a.clone(), msg: m.id, auteur: m.author.clone(), video: est_video(a) })).collect();
-    v.sort_by(|a, b| b.msg.0.cmp(&a.msg.0));
+    v.sort_by_key(|x| std::cmp::Reverse(x.msg.0));
     v
 }
 
@@ -541,7 +541,7 @@ impl App {
             self.avatar(c, &v.auteur, r.right - 29.0, r.top + 4.0, 25.0, false);
             self.hits.push((r, Action::Ct(CtAction::Jump { ch, msg: v.msg })));
         }
-        y += ((liste.len() + 2) / 3) as f32 * (t + gap);
+        y += liste.len().div_ceil(3) as f32 * (t + gap);
         (debut, y)
     }
 

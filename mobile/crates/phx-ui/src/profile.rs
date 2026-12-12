@@ -7,12 +7,12 @@ use skia_safe::{Paint, PaintStyle, RRect};
 /// Actions de la feuille de profil (enveloppées dans `Action::Profile`).
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum PA { Open(Id, Option<Id>), Close, Message(Id), AddFriend(Id), Accept(Id), Tab(u8), EditMain, EditServer, Menu, Liste(u8), Guilde(Id), Mi(MI), Soon, Fermer, Noop,
-    /// Bloquer : ouvre la confirmation ; confirmation ; annulation ; afficher les messages bloqués d'une série (id du premier).
-    Bloquer(Id), ConfirmerBloquer(Id), AnnulerBloquer, Reveler(Id) }
+    /// Bloquer : confirmation ; annulation ; afficher les messages bloqués d'une série (id du premier).
+    ConfirmerBloquer(Id), AnnulerBloquer, Reveler(Id) }
 
 /// Entrées du menu « … » de la feuille.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum MI { Mention, Message, Ami, Ignorer, Bloquer, CopierNom, CopierId, Modifier, ProfilPrincipal }
+pub(crate) enum MI { Ignorer, Bloquer, CopierNom, Modifier, ProfilPrincipal }
 
 pub(crate) struct Profile {
     pub user: Option<Id>,
@@ -124,7 +124,6 @@ impl App {
             PA::EditMain => { self.profile_close(); self.settings_act(settings::SA::ModifierProfil); }
             // pas de page « profil par serveur » dans l'appli pour l'instant
             PA::EditServer => { let g = self.profile.guild; self.profile_close(); self.ps_ouvrir(g); }
-            PA::Bloquer(u) => { self.profile.menu = false; self.profile.confirm_bloquer = Some(u); }
             PA::ConfirmerBloquer(u) => { self.profile.confirm_bloquer = None; self.bloquer(u, true); }
             PA::AnnulerBloquer => self.profile.confirm_bloquer = None,
             PA::Reveler(m) => { self.profile.reveles.insert(m); }
@@ -153,12 +152,6 @@ impl App {
         self.profile.menu = false;
         let nom = self.profile.data.as_ref().map(|d| d.user.username.clone()).or_else(|| self.store.users.get(&u).map(|x| x.username.clone())).unwrap_or_default();
         match m {
-            MI::Mention => { self.composer.push_str(&format!("<@{}> ", u.0)); self.profile_close(); }
-            MI::Message => self.open_dm_with(u),
-            MI::Ami => match self.store.relationship(u) {
-                Some(1) | Some(4) => self.cmd(Command::RemoveRelationship { user: u }),
-                _ => self.cmd(Command::AcceptFriend { user: u }),
-            },
             MI::Ignorer => {
                 // endpoint supposé : PUT|DELETE /users/@me/relationships/{id}/ignore
                 let ignore = !self.est_ignore(u);
@@ -168,7 +161,6 @@ impl App {
             }
             MI::Bloquer => if self.store.relationship(u) == Some(2) { self.bloquer(u, false) } else { self.profile.confirm_bloquer = Some(u) },
             MI::CopierNom => { self.copy_request = Some(nom); self.profile.toast = "Copié"; self.profile.bientot = 1.5; }
-            MI::CopierId => { self.copy_request = Some(u.0.to_string()); self.profile.toast = "Copié"; self.profile.bientot = 1.5; }
             MI::Modifier => { self.profile_close(); self.settings_act(settings::SA::ModifierProfil); }
             MI::ProfilPrincipal => { self.profile.guild = None; self.profile_act(PA::Open(u, None)); }
         }
@@ -198,15 +190,6 @@ impl App {
     }
     /// Oublie un profil en cache (après une modification).
     pub(crate) fn profil_invalider(&mut self, u: Id, g: Option<Id>) { self.profile.cache.remove(&(u, g)); }
-
-    /// Permissions de modération que j'ai sur ce serveur (propriétaire : tout ; sinon rôles du membre + @everyone).
-    fn mes_permissions(&self, g: &Guild) -> u64 {
-        let Some(me) = self.store.me.as_ref().map(|m| m.id) else { return 0 };
-        if g.owner_id == me { return u64::MAX; }
-        let mine: Vec<Id> = g.members.iter().find(|m| m.user.as_ref().map(|x| x.id) == Some(me)).map(|m| m.roles.clone()).unwrap_or_default();
-        let bits = g.roles.iter().filter(|r| r.id.0 == g.id.0 || mine.contains(&r.id)).fold(0u64, |a, r| a | r.permissions.parse::<u64>().unwrap_or(0));
-        if bits & (1 << 3) != 0 { u64::MAX } else { bits }
-    }
 
     pub(crate) fn profile_loaded(&mut self, user: Id, guild: Option<Id>, p: Option<Box<UserProfile>>) {
         if let Some(p) = &p { self.ps_profil(user, guild, p); if guild.is_none() { self.settings_profile_loaded(user, p); } self.profile.cache.insert((user, guild), (**p).clone()); }
@@ -604,7 +587,6 @@ impl App {
             y = self.draw_carte_modo(c, y, w, card_bg, head);
             if self.profile.data.is_none() && self.profile.loading {
                 ui::label_centered(c, &self.text, "Chargement…", Rect::from_xywh(16.0, y, w - 32.0, 40.0), self.st(14.0, 500, "text-muted"), Some(1));
-                y += 40.0;
             }
         }
         }

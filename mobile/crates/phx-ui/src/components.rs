@@ -118,7 +118,7 @@ impl App {
         }
     }
 
-    fn v2_url(&self, med: &ComponentMedia, w: f32, h: f32) -> Option<String> { self.proxied(&med.url, med.proxy_url.as_deref()) }
+    fn v2_url(&self, med: &ComponentMedia, _w: f32, _h: f32) -> Option<String> { self.proxied(&med.url, med.proxy_url.as_deref()) }
 
     /// Texte markdown d'un Text Display : titres (#), sous-texte (-#), listes, le reste en paragraphes en ligne.
     fn v2_text(&self, src: &str, key: u64, x: f32, top: f32, width: f32, out: &mut Vec<Part>) -> (f32, f32) {
@@ -126,7 +126,7 @@ impl App {
         let mut y = top;
         let mut buf: Vec<String> = vec![];
         let mut n = 0u64;
-        let mut flush = |buf: &mut Vec<String>, y: &mut f32, n: &mut u64, out: &mut Vec<Part>| {
+        let flush = |buf: &mut Vec<String>, y: &mut f32, n: &mut u64, out: &mut Vec<Part>| {
             if buf.is_empty() { return; }
             *n += 1;
             *y += self.rich_para(&buf.join("\n"), body, width, key ^ (*n * 31), x, *y, out);

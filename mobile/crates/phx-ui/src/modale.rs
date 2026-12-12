@@ -71,7 +71,7 @@ pub(super) struct Modale {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum MA {
+pub(crate) enum MA {
     Fermer,
     Envoyer,
     Champ(usize),
@@ -146,9 +146,6 @@ impl Modale {
 }
 
 impl App {
-    pub(crate) fn modale_ouverte(&self) -> bool {
-        self.slash.modale.is_some()
-    }
 
     /// Reprend une modale annoncée par la gateway.
     pub(crate) fn modale_sync(&mut self) {

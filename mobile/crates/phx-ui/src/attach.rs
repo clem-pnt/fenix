@@ -270,13 +270,4 @@ impl App {
         }
     }
 
-    /// Carte d'une pièce jointe qui n'est pas une image (nom, taille).
-    pub(crate) fn paint_file_card(&mut self, c: &Canvas, r: Rect, name: &str, size: u64) {
-        ui::rrect(c, r, 8.0, self.theme.c("background-surface-high"));
-        ui::stroke_rrect(c, r, 8.0, 1.0, Color::from_argb(20, 255, 255, 255));
-        self.icons.draw(c, "PaperIcon", r.left + 12.0, r.top + (r.height() - 32.0) / 2.0, 32.0, self.theme.c("icon-default"));
-        ui::label_bl(c, &self.text, name, r.left + 54.0, r.top + 27.0, self.st(15.0, 600, "text-link"), r.width() - 100.0);
-        ui::label_bl(c, &self.text, &upload::human_size(size), r.left + 54.0, r.top + 47.0, self.st(12.0, 500, "text-muted"), r.width() - 100.0);
-        self.icons.draw(c, "DownloadIcon", r.right - 36.0, r.top + (r.height() - 24.0) / 2.0, 24.0, self.theme.c("icon-muted"));
-    }
 }

@@ -423,7 +423,7 @@ impl App {
             }
         };
         let writable = |ch: &Channel| matches!(ch.kind, ChannelType::Dm | ChannelType::GroupDm | ChannelType::GuildText | ChannelType::GuildAnnouncement | ChannelType::PublicThread);
-        let mut push = |out: &mut Vec<_>, ch: &Channel| {
+        let push = |out: &mut Vec<_>, ch: &Channel| {
             if !writable(ch) || out.iter().any(|o: &(Id, String, String, Option<User>)| o.0 == ch.id) { return; }
             let (t, s, u) = titre(ch);
             if !q.is_empty() && !t.to_lowercase().contains(&q) && !s.to_lowercase().contains(&q) { return; }
@@ -431,7 +431,7 @@ impl App {
         };
         for id in &self.recent { if let Some(ch) = self.store.channel(*id) { push(&mut out, ch); } }
         let mut dms: Vec<&Channel> = self.store.dms.iter().collect();
-        dms.sort_by(|a, b| b.last_message_id.cmp(&a.last_message_id));
+        dms.sort_by_key(|c| std::cmp::Reverse(c.last_message_id));
         for ch in dms { push(&mut out, ch); }
         if !q.is_empty() {
             for g in &self.store.guilds { for ch in &g.channels { push(&mut out, ch); } }

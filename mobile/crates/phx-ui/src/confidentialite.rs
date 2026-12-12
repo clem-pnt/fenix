@@ -73,7 +73,7 @@ const TEXT_NSFW_COMMANDS: &[u32] = &[6, 23];
 const CARD_PAD: f32 = 16.0;
 const TEXT_X: f32 = 28.0;
 
-enum Ctl { Toggle(bool), Radio(bool), Chevron, Aucun }
+enum Ctl { Toggle(bool), Radio(bool), Chevron }
 
 struct Ligne { titre: String, desc: String, ctl: Ctl, bientot: bool, action: CA, icone: &'static str }
 
@@ -222,7 +222,7 @@ impl App {
         let mut mesures = vec![];
         for l in &lignes {
             let ix = if l.icone.is_empty() { TEXT_X } else { 74.0 };
-            let reserve = match l.ctl { Ctl::Toggle(_) => 100.0, Ctl::Radio(_) => 72.0, Ctl::Chevron => 64.0, Ctl::Aucun => 32.0 };
+            let reserve = match l.ctl { Ctl::Toggle(_) => 100.0, Ctl::Radio(_) => 72.0, Ctl::Chevron => 64.0 };
             let largeur = (w - ix - reserve).max(60.0);
             let pt = text::simple(&self.text, &l.titre, self.style_titre(l.bientot), largeur, None, TextAlign::Left);
             let pd = (!l.desc.is_empty()).then(|| text::simple(&self.text, &l.desc, self.style_desc(), largeur, None, TextAlign::Left));
@@ -261,7 +261,6 @@ impl App {
                 Ctl::Toggle(on) => self.conf_switch(c, cx, cy, on, dim),
                 Ctl::Radio(on) => self.conf_radio(c, w - 28.0 - 14.0, cy, on, dim),
                 Ctl::Chevron => self.icons.draw(c, "ChevronSmallRightIcon", w - 52.0, cy - 12.0, 24.0, self.theme.c("icon-muted")),
-                Ctl::Aucun => {}
             }
             if l.action != CA::Rien { self.hits.push((Rect::from_xywh(16.0, ry, w - 32.0, h), Action::Settings(SA::Conf(l.action.clone())))); }
         }

@@ -34,6 +34,7 @@ pub(crate) enum CtAction {
     Noop,
 }
 
+#[derive(Default)]
 pub(crate) struct Contenu {
     pub stack: Vec<(Layer, Spring)>,
     pub sc: Scroll,
@@ -48,11 +49,6 @@ pub(crate) struct Contenu {
     pub open_url: Option<String>,
     /// Forums ouverts (défilement de la liste des posts).
     pub forum_sc: Scroll,
-}
-impl Default for Contenu {
-    fn default() -> Self {
-        Contenu { stack: vec![], sc: Scroll::default(), touch: None, query: String::new(), jump: None, flash: None, open_url: None, forum_sc: Scroll::default() }
-    }
 }
 
 const HDR: f32 = 56.0;

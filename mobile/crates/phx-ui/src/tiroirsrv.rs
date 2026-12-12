@@ -432,7 +432,7 @@ mod tests {
 
     #[test]
     fn bascule_du_drapeau_montrer_tous() {
-        assert_eq!(0u64 ^ FLAG_MONTRER_TOUS, 8192);
+        assert_eq!(FLAG_MONTRER_TOUS, 8192);
         assert_eq!((FLAG_MONTRER_TOUS | 1) ^ FLAG_MONTRER_TOUS, 1);
     }
 }

@@ -198,7 +198,7 @@ impl Store {
     /// Fils actifs (non archivés) d'un salon, du plus récent au plus ancien.
     pub fn threads_of(&self, parent: Id) -> Vec<&Channel> {
         let mut v: Vec<&Channel> = self.guilds.iter().flat_map(|g| g.threads.iter()).filter(|t| t.parent_id == Some(parent) && !t.archived()).collect();
-        v.sort_by(|a, b| b.last_message_id.unwrap_or(b.id).cmp(&a.last_message_id.unwrap_or(a.id)));
+        v.sort_by_key(|c| std::cmp::Reverse(c.last_message_id.unwrap_or(c.id)));
         v
     }
     pub fn upsert_thread(&mut self, t: Channel) {
@@ -296,7 +296,7 @@ impl Store {
             Event::Messages { channel, before, messages } => {
                 let n = messages.len();
                 let mut ms = messages; ms.reverse();
-                for m in &ms { note_users(&mut self.users, &m); }
+                for m in &ms { note_users(&mut self.users, m); }
                 let c = self.messages.entry(channel).or_default();
                 if before.is_some() { let mut old = std::mem::take(&mut c.list); ms.append(&mut old); c.list = ms; }
                 else { c.list = ms; }
@@ -340,7 +340,7 @@ impl Store {
             Event::MessagesAt { channel, around, after, messages } => {
                 let n = messages.len();
                 let mut ms = messages; ms.reverse();
-                for m in &ms { note_users(&mut self.users, &m); }
+                for m in &ms { note_users(&mut self.users, m); }
                 let latest = self.channel(channel).and_then(|ch| ch.last_message_id);
                 let c = self.messages.entry(channel).or_default();
                 c.loading = false; c.loaded = true;
@@ -369,7 +369,7 @@ impl Store {
                 }
             }
             Event::Forum { channel, threads, first_messages } => {
-                for m in &first_messages { note_users(&mut self.users, &m); }
+                for m in &first_messages { note_users(&mut self.users, m); }
                 let f = self.forums.entry(channel).or_default();
                 f.threads = threads; f.loaded = true;
                 f.first = first_messages.into_iter().map(|m| (m.channel_id, m)).collect();
@@ -383,14 +383,14 @@ impl Store {
     pub fn dm_order(&self) -> Vec<&Channel> {
         let mut pinned: Vec<&Channel> = self.pinned_dms.iter().filter_map(|id| self.dms.iter().find(|c| c.id == *id)).filter(|c| !c.is_message_request).collect();
         let mut rest: Vec<&Channel> = self.dms.iter().filter(|c| !c.is_message_request && !self.pinned_dms.contains(&c.id)).collect();
-        rest.sort_by(|a, b| b.last_message_id.cmp(&a.last_message_id));
+        rest.sort_by_key(|c| std::cmp::Reverse(c.last_message_id));
         pinned.append(&mut rest);
         pinned
     }
     /// Demandes de messages en attente (plus récentes d'abord).
     pub fn message_requests(&self) -> Vec<&Channel> {
         let mut v: Vec<&Channel> = self.dms.iter().filter(|c| c.is_message_request).collect();
-        v.sort_by(|a, b| b.last_message_id.cmp(&a.last_message_id));
+        v.sort_by_key(|c| std::cmp::Reverse(c.last_message_id));
         v
     }
     /// Demande acceptée : le salon devient un MP normal.
@@ -551,7 +551,7 @@ impl Store {
         if let Some(t) = self.typing.get_mut(&ch) { t.retain(|(u, _)| *u != m.author.id); }
         for g in self.guilds.iter_mut() { for cc in g.channels.iter_mut() { if cc.id == ch { cc.last_message_id = Some(m.id); } } }
         if let Some(dm) = self.dms.iter_mut().find(|d| d.id == ch) { dm.last_message_id = Some(m.id); }
-        self.dms.sort_by(|a, b| b.last_message_id.cmp(&a.last_message_id));
+        self.dms.sort_by_key(|c| std::cmp::Reverse(c.last_message_id));
         self.bump(ch);
     }
 
@@ -949,8 +949,7 @@ mod tests_demandes {
     fn dm(id: u64, req: bool) -> Channel { Channel { id: Id(id), kind: ChannelType::Dm, is_message_request: req, last_message_id: Some(Id(id)), ..Default::default() } }
     #[test]
     fn acceptation_d_une_demande() {
-        let mut s = Store::default();
-        s.dms = vec![dm(1, false), dm(2, true)];
+        let mut s = Store { dms: vec![dm(1, false), dm(2, true)], ..Default::default() };
         assert_eq!(s.dm_order().len(), 1);
         assert_eq!(s.message_requests().len(), 1);
         s.accept_request(Id(2));
@@ -1102,8 +1101,7 @@ mod tests_lent {
     }
     #[test]
     fn evenements_gateway_et_interet() {
-        let mut s = Store::default();
-        s.me = Some(User { id: Id(5), ..Default::default() });
+        let mut s = Store { me: Some(User { id: Id(5), ..Default::default() }), ..Default::default() };
         s.guilds.push(Guild { id: Id(10), ..Default::default() });
         let ev = |t: &str, d: serde_json::Value| Event::Dispatch { t: t.into(), d };
         s.apply(ev("GUILD_SCHEDULED_EVENT_CREATE", serde_json::json!({ "id": "50", "guild_id": "10", "name": "Soirée", "scheduled_start_time": "2026-12-12T20:00:00+00:00", "status": 1, "entity_type": 3, "entity_metadata": { "location": "Chez moi" } })));

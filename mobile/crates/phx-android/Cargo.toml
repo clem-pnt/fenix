@@ -19,3 +19,6 @@ tokio = { version = "1", features = ["sync"] }
 phx-core = { path = "../phx-core" }
 phx-ui = { path = "../phx-ui", features = ["lottie"] }
 skia-safe = { version = "0.158.0", features = ["gl", "textlayout", "webp"] }
+
+[lints]
+workspace = true

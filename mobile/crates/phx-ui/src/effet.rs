@@ -22,6 +22,7 @@ pub(crate) fn fond_clair(a: Color, b: Color) -> bool {
 }
 
 /// Dégradé vertical primaire (haut) → accent (bas) sur le rectangle.
+#[allow(deprecated)] // ancienne API de dégradés/matrices de skia-safe, à migrer avec sa prochaine montée de version
 pub(crate) fn degrade(c: &Canvas, r: Rect, a: Color, b: Color) {
     let cols = [a, b];
     let shader = Shader::linear_gradient(((0.0, r.top), (0.0, r.bottom)), skia_safe::gradient_shader::GradientShaderColors::Colors(&cols), None, TileMode::Clamp, None, None);
