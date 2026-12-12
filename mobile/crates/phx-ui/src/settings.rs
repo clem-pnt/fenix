@@ -7,7 +7,7 @@ use skia_safe::Point;
 pub(crate) enum SA {
     OpenStatus, SetStatus(&'static str), FocusCustom, SaveCustom, ClearCustom, CloseSheet,
     Avatar, Compte, Modifier(Edition), Champ(usize), Enregistrer, Effacer(usize), Oeil(usize), Avertir, FermerAvis,
-    ModifierProfil, OpenSettings, CloseSettings, Appearance, Theme(&'static str), Zoom(u8), LectureAuto, Langues, Langue(&'static str), Appareils, AskSession(String), AskSessions, ConfirmSessions, CancelSessions, AskLogout, CancelLogout, Logout, RechercherMaj, Version, Info, Neutral,
+    ModifierProfil, OpenSettings, Ouvrir(&'static str), CloseSettings, Appearance, Theme(&'static str), Zoom(u8), LectureAuto, Langues, Langue(&'static str), Appareils, AskSession(String), AskSessions, ConfirmSessions, CancelSessions, AskLogout, CancelLogout, Logout, RechercherMaj, Version, Info, Neutral,
     Conf(super::confidentialite::CA),
 }
 
@@ -38,7 +38,7 @@ pub struct Prefs { pub lecture_auto: bool, pub theme: String, pub zoom: f32, pub
     pub dossiers_ouverts: Vec<i64>,
     /// Langue de l'interface (`fr`, `en`).
     pub langue: String }
-impl Default for Prefs { fn default() -> Self { Prefs { lecture_auto: true, theme: "midnight".into(), zoom: 1.0, refus_vus: vec![], commandes_recentes: vec![], dossiers_ouverts: vec![], langue: "fr".into() } } }
+impl Default for Prefs { fn default() -> Self { Prefs { lecture_auto: true, theme: "flamme".into(), zoom: 1.0, refus_vus: vec![], commandes_recentes: vec![], dossiers_ouverts: vec![], langue: "fr".into() } } }
 
 pub(crate) struct SettingsUi {
     sheet: bool,
@@ -73,7 +73,7 @@ impl Default for SettingsUi {
 }
 
 const ZOOMS: [(f32, &str); 4] = [(0.9, "Petite"), (1.0, "Normale"), (1.15, "Grande"), (1.3, "Très grande")];
-const THEMES: [(&str, &str); 4] = [("light", "Clair"), ("dark", "Sombre"), ("darker", "Plus sombre"), ("midnight", "Minuit")];
+use crate::theme::THEMES;
 const ROW: f32 = 52.0;
 
 impl App {
@@ -118,7 +118,7 @@ impl App {
         dossiers_ouverts: self.gui.dossiers_ouverts.clone(), langue: crate::i18n::courante().into(),
         commandes_recentes: { let mut v: Vec<_> = self.slash.recents.iter().filter(|(_, l)| !l.is_empty()).map(|(g, l)| (*g, l.clone())).collect(); v.sort_by_key(|(g, _)| g.0); v } } }
     pub fn apply_prefs(&mut self, p: &Prefs) {
-        let name = THEMES.iter().find(|t| t.0 == p.theme).map(|t| t.0).unwrap_or("midnight");
+        let name = crate::theme::normaliser(&p.theme);
         if self.theme.name != name { self.theme = Theme::load(name); }
         let z = p.zoom.clamp(0.8, 1.5);
         self.font_scale = self.font_scale / self.set.zoom * z;
@@ -336,6 +336,11 @@ impl App {
             SA::SaveCustom => { let st = self.my_status(); let t = self.set.custom.trim().to_string(); self.push_status(&st, Some(t)); self.focus = Focus::None; self.set.sheet_anim.target = 0.0; }
             SA::ClearCustom => { self.set.custom.clear(); let st = self.my_status(); self.push_status(&st, Some(String::new())); }
             SA::ModifierProfil => { self.ouvrir_parametres(true); self.settings_act(SA::Modifier(Edition::Affichage)); }
+            // depuis l'onglet Vous : ouvre les paramètres directement sur une page
+            SA::Ouvrir(page) => {
+                self.settings_act(SA::OpenSettings);
+                match page { "compte" => self.settings_act(SA::Compte), "appareils" => self.settings_act(SA::Appareils), "apparence" => self.settings_act(SA::Appearance), _ => {} }
+            }
             SA::OpenSettings => { self.set.parent_scrolls.clear(); self.set.scroll = Scroll::default(); self.set.page = Some(Page::Main); self.set.page_anim.value = 0.0; self.set.page_anim.target = 1.0; }
             SA::CloseSettings => { self.settings_back(); }
             SA::Appearance => self.ouvrir_sous_page(Page::Appearance),
@@ -456,15 +461,7 @@ impl App {
     }
 
     pub(super) fn surface_parametres(&self, carte: bool) -> Color {
-        if self.theme.name == "midnight" {
-            if carte {
-                Color::from_rgb(21, 20, 25)
-            } else {
-                Color::from_rgb(9, 8, 13)
-            }
-        } else {
-            self.theme.c(if carte { "background-surface-higher" } else { "background-base-lower" })
-        }
+        self.theme.c(if carte { "ig-surface" } else { "ig-bg" })
     }
 
     fn carte(&mut self, c: &Canvas, mut y: f32, titre: &str, lignes: &[(&str, &str, &str, SA)]) -> f32 {

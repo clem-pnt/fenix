@@ -169,7 +169,7 @@ fn android_main(app: AndroidApp) {
     let data = app.internal_data_path();
     if real { if let Some(d) = &data { let img = d.join("img"); let _ = std::fs::create_dir_all(&img); cfg.cache_dir = Some(img); } }
     let cache_path = data.as_ref().map(|d| d.join("cache.json"));
-    let mut ui = App::new(cfg, "midnight");
+    let mut ui = App::new(cfg, "flamme");
     ui.crash_report = previous;
     ui.font_scale = font_scale(&app).unwrap_or(1.0);
     let waker = app.create_waker();
