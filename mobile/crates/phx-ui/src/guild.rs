@@ -1,7 +1,8 @@
 //! Menu du serveur (toucher le nom du serveur) et liste des membres, comme l'appli mobile :
 //! feuille avec icône, compteurs, boutons ronds (Inviter, Notifications, Membres), actions
-//! (Marquer comme lu, Quitter) ; sous-feuille de notifications ; écran Membres alimenté par
-//! GUILD_MEMBER_LIST_UPDATE (op 37 avec plages de 100).
+//! (Marquer comme lu, Quitter) ; sous-feuille de notifications ; écran Membres construit localement depuis les
+//! membres du serveur et les présences (`membres::liste_locale`), ou par GUILD_MEMBER_LIST_UPDATE (op 37 avec
+//! plages de 100) si l'instance en envoie.
 use super::*;
 use skia_safe::Point;
 
@@ -29,7 +30,9 @@ pub(crate) struct MemberList { pub(crate) guild: Id, pub(crate) channel: Id, pub
     /// Effectifs des groupes (`groups` de GUILD_MEMBER_LIST_UPDATE) : les groupes des `items` n'ont pas toujours `count`.
     pub(crate) groupes: std::collections::HashMap<String, u32>,
     /// Détails d'un MP : liste locale, aucun abonnement.
-    pub(crate) dm: bool }
+    pub(crate) dm: bool,
+    /// Liste reçue par GUILD_MEMBER_LIST_UPDATE ; sinon construite à chaque image depuis le store.
+    pub(crate) op37: bool }
 
 pub(crate) struct GuildUi {
     pub(crate) sheet: Option<(Id, Sheet)>,
@@ -203,6 +206,8 @@ impl App {
         if t != "GUILD_MEMBER_LIST_UPDATE" { return; }
         let Some(ml) = self.gui.members.as_mut() else { return };
         if d["guild_id"].as_str() != Some(ml.guild.0.to_string().as_str()) { return; }
+        // première liste de l'instance : elle remplace la liste locale
+        if !ml.op37 { ml.op37 = true; ml.items.clear(); }
         ml.online = d["online_count"].as_u64().unwrap_or(ml.online as u64) as u32;
         ml.total = d["member_count"].as_u64().unwrap_or(ml.total as u64) as u32;
         if let Some(gs) = d["groups"].as_array() {
@@ -538,7 +543,15 @@ impl App {
         if let Some(g) = self.sel_guild.or(self.store.guilds.first().map(|g| g.id)) { self.open_members(g); }
     }
 
-    pub fn membres_chargees(&self) -> bool { self.gui.members.as_ref().map(|m| m.items.iter().any(|i| i.is_some())).unwrap_or(false) }
+    pub fn membres_chargees(&self) -> bool {
+        self.gui.members.as_ref().map(|m| if m.op37 { m.items.iter().any(|i| i.is_some()) } else { self.store.guild(m.guild).map(|g| !g.members.is_empty()).unwrap_or(false) }).unwrap_or(false)
+    }
+
+    /// Membres en ligne d'un serveur : effectif de l'op 37 si l'instance en envoie, sinon compté depuis les présences.
+    pub(crate) fn en_ligne(&self, g: Id) -> u32 {
+        if let Some(ml) = self.gui.members.as_ref().filter(|m| m.guild == g && m.op37) { return ml.online; }
+        self.store.guild(g).map(|gu| super::membres::en_ligne(gu, &self.store)).unwrap_or(0)
+    }
 
     pub(crate) fn open_members(&mut self, g: Id) {
         let Some(ch) = self.member_channel(g) else { return };
@@ -550,7 +563,7 @@ impl App {
         self.gui.mb = Default::default();
         if self.focus == Focus::MembresRecherche { self.focus = Focus::None; }
         let total = self.store.guild(g).map(|x| x.member_count).unwrap_or(0);
-        self.gui.members = Some(MemberList { guild: g, channel: ch, items: vec![], online: 0, total, groupes: Default::default(), dm: false });
+        self.gui.members = Some(MemberList { guild: g, channel: ch, items: vec![], online: 0, total, groupes: Default::default(), dm: false, op37: false });
         self.gui.members_anim.value = 0.0; self.gui.members_anim.target = 1.0;
         self.gui.members_scroll = Scroll::default();
         self.gui.requested_chunk = 0;
@@ -559,7 +572,7 @@ impl App {
 
     /// Demande la plage suivante quand on approche de la fin de ce qui est chargé (3 plages max, comme le client).
     pub(crate) fn members_more(&mut self, visible_last: usize) {
-        let Some(ml) = &self.gui.members else { return };
+        let Some(ml) = self.gui.members.as_ref().filter(|m| m.op37) else { return };
         let chunk = visible_last / 100;
         if chunk == self.gui.requested_chunk || chunk * 100 >= ml.total as usize + 200 { return; }
         self.gui.requested_chunk = chunk;
@@ -636,7 +649,7 @@ impl App {
                 }
                 let tx = 16.0 + 56.0 + 12.0;
                 ui::label_vc(c, &self.text, &g.name, tx, y, 30.0, self.st(20.0, 800, "text-strong"), w - tx - 16.0);
-                let online = self.gui.members.as_ref().filter(|m| m.guild == gid).map(|m| m.online).unwrap_or(0);
+                let online = self.en_ligne(gid);
                 let compteurs = if online > 0 { format!("{online} en ligne \u{2022} {} membres", g.member_count) } else { format!("{} membres", g.member_count) };
                 ui::label_vc(c, &self.text, &compteurs, tx, y + 30.0, 24.0, self.st(14.0, 500, "text-muted"), w - tx - 16.0);
                 y += 56.0 + 16.0;

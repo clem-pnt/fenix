@@ -2,10 +2,9 @@
 //! - Accueil : fond dessiné (dégradé braise, halos, étincelles), flamme, « BIENVENUE SUR FENIX »,
 //!   boutons « S'inscrire » / « Connexion ».
 //! - Connexion : adresse de l'instance, mot de passe, MFA, mot de passe oublié.
-//! - Inscription : 4 étapes en UI seulement (contact téléphone/e-mail, nom d'affichage,
-//!   nom d'utilisateur + mot de passe, date de naissance).
-//!   ATTENTION : `POST /auth/register` n'est JAMAIS envoyé. La création de compte n'est pas autorisée pour
-//!   l'instant (pas encore ouverte sur l'instance) : la dernière étape affiche « Bientôt ».
+//! - Inscription : 4 étapes (instance et e-mail facultatif, nom d'affichage, nom d'utilisateur + mot de passe,
+//!   date de naissance, vérifiée localement et jamais envoyée), puis `POST /auth/register` sur l'instance choisie.
+//!   Les refus du serveur (inscriptions fermées, nom pris, e-mail déjà utilisé…) ramènent à l'étape concernée.
 use super::*;
 use skia_safe::{BlurStyle, MaskFilter, Paint};
 
@@ -19,8 +18,6 @@ const RAYON: f32 = 12.0;
 pub enum AA {
     /// Accueil → première étape d'inscription.
     Inscrire,
-    /// Onglet du contact : vrai = téléphone, faux = e-mail.
-    Onglet(bool),
     Suivant,
     Retour,
     /// Champ actif de l'étape (index).
@@ -32,10 +29,8 @@ pub enum AA {
 
 #[derive(Default)]
 pub struct Accueil {
-    /// Étape d'inscription : 0 contact, 1 nom d'affichage, 2 identifiants, 3 date de naissance.
+    /// Étape d'inscription : 0 instance et e-mail, 1 nom d'affichage, 2 identifiants, 3 date de naissance.
     pub etape: u8,
-    pub tel: bool,
-    pub num: String,
     pub mail: String,
     pub nom: String,
     pub pseudo: String,
@@ -46,6 +41,24 @@ pub struct Accueil {
     pub champ: u8,
     /// Mot de passe visible (œil), connexion et inscription.
     pub oeil: bool,
+    /// `POST /auth/register` envoyé, réponse attendue.
+    pub envoi: bool,
+    /// Dernier refus de l'inscription, affiché au-dessus du bouton.
+    pub erreur: Option<String>,
+}
+
+/// Nom d'utilisateur accepté par l'instance (mis en minuscules) : 2 à 32 caractères parmi a-z, 0-9, `_` et `.`, sans `..`.
+pub(crate) fn pseudo_valide(v: &str) -> bool {
+    let v = v.trim().to_lowercase();
+    (2..=32).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'.') && !v.contains("..")
+}
+
+/// Mot de passe accepté par l'instance : au moins 8 caractères.
+pub(crate) const MDP_MIN: usize = 8;
+
+/// Étape et champ où ramener l'utilisateur pour une erreur portant sur `champ`.
+pub(crate) fn etape_du_champ(champ: &str) -> Option<(u8, u8)> {
+    match champ { "email" => Some((0, 1)), "global_name" => Some((1, 0)), "username" => Some((2, 0)), "password" => Some((2, 1)), _ => None }
 }
 
 /// Contact valide : numéro d'au moins 6 chiffres, ou e-mail avec « @ » et un point après.
@@ -67,9 +80,11 @@ pub(crate) fn date_valide(j: &str, m: &str, a: &str, annee_courante: i32) -> boo
 fn rgb(r: u8, g: u8, b: u8) -> Color { Color::from_rgb(r, g, b) }
 
 impl Accueil {
+    /// Champ texte actif (l'instance, champ 0 de l'étape 0, appartient à l'appli : voir `App::acc_texte_mut`).
     fn texte_mut(&mut self) -> Option<&mut String> {
         Some(match (self.etape, self.champ) {
-            (0, _) => if self.tel { &mut self.num } else { &mut self.mail },
+            (0, 0) => return None,
+            (0, _) => &mut self.mail,
             (1, _) => &mut self.nom,
             (2, 0) => &mut self.pseudo,
             (2, _) => &mut self.mdp,
@@ -79,21 +94,25 @@ impl Accueil {
             _ => return None,
         })
     }
-    fn peut_continuer(&self, annee: i32) -> bool {
+    fn peut_continuer(&self, instance: &str, annee: i32) -> bool {
         match self.etape {
-            0 => contact_valide(self.tel, if self.tel { &self.num } else { &self.mail }),
+            0 => !instance.trim().is_empty() && (self.mail.trim().is_empty() || contact_valide(false, &self.mail)),
             1 => !self.nom.trim().is_empty(),
-            2 => !self.pseudo.trim().is_empty() && self.mdp.chars().count() >= 6,
+            2 => pseudo_valide(&self.pseudo) && self.mdp.chars().count() >= MDP_MIN,
             _ => date_valide(&self.jour, &self.mois, &self.annee, annee),
         }
     }
 }
 
 impl App {
-    pub(crate) fn acc_texte_mut(&mut self) -> Option<&mut String> { self.acc.texte_mut() }
+    pub(crate) fn acc_texte_mut(&mut self) -> Option<&mut String> {
+        if (self.acc.etape, self.acc.champ) == (0, 0) { return Some(&mut self.instance); }
+        self.acc.texte_mut()
+    }
     pub(crate) fn acc_ime(&self) -> Option<(i32, String)> {
         let (t, ty) = match (self.acc.etape, self.acc.champ) {
-            (0, _) => if self.acc.tel { (self.acc.num.clone(), 3) } else { (self.acc.mail.clone(), 1) },
+            (0, 0) => (self.instance.clone(), 1),
+            (0, _) => (self.acc.mail.clone(), 1),
             (1, _) => (self.acc.nom.clone(), 0),
             (2, 0) => (self.acc.pseudo.clone(), 0),
             (2, _) => (self.acc.mdp.clone(), 2),
@@ -111,29 +130,46 @@ impl App {
 
     /// Retour système / flèche de l'inscription : étape précédente, puis accueil.
     pub(crate) fn insc_retour(&mut self) {
+        self.acc.erreur = None;
         if self.acc.etape > 0 { self.acc.etape -= 1; self.acc.champ = 0; self.focus = Focus::Insc; }
         else { self.screen = Screen::Landing; self.focus = Focus::None; }
     }
 
     pub(crate) fn acc_act(&mut self, a: AA) {
         match a {
-            AA::Inscrire => { self.acc = Accueil { tel: true, ..Default::default() }; self.screen = Screen::Inscription; self.focus = Focus::Insc; }
-            AA::Onglet(t) => { self.acc.tel = t; self.focus = Focus::Insc; }
+            AA::Inscrire => {
+                self.acc = Accueil::default();
+                if self.instance.is_empty() { self.instance = self.instance_courante(); }
+                self.screen = Screen::Inscription; self.focus = Focus::Insc;
+            }
             AA::Retour => self.insc_retour(),
             AA::Champ(i) => { self.acc.champ = i; self.focus = Focus::Insc; }
             AA::Oeil => self.acc.oeil = !self.acc.oeil,
             AA::Bientot => self.friends.toast = 2.0,
             AA::Suivant => {
                 let an = self.annee_courante();
-                if !self.acc.peut_continuer(an) { return; }
+                if self.acc.envoi || !self.acc.peut_continuer(&self.instance, an) { return; }
+                self.acc.erreur = None;
                 if self.acc.etape < 3 { self.acc.etape += 1; self.acc.champ = 0; self.focus = Focus::Insc; }
                 else {
-                    // Dernière étape : on N'ENVOIE PAS `POST /auth/register` (création de compte non autorisée
-                    // pour l'instant). Aucune commande réseau ici, seulement « Bientôt ».
-                    self.friends.toast = 2.0;
+                    // compte créé sur l'instance saisie (même bascule qu'à la connexion) ; la date de naissance reste locale
+                    self.appliquer_instance();
+                    self.acc.envoi = true;
+                    let mail = self.acc.mail.trim().to_lowercase();
+                    let nom = self.acc.nom.trim().to_string();
+                    self.cmd(Command::Register { username: self.acc.pseudo.trim().to_lowercase(), password: self.acc.mdp.clone(),
+                        email: (!mail.is_empty()).then_some(mail), global_name: (!nom.is_empty()).then_some(nom) });
                 }
             }
         }
+    }
+
+    /// Inscription refusée : message affiché, retour à l'étape du champ en cause.
+    pub(crate) fn inscription_refusee(&mut self, champ: Option<String>, message: String) {
+        self.acc.envoi = false;
+        self.acc.erreur = Some(message);
+        if let Some((e, c)) = champ.as_deref().and_then(etape_du_champ) { self.acc.etape = e; self.acc.champ = c; }
+        if self.screen == Screen::Inscription { self.focus = Focus::Insc; }
     }
 
     fn bouton_off(&mut self, c: &Canvas, r: Rect, label: &str, bg: Color, fg: Color, a: Option<Action>) {
@@ -332,28 +368,14 @@ impl App {
         let mut y;
         match etape {
             0 => {
-                y = self.titre_off(c, top + 56.0, "Saisis un numéro de téléphone ou une adresse e-mail") + 24.0;
-                // onglets Téléphone / E-mail
-                let bar = Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, 50.0);
-                ui::rrect(c, bar, RAYON, rgb(30, 29, 35));
-                let moitie = (bar.width() - 8.0) / 2.0;
-                for (i, (nom, tel)) in [("Téléphone", true), ("E-mail", false)].into_iter().enumerate() {
-                    let r = Rect::from_xywh(bar.left + 4.0 + i as f32 * moitie, bar.top + 4.0, moitie, 42.0);
-                    let actif = self.acc.tel == tel;
-                    if actif { ui::rrect(c, r, 9.0, self.theme.c("background-mod-strong")); }
-                    ui::label_centered(c, &self.text, nom, r, self.st(16.0, 700, if actif { "text-strong" } else { "text-subtle" }), Some(1));
-                    self.hits.push((r, Action::Accueil(AA::Onglet(tel))));
-                }
-                y = bar.bottom + 24.0;
-                if self.acc.tel {
-                    let v = self.acc.num.clone();
-                    y = self.champ_off(c, y, "Numéro de téléphone", &v, false, false, Focus::Insc, true, Action::Accueil(AA::Champ(0)), Some("FR +33"));
-                    // l'indicatif n'est pas modifiable pour l'instant
-                    self.hits.push((Rect::from_xywh(MARGE, y - CH_H, 88.0, CH_H), Action::Accueil(AA::Bientot)));
-                } else {
-                    let v = self.acc.mail.clone();
-                    y = self.champ_off(c, y, "E-mail", &v, false, false, Focus::Insc, true, Action::Accueil(AA::Champ(0)), None);
-                }
+                y = self.titre_off(c, top + 56.0, "Où veux-tu créer ton compte ?") + 22.0;
+                let (inst, mail) = (self.instance.clone(), self.acc.mail.clone());
+                y = self.champ_off(c, y, "Instance", &inst, false, false, Focus::Insc, self.acc.champ == 0, Action::Accueil(AA::Champ(0)), None) + 6.0;
+                ui::label(c, &self.text, "Adresse de ton instance Fenix, par ex. fenix.aragonite.fr", MARGE, y, self.st(13.0, 500, "text-subtle"), w - 32.0);
+                y += 28.0;
+                y = self.champ_off(c, y, "E-mail (facultatif)", &mail, false, false, Focus::Insc, self.acc.champ == 1, Action::Accueil(AA::Champ(1)), None) + 6.0;
+                ui::label(c, &self.text, "Il permet de retrouver ton compte si tu oublies ton mot de passe.", MARGE, y, self.st(13.0, 500, "text-subtle"), w - 32.0);
+                y += 22.0;
             }
             1 => {
                 y = self.titre_off(c, top + 56.0, "Comment doit-on t'appeler ?") + 8.0;
@@ -366,7 +388,9 @@ impl App {
                 y = self.titre_off(c, top + 56.0, "Crée ton compte") + 22.0;
                 let (p, m) = (self.acc.pseudo.clone(), self.acc.mdp.clone());
                 y = self.champ_off(c, y, "Nom d'utilisateur", &p, false, false, Focus::Insc, self.acc.champ == 0, Action::Accueil(AA::Champ(0)), None) + 16.0;
-                y = self.champ_off(c, y, "Mot de passe", &m, true, true, Focus::Insc, self.acc.champ == 1, Action::Accueil(AA::Champ(1)), None);
+                y = self.champ_off(c, y, "Mot de passe", &m, true, true, Focus::Insc, self.acc.champ == 1, Action::Accueil(AA::Champ(1)), None) + 6.0;
+                ui::label(c, &self.text, "Nom : 2 à 32 caractères (lettres minuscules, chiffres, _ ou .). Mot de passe : 8 caractères au moins.", MARGE, y, self.st(13.0, 500, "text-subtle"), w - 32.0);
+                y += 22.0;
             }
             _ => {
                 y = self.titre_off(c, top + 56.0, "Quelle est ta date de naissance ?") + 8.0;
@@ -391,10 +415,14 @@ impl App {
             }
         }
         y += 24.0;
-        let ok = self.acc.peut_continuer(self.annee_courante());
+        if let Some(e) = self.acc.erreur.clone() {
+            let p = text::simple(&self.text, &e, self.st(14.0, 500, "text-feedback-critical"), w - 32.0, None, TextAlign::Left);
+            p.paint(c, (16.0, y)); y += p.height() + 12.0;
+        }
+        let ok = !self.acc.envoi && self.acc.peut_continuer(&self.instance, self.annee_courante());
         let (bg, fg) = (self.theme.c("control-primary-background-default"), self.theme.c("control-primary-text-default"));
         let (bg, fg) = if ok { (bg, fg) } else { (ui::alpha(bg, 0.5), ui::alpha(fg, 0.55)) };
-        let label = if etape == 3 { "Créer un compte" } else { "Suivant" };
+        let label = match (etape, self.acc.envoi) { (3, true) => "Création du compte…", (3, false) => "Créer un compte", _ => "Suivant" };
         self.bouton_off(c, Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, CH_H), label, bg, fg, if ok { Some(Action::Accueil(AA::Suivant)) } else { None });
         self.dessiner_bientot(c);
     }
@@ -410,8 +438,8 @@ impl App {
 }
 
 impl App {
-    /// Capture : ouvre l'inscription (0 téléphone, 1 e-mail).
-    pub fn acc_demo(&mut self, mode: u8) { self.acc_act(AA::Inscrire); self.acc_act(AA::Onglet(mode == 0)); }
+    /// Capture : ouvre l'inscription (0 : champ Instance actif, 1 : champ E-mail actif).
+    pub fn acc_demo(&mut self, mode: u8) { self.acc_act(AA::Inscrire); self.acc_act(AA::Champ(mode.min(1))); }
 }
 
 #[cfg(test)]
@@ -438,13 +466,33 @@ mod tests {
     }
     #[test]
     fn etapes() {
-        let mut a = Accueil { tel: true, ..Default::default() };
-        assert!(!a.peut_continuer(2026));
-        a.num = "0612345678".into();
-        assert!(a.peut_continuer(2026));
-        a.etape = 2; a.pseudo = "lou".into(); a.mdp = "abc".into();
-        assert!(!a.peut_continuer(2026));
-        a.mdp = "abcdef".into();
-        assert!(a.peut_continuer(2026));
+        let mut a = Accueil::default();
+        // instance obligatoire, e-mail facultatif mais valide s'il est saisi
+        assert!(!a.peut_continuer("", 2026));
+        assert!(a.peut_continuer("fenix.example.org", 2026));
+        a.mail = "lou@".into();
+        assert!(!a.peut_continuer("fenix.example.org", 2026));
+        a.mail = "lou@example.org".into();
+        assert!(a.peut_continuer("fenix.example.org", 2026));
+        // identifiants : règles de l'instance (minuscules ajoutées à l'envoi, 8 caractères de mot de passe)
+        a.etape = 2; a.pseudo = "Lou".into(); a.mdp = "abcdefg".into();
+        assert!(!a.peut_continuer("x", 2026));
+        a.mdp = "abcdefgh".into();
+        assert!(a.peut_continuer("x", 2026));
+        a.pseudo = "lou dupont".into();
+        assert!(!a.peut_continuer("x", 2026));
+    }
+    #[test]
+    fn pseudos_et_champs_en_erreur() {
+        assert!(pseudo_valide("lou.d_42"));
+        assert!(pseudo_valide(" Lou "));
+        assert!(!pseudo_valide("l"));
+        assert!(!pseudo_valide("lou..d"));
+        assert!(!pseudo_valide("loué"));
+        assert!(!pseudo_valide(&"a".repeat(33)));
+        assert_eq!(etape_du_champ("username"), Some((2, 0)));
+        assert_eq!(etape_du_champ("password"), Some((2, 1)));
+        assert_eq!(etape_du_champ("email"), Some((0, 1)));
+        assert_eq!(etape_du_champ("autre"), None);
     }
 }

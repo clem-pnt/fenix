@@ -337,7 +337,7 @@ async fn create_guild(
                 )?;
             }
             let mut users = views::Users::new(c, &instance);
-            views::guild(c, &mut users, gid, user, true)
+            views::guild(c, &mut users, gid, user, true, &HashMap::new())
         })
         .await?;
     s.hub.send_to(&[user], "GUILD_CREATE", &guild);

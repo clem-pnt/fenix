@@ -287,7 +287,7 @@ impl App {
         }
         // compteurs (touchables : liste des membres)
         let cy = top + 179.0;
-        let online = self.gui.members.as_ref().filter(|m| m.guild == gid).map(|m| m.online).unwrap_or(0);
+        let online = self.en_ligne(gid);
         let mut x = MARGE;
         if online > 0 {
             ui::circle(c, x + 4.0, cy + 11.0, 4.0, self.theme.c("status-online"));
