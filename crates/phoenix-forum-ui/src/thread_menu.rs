@@ -153,7 +153,7 @@ pub fn items<H: ForumHost>(app: &H, e: &Entity<H>, t: Id, place: Place) -> Vec<M
     let link = guild.map(|g| {
         copy(
             phoenix_i18n::t!("menu.copy_link"),
-            format!("https://discord.com/channels/{}/{}", g.0, t.0),
+            format!("{}/channels/{}/{}", phoenix_api::instance::base(), g.0, t.0),
         )
     });
     let id_item = app
@@ -393,7 +393,7 @@ fn render_post<H: ForumHost>(app: &H, cx: &mut Context<H>) -> Option<AnyElement>
     if let Some(g) = guild {
         items.push(copy(
             phoenix_i18n::t!("menu.copy_link"),
-            format!("https://discord.com/channels/{}/{}", g.0, t.0),
+            format!("{}/channels/{}/{}", phoenix_api::instance::base(), g.0, t.0),
         ));
     }
     items.push(MenuItem::Separator);

@@ -69,7 +69,11 @@ pub fn webhook_avatar(w: &Value, size: f32) -> AnyElement {
     let id = webhook_id(w).unwrap_or(0);
     let img = match w.get("avatar").and_then(Value::as_str) {
         Some(h) => ImageRef::Url(
-            format!("https://cdn.discordapp.com/avatars/{id}/{h}.png?size=128").into(),
+            format!(
+                "{}/avatars/{id}/{h}.png?size=128",
+                phoenix_api::instance::base()
+            )
+            .into(),
         ),
         None => ImageRef::Default(((id >> 22) % 6) as u8),
     };
@@ -367,7 +371,7 @@ fn expanded<H: ModalsHost>(
         .or_else(|| {
             w.get("token")
                 .and_then(Value::as_str)
-                .map(|t| format!("https://discord.com/api/webhooks/{id}/{t}"))
+                .map(|t| format!("{}/webhooks/{id}/{t}", phoenix_api::instance::api_base()))
         });
     let mut options = webhook_channels(app, s.guild);
     if options.is_empty() {
@@ -768,11 +772,12 @@ fn avatar_uploader<H: ModalsHost>(
     let src: gpui::ImageSource = match (local, w.get("avatar").and_then(Value::as_str)) {
         (Some(p), _) => p.to_path_buf().into(),
         (None, Some(h)) => SharedString::from(format!(
-            "https://cdn.discordapp.com/avatars/{id}/{h}.png?size=128"
+            "{}/avatars/{id}/{h}.png?size=128",
+            phoenix_api::instance::base()
         ))
         .into(),
         (None, None) => {
-            SharedString::from("https://discord.com/assets/2ccd8ae8b2379360.png").into()
+            SharedString::from(phoenix_api::instance::asset("2ccd8ae8b2379360.png")).into()
         }
     };
     div()
@@ -827,9 +832,9 @@ fn avatar_uploader<H: ModalsHost>(
                 .items_center()
                 .justify_center()
                 .child(
-                    gpui::img(SharedString::from(
-                        "https://discord.com/assets/6ca913b246a05ffc.svg",
-                    ))
+                    gpui::img(SharedString::from(phoenix_api::instance::asset(
+                        "6ca913b246a05ffc.svg",
+                    )))
                     .size(z(28.)),
                 ),
         )

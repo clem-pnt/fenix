@@ -721,7 +721,7 @@ pub fn messages(
                 ("flagged_message_id", "42"),
                 ("decision_outcome", "flagged"),
             ],
-            "<@3> join my **server** 🔥 https://discord.gg/example ||now||",
+            "<@3> join my **server** 🔥 https://fenix.aragonite.fr/invite/example ||now||",
         ),
         &mut out,
     );

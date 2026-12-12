@@ -338,10 +338,7 @@ mod tests {
                 ("timestamp", "1795909985.481306"),
                 ("theme", "default"),
                 ("ctas", "learn_more_link"),
-                (
-                    "learn_more_link",
-                    "https://support.discord.com/hc/articles/1",
-                ),
+                ("learn_more_link", "https://github.com/clem-pnt/fenix"),
                 ("classification_id", "1576385058879438848"),
             ],
         );

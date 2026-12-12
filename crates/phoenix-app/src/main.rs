@@ -22,8 +22,6 @@ fn main() {
     let mock = std::env::var("PHOENIX_MOCK").is_ok_and(|v| !v.is_empty() && v != "0");
     if phoenix_api::rest::guard::env_agent_session() {
         phoenix_app::discord_backend::NO_ACKS.store(true, std::sync::atomic::Ordering::Relaxed);
-    } else if !mock {
-        phoenix_api::rest::science::set_released(true);
     }
     let args: Vec<String> = std::env::args().collect();
     if args
@@ -84,7 +82,6 @@ fn main() {
             cx.set_http_client(phoenix_app::demo_media::client());
             Arc::new(MockBackend::new())
         } else {
-            phoenix_api::instance::load_saved();
             let b = DiscordBackend::new();
             cx.set_http_client(Arc::new(phoenix_app::media::cache::CachingHttpClient::new(
                 b.http_client(),

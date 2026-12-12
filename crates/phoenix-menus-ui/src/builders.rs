@@ -71,7 +71,11 @@ pub fn channel_mention_items<H: MenusHost>(host: &H, e: &Entity<H>, channel: Id)
         .map_or_else(|| "@me".to_owned(), |g| g.0.to_string());
     items.push(copy(
         phoenix_i18n::t!("menu.copy_link"),
-        format!("https://discord.com/channels/{scope}/{}", channel.0),
+        format!(
+            "{}/channels/{scope}/{}",
+            phoenix_api::instance::base(),
+            channel.0
+        ),
     ));
     if host.synced().developer_mode {
         items.push(copy(

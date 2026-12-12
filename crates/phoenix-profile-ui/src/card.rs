@@ -19,8 +19,6 @@ pub trait CardHost: AppHost + phoenix_host::SharedHost {
 
 pub const TAB_FRIENDS: u8 = 1;
 pub const TAB_SERVERS: u8 = 2;
-pub const TAB_BOARD: u8 = 3;
-pub const TAB_WISHLIST: u8 = 4;
 pub const GUTTER: f32 = 32.;
 pub const CARD_PAD: f32 = 32.;
 pub const BANNER: f32 = 140.;
@@ -103,7 +101,6 @@ pub fn popout_shell(
     theme: Option<(u32, u32)>,
     bg: u32,
     inner: Div,
-    effect: Option<AnyElement>,
 ) -> Div {
     let card = div()
         .group(crate::note::CARD_GROUP)
@@ -115,7 +112,7 @@ pub fn popout_shell(
         .rounded(z(8.))
         .shadow(popout_shadow())
         .overflow_hidden();
-    let card = match theme {
+    match theme {
         None => card
             .bg(c(bg))
             .node("dialog", || "profile-popout".into())
@@ -131,45 +128,7 @@ pub fn popout_shell(
                     .overflow_hidden()
                     .bg(overlay(t)),
             ),
-    };
-    card.children(effect.map(|e| {
-        let pad = if theme.is_some() { 2. } else { 0. };
-        div()
-            .absolute()
-            .top(z(pad))
-            .left(z(pad))
-            .right(z(pad))
-            .bottom(z(pad))
-            .child(e)
-    }))
-}
-
-pub fn popout_framed(card: Div, before: Option<AnyElement>, after: Option<AnyElement>) -> Div {
-    div()
-        .relative()
-        .w_full()
-        .max_h_full()
-        .flex()
-        .flex_col()
-        .children(before)
-        .child(card)
-        .children(after)
-}
-
-pub fn modal_framed(
-    profile: AnyElement,
-    before: Option<AnyElement>,
-    after: Option<AnyElement>,
-) -> AnyElement {
-    div()
-        .relative()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .children(before)
-        .child(profile)
-        .children(after)
-        .into_any_element()
+    }
 }
 
 pub fn icon_button(id: (&'static str, u64), icon: &str) -> Stateful<Div> {
@@ -290,34 +249,6 @@ pub fn modal_status_slot(status: impl IntoElement) -> Div {
 
 pub fn modal_banner_spacer() -> Div {
     div().h(z(220. - BANNER)).flex_none()
-}
-
-pub fn modal_with_effect(
-    profile: Stateful<Div>,
-    effect: Option<AnyElement>,
-    pw: f32,
-) -> AnyElement {
-    match effect {
-        None => profile.into_any_element(),
-        Some(e) => div()
-            .relative()
-            .flex_none()
-            .flex()
-            .flex_col()
-            .child(profile.flex_1().min_h_0())
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .w(z(pw))
-                    .bottom_0()
-                    .rounded_t(z(16.))
-                    .overflow_hidden()
-                    .child(e),
-            )
-            .into_any_element(),
-    }
 }
 
 pub fn tab_button(

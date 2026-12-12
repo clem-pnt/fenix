@@ -1,6 +1,5 @@
 use gpui::SharedString;
 
-pub mod deco;
 pub mod game_names;
 pub mod grouping;
 pub mod guild_live;
@@ -36,9 +35,7 @@ pub struct User {
     pub verified_bot: bool,
     pub tag: Option<(SharedString, Option<SharedString>)>,
     pub tag_guild: Option<Id>,
-    pub nameplate: Option<(SharedString, Option<u32>)>,
     pub name_style: Option<(u32, u32, Vec<u32>)>,
-    pub decoration: Option<SharedString>,
     pub flags: u64,
 }
 
@@ -443,8 +440,6 @@ pub struct Member {
     pub activity: Option<SharedString>,
     pub nick: Option<SharedString>,
     pub avatar: Option<SharedString>,
-    pub decoration: Option<SharedString>,
-    pub nameplate: Option<(SharedString, Option<u32>)>,
     pub joined_at: Option<i64>,
     pub rejoined: bool,
     pub premium_since: Option<i64>,

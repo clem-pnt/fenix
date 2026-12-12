@@ -213,7 +213,7 @@ pub fn toggle<H: PopoutHost>(
         format,
         guild: None,
     };
-    let premium = app.backend().has_premium();
+    let premium = true;
     OPEN.with_borrow_mut(|o| {
         *o = Some(Open {
             key: key.clone(),

@@ -32,53 +32,34 @@ impl Default for Quality {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Need {
-    None,
-    High,
-    Mid(u8),
-}
-
-const TABLE: [(u32, u32, Need); 18] = [
-    (0, 60, Need::High),
-    (0, 30, Need::High),
-    (0, 15, Need::High),
-    (0, 5, Need::None),
-    (1440, 60, Need::Mid(2)),
-    (1440, 30, Need::Mid(2)),
-    (1440, 15, Need::Mid(2)),
-    (1080, 60, Need::Mid(2)),
-    (1080, 30, Need::Mid(2)),
-    (1080, 15, Need::Mid(2)),
-    (720, 60, Need::Mid(1)),
-    (720, 30, Need::None),
-    (720, 15, Need::None),
-    (720, 5, Need::None),
-    (480, 60, Need::Mid(1)),
-    (480, 30, Need::None),
-    (480, 15, Need::None),
-    (480, 5, Need::None),
+const TABLE: [(u32, u32); 18] = [
+    (0, 60),
+    (0, 30),
+    (0, 15),
+    (0, 5),
+    (1440, 60),
+    (1440, 30),
+    (1440, 15),
+    (1080, 60),
+    (1080, 30),
+    (1080, 15),
+    (720, 60),
+    (720, 30),
+    (720, 15),
+    (720, 5),
+    (480, 60),
+    (480, 30),
+    (480, 15),
+    (480, 5),
 ];
 
 pub const RESOLUTIONS: [u32; 5] = [480, 720, 1080, 1440, 0];
 pub const FRAME_RATES: [u32; 3] = [15, 30, 60];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Perks {
-    pub nitro: bool,
-    pub guild_tier: u8,
-}
-
-pub fn allowed(perks: Perks, resolution: u32, fps: u32, documents: bool) -> bool {
-    TABLE.iter().any(|&(r, f, need)| {
-        r == resolution
-            && f == fps
-            && match need {
-                Need::None => !(r == 0 && f == 5) || documents,
-                Need::High => perks.nitro,
-                Need::Mid(tier) => perks.nitro || perks.guild_tier >= tier,
-            }
-    })
+pub fn allowed(resolution: u32, fps: u32, documents: bool) -> bool {
+    TABLE
+        .iter()
+        .any(|&(r, f)| r == resolution && f == fps && (!(r == 0 && f == 5) || documents))
 }
 
 pub fn preset_choices(preset: Preset) -> &'static [(u32, u32)] {
@@ -89,22 +70,22 @@ pub fn preset_choices(preset: Preset) -> &'static [(u32, u32)] {
     }
 }
 
-pub fn resolve(q: Quality, perks: Perks) -> (u32, u32) {
+pub fn resolve(q: Quality) -> (u32, u32) {
     let documents = q.preset == Preset::Documents;
     if let Some(&(r, f)) = preset_choices(q.preset)
         .iter()
-        .find(|&&(r, f)| allowed(perks, r, f, documents))
+        .find(|&&(r, f)| allowed(r, f, documents))
     {
         return (r, f);
     }
     let fps = if documents { 30 } else { q.fps };
-    if allowed(perks, q.resolution, fps, documents) {
+    if allowed(q.resolution, fps, documents) {
         return (q.resolution, fps);
     }
     TABLE
         .iter()
-        .find(|&&(r, f, _)| f == fps && allowed(perks, r, f, documents) && r != 0)
-        .map_or((720, 30), |&(r, f, _)| (r, f))
+        .find(|&&(r, f)| f == fps && allowed(r, f, documents) && r != 0)
+        .map_or((720, 30), |&(r, f)| (r, f))
 }
 
 pub fn for_camera(q: Quality) -> Quality {
@@ -218,81 +199,26 @@ mod tests {
     }
 
     #[test]
-    fn presets_follow_the_client_table() {
-        let free = Perks::default();
-        let nitro = Perks {
-            nitro: true,
-            guild_tier: 0,
-        };
-        assert_eq!(resolve(Quality::default(), free), (720, 30));
-        assert_eq!(resolve(Quality::default(), nitro), (1440, 60));
+    fn presets_pick_the_best_quality() {
+        assert_eq!(resolve(Quality::default()), (1440, 60));
         assert_eq!(
-            resolve(
-                Quality {
-                    preset: Preset::Video,
-                    ..Default::default()
-                },
-                Perks {
-                    nitro: false,
-                    guild_tier: 1
-                }
-            ),
-            (720, 60)
-        );
-        assert_eq!(
-            resolve(
-                Quality {
-                    preset: Preset::Documents,
-                    ..Default::default()
-                },
-                nitro
-            ),
+            resolve(Quality {
+                preset: Preset::Documents,
+                ..Default::default()
+            }),
             (0, 15)
         );
         assert_eq!(
-            resolve(
-                Quality {
-                    preset: Preset::Documents,
-                    ..Default::default()
-                },
-                free
-            ),
-            (0, 5)
-        );
-        assert_eq!(
-            resolve(
-                Quality {
-                    preset: Preset::Custom,
-                    resolution: 1080,
-                    fps: 60,
-                    sound: true
-                },
-                nitro
-            ),
+            resolve(Quality {
+                preset: Preset::Custom,
+                resolution: 1080,
+                fps: 60,
+                sound: true
+            }),
             (1080, 60)
         );
-        assert_eq!(
-            resolve(
-                Quality {
-                    preset: Preset::Custom,
-                    resolution: 1080,
-                    fps: 60,
-                    sound: true
-                },
-                free
-            ),
-            (720, 30)
-        );
-        assert!(!allowed(free, 1080, 30, false));
-        assert!(allowed(
-            Perks {
-                nitro: false,
-                guild_tier: 2
-            },
-            1080,
-            30,
-            false
-        ));
+        assert!(allowed(1080, 30, false));
+        assert!(!allowed(0, 5, false) && allowed(0, 5, true));
     }
 
     #[test]

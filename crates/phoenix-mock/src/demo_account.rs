@@ -30,9 +30,7 @@ pub fn saved_user(acct: &SavedAccount) -> User {
         verified_bot: false,
         tag: None,
         tag_guild: None,
-        nameplate: None,
         name_style: None,
-        decoration: None,
         flags: 0,
     }
 }
@@ -92,9 +90,7 @@ pub fn user() -> User {
         verified_bot: false,
         tag: None,
         tag_guild: None,
-        nameplate: None,
         name_style: None,
-        decoration: None,
         flags: 0,
     }
 }

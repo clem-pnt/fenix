@@ -1,6 +1,6 @@
 use gpui::{
-    AnyElement, App, Context, Entity, Focusable, FontWeight, HighlightStyle, IntoElement,
-    ParentElement, SharedString, Styled, StyledText, Window, div, img, prelude::*, px, rgba,
+    AnyElement, App, Context, Entity, Focusable, FontWeight, IntoElement, ParentElement,
+    SharedString, Styled, Window, div, prelude::*, px, rgba,
 };
 use gpui_component::input::{Input, InputState};
 
@@ -8,10 +8,7 @@ pub use phoenix_modals_ui::fields::field_label;
 use phoenix_theme::{Palette, c, generated::idx, tok, z};
 use phoenix_ui_kit::tag::Tag as _;
 
-use crate::{
-    host::{LoginAction, LoginHost},
-    state::QrState,
-};
+use crate::host::{LoginAction, LoginHost};
 
 pub fn toggle_token<H: LoginHost>(a: &mut H, cx: &mut Context<H>) {
     let l = a.login_mut();
@@ -21,12 +18,7 @@ pub fn toggle_token<H: LoginHost>(a: &mut H, cx: &mut Context<H>) {
     cx.notify();
 }
 
-pub const QR_LOGO: &str = "https://discord.com/assets/dd05fd1ea37e7747.png";
-
 const CARD_W: f32 = 784.;
-const QR_W: f32 = 240.;
-const QR_BOX: f32 = 176.;
-const QR_SIDE: f32 = 160.;
 
 pub fn label(text: SharedString) -> gpui::Div {
     div()
@@ -329,12 +321,7 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
                     .flex()
                     .flex_col()
                     .child(
-                        label(if phoenix_api::instance::is_fenix() {
-                            phoenix_i18n::t!("login.handle")
-                        } else {
-                            phoenix_i18n::t!("login.email")
-                        })
-                        .tag(|| "login-email-label".into()),
+                        label(phoenix_i18n::t!("login.handle")).tag(|| "login-email-label".into()),
                     )
                     .child(
                         field(
@@ -479,164 +466,7 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
                 .flex()
                 .items_center()
                 .gap(z(64.))
-                .child(form)
-                .when(!phoenix_api::instance::is_fenix(), |d| {
-                    d.child(qr_panel(app, cx))
-                }),
-        )
-        .into_any_element()
-}
-
-fn qr_heading(text: SharedString) -> impl IntoElement {
-    div()
-        .tag(|| "qr-title".into())
-        .w_full()
-        .mb(z(8.))
-        .text_size(z(24.))
-        .line_height(z(32.))
-        .font_weight(FontWeight::SEMIBOLD)
-        .text_color(c(tok(idx::TEXT_STRONG)))
-        .text_center()
-        .child(text)
-}
-
-fn qr_body(text: SharedString) -> impl IntoElement {
-    let (plain, ranges) = phoenix_modals_ui::card::strong_ranges(&text);
-    let styled = StyledText::new(plain).with_highlights(ranges.into_iter().map(|r| {
-        (
-            r,
-            HighlightStyle {
-                font_weight: Some(FontWeight::SEMIBOLD),
-                ..Default::default()
-            },
-        )
-    }));
-    div()
-        .tag(|| "qr-body".into())
-        .w_full()
-        .text_size(z(16.))
-        .line_height(z(20.))
-        .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .text_center()
-        .child(styled)
-}
-
-fn qr_box(inner: AnyElement) -> impl IntoElement {
-    div()
-        .tag(|| "qr-box".into())
-        .size(z(QR_BOX))
-        .flex_none()
-        .mb(z(32.))
-        .rounded(z(4.))
-        .bg(gpui::white())
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(inner)
-}
-
-pub fn qr_panel<H: LoginHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
-    let col = div()
-        .tag(|| "qr-panel".into())
-        .w(z(QR_W))
-        .flex_none()
-        .flex()
-        .flex_col()
-        .items_center()
-        .justify_center();
-    match &app.login_ui().qr {
-        QrState::Scanned { name, avatar } => col
-            .child(div().mb(z(32.)).child(app.scanned_avatar(avatar, 120.)))
-            .child(qr_heading(phoenix_i18n::t!("login.check_phone")))
-            .child(
-                div()
-                    .w_full()
-                    .text_size(z(16.))
-                    .line_height(z(20.))
-                    .text_color(c(tok(idx::TEXT_DEFAULT)))
-                    .text_center()
-                    .child(phoenix_i18n::t!("login.qr_scanned", name = name)),
-            )
-            .child(
-                div().mt(z(16.)).child(
-                    text_link("qr-start-over", phoenix_i18n::t!("login.start_over"))
-                        .text_color(c(tok(idx::BRAND_500)))
-                        .on_click(
-                            cx.listener(|a, _, w, cx| a.login_action(LoginAction::RetryQr, w, cx)),
-                        ),
-                ),
-            ),
-        state => {
-            let inner = match state {
-                QrState::Code { modules, size, .. } => qr_code(modules, *size),
-                _ => div()
-                    .size(z(QR_SIDE))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(phoenix_ui_kit::spinner::spinner())
-                    .into_any_element(),
-            };
-            col.child(qr_box(inner))
-                .child(qr_heading(phoenix_i18n::t!("login.qr_title")))
-                .child(qr_body(phoenix_i18n::t!("login.qr_hint")))
-                .child(
-                    div().p(z(8.)).flex().justify_center().child(
-                        text_link("qr-passkey", phoenix_i18n::t!("login.passkey"))
-                            .tag(|| "qr-passkey".into()),
-                    ),
-                )
-        }
-    }
-}
-
-fn qr_code(modules: &[bool], n: usize) -> AnyElement {
-    let modules = modules.to_vec();
-    let grid = gpui::canvas(
-        |_, _, _| (),
-        move |bounds, _, window, _| {
-            let cell = bounds.size.width / n.max(1) as f32;
-            for y in 0..n {
-                let mut x = 0;
-                while x < n {
-                    if !modules[y * n + x] {
-                        x += 1;
-                        continue;
-                    }
-                    let start = x;
-                    while x < n && modules[y * n + x] {
-                        x += 1;
-                    }
-                    let origin = gpui::point(
-                        bounds.origin.x + cell * start as f32,
-                        bounds.origin.y + cell * y as f32,
-                    );
-                    window.paint_quad(gpui::fill(
-                        gpui::Bounds::new(origin, gpui::size(cell * (x - start) as f32, cell)),
-                        gpui::black(),
-                    ));
-                }
-            }
-        },
-    )
-    .absolute()
-    .top_0()
-    .left_0()
-    .size_full();
-    div()
-        .relative()
-        .size(z(QR_SIDE))
-        .child(grid)
-        .child(
-            div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(img(QR_LOGO).size(z(50.))),
+                .child(form),
         )
         .into_any_element()
 }

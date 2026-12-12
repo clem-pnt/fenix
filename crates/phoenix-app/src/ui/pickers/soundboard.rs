@@ -39,7 +39,7 @@ impl PickersHost for PhoenixApp {
     }
 
     fn sb_nitro(&self) -> bool {
-        self.backend.premium_tier2()
+        true
     }
 
     fn sb_disabled_reason(&self) -> Option<SharedString> {

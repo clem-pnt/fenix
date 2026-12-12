@@ -129,9 +129,9 @@ mod tests {
 
     #[test]
     fn refresh_urls_round_trip() {
-        let u = "https://cdn.discordapp.com/attachments/1/2/card.png?ex=6b064152&is=6b04efd2&hm=00";
+        let u = "https://fenix.aragonite.fr/attachments/1/2/card.png?ex=6b064152&is=6b04efd2&hm=00";
         assert_eq!(refresh_urls_body(&[u]), json!({ "attachment_urls": [u] }));
-        let r: RefreshedUrls = serde_json::from_value(json!({"refreshed_urls": [{"original": u, "refreshed": "https://cdn.discordapp.com/attachments/1/2/card.png?ex=6b1a0000&is=6b18ae80&hm=11"}]})).unwrap();
+        let r: RefreshedUrls = serde_json::from_value(json!({"refreshed_urls": [{"original": u, "refreshed": "https://fenix.aragonite.fr/attachments/1/2/card.png?ex=6b1a0000&is=6b18ae80&hm=11"}]})).unwrap();
         assert_eq!(r.refreshed_urls[0].original, u);
         assert!(r.refreshed_urls[0].refreshed.contains("ex=6b1a0000"));
     }

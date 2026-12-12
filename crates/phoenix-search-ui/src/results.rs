@@ -200,7 +200,6 @@ fn result_card<H: AppHost>(
         rich.then(|| app.markdown_highlighted(&content, m.id, query, cx));
     let open_author = app.open_user_click(m.author, m.channel, cx);
     let badges = app.author_badges(guild, m.author, author);
-    let deco = app.avatar_deco(author, 40. * phoenix_theme::zoom());
     let time = app.format_timestamp_full(m.timestamp);
     div()
         .id(("search-hit", ix))
@@ -231,8 +230,7 @@ fn result_card<H: AppHost>(
                 .absolute()
                 .left(z(20.))
                 .top(z(if m.reply_to.is_some() { 30. } else { 8. }))
-                .child(avatar(author, 40.))
-                .children(deco),
+                .child(avatar(author, 40.)),
         )
         .child(
             div()

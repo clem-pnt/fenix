@@ -24,14 +24,12 @@ impl ShellHost for PhoenixApp {
     }
 
     fn shell_notice(&mut self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        ui::test_mode::pump(self, cx);
         crate::demo_account::notice(self, cx)
             .or_else(|| ui::join_flow::lurker_banner(self, cx))
             .or_else(|| ui::voice_elsewhere::notice(self, cx))
             .or_else(|| ui::no_input::notice(self, cx))
             .or_else(|| crate::streamer::notice(self, cx))
             .or_else(|| ui::view_as::notice(self, cx))
-            .or_else(|| ui::test_mode::notice(self, cx))
     }
 
     fn shell_panels(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {

@@ -3,7 +3,6 @@ pub mod account_edit;
 pub mod accounts;
 pub mod active_threads;
 pub mod add_account;
-pub mod app_install;
 pub use phoenix_modals_ui::channel_overview;
 pub use phoenix_modals_ui::channel_perms;
 pub use phoenix_modals_ui::channel_perms_data;
@@ -17,10 +16,8 @@ pub mod forward;
 pub mod friend_requests;
 pub mod gdm;
 pub mod gdm_cleanup;
-pub mod gift_nitro;
 pub mod go_live;
 pub mod guild_notify;
-pub mod guild_tag;
 pub mod ignore;
 pub mod leave_link;
 pub mod member;
@@ -154,7 +151,6 @@ pub enum Modal {
     CustomStatus(custom_status::CustomStatus),
     SpamRequests,
     Update,
-    ShopPurchase(Box<phoenix_shop_ui::buy::State>),
     VoiceStatus(voice_status::State),
     VoicePick(voice_pick::VoicePick),
     VoiceSwitch(voice_pick::VoiceSwitch),
@@ -322,7 +318,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             Modal::CustomStatus(s) => custom_status::render(app, s, cx),
             Modal::SpamRequests => friend_requests::render_spam(app, cx),
             Modal::Update => update::render(cx),
-            Modal::ShopPurchase(s) => phoenix_shop_ui::buy::render(app, s, cx),
             Modal::VoiceStatus(s) => voice_status::render(s, cx),
             Modal::VoicePick(p) => voice_pick::render_pick(app, p, cx),
             Modal::VoiceSwitch(s) => voice_pick::render_switch(app, s, cx),
@@ -334,7 +329,6 @@ static SERVER_SETTINGS_HOOKS: phoenix_modals_ui::server_settings::hooks::Hooks =
     phoenix_modals_ui::server_settings::hooks::Hooks {
         user_menu: crate::ui::user_menu::open,
         close_modal: crate::actions::close_modal,
-        open_app_directory: || crate::ui::discovery::open(crate::ui::discovery::Tab::Apps),
         open_dm_spam: |g| {
             crate::ui::server_pages::set_sub(
                 g,
@@ -349,39 +343,17 @@ static SERVER_SETTINGS_HOOKS: phoenix_modals_ui::server_settings::hooks::Hooks =
                 w,
             )
         },
-        boost_layer: crate::ui::boost_layer::open,
         open_sticker: crate::ui::server_pages::expr_upload::open_sticker,
         open_sound: crate::ui::server_pages::expr_upload::open_sound,
         cached: crate::ui::server_pages::cached,
         mention_content: crate::ui::chat::rich_input::content,
         render_token: crate::ui::chat::rich_input::render_token,
-        discovery_card: |c, w, h| {
-            let card = crate::ui::discovery::StaticCard {
-                guild: crate::ui::discovery::DiscoverableGuild {
-                    id: c.id,
-                    name: c.name.clone(),
-                    description: c.description.clone(),
-                    icon: c.icon.clone(),
-                    banner: c.banner.clone(),
-                    online: c.online.unwrap_or(0),
-                    members: c.members.unwrap_or(0),
-                    verified: c.verified,
-                    partnered: c.partnered,
-                },
-                online: c.online,
-                members: c.members,
-                local_splash: c.local_splash.clone(),
-            };
-            crate::ui::discovery::static_card(&card, w, h).into_any_element()
-        },
-        group_digits: crate::ui::discovery::group_digits,
         name_text: |t, size, stops| crate::fonts::name_text_with(t, None, size, stops),
         icon_palette: crate::ui::avatar_color::icon_palette,
         ensure_palette: crate::ui::avatar_color::ensure_palette,
         embed_anchor_probe: || crate::ui::pickers::embed_anchor_probe().into_any_element(),
         picker_w: crate::ui::pickers::PICKER_W,
         picker_h_no_tabs: crate::ui::pickers::PICKER_H_NO_TABS,
-        static_card_h: crate::ui::discovery::STATIC_CARD_H,
     };
 
 impl phoenix_modals_ui::host::ModalsHost for PhoenixApp {

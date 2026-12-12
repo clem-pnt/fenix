@@ -244,7 +244,6 @@ impl PhoenixApp {
                 self.refresh_selected_guild_channels(gid, cx);
             }
             AppEvent::GuildDelete(gid) => {
-                let was_preview = ui::join_flow::is_lurking(gid);
                 ui::join_flow::clear_lurking(gid);
                 self.guilds.retain(|g| g.id != gid);
                 self.lists.guild_list.reset(self.guilds.len() + 5);
@@ -253,9 +252,6 @@ impl PhoenixApp {
                 self.members.remove(&gid);
                 if self.sel.guild == Some(gid) {
                     self.select_guild(None, cx);
-                    if was_preview {
-                        ui::discovery::open(ui::discovery::Tab::Servers);
-                    }
                 }
             }
             AppEvent::DmUpsert(ch) => {
@@ -307,7 +303,6 @@ impl PhoenixApp {
                 self.presences.retain(|u, _| *u == me);
                 self.people.activities.retain(|u, _| *u == me);
             }
-            AppEvent::RemoteAuth(u) => crate::auth::on_remote_auth(self, u, cx),
             AppEvent::Resync(r) => crate::commands::on_resync(self, r, cx),
             AppEvent::Parity(e) => crate::commands::on_event(self, e, cx),
             AppEvent::Connection(up) => self.boot.connection(up, std::time::Instant::now()),

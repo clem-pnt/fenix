@@ -16,8 +16,8 @@ pub const CONNECT: u64 = 1 << 20;
 pub const MAX_PREJOIN: usize = 4;
 pub const MAX_OPTIONS: usize = 50;
 pub const STEPS: usize = 5;
-pub const PREVIEW_NEW: &str = "https://discord.com/assets/d16043e709602f96.png";
-pub const PREVIEW_EXISTING: &str = "https://discord.com/assets/47c38ca77bf70eb5.png";
+pub const PREVIEW_NEW: &str = "d16043e709602f96.png";
+pub const PREVIEW_EXISTING: &str = "47c38ca77bf70eb5.png";
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Opt {
@@ -259,7 +259,8 @@ pub fn emoji(e: &Value) -> AnyElement {
             "webp"
         };
         return gpui::img(SharedString::from(format!(
-            "https://cdn.discordapp.com/emojis/{id}.{ext}?size=48"
+            "{}/emojis/{id}.{ext}?size=48",
+            phoenix_api::instance::base()
         )))
         .size(z(24.))
         .flex_none()

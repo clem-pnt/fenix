@@ -24,9 +24,6 @@ impl EditorFlowHost for PhoenixApp {
     fn set_settings(&mut self, settings: super::SettingsState) {
         self.settings = Some(settings);
     }
-    fn put_profile_widgets(&mut self, write: crate::actions::guard::GuardedWrite, cx: &mut Cx) {
-        self.blocked_write(write, cx);
-    }
 }
 
 impl EditorHost for PhoenixApp {
@@ -73,51 +70,6 @@ impl EditorHost for PhoenixApp {
     fn editor_name_text(&self, text: SharedString, size: f32) -> AnyElement {
         crate::fonts::name_text(text, Some(&self.me), size)
     }
-    fn open_collectibles(&mut self, kind: super::collectibles::Kind, cx: &mut Cx) {
-        phoenix_profile_ui::collectible_picker::open(self, kind, cx)
-    }
-    fn editor_collectible_picker(&self, cx: &mut Cx) -> Option<AnyElement> {
-        let e = self.editor()?;
-        phoenix_profile_ui::collectible_picker::render(self, e, cx)
-    }
-    fn editor_widget_add(&self, viewport_h: f32, cx: &mut Cx) -> Option<AnyElement> {
-        let e = self.editor()?;
-        super::widget_add::modal(
-            taken_kinds(self, e, cx),
-            viewport_h,
-            super::widget_add::add_draft,
-            cx,
-        )
-    }
-    fn editor_game_drafts(
-        &self,
-        strong: gpui::Hsla,
-        muted: gpui::Hsla,
-        card: gpui::Hsla,
-        cx: &mut Cx,
-    ) -> Vec<Div> {
-        let Some(e) = self.editor() else {
-            return Vec::new();
-        };
-        super::game_draft::render(
-            self,
-            &e.game_drafts,
-            &super::game_draft::Colors {
-                strong,
-                muted,
-                card,
-            },
-            cx,
-        )
-    }
-    fn editor_effect(
-        &self,
-        c: &super::collectibles::Collectible,
-        w: f32,
-        cx: &mut Cx,
-    ) -> Option<AnyElement> {
-        crate::ui::profile_fx::effect(self, c, w, cx)
-    }
     fn editor_roles(&self, scope: Option<Id>, cx: &mut Cx) -> Option<Div> {
         crate::ui::profile::roles_section(self, scope, self.me.id, cx)
     }
@@ -155,20 +107,6 @@ impl EditorHost for PhoenixApp {
     }
 }
 
-fn taken_kinds(app: &PhoenixApp, e: &EditorState, cx: &mut Cx) -> Vec<&'static str> {
-    let board = crate::ui::profile_board::get(app, app.me.id, cx);
-    e.game_drafts
-        .iter()
-        .map(|d| d.kind)
-        .chain(
-            board
-                .games
-                .iter()
-                .filter(|g| !g.games.is_empty())
-                .map(|g| super::game_draft::kind_str(g.kind)),
-        )
-        .collect()
-}
 
 fn current_activity(
     app: &PhoenixApp,

@@ -28,7 +28,8 @@ pub fn server_asset_link(kind: &str, g: Id, hash: &str, size: u32) -> String {
         ""
     };
     format!(
-        "https://cdn.discordapp.com/{kind}/{}/{hash}.webp?size={size}{animated}",
+        "{}/{kind}/{}/{hash}.webp?size={size}{animated}",
+        phoenix_api::instance::base(),
         g.0
     )
 }
@@ -41,11 +42,11 @@ mod tests {
     fn server_asset_links_match_the_client_cdn_format() {
         assert_eq!(
             server_asset_link("icons", Id(7), "abc", 1024),
-            "https://cdn.discordapp.com/icons/7/abc.webp?size=1024"
+            "https://fenix.aragonite.fr/icons/7/abc.webp?size=1024"
         );
         assert_eq!(
             server_asset_link("banners", Id(7), "a_f", 480),
-            "https://cdn.discordapp.com/banners/7/a_f.webp?size=480&animated=true"
+            "https://fenix.aragonite.fr/banners/7/a_f.webp?size=480&animated=true"
         );
     }
 
@@ -53,14 +54,14 @@ mod tests {
     fn icon_hash_is_read_from_the_cdn_url() {
         assert_eq!(
             guild_icon_hash(
-                "https://cdn.discordapp.com/icons/7/a_ff.webp?size=96",
+                "https://fenix.aragonite.fr/icons/7/a_ff.webp?size=96",
                 Id(7)
             )
             .as_deref(),
             Some("a_ff")
         );
         assert_eq!(
-            guild_icon_hash("https://cdn.discordapp.com/icons/8/x.png", Id(7)),
+            guild_icon_hash("https://fenix.aragonite.fr/icons/8/x.png", Id(7)),
             None
         );
     }

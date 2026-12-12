@@ -434,8 +434,8 @@ fn feature_card(ic: &str, col: usize, head: SharedString, body: SharedString) ->
         .child(bold_text(14., 18., idx::TEXT_DEFAULT, body))
 }
 
-pub const INTRO_HOUSE: &str = "https://discord.com/assets/fc0ec9c0404d2552.svg";
-pub const INTRO_SPARKLES: &str = "https://discord.com/assets/2990c2614b7e7388.svg";
+pub const INTRO_HOUSE: &str = "fc0ec9c0404d2552.svg";
+pub const INTRO_SPARKLES: &str = "2990c2614b7e7388.svg";
 pub const INTRO_CHIPS: [(&str, &str, f32, f32, bool, bool); 6] = [
     (
         "5e70ed2051446035.png",
@@ -501,9 +501,7 @@ fn intro_art() -> AnyElement {
             .rounded(z(4.))
             .bg(t(idx::BACKGROUND_BASE_LOWEST))
             .child(
-                gpui::img(SharedString::from(format!(
-                    "https://discord.com/assets/{file}"
-                )))
+                gpui::img(SharedString::from(phoenix_api::instance::asset(file)))
                 .size(z(24.))
                 .rounded(z(4.))
                 .mr(z(8.)),
@@ -532,7 +530,7 @@ fn intro_art() -> AnyElement {
                 .flex()
                 .justify_center()
                 .child(
-                    gpui::img(SharedString::from(INTRO_HOUSE))
+                    gpui::img(SharedString::from(phoenix_api::instance::asset(INTRO_HOUSE)))
                         .w(z(256.))
                         .h(z(256. * 264. / 290.)),
                 ),
@@ -546,7 +544,7 @@ fn intro_art() -> AnyElement {
                 .flex()
                 .justify_center()
                 .child(
-                    gpui::img(SharedString::from(INTRO_SPARKLES))
+                    gpui::img(SharedString::from(phoenix_api::instance::asset(INTRO_SPARKLES)))
                         .w(z(616.))
                         .h(z(200.)),
                 ),
@@ -752,14 +750,6 @@ fn banner<H: crate::Host>(
             .on_click(cx.listener(goto("menu.gs.access"))),
         );
     }
-    buttons = buttons.child(
-        button_sm(
-            "com2-insights",
-            phoenix_i18n::t!("com2.insights"),
-            BtnKind::Secondary,
-        )
-        .on_click(cx.listener(goto("menu.gs.analytics"))),
-    );
     Some(
         div()
             .relative()
@@ -1455,7 +1445,7 @@ pub fn wizard_modal<H: crate::Host>(app: &H, cx: &mut Context<H>) -> Option<AnyE
     ))
 }
 
-pub const WIZARD_GRAPHIC: &str = "https://cdn.discordapp.com/assets/content/3956ff6cb15230c8f21653fee2a8cea719aebeb9dceda42ac326d0e4bccff159.svg";
+pub const WIZARD_GRAPHIC: &str = "3956ff6cb15230c8f21653fee2a8cea719aebeb9dceda42ac326d0e4bccff159.svg";
 
 fn intro_card<H: crate::Host>(
     head: SharedString,
@@ -1494,7 +1484,7 @@ fn intro_card<H: crate::Host>(
                 .flex()
                 .justify_center()
                 .child(
-                    gpui::img(SharedString::from(WIZARD_GRAPHIC))
+                    gpui::img(SharedString::from(phoenix_api::instance::asset(WIZARD_GRAPHIC)))
                         .w(z(243.))
                         .h(z(162.)),
                 ),

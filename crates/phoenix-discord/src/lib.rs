@@ -6,7 +6,6 @@ pub mod message_store;
 pub mod presence_parse;
 pub use phoenix_backend::sidebar_rules;
 pub mod account;
-pub mod collectibles_shop;
 pub mod expressions;
 pub mod forum_unreads;
 pub mod history;
@@ -20,13 +19,9 @@ pub mod people;
 pub mod pins;
 pub mod preupload;
 pub mod profile_edit;
-pub mod profile_games;
-pub mod profile_widgets;
 pub mod qos_store;
-pub mod science;
 pub mod self_presence;
 pub mod snapshot;
-pub mod squad;
 pub mod subscriptions;
 pub mod thread_members;
 pub use profile_edit::bodies as profile_edit_bodies;
@@ -161,7 +156,6 @@ struct Session {
     notify: Mutex<Arc<phoenix_backend::types::notify_prefs::NotifyPrefs>>,
     new_notifications: bool,
     presence: Mutex<self_presence::Local>,
-    science: Arc<science::ScienceSession>,
 }
 
 type SavedToken = tokio::task::JoinHandle<Result<Option<Secret>, String>>;
@@ -174,7 +168,6 @@ struct Inner {
     mfa_instance: Mutex<Option<String>>,
     mfa_opts: Mutex<phoenix_backend::types::auth::MfaOptions>,
     suspended_token: Mutex<Option<Secret>>,
-    remote_auth: Mutex<Option<tokio::task::AbortHandle>>,
     pre_rest: Mutex<Option<RestClient>>,
     pre_session_pages: Mutex<Vec<Vec<api::Message>>>,
     store: Arc<dyn TokenStore>,
@@ -245,7 +238,6 @@ impl DiscordBackend {
                 mfa_instance: Mutex::new(None),
                 mfa_opts: Mutex::new(Default::default()),
                 suspended_token: Mutex::new(None),
-                remote_auth: Mutex::new(None),
                 pre_rest: Mutex::new(None),
                 pre_session_pages: Mutex::new(Vec::new()),
                 store,
@@ -326,12 +318,6 @@ async fn connect(
     phoenix_base::perf::mark("connect_start");
     let rest = RestClient::new(token.expose(), inner.props.clone());
     rest.set_referer_route(&current_route());
-    if !rest.has_discord_cookies() {
-        let _ = rest.bootstrap_cookies().await;
-    } else {
-        let early = rest.clone();
-        tokio::spawn(async move { early.fetch_experiments().await.ok() });
-    }
     let mut cfg = GatewayConfig::new(token.expose());
     cfg.properties = inner.props.clone();
     cfg.raw_dispatch = (!adding).then(snapshot::hook);
@@ -455,7 +441,6 @@ async fn connect(
 async fn replace_session(inner: &Arc<Inner>) {
     let old = inner.session.lock().take();
     if let Some(old) = old {
-        old.science.shutdown();
         old.gateway.shutdown();
         let _ = tokio::task::spawn_blocking(|| {
             snapshot::clear();
@@ -478,7 +463,6 @@ fn start_session(
 ) -> ReadyData {
     phoenix_backend::session::set_session_id(&ready.session_id);
     let adapter = Arc::new(Mutex::new(adapter));
-    let science = science::ScienceSession::start(rest.clone(), ready);
     let session = Arc::new(Session {
         rest,
         gateway,
@@ -509,10 +493,8 @@ fn start_session(
         presence: Mutex::new(self_presence::Local::from_base64(
             ready.user_settings_proto.as_deref(),
         )),
-        science,
     });
     pins::init(&session.cache);
-    phoenix_api::rest::experiments::set_apex(ready.apex_experiments.as_ref());
     *inner.session.lock() = Some(session.clone());
     let afk_timeout = session.presence.lock().afk_timeout;
     self_presence::watch_idle(inner, afk_timeout);
@@ -697,7 +679,6 @@ async fn pump(inner: Arc<Inner>, s: Arc<Session>, mut rx: UnboundedReceiver<Gate
             _ => {}
         }
         if let GatewayEvent::Ready(r) = &ev {
-            s.science.on_ready(r);
             *s.presence.lock() =
                 self_presence::Local::from_base64(r.user_settings_proto.as_deref());
             self_presence::send(&s);
@@ -898,14 +879,7 @@ fn schedule_ack(s: &Arc<Session>, channel: api::Snowflake, msg: api::Snowflake) 
         let Some(last) = ack_target_message(read_to, msg) else {
             return;
         };
-        if s.rest.ack_message(channel, last).await.is_ok() {
-            let guild = s
-                .cache
-                .channel(channel)
-                .and_then(|c| c.guild_id)
-                .map(|g| g.0);
-            s.science.track_ack(channel.0, guild);
-        }
+        let _ = s.rest.ack_message(channel, last).await;
     });
 }
 
@@ -937,7 +911,6 @@ impl Backend for DiscordBackend {
                         return Err(err("Enter your email and password."));
                     }
                     let rest = RestClient::unauthenticated(inner.props.clone());
-                    rest.ensure_fingerprint().await;
                     let res = account::password_login(&rest, login.trim(), &password, undelete)
                         .await
                         .map_err(|e| account::keep_suspended(&inner, e));
@@ -1021,10 +994,6 @@ impl Backend for DiscordBackend {
         self.inner.mfa_instance.lock().take();
     }
 
-    fn remote_auth(&self) -> Option<BoxFuture<ReadyData>> {
-        Some(self.remote_auth_impl())
-    }
-
     /// Account creation is only offered by Fenix instances (`POST /auth/register`); Discord's own
     /// registration flow is not implemented.
     fn register(
@@ -1032,13 +1001,6 @@ impl Backend for DiscordBackend {
         req: phoenix_backend::types::auth::RegisterRequest,
     ) -> BoxFuture<Result<ReadyData, phoenix_backend::types::auth::RegisterFailure>> {
         use phoenix_backend::types::auth::RegisterFailure;
-        if !phoenix_api::instance::is_fenix() {
-            return Box::pin(async {
-                Err(err(
-                    phoenix_i18n::t!("backend.register_unavailable").to_string()
-                ))
-            });
-        }
         self.spawn(move |inner| async move {
             let rest = RestClient::unauthenticated(inner.props.clone());
             let body = serde_json::json!({ "username": req.username.trim(), "password": req.password, "email": req.email.trim(), "global_name": req.global_name.trim() });
@@ -1055,10 +1017,6 @@ impl Backend for DiscordBackend {
                 Err(e) => Err(login_err(e)),
             }
         })
-    }
-
-    fn cancel_remote_auth(&self) {
-        self.cancel_remote_auth_impl()
     }
 
     fn authorize_ip(&self, login: String, code: String) -> BoxFuture<()> {
@@ -1298,24 +1256,6 @@ impl Backend for DiscordBackend {
                         .is_some_and(|tags| tags.bot_id.is_some() || tags.integration_id.is_some())
                 })
             })
-    }
-
-    fn guild_boosts(&self, guild: Id) -> Option<(u32, bool)> {
-        if phoenix_api::instance::is_fenix() {
-            return None;
-        }
-        let s = self.inner.session().ok()?;
-        let g = s.cache.guild(sf(guild))?;
-        Some((
-            g.properties.premium_subscription_count.unwrap_or(0),
-            g.properties.premium_progress_bar_enabled.unwrap_or(false),
-        ))
-    }
-
-    fn guild_tag(&self, guild: Id) -> Option<(String, Option<String>)> {
-        let s = self.inner.session().ok()?;
-        let p = s.cache.guild(sf(guild))?.properties.profile.clone()?;
-        Some((p.tag.filter(|t| !t.is_empty())?, p.badge))
     }
 
     fn guild_incidents(&self, guild: Id) -> Option<phoenix_api::models::IncidentsData> {
@@ -1695,9 +1635,6 @@ impl Backend for DiscordBackend {
             let ch = sf(channel);
             *s.selected_channel.lock() = Some(ch);
             let c = s.cache.channel(ch);
-            let channel_type = c.as_ref().map_or(0, |c| c.kind.value());
-            let guild_id = c.as_ref().and_then(|c| c.guild_id).map(|g| g.0);
-            s.science.track_channel_opened(ch.0, channel_type, guild_id);
             if let Some(g) = c.as_ref().and_then(|c| c.guild_id) {
                 if MEMBERS_SHOWN.load(std::sync::atomic::Ordering::Relaxed) {
                     s.subs
@@ -2114,30 +2051,6 @@ impl Backend for DiscordBackend {
         );
         message_upload_limit(limit)
     }
-    fn premium_group_member(&self) -> bool {
-        self.inner
-            .session()
-            .ok()
-            .and_then(|s| s.cache.current_user())
-            .is_some_and(|u| u.is_premium_group_member())
-    }
-    fn premium_with_group(&self) -> bool {
-        self.inner
-            .session()
-            .ok()
-            .and_then(|s| s.cache.current_user())
-            .is_some_and(|u| u.is_premium_with_premium_group())
-    }
-    fn commerce(&self) -> bool {
-        !phoenix_api::instance::is_fenix()
-    }
-    fn premium_tier2(&self) -> bool {
-        self.inner
-            .session()
-            .ok()
-            .and_then(|s| s.cache.current_user())
-            .is_some_and(|u| u.premium_type == Some(2))
-    }
     fn nitro_tier(&self) -> Option<u8> {
         self.inner
             .session()
@@ -2145,13 +2058,6 @@ impl Backend for DiscordBackend {
             .cache
             .current_user()
             .map(|user| user.premium_type.unwrap_or(0))
-    }
-    fn has_premium(&self) -> bool {
-        self.inner
-            .session()
-            .ok()
-            .and_then(|s| s.cache.current_user())
-            .is_none_or(|u| u.premium_type.unwrap_or(0) > 0)
     }
     fn guild_stickers(&self, guild: Id) -> Vec<phoenix_backend::types::pickers::StickerData> {
         self.inner
@@ -2386,123 +2292,6 @@ impl Backend for DiscordBackend {
     fn set_note(&self, user: Id, note: String) -> BoxFuture<()> {
         self.people_note(user, note)
     }
-    fn wishlist(&self, user: Id) -> BoxFuture<Vec<phoenix_backend::types::wishlist::WishItem>> {
-        self.wishlist_impl(user)
-    }
-    fn game_widgets(
-        &self,
-        user: Id,
-    ) -> BoxFuture<Vec<phoenix_backend::types::profile_games::GameWidget>> {
-        self.game_widgets_impl(user)
-    }
-    fn wishlist_acked(&self, user: Id) -> BoxFuture<Option<i64>> {
-        self.wishlist_acked_impl(user)
-    }
-    fn games(&self, ids: Vec<u64>) -> BoxFuture<Vec<phoenix_backend::types::profile_games::Game>> {
-        self.games_impl(ids)
-    }
-    fn games_autocomplete(
-        &self,
-        query: String,
-    ) -> BoxFuture<Vec<phoenix_backend::types::game_mention::GameHit>> {
-        self.games_autocomplete_impl(query)
-    }
-    fn recent_activity(
-        &self,
-        user: Id,
-    ) -> BoxFuture<Vec<phoenix_backend::types::profile_activity::RecentGame>> {
-        self.recent_activity_impl(user)
-    }
-    fn owned_collectibles(
-        &self,
-    ) -> BoxFuture<Vec<phoenix_backend::types::collectibles::Collectible>> {
-        self.owned_collectibles_impl()
-    }
-    fn collectibles_shop(&self) -> BoxFuture<phoenix_backend::types::collectibles::ShopCatalog> {
-        self.collectibles_shop_impl()
-    }
-    fn shop_storefront(&self) -> BoxFuture<serde_json::Value> {
-        self.shop_storefront_impl()
-    }
-    fn shop_home(&self) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            s.rest.get_collectibles_shop_home().await.map_err(api_err)
-        })
-    }
-    fn shop_tab(&self, tab: &'static str) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            s.rest.get_collectibles_shop_tab(tab).await.map_err(api_err)
-        })
-    }
-    fn quests(&self) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            s.rest
-                .request_json(reqwest::Method::GET, "/quests/@me", None)
-                .await
-                .map_err(api_err)
-        })
-    }
-    fn quest_decision(&self) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            s.rest
-                .request_json(
-                    reqwest::Method::GET,
-                    phoenix_backend::rest::quests::DECISION_PATH,
-                    None,
-                )
-                .await
-                .map_err(api_err)
-        })
-    }
-    fn quest_home_hero(&self) -> BoxFuture<serde_json::Value> {
-        let path = phoenix_backend::rest::quests::home_hero_path();
-        self.with_session(move |_, s| async move {
-            s.rest
-                .request_json(reqwest::Method::GET, &path, None)
-                .await
-                .map_err(api_err)
-        })
-    }
-    fn discoverable_guilds(
-        &self,
-        category: Option<u32>,
-        offset: u32,
-    ) -> BoxFuture<serde_json::Value> {
-        let path = phoenix_backend::rest::discovery::featured_path(category, offset);
-        self.with_session(move |_, s| async move {
-            s.rest
-                .request_json(reqwest::Method::GET, &path, None)
-                .await
-                .map_err(api_err)
-        })
-    }
-    fn discovery_categories(&self, locale: String) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            let path = format!("/discovery/categories?locale={locale}");
-            s.rest
-                .request_json(reqwest::Method::GET, &path, None)
-                .await
-                .map_err(api_err)
-        })
-    }
-    fn app_directory_collections(&self, locale: String) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            let path = format!("/application-directory-static/collections?surface=1&active_state=1&platform=4&locale={locale}&cache=true");
-            s.rest.request_json(reqwest::Method::GET, &path, None).await.map_err(api_err)
-        })
-    }
-    fn activity_shelf(&self, guild: Option<Id>) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            let path = match guild {
-                Some(g) => format!("/activities/shelf?guild_id={}", g.0),
-                None => "/activities/shelf".to_owned(),
-            };
-            s.rest
-                .request_json(reqwest::Method::GET, &path, None)
-                .await
-                .map_err(api_err)
-        })
-    }
     fn channel_summaries(&self, channel: Id) -> BoxFuture<serde_json::Value> {
         self.with_session(move |_, s| async move {
             s.rest
@@ -2511,17 +2300,6 @@ impl Backend for DiscordBackend {
                     &format!("/channels/{}/summaries", channel.0),
                     None,
                 )
-                .await
-                .map_err(api_err)
-        })
-    }
-    fn directory_get(&self, path: String) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            if !phoenix_backend::rest::discovery::directory_path_allowed(&path) {
-                return Err(BackendError(format!("directory_get refused: {path}")));
-            }
-            s.rest
-                .request_json(reqwest::Method::GET, &path, None)
                 .await
                 .map_err(api_err)
         })
@@ -2575,109 +2353,6 @@ impl Backend for DiscordBackend {
                 .map_err(api_err)
         })
     }
-    fn lurk_guild(&self, guild: Id) -> BoxFuture<()> {
-        self.with_session(move |_, s| async move {
-            let path = phoenix_backend::rest::discovery::lurk_path(
-                guild.0,
-                &phoenix_backend::session::session_id(),
-            );
-            s.rest
-                .request_json(reqwest::Method::PUT, &path, Some(serde_json::json!({})))
-                .await
-                .map_err(api_err)
-                .map(|_| ())
-        })
-    }
-    fn orbs_balance(&self) -> BoxFuture<Option<u64>> {
-        self.orbs_balance_impl()
-    }
-    fn collectible_product(
-        &self,
-        sku: u64,
-    ) -> BoxFuture<Option<phoenix_backend::types::collectibles::Collectible>> {
-        self.collectible_product_impl(sku)
-    }
-    fn storefront_skus(
-        &self,
-        skus: Vec<u64>,
-    ) -> BoxFuture<Vec<phoenix_api::rest::collectibles::LookSku>> {
-        self.storefront_skus_impl(skus)
-    }
-    fn storefront_pricing(&self, skus: Vec<u64>) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            s.rest.get_storefront_pricing(&skus).await.map_err(api_err)
-        })
-    }
-    fn storefront_promotions(&self) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            s.rest.get_storefront_promotions().await.map_err(api_err)
-        })
-    }
-    fn sequenced_offers(&self) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            s.rest.get_sequenced_offers().await.map_err(api_err)
-        })
-    }
-    fn game_shops(&self) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            let cfg = s.rest.get_storefront_config().await.map_err(api_err)?;
-            let ids = phoenix_backend::rest::shop::game_shop_ids(&cfg);
-            if ids.is_empty() {
-                return Ok(serde_json::Value::Null);
-            }
-            let apps = s.rest.get_public_applications(&ids).await.map_err(api_err)?;
-            Ok(serde_json::json!({"ids": ids.iter().map(u64::to_string).collect::<Vec<_>>(), "apps": apps}))
-        })
-    }
-    fn game_storefront(&self, app: u64) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            s.rest
-                .request_json(
-                    reqwest::Method::GET,
-                    &format!("/partner-sdk/applications/{app}/application-storefront"),
-                    None,
-                )
-                .await
-                .map_err(api_err)
-        })
-    }
-    fn shop_search(&self, query: String) -> BoxFuture<serde_json::Value> {
-        self.with_session(move |_, s| async move {
-            s.rest.get_shop_search(&query).await.map_err(api_err)
-        })
-    }
-    fn authorized_apps(
-        &self,
-    ) -> BoxFuture<Option<Vec<phoenix_backend::types::authorized_apps::AuthorizedApp>>> {
-        self.authorized_apps_impl()
-    }
-    fn user_connections(
-        &self,
-    ) -> BoxFuture<Option<Vec<phoenix_backend::types::connections::LinkedAccount>>> {
-        self.user_connections_impl()
-    }
-    fn connection_authorize(&self, path: String) -> BoxFuture<Option<String>> {
-        self.connection_authorize_impl(path)
-    }
-    fn billing(&self) -> BoxFuture<Option<phoenix_backend::types::billing::Billing>> {
-        self.billing_impl()
-    }
-    fn activity_test_mode(&self, app: phoenix_model::Id) -> BoxFuture<Option<String>> {
-        self.activity_test_mode_impl(app)
-    }
-    fn billing_history(
-        &self,
-        before: Option<String>,
-        limit: u32,
-    ) -> BoxFuture<Option<phoenix_backend::types::billing::History>> {
-        self.billing_history_impl(before, limit)
-    }
-    fn subscriptions(&self) -> BoxFuture<Option<phoenix_backend::types::subscriptions::Subs>> {
-        self.subscriptions_impl()
-    }
-    fn deauthorize_app(&self, token_id: u64) -> BoxFuture<()> {
-        self.deauthorize_app_impl(token_id)
-    }
     fn account_standing(&self) -> BoxFuture<Option<u64>> {
         self.account_standing_impl()
     }
@@ -2698,12 +2373,6 @@ impl Backend for DiscordBackend {
     }
     fn logout_sessions(&self, hashes: Vec<String>) -> BoxFuture<()> {
         self.logout_sessions_impl(hashes)
-    }
-    fn profile_widgets(
-        &self,
-        user: Id,
-    ) -> BoxFuture<Vec<phoenix_backend::types::profile_widgets::AppWidget>> {
-        self.profile_widgets_impl(user)
     }
     fn update_profile(
         &self,
@@ -2760,11 +2429,6 @@ impl Backend for DiscordBackend {
                 .map_err(api_err)?;
             Ok(top.ranked().into_iter().map(|x| Id(x.0)).collect())
         })
-    }
-    fn user_experiments(&self) -> BoxFuture<Vec<(u32, i64)>> {
-        self.with_session(
-            move |_, s| async move { s.rest.user_experiments().await.map_err(api_err) },
-        )
     }
     fn voice_regions(&self) -> BoxFuture<Vec<(gpui::SharedString, gpui::SharedString)>> {
         self.with_session(move |_, s| async move {

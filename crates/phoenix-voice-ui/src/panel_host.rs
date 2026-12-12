@@ -22,7 +22,6 @@ pub trait VoicePanelHost: AppHost + phoenix_backend::state::Slices {
     fn leave_voice(&mut self, cx: &mut Context<Self>);
     fn set_camera(&mut self, on: bool, cx: &mut Context<Self>);
     fn set_camera_device(&self, name: String);
-    fn open_activities(&mut self, cx: &mut Context<Self>);
     fn open_voice_settings(&mut self, cx: &mut Context<Self>);
     fn open_profile_at(
         &mut self,
@@ -58,9 +57,9 @@ thread_local! {
 }
 
 pub fn set_target_size_experiment(list: &[(u32, i64)]) {
-    let on = phoenix_api::rest::experiments::bucket(
+    let on = phoenix_backend::experiments::bucket(
         list,
-        phoenix_api::rest::experiments::A11Y_TARGET_SIZE,
+        phoenix_backend::experiments::A11Y_TARGET_SIZE,
     ) >= 1;
     ENLARGE.with(|e| e.set(Some(on)));
 }
@@ -136,8 +135,8 @@ mod tests {
 
     #[test]
     fn target_size_experiment_turns_on_for_both_enabled_buckets() {
-        let h = phoenix_api::rest::experiments::murmur3(
-            phoenix_api::rest::experiments::A11Y_TARGET_SIZE,
+        let h = phoenix_backend::experiments::murmur3(
+            phoenix_backend::experiments::A11Y_TARGET_SIZE,
         );
         for (bucket, on) in [(0, false), (1, true), (2, true)] {
             set_target_size_experiment(&[(h, bucket)]);

@@ -64,25 +64,8 @@ impl MfaFlow {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
-pub enum QrState {
-    #[default]
-    Idle,
-    Connecting,
-    Code {
-        url: String,
-        modules: Vec<bool>,
-        size: usize,
-    },
-    Scanned {
-        name: String,
-        avatar: String,
-    },
-    Unavailable(String),
-}
-
 pub struct LoginForm {
-    /// Fenix instance address; empty means Discord.
+    /// Instance address.
     pub server: Entity<InputState>,
     pub email: Entity<InputState>,
     pub password: Entity<InputState>,
@@ -98,7 +81,7 @@ pub struct LoginForm {
 
 impl LoginForm {
     pub fn new<T: 'static>(window: &mut Window, cx: &mut Context<T>) -> Self {
-        let current = phoenix_api::instance::base().unwrap_or_default();
+        let current = phoenix_api::instance::base();
         Self {
             server: cx.new(|cx| {
                 InputState::new(window, cx)
@@ -127,9 +110,6 @@ pub struct LoginUi {
     pub mfa: MfaFlow,
     pub phone: PhoneForm,
     pub suspended: SuspendedView,
-    pub qr: QrState,
-    pub qr_backoff_ms: u64,
-    pub qr_retry_gen: u64,
     pub reveal_password: bool,
     pub adding: bool,
     pub clear_fields: bool,
@@ -137,27 +117,14 @@ pub struct LoginUi {
     pub register: Option<crate::register::RegisterForm>,
 }
 
-pub const QR_BACKOFF_MIN_MS: u64 = 1500;
-pub const QR_BACKOFF_MAX_MS: u64 = 30_000;
-
-pub fn next_backoff(prev: u64) -> u64 {
-    if prev == 0 {
-        QR_BACKOFF_MIN_MS
-    } else {
-        (prev * 2).min(QR_BACKOFF_MAX_MS)
-    }
-}
-
 pub const CODE_LEN: usize = 6;
 pub const PAGE: usize = 3;
-pub const HELP_LINK: &str = "https://support.discord.com/hc/articles/18210965981847";
-pub const APPEALS_LINK: &str =
-    "https://support.discord.com/hc/requests/new?ticket_form_id=360000029731";
-pub const TOS_LINK: &str = "https://discord.com/terms";
-pub const GUIDELINES_LINK: &str = "https://discord.com/guidelines";
-pub const AGE_VERIFICATION_LINK: &str =
-    "https://support.discord.com/hc/requests/new?ticket_form_id=360000029731";
-pub const DSA_LINK: &str = "https://support.discord.com/hc/articles/17861767909527";
+pub const HELP_LINK: &str = "https://github.com/clem-pnt/fenix";
+pub const APPEALS_LINK: &str = "https://github.com/clem-pnt/fenix";
+pub const TOS_LINK: &str = "https://github.com/clem-pnt/fenix";
+pub const GUIDELINES_LINK: &str = "https://github.com/clem-pnt/fenix";
+pub const AGE_VERIFICATION_LINK: &str = "https://github.com/clem-pnt/fenix";
+pub const DSA_LINK: &str = "https://github.com/clem-pnt/fenix";
 pub const SOMETHING_ELSE: u8 = 3;
 pub const NOTE_MAX: usize = 1024;
 
@@ -276,22 +243,6 @@ pub fn violation(ui: &LoginUi, id: u64) -> Option<&Violation> {
     hub.violations.iter().find(|v| v.id == id)
 }
 
-pub fn qr_matrix(url: &str) -> Option<(Vec<bool>, usize)> {
-    let code = (1..=40).find_map(|v| {
-        let mut bits = qrcode::bits::Bits::new(qrcode::Version::Normal(v));
-        bits.push_byte_data(url.as_bytes()).ok()?;
-        bits.push_terminator(qrcode::EcLevel::M).ok()?;
-        qrcode::QrCode::with_bits(bits, qrcode::EcLevel::M).ok()
-    })?;
-    let size = code.width();
-    let modules = code
-        .to_colors()
-        .into_iter()
-        .map(|c| c == qrcode::Color::Dark)
-        .collect();
-    Some((modules, size))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -385,33 +336,6 @@ mod tests {
         assert!(flow.generation > g);
     }
 
-    #[test]
-    fn qr_matrix_is_square_with_finders() {
-        let (m, n) =
-            qr_matrix("https://discord.com/ra/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG")
-                .unwrap();
-        assert_eq!(m.len(), n * n);
-        assert!(n >= 21);
-        assert!(m[0] && !m[n + 1] && m[2 * n + 2]);
-    }
 
-    #[test]
-    fn qr_matches_the_client_level_m_grid() {
-        let (_, n) =
-            qr_matrix("https://discord.com/ra/abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG")
-                .unwrap();
-        assert_eq!(n, 37);
-    }
 
-    #[test]
-    fn qr_retry_backs_off_like_the_client() {
-        let mut d = 0;
-        let seq: Vec<u64> = (0..7)
-            .map(|_| {
-                d = next_backoff(d);
-                d
-            })
-            .collect();
-        assert_eq!(seq, vec![1500, 3000, 6000, 12_000, 24_000, 30_000, 30_000]);
-    }
 }

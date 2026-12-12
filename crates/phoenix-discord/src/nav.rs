@@ -155,25 +155,6 @@ pub fn sounds_dismissed(proto: &[u8]) -> HashMap<u64, u64> {
     out
 }
 
-pub fn quest_onboarding_dismissed(proto: &[u8]) -> bool {
-    let Some(uc) = fields(proto)
-        .into_iter()
-        .find(|f| f.0 == 4 && f.1 == 2)
-        .map(|f| f.2)
-    else {
-        return false;
-    };
-    let contents = fields(uc)
-        .into_iter()
-        .find(|f| f.0 == 1 && f.1 == 2)
-        .map(|f| f.2)
-        .unwrap_or_default();
-    phoenix_backend::rest::quests::dismissed(
-        contents,
-        phoenix_backend::rest::quests::QUEST_HOME_ENTRYPOINT_ONBOARDING,
-    )
-}
-
 pub fn sounds_seen(cache: &Cache, proto: &[u8]) -> Vec<(Id, u64)> {
     let dismissed = sounds_dismissed(proto);
     let since = phoenix_backend::types::inbox::snowflake_from_ms(NEW_SOUNDS_SINCE_MS);
@@ -400,7 +381,12 @@ fn extra(cache: &Cache, c: &api::Channel) -> ChannelExtra {
         locked: everyone_denied(c),
         group_icon: c.icon.as_ref().filter(|_| group).map(|h| {
             ImageRef::Url(
-                format!("{}/channel-icons/{}/{h}.png?size=64", api::CDN_BASE, c.id).into(),
+                format!(
+                    "{}/channel-icons/{}/{h}.png?size=64",
+                    phoenix_api::instance::base(),
+                    c.id
+                )
+                .into(),
             )
         }),
         recipients: if c.kind.is_private() {
@@ -547,9 +533,6 @@ pub fn snapshot(cache: &Cache, ready: &Ready) -> Vec<AppEvent> {
         AppEvent::Nav(NavEvent::GameRequests(games)),
         AppEvent::Nav(NavEvent::Banners(banners)),
         AppEvent::Nav(NavEvent::SoundsSeen(sounds_seen(cache, &proto))),
-        AppEvent::Nav(NavEvent::QuestOnboardingDismissed(
-            quest_onboarding_dismissed(&proto),
-        )),
     ];
     out.extend(active);
     out
@@ -646,14 +629,6 @@ pub fn on_gateway(cache: &Cache, ev: &GatewayEvent) -> Vec<AppEvent> {
                     .unwrap_or_default();
                 if !seen.is_empty() {
                     out.push(AppEvent::Nav(NavEvent::SoundsSeen(seen)));
-                }
-                if let Some(b) = bytes
-                    .as_deref()
-                    .filter(|b| fields(b).iter().any(|f| f.0 == 4))
-                {
-                    out.push(AppEvent::Nav(NavEvent::QuestOnboardingDismissed(
-                        quest_onboarding_dismissed(b),
-                    )));
                 }
             }
         }
@@ -783,14 +758,22 @@ fn invite_preview(v: &Value) -> InvitePreview {
     let gid = g.and_then(|g| g.get("id")).and_then(snowflake);
     let icon = match (gid, s(g.and_then(|g| g.get("icon")))) {
         (Some(gid), Some(h)) => Some(ImageRef::Url(
-            format!("{}/icons/{gid}/{h}.png?size=128", api::CDN_BASE).into(),
+            format!(
+                "{}/icons/{gid}/{h}.png?size=128",
+                phoenix_api::instance::base()
+            )
+            .into(),
         )),
         _ => None,
     };
     let splash = match (gid, s(g.and_then(|g| g.get("splash")))) {
-        (Some(gid), Some(h)) => {
-            Some(format!("{}/splashes/{gid}/{h}.jpg?size=512", api::CDN_BASE).into())
-        }
+        (Some(gid), Some(h)) => Some(
+            format!(
+                "{}/splashes/{gid}/{h}.jpg?size=512",
+                phoenix_api::instance::base()
+            )
+            .into(),
+        ),
         _ => None,
     };
     let u = v.get("inviter");
@@ -802,7 +785,11 @@ fn invite_preview(v: &Value) -> InvitePreview {
     let inviter_id = u.and_then(|u| u.get("id")).and_then(snowflake);
     let inviter_avatar = match (inviter_id, s(u.and_then(|u| u.get("avatar")))) {
         (Some(uid), Some(h)) => Some(ImageRef::Url(
-            format!("{}/avatars/{uid}/{h}.png?size=128", api::CDN_BASE).into(),
+            format!(
+                "{}/avatars/{uid}/{h}.png?size=128",
+                phoenix_api::instance::base()
+            )
+            .into(),
         )),
         _ => None,
     };
@@ -814,7 +801,11 @@ fn invite_preview(v: &Value) -> InvitePreview {
         .map(|t| t as u8);
     let channel_icon = match (channel_id, s(ch.and_then(|c| c.get("icon")))) {
         (Some(cid), Some(h)) => Some(ImageRef::Url(
-            format!("{}/channel-icons/{cid}/{h}.png?size=128", api::CDN_BASE).into(),
+            format!(
+                "{}/channel-icons/{cid}/{h}.png?size=128",
+                phoenix_api::instance::base()
+            )
+            .into(),
         )),
         _ => None,
     };
@@ -916,7 +907,11 @@ fn invite_user(u: &Value) -> phoenix_backend::types::home::InviteUser {
             .into(),
         avatar: match (uid, s("avatar")) {
             (Some(uid), Some(h)) => Some(ImageRef::Url(
-                format!("{}/avatars/{uid}/{h}.png?size=128", api::CDN_BASE).into(),
+                format!(
+                    "{}/avatars/{uid}/{h}.png?size=128",
+                    phoenix_api::instance::base()
+                )
+                .into(),
             )),
             _ => None,
         },

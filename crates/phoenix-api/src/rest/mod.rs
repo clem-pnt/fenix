@@ -6,7 +6,6 @@ pub mod commands;
 pub mod content_inventory;
 pub mod context;
 pub mod cookies;
-pub mod experiments;
 pub mod favorites;
 pub mod form;
 pub mod forum;
@@ -23,7 +22,6 @@ pub mod net;
 pub mod profile;
 pub mod ratelimit;
 pub mod reporting;
-pub mod science;
 pub mod search;
 pub mod settings;
 pub mod soundboard;
@@ -47,25 +45,6 @@ use crate::error::{ApiErrorBody, Error, Result};
 use crate::models::*;
 use crate::props::ClientProperties;
 use ratelimit::{RateLimitInfo, RateLimiter, major_param, route_key};
-
-pub const API_BASE: &str = "https://discord.com/api/v9";
-
-static SHARED_JAR: std::sync::OnceLock<Arc<cookies::CookieJar>> = std::sync::OnceLock::new();
-
-fn jar_for(base: &str) -> Arc<cookies::CookieJar> {
-    if base != API_BASE || crate::instance::is_fenix() || crate::paths::is_sandboxed() {
-        return Arc::new(cookies::CookieJar::default());
-    }
-    SHARED_JAR
-        .get_or_init(|| {
-            Arc::new(
-                cookies::CookieJar::default_file()
-                    .map(cookies::CookieJar::persistent)
-                    .unwrap_or_default(),
-            )
-        })
-        .clone()
-}
 
 fn base_host(base: &str) -> (String, String, bool) {
     url::Url::parse(base).map_or_else(
@@ -376,19 +355,14 @@ struct Inner {
     base: String,
     token: Option<String>,
     props: ClientProperties,
-    super_props: [String; 2],
     limiter: RateLimiter,
     max_retries: u32,
     locale: parking_lot::RwLock<String>,
-    timezone: Option<String>,
     notes: parking_lot::Mutex<std::collections::HashMap<u64, Arc<tokio::sync::OnceCell<String>>>>,
     proto_writer: settings::ProtoWriter,
-    fingerprint: parking_lot::RwLock<Option<String>>,
-    sec_ch_ua: String,
     cookies: Arc<cookies::CookieJar>,
     host: (String, String, bool),
     referer: parking_lot::RwLock<String>,
-    experiments: tokio::sync::OnceCell<Value>,
     pacer: ratelimit::SendPacer,
     ack_token: parking_lot::Mutex<Option<String>>,
     send_queue: tokio::sync::Mutex<()>,
@@ -536,17 +510,6 @@ impl RestClient {
 
     fn build(token: Option<String>, props: ClientProperties, base: String) -> Self {
         let http = net::client();
-        let chrome = props
-            .user_agent()
-            .split("Chrome/")
-            .nth(1)
-            .and_then(|r| r.split(' ').next())
-            .unwrap_or(crate::props::DEFAULT_CHROME_VERSION)
-            .to_owned();
-        let super_props = [
-            props.to_header_with("focused"),
-            props.to_header_with("unfocused"),
-        ];
         let origin = crate::instance::origin();
         let referer = if token.is_some() {
             format!("{origin}/channels/@me")
@@ -554,29 +517,21 @@ impl RestClient {
             format!("{origin}/login")
         };
         let locale = crate::props::os_discord_locale();
-        let cookies = jar_for(&base);
+        let cookies = Arc::new(cookies::CookieJar::default());
         let host = base_host(&base);
-        if base == API_BASE && !host.0.is_empty() {
-            cookies.set_session(&host.0, "locale", &locale);
-        }
         Self {
             inner: Arc::new(Inner {
                 http,
                 token,
                 props,
-                super_props,
                 limiter: RateLimiter::new(),
                 max_retries: 3,
                 locale: parking_lot::RwLock::new(locale),
-                timezone: crate::props::os_timezone(),
                 notes: Default::default(),
                 proto_writer: Default::default(),
-                fingerprint: Default::default(),
-                sec_ch_ua: crate::props::sec_ch_ua(&chrome),
                 cookies,
                 host,
                 referer: parking_lot::RwLock::new(referer),
-                experiments: Default::default(),
                 pacer: ratelimit::SendPacer::new(guard::agent_session()),
                 ack_token: Default::default(),
                 send_queue: Default::default(),
@@ -605,27 +560,12 @@ impl RestClient {
         }
     }
 
-    pub fn has_discord_cookies(&self) -> bool {
-        self.inner
-            .cookies
-            .has_discord_cookies(&self.inner.host.0, cookies::now_secs())
-    }
-
-    pub async fn bootstrap_cookies(&self) -> Result<()> {
-        if self.has_discord_cookies() {
-            return Ok(());
-        }
-        let _ = self.fetch_experiments().await?;
-        Ok(())
-    }
-
     pub fn locale(&self) -> String {
         self.inner.locale.read().clone()
     }
 
     fn headers(&self, method: &Method) -> HeaderMap {
         let mut h = HeaderMap::new();
-        h.insert("sec-ch-ua-platform", HeaderValue::from_static("\"Linux\""));
         if let Some(t) = &self.inner.token
             && let Ok(v) = HeaderValue::from_str(t)
         {
@@ -640,37 +580,12 @@ impl RestClient {
         if let Some(enc) = net::ACCEPT_ENCODING {
             h.insert(net::header::ACCEPT_ENCODING, HeaderValue::from_static(enc));
         }
-        h.insert(
-            "x-debug-options",
-            HeaderValue::from_static("bugReporterEnabled"),
-        );
         let locale = self.inner.locale.read().clone();
         if let Ok(v) = HeaderValue::from_str(&crate::props::accept_language(
             &locale,
             &crate::props::os_locale_tag(),
         )) {
             h.insert(net::header::ACCEPT_LANGUAGE, v);
-        }
-        if let Ok(v) = HeaderValue::from_str(&self.inner.sec_ch_ua) {
-            h.insert("sec-ch-ua", v);
-        }
-        h.insert("sec-ch-ua-mobile", HeaderValue::from_static("?0"));
-        if let Some(tz) = &self.inner.timezone
-            && let Ok(v) = HeaderValue::from_str(tz)
-        {
-            h.insert("x-discord-timezone", v);
-        }
-        let state = usize::from(crate::props::client_app_state() != "focused");
-        if let Ok(v) = HeaderValue::from_str(&self.inner.super_props[state]) {
-            h.insert("x-super-properties", v);
-        }
-        if let Ok(v) = HeaderValue::from_str(&locale) {
-            h.insert("x-discord-locale", v);
-        }
-        if let Some(fp) = self.inner.fingerprint.read().as_deref()
-            && let Ok(v) = HeaderValue::from_str(fp)
-        {
-            h.insert("x-fingerprint", v);
         }
         h.insert(net::header::ACCEPT, HeaderValue::from_static("*/*"));
         if *method != Method::GET
@@ -679,10 +594,6 @@ impl RestClient {
         {
             h.insert(net::header::ORIGIN, v);
         }
-        h.insert("sec-fetch-site", HeaderValue::from_static("same-origin"));
-        h.insert("sec-fetch-mode", HeaderValue::from_static("cors"));
-        h.insert("sec-fetch-dest", HeaderValue::from_static("empty"));
-        h.insert("priority", HeaderValue::from_static("u=1, i"));
         h
     }
 
@@ -1425,30 +1336,7 @@ impl RestClient {
         parse_login(serde_json::from_slice(&bytes)?)
     }
 
-    pub fn fingerprint(&self) -> Option<String> {
-        self.inner.fingerprint.read().clone()
-    }
 
-    pub fn set_fingerprint(&self, fp: Option<String>) {
-        *self.inner.fingerprint.write() = fp.filter(|f| !f.is_empty());
-    }
-
-    pub async fn ensure_fingerprint(&self) -> Option<String> {
-        if self.inner.token.is_some() {
-            return None;
-        }
-        if let Some(fp) = self.fingerprint() {
-            return Some(fp);
-        }
-        #[derive(Deserialize)]
-        struct E {
-            #[serde(default)]
-            fingerprint: Option<String>,
-        }
-        let e: E = serde_json::from_value(self.fetch_experiments().await.ok()?).ok()?;
-        self.set_fingerprint(e.fingerprint);
-        self.fingerprint()
-    }
 }
 
 fn parse_login(raw: RawLogin) -> Result<LoginResponse> {

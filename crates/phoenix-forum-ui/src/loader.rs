@@ -687,22 +687,22 @@ mod tests {
         };
         assert!(is_gif(&a(
             "cat.GIF",
-            "https://cdn.discordapp.com/x",
+            "https://fenix.aragonite.fr/x",
             AttachmentKind::Image
         )));
         assert!(is_gif(&a(
             "",
-            "https://cdn.discordapp.com/a/b.gif?size=1024",
+            "https://fenix.aragonite.fr/a/b.gif?size=1024",
             AttachmentKind::Image
         )));
         assert!(!is_gif(&a(
             "cat.png",
-            "https://cdn.discordapp.com/a/b.png",
+            "https://fenix.aragonite.fr/a/b.png",
             AttachmentKind::Image
         )));
         assert!(!is_gif(&a(
             "clip.gif",
-            "https://cdn.discordapp.com/a/clip.gif",
+            "https://fenix.aragonite.fr/a/clip.gif",
             AttachmentKind::Video
         )));
     }

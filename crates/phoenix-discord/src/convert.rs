@@ -52,18 +52,10 @@ pub fn user(u: &api::User) -> phoenix_model::User {
             .primary_guild
             .as_ref()
             .and_then(|p| p.shown_tag().and(p.identity_guild_id).map(id)),
-        nameplate: u.nameplate().map(|(url, pal)| {
-            (
-                url.into(),
-                pal.as_deref()
-                    .and_then(phoenix_backend::rest::nameplate::palette_dark),
-            )
-        }),
         name_style: u
             .display_name_styles
             .as_ref()
             .map(|s| (s.font_id, s.effect_id, s.colors.clone())),
-        decoration: decoration_url(u),
         flags: u.flags.unwrap_or(0)
             | if u.system {
                 phoenix_model::User::SYSTEM_USER
@@ -73,34 +65,18 @@ pub fn user(u: &api::User) -> phoenix_model::User {
     }
 }
 
-pub fn decoration_url(u: &api::User) -> Option<SharedString> {
-    phoenix_model::deco::url(u.avatar_decoration_data.as_ref()?)
-}
-
 pub fn member_avatar_url(g: api::GuildId, u: api::UserId, m: &api::Member) -> Option<SharedString> {
     let h = m.avatar.as_deref().filter(|h| !h.is_empty())?;
     let ext = if h.starts_with("a_") { "gif" } else { "png" };
     Some(
         format!(
-            "https://cdn.discordapp.com/guilds/{}/users/{}/avatars/{h}.{ext}?size={AVATAR_SIZE}",
-            g.0, u.0
+            "{}/guilds/{}/users/{}/avatars/{h}.{ext}?size={AVATAR_SIZE}",
+            phoenix_api::instance::base(),
+            g.0,
+            u.0
         )
         .into(),
     )
-}
-
-pub fn member_decoration_url(m: &api::Member) -> Option<SharedString> {
-    phoenix_model::deco::url(m.avatar_decoration_data.as_ref()?)
-}
-
-pub fn member_nameplate(m: &api::Member) -> Option<(SharedString, Option<u32>)> {
-    m.nameplate().map(|(url, pal)| {
-        (
-            url.into(),
-            pal.as_deref()
-                .and_then(phoenix_backend::rest::nameplate::palette_dark),
-        )
-    })
 }
 
 fn live_sound(x: &api::SoundboardSound, guild: api::GuildId) -> phoenix_model::SoundboardSound {
@@ -1175,20 +1151,46 @@ pub fn roles(g: &api::Guild) -> Vec<phoenix_model::Role> {
         .iter()
         .inspect(|r| {
             let c = r.colors.as_ref();
-            let primary = c.map(|c| c.primary_color).filter(|&v| v != 0).unwrap_or(r.color);
-            phoenix_backend::role_gradient::set(id(r.id), primary, c.and_then(|c| c.secondary_color), c.and_then(|c| c.tertiary_color));
+            let primary = c
+                .map(|c| c.primary_color)
+                .filter(|&v| v != 0)
+                .unwrap_or(r.color);
+            phoenix_backend::role_gradient::set(
+                id(r.id),
+                primary,
+                c.and_then(|c| c.secondary_color),
+                c.and_then(|c| c.tertiary_color),
+            );
         })
         .map(|r| phoenix_model::Role {
             id: id(r.id),
             name: r.name.clone().into(),
-            color: Some(r.colors.as_ref().map(|c| c.primary_color).filter(|c| *c != 0).unwrap_or(r.color)).filter(|c| *c != 0),
+            color: Some(
+                r.colors
+                    .as_ref()
+                    .map(|c| c.primary_color)
+                    .filter(|c| *c != 0)
+                    .unwrap_or(r.color),
+            )
+            .filter(|c| *c != 0),
             position: r.position,
             hoist: r.hoist,
             icon: r
                 .icon
                 .as_ref()
-                .map(|h| format!("https://cdn.discordapp.com/role-icons/{}/{h}.webp?size=40&quality=lossless", r.id).into())
-                .or_else(|| r.unicode_emoji.as_deref().and_then(phoenix_media::emoji::twemoji_url)),
+                .map(|h| {
+                    format!(
+                        "{}/role-icons/{}/{h}.webp?size=40&quality=lossless",
+                        phoenix_api::instance::base(),
+                        r.id
+                    )
+                    .into()
+                })
+                .or_else(|| {
+                    r.unicode_emoji
+                        .as_deref()
+                        .and_then(phoenix_media::emoji::twemoji_url)
+                }),
             managed: r.managed,
             connection: r.tags.as_ref().is_some_and(|t| t.guild_connections),
         })
@@ -1490,8 +1492,6 @@ impl ListSlot {
                             .filter(|n| !n.is_empty())
                             .map(|n| collapse_ws(n).into()),
                         avatar: member_avatar_url(guild, u.id, &m.member),
-                        decoration: member_decoration_url(&m.member),
-                        nameplate: member_nameplate(&m.member),
                         joined_at: joined_unix(&m.member),
                         rejoined: m.member.flags & 1 != 0,
                         premium_since: premium_unix(&m.member),
@@ -1876,8 +1876,6 @@ impl Adapter {
                         .filter(|n| !n.is_empty())
                         .map(|n| collapse_ws(n).into()),
                     avatar: member_avatar_url(guild, u, &m),
-                    decoration: member_decoration_url(&m),
-                    nameplate: member_nameplate(&m),
                     joined_at: joined_unix(&m),
                     rejoined: m.flags & 1 != 0,
                     premium_since: premium_unix(&m),

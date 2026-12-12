@@ -29,7 +29,6 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
             A::Submit => self.submit_login(window, cx),
             A::ReturnToLogin => self.return_to_login(window, cx),
             A::RestoreAccount => self.restore_account(window, cx),
-            A::RetryQr => auth::retry_qr(self, cx),
             A::MfaBack => auth::go_back(self, cx),
             A::MfaSlide(slide) => auth::set_slide(self, slide, cx),
             A::MfaSubmit => auth::submit_mfa(self, cx),
@@ -81,14 +80,6 @@ impl phoenix_login_ui::host::LoginHost for PhoenixApp {
         standing_card(Standing::from_state(state), None).into_any_element()
     }
 
-    fn scanned_avatar(&self, url: &str, size: f32) -> gpui::AnyElement {
-        use gpui::IntoElement as _;
-        ui::members::mobile_avatar_at(
-            ui::avatar_ref(crate::model::ImageRef::Url(url.to_owned().into()), size),
-            size,
-        )
-        .into_any_element()
-    }
 
     fn time_ago(&self, secs: i64) -> String {
         ui::settings::sessions::from_now(secs)

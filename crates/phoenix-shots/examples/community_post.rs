@@ -127,7 +127,7 @@ fn main() -> anyhow::Result<()> {
                 if let Some(id) = rest_args.first().and_then(|a| a.parse::<u64>().ok()) {
                     let m = own_message(&rest, ch, id, &me).await?;
                     println!(
-                        "message ok https://discord.com/channels/{GUILD}/{ch}/{id}, {} chars",
+                        "message ok {}/channels/{GUILD}/{ch}/{id}, {} chars", phoenix_api::instance::base(),
                         m["content"].as_str().unwrap_or_default().chars().count()
                     );
                 } else if let Some(path) = rest_args.first() {
@@ -151,7 +151,7 @@ fn main() -> anyhow::Result<()> {
                 } else {
                     rest.send_message_with_files(Snowflake(ch), msg, files).await?
                 };
-                println!("sent https://discord.com/channels/{GUILD}/{ch}/{}", m.id);
+                println!("sent {}/channels/{GUILD}/{ch}/{}", phoenix_api::instance::base(), m.id);
             }
             "edit" => {
                 anyhow::ensure!(rest_args.len() == 2, "{USAGE}");
@@ -159,7 +159,7 @@ fn main() -> anyhow::Result<()> {
                 let t = text(&rest_args[1], everyone)?;
                 own_message(&rest, ch, id, &me).await?;
                 let m = rest.edit_message(Snowflake(ch), Snowflake(id), &t).await?;
-                println!("edited https://discord.com/channels/{GUILD}/{ch}/{}", m.id);
+                println!("edited {}/channels/{GUILD}/{ch}/{}", phoenix_api::instance::base(), m.id);
             }
             "pin" => {
                 anyhow::ensure!(args[1] == "avances" && rest_args.len() == 1, "pins only in avances");
@@ -169,7 +169,7 @@ fn main() -> anyhow::Result<()> {
                     println!("already pinned");
                 } else {
                     rest.pin_message(Snowflake(ch), Snowflake(id)).await?;
-                    println!("pinned https://discord.com/channels/{GUILD}/{ch}/{id}");
+                    println!("pinned {}/channels/{GUILD}/{ch}/{id}", phoenix_api::instance::base());
                 }
             }
             _ => anyhow::bail!("{USAGE}"),

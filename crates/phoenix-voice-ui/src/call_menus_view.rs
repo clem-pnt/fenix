@@ -199,19 +199,11 @@ fn set_quality<H: CallMenusHost>(e: &gpui::Entity<H>, cx: &mut App, q: Quality) 
     refresh(e, cx);
 }
 
-fn nitro_upsell<H: CallMenusHost>(e: &gpui::Entity<H>, cx: &mut App) {
-    e.update(cx, |a, cx| {
-        a.open_settings_page(Page::Nitro, cx);
-        cx.notify();
-    });
-}
-
 fn streams_items<H: CallMenusHost>(app: &H, cx: &mut Context<H>) -> Vec<MenuItem> {
     use StreamEntry as S;
     let e = cx.entity();
     let q = go_live::quality();
-    let perks = go_live::perks(app);
-    let (res, fps) = stream::resolve(q, perks);
+    let (res, fps) = stream::resolve(q);
     streams_layout(stream_live(app), true)
         .into_iter()
         .map(|entry| {
@@ -230,7 +222,7 @@ fn streams_items<H: CallMenusHost>(app: &H, cx: &mut Context<H>) -> Vec<MenuItem
                 S::Quality => {
                     let mut items = vec![MenuItem::Custom(group_label(t!("golive.fps")))];
                     for f in stream::FRAME_RATES {
-                        let (e, ok) = (e.clone(), stream::allowed(perks, res, f, false));
+                        let (e, ok) = (e.clone(), stream::allowed(res, f, false));
                         items.push(MenuItem::radio(
                             t!("golive.fps_n", value = f),
                             f == fps,
@@ -246,8 +238,6 @@ fn streams_items<H: CallMenusHost>(app: &H, cx: &mut Context<H>) -> Vec<MenuItem
                                             ..q
                                         },
                                     )
-                                } else {
-                                    nitro_upsell(&e, cx)
                                 }
                             },
                         ));
@@ -259,7 +249,7 @@ fn streams_items<H: CallMenusHost>(app: &H, cx: &mut Context<H>) -> Vec<MenuItem
                         fps
                     };
                     for r in QUALITY_RESOLUTIONS {
-                        let (e, ok) = (e.clone(), stream::allowed(perks, r, fps_for_res, false));
+                        let (e, ok) = (e.clone(), stream::allowed(r, fps_for_res, false));
                         items.push(MenuItem::radio(
                             resolution_label(r),
                             r == res,
@@ -275,8 +265,6 @@ fn streams_items<H: CallMenusHost>(app: &H, cx: &mut Context<H>) -> Vec<MenuItem
                                             ..q
                                         },
                                     )
-                                } else {
-                                    nitro_upsell(&e, cx)
                                 }
                             },
                         ));

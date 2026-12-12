@@ -105,10 +105,6 @@ impl VoicePanelHost for PhoenixApp {
         );
     }
 
-    fn open_activities(&mut self, cx: &mut Context<Self>) {
-        crate::ui::chat::app_launcher::open_activities(self, cx);
-    }
-
     fn open_voice_settings(&mut self, cx: &mut Context<Self>) {
         crate::ui::settings::open(self, cx);
         if let Some(s) = self.settings.as_mut() {
@@ -203,11 +199,11 @@ impl VoicePanelHost for PhoenixApp {
 }
 
 pub fn speaking_animates(speaking: bool, focused: bool, reduced: bool) -> bool {
-    speaking && crate::ui::avatar_deco::may_animate(focused, reduced, None, false)
+    speaking && crate::ui::avatar_motion::may_animate(focused, reduced, None, false)
 }
 
 pub fn speaking_plays(speaking: bool) -> bool {
-    speaking && crate::ui::avatar_deco::ambient()
+    speaking && crate::ui::avatar_motion::ambient()
 }
 
 #[cfg(test)]

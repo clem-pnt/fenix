@@ -60,54 +60,27 @@ impl Message {
     }
 }
 
-const WEB_HOSTS: [&str; 6] = [
-    "discord.com",
-    "www.discord.com",
-    "ptb.discord.com",
-    "canary.discord.com",
-    "discordapp.com",
-    "www.discordapp.com",
-];
-const INVITE_HOSTS: [&str; 2] = ["discord.gg", "www.discord.gg"];
-const TEMPLATE_HOSTS: [&str; 2] = ["discord.new", "www.discord.new"];
-
 fn snowflake(s: &str) -> Option<Id> {
     s.parse::<u64>().ok().filter(|v| *v > 0).map(Id)
 }
 
 pub fn parse(url: &str) -> Option<Target> {
     let u = reqwest::Url::parse(url.trim()).ok()?;
-    let host = u.host_str().unwrap_or_default().to_ascii_lowercase();
+    let base = phoenix_api::instance::base();
     let event = u
         .query_pairs()
         .find(|(k, _)| k == "event")
         .and_then(|(_, v)| snowflake(&v));
     match u.scheme() {
         PROTOCOL => Some(route(u.path(), event)),
-        "http" | "https" if INVITE_HOSTS.contains(&host.as_str()) => {
-            let code = u
-                .path()
-                .trim_matches('/')
-                .split('/')
-                .next()
-                .filter(|c| !c.is_empty())?;
-            Some(Target::Invite {
-                code: code.to_owned(),
-                event,
-            })
-        }
-        "http" | "https" if TEMPLATE_HOSTS.contains(&host.as_str()) => {
-            let code = u
-                .path()
-                .trim_matches('/')
-                .split('/')
-                .next()
-                .filter(|c| !c.is_empty())?;
-            Some(Target::Template {
-                code: code.to_owned(),
-            })
-        }
-        "http" | "https" if WEB_HOSTS.contains(&host.as_str()) => match route(u.path(), event) {
+        "http" | "https" => match route(
+            u.as_str()
+                .strip_prefix(&base)?
+                .strip_prefix('/')?
+                .split(['?', '#'])
+                .next()?,
+            event,
+        ) {
             Target::Other(_) => None,
             t => Some(t),
         },
@@ -303,58 +276,58 @@ mod tests {
     #[test]
     fn web_links_cover_invites_channels_and_messages() {
         assert_eq!(
-            parse("https://discord.gg/cS8CHeVv"),
+            parse("https://fenix.aragonite.fr/invite/cS8CHeVv"),
             Some(Target::Invite {
                 code: "cS8CHeVv".into(),
                 event: None
             })
         );
         assert_eq!(
-            parse("https://discord.gg/ev?event=77"),
+            parse("https://fenix.aragonite.fr/invite/ev?event=77"),
             Some(Target::Invite {
                 code: "ev".into(),
                 event: Some(Id(77))
             })
         );
         assert_eq!(
-            parse("https://discord.com/invite/abc-1"),
+            parse("https://fenix.aragonite.fr/invite/abc-1"),
             Some(Target::Invite {
                 code: "abc-1".into(),
                 event: None
             })
         );
         assert_eq!(
-            parse("https://ptb.discord.com/invite/p1"),
+            parse("https://fenix.aragonite.fr/invite/p1"),
             Some(Target::Invite {
                 code: "p1".into(),
                 event: None
             })
         );
         assert_eq!(
-            parse("https://discordapp.com/invite/old"),
+            parse("https://fenix.aragonite.fr/invite/old"),
             Some(Target::Invite {
                 code: "old".into(),
                 event: None
             })
         );
         assert_eq!(
-            parse("https://discord.com/channels/1/2/3"),
+            parse("https://fenix.aragonite.fr/channels/1/2/3"),
             ch(Some(1), Some(2), Some(3))
         );
         assert_eq!(
-            parse("https://canary.discord.com/channels/@me/9"),
+            parse("https://fenix.aragonite.fr/channels/@me/9"),
             ch(None, Some(9), None)
         );
         assert_eq!(
-            parse("https://discord.com/channels/1/2/notanid"),
+            parse("https://fenix.aragonite.fr/channels/1/2/notanid"),
             ch(Some(1), Some(2), None)
         );
         assert_eq!(
-            parse("https://discord.com/channels/1/2/threads/3"),
+            parse("https://fenix.aragonite.fr/channels/1/2/threads/3"),
             ch(Some(1), Some(3), None)
         );
         assert_eq!(
-            parse("https://discord.com/channels/1/2/threads/3/4"),
+            parse("https://fenix.aragonite.fr/channels/1/2/threads/3/4"),
             ch(Some(1), Some(3), Some(4))
         );
         assert_eq!(
@@ -362,19 +335,19 @@ mod tests {
             ch(Some(1), Some(3), None)
         );
         assert_eq!(
-            parse("https://discord.com/channels/1/2/threads/x"),
+            parse("https://fenix.aragonite.fr/channels/1/2/threads/x"),
             ch(Some(1), Some(2), None)
         );
-        assert_eq!(parse("https://discord.com/app"), None);
-        assert_eq!(parse("https://discord.gg/"), None);
+        assert_eq!(parse("https://fenix.aragonite.fr/app"), None);
+        assert_eq!(parse("https://fenix.aragonite.fr/invite/"), None);
         assert_eq!(
-            parse("https://discord.new/hgM48av5Q69A"),
+            parse("https://fenix.aragonite.fr/template/hgM48av5Q69A"),
             Some(Target::Template {
                 code: "hgM48av5Q69A".into()
             })
         );
         assert_eq!(
-            parse("https://discord.com/template/hgM48av5Q69A"),
+            parse("https://fenix.aragonite.fr/template/hgM48av5Q69A"),
             Some(Target::Template {
                 code: "hgM48av5Q69A".into()
             })
@@ -383,8 +356,8 @@ mod tests {
             parse("discord://-/template/abc"),
             Some(Target::Template { code: "abc".into() })
         );
-        assert_eq!(parse("https://discord.new/"), None);
-        assert_eq!(parse("https://notdiscord.gg/abc"), None);
+        assert_eq!(parse("https://fenix.aragonite.fr/template/"), None);
+        assert_eq!(parse("https://external.example/abc"), None);
         assert_eq!(parse("https://evil.com/channels/1/2"), None);
         assert_eq!(parse("not a url"), None);
     }
@@ -404,8 +377,8 @@ mod tests {
         assert_eq!(url_from_args(&a(&["discord://first-is-the-binary"])), None);
         assert_eq!(url_from_args(&a(&["phoenix", "--multi-instance"])), None);
         assert_eq!(
-            url_from_args(&a(&["phoenix", "https://discord.gg/abc"])).as_deref(),
-            Some("https://discord.gg/abc")
+            url_from_args(&a(&["phoenix", "https://fenix.aragonite.fr/invite/abc"])).as_deref(),
+            Some("https://fenix.aragonite.fr/invite/abc")
         );
         assert_eq!(
             url_from_args(&a(&["phoenix", "https://example.com/abc"])),

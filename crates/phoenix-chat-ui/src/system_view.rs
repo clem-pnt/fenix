@@ -12,7 +12,7 @@ use phoenix_ui_kit::bidi;
 
 use crate::system::{
     ASSET_CALL, ASSET_CALL_MISSED, ASSET_JOIN, ASSET_LEAVE, AUTOMOD_AVATAR, AUTOMOD_TYPES,
-    CallState, FALLBACK_TYPES, Generic, INTEGRATIONS_ARTICLE, SUPPRESS_JOIN_NOTIFICATION_REPLIES,
+    CallState, FALLBACK_TYPES, Generic, SUPPRESS_JOIN_NOTIFICATION_REPLIES,
     Seg, SysCtx, SysIcon, SysLink, call_state, generic_in, humanize_text, is_system, join_text,
     poll_field, split_punct, split_words, truncate_question, wave_sticker,
 };
@@ -87,7 +87,7 @@ pub fn icon_el(glyph: SysIcon) -> AnyElement {
             .absolute()
             .left(z(36.))
             .top(z(7.))
-            .child(gpui::img(SharedString::new_static(url)).size(z(16.)))
+            .child(gpui::img(SharedString::from(phoenix_api::instance::asset(url))).size(z(16.)))
             .into_any_element(),
         SysIcon::Glyph(icon, color) => div()
             .absolute()
@@ -201,10 +201,7 @@ pub fn generic_line<H: SysHost>(
                     .child(label)
                     .on_click(move |_, _, cx: &mut App| match kind {
                         Some(SysLink::HelpCenter) => {
-                            cx.open_url(&format!(
-                                "https://support.discord.com/hc/{}/articles/{INTEGRATIONS_ARTICLE}",
-                                phoenix_i18n::locale().to_lowercase()
-                            ));
+                            cx.open_url("https://github.com/clem-pnt/fenix");
                         }
                         Some(SysLink::Followed | SysLink::Learn | SysLink::Inert) | None => {}
                         Some(link) => e.update(cx, |a, cx| a.sys_link(link, target, cx)),
@@ -320,7 +317,7 @@ pub fn automod_line<H: SysHost>(
         .line_height(z(22.))
         .child(
             div().absolute().left(z(24.)).top(z(2.)).child(
-                gpui::img(SharedString::new_static(AUTOMOD_AVATAR))
+                gpui::img(SharedString::from(phoenix_api::instance::asset(AUTOMOD_AVATAR)))
                     .size(z(40.))
                     .rounded_full(),
             ),
@@ -802,7 +799,8 @@ fn welcome_cta<H: SysHost>(app: &H, entity: &Entity<H>, msg: &Message) -> Option
     let label = phoenix_i18n::t!("sys.wave");
     let icon = if apng {
         gpui::img(SharedString::from(format!(
-            "https://media.discordapp.net/stickers/{sticker}.png?size=40"
+            "{}/stickers/{sticker}.png?size=40",
+            phoenix_api::instance::base()
         )))
     } else {
         phoenix_media::lottie::image(phoenix_media::lottie::url(sticker), 40, true)

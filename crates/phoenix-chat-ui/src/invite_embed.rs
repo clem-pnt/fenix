@@ -354,7 +354,8 @@ fn profile_card<H: InviteHost>(app: &H, entity: &Entity<H>, p: &Rc<InvitePreview
     let custom_banner = prof.custom_banner_hash.clone().filter(|_| discoverable);
     let banner: AnyElement = match custom_banner {
         Some(h) => img(ImageSource::from(SharedString::from(format!(
-            "https://cdn.discordapp.com/discovery-splashes/{}/{h}.jpg?size=512",
+            "{}/discovery-splashes/{}/{h}.jpg?size=512",
+            phoenix_api::instance::base(),
             gid.0
         ))))
         .size_full()

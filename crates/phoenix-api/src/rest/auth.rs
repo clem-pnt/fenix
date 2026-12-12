@@ -2,7 +2,7 @@ use reqwest::Method;
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{Body, CaptchaSolution, RestClient};
+use super::{Body, RestClient};
 use crate::error::Result;
 
 #[derive(Deserialize)]
@@ -207,34 +207,12 @@ impl RestClient {
             .await?;
         Ok(t.token)
     }
-
-    pub async fn remote_auth_login(
-        &self,
-        ticket: &str,
-        captcha: Option<&CaptchaSolution>,
-    ) -> Result<String> {
-        #[derive(Deserialize)]
-        struct E {
-            encrypted_token: String,
-        }
-        let headers = captcha.map(CaptchaSolution::headers).unwrap_or_default();
-        let (_, bytes) = self
-            .raw_with(
-                Method::POST,
-                "/users/@me/remote-auth/login",
-                Body::Json(json!({ "ticket": ticket })),
-                0,
-                &headers,
-            )
-            .await?;
-        let e: E = serde_json::from_slice(&bytes)?;
-        Ok(e.encrypted_token)
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rest::CaptchaSolution;
     use crate::{ClientProperties, Error, rest::LoginResponse};
     use serde_json::Value;
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -351,7 +329,6 @@ mod tests {
     #[tokio::test]
     async fn new_location_phone_code_follows_the_client_calls() {
         let (rest, server) = serve(vec![
-            ("200 OK", r#"{"fingerprint":"222.def","assignments":[]}"#),
             ("400 Bad Request", r#"{"message":"Invalid Form Body","code":50035,"errors":{"login":{"_errors":[{"code":"PHONE_VERIFICATION_REQUIRED","message":"x"}]}}}"#),
             ("204 No Content", ""),
             ("200 OK", r#"{"token":"phone-tok"}"#),
@@ -359,7 +336,6 @@ mod tests {
             ("200 OK", r#"{"user_id":"1","token":"tok"}"#),
         ])
         .await;
-        timeout(rest.ensure_fingerprint()).await;
         assert!(timeout(rest.login("+33600000000", "pw")).await.is_err());
         timeout(rest.resend_phone_code("+33600000000"))
             .await
@@ -374,15 +350,15 @@ mod tests {
             LoginResponse::Token { .. }
         ));
         let seen = server.await.unwrap();
-        assert!(seen[2].0.starts_with("POST /phone-verifications/resend "));
-        assert_eq!(seen[2].1, json!({"phone":"+33600000000"}));
-        assert!(seen[2].2.contains("x-fingerprint: 222.def"));
-        assert!(seen[3].0.starts_with("POST /phone-verifications/verify "));
-        assert_eq!(seen[3].1, json!({"phone":"+33600000000","code":"123456"}));
-        assert!(seen[3].2.contains("x-fingerprint: 222.def"));
-        assert!(seen[4].0.starts_with("POST /auth/authorize-ip "));
-        assert_eq!(seen[4].1, json!({"token":"phone-tok"}));
-        assert!(seen[5].0.starts_with("POST /auth/login "));
+        assert!(seen[1].0.starts_with("POST /phone-verifications/resend "));
+        assert_eq!(seen[1].1, json!({"phone":"+33600000000"}));
+        assert!(!seen[1].2.contains("x-fingerprint"));
+        assert!(seen[2].0.starts_with("POST /phone-verifications/verify "));
+        assert_eq!(seen[2].1, json!({"phone":"+33600000000","code":"123456"}));
+        assert!(!seen[2].2.contains("x-fingerprint"));
+        assert!(seen[3].0.starts_with("POST /auth/authorize-ip "));
+        assert_eq!(seen[3].1, json!({"token":"phone-tok"}));
+        assert!(seen[4].0.starts_with("POST /auth/login "));
     }
 
     #[tokio::test]
@@ -391,7 +367,7 @@ mod tests {
             ("400 Bad Request", r#"{"message":"Account suspended","code":20013,"suspended_user_token":"sut"}"#),
             (
                 "200 OK",
-                r#"{"classifications":[{"id":"1300000000000000000","description":"Spam","max_expiration_time":"2099-01-01T00:00:00+00:00","explainer_link":"https://discord.com/safety/spam","is_coppa":true,"flagged_content":[{"type":"message","content":"buy now","attachments":[{"filename":"a.png"}]}]}],"guild_classifications":[{"id":"1200000000000000000","description":"Raids","guild_metadata":{"name":"Srv","member_type":1}}],"account_standing":{"state":500},"username":"u","is_appeal_eligible":true,"is_dsa_eligible":true,"appeal_eligibility":[3],"manual_review_decided_underage":false}"#,
+                r#"{"classifications":[{"id":"1300000000000000000","description":"Spam","max_expiration_time":"2099-01-01T00:00:00+00:00","explainer_link":"https://chat.example.org/safety/spam","is_coppa":true,"flagged_content":[{"type":"message","content":"buy now","attachments":[{"filename":"a.png"}]}]}],"guild_classifications":[{"id":"1200000000000000000","description":"Raids","guild_metadata":{"name":"Srv","member_type":1}}],"account_standing":{"state":500},"username":"u","is_appeal_eligible":true,"is_dsa_eligible":true,"appeal_eligibility":[3],"manual_review_decided_underage":false}"#,
             ),
             ("400 Bad Request", r#"{"message":"Invalid token","code":20087}"#),
             ("204 No Content", ""),
@@ -433,7 +409,7 @@ mod tests {
         assert!(hub.classifications[0].appeal_status.is_none());
         assert_eq!(
             hub.classifications[0].explainer_link.as_deref(),
-            Some("https://discord.com/safety/spam")
+            Some("https://chat.example.org/safety/spam")
         );
         timeout(rest.request_suspended_review("sut", "1300000000000000000", Some(3), ""))
             .await
@@ -504,7 +480,6 @@ mod tests {
     #[tokio::test]
     async fn captcha_challenge_is_parsed_and_the_retry_carries_the_solution() {
         let (rest, server) = serve(vec![
-            ("200 OK", r#"{"fingerprint":"111.abc","assignments":[]}"#),
             (
                 "400 Bad Request",
                 r#"{"captcha_key":["captcha-required"],"captcha_sitekey":"b2b02ab5","captcha_service":"hcaptcha","captcha_rqdata":"rqd","captcha_rqtoken":"rqt","captcha_session_id":"sid"}"#,
@@ -512,10 +487,6 @@ mod tests {
             ("200 OK", r#"{"user_id":"1","token":"tok"}"#),
         ])
         .await;
-        assert_eq!(
-            timeout(rest.ensure_fingerprint()).await.as_deref(),
-            Some("111.abc")
-        );
         let err = timeout(rest.login_with("a@b.c", "pw", None))
             .await
             .unwrap_err();
@@ -528,23 +499,16 @@ mod tests {
             .unwrap();
         assert!(matches!(ok, LoginResponse::Token { token, .. } if token == "tok"));
         let seen = server.await.unwrap();
-        assert!(
-            seen[0]
-                .0
-                .starts_with("GET /experiments?with_guild_experiments=true ")
-        );
         assert_eq!(
-            seen[1].1,
+            seen[0].1,
             json!({"login":"a@b.c","password":"pw","undelete":false,"login_source":null,"gift_code_sku_id":null})
         );
-        assert_eq!(seen[2].1["undelete"], json!(true));
+        assert_eq!(seen[1].1["undelete"], json!(true));
+        assert!(!seen[0].2.contains("x-fingerprint") && !seen[0].2.contains("x-captcha-key"));
+        assert!(seen[1].2.contains("x-captcha-key: p1_key"));
         assert!(
-            seen[1].2.contains("x-fingerprint: 111.abc") && !seen[1].2.contains("x-captcha-key")
-        );
-        assert!(seen[2].2.contains("x-captcha-key: p1_key"));
-        assert!(
-            seen[2].2.contains("x-captcha-rqtoken: rqt")
-                && seen[2].2.contains("x-captcha-session-id: sid")
+            seen[1].2.contains("x-captcha-rqtoken: rqt")
+                && seen[1].2.contains("x-captcha-session-id: sid")
         );
     }
 
@@ -570,33 +534,6 @@ mod tests {
         );
         assert_eq!(body.field_error("email"), None);
         server.await.unwrap();
-    }
-
-    #[tokio::test]
-    async fn remote_auth_ticket_retries_once_the_captcha_is_solved() {
-        let (rest, server) = serve(vec![
-            ("400 Bad Request", r#"{"captcha_key":["captcha-required"],"captcha_sitekey":"site","captcha_service":"hcaptcha","captcha_rqtoken":"rqt"}"#),
-            ("200 OK", r#"{"encrypted_token":"enc"}"#),
-        ])
-        .await;
-        let solver = crate::captcha::solver(|body| async move {
-            Some(CaptchaSolution::from_challenge("solved".into(), &body))
-        });
-        let enc = timeout(crate::remote_auth::login_ticket(
-            &rest,
-            "tkt",
-            Some(&solver),
-        ))
-        .await
-        .unwrap();
-        assert_eq!(enc, "enc");
-        let seen = server.await.unwrap();
-        assert!(seen[1].0.starts_with("POST /users/@me/remote-auth/login "));
-        assert!(
-            seen[1].2.contains("x-captcha-key: solved")
-                && seen[1].2.contains("x-captcha-rqtoken: rqt")
-        );
-        assert_eq!(seen[1].1, json!({"ticket":"tkt"}));
     }
 
     #[tokio::test]
@@ -641,20 +578,6 @@ mod tests {
                 && seen[1].2.contains("x-captcha-rqtoken: rqt")
                 && seen[1].2.contains("x-captcha-session-id: sid")
         );
-    }
-
-    #[tokio::test]
-    async fn remote_auth_without_solver_reports_the_captcha() {
-        let (rest, server) = serve(vec![(
-            "400 Bad Request",
-            r#"{"captcha_key":["captcha-required"],"captcha_sitekey":"site"}"#,
-        )])
-        .await;
-        let err = timeout(crate::remote_auth::login_ticket(&rest, "tkt", None))
-            .await
-            .unwrap_err();
-        assert!(err.captcha().is_some());
-        server.await.unwrap();
     }
 
     #[test]

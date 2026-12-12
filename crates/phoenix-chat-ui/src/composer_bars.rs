@@ -334,7 +334,7 @@ pub fn dm_notice(
                         .items_center()
                         .when_some(image, |d, src| {
                             d.child(
-                                img(src)
+                                img(phoenix_api::instance::asset(src))
                                     .flex_none()
                                     .size(z(40.))
                                     .rounded(z(8.))

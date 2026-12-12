@@ -432,10 +432,7 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
         Box::new(message_ext::on_right_click(entity, msg))
     }
     fn mv_plays(key: u64) -> bool {
-        crate::ui::avatar_deco::plays(key)
-    }
-    fn mv_deco_src(deco: &SharedString, key: u64) -> SharedString {
-        crate::ui::avatar_deco::src_for(deco, key)
+        crate::ui::avatar_motion::plays(key)
     }
     fn mv_focused() -> Option<Id> {
         crate::shortcuts::message::focused().map(|f| f.1)
@@ -456,9 +453,8 @@ impl phoenix_chat_ui::message_view::ChatViewHost for PhoenixApp {
         tag: &(SharedString, Option<SharedString>),
         entity: Entity<Self>,
     ) -> AnyElement {
-        gpui::IntoElement::into_any_element(crate::ui::tag_popout::clickable(
-            chip, id, guild, tag, entity,
-        ))
+        let _ = (id, guild, tag, entity);
+        gpui::IntoElement::into_any_element(chip)
     }
     fn mv_role_icon(&self, user: Id) -> Option<(SharedString, SharedString)> {
         self.author_role_icon(user)

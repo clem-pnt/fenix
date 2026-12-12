@@ -599,33 +599,6 @@ pub fn ptt_toggled(on: bool) -> prefs::InputMode {
     }
 }
 
-fn action_button<H: VoicePanelHost>(
-    id: &'static str,
-    path: &'static str,
-    label: SharedString,
-    cx: &mut Context<H>,
-) -> impl IntoElement {
-    let hk = hover::key(id);
-    let fg = tk(idx::CONTROL_SECONDARY_TEXT_DEFAULT);
-    hover::track(div().id(id), hk)
-        .flex_1()
-        .min_w_0()
-        .h(z(32.))
-        .rounded(z(8.))
-        .border_1()
-        .border_color(c(Palette::BORDER_MUTED))
-        .bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT))
-        .node("button", || id.into())
-        .hover(|s| s.bg(tk(idx::CONTROL_SECONDARY_BACKGROUND_HOVER)))
-        .cursor_pointer()
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(asset_icon(path, 20. * phoenix_theme::zoom(), fg).into_any_element())
-        .tip(label)
-        .on_click(cx.listener(move |a, _, _, cx| a.open_activities(cx)))
-}
-
 fn camera_button<H: VoicePanelHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
     let on = flags(app.me().id).video;
     let (bg, hover, fg) = if on {
@@ -971,12 +944,6 @@ pub fn voice_panel<H: VoicePanelHost>(app: &H, cx: &mut Context<H>) -> impl Into
                 .node("toolbar", || "voice-actions".into())
                 .child(camera_button(app, cx))
                 .child(screen_button(app, cx))
-                .child(action_button(
-                    "voice-activity",
-                    ACTIVITY,
-                    t!("voice.start_activity"),
-                    cx,
-                ))
                 .child(app.soundboard_button(cx)),
         )
         .when(!states.is_empty(), |d| {

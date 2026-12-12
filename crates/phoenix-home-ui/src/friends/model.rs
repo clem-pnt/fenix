@@ -50,7 +50,7 @@ pub fn matches_query(r: &Relationship, username: &str, global: Option<&str>, q: 
             .any(|v| v.to_lowercase().contains(q))
 }
 
-pub const WUMPUS_WAVING: &str = "https://discord.com/assets/25c27c1328c986f6.svg";
+pub const WUMPUS_WAVING: &str = "25c27c1328c986f6.svg";
 
 pub const AFFINITY_RANK_MAX: u32 = 15;
 

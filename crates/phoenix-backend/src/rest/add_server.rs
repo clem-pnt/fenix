@@ -10,7 +10,7 @@ pub const CREATE: TemplateSpec = TemplateSpec {
     id: "CREATE",
     code: "2TffvPucqHkN",
     label_key: "add_server.create_own",
-    icon: "https://discord.com/assets/b30f13ee315c2568.svg",
+    icon: "b30f13ee315c2568.svg",
 };
 
 pub const TEMPLATES: &[TemplateSpec] = &[
@@ -18,37 +18,37 @@ pub const TEMPLATES: &[TemplateSpec] = &[
         id: "GAMING",
         code: "hvtBQMfw6uSJ",
         label_key: "add_server.tpl_gaming",
-        icon: "https://discord.com/assets/261f952bf028fa34.svg",
+        icon: "261f952bf028fa34.svg",
     },
     TemplateSpec {
         id: "FRIENDS",
         code: "hgM48av5Q69A",
         label_key: "add_server.tpl_friends",
-        icon: "https://discord.com/assets/d804200b134c9327.svg",
+        icon: "d804200b134c9327.svg",
     },
     TemplateSpec {
         id: "STUDY",
         code: "FbwUwRp4j8Es",
         label_key: "add_server.tpl_study",
-        icon: "https://discord.com/assets/4900b53e7b34c3a5.svg",
+        icon: "4900b53e7b34c3a5.svg",
     },
     TemplateSpec {
         id: "SCHOOL_CLUB",
         code: "Ctg7PUHcQmZu",
         label_key: "add_server.tpl_school",
-        icon: "https://discord.com/assets/2f1587b0c86b42e2.svg",
+        icon: "2f1587b0c86b42e2.svg",
     },
     TemplateSpec {
         id: "LOCAL_COMMUNITY",
         code: "64UDvRNCC52Y",
         label_key: "add_server.tpl_local",
-        icon: "https://discord.com/assets/31f3db39524533b6.svg",
+        icon: "31f3db39524533b6.svg",
     },
     TemplateSpec {
         id: "CREATORS",
         code: "6exdzMgjZgah",
         label_key: "add_server.tpl_creators",
-        icon: "https://discord.com/assets/d8fed3f03866afe2.svg",
+        icon: "d8fed3f03866afe2.svg",
     },
 ];
 

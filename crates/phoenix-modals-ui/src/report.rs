@@ -10,7 +10,7 @@ use phoenix_theme::{c, generated::idx, tok, z};
 use phoenix_ui_kit::controls::BtnKind;
 use phoenix_ui_kit::tag::Tag as _;
 
-pub const SUCCESS_ART: &str = "https://cdn.discordapp.com/assets/content/9d1441338ce9090a7c1e9fab8fe34e58daa2ab7df4ac84fa280c308869d8f27b.svg";
+pub const SUCCESS_ART: &str = "9d1441338ce9090a7c1e9fab8fe34e58daa2ab7df4ac84fa280c308869d8f27b.svg";
 
 pub const MORE_ELEMENTS: [&str; 7] = [
     "ignore_users",
@@ -429,7 +429,7 @@ pub fn legal() -> AnyElement {
         .child(
             InteractiveText::new("report-legal", styled)
                 .on_click(std::iter::once(start..end).collect(), |_, _, cx| {
-                    cx.open_url("https://discord.com/guidelines")
+                    cx.open_url("https://github.com/clem-pnt/fenix")
                 }),
         )
         .into_any_element()

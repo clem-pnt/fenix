@@ -65,7 +65,7 @@ fn own_full_profile_is_the_editor_from_every_entry_point(cx: &mut TestAppContext
         ("dm panel", |a, u, _, _, _, cx| a.open_profile_modal(u, cx)),
         ("mention", |a, u, g, at, w, cx| {
             a.open_profile(u, g, at, w, cx);
-            a.open_profile_modal_at(u, phoenix_app::ui::profile::TAB_BOARD, cx);
+            a.open_profile_modal_at(u, phoenix_app::ui::profile::TAB_FRIENDS, cx);
         }),
         ("mod view", |a, u, g, at, w, cx| {
             a.open_profile(u, g, at, w, cx);

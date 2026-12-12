@@ -2,7 +2,7 @@ use std::cell::Cell;
 
 use gpui::SharedString;
 use phoenix_backend::backend::Backend;
-use phoenix_backend::types::stream::{self, Perks, Quality};
+use phoenix_backend::types::stream::{self, Quality};
 use phoenix_backend::types::voice::{StreamSource, VoiceControl};
 use phoenix_host::AppHost;
 
@@ -46,7 +46,7 @@ pub fn set_quality(q: Quality) {
 pub fn update_quality<H: AppHost>(app: &H, q: Quality) {
     set_quality(q);
     if live(app) {
-        let (resolution, fps) = stream::resolve(q, perks(app));
+        let (resolution, fps) = stream::resolve(q);
         drop(
             app.backend()
                 .voice_control(VoiceControl::UpdateStreamQuality {
@@ -55,20 +55,6 @@ pub fn update_quality<H: AppHost>(app: &H, q: Quality) {
                     sound: q.sound,
                 }),
         );
-    }
-}
-
-pub fn perks<H: AppHost>(app: &H) -> Perks {
-    let guild_tier = app
-        .voice_channel()
-        .and_then(|c| app.channel(c))
-        .and_then(|c| c.guild)
-        .or(app.selected_guild())
-        .and_then(|g| app.guild(g))
-        .map_or(0, |g| g.boost_tier);
-    Perks {
-        nitro: app.backend().premium_tier2(),
-        guild_tier,
     }
 }
 
@@ -84,7 +70,7 @@ pub fn start<H: AppHost>(app: &H, source: StreamSource) {
         q = stream::for_camera(q);
         set_quality(q);
     }
-    let (resolution, fps) = stream::resolve(q, perks(app));
+    let (resolution, fps) = stream::resolve(q);
     drop(app.backend().voice_control(VoiceControl::StartStream {
         source,
         resolution,

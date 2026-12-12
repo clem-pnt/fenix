@@ -2,7 +2,7 @@
   "v": 10,
   "user": {"id": "100000000000000001", "username": "phoenix", "discriminator": "0", "global_name": "Phoenix", "avatar": "a_abcdef", "email": "me@example.com", "verified": true, "mfa_enabled": true, "premium_type": 2, "flags": 0, "phone": null, "bio": "", "brand_new_field": {"x": 1}},
   "session_id": "6e1a7b5f0c9d4e2f",
-  "resume_gateway_url": "wss://gateway-us-east1-b.discord.gg",
+  "resume_gateway_url": "wss://chat.example.org",
   "country_code": "FR",
   "auth_session_id_hash": "abc=",
   "users": [

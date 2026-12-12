@@ -147,47 +147,6 @@ pub fn language_row<H: SettingsHost>(app: &H, cx: &mut Context<H>) -> AnyElement
         .into_any_element()
 }
 
-pub fn connection_tiles<H: SettingsHost>(_: &H, cx: &mut Context<H>) -> AnyElement {
-    let tile = |(name, url, app): (&'static str, String, bool)| {
-        let logo = if app { 28. } else { 32. };
-        div()
-            .id(eid(format!("conn-{name}")))
-            .size(z(44.))
-            .rounded(z(8.))
-            .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .hover(|d| d.bg(c(tok(idx::BACKGROUND_MOD_NORMAL))))
-            .on_click(cx.listener(move |a, _, _, cx| {
-                a.connect_account(crate::platforms::platform_kind(name), cx)
-            }))
-            .child(
-                gpui::img(SharedString::from(url))
-                    .size(z(logo))
-                    .when(app, |i| i.rounded_full())
-                    .object_fit(gpui::ObjectFit::Contain),
-            )
-    };
-    div()
-        .flex()
-        .flex_col()
-        .pt(z(10.))
-        .pb(z(29.))
-        .gap(z(16.))
-        .child(title_text(tr("sp.cn.add")))
-        .child(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap_x(z(8.))
-                .gap_y(z(9.))
-                .children(crate::art::connections().into_iter().map(tile)),
-        )
-        .into_any_element()
-}
-
 pub fn a11y_preview<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElement {
     let me = app.me();
     let name: SharedString = if me.display_name.is_empty() {
@@ -272,7 +231,7 @@ pub fn a11y_preview<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElement 
         .child(
             div()
                 .text_color(c(tok(idx::TEXT_LINK)))
-                .child("https://discord.com/accessibility"),
+                .child("https://github.com/clem-pnt/fenix"),
         )
         .into_any_element();
     let left = div()

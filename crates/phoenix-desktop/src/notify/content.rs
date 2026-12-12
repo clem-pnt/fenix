@@ -472,7 +472,7 @@ pub fn avatar_url(guild: Option<u64>, u: &api::User, member_avatar: Option<&str>
     if let (Some(g), Some(hash)) = (guild, member_avatar) {
         return format!(
             "{}/guilds/{g}/users/{}/avatars/{hash}.png?size=128",
-            api::CDN_BASE,
+            phoenix_api::instance::base(),
             u.id
         );
     }
@@ -1038,7 +1038,7 @@ mod tests {
             avatar_url(Some(5), &user(10, "a"), Some("abc")),
             format!(
                 "{}/guilds/5/users/10/avatars/abc.png?size=128",
-                api::CDN_BASE
+                phoenix_api::instance::base()
             )
         );
         let anim = api::User {

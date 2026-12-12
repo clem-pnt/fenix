@@ -692,7 +692,7 @@ fn handle<H: DesktopHost>(cmd: Cmd, cx: &mut App) {
     match cmd {
         Cmd::Quit => H::quit(cx),
         Cmd::Open => activate(cx),
-        Cmd::Acknowledgements => cx.open_url("https://discord.com/acknowledgements"),
+        Cmd::Acknowledgements => cx.open_url("https://github.com/clem-pnt/fenix"),
         Cmd::CheckUpdates | Cmd::ToggleMute | Cmd::ToggleDeafen | Cmd::VoiceSettings => {
             if cmd == Cmd::VoiceSettings {
                 activate(cx);

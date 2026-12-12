@@ -26,16 +26,7 @@ const ERR_INVALID_INVITE: u16 = 4011;
 const ERR_INVALID_GUILD_TEMPLATE: u16 = 4017;
 
 pub fn trusted_origin(origin: &str) -> bool {
-    let Some(host) = origin.strip_prefix("https://") else {
-        return false;
-    };
-    let root = |h: &str| h == "discord.com" || h == "discordapp.com";
-    if root(host) {
-        return true;
-    }
-    host.split_once('.').is_some_and(|(sub, rest)| {
-        !sub.is_empty() && sub.bytes().all(|b| b.is_ascii_lowercase()) && root(rest)
-    })
+    reqwest::Url::parse(&phoenix_api::instance::base()).is_ok_and(|base| base.origin().ascii_serialization() == origin)
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -84,7 +75,7 @@ pub fn ready() -> Value {
         "cmd": "DISPATCH",
         "evt": "READY",
         "nonce": null,
-        "data": { "v": 1, "config": { "cdn_host": "cdn.discordapp.com", "api_endpoint": "//discord.com/api", "environment": "production" } },
+        "data": { "v": 1, "config": { "cdn_host": phoenix_api::instance::host(), "api_endpoint": phoenix_api::instance::api_base(), "environment": "production" } },
     })
 }
 
@@ -296,33 +287,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_discord_web_origins_are_trusted() {
-        assert!(trusted_origin("https://discord.com"));
-        assert!(trusted_origin("https://ptb.discord.com"));
-        assert!(trusted_origin("https://canary.discord.com"));
-        assert!(trusted_origin("https://discordapp.com"));
-        assert!(!trusted_origin("http://discord.com"));
-        assert!(!trusted_origin("https://discord.com.evil.io"));
-        assert!(!trusted_origin("https://evildiscord.com"));
-        assert!(!trusted_origin("https://a.b.discord.com"));
+    fn only_the_instance_origin_is_trusted() {
+        assert!(trusted_origin("https://fenix.aragonite.fr"));
+        assert!(!trusted_origin("https://ptb.fenix.aragonite.fr"));
+        
+        
+        assert!(!trusted_origin("http://fenix.aragonite.fr"));
+        assert!(!trusted_origin("https://fenix.aragonite.fr.evil.io"));
+        assert!(!trusted_origin("https://evilfenix.aragonite.fr"));
+        assert!(!trusted_origin("https://a.b.fenix.aragonite.fr"));
         assert!(!trusted_origin(""));
     }
 
     #[test]
     fn handshake_needs_json_v1_and_a_trusted_origin_without_client_id() {
-        let ok = parse_handshake("v=1&encoding=json", "https://discord.com");
+        let ok = parse_handshake("v=1&encoding=json", "https://fenix.aragonite.fr");
         assert_eq!(reject(&ok), None);
-        assert_eq!(reject(&parse_handshake("v=1", "https://discord.com")), None);
+        assert_eq!(reject(&parse_handshake("v=1", "https://fenix.aragonite.fr")), None);
         assert_eq!(
-            reject(&parse_handshake("v=1&encoding=etf", "https://discord.com")).map(|r| r.0),
+            reject(&parse_handshake("v=1&encoding=etf", "https://fenix.aragonite.fr")).map(|r| r.0),
             Some(CLOSE_INVALID_ENCODING)
         );
         assert_eq!(
-            reject(&parse_handshake("v=2", "https://discord.com")).map(|r| r.0),
+            reject(&parse_handshake("v=2", "https://fenix.aragonite.fr")).map(|r| r.0),
             Some(CLOSE_INVALID_VERSION)
         );
         assert_eq!(
-            reject(&parse_handshake("v=1&client_id=123", "https://discord.com")).map(|r| r.0),
+            reject(&parse_handshake("v=1&client_id=123", "https://fenix.aragonite.fr")).map(|r| r.0),
             Some(CLOSE_INVALID_CLIENTID)
         );
         assert_eq!(
@@ -385,7 +376,7 @@ mod tests {
         ))
         .unwrap();
         req.headers_mut()
-            .insert("origin", "https://discord.com".parse().unwrap());
+            .insert("origin", "https://fenix.aragonite.fr".parse().unwrap());
         let (mut ws, _) = tungstenite::client::connect(req).unwrap();
         let first: Value = serde_json::from_str(&ws.read().unwrap().into_text().unwrap()).unwrap();
         assert_eq!(first["evt"], "READY");

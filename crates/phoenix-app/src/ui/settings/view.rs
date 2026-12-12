@@ -4,7 +4,7 @@ use super::Page;
 use crate::app::PhoenixApp;
 use phoenix_settings_ui::my_account::AccountEdit;
 
-pub use phoenix_settings_ui::view::{SettingsViewHost, go_to_page, render, reset_nav};
+pub use phoenix_settings_ui::view::{SettingsViewHost, render, reset_nav};
 
 type Cx<'a> = Context<'a, PhoenixApp>;
 
@@ -51,12 +51,6 @@ impl SettingsViewHost for PhoenixApp {
         super::pages::matches(page, q)
     }
 
-    fn page_opened(&mut self, page: Page, cx: &mut Cx) {
-        if page == Page::RegisteredGames {
-            super::games::refresh(self, cx);
-        }
-    }
-
     fn close_settings(&mut self) {
         self.settings = None;
     }
@@ -96,9 +90,5 @@ impl SettingsViewHost for PhoenixApp {
 
     fn relaunch(cx: &mut gpui::App) {
         crate::hwaccel::relaunch(cx);
-    }
-
-    fn settings_overlays(cx: &mut Cx) -> Option<AnyElement> {
-        super::authorized_apps::confirm_modal(cx)
     }
 }

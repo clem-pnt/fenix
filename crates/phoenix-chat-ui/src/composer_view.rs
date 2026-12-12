@@ -1,12 +1,11 @@
 use gpui::{AnyElement, Context, Entity, IntoElement, SharedString, Window, prelude::*};
-use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::home::RelationshipKind;
 use phoenix_model::{Channel, ChannelKind, Id};
 use phoenix_theme::{c, generated::idx, tok};
 use phoenix_ui_kit::{
     context_menu::MenuItem,
     controls::{BtnKind, button_sm},
-    hover_buttons::{composer_button, composer_button_ext, composer_button_full},
+    hover_buttons::{composer_button, composer_button_full},
     icon::Icon,
     tag::Tag as _,
 };
@@ -18,7 +17,7 @@ use crate::composer_input::{
 };
 use crate::state::{PendingFile, Tray};
 use crate::voice_msg_view::VoiceMsgHost;
-use crate::{app_launcher, autocomplete_state, composer_bars, slash_state, tk, voice_msg_view};
+use crate::{autocomplete_state, composer_bars, slash_state, tk, voice_msg_view};
 
 pub trait ChatSlices: phoenix_home_ui::slices::UiSlices {
     fn chat_mut(&mut self) -> &mut crate::state::ChatState;
@@ -257,8 +256,7 @@ pub fn placeholder<H: ComposerHost>(app: &H) -> SharedString {
     }
 }
 
-const SYSTEM_DM_IMAGE: &str = "https://discord.com/assets/f13bb5d4ef6ec865.svg";
-const SYSTEM_DM_ARTICLE: &str = "360036118732";
+const SYSTEM_DM_IMAGE: &str = "f13bb5d4ef6ec865.svg";
 
 fn system_dm_notice<H: ComposerHost>(app: &H) -> Option<AnyElement> {
     let user = app.cmp_dm_peer()?;
@@ -270,12 +268,7 @@ fn system_dm_notice<H: ComposerHost>(app: &H) -> Option<AnyElement> {
         phoenix_i18n::t!("chat.system_dm_learn"),
         BtnKind::Secondary,
     )
-    .on_click(|_, _, cx| {
-        cx.open_url(&format!(
-            "https://support.discord.com/hc/{}/articles/{SYSTEM_DM_ARTICLE}",
-            phoenix_i18n::locale().to_lowercase()
-        ))
-    });
+    .on_click(|_, _, cx| cx.open_url("https://github.com/clem-pnt/fenix"));
     Some(composer_bars::dm_notice(
         Some(SYSTEM_DM_IMAGE),
         phoenix_i18n::t!("chat.system_dm_notice"),
@@ -309,9 +302,7 @@ fn render_text_area<H: ComposerHost>(
     let area = app.composer().clone();
     let placeholder_text = placeholder(app);
     let placeholder_empty = area.read(cx).value().is_empty();
-    let (remaining, show_count) = char_count(
-        app.backend().premium_tier2(),
-        area.read(cx).value().chars().count() as i64,
+    let (remaining, show_count) = char_count(area.read(cx).value().chars().count() as i64,
     );
     let reply = reply_bar(app, cx);
     let sched = if reply.is_none() {
@@ -349,17 +340,6 @@ fn render_text_area<H: ComposerHost>(
         )
     });
     let mut buttons = Vec::new();
-    if app.backend().commerce() {
-        buttons.push(
-            composer_button_ext("gift", Icon::Gift, 20., false)
-                .node("button", || "composer-gift".into())
-                .on_click(cx.listener(|a: &mut H, _, _, cx| {
-                    let recipient = a.cmp_dm_peer();
-                    a.open_gift_nitro(recipient, cx);
-                }))
-                .into_any_element(),
-        );
-    }
     if full_buttons() {
         buttons.push(
             composer_button("gif", Icon::Gif)
@@ -388,14 +368,6 @@ fn render_text_area<H: ComposerHost>(
             .on_click(cx.listener(|a: &mut H, _, _, cx| a.open_composer_emoji(cx)))
             .into_any_element()
     });
-    buttons.push(
-        ci::apps_button(
-            app_launcher::anchor_probe(),
-            |a: &mut H, w, cx| app_launcher::toggle(a, w, cx),
-            cx,
-        )
-        .into_any_element(),
-    );
     let send = show_send_button.then(|| {
         composer_bars::send_button(can_send, |a: &mut H, w, cx| a.submit_composer(w, cx), cx)
             .node("button", || "composer-send".into())

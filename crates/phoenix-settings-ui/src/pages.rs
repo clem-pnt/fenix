@@ -21,8 +21,6 @@ use crate::view::SettingsViewHost;
 pub trait PagesHost: SettingsViewHost + crate::keybinds_view::KeybindsHost {
     const CLIPS: &'static [B<Self>];
     const OVERLAY: &'static [B<Self>];
-    fn connections(&self, cx: &mut Context<Self>) -> AnyElement;
-    fn authorized_apps(&self, cx: &mut Context<Self>) -> AnyElement;
     fn open_update(window: &mut Window);
 }
 
@@ -57,44 +55,6 @@ impl<H: PagesHost> Pages<H> {
             B::Sound("snd-reconnect", "sp.snd.reconnect"),
         ],
     )];
-
-    pub const GAMES: &'static [B<H>] = &[
-        B::Title("sp.rg.current"),
-        B::Custom("sp.rg.none", crate::games::current::<H>),
-        B::Divider,
-        B::Title("sp.rg.added"),
-        B::Lead("sp.rg.igdb"),
-        B::Custom("sp.rg.added", crate::games::added::<H>),
-        B::Divider,
-        B::Related(
-            "user-profile",
-            "settings.page.activity",
-            "sp.rg.related_d",
-            Page::ActivityPrivacy,
-        ),
-    ];
-
-    pub const NITRO: &'static [B<H>] = &[B::Custom("sp.ni.title", crate::nitro::page::<H>)];
-
-    pub const BOOST: &'static [B<H>] = &[B::Custom("sp.bo.title", crate::boost::page::<H>)];
-
-    pub const SUBSCRIPTIONS: &'static [B<H>] =
-        &[B::Custom("sp.su.title", crate::gift::subscriptions::<H>)];
-
-    pub const GIFTS: &'static [B<H>] = &[
-        B::Custom("sp.gi.buy", crate::gift::promo::<H>),
-        B::Divider,
-        B::Title("sp.gi.codes"),
-        B::Custom("sp.gi.code_label", crate::gift::redeem::<H>),
-        B::Divider,
-        B::Title("sp.gi.badge"),
-        B::Custom("sp.gi.footer", crate::gift::badges::<H>),
-        B::Divider,
-        B::Title("sp.gi.bought"),
-        B::Custom("sp.gi.none", crate::gift::purchased::<H>),
-    ];
-
-    pub const BILLING: &'static [B<H>] = crate::billing_view::Billing::<H>::PAGE;
 
     pub const DATA: &'static [B<H>] = &[
         B::Title("sp.data.t1"),
@@ -151,12 +111,6 @@ impl<H: PagesHost> Pages<H> {
             "sp.data.request_b",
             false,
         ),
-        B::Related(
-            "game-controller",
-            "sp.games",
-            "sp.games_d",
-            Page::RegisteredGames,
-        ),
         B::Divider,
         B::Title("sp.data.t2"),
         B::Lead("sp.data.t2_d"),
@@ -202,9 +156,7 @@ impl<H: PagesHost> Pages<H> {
             Bind::Pref(false),
         ),
         B::Custom("sp.ap.defaults", theme_row::<H>),
-        B::Custom("sp.ap.banner", crate::appearance::theme_banner::<H>),
-        B::Custom("sp.ap.limited", crate::appearance::limited_theme::<H>),
-        B::Custom("sp.ap.colors", crate::appearance::nitro_themes::<H>),
+        B::Custom("sp.ap.colors", crate::appearance::color_themes::<H>),
         B::Switch("theme-devices", "sp.ap.sync_devices", "", Bind::Pref(true)),
         B::Switch(
             "theme-profiles",
@@ -218,8 +170,6 @@ impl<H: PagesHost> Pages<H> {
             "sp.ap.a11y_d",
             Page::Accessibility,
         ),
-        B::Divider,
-        B::Custom("sp.ap.icon", crate::appearance::nitro_app_icon::<H>),
         B::Divider,
         B::Title("sp.ap.t2"),
         B::Legend("sp.ap.media"),
@@ -576,12 +526,6 @@ impl<H: PagesHost> Pages<H> {
         B::Switch("act-online", "sp.at.online", "sp.at.online_d", Bind::Proto),
         B::Switch("act-status", "sp.at.status", "sp.at.status_d", Bind::Proto),
         B::Switch("act-stream", "sp.at.stream", "sp.at.stream_d", Bind::Proto),
-        B::Related(
-            "game-controller",
-            "sp.games",
-            "sp.games_d",
-            Page::RegisteredGames,
-        ),
         B::Divider,
         B::Title("sp.at.t2"),
         B::Radios(
@@ -613,29 +557,12 @@ impl<H: PagesHost> Pages<H> {
         B::Switch("act-voice", "sp.at.voice", "sp.at.voice_d", Bind::Proto),
     ];
 
-    pub const CONNECTIONS: &'static [B<H>] = &[
-        B::Title("sp.cn.t1"),
-        B::Lead("sp.cn.t1_d"),
-        B::Custom("sp.cn.add", crate::system_view::connection_tiles::<H>),
-        B::Custom("sp.cn.empty", H::connections),
-        B::Divider,
-        B::Title("sp.cn.t2"),
-        B::Lead("sp.cn.t2_d"),
-        B::Custom("sp.cn.t2", H::authorized_apps),
-    ];
-
     pub const DEVELOPER: &'static [B<H>] = &[
         B::Switch(
             "dev-mode",
             "settings.advanced.dev_mode",
             "sp.dv.mode_d",
             Bind::Synced(|s| s.developer_mode, SettingsPatch::DeveloperMode),
-        ),
-        B::Switch(
-            crate::test_mode::ID,
-            "sp.dv.test",
-            "sp.dv.test_d",
-            Bind::Os(crate::test_mode::is_active, crate::test_mode::request),
         ),
         B::Switch(
             PROTECTED_WRITES,
@@ -665,17 +592,10 @@ impl<H: PagesHost> Pages<H> {
             Page::System | Page::Keybinds => Self::SYSTEM,
             Page::Language => Self::LANGUAGE,
             Page::ActivityPrivacy => Self::ACTIVITY,
-            Page::Connections => Self::CONNECTIONS,
             Page::Advanced => Self::DEVELOPER,
             Page::Profiles => Self::PROFILES,
-            Page::RegisteredGames => Self::GAMES,
             Page::Clips => H::CLIPS,
             Page::GameOverlay => H::OVERLAY,
-            Page::Nitro => Self::NITRO,
-            Page::ServerBoost => Self::BOOST,
-            Page::Subscriptions => Self::SUBSCRIPTIONS,
-            Page::GiftInventory => Self::GIFTS,
-            Page::Billing => Self::BILLING,
             _ => Self::NONE,
         }
     }

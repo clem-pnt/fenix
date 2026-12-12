@@ -93,12 +93,6 @@ impl<H: SettingsHost> Pages<H> {
             ],
             Pick::Proto,
         ),
-        B::Related(
-            "apps",
-            "sp.cs.authorized",
-            "sp.cs.authorized_d",
-            Page::Connections,
-        ),
         B::Divider,
         B::Title("sp.cs.t6"),
         B::Lead("sp.cs.t6_d"),

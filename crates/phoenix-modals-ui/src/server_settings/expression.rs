@@ -163,7 +163,8 @@ fn emoji_table<H: ModalsHost>(
         let focus = input.clone();
         let anim = e.get("animated").and_then(Value::as_bool).unwrap_or(false);
         let url: SharedString = format!(
-            "https://cdn.discordapp.com/emojis/{id}.{}?size=64",
+            "{}/emojis/{id}.{}?size=64",
+            phoenix_api::instance::base(),
             if anim { "gif" } else { "webp" }
         )
         .into();
@@ -411,7 +412,8 @@ fn sticker_card<H: ModalsHost>(i: usize, st: &Value, cx: &mut Cx<H>) -> AnyEleme
             div().size(z(72.)).into_any_element()
         } else {
             gpui::img(SharedString::from(format!(
-                "https://media.discordapp.net/stickers/{id}.{ext}?size=160"
+                "{}/stickers/{id}.{ext}?size=160",
+                phoenix_api::instance::base()
             )))
             .size(z(72.))
             .object_fit(gpui::ObjectFit::Contain)
@@ -756,21 +758,6 @@ pub fn stickers<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement
                 )
                 .into_any_element(),
             )
-        } else if level == t as usize && level < 3 {
-            Some(
-                kit::btn_sm(
-                    "ss-sticker-unlock",
-                    phoenix_i18n::t!("gs.st.unlock"),
-                    BtnKind::Primary,
-                )
-                .on_click(cx.listener(|_, _, _, cx| {
-                    if let Some(g) = super::with_state(|s| s.guild) {
-                        (super::hooks::get().boost_layer)(g);
-                    }
-                    cx.notify();
-                }))
-                .into_any_element(),
-            )
         } else {
             None
         };
@@ -917,7 +904,8 @@ pub fn soundboard<H: ModalsHost>(_app: &H, s: &State, cx: &mut Cx<H>) -> AnyElem
             snd.get("emoji_name").and_then(Value::as_str),
         ) {
             (Some(id), _) => gpui::img(SharedString::from(format!(
-                "https://cdn.discordapp.com/emojis/{id}.webp?size=48"
+                "{}/emojis/{id}.webp?size=48",
+                phoenix_api::instance::base()
             )))
             .size(z(24.))
             .into_any_element(),

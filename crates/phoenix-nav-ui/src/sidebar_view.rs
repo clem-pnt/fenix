@@ -15,18 +15,16 @@ use phoenix_ui_kit::{
 use crate::{
     channel_dnd,
     channel_list::{
-        BoostMenu, DraggedChannel, ROW_RADIUS, boost_goal, boost_goal_max, reorder_line, t,
+        DraggedChannel, ROW_RADIUS, reorder_line, t,
     },
     rail_host::RailHost,
 };
 
-pub trait SidebarHost: RailHost + phoenix_shop_ui::host::QuestHost {
+pub trait SidebarHost: RailHost {
     fn favorites_view(&self) -> bool {
         self.side().favorites_view
     }
     fn open_favorites_add(pos: Point<Pixels>, window: &mut Window);
-    fn open_boost_bar_menu(guild: Id, pos: Point<Pixels>, window: &mut Window);
-    fn open_boost_layer(guild: Id);
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id>;
     fn favorites_guild() -> Id {
         crate::favorites::GUILD
@@ -39,15 +37,6 @@ pub trait SidebarHost: RailHost + phoenix_shop_ui::host::QuestHost {
     fn open_guide(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_events(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_community(&mut self, guild: Id, cx: &mut Context<Self>);
-    fn quest_probe() -> AnyElement {
-        phoenix_shop_ui::quest_bar::host_probe()
-    }
-    fn quest_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        phoenix_shop_ui::quest_bar::render(self, cx)
-    }
-    fn quest_overlay(&self, bottom: f32, inset: f32, cx: &mut Context<Self>) -> Option<AnyElement> {
-        phoenix_shop_ui::quest_bar::overlay(self, bottom, inset, cx)
-    }
     fn voice_panel(&self, cx: &mut Context<Self>) -> Option<AnyElement>;
     fn clips_activity(&self, cx: &mut Context<Self>) -> Option<AnyElement>;
 }
@@ -364,7 +353,6 @@ pub fn sync_prompt<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEl
 
 pub fn guild_top<H: SidebarHost>(app: &H, entity: Entity<H>, cx: &App) -> impl IntoElement {
     let ev_entity = entity.clone();
-    let boost_entity = entity.clone();
     let perms = app
         .selected_guild()
         .map(|g| app.backend().guild_permissions(g))
@@ -440,21 +428,6 @@ pub fn guild_top<H: SidebarHost>(app: &H, entity: Entity<H>, cx: &App) -> impl I
         .pt(z(12.))
         .flex()
         .flex_col()
-        .children(app.selected_guild().and_then(|g| {
-            let (n, on) = app.backend().guild_boosts(g)?;
-            let menu: Option<BoostMenu> = app.is_admin(g).then(|| {
-                Box::new(move |pos: Point<Pixels>, w: &mut Window, _: &mut App| {
-                    H::open_boost_bar_menu(g, pos, w)
-                }) as BoostMenu
-            });
-            boost_goal(
-                n,
-                on,
-                boost_goal_max(&app.guild_features(g)),
-                Box::new(move |_: &mut Window, _: &mut App| H::open_boost_layer(g)),
-                menu,
-            )
-        }))
         .when(guide, |d| {
             let ent = entity.clone();
             d.child(
@@ -515,26 +488,6 @@ pub fn guild_top<H: SidebarHost>(app: &H, entity: Entity<H>, cx: &App) -> impl I
                 false,
             ))
         })
-        .when(app.backend().commerce(), |d| {
-            d.child(
-                div()
-                    .id("g-boosts-open")
-                    .on_click(move |_, _, cx| {
-                        boost_entity.update(cx, |a, cx| {
-                            if let Some(g) = a.selected_guild() {
-                                H::open_boost_layer(g);
-                                cx.notify();
-                            }
-                        })
-                    })
-                    .child(item(
-                        "g-boosts",
-                        "boost",
-                        phoenix_i18n::t!("guild.top.boosts"),
-                        false,
-                    )),
-            )
-        })
         .child(
             div()
                 .mt(z(space::sm() - 1.))
@@ -572,7 +525,6 @@ pub fn panels<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement 
 }
 
 pub fn panels_body<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
-    let spacing = panels_spacing();
     div()
         .w_full()
         .relative()
@@ -596,9 +548,7 @@ pub fn panels_body<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> impl IntoEle
                 .border_color(c(Palette::APP_FRAME_BORDER))
                 .bg(frame_bg(Palette::BG_SECONDARY)),
         )
-        .child(H::quest_probe())
         .child(panels_card(app, cx))
-        .children(app.quest_overlay(spacing + 1. + m::USER_PANEL_H, spacing + 1., cx))
 }
 
 fn panels_card<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement {
@@ -618,7 +568,6 @@ fn panels_card<H: SidebarHost>(app: &H, cx: &mut Context<H>) -> impl IntoElement
     .flex()
     .flex_col()
     .children(fixed_layer(Level::Highest, z(7.)))
-    .children(app.quest_bar(cx))
     .children(app.voice_panel(cx))
     .children(app.clips_activity(cx))
     .child(crate::user_panel::render(app, cx))

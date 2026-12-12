@@ -509,8 +509,8 @@ mod tests {
     #[test]
     fn sample_url_is_static_png() {
         assert_eq!(
-            sample_url("https://cdn.discordapp.com/avatars/1/a_abc.gif?size=80").as_deref(),
-            Some("https://cdn.discordapp.com/avatars/1/a_abc.png?size=128")
+            sample_url("https://fenix.aragonite.fr/avatars/1/a_abc.gif?size=80").as_deref(),
+            Some("https://fenix.aragonite.fr/avatars/1/a_abc.png?size=128")
         );
         assert!(sample_url("https://example.com/x.png").is_none());
     }

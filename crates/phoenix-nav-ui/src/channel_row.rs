@@ -32,8 +32,6 @@ pub struct ChannelRowParts {
     pub name: AnyElement,
     pub system_tag: Option<AnyElement>,
     pub server_tag: Option<AnyElement>,
-    pub width_probe: Option<AnyElement>,
-    pub nameplate: Option<AnyElement>,
     pub deco_guard: Option<AnyElement>,
     pub dm_sub: Option<AnyElement>,
     pub members: Option<SharedString>,
@@ -304,7 +302,6 @@ pub fn channel_row<H: RailHost>(app: &H, entity: &Entity<H>, id: Id) -> AnyEleme
             })
             .relative()
             .children(more_popout)
-            .children(p.nameplate)
             .child(if guild_dim {
                 div()
                     .flex_none()
@@ -353,7 +350,6 @@ pub fn channel_row<H: RailHost>(app: &H, entity: &Entity<H>, id: Id) -> AnyEleme
                                     .child(p.name)
                                     .children(p.system_tag)
                                     .children(p.server_tag)
-                                    .children(p.width_probe),
                             ),
                     )
                     .when(status_line, |d| {

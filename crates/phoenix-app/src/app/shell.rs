@@ -92,16 +92,6 @@ impl PhoenixApp {
             );
         }
         push(&mut v, ui::settings::render(self, window, cx));
-        push(
-            &mut v,
-            ui::boost_layer::render(self, window, cx).map(|e| {
-                if crate::actions::with_modal(|m| m.is_some()) {
-                    gpui::deferred(e).with_priority(27).into_any_element()
-                } else {
-                    e
-                }
-            }),
-        );
         push(&mut v, ui::chat::panels::overlays(self, cx));
         push(&mut v, ui::home::overlay(self, window, cx));
         if let Some(sw) = self.switcher.as_ref() {
@@ -113,12 +103,10 @@ impl PhoenixApp {
         }
         push(&mut v, ui::autocomplete::render_for_edit(self, window, cx));
         push(&mut v, ui::pickers::render_overlays(self, window, cx));
-        push(&mut v, ui::chat::app_launcher::render(self, window, cx));
         push(&mut v, ui::profile::overlays(self, window, cx));
         if viewer_on_profile {
             push(&mut v, ui::image_viewer::render(window, cx));
         }
-        push(&mut v, ui::tag_popout::render(self, window, cx));
         push(&mut v, ui::components::overlays(self, window, cx));
         push(&mut v, ui::voice_panel::overlays(self, window, cx));
         push(&mut v, ui::pip::render(self, window, cx));
@@ -132,7 +120,6 @@ impl PhoenixApp {
         }
         push(&mut v, ui::window_chrome::resize_handles(window));
         push(&mut v, ui::incoming_call::render(self, cx));
-        push(&mut v, phoenix_captcha::render(window, cx));
         if ui::a11y::on() {
             v.push(ui::a11y::announcer().into_any_element());
         }

@@ -425,11 +425,8 @@ fn voice_switch_warning_follows_the_setting(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn server_preview_opens_a_readable_channel_and_returns_to_discovery(cx: &mut TestAppContext) {
-    use phoenix_app::{
-        backend::AppEvent,
-        ui::{discovery, join_flow},
-    };
+fn server_preview_opens_a_readable_channel_and_leaves_on_delete(cx: &mut TestAppContext) {
+    use phoenix_app::{backend::AppEvent, ui::join_flow};
 
     let mut h = setup(cx);
     h.act(|app, _, cx| {
@@ -459,45 +456,7 @@ fn server_preview_opens_a_readable_channel_and_returns_to_discovery(cx: &mut Tes
         app.handle_event(AppEvent::GuildDelete(guild), cx);
         assert!(!join_flow::is_lurking(guild));
         assert!(!app.guilds.iter().any(|g| g.id == guild));
-        assert_eq!(discovery::current(), Some(discovery::Tab::Servers));
-        discovery::close();
     });
-}
-
-#[gpui::test]
-fn server_tag_opens_from_the_full_profile(cx: &mut TestAppContext) {
-    let mut h = setup(cx);
-    let guild_id = h.act(|app, _, cx| {
-        let guild_id = app.sel.guild.unwrap();
-        let user = app
-            .users
-            .values_mut()
-            .find(|u| !u.bot && u.id != app.me.id)
-            .unwrap();
-        user.tag = Some(("TEST".into(), None));
-        user.tag_guild = Some(guild_id);
-        let user_id = user.id;
-        app.open_profile_modal(user_id, cx);
-        guild_id
-    });
-    let center = h
-        .vcx
-        .debug_bounds("profile-server-tag")
-        .expect("profile tag is visible")
-        .center();
-    let zoom = h.vcx.update(|window, _| window.page_zoom());
-    let position = gpui::point(center.x * zoom, center.y * zoom);
-    let modifiers = gpui::Modifiers::none();
-    h.vcx
-        .simulate_mouse_move(position, None::<gpui::MouseButton>, modifiers);
-    h.vcx.run_until_parked();
-    h.vcx.simulate_click(position, modifiers);
-    assert!(h.act(|app, _, _| {
-        app.people
-            .tag_popout
-            .as_ref()
-            .is_some_and(|popout| popout.guild_id == guild_id)
-    }));
 }
 
 #[gpui::test]

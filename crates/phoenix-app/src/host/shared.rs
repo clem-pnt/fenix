@@ -23,10 +23,6 @@ impl SharedHost for PhoenixApp {
         ui::chat::rich_input::insert_mention(self, raw, window, cx);
     }
 
-    fn open_shop(&mut self, cx: &mut Context<Self>) {
-        self.open_home_view(ui::home::data::HomeView::Shop, cx);
-    }
-
     fn cached_user(&self, id: Id) -> Option<&User> {
         self.users.get(&id)
     }
@@ -90,10 +86,6 @@ impl SharedHost for PhoenixApp {
         ui::components::markdown(self, text)
     }
 
-    fn connection_icon(kind: &str) -> Option<(String, bool)> {
-        ui::settings::art::connection_icon(kind)
-    }
-
     fn open_profile_modal(&mut self, user: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_profile_modal(self, user, cx)
     }
@@ -114,10 +106,6 @@ impl SharedHost for PhoenixApp {
         ui::call_view::stream_key_in(self, owner)
     }
 
-    fn open_quests_home(&mut self, cx: &mut Context<Self>) {
-        self.open_home_view(ui::home::data::HomeView::Quests, cx)
-    }
-
     fn dm_ids(&self) -> &[Id] {
         &self.dms
     }
@@ -128,10 +116,6 @@ impl SharedHost for PhoenixApp {
 
     fn sidebar_width() -> f32 {
         ui::sidebar_resize::width()
-    }
-
-    fn open_shop_home(&mut self, cx: &mut Context<Self>) {
-        self.open_home_view(ui::home::data::HomeView::Shop, cx);
     }
 
     fn streamer_hides_info(&self) -> bool {

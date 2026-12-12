@@ -5,7 +5,7 @@ pub use phoenix_chat_ui::autocomplete::{
 };
 pub use phoenix_chat_ui::autocomplete_flow::{accept, on_key, refresh, suggestions};
 pub use phoenix_chat_ui::autocomplete_state::{
-    Active, Autocomplete, Item, MAX, dismiss, edit_box_probe, game_items, games_arrived, insertion,
+    Active, Autocomplete, Item, MAX, dismiss, edit_box_probe, insertion,
     render, render_for_edit,
 };
 

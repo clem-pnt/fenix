@@ -488,7 +488,7 @@ mod tests {
     #[test]
     fn url_building() {
         let i = VoiceConnectInfo {
-            endpoint: "c-abc.discord.media:443".into(),
+            endpoint: "c-abc.voice.example.org:443".into(),
             server_id: "1".into(),
             user_id: "2".into(),
             session_id: "s".into(),
@@ -496,6 +496,6 @@ mod tests {
             max_dave_protocol_version: 0,
             stream: false,
         };
-        assert_eq!(i.url(), "wss://c-abc.discord.media:443/?v=8");
+        assert_eq!(i.url(), "wss://c-abc.voice.example.org:443/?v=8");
     }
 }

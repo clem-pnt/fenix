@@ -22,7 +22,6 @@ pub(super) fn wire(
     let mut subs = Vec::new();
     subs.push(cx.observe_window_activation(window, |this, window, cx| {
         let active = window.is_window_active();
-        this.profile_fx_clock.set_active(active);
         if !active {
             ui::states::blur_all();
         }
@@ -81,7 +80,6 @@ pub(super) fn wire(
         let _ = tx.unbounded_send((crate::perf::stamp(), ev));
     });
     backend.set_event_sink(crate::demo_account::gated(sink));
-    phoenix_captcha::install(cx);
     cx.spawn(async move |this, cx| {
         while let Some(ev) = rx.next().await {
             let mut batch = vec![ev];

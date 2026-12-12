@@ -143,7 +143,7 @@ mod imp {
         );
         let qa = qa_mode();
         // FENIX_INSTANCE + FENIX_TOKEN: render a real session on a self-hosted Fenix instance.
-        let fenix = phoenix_api::instance::is_fenix();
+        let fenix = std::env::var_os(phoenix_api::instance::ENV).is_some();
         anyhow::ensure!(
             !(fenix && qa),
             "the qa host targets Discord, unset FENIX_INSTANCE"

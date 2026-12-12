@@ -9,10 +9,10 @@ use crate::{
     links::attachment_id,
 };
 
-pub const ACKNOWLEDGEMENTS_URL: &str = "https://discord.com/acknowledgements";
-pub const SUPPORT_URL: &str = "https://support.discord.com";
-pub const PRIVACY_URL: &str = "https://discord.com/privacy";
-pub const TERMS_URL: &str = "https://discord.com/terms";
+pub const ACKNOWLEDGEMENTS_URL: &str = "https://github.com/clem-pnt/fenix";
+pub const SUPPORT_URL: &str = "https://github.com/clem-pnt/fenix";
+pub const PRIVACY_URL: &str = "https://github.com/clem-pnt/fenix";
+pub const TERMS_URL: &str = "https://github.com/clem-pnt/fenix";
 
 pub fn settings_more_items<H: MenusHost>(e: &Entity<H>) -> Vec<MenuItem> {
     let url = |label: SharedString, url: &'static str| {

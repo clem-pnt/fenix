@@ -295,12 +295,12 @@ pub fn stream_mute_shown(own: bool, has_video: bool, width: f32, muted: bool) ->
     !own && has_video && (width > 220. || muted)
 }
 
-pub fn stream_empty_preview(light: bool) -> &'static str {
-    if light {
-        "https://discord.com/assets/bc689a4cf705a445.svg"
+pub fn stream_empty_preview(light: bool) -> String {
+    phoenix_api::instance::asset(if light {
+        "bc689a4cf705a445.svg"
     } else {
-        "https://discord.com/assets/6b1a461f35c05c7a.svg"
-    }
+        "6b1a461f35c05c7a.svg"
+    })
 }
 
 pub fn voice_status_icon(

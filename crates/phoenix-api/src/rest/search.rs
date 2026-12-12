@@ -801,7 +801,7 @@ impl Sticker {
             4 => "gif",
             _ => "png",
         };
-        format!("{}/stickers/{}.{ext}", crate::models::CDN_BASE, self.id)
+        format!("{}/stickers/{}.{ext}", crate::instance::base(), self.id)
     }
 }
 

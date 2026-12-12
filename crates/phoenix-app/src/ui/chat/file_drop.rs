@@ -181,7 +181,7 @@ mod tests {
             ])
         );
         assert_eq!(
-            crate::ui::chat::state::file_uris("https://discord.com/x"),
+            crate::ui::chat::state::file_uris("https://chat.example.org/x"),
             None
         );
     }

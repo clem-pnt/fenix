@@ -6,7 +6,7 @@ pub fn begin_frame() {
     phoenix_ui_kit::popout_motion::set_full_layer_open(full_layer_open);
     phoenix_ui_kit::tag::set_enabled(crate::automation::allowed);
     phoenix_ui_kit::hover::begin_frame();
-    phoenix_ui_kit::deco::sweep(frame());
+    phoenix_ui_kit::motion::sweep(frame());
 }
 
 fn full_layer_open() -> bool {

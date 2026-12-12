@@ -181,6 +181,8 @@ CREATE TABLE user_settings_proto (
     PRIMARY KEY (user_id, type)
 );
 "#,
+    "ALTER TABLE users ADD COLUMN banner TEXT;
+     ALTER TABLE users ADD COLUMN pronouns TEXT NOT NULL DEFAULT '';",
 ];
 
 /// Applies the migrations not yet applied, up to `upto` (exclusive).

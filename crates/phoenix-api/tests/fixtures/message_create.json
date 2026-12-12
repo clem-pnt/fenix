@@ -16,7 +16,7 @@
   "member": {"roles": ["500000000000000001"], "nick": "Bobby", "joined_at": "2021-01-01T00:00:00+00:00", "deaf": false, "mute": false, "flags": 0},
   "mentions": [{"id": "200000000000000002", "username": "alice", "discriminator": "0", "global_name": "Alice", "avatar": null, "member": {"roles": [], "joined_at": "2021-01-01T00:00:00+00:00", "nick": null, "deaf": false, "mute": false}}],
   "attachments": [
-    {"id": "710000000000000001", "filename": "crab.png", "size": 51234, "url": "https://cdn.discordapp.com/attachments/1/2/crab.png", "proxy_url": "https://media.discordapp.net/attachments/1/2/crab.png", "width": 640, "height": 480, "content_type": "image/png", "placeholder": "abc", "placeholder_version": 1},
+    {"id": "710000000000000001", "filename": "crab.png", "size": 51234, "url": "https://fenix.aragonite.fr/attachments/1/2/crab.png", "proxy_url": "https://fenix.aragonite.fr/attachments/1/2/crab.png", "width": 640, "height": 480, "content_type": "image/png", "placeholder": "abc", "placeholder_version": 1},
     {"id": "710000000000000002", "filename": "voice-message.ogg", "size": 9000, "url": "u", "proxy_url": "p", "content_type": "audio/ogg", "duration_secs": 3.5, "waveform": "AAAA", "flags": 8192}
   ],
   "embeds": [

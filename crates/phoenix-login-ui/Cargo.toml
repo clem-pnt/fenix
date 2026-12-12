@@ -20,4 +20,3 @@ phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }
-qrcode = { version = "0.14", default-features = false }

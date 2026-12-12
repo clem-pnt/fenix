@@ -1,7 +1,5 @@
 pub mod art;
 pub mod clan_badges;
-pub use phoenix_base::discord_cache as cache;
-pub use phoenix_base::discord_cache::discord_caches;
 mod embedded;
 pub mod emoji_sprite;
 pub mod lottie_icons;

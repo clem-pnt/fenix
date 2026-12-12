@@ -499,7 +499,7 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
                         .flex()
                         .gap(z(20.))
                         .child(div().flex_1().min_w_0().child(field(phoenix_i18n::t!("gs.eng.server_id"), None, copy_input("ss-copy-id", gid.clone(), cx))))
-                        .child(div().flex_1().min_w_0().child(field(phoenix_i18n::t!("gs.eng.json_api"), None, copy_input("ss-copy-json", format!("https://discord.com/api/guilds/{gid}/widget.json"), cx)))),
+                        .child(div().flex_1().min_w_0().child(field(phoenix_i18n::t!("gs.eng.json_api"), None, copy_input("ss-copy-json", format!("{}/guilds/{gid}/widget.json", phoenix_api::instance::api_base()), cx)))),
                 )
                 .child(div().my(z(24.)).h(z(1.)).bg(c(tok(idx::BORDER_SUBTLE))))
                 .child(
@@ -509,7 +509,7 @@ pub fn render<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
                             Some(phoenix_i18n::t!("gs.eng.premade_desc")),
                             copy_input(
                                 "ss-copy-html",
-                                format!(r#"<iframe src="https://discord.com/widget?id={gid}&theme=dark" width="350" height="500" allowtransparency="true" frameborder="0" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe>"#),
+                                format!(r#"<iframe src="{base}/widget?id={gid}&theme=dark" width="350" height="500" allowtransparency="true" frameborder="0" sandbox="allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts"></iframe>"#, base = phoenix_api::instance::base()),
                                 cx,
                             ),
                         )),

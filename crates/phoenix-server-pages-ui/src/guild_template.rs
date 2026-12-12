@@ -59,7 +59,7 @@ thread_local! {
 
 pub const MODAL_MIN_CONTAINER: f32 = 1080.;
 pub const MODAL_MAX_W: f32 = 1280.;
-pub const GUIDELINES_URL: &str = "https://discord.com/guidelines";
+pub const GUIDELINES_URL: &str = "https://github.com/clem-pnt/fenix";
 
 pub fn modal_width(viewport: f32) -> f32 {
     if viewport >= MODAL_MIN_CONTAINER {
@@ -153,13 +153,13 @@ pub fn usage_text(count: u64, creator: Option<&str>) -> SharedString {
         (1, None) => phoenix_i18n::t!("guild_template.usage_one"),
         (n, None) => phoenix_i18n::t!(
             "guild_template.usage_other",
-            count = phoenix_home_ui::discovery::group_digits(n)
+            count = phoenix_chat_ui::group_digits(n)
         ),
         (0, Some(c)) => phoenix_i18n::t!("guild_template.usage_zero_by", creator = c),
         (1, Some(c)) => phoenix_i18n::t!("guild_template.usage_one_by", creator = c),
         (n, Some(c)) => phoenix_i18n::t!(
             "guild_template.usage_other_by",
-            count = phoenix_home_ui::discovery::group_digits(n),
+            count = phoenix_chat_ui::group_digits(n),
             creator = c
         ),
     }

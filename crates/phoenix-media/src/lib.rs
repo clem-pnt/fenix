@@ -71,18 +71,12 @@ pub fn viewer_area(w: u32, h: u32, vw: f32, vh: f32, z: f32) -> (f32, f32) {
 }
 
 fn is_media_proxy(url: &str) -> bool {
-    url.starts_with("https://media.discordapp.net/") || url.starts_with("https://images-ext-")
+    url.strip_prefix(&phoenix_api::instance::base()).is_some_and(|p| p.starts_with("/attachments/") || p.starts_with("/external/"))
 }
 
 pub fn resized(url: &str, w: u32, h: u32) -> SharedString {
-    let base = url
-        .strip_prefix("https://cdn.discordapp.com/attachments/")
-        .map(|rest| format!("https://media.discordapp.net/attachments/{rest}"))
-        .unwrap_or_else(|| url.to_owned());
-    if !is_media_proxy(&base) || w == 0 || h == 0 {
-        return base.into();
-    }
-    let stripped = strip_params(&base, &["width", "height", "format"]);
+    if !is_media_proxy(url) || w == 0 || h == 0 { return url.into(); }
+    let stripped = strip_params(url, &["width", "height", "format"]);
     let sep = if stripped.contains('?') { '&' } else { '?' };
     format!("{stripped}{sep}width={w}&height={h}").into()
 }
@@ -115,7 +109,7 @@ pub fn gif_image_sources(
 ) -> Vec<SharedString> {
     let mut sources = Vec::new();
     if play
-        && original.starts_with("https://cdn.discordapp.com/attachments/")
+        && is_media_proxy(original)
         && is_animated(original)
     {
         sources.push(original.into());
@@ -369,8 +363,11 @@ pub fn anim_id(src: &SharedString) -> gpui::ElementId {
 pub fn sticker_play_url(id: u64, format: StickerFormat) -> Option<SharedString> {
     match format {
         StickerFormat::Apng => Some(
-            format!("https://media.discordapp.net/stickers/{id}.webp?size=320&animated=true")
-                .into(),
+            format!(
+                "{}/stickers/{id}.webp?size=320&animated=true",
+                phoenix_api::instance::base()
+            )
+            .into(),
         ),
         _ => sticker_url(id, format),
     }
@@ -382,7 +379,13 @@ pub fn sticker_url(id: u64, format: StickerFormat) -> Option<SharedString> {
         StickerFormat::Gif => "gif",
         StickerFormat::Lottie => return None,
     };
-    Some(format!("https://media.discordapp.net/stickers/{id}.{ext}?size=320").into())
+    Some(
+        format!(
+            "{}/stickers/{id}.{ext}?size=320",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 pub use phoenix_model::StickerFormat;
@@ -482,7 +485,7 @@ mod tests {
             Some("https://media.tenor.com/6n0lkxsBEQkAAAAd/cat.gif")
         );
         assert_eq!(
-            g("https://images-ext-1.discordapp.net/external/abc/https/media.tenor.com/6n0lkxsBEQkAAAAe/cat.png?width=10").as_deref(),
+            g("https://fenix.aragonite.fr/external/abc/https/media.tenor.com/6n0lkxsBEQkAAAAe/cat.png?width=10").as_deref(),
             Some("https://media.tenor.com/6n0lkxsBEQkAAAAd/cat.gif")
         );
         assert_eq!(
@@ -500,7 +503,7 @@ mod tests {
         );
         assert_eq!(g("https://example.com/a.mp4"), None);
         assert_eq!(
-            g("https://images-ext-1.discordapp.net/external/q/https/static.klipy.com/ii/k/4f/0f/x.webp?format=webp&width=4").as_deref(),
+            g("https://fenix.aragonite.fr/external/q/https/static.klipy.com/ii/k/4f/0f/x.webp?format=webp&width=4").as_deref(),
             Some("https://static.klipy.com/ii/k/4f/0f/x.webp")
         );
         assert_eq!(g("https://static.klipy.com/ii/k/4f/0f/y.mp4"), None);
@@ -530,29 +533,29 @@ mod tests {
     fn resize_goes_through_media_proxy() {
         assert_eq!(
             resized(
-                "https://cdn.discordapp.com/attachments/1/2/a.png?ex=1&width=5",
+                "https://fenix.aragonite.fr/attachments/1/2/a.png?ex=1&width=5",
                 100,
                 50
             )
             .as_ref(),
-            "https://media.discordapp.net/attachments/1/2/a.png?ex=1&width=100&height=50"
+            "https://fenix.aragonite.fr/attachments/1/2/a.png?ex=1&width=100&height=50"
         );
         assert!(
-            video_poster("https://cdn.discordapp.com/attachments/1/2/a.mp4", 10, 10)
+            video_poster("https://fenix.aragonite.fr/attachments/1/2/a.mp4", 10, 10)
                 .ends_with("format=webp")
         );
     }
 
     #[test]
     fn animated_previews_request_frames_and_preserve_attachment_signatures() {
-        let url = "https://cdn.discordapp.com/attachments/1/2/a.GIF?ex=1&is=2&hm=3&format=png&animated=false";
+        let url = "https://fenix.aragonite.fr/attachments/1/2/a.GIF?ex=1&is=2&hm=3&format=png&animated=false";
         assert!(is_animated(url));
         assert!(!is_animated(
             "https://example.com/preview.png?name=file.gif"
         ));
         assert_eq!(
             gif_preview(url, 100, 50, true).as_ref(),
-            "https://media.discordapp.net/attachments/1/2/a.GIF?ex=1&is=2&hm=3&width=100&height=50&format=webp&animated=true"
+            "https://fenix.aragonite.fr/attachments/1/2/a.GIF?ex=1&is=2&hm=3&width=100&height=50&format=webp&animated=true"
         );
         assert!(gif_preview(url, 100, 50, false).ends_with("format=webp&animated=false"));
         assert_eq!(
@@ -563,14 +566,14 @@ mod tests {
 
     #[test]
     fn animated_attachment_falls_back_to_discords_signed_proxy() {
-        let original = "https://cdn.discordapp.com/attachments/1/2/a.gif?ex=1&is=2&hm=3";
-        let proxy = "https://media.discordapp.net/attachments/1/2/a.gif?ex=4&is=5&hm=6";
+        let original = "https://fenix.aragonite.fr/attachments/1/2/a.gif?ex=1&is=2&hm=3";
+        let proxy = "https://fenix.aragonite.fr/attachments/1/2/a.gif?ex=4&is=5&hm=6";
         let sources = gif_image_sources(proxy, original, 480, 280, true);
         assert_eq!(
             sources.iter().map(|url| url.as_ref()).collect::<Vec<_>>(),
             [
                 original,
-                "https://media.discordapp.net/attachments/1/2/a.gif?ex=4&is=5&hm=6&width=480&height=280&format=webp&animated=true",
+                "https://fenix.aragonite.fr/attachments/1/2/a.gif?ex=4&is=5&hm=6&width=480&height=280&format=webp&animated=true",
                 proxy,
             ]
         );
@@ -585,16 +588,16 @@ mod tests {
 
     #[test]
     fn signed_urls_expire_on_their_ex_param() {
-        let u = "https://media.discordapp.net/attachments/1/2/card.png?ex=6b064152&is=6b04efd2&hm=00&width=1100";
+        let u = "https://fenix.aragonite.fr/attachments/1/2/card.png?ex=6b064152&is=6b04efd2&hm=00&width=1100";
         assert!(super::signed_url_expired(u, 0x6b064152));
         assert!(super::signed_url_expired(u, 0x6b064152 - 3600));
         assert!(!super::signed_url_expired(u, 0x6b064152 - 3601));
         assert!(!super::signed_url_expired(
-            "https://cdn.discordapp.com/avatars/1/a.png?size=128",
+            "https://fenix.aragonite.fr/avatars/1/a.png?size=128",
             i64::MAX / 2
         ));
         assert!(super::attachment_link_stale(
-            "https://cdn.discordapp.com/attachments/1/2/report.pdf",
+            "https://fenix.aragonite.fr/attachments/1/2/report.pdf",
             0
         ));
         assert!(super::attachment_link_stale(u, 0x6b064152 - 3600));
@@ -604,29 +607,29 @@ mod tests {
     #[test]
     fn cdn_size_is_replaced() {
         assert_eq!(
-            super::with_cdn_size("https://cdn.discordapp.com/avatars/1/a.png?size=128", 32)
+            super::with_cdn_size("https://fenix.aragonite.fr/avatars/1/a.png?size=128", 32)
                 .as_ref(),
-            "https://cdn.discordapp.com/avatars/1/a.png?size=32"
+            "https://fenix.aragonite.fr/avatars/1/a.png?size=32"
         );
         assert_eq!(
             super::with_cdn_size(
-                "https://cdn.discordapp.com/a.webp?size=128&animated=true",
+                "https://fenix.aragonite.fr/a.webp?size=128&animated=true",
                 32
             )
             .as_ref(),
-            "https://cdn.discordapp.com/a.webp?size=32&animated=true"
+            "https://fenix.aragonite.fr/a.webp?size=32&animated=true"
         );
         assert_eq!(
-            super::with_cdn_size("https://cdn.discordapp.com/embed/avatars/2.png", 32).as_ref(),
-            "https://cdn.discordapp.com/embed/avatars/2.png"
+            super::with_cdn_size("https://fenix.aragonite.fr/embed/avatars/2.png", 32).as_ref(),
+            "https://fenix.aragonite.fr/embed/avatars/2.png"
         );
     }
 
     #[test]
     fn static_avatar() {
         assert_eq!(
-            static_variant("https://cdn.discordapp.com/avatars/1/a_x.gif?size=128").as_ref(),
-            "https://cdn.discordapp.com/avatars/1/a_x.png?size=128"
+            static_variant("https://fenix.aragonite.fr/avatars/1/a_x.gif?size=128").as_ref(),
+            "https://fenix.aragonite.fr/avatars/1/a_x.png?size=128"
         );
     }
 }

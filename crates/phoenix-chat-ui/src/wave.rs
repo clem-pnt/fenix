@@ -122,7 +122,7 @@ fn peer_of<H: WaveHost>(app: &H, ch: Id) -> Option<(Peer, gpui::SharedString)> {
             message_request: app.nav().message_requests.contains(&ch)
                 || app.nav().spam_requests.contains(&ch),
             only_system,
-            plated: user.is_some_and(|u| u.nameplate.is_some()),
+            plated: false,
         },
         name,
     ))

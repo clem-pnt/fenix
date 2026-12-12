@@ -1,7 +1,6 @@
 pub mod actions;
 pub mod announce;
 pub mod announce_view;
-pub mod app_launcher;
 pub mod attach;
 pub mod autocomplete;
 pub mod autocomplete_flow;
@@ -31,7 +30,6 @@ pub mod favorites;
 pub mod files;
 pub mod format_bar;
 pub mod forward;
-pub mod game_mention;
 pub mod header;
 pub mod history;
 pub mod history_cache;
@@ -113,3 +111,16 @@ static ARM_BEFORE_MAIN: extern "C" fn() = {
     }
     arm_before_main
 };
+
+/// `12345` -> `12 345`, with narrow no-break spaces between thousands.
+pub fn group_digits(n: u64) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, ch) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i).is_multiple_of(3) {
+            out.push('\u{202f}');
+        }
+        out.push(ch);
+    }
+    out
+}

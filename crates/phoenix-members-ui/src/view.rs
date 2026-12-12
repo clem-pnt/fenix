@@ -8,7 +8,7 @@ use phoenix_backend::{snowflake_time, types::presence::ActivityKind, voice_flags
 use phoenix_i18n::t;
 use phoenix_model::{Id, Member, Presence, User};
 use phoenix_theme::{Palette, c, generated::idx, icons, m, role_color, space, tok, z};
-use phoenix_ui_kit::{avatar, nameplate, tag::Tag as _, tooltip::Tipped as _};
+use phoenix_ui_kit::{avatar, tag::Tag as _, tooltip::Tipped as _};
 
 use crate::{MembersHost, parts::*};
 
@@ -567,7 +567,6 @@ pub fn member_row_in<H: MembersHost>(
     let voice_icon = if go_live { "golive/screen" } else { "speaker" };
     let two_lines =
         !offline && (in_voice || sub.is_some() || (acts.is_empty() && mem.activity.is_some()));
-    let has_plate = user.is_some_and(|u| u.nameplate.is_some());
     let key = H::avatar_hover_key(1, uid.0);
     let sel = app.popout_user() == Some(uid);
     let slug = phoenix_ui_kit::tag::slug(&name);
@@ -626,7 +625,7 @@ pub fn member_row_in<H: MembersHost>(
                         m::MEMBER_ROW_H - 2.
                     }))
                     .pl(z(space::xs()))
-                    .pr(z(if has_plate { 32. } else { 8. }))
+                    .pr(z(8.))
                     .py(z(4.))
                     .rounded(z(8.))
                     .flex()
@@ -647,54 +646,6 @@ pub fn member_row_in<H: MembersHost>(
                             3.,
                         )
                     })
-                    .when_some(
-                        user.and_then(|u| {
-                            let name_w = name.chars().count() as f32 * 9.0
-                                + if tag.is_some() { 56.0 } else { 0.0 }
-                                + if u.bot { 50.0 } else { 0.0 }
-                                + if owner || mem.premium_since.is_some() {
-                                    18.0
-                                } else {
-                                    0.0
-                                };
-                            let sub_chars = sub
-                                .as_ref()
-                                .map(|s| {
-                                    s.custom
-                                        .as_ref()
-                                        .and_then(|c| c.1.as_ref())
-                                        .map_or(0, |t| t.chars().count())
-                                        + s.main.as_ref().map_or(0, |(t, _)| t.chars().count())
-                                })
-                                .unwrap_or(0);
-                            let sub_w = if two_lines {
-                                sub_chars as f32 * 6.5 + 16.0
-                            } else {
-                                0.0
-                            };
-                            let fallback = (26.0 + name_w.max(sub_w) + 30.0).clamp(120.0, 220.0);
-                            let row_h = if two_lines {
-                                m::MEMBER_ROW_H
-                            } else {
-                                m::MEMBER_ROW_H - 2.
-                            };
-                            let fade = nameplate::Fade::Measured {
-                                place: nameplate::Place::Member,
-                                id: uid.0,
-                                offset: 10.,
-                                fallback,
-                            };
-                            nameplate::layer_with_fade(
-                                u,
-                                row_h,
-                                nameplate::Place::Member,
-                                false,
-                                sel,
-                                fade,
-                            )
-                        }),
-                        |d, l| d.child(l),
-                    )
                     .when(sel, |d| {
                         d.bg(c(tok(idx::INTERACTIVE_BACKGROUND_SELECTED)))
                             .opacity(1.)
@@ -728,7 +679,6 @@ pub fn member_row_in<H: MembersHost>(
                                     .relative()
                                     .flex_none()
                                     .child({
-                                        let deco = H::deco_source(user, Some(key));
                                         let play = sel || H::deco_plays(key);
                                         if typing {
                                             let pill = if streaming {
@@ -737,7 +687,7 @@ pub fn member_row_in<H: MembersHost>(
                                                 avatar::presence_color(mem.presence)
                                             };
                                             phoenix_shell_ui::widgets::typing_cutout_colored(
-                                                deco_avatar(user, deco, play, uid),
+                                                hover_avatar(user, play),
                                                 32.,
                                                 pill,
                                             )
@@ -748,7 +698,7 @@ pub fn member_row_in<H: MembersHost>(
                                             && phoenix_backend::mobile_status::is_mobile(uid.0)
                                         {
                                             mobile_avatar_at(
-                                                deco_avatar(user, deco, play, uid),
+                                                hover_avatar(user, play),
                                                 32.,
                                             )
                                             .node("avatar", move || {
@@ -760,7 +710,6 @@ pub fn member_row_in<H: MembersHost>(
                                                 32.,
                                                 mem.presence,
                                                 c(Palette::BG_SECONDARY),
-                                                deco,
                                                 play,
                                                 None,
                                                 phoenix_ui_kit::tag::id_for(|| {
@@ -891,27 +840,18 @@ pub fn member_row_in<H: MembersHost>(
                                         )
                                     }),
                             )
-                            .when(has_plate, |d| {
-                                d.child(nameplate::width_probe(nameplate::Place::Member, uid.0))
-                            }),
+
                     ),
             ),
         )
         .into_any_element()
 }
 
-fn deco_avatar(user: Option<&User>, deco: Option<SharedString>, play: bool, uid: Id) -> gpui::Div {
-    let id = deco
-        .as_ref()
-        .and_then(|_| phoenix_ui_kit::tag::id_for(|| format!("deco-member-avatar-{}", uid.0)));
+fn hover_avatar(user: Option<&User>, play: bool) -> gpui::Div {
     div()
         .relative()
         .size(px(32.))
         .child(avatar::avatar_hover(user, 32., play))
-        .when_some(deco, |d, src| {
-            d.child(phoenix_ui_kit::deco::layer(src, 32.))
-        })
-        .when_some(id, |d, id| d.child(phoenix_ui_kit::deco::marker(32., id)))
 }
 
 pub fn dm_sub_text<H: MembersHost>(app: &H, uid: Id, selected: bool) -> Option<gpui::Div> {

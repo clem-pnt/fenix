@@ -15,7 +15,7 @@ use phoenix_app::discord_backend::{
 };
 use serde_json::Value;
 
-const API: &str = "https://discord.com/api/v9";
+const API: &str = "https://chat.example.org/api/v9";
 
 macro_rules! bug {
     ($($t:tt)*) => { println!("BUG  {}", format!($($t)*)) };

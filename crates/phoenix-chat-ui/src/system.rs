@@ -11,10 +11,10 @@ pub fn join_text(id: u64) -> (SharedString, SharedString) {
     )
 }
 
-pub const ASSET_JOIN: &str = "https://discord.com/assets/8b9de960da063cb9.svg";
-pub const ASSET_LEAVE: &str = "https://discord.com/assets/53e42368b1409f1a.svg";
-pub const ASSET_CALL: &str = "https://discord.com/assets/61ccab047dad737a.svg";
-pub const ASSET_CALL_MISSED: &str = "https://discord.com/assets/6f076a64de25de4b.svg";
+pub const ASSET_JOIN: &str = "8b9de960da063cb9.svg";
+pub const ASSET_LEAVE: &str = "53e42368b1409f1a.svg";
+pub const ASSET_CALL: &str = "61ccab047dad737a.svg";
+pub const ASSET_CALL_MISSED: &str = "6f076a64de25de4b.svg";
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SysIcon {
@@ -122,14 +122,14 @@ pub fn call_state(
     }
 }
 
-pub const ASSET_DISCOVERY_OUT: &str = "https://discord.com/assets/49dd33256719a93e.svg";
-pub const ASSET_DISCOVERY_BACK: &str = "https://discord.com/assets/5c56b22c17556059.svg";
+pub const ASSET_DISCOVERY_OUT: &str = "49dd33256719a93e.svg";
+pub const ASSET_DISCOVERY_BACK: &str = "5c56b22c17556059.svg";
 
 pub const FALLBACK_TYPES: [u8; 3] = [35, 50, 64];
 
 pub const AUTOMOD_TYPES: [u8; 4] = [36, 37, 38, 39];
 
-pub const AUTOMOD_AVATAR: &str = "https://discord.com/assets/32336875baac6ac1.png";
+pub const AUTOMOD_AVATAR: &str = "32336875baac6ac1.png";
 
 pub const INTEGRATIONS_ARTICLE: &str = "15104189280151";
 

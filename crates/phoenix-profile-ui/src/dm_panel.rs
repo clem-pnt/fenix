@@ -40,10 +40,7 @@ pub fn peer<H: DmPanelHost>(app: &H) -> Option<Id> {
 }
 
 pub fn provisional_article_url() -> String {
-    format!(
-        "https://support.discord.com/hc/{}/articles/{PROVISIONAL_ARTICLE}",
-        phoenix_i18n::locale().to_lowercase()
-    )
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 pub fn wrapped_lines(bio: &str, room: f32, width: impl Fn(&str) -> f32) -> usize {
@@ -116,31 +113,6 @@ pub fn spotify_can_play(a: &Activity) -> bool {
 
 pub fn watch_url(a: &Activity) -> Option<SharedString> {
     a.url.clone().filter(|_| a.kind == ActivityKind::Streaming)
-}
-
-pub fn button_metadata_path(user: Id, a: &Activity) -> Option<String> {
-    let session = a.session_id.as_ref()?;
-    let app = a.application_id.as_deref().unwrap_or("0");
-    Some(format!(
-        "/users/{}/sessions/{session}/activities/{app}/metadata",
-        user.0
-    ))
-}
-
-pub fn button_url(metadata: &serde_json::Value, index: usize) -> Option<String> {
-    let u = metadata
-        .get("button_urls")?
-        .as_array()?
-        .get(index)?
-        .as_str()?;
-    let (scheme, rest) = u.split_once("://")?;
-    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
-    let valid = !scheme.is_empty()
-        && scheme
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'-' || b == b'.')
-        && !host.is_empty();
-    valid.then(|| u.to_owned())
 }
 
 pub fn timer_icon(a: &Activity) -> &'static str {
@@ -243,23 +215,6 @@ pub fn stack<H: AppHost>(cards: Vec<AnyElement>, uid: Id, e: Entity<H>) -> Optio
     )
 }
 
-pub fn game_request_text(name: &str, game: &str) -> (SharedString, Vec<std::ops::Range<usize>>) {
-    let friend = phoenix_i18n::t!("dm_panel.game_friend");
-    let body = phoenix_i18n::t!(
-        "dm_panel.game_request",
-        name = name.to_string(),
-        friend = friend.to_string(),
-        app = game.to_string()
-    );
-    let mut bold: Vec<_> = [name, friend.as_ref(), game]
-        .iter()
-        .filter_map(|n| phoenix_modals_ui::channel_perms::bold_range(&body, n))
-        .collect();
-    bold.sort_by_key(|r| r.start);
-    bold.dedup_by(|b, a| b.start < a.end);
-    (body, bold)
-}
-
 pub fn sentence_words(
     body: &str,
     bold: &[std::ops::Range<usize>],
@@ -288,32 +243,6 @@ pub fn sentence_words(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn game_request_bolds_the_name_the_label_and_the_game() {
-        let (body, bold) = game_request_text("Wumpus", "Ferris Quest");
-        assert_eq!(
-            body.as_ref(),
-            "Wumpus sent you a Game Friend request from Ferris Quest."
-        );
-        let parts: Vec<&str> = bold.iter().map(|r| &body[r.clone()]).collect();
-        assert_eq!(parts, ["Wumpus", "Game Friend", "Ferris Quest"]);
-    }
-
-    #[test]
-    fn game_request_words_keep_bold_runs_and_glue_the_full_stop() {
-        let (body, bold) = game_request_text("Wumpus", "Ferris Quest");
-        let words = sentence_words(&body, &bold);
-        let strong: Vec<&str> = words.iter().filter(|w| w.2).map(|w| w.1.as_str()).collect();
-        assert_eq!(strong, ["Wumpus", "Game", "Friend", "Ferris", "Quest"]);
-        let tail: Vec<(&str, bool)> = words
-            .iter()
-            .rev()
-            .take(2)
-            .map(|w| (w.1.as_str(), w.3))
-            .collect();
-        assert_eq!(tail, [(".", true), ("Quest", false)]);
-    }
 
     fn act(kind: ActivityKind, name: &str, app: Option<&str>) -> Activity {
         Activity {
@@ -399,7 +328,7 @@ mod tests {
     }
 
     #[test]
-    fn spotify_and_custom_button_links() {
+    fn spotify_links() {
         let mut a = act(ActivityKind::Listening, "Spotify", None);
         a.sync_id = Some("abc".into());
         assert_eq!(
@@ -409,18 +338,5 @@ mod tests {
         assert!(!spotify_can_play(&a));
         a.flags = 32;
         assert!(spotify_can_play(&a));
-        assert_eq!(button_metadata_path(Id(7), &a), None);
-        a.session_id = Some("s1".into());
-        assert_eq!(
-            button_metadata_path(Id(7), &a).as_deref(),
-            Some("/users/7/sessions/s1/activities/0/metadata")
-        );
-        let meta = serde_json::json!({"button_urls": ["https://example.com/a", "nope"]});
-        assert_eq!(
-            button_url(&meta, 0).as_deref(),
-            Some("https://example.com/a")
-        );
-        assert_eq!(button_url(&meta, 1), None);
-        assert_eq!(button_url(&meta, 2), None);
     }
 }

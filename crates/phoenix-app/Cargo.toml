@@ -25,7 +25,6 @@ phoenix-actions = { path = "../phoenix-actions" }
 phoenix-api = { path = "../phoenix-api" }
 phoenix-automation = { path = "../phoenix-automation" }
 phoenix-backend = { path = "../phoenix-backend" }
-phoenix-captcha = { path = "../phoenix-captcha" }
 phoenix-chat-ui = { path = "../phoenix-chat-ui" }
 phoenix-discord = { path = "../phoenix-discord" }
 phoenix-desktop = { path = "../phoenix-desktop" }
@@ -46,7 +45,6 @@ phoenix-pickers-ui = { path = "../phoenix-pickers-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-moderation-ui = { path = "../phoenix-moderation-ui" }
 phoenix-profile-ui = { path = "../phoenix-profile-ui" }
-phoenix-shop-ui = { path = "../phoenix-shop-ui" }
 phoenix-forum-ui = { path = "../phoenix-forum-ui" }
 phoenix-settings-ui = { path = "../phoenix-settings-ui" }
 phoenix-search-ui = { path = "../phoenix-search-ui" }
@@ -77,7 +75,6 @@ wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 [features]
 hot-reload = ["dep:notify", "phoenix-theme/hot-reload"]
 dev-tools = []
-captcha-webview = ["phoenix-captcha/webview"]
 
 [dev-dependencies]
 phoenix-voice-session = { path = "../phoenix-voice-session", features = ["testing"] }

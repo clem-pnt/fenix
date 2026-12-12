@@ -134,7 +134,7 @@ impl phoenix_chat_ui::message_menu::MenuHost for PhoenixApp {
         guild: Option<crate::model::Id>,
     ) -> Vec<phoenix_chat_ui::state::QuickReaction> {
         self.chat
-            .quick_reactions_for(guild, self.backend.has_premium(), 4)
+            .quick_reactions_for(guild, true, 4)
     }
 
     fn menu_app_items(

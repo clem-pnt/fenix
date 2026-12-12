@@ -1,7 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
 use gpui::SharedString;
-use phoenix_backend::types::connections::LinkedAccount;
 use phoenix_model::Id;
 use serde_json::Value;
 
@@ -26,20 +25,11 @@ pub struct OnboardingPrompt {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct OnboardingConnection {
-    pub provider: bool,
-    pub application_id: String,
-    pub provider_id: String,
-    pub description: String,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct OnboardingData {
     pub guild_id: String,
     pub enabled: bool,
     pub default_channel_ids: Vec<String>,
     pub prompts: Vec<OnboardingPrompt>,
-    pub connections: Vec<OnboardingConnection>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,7 +58,6 @@ pub enum ActiveScreen {
 pub enum Step {
     #[default]
     Cover,
-    Connections,
     Prompt(usize),
     Rules,
 }
@@ -82,83 +71,24 @@ pub enum NextLabel {
 
 pub const COVER_DELAY: std::time::Duration = std::time::Duration::from_secs(3);
 
-pub fn first_step(prompts: usize, connections: bool) -> Option<Step> {
-    if connections {
-        return Some(Step::Connections);
-    }
+pub fn first_step(prompts: usize) -> Option<Step> {
     (prompts > 0).then_some(Step::Prompt(0))
 }
 
-pub fn next_step(step: Step, prompts: usize, has_rules: bool, connections: bool) -> Option<Step> {
+pub fn next_step(step: Step, prompts: usize, has_rules: bool) -> Option<Step> {
     match step {
-        Step::Cover => first_step(prompts, connections),
-        Step::Connections if prompts > 0 => Some(Step::Prompt(0)),
-        Step::Connections if has_rules => Some(Step::Rules),
+        Step::Cover => first_step(prompts),
         Step::Prompt(i) if i + 1 < prompts => Some(Step::Prompt(i + 1)),
         Step::Prompt(_) if has_rules => Some(Step::Rules),
         _ => None,
     }
 }
 
-pub fn prev_step(step: Step, prompts: usize, connections: bool) -> Option<Step> {
+pub fn prev_step(step: Step, prompts: usize) -> Option<Step> {
     match step {
-        Step::Prompt(0) if connections => Some(Step::Connections),
         Step::Prompt(i) if i > 0 => Some(Step::Prompt(i - 1)),
         Step::Rules if prompts > 0 => Some(Step::Prompt(prompts - 1)),
-        Step::Rules if connections => Some(Step::Connections),
         _ => None,
-    }
-}
-
-pub fn parse_connections(v: &Value) -> Vec<OnboardingConnection> {
-    let s = |c: &Value, k: &str| {
-        c.get(k)
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_owned()
-    };
-    ["connections", "additional_connections"]
-        .iter()
-        .filter_map(|k| v.get(*k).and_then(Value::as_array))
-        .flatten()
-        .filter_map(|c| {
-            let provider = match c.get("connection_type").and_then(Value::as_u64) {
-                Some(0) => false,
-                Some(1) => true,
-                _ => return None,
-            };
-            Some(OnboardingConnection {
-                provider,
-                application_id: s(c, "application_id"),
-                provider_id: s(c, "provider_id"),
-                description: s(c, "description"),
-            })
-        })
-        .collect()
-}
-
-pub fn connection_description(c: &OnboardingConnection) -> SharedString {
-    if !c.description.is_empty() {
-        return c.description.clone().into();
-    }
-    match (c.provider, c.provider_id.as_str()) {
-        (true, "twitch") => phoenix_i18n::t!("join_flow.conn_twitch"),
-        (true, "youtube") => phoenix_i18n::t!("join_flow.conn_youtube"),
-        _ => SharedString::default(),
-    }
-}
-
-pub fn provider_connected(c: &OnboardingConnection, accounts: &[LinkedAccount]) -> bool {
-    c.provider && !c.provider_id.is_empty() && accounts.iter().any(|a| a.kind == c.provider_id)
-}
-
-pub fn connections_label(any_connected: bool, last: bool) -> NextLabel {
-    if last {
-        NextLabel::Finish
-    } else if any_connected {
-        NextLabel::Next
-    } else {
-        NextLabel::Skip
     }
 }
 
@@ -280,7 +210,6 @@ pub fn parse_onboarding(v: &Value) -> OnboardingData {
         enabled,
         default_channel_ids,
         prompts,
-        connections: parse_connections(v),
     }
 }
 
@@ -452,7 +381,8 @@ pub fn splash_url(guild: Id, splash: &str, width: f32, scale: f32) -> SharedStri
         .next_power_of_two()
         .clamp(16, 4096);
     format!(
-        "https://cdn.discordapp.com/splashes/{}/{splash}.jpg?size={size}",
+        "{}/splashes/{}/{splash}.jpg?size={size}",
+        phoenix_api::instance::base(),
         guild.0
     )
     .into()
@@ -465,35 +395,6 @@ mod tests {
         member_verification_submit_body, onboarding_response_body,
     };
     use serde_json::json;
-
-    #[test]
-    fn parses_onboarding_connections_like_the_client() {
-        let raw = json!({
-            "prompts": [],
-            "connections": [{"connection_type": 1, "provider_id": "twitch"}, {"connection_type": 0, "application_id": "9", "description": "Rank roles"}],
-            "additional_connections": [{"connection_type": 1, "provider_id": "youtube", "description": ""}, {"connection_type": 7}]
-        });
-        let d = parse_onboarding(&raw);
-        assert_eq!(d.connections.len(), 3);
-        assert!(d.connections[0].provider && d.connections[0].provider_id == "twitch");
-        assert!(!d.connections[1].provider && d.connections[1].application_id == "9");
-        assert_eq!(
-            connection_description(&d.connections[1]).to_string(),
-            "Rank roles"
-        );
-        assert!(!connection_description(&d.connections[0]).is_empty());
-        assert!(!connection_description(&d.connections[2]).is_empty());
-        let linked = vec![LinkedAccount {
-            kind: "twitch".into(),
-            ..Default::default()
-        }];
-        assert!(provider_connected(&d.connections[0], &linked));
-        assert!(!provider_connected(&d.connections[1], &linked));
-        assert!(!provider_connected(&d.connections[2], &linked));
-        assert_eq!(connections_label(false, false), NextLabel::Skip);
-        assert_eq!(connections_label(true, false), NextLabel::Next);
-        assert_eq!(connections_label(false, true), NextLabel::Finish);
-    }
 
     #[test]
     fn parses_onboarding_and_builds_response() {
@@ -599,44 +500,24 @@ mod tests {
     #[test]
     fn steps_follow_the_client_order() {
         assert_eq!(
-            next_step(Step::Cover, 2, true, false),
+            next_step(Step::Cover, 2, true),
             Some(Step::Prompt(0))
         );
-        assert_eq!(next_step(Step::Cover, 0, true, false), None);
+        assert_eq!(next_step(Step::Cover, 0, true), None);
         assert_eq!(
-            next_step(Step::Prompt(0), 2, false, false),
+            next_step(Step::Prompt(0), 2, false),
             Some(Step::Prompt(1))
         );
         assert_eq!(
-            next_step(Step::Prompt(1), 2, true, false),
+            next_step(Step::Prompt(1), 2, true),
             Some(Step::Rules)
         );
-        assert_eq!(next_step(Step::Prompt(1), 2, false, false), None);
-        assert_eq!(next_step(Step::Rules, 2, true, false), None);
-        assert_eq!(prev_step(Step::Prompt(1), 2, false), Some(Step::Prompt(0)));
-        assert_eq!(prev_step(Step::Prompt(0), 2, false), None);
-        assert_eq!(prev_step(Step::Rules, 2, false), Some(Step::Prompt(1)));
-        assert_eq!(prev_step(Step::Rules, 0, false), None);
-        assert_eq!(
-            next_step(Step::Cover, 2, true, true),
-            Some(Step::Connections)
-        );
-        assert_eq!(
-            next_step(Step::Cover, 0, false, true),
-            Some(Step::Connections)
-        );
-        assert_eq!(
-            next_step(Step::Connections, 2, true, true),
-            Some(Step::Prompt(0))
-        );
-        assert_eq!(
-            next_step(Step::Connections, 0, true, true),
-            Some(Step::Rules)
-        );
-        assert_eq!(next_step(Step::Connections, 0, false, true), None);
-        assert_eq!(prev_step(Step::Prompt(0), 2, true), Some(Step::Connections));
-        assert_eq!(prev_step(Step::Rules, 0, true), Some(Step::Connections));
-        assert_eq!(prev_step(Step::Connections, 2, true), None);
+        assert_eq!(next_step(Step::Prompt(1), 2, false), None);
+        assert_eq!(next_step(Step::Rules, 2, true), None);
+        assert_eq!(prev_step(Step::Prompt(1), 2), Some(Step::Prompt(0)));
+        assert_eq!(prev_step(Step::Prompt(0), 2), None);
+        assert_eq!(prev_step(Step::Rules, 2), Some(Step::Prompt(1)));
+        assert_eq!(prev_step(Step::Rules, 0), None);
     }
 
     #[test]
@@ -668,11 +549,11 @@ mod tests {
     fn splash_url_matches_the_client_cdn_path() {
         assert_eq!(
             super::splash_url(Id(7), "abc", 1920., 1.5).as_ref(),
-            "https://cdn.discordapp.com/splashes/7/abc.jpg?size=4096"
+            "https://fenix.aragonite.fr/splashes/7/abc.jpg?size=4096"
         );
         assert_eq!(
             super::splash_url(Id(7), "abc", 1000., 1.).as_ref(),
-            "https://cdn.discordapp.com/splashes/7/abc.jpg?size=1024"
+            "https://fenix.aragonite.fr/splashes/7/abc.jpg?size=1024"
         );
     }
 

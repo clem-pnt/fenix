@@ -18,7 +18,7 @@ pub fn reset_quitting() {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    Captcha,
+    SafetyDetail,
     Fullscreen,
     Viewer,
     VoiceMessage,
@@ -33,15 +33,12 @@ pub enum Step {
     ForumGuidelines,
     Overlay,
     ShortcutHelp,
-    Boost,
     EmojiPopout,
-    TagPopout,
     PeopleOverlays,
     ChatMenus,
     UserMenu,
     GuildMenu,
     HeaderPopouts,
-    Launcher,
     Switcher,
     ModView,
     ThreadForm,
@@ -65,17 +62,14 @@ const MODALS: &[Step] = &[
     Step::ForumGuidelines,
     Step::Overlay,
     Step::ShortcutHelp,
-    Step::Boost,
 ];
 const POPOUTS: &[Step] = &[
     Step::EmojiPopout,
-    Step::TagPopout,
     Step::PeopleOverlays,
     Step::ChatMenus,
     Step::UserMenu,
     Step::GuildMenu,
     Step::HeaderPopouts,
-    Step::Launcher,
 ];
 const CHAT: &[Step] = &[
     Step::Switcher,
@@ -112,7 +106,7 @@ fn run<H: EscapeHost>(
 }
 
 pub fn escape_stack<H: EscapeHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
-    if app.escape(Step::Captcha, window, cx)
+    if app.escape(Step::SafetyDetail, window, cx)
         || run(app, MEDIA, window, cx)
         || app.escape(Step::ShortcutHelp, window, cx)
     {

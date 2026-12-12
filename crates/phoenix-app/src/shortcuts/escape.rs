@@ -22,13 +22,7 @@ impl EscapeHost for PhoenixApp {
     fn escape(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let app = self;
         match step {
-            Step::Captcha => {
-                (phoenix_captcha::is_open() && {
-                    phoenix_captcha::cancel();
-                    window.refresh();
-                    true
-                }) || ui::safety_detail::escape(app, cx)
-            }
+            Step::SafetyDetail => ui::safety_detail::escape(app, cx),
             Step::Fullscreen => ui::chat::video_player::exit_fullscreen(window, cx),
             Step::Viewer => crate::media::close_viewer(cx),
             Step::VoiceMessage => ui::chat::voice_message::close_modal(cx),
@@ -72,14 +66,7 @@ impl EscapeHost for PhoenixApp {
                 .is_some_and(|f| std::mem::take(&mut f.guidelines_modal)),
             Step::Overlay => app.nav.overlay.take().is_some(),
             Step::ShortcutHelp => crate::shortcuts::on_escape(),
-            Step::Boost => {
-                ui::boost_layer::is_open() && {
-                    ui::boost_layer::close();
-                    true
-                }
-            }
             Step::EmojiPopout => ui::chat::emoji_popout::close(),
-            Step::TagPopout => app.people.tag_popout.take().is_some(),
             Step::PeopleOverlays => {
                 app.people.any_overlay() && {
                     app.people.close_overlays();
@@ -100,7 +87,6 @@ impl EscapeHost for PhoenixApp {
                 }
             }
             Step::HeaderPopouts => app.escape_header_popouts(cx),
-            Step::Launcher => ui::chat::app_launcher::close(app, window, cx),
             Step::Switcher => {
                 app.switcher.is_some() && {
                     app.close_switcher(window, cx);

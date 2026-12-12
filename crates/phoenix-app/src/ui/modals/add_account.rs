@@ -26,10 +26,7 @@ pub fn end(a: &mut PhoenixApp) {
     }
     a.login_ui.adding = false;
     a.login_ui.clear_fields = true;
-    a.backend.cancel_remote_auth();
     a.backend.reset_mfa();
-    a.login_ui.qr = crate::auth::QrState::Idle;
-    a.login_ui.qr_retry_gen += 1;
     a.login_ui.mfa = Default::default();
     a.login_ui.reveal_password = false;
     a.login.mfa_step = false;

@@ -5,7 +5,6 @@ use phoenix_backend::types::presence::Activity;
 use phoenix_backend::types::presence::ActivityKind;
 use phoenix_backend::types::presence::Badge;
 use phoenix_backend::types::presence::BadgeCatalog;
-use phoenix_backend::types::presence::Connection;
 use phoenix_backend::types::presence::ListEntry;
 use phoenix_backend::types::presence::Profile;
 use phoenix_model::Id;
@@ -26,14 +25,20 @@ pub fn asset_url(a: &Value) -> Option<SharedString> {
         return Some(format!("https://i.scdn.co/image/{id}").into());
     }
     if let Some(p) = key.strip_prefix("mp:") {
-        return Some(format!("https://media.discordapp.net/{p}").into());
+        return Some(format!("{}/{p}", phoenix_api::instance::base()).into());
     }
     let app = a.get("application_id").and_then(|v| {
         v.as_str()
             .map(str::to_owned)
             .or_else(|| v.as_u64().map(|n| n.to_string()))
     })?;
-    Some(format!("https://cdn.discordapp.com/app-assets/{app}/{key}.png").into())
+    Some(
+        format!(
+            "{}/app-assets/{app}/{key}.png",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 pub fn parse_activity(a: &Value) -> Option<Activity> {
@@ -198,8 +203,6 @@ pub fn list_row(item: Option<&MemberListItem>) -> (ListEntry, Option<(Id, Vec<Ac
             activity: summary(&a),
             nick: None,
             avatar: None,
-            decoration: None,
-            nameplate: crate::convert::member_nameplate(&m.member),
             joined_at: m.member.joined_at.as_deref().and_then(iso_to_unix),
             rejoined: m.member.flags & 1 != 0,
             premium_since: m.member.premium_since.as_deref().and_then(iso_to_unix),
@@ -342,47 +345,6 @@ pub fn apply_badge_catalog(badges: &mut [Badge], catalog: &Value, legacy_usernam
     }
 }
 
-pub fn connection_url(kind: &str, id: &str, name: &str) -> Option<String> {
-    Some(match kind {
-        "steam" => format!("https://steamcommunity.com/profiles/{id}"),
-        "twitch" => format!("https://www.twitch.tv/{name}"),
-        "youtube" => format!("https://www.youtube.com/channel/{id}"),
-        "github" => format!("https://github.com/{name}"),
-        "reddit" => format!("https://www.reddit.com/u/{name}"),
-        "spotify" => format!("https://open.spotify.com/user/{id}"),
-        "twitter" => format!("https://x.com/{name}"),
-        "tiktok" => format!("https://www.tiktok.com/@{name}"),
-        "instagram" => format!("https://www.instagram.com/{name}"),
-        "bluesky" => format!("https://bsky.app/profile/{id}"),
-        "ebay" => format!("https://www.ebay.com/usr/{name}"),
-        _ => return None,
-    })
-}
-
-pub fn parse_connections(v: Option<&Value>) -> Vec<Connection> {
-    let Some(list) = v.and_then(Value::as_array) else {
-        return Vec::new();
-    };
-    list.iter()
-        .filter_map(|c| {
-            let kind = c.get("type")?.as_str()?;
-            let name = c.get("name").and_then(Value::as_str).unwrap_or_default();
-            let id = c.get("id").and_then(Value::as_str).unwrap_or_default();
-            let since = c
-                .get("metadata")
-                .and_then(|m| m.get("created_at"))
-                .and_then(Value::as_str)
-                .and_then(iso_to_unix);
-            Some(Connection {
-                kind: kind.to_owned().into(),
-                name: name.to_owned().into(),
-                url: connection_url(kind, id, name).map(Into::into),
-                since,
-            })
-        })
-        .collect()
-}
-
 pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: String) -> Profile {
     let u = &p.user;
     if std::env::var_os("PHX_DEBUG_PROFILE").is_some() {
@@ -401,7 +363,8 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
         .and_then(|g| Some((g.guild_id?, g.banner.clone()?)))
         .map(|(g, h)| {
             SharedString::from(format!(
-                "https://cdn.discordapp.com/guilds/{}/users/{}/banners/{h}.{}?size=600",
+                "{}/guilds/{}/users/{}/banners/{h}.{}?size=600",
+                phoenix_api::instance::base(),
                 g.0,
                 u.id,
                 ext(&h)
@@ -414,16 +377,13 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
             .or_else(|| u.banner.clone())
             .map(|h| {
                 SharedString::from(format!(
-                    "https://cdn.discordapp.com/banners/{}/{h}.{}?size=600",
+                    "{}/banners/{}/{h}.{}?size=600",
+                    phoenix_api::instance::base(),
                     u.id,
                     ext(&h)
                 ))
             })
     });
-    let decoration = u
-        .avatar_decoration_data
-        .as_ref()
-        .and_then(phoenix_model::deco::url);
     let accent = p
         .user_profile
         .as_ref()
@@ -435,17 +395,10 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
         })
         .or(u.accent_color);
     let gm = p.guild_member.as_ref();
-    let fx = [p.guild_member_profile.as_ref(), p.user_profile.as_ref()]
-        .into_iter()
-        .flatten()
-        .map(|m| phoenix_backend::types::collectibles::applied_skus(&m.collectibles))
-        .find(|f| f.0.is_some() || f.1.is_some())
-        .unwrap_or_default();
     Profile {
         user: Id(u.id.0),
         banner,
         accent,
-        decoration,
         pronouns: p.pronouns().to_owned().into(),
         bio: p.bio().to_owned().into(),
         roles: gm
@@ -453,7 +406,6 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
             .unwrap_or_default(),
         nick: gm.and_then(|m| m.nick.clone()).map(Into::into),
         created: snowflake_time(u.id.0),
-        premium_since: p.premium_since.as_deref().and_then(iso_to_unix),
         joined: gm
             .and_then(|m| m.joined_at.as_deref())
             .and_then(iso_to_unix),
@@ -479,7 +431,8 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
                 Some(Badge {
                     id: text("id").into(),
                     description: text("description").into(),
-                    icon: format!("https://cdn.discordapp.com/badge-icons/{icon}.png").into(),
+                    icon: format!("{}/badge-icons/{icon}.png", phoenix_api::instance::base())
+                        .into(),
                     link: b
                         .get("link")
                         .and_then(Value::as_str)
@@ -494,13 +447,9 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
             .flatten()
             .find_map(|x| x.theme_colors.as_ref())
             .and_then(|t| Some((*t.first()?, *t.get(1)?))),
-        effect_sku: fx.0,
-        frame_sku: fx.1,
-        look_skus: look_skus(p, fx),
         discriminator: Some(u.discriminator.as_str())
             .filter(|d| !d.is_empty() && *d != "0")
             .map(|d| d.to_owned().into()),
-        connections: parse_connections(p.extra.get("connected_accounts")),
         private: p
             .extra
             .get("private")
@@ -524,32 +473,6 @@ pub fn popular_commands(extra: &serde_json::Map<String, Value>) -> Vec<Id> {
         })
         .map(Id)
         .collect()
-}
-
-pub fn sku_of(v: Option<&Value>) -> Option<u64> {
-    v?.get("sku_id")?.as_str()?.parse().ok()
-}
-
-pub fn look_skus(
-    p: &phoenix_api::rest::profile::UserProfile,
-    fx: (Option<u64>, Option<u64>),
-) -> Vec<u64> {
-    let gm = p.guild_member.as_ref();
-    let deco = sku_of(gm.and_then(|m| m.avatar_decoration_data.as_ref()))
-        .or_else(|| sku_of(p.user.avatar_decoration_data.as_ref()));
-    let plate = sku_of(
-        gm.and_then(|m| m.collectibles.as_ref())
-            .and_then(|c| c.get("nameplate")),
-    )
-    .or_else(|| {
-        sku_of(
-            p.user
-                .collectibles
-                .as_deref()
-                .and_then(|c| c.get("nameplate")),
-        )
-    });
-    [deco, plate, fx.0, fx.1].into_iter().flatten().collect()
 }
 
 pub fn iso_to_unix(s: &str) -> Option<i64> {
@@ -642,24 +565,6 @@ mod tests {
         assert!(tip.body.is_some());
         assert_eq!(tip.static_icon.as_deref(), Some("t.png"));
         assert!(!tip.nitro);
-    }
-
-    #[test]
-    fn shop_this_look_reads_decoration_nameplate_effect_and_frame() {
-        let p: phoenix_api::rest::profile::UserProfile = serde_json::from_value(json!({
-            "user": {"id": "5", "username": "a", "avatar_decoration_data": {"asset": "x", "sku_id": "11"},
-                "collectibles": {"nameplate": {"asset": "n/", "sku_id": "22"}}},
-            "user_profile": {"bio": "", "collectibles": [{"sku_id": "33", "type": 1}, {"sku_id": "44", "type": 3}]}
-        }))
-        .unwrap();
-        let prof = profile_from_api(&p, String::new());
-        assert_eq!(prof.look_skus, vec![11, 22, 33, 44]);
-        let p: phoenix_api::rest::profile::UserProfile = serde_json::from_value(json!({
-            "user": {"id": "5", "username": "a", "avatar_decoration_data": {"asset": "x", "sku_id": "11"}},
-            "guild_member": {"roles": [], "avatar_decoration_data": {"asset": "y", "sku_id": "12"}}
-        }))
-        .unwrap();
-        assert_eq!(look_skus(&p, (None, None)), vec![12]);
     }
 
     #[test]

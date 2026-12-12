@@ -227,11 +227,7 @@ pub fn server_settings_item(app: &PhoenixApp, e: &Ent, guild: Id) -> MenuItem {
         .filter(|(_, key)| server_settings::visible(app, guild, key))
         .map(|(section, key)| {
             item(e, server_settings::section_label(key), move |app, cx| {
-                if server_settings::opens_app_directory(section) {
-                    server_settings::open_app_directory(cx);
-                } else {
-                    app.open_server_settings(guild, section, cx);
-                }
+                app.open_server_settings(guild, section, cx);
             })
         })
         .collect();

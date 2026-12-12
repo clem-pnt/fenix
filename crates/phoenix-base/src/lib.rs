@@ -1,4 +1,3 @@
-pub mod discord_cache;
 pub mod idle;
 pub mod logging;
 pub mod memory;

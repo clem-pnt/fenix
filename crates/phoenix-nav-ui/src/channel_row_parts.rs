@@ -11,7 +11,7 @@ use phoenix_ui_kit::{
 };
 
 use crate::{
-    channel_list::{decorated_icon, dm_row_h, t},
+    channel_list::{decorated_icon, t},
     channel_row::ChannelRowParts,
     sidebar_list::SidebarListHost,
 };
@@ -189,7 +189,6 @@ pub fn channel_row_parts<H: ChannelRowHost>(
     let dm_tag = dm_user.and_then(|u| u.tag.clone());
     let dm_system = dm_user.is_some_and(User::is_system);
     let group = SharedString::from(format!("chrow{}", id.0));
-    let plated = dm_user.is_some_and(|u| u.nameplate.is_some());
     let wave = (is_dm && !is_group)
         .then(|| app.wave_button(entity, id))
         .flatten();
@@ -203,26 +202,13 @@ pub fn channel_row_parts<H: ChannelRowHost>(
                 .child(button);
         }
         let e = entity.clone();
-        let fg = if plated {
-            gpui::hsla(0., 0., 1., 0.9)
-        } else {
-            c(fg)
-        };
-        let (plate_bg, plate_hover) = if phoenix_theme::is_light() {
-            (gpui::hsla(0., 0., 1., 0.22), gpui::hsla(0., 0., 1., 0.33))
-        } else {
-            (gpui::hsla(0., 0., 0., 0.22), gpui::hsla(0., 0., 0., 0.33))
-        };
+        let fg = c(fg);
         div()
             .flex()
             .flex_none()
             .justify_end()
             .items_center()
             .pl(z(4.))
-            .when(plated && selected, |d| d.min_w(z(32.)))
-            .when(plated && !selected, |d| {
-                d.group_hover(group.clone(), |s| s.min_w(z(32.)))
-            })
             .child(
                 div()
                     .id(("dm-close", id.0))
@@ -231,7 +217,8 @@ pub fn channel_row_parts<H: ChannelRowHost>(
                     .size(z(24.))
                     .p(z(3.))
                     .mr(z(6.))
-                    .when(!plated, |d| d.opacity(0.7).hover(|s| s.opacity(1.)))
+                    .opacity(0.7)
+                    .hover(|s| s.opacity(1.))
                     .tip(if is_group {
                         phoenix_i18n::t!("menu.leave_group")
                     } else {
@@ -245,7 +232,6 @@ pub fn channel_row_parts<H: ChannelRowHost>(
                         div()
                             .p(z(1.))
                             .rounded_full()
-                            .when(plated, |d| d.bg(plate_bg).hover(|s| s.bg(plate_hover)))
                             .child(icon(Icon::Close, 16., fg)),
                     ),
             )
@@ -267,38 +253,6 @@ pub fn channel_row_parts<H: ChannelRowHost>(
         SharedString::default()
     };
     let name_el = app.dm_name(id, name.clone(), dm_user, selected);
-    let nameplate = dm_user
-        .and_then(|u| {
-            let fade = phoenix_ui_kit::nameplate::Fade::Measured {
-                place: phoenix_ui_kit::nameplate::Place::Channel,
-                id: id.0,
-                offset: 32. + 12. - 5.,
-                fallback: 220.,
-            };
-            phoenix_ui_kit::nameplate::layer_with_fade(
-                u,
-                dm_row_h(),
-                phoenix_ui_kit::nameplate::Place::Channel,
-                !selected,
-                selected,
-                fade,
-            )
-        })
-        .map(|l| {
-            div()
-                .absolute()
-                .top_0()
-                .left_0()
-                .size_full()
-                .when(!selected, |w| {
-                    w.opacity(0.)
-                        .group_hover(SharedString::from(format!("chrow{}", id.0)), |s| {
-                            s.opacity(1.)
-                        })
-                })
-                .child(l)
-                .into_any_element()
-        });
     Some(ChannelRowParts {
         kind: ch.kind,
         guild: ch.guild,
@@ -324,11 +278,6 @@ pub fn channel_row_parts<H: ChannelRowHost>(
                 })
                 .into_any_element()
         }),
-        width_probe: plated.then(|| {
-            phoenix_ui_kit::nameplate::width_probe(phoenix_ui_kit::nameplate::Place::Channel, id.0)
-                .into_any_element()
-        }),
-        nameplate,
         deco_guard: is_dm.then(|| app.deco_guard(id)),
         dm_sub,
         members,

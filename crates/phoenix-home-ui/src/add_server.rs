@@ -33,7 +33,7 @@ pub trait AddServerHost: InviteHost {
     fn record_guild_creation(&mut self, guild: Id);
 }
 
-pub const ROW_ARROW: &str = "https://discord.com/assets/050c2ac76232eff6.svg";
+pub const ROW_ARROW: &str = "050c2ac76232eff6.svg";
 
 #[derive(Default)]
 struct State {
@@ -102,7 +102,9 @@ fn ensure_name_input<H: AddServerHost>(
 
 pub fn open<H: AddServerHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
     reset();
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder("https://discord.gg/hTKzmak"));
+    let input = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(phoenix_api::instance::invite_url("hTKzmak"))
+    });
     let sub = cx.subscribe_in(
         &input,
         window,
@@ -265,7 +267,7 @@ fn template_row(id: &'static str, t: TemplateSpec) -> gpui::Stateful<gpui::Div> 
                 .m(z(16.))
                 .size(z(20.))
                 .flex_none()
-                .child(gpui::img(SharedString::from(t.icon)).size(z(20.))),
+                .child(gpui::img(SharedString::from(phoenix_api::instance::asset(t.icon))).size(z(20.))),
         )
         .child(
             div()
@@ -283,7 +285,7 @@ fn template_row(id: &'static str, t: TemplateSpec) -> gpui::Stateful<gpui::Div> 
                 .mr(z(16.))
                 .size(z(20.))
                 .flex_none()
-                .child(gpui::img(SharedString::from(ROW_ARROW)).size(z(20.))),
+                .child(gpui::img(SharedString::from(phoenix_api::instance::asset(ROW_ARROW))).size(z(20.))),
         )
 }
 
@@ -633,7 +635,7 @@ pub fn render_step<H: AddServerHost>(
     }
 }
 
-fn sample_chip(text: &'static str) -> gpui::Div {
+fn sample_chip(text: impl Into<gpui::SharedString>) -> gpui::Div {
     div()
         .px(z(4.))
         .py(z(4.))
@@ -644,7 +646,7 @@ fn sample_chip(text: &'static str) -> gpui::Div {
         .text_size(z(14.))
         .line_height(z(18.))
         .text_color(c(Palette::TEXT_NORMAL))
-        .child(text)
+        .child(text.into())
 }
 
 fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div {
@@ -740,72 +742,12 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                     .flex_wrap()
                     .gap(z(8.))
                     .child(sample_chip("hTKzmak"))
-                    .child(sample_chip("https://discord.gg/hTKzmak"))
-                    .child(sample_chip("https://discord.gg/wumpus-friends")),
+                    .child(sample_chip(phoenix_api::instance::invite_url("hTKzmak")))
+                    .child(sample_chip(phoenix_api::instance::invite_url(
+                        "wumpus-friends",
+                    ))),
             ),
     };
-    body = body.child(
-        div()
-            .id("join-open-discover")
-            .mb(z(16.))
-            .p(z(12.))
-            .rounded(z(8.))
-            .bg(c(Palette::BG_SECONDARY))
-            .flex()
-            .items_center()
-            .gap(z(12.))
-            .cursor_pointer()
-            .hover(|s| s.bg(c(Palette::BG_MOD_HOVER)))
-            .on_click(cx.listener(|a, _, _, cx| {
-                reset();
-                a.close_overlay(cx);
-                H::open_discovery_servers();
-                cx.notify();
-            }))
-            .child(
-                div()
-                    .size(z(40.))
-                    .rounded_full()
-                    .bg(c(Palette::GREEN))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(
-                        svg()
-                            .path(phoenix_theme::icons::path("compass"))
-                            .size(z(22.))
-                            .text_color(gpui::white()),
-                    ),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .text_size(z(16.))
-                            .line_height(z(20.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(c(Palette::TEXT_HEADER))
-                            .child(phoenix_i18n::t!("add_server.no_invite_title")),
-                    )
-                    .child(
-                        div()
-                            .text_size(z(12.))
-                            .line_height(z(16.))
-                            .text_color(c(Palette::TEXT_MUTED))
-                            .child(phoenix_i18n::t!("add_server.no_invite_sub")),
-                    ),
-            )
-            .child(
-                svg()
-                    .path(phoenix_theme::icons::path("chevron-right"))
-                    .size(z(18.))
-                    .text_color(c(Palette::INTERACTIVE)),
-            ),
-    );
     div()
         .flex()
         .flex_col()

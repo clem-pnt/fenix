@@ -8,8 +8,7 @@ use phoenix_voice::audio::effects::Handle;
 pub use crate::prefs::perceptual;
 
 pub fn sound_url(id: Id) -> String {
-    let base =
-        phoenix_api::instance::base().unwrap_or_else(|| phoenix_api::instance::DEFAULT.to_owned());
+    let base = phoenix_api::instance::base();
     format!("{base}/soundboard-sounds/{}", id.0)
 }
 

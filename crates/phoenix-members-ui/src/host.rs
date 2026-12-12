@@ -24,7 +24,6 @@ pub trait MembersHost: AppHost + phoenix_host::SharedHost {
     fn note_row_anchor(user: Id, bounds: gpui::Bounds<Pixels>);
     fn notify_members(entity: &Entity<Self>, cx: &mut App);
     fn remeasure_members(&mut self);
-    fn deco_source(user: Option<&User>, key: Option<u64>) -> Option<SharedString>;
     fn deco_plays(key: u64) -> bool;
     fn deco_hovered(key: u64) -> bool;
     fn tag_chip(

@@ -187,7 +187,7 @@ pub fn toolbar<H: MessageExtHost>(
     let caps = toolbar_caps(app, msg, shift);
     let quick = if !local && toolbar_layout(caps).contains(&ToolbarButton::Quick) {
         app.chat()
-            .quick_reactions_for(guild, app.backend().has_premium(), 3)
+            .quick_reactions_for(guild, true, 3)
             .into_iter()
             .map(|q| (q.emoji, q.id))
             .collect()
@@ -347,7 +347,7 @@ pub fn edit_box<H: MessageExtHost>(
     let ed = app.chat().edit.as_ref().filter(|e| e.id == msg.id)?;
     let input = ed.input.clone();
     let len = input.read(cx).value().chars().count() as i64;
-    let (remaining, show_count) = crate::composer::char_count(app.backend().premium_tier2(), len);
+    let (remaining, show_count) = crate::composer::char_count(len);
     let emoji_open = matches!(
         phoenix_pickers_ui::frame::open_tab(cx),
         Some((_, phoenix_pickers_ui::state::EmojiTarget::Edit))

@@ -1569,7 +1569,8 @@ pub fn guide_icon_src(entry: &Value, path: &str) -> Option<gpui::ImageSource> {
     let cid = str_of(entry, "channel_id");
     Some(
         SharedString::from(format!(
-            "https://cdn.discordapp.com/{path}/{cid}/{icon}.png?size=128"
+            "{}/{path}/{cid}/{icon}.png?size=128",
+            phoenix_api::instance::base()
         ))
         .into(),
     )
@@ -2182,9 +2183,9 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
         )))
         .child(
             gpui::img(SharedString::from(if tab {
-                PREVIEW_EXISTING
+                phoenix_api::instance::asset(PREVIEW_EXISTING)
             } else {
-                PREVIEW_NEW
+                phoenix_api::instance::asset(PREVIEW_NEW)
             }))
             .mt(z(10.))
             .w(z(264.))
@@ -2718,7 +2719,7 @@ fn review_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
     div().w_full().child(rows).children(warn).into_any_element()
 }
 
-pub const EXAMPLES_URL: &str = "https://support.discord.com/hc/en-us/articles/10394859532823";
+pub const EXAMPLES_URL: &str = "https://github.com/clem-pnt/fenix";
 
 pub fn toggle_writes(guild: u64, enabled: bool, home: &Value, home_ok: bool) -> Vec<GuardedWrite> {
     let mut w = vec![GuardedWrite::put_onboarding(

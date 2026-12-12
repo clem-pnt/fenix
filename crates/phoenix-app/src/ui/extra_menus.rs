@@ -6,13 +6,12 @@ use gpui::{AnyElement, Context};
 use crate::{app::PhoenixApp, model::Id, ui::context_menu::MenuItem};
 
 pub use phoenix_menus_ui::{
-    announce::{announce_flags, announcement_items, set_announce, wishlist_public},
+    announce::{announce_flags, announcement_items, set_announce},
     builders::{
         channel_mention_items, friend_row_items, image_items, insert_mention, role_mention_items,
     },
     extra::{
-        boost_bar_items, mod_view_role_items, profile_items, sound_items, wishlist_add_items,
-        wishlist_more_items,
+        mod_view_role_items, profile_items, sound_items,
     },
     extra_state::{Target, close, open, open_textarea, opened},
     extra_view::{
@@ -21,9 +20,8 @@ pub use phoenix_menus_ui::{
     },
     items::{act, copy, native_link_items},
     links::{
-        NITRO_SKU, SLASH_SUGGEST, SPELLCHECK, SPELLCHECK_ARTICLE, WISHLIST_ARTICLE, attachment_id,
-        contact_of, file_name, link_keys, quest_link, sized, spellcheck_article_url,
-        wishlist_article_url,
+        SLASH_SUGGEST, SPELLCHECK, SPELLCHECK_ARTICLE, attachment_id,
+        contact_of, file_name, link_keys, sized, spellcheck_article_url,
     },
     simple::{
         ACKNOWLEDGEMENTS_URL, PRIVACY_URL, SUPPORT_URL, TERMS_URL, attachment_link_items,
@@ -156,12 +154,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         Target::Textarea => textarea_items(app, &e, cx),
         Target::FriendRow(u) => friend_row_items(&e, *u),
         Target::ProfileOverflow { user, guild } => {
-            crate::ui::shop_look::prefetch(app, *user, cx);
             profile_items(app, &e, *user, *guild)
-        }
-        Target::ShopLook(u) => {
-            crate::ui::shop_look::prefetch(app, *u, cx);
-            crate::ui::shop_look::button_items(app, &e, *u)
         }
         Target::FriendActions(u) => crate::ui::profile_toolbar::friend_action_items(app, &e, *u),
         Target::EditProfile(g) => crate::ui::profile_toolbar::edit_profile_items(&e, *g),
@@ -176,19 +169,14 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         Target::SettingsMore => settings_more_items(&e),
         Target::DmMore => dm_more_items(&e),
         Target::Image(url) => image_items(&e, url.clone()),
-        Target::WishlistAdd => wishlist_add_items(&e),
-        Target::WishlistMore(w) => wishlist_more_items(&e, w.clone()),
         Target::AnnouncementSend {
             channel,
             can_thread,
         } => announcement_items(*channel, *can_thread),
         Target::ModViewRoles { user, guild } => mod_view_role_items(app, &e, *user, *guild),
-        Target::QuestMore(q) => phoenix_menus_ui::extra_view::quest_items(&e, q),
-        Target::QuestBarMore(q) => phoenix_menus_ui::extra_view::quest_bar_items(&e, q),
         Target::SecurityKey { id, name, last } => {
             security_key_items(&e, id.clone(), name.clone(), *last)
         }
-        Target::BoostBar(g) => boost_bar_items(app, &e, *g),
         Target::SearchResult {
             channel,
             msg,
@@ -305,7 +293,4 @@ impl ExtraMenusHost for PhoenixApp {
         self.request_delete(channel, msg, skip, cx)
     }
 
-    fn open_quest_why(&mut self, quest: crate::ui::quests_page::Quest, cx: &mut Context<Self>) {
-        self.open_quest_disclosure(quest, cx)
-    }
 }

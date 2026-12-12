@@ -144,7 +144,7 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
                         .child(label(phoenix_i18n::t!("gs2.tpl_link"))),
                 )
                 .child(input(
-                    format!("https://discord.new/{code}").into(),
+                    format!("{}/template/{code}", phoenix_api::instance::base()).into(),
                     40.,
                     false,
                 ))

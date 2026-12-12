@@ -25,7 +25,8 @@ impl SavedAccount {
                 let ext = if h.starts_with("a_") { "gif" } else { "png" };
                 crate::ImageRef::Url(
                     format!(
-                        "https://cdn.discordapp.com/avatars/{}/{h}.{ext}?size=80",
+                        "{}/avatars/{}/{h}.{ext}?size=80",
+                        phoenix_api::instance::base(),
                         self.id
                     )
                     .into(),

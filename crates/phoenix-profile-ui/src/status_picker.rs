@@ -39,10 +39,6 @@ pub fn accounts_open() -> bool {
     ACCOUNTS_SUB.with(|c| c.get())
 }
 
-pub fn wallet_open() -> bool {
-    WALLET_SUB.with(|c| c.get())
-}
-
 pub const CARD_GROUP: &str = "acct-popout";
 
 const ITEMS: [(Presence, Option<&str>); 4] = [
@@ -55,149 +51,17 @@ const ITEMS: [(Presence, Option<&str>); 4] = [
 thread_local! {
     static STATUS_SUB: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static ACCOUNTS_SUB: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    static WALLET_SUB: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-}
-
-pub fn set_wallet(v: bool, w: &mut Window) {
-    let a = ACCOUNTS_SUB.with(|c| c.replace(false));
-    let s = STATUS_SUB.with(|c| c.replace(false));
-    if WALLET_SUB.with(|c| c.replace(v)) != v || a || s {
-        w.refresh();
-    }
-}
-
-pub fn debug_open_wallet(v: bool) {
-    WALLET_SUB.with(|c| c.set(v));
-}
-
-const ORBS_HELP: &str = "https://support.discord.com/hc/articles/30593690165783-Discord-Orbs";
-
-pub fn orb_wallet<H: StatusHost>(balance: u64, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
-    let cta = |id: &'static str, ic: &'static str, label: SharedString| {
-        phoenix_ui_kit::controls::button_icon(
-            id,
-            ic,
-            label,
-            phoenix_ui_kit::controls::BtnKind::Secondary,
-        )
-        .flex_1()
-    };
-    let quests = cta("wallet-quests", "quests", phoenix_i18n::t!("wallet.quests")).on_click(
-        cx.listener(|a, _, w, cx| {
-            set_wallet(false, w);
-            a.close_overlays();
-            a.open_quests_home(cx);
-        }),
-    );
-    let shop = cta("wallet-shop", "shop", phoenix_i18n::t!("wallet.shop")).on_click(cx.listener(
-        |a, _, w, cx| {
-            set_wallet(false, w);
-            a.close_overlays();
-            a.open_shop_home(cx);
-        },
-    ));
-    let header = div()
-        .px(z(16.))
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_x(z(12.))
-        .child(
-            div()
-                .size(z(48.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    svg()
-                        .path(phoenix_theme::icons::path("orbs"))
-                        .size(z(40.))
-                        .text_color(c(tok(idx::TEXT_STRONG))),
-                ),
-        )
-        .child(
-            div().flex().flex_col().justify_center().gap_y(z(4.)).child(
-                div()
-                    .max_w(z(260.))
-                    .pr(z(20.))
-                    .overflow_hidden()
-                    .text_ellipsis()
-                    .whitespace_nowrap()
-                    .font_family(phoenix_text::fonts::HEADLINE)
-                    .text_size(z(32.))
-                    .line_height(z(34.))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(c(tok(idx::TEXT_STRONG)))
-                    .child(SharedString::from(balance.to_string())),
-            ),
-        );
-    let footer = div()
-        .px(z(16.))
-        .w_full()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap_y(z(16.))
-        .child(
-            div()
-                .w_full()
-                .flex()
-                .flex_row()
-                .justify_center()
-                .gap_x(z(12.))
-                .child(quests)
-                .child(shop),
-        )
-        .child(
-            div()
-                .id("wallet-help")
-                .cursor_pointer()
-                .text_size(z(12.))
-                .line_height(z(16.))
-                .text_color(c(tok(idx::TEXT_LINK)))
-                .hover(|s| s.underline())
-                .on_click(|_, _, cx| cx.open_url(ORBS_HELP))
-                .child(phoenix_i18n::t!("wallet.help")),
-        );
-    div()
-        .id("orb-wallet")
-        .occlude()
-        .w(z(340.))
-        .py(z(16.))
-        .flex()
-        .flex_col()
-        .items_start()
-        .rounded(z(8.))
-        .bg(c(tok(idx::BACKGROUND_BASE_LOW)))
-        .border_1()
-        .border_color(c(tok(idx::BORDER_SUBTLE)))
-        .shadow_lg()
-        .on_hover(|h, w, _| {
-            if !*h {
-                set_wallet(false, w)
-            }
-        })
-        .child(header)
-        .child(
-            div()
-                .w_full()
-                .my(z(16.))
-                .border_t_1()
-                .border_color(c(tok(idx::BORDER_SUBTLE))),
-        )
-        .child(footer)
 }
 
 pub fn set_sub(v: bool, w: &mut Window) {
-    let a = ACCOUNTS_SUB.with(|c| c.replace(false)) | WALLET_SUB.with(|c| c.replace(false));
+    let a = ACCOUNTS_SUB.with(|c| c.replace(false));
     if STATUS_SUB.with(|c| c.replace(v)) != v || a {
         w.refresh();
     }
 }
 
 pub fn set_accounts_sub(v: bool, w: &mut Window) {
-    let s = STATUS_SUB.with(|c| c.replace(false)) | WALLET_SUB.with(|c| c.replace(false));
+    let s = STATUS_SUB.with(|c| c.replace(false));
     if ACCOUNTS_SUB.with(|c| c.replace(v)) != v || s {
         w.refresh();
     }

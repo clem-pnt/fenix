@@ -1454,7 +1454,8 @@ fn resource<H: crate::Host>(
         let ic = r.get("icon").and_then(Value::as_str)?;
         (!ch_id.is_empty() && !ic.is_empty() && !ic.starts_with("data:")).then(|| {
             SharedString::from(format!(
-                "https://cdn.discordapp.com/channel-icons/{ch_id}/{ic}.webp?size=96"
+                "{}/channel-icons/{ch_id}/{ic}.webp?size=96",
+                phoenix_api::instance::base()
             ))
         })
     });

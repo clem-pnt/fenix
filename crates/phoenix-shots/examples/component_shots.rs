@@ -87,20 +87,6 @@ fn main() -> anyhow::Result<()> {
         entry(3, 17, "Roblox", false, true),
         entry(4, 19, "Minecraft", false, false),
     ]);
-    let plate = format!(
-        "{}/phoenix-mock-nameplate.png",
-        std::env::temp_dir().display()
-    );
-    image::RgbaImage::from_fn(426, 80, |x, y| {
-        let t = (x as f32 / 426. + y as f32 / 160.).min(1.);
-        image::Rgba([
-            (40. + 160. * t) as u8,
-            (60. + 40. * t) as u8,
-            (180. - 80. * t) as u8,
-            255,
-        ])
-    })
-    .save(&plate)?;
     cx.update_window(win.into(), |_, _, cx| {
         v.update(cx, |app, _| {
             let now_ms = std::time::SystemTime::now()
@@ -125,9 +111,6 @@ fn main() -> anyhow::Result<()> {
                     ..Default::default()
                 }],
             );
-            if let Some(u) = app.users.get_mut(&Id(5)) {
-                u.nameplate = Some((plate.clone().into(), Some(0x5865f2)));
-            }
             for ch in app.channels.values_mut() {
                 match ch.name.as_ref() {
                     "help" => ch.name = "〢❓・help".into(),

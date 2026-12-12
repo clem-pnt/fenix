@@ -1,18 +1,9 @@
-pub const NITRO_SKU: &str = "521847234246082599";
-pub const WISHLIST_ARTICLE: &str = "4403147417623#h_01K6DY1CJBBQHBFPETCDTJHE9B";
 pub const SLASH_SUGGEST: &str = "slash-suggest";
 pub const SPELLCHECK: &str = "spellcheck";
 pub const SPELLCHECK_ARTICLE: &str = "360000877191";
 
-pub fn support_article_url(article: &str) -> String {
-    format!(
-        "https://support.discord.com/hc/{}/articles/{article}",
-        phoenix_i18n::locale().to_lowercase()
-    )
-}
-
-pub fn wishlist_article_url() -> String {
-    support_article_url(WISHLIST_ARTICLE)
+pub fn support_article_url(_article: &str) -> String {
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 pub fn spellcheck_article_url() -> String {
@@ -32,7 +23,7 @@ pub fn link_keys(url: &str) -> (&'static str, &'static str) {
     let ext = path.rsplit_once('.').map(|(_, e)| e).unwrap_or_default();
     let image = ["png", "jpg", "jpeg", "webp", "avif", "bmp", "svg"].contains(&ext);
     let media = image || ["gif", "mp4", "webm", "mov"].contains(&ext);
-    if host == "cdn.discordapp.com" && image {
+    if image && phoenix_api::instance::host().is_some_and(|h| h == host) {
         ("msg.copy_image_link", "msg.open_image_link")
     } else if media {
         ("viewer.copy_link", "msg.open_media_link")
@@ -48,10 +39,6 @@ pub fn contact_of(url: &str) -> Option<(&str, &str)> {
         .find(|s| s.eq_ignore_ascii_case(scheme))?;
     let addr = rest.split(['?', ';']).next().filter(|a| !a.is_empty())?;
     Some((scheme, addr))
-}
-
-pub fn quest_link(quest: u64) -> String {
-    format!("https://discord.com/quests/{quest}")
 }
 
 pub fn sized(url: &str, size: u32) -> String {
@@ -88,40 +75,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn quest_share_link_matches_the_client() {
-        assert_eq!(
-            quest_link(1412491570820812933),
-            "https://discord.com/quests/1412491570820812933"
-        );
-    }
-
-    #[test]
     fn avatar_links_are_copied_at_1024() {
         assert_eq!(
-            sized("https://cdn.discordapp.com/avatars/1/a.webp?size=80", 1024),
-            "https://cdn.discordapp.com/avatars/1/a.webp?size=1024"
+            sized("https://fenix.aragonite.fr/avatars/1/a.webp?size=80", 1024),
+            "https://fenix.aragonite.fr/avatars/1/a.webp?size=1024"
         );
         assert_eq!(
-            sized("https://cdn.discordapp.com/avatars/1/a.png", 1024),
-            "https://cdn.discordapp.com/avatars/1/a.png?size=1024"
+            sized("https://fenix.aragonite.fr/avatars/1/a.png", 1024),
+            "https://fenix.aragonite.fr/avatars/1/a.png?size=1024"
         );
         assert_eq!(
             sized(
-                "https://cdn.discordapp.com/banners/1/b.png?animated=true&size=600",
+                "https://fenix.aragonite.fr/banners/1/b.png?animated=true&size=600",
                 1024
             ),
-            "https://cdn.discordapp.com/banners/1/b.png?animated=true&size=1024"
+            "https://fenix.aragonite.fr/banners/1/b.png?animated=true&size=1024"
         );
     }
 
     #[test]
     fn image_link_labels_follow_the_client() {
         assert_eq!(
-            link_keys("https://cdn.discordapp.com/avatars/1/a.webp?size=128"),
+            link_keys("https://fenix.aragonite.fr/avatars/1/a.webp?size=128"),
             ("msg.copy_image_link", "msg.open_image_link")
         );
         assert_eq!(
-            link_keys("https://cdn.discordapp.com/avatars/1/a_b.gif?size=128"),
+            link_keys("https://fenix.aragonite.fr/avatars/1/a_b.gif?size=128"),
             ("viewer.copy_link", "msg.open_media_link")
         );
         assert_eq!(
@@ -129,7 +108,7 @@ mod tests {
             ("viewer.copy_link", "msg.open_media_link")
         );
         assert_eq!(
-            link_keys("https://discord.com/x"),
+            link_keys("https://chat.example.org/x"),
             ("menu.copy_link", "msg.open_link")
         );
         assert_eq!(
@@ -137,12 +116,12 @@ mod tests {
             Some(("mailto", "a@b.fr"))
         );
         assert_eq!(contact_of("tel:+33123;ext=2"), Some(("tel", "+33123")));
-        assert_eq!(contact_of("https://discord.com"), None);
+        assert_eq!(contact_of("https://chat.example.org"), None);
     }
 
     #[test]
     fn attachment_ids_and_names_come_from_the_cdn_path() {
-        let u = "https://cdn.discordapp.com/attachments/1403447573389381652/1442000000000000000/shot.png?ex=1&is=2";
+        let u = "https://fenix.aragonite.fr/attachments/1403447573389381652/1442000000000000000/shot.png?ex=1&is=2";
         assert_eq!(attachment_id(u), Some(1442000000000000000));
         assert_eq!(file_name(u), "shot.png");
         assert_eq!(attachment_id("https://media.tenor.com/x.gif"), None);
@@ -157,11 +136,5 @@ mod tests {
             .expect("entry");
         assert_eq!(e.path, &[6, 8]);
         assert_eq!(e.default, 1);
-    }
-
-    #[test]
-    fn wishlist_writes_carry_the_sku() {
-        let w = phoenix_api::rest::guard::GuardedWrite::wishlist_add_sku(NITRO_SKU);
-        assert_eq!(w.body, Some(serde_json::json!({ "sku_id": NITRO_SKU })));
     }
 }

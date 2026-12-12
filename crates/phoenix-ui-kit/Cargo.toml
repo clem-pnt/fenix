@@ -9,6 +9,7 @@ name = "phoenix_ui_kit"
 path = "src/lib.rs"
 
 [dependencies]
+phoenix-api = { path = "../phoenix-api" }
 gpui = { package = "gpui-pre", version = "=0.3.12" }
 anyhow = "1"
 futures = "0.3"
@@ -26,7 +27,6 @@ phoenix-theme = { path = "../phoenix-theme" }
 zbus = { version = "5.19", default-features = false, features = ["async-io"] }
 
 [dev-dependencies]
-phoenix-api = { path = "../phoenix-api" }
 unicode-segmentation = "1.13.3"
 serde_json = "1"
 gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }

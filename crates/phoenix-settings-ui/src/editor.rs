@@ -2,14 +2,7 @@ use std::path::PathBuf;
 
 use gpui::{Entity, SharedString};
 use gpui_component::input::{InputState, TextareaState};
-use phoenix_backend::types::{
-    collectibles::{Collectible, Kind as CollectibleKind, ShopCatalog},
-    presence::Profile,
-    profile_activity::RecentGame,
-    profile_editor::ProfilePatch,
-    profile_games::{Game, Kind},
-    profile_widgets::AppWidget,
-};
+use phoenix_backend::types::{presence::Profile, profile_editor::ProfilePatch};
 use phoenix_model::Id;
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -65,13 +58,6 @@ pub struct EditorState {
     pub error: Option<SharedString>,
     pub rebuild: bool,
     pub generation: u32,
-    pub widgets: Vec<AppWidget>,
-    pub picker: Option<PickerState>,
-    pub collectibles: Option<Vec<Collectible>>,
-    pub shop: Option<ShopCatalog>,
-    pub equipped: Equipped,
-    pub recent: Vec<RecentGame>,
-    pub game_drafts: Vec<GameDraft>,
 }
 
 impl EditorState {
@@ -100,13 +86,6 @@ impl EditorState {
             error: None,
             rebuild: true,
             generation: 0,
-            widgets: Vec::new(),
-            picker: None,
-            collectibles: None,
-            shop: None,
-            equipped: Default::default(),
-            recent: Vec::new(),
-            game_drafts: Vec::new(),
         }
     }
 
@@ -136,83 +115,7 @@ impl EditorState {
             || self.banner.is_some()
             || self.avatar_cleared
             || self.banner_cleared
-            || !self.game_drafts.is_empty()
             || self.current(cx) != self.original
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct PickerState {
-    pub kind: CollectibleKind,
-    pub sel: Option<u64>,
-}
-
-#[derive(Clone, Debug, Default)]
-pub struct Equipped {
-    pub decoration: Option<Option<u64>>,
-    pub effect: Option<Option<u64>>,
-    pub frame: Option<Option<u64>>,
-    pub nameplate: Option<Option<u64>>,
-}
-
-impl Equipped {
-    pub fn get_mut(&mut self, k: CollectibleKind) -> &mut Option<Option<u64>> {
-        match k {
-            CollectibleKind::Decoration => &mut self.decoration,
-            CollectibleKind::Effect => &mut self.effect,
-            CollectibleKind::Frame => &mut self.frame,
-            CollectibleKind::Nameplate => &mut self.nameplate,
-        }
-    }
-    pub fn get(&self, k: CollectibleKind) -> Option<Option<u64>> {
-        match k {
-            CollectibleKind::Decoration => self.decoration,
-            CollectibleKind::Effect => self.effect,
-            CollectibleKind::Frame => self.frame,
-            CollectibleKind::Nameplate => self.nameplate,
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct GameDraft {
-    pub kind: &'static str,
-    pub title: &'static str,
-    pub games: Vec<Game>,
-    pub dismissed: bool,
-}
-
-impl GameDraft {
-    pub fn new(kind: &'static str, title: &'static str) -> Self {
-        Self {
-            kind,
-            title,
-            games: Vec::new(),
-            dismissed: false,
-        }
-    }
-
-    pub fn cap(&self) -> usize {
-        kind_of(self.kind).map_or(1, Kind::cap)
-    }
-}
-
-pub fn kind_of(s: &str) -> Option<Kind> {
-    Some(match s {
-        "favorite_games" => Kind::Favorite,
-        "current_games" => Kind::Current,
-        "want_to_play_games" => Kind::WantToPlay,
-        "played_games" => Kind::Played,
-        _ => return None,
-    })
-}
-
-pub fn kind_str(k: Kind) -> &'static str {
-    match k {
-        Kind::Favorite => "favorite_games",
-        Kind::Current => "current_games",
-        Kind::WantToPlay => "want_to_play_games",
-        Kind::Played => "played_games",
     }
 }
 

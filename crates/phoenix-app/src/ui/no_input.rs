@@ -20,11 +20,8 @@ pub const PREF: &str = "vo-silent";
 
 static DISMISSED: AtomicBool = AtomicBool::new(false);
 
-pub fn article(id: &str) -> String {
-    format!(
-        "https://support.discord.com/hc/{}/articles/{id}",
-        crate::i18n::locale().to_lowercase()
-    )
+pub fn article(_id: &str) -> String {
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 pub fn active(app: &PhoenixApp) -> bool {

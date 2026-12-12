@@ -15,7 +15,6 @@ pub trait SharedHost: AppHost {
     fn local_prefs_mut(&mut self) -> &mut LocalPrefs;
     fn markdown(&self, text: &str) -> AnyElement;
     fn format_date(ts: i64) -> SharedString;
-    fn connection_icon(kind: &str) -> Option<(String, bool)>;
     fn sidebar_width() -> f32;
     fn viewport_h_css() -> f32;
     fn set_ptt_recording(on: bool);
@@ -24,9 +23,6 @@ pub trait SharedHost: AppHost {
     fn select_channel(&mut self, channel: Id, cx: &mut Context<Self>);
     fn rebuild_sidebar(&mut self);
     fn close_overlay(&mut self, cx: &mut Context<Self>);
-    fn open_shop(&mut self, cx: &mut Context<Self>);
-    fn open_shop_home(&mut self, cx: &mut Context<Self>);
-    fn open_quests_home(&mut self, cx: &mut Context<Self>);
     fn open_group_dm_picker(&mut self, cx: &mut Context<Self>);
     fn open_invite_people(&mut self, guild: Id, cx: &mut Context<Self>);
     fn open_voice_status(&mut self, channel: Id, cx: &mut Context<Self>);

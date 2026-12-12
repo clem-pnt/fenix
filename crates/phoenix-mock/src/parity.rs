@@ -15,10 +15,8 @@ const MANA_MENU: &str = "2025-11-mana-context-menu";
 const REACTION_EMOJI_BASE: u64 = 19_200_000;
 pub const BOOST_ENV: &str = "PHX_MOCK_PARITY_BOOST";
 pub const LAYOUT_ENV: &str = "PHX_MOCK_PARITY_LAYOUT";
-pub const COLLECTIBLES_ENV: &str = "PHX_MOCK_PARITY_COLLECTIBLES";
 pub const STREAMER: Id = Id(19_000_100);
 pub const TARGET: Id = Id(2);
-pub const COLLECTIBLE_USERS: [Id; 2] = [TARGET, Id(5)];
 const DISCORD_EPOCH_MS: i64 = 1_420_070_400_000;
 
 pub fn load() -> Option<&'static Value> {
@@ -83,15 +81,6 @@ fn feed_from(data: &Value, now_s: i64) -> Vec<phoenix_backend::types::commands::
 
 pub fn account(key: &str) -> Option<&'static str> {
     load()?.get("account")?.get(key)?.as_str()
-}
-
-pub fn account_widget() -> Option<phoenix_backend::types::profile_widgets::AppWidget> {
-    let w = load()?.get("account")?.get("widget")?;
-    Some(phoenix_backend::types::profile_widgets::AppWidget {
-        name: w.get("name")?.as_str()?.to_owned().into(),
-        title: w.get("title")?.as_str()?.to_owned().into(),
-        ..Default::default()
-    })
 }
 
 pub fn shop(key: &str) -> Value {
@@ -238,8 +227,11 @@ pub fn messages(channel: Id, ts: i64) -> Vec<Message> {
             .collect();
         for a in &mut image.attachments {
             a.original = format!(
-                "https://cdn.discordapp.com/attachments/{}/{}/{}",
-                DM.0, DM_IMAGE_MESSAGE.0, a.filename
+                "{}/attachments/{}/{}/{}",
+                phoenix_api::instance::base(),
+                DM.0,
+                DM_IMAGE_MESSAGE.0,
+                a.filename
             )
             .into();
         }
@@ -248,7 +240,7 @@ pub fn messages(channel: Id, ts: i64) -> Vec<Message> {
             image,
         ];
     }
-    let mut link = at(LINK_MESSAGE, 2, "https://discord.com");
+    let mut link = at(LINK_MESSAGE, 2, "https://chat.example.org");
     link.reactions.push(Reaction {
         emoji: "👍".into(),
         count: 2,
@@ -296,7 +288,7 @@ pub fn experiments() -> Vec<(u32, i64)> {
 
 fn dump_assignment(list: &mut Vec<(u32, i64)>, name: &str, bucket: Option<i64>) {
     let Some(bucket) = bucket else { return };
-    let hash = phoenix_api::rest::experiments::murmur3(name);
+    let hash = phoenix_backend::experiments::murmur3(name);
     list.retain(|(h, _)| *h != hash);
     if bucket > 0 {
         list.push((hash, bucket));
@@ -370,7 +362,7 @@ fn account_assignments(data: Option<&Value>) -> Vec<(u32, i64)> {
         .flatten()
         .filter_map(|(name, b)| {
             Some((
-                phoenix_api::rest::experiments::murmur3(name),
+                phoenix_backend::experiments::murmur3(name),
                 b.as_i64().filter(|b| *b > 0)?,
             ))
         })
@@ -378,7 +370,7 @@ fn account_assignments(data: Option<&Value>) -> Vec<(u32, i64)> {
 }
 
 fn target_size_assignment(bucket: Option<i64>) -> Vec<(u32, i64)> {
-    use phoenix_api::rest::experiments::{A11Y_TARGET_SIZE, murmur3};
+    use phoenix_backend::experiments::{A11Y_TARGET_SIZE, murmur3};
     bucket
         .filter(|b| *b > 0)
         .map(|b| (murmur3(A11Y_TARGET_SIZE), b))
@@ -415,29 +407,6 @@ fn name_call_recipients(data: &Value, users: &mut [User]) {
         if let Some(u) = users.iter_mut().find(|u| u.id == *id) {
             u.display_name = name.into();
         }
-    }
-}
-
-fn collectibles(data: &Value, users: &mut [User]) {
-    let Some(list) = data.get("collectibles").and_then(Value::as_array) else {
-        return;
-    };
-    for (id, c) in COLLECTIBLE_USERS.iter().zip(list) {
-        let Some(u) = users.iter_mut().find(|u| u.id == *id) else {
-            continue;
-        };
-        u.decoration = c
-            .get("decoration")
-            .and_then(Value::as_str)
-            .map(|s| s.to_owned().into());
-        u.nameplate = c.get("nameplate").and_then(Value::as_str).map(|s| {
-            (
-                s.to_owned().into(),
-                c.get("palette")
-                    .and_then(Value::as_u64)
-                    .and_then(|p| u32::try_from(p).ok()),
-            )
-        });
     }
 }
 
@@ -510,9 +479,6 @@ pub fn apply(
     }
     if group_call() {
         name_call_recipients(data, users);
-    }
-    if std::env::var_os(COLLECTIBLES_ENV).is_some() {
-        collectibles(data, users);
     }
     if let Some(name) = data
         .get("profile")
@@ -722,71 +688,8 @@ pub fn add_streamer(
     }
 }
 
-pub fn billing() -> Option<phoenix_backend::types::billing::Billing> {
-    load()?;
-    let receipt = |id: usize, day: &str, description: &str, total: u64| {
-        serde_json::json!({"id": id.to_string(), "created_at": format!("{day}T12:00:00+00:00"), "currency": "discord_orb", "is_gift": false, "icon": 3,
-            "description": description, "tax": 0, "total": total, "amount_refunded": 0, "net": total, "payments": []})
-    };
-    let rows = [
-        ("2026-10-18", "Cycle de lumière (RGB)", 4100),
-        ("2026-10-11", "Cycle de lumière (RGB)", 4100),
-    ]
-    .into_iter()
-    .chain(std::iter::repeat_n(
-        ("2026-09-28", "Crédits Nitro : 3 jours", 1400),
-        4,
-    ))
-    .chain(std::iter::repeat_n(
-        ("2026-09-20", "Crédits Nitro : 3 jours", 1400),
-        4,
-    ));
-    let receipts: Vec<Value> = rows
-        .enumerate()
-        .map(|(k, (day, d, t))| receipt(19_100_000 + k, day, d, t))
-        .collect();
-    let history =
-        phoenix_backend::types::billing::parse_history(&serde_json::json!({"receipts": receipts}));
-    Some(phoenix_backend::types::billing::Billing {
-        country: Some("US".into()),
-        sources: vec![phoenix_backend::types::billing::Source {
-            brand: "PayPal".into(),
-            sub: "demo@example.com".into(),
-            default: true,
-        }],
-        payments: history.receipts,
-        cursor: Some("19100009".into()),
-        ..Default::default()
-    })
-}
-
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn dump_collectibles_go_to_the_target_and_the_next_member() {
-        let data = serde_json::json!({"collectibles": [
-            {"decoration": "https://cdn.discordapp.com/media/v1/collectibles-shop/1/static", "nameplate": "https://cdn.discordapp.com/assets/collectibles/nameplates/a/static.png", "palette": 0x0131c2},
-            {"decoration": "https://cdn.discordapp.com/media/v1/collectibles-shop/2/static"}
-        ]});
-        let mut users: Vec<phoenix_model::User> = (0..20).map(crate::user).collect();
-        super::collectibles(&data, &mut users);
-        let get = |id: phoenix_model::Id| users.iter().find(|u| u.id == id).unwrap();
-        let target = get(super::TARGET);
-        assert_eq!(
-            target.decoration.as_deref(),
-            Some("https://cdn.discordapp.com/media/v1/collectibles-shop/1/static")
-        );
-        assert_eq!(
-            target.nameplate.as_ref().map(|(u, p)| (u.as_ref(), *p)),
-            Some((
-                "https://cdn.discordapp.com/assets/collectibles/nameplates/a/static.png",
-                Some(0x0131c2)
-            ))
-        );
-        let next = get(super::COLLECTIBLE_USERS[1]);
-        assert!(next.decoration.is_some() && next.nameplate.is_none());
-        assert!(get(phoenix_model::Id(3)).decoration.is_none());
-    }
 
     #[test]
     fn call_recipients_take_the_dump_names() {
@@ -807,7 +710,7 @@ mod tests {
 
     #[test]
     fn dump_experiments_and_promotion_times_follow_the_parity_file() {
-        use phoenix_api::rest::experiments::bucket;
+        use phoenix_backend::experiments::bucket;
         let data = serde_json::json!({"experiments": {"2025-11-mana-context-menu": 1, "2026-10-shop-twelve-days-promo": 1, "off": 0}});
         let list = super::account_assignments(Some(&data));
         assert_eq!(bucket(&list, "2025-11-mana-context-menu"), 1);
@@ -823,7 +726,7 @@ mod tests {
 
     #[test]
     fn a_dump_experiment_state_replaces_the_account_one() {
-        use phoenix_api::rest::experiments::bucket;
+        use phoenix_backend::experiments::bucket;
         let data = serde_json::json!({"experiments": {"2025-11-mana-context-menu": 1}});
         let mut list = super::account_assignments(Some(&data));
         super::dump_assignment(&mut list, super::MANA_MENU, None);
@@ -852,7 +755,7 @@ mod tests {
 
     #[test]
     fn target_size_env_turns_on_the_account_bucket() {
-        use phoenix_api::rest::experiments::{A11Y_TARGET_SIZE, bucket};
+        use phoenix_backend::experiments::{A11Y_TARGET_SIZE, bucket};
         assert_eq!(
             bucket(&super::target_size_assignment(Some(1)), A11Y_TARGET_SIZE),
             1

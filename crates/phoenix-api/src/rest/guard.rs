@@ -1225,7 +1225,7 @@ mod tests {
         let lower = req.to_ascii_lowercase();
         assert!(req.starts_with("POST /guilds/5/roles HTTP/1.1"), "{req}");
         assert!(lower.contains("authorization: test-token"));
-        assert!(lower.contains("x-super-properties:"));
+        assert!(!lower.contains("x-super-properties:"));
         assert!(lower.contains("content-type: application/json"));
         assert!(req.contains(r#""name":"mods""#));
     }

@@ -9,6 +9,7 @@ name = "phoenix_model"
 path = "src/lib.rs"
 
 [dependencies]
+phoenix-api = { path = "../phoenix-api" }
 gpui = { package = "gpui-pre", version = "=0.3.12" }
 parking_lot = "0.13"
 phoenix-base = { path = "../phoenix-base" }

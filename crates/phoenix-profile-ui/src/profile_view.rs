@@ -3,31 +3,27 @@ use gpui::{
     Stateful, Styled, Window, div, prelude::*,
 };
 
-use phoenix_backend::backend::Backend as _;
 use phoenix_backend::types::home::RelationshipKind;
 use phoenix_backend::types::presence::{Activity, Profile};
-use phoenix_backend::types::profile_activity::RecentGame;
 use phoenix_i18n::t;
 use phoenix_model::{Id, Presence, User};
 use phoenix_theme::{c, generated::idx, profile_theme, tok, z};
 use phoenix_ui_kit::{controls, scrollbar, tag::Tag as _, tooltip::tip};
 
-use crate::card::{self, TAB_BOARD, TAB_FRIENDS, TAB_SERVERS, TAB_WISHLIST};
+use crate::card::{self, TAB_FRIENDS, TAB_SERVERS};
 use crate::header::{
     HeaderHost, avatar_block, banner, bio_block, ensure_avatar_colour, info, mod_view_allowed,
-    mutual_guilds_in_rail_order, mutuals_row, name_block_clickable,
+    mutual_guilds_in_rail_order, mutuals_row, name_block_with,
 };
 use crate::parts::{
     Info, ModalActions, activity_block, banner_button, mana_button, modal_actions, modal_box,
     modal_profile_w, mutual_tab_label, section_heading,
 };
 use crate::roles::{RolesHost, roles_block};
-use crate::sections::{
-    SectionsHost, connections_section, member_since_row, mutual_row, wishlist_panel,
-};
+use crate::sections::{SectionsHost, member_since_row, mutual_row};
 use crate::toolbar::{self, Layout, ToolbarHost};
 use crate::voice::{self, VoiceCardHost};
-use crate::{board, fx, games, note, profile_bg, widgets};
+use crate::{note, profile_bg};
 
 pub trait ProfileViewHost:
     HeaderHost
@@ -37,7 +33,6 @@ pub trait ProfileViewHost:
     + VoiceCardHost
     + phoenix_home_ui::slices::UiSlices
 {
-    fn fx_clock(&self) -> &fx::PlaybackClock;
     fn relationship(&self, user: Id) -> Option<(RelationshipKind, Option<i64>)> {
         self.nav().relationship(user).map(|r| (r.kind, r.since))
     }
@@ -46,8 +41,6 @@ pub trait ProfileViewHost:
     fn edit_profile_button(user: Id, guild: Option<Id>, cx: &mut Context<Self>) -> Stateful<Div>;
     fn open_profile_overflow(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
     fn open_friend_actions(user: Id, pos: Point<Pixels>, window: &mut Window);
-    fn open_shop_look_menu(user: Id, pos: Point<Pixels>, window: &mut Window);
-    fn shop_look_shown(&self, user: Id, cx: &mut Context<Self>) -> bool;
     fn open_mod_view(&mut self, guild: Id, user: Id, cx: &mut Context<Self>);
     fn stream_activity_card(
         &self,
@@ -163,15 +156,6 @@ pub fn banner_buttons<H: ProfileViewHost>(
         .children(more)
 }
 
-fn widget_colors(more: bool) -> widgets::WidgetColors {
-    widgets::WidgetColors {
-        strong: c(tok(idx::TEXT_STRONG)),
-        muted: c(tok(idx::TEXT_MUTED)),
-        card: c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)),
-        more,
-    }
-}
-
 pub fn popout_card<H: ProfileViewHost>(
     app: &H,
     uid: Id,
@@ -243,13 +227,12 @@ fn popout_card_inner<H: ProfileViewHost>(
                 .id(("profile-name", uid.0))
                 .cursor_pointer()
                 .on_click(card::open_profile_click(e.clone(), uid))
-                .child(name_block_clickable::<H>(
+                .child(name_block_with::<H>(
                     &i,
                     false,
                     (!me && !hides)
                         .then(|| note::note_button(uid, i.prof.map(|p| p.note.clone()), cx)),
                     true,
-                    Some(cx.entity()),
                 )),
         );
     if me {
@@ -277,26 +260,6 @@ fn popout_card_inner<H: ProfileViewHost>(
                 body = body.child(bio_block::<H>(p.bio.clone(), true, Some((uid, e.clone()))));
             }
         }
-    }
-    let board = board::get(app, uid, cx);
-    if !me && let Some(row) = board::new_wishlist_row(board.new_wishlist_items()) {
-        let e_wish = e.clone();
-        body = body.child(row.on_click(move |_, _, cx| {
-            e_wish.update(cx, |a, cx| a.open_profile_modal_at(uid, TAB_WISHLIST, cx))
-        }));
-    }
-    if board.widgets.is_empty()
-        && let Some(crumb) = games::breadcrumb(&board.games, theme.is_some())
-    {
-        let e_crumb = e.clone();
-        body = body.child(crumb.on_click(move |_, _, cx| {
-            e_crumb.update(cx, |a, cx| {
-                phoenix_host::SharedHost::open_profile_modal(a, uid, cx)
-            })
-        }));
-    }
-    if let Some(w) = board.widgets.first() {
-        body = body.child(widgets::render_compact(w, &widget_colors(false)));
     }
     let offline = matches!(i.presence, Presence::Offline);
     let voice_here = guild.is_none_or(|g| app.in_guild_voice(uid, g));
@@ -335,16 +298,6 @@ fn popout_card_inner<H: ProfileViewHost>(
             .then(|| card::popout_message_bar(uid, i.display.clone(), e.clone()))
     });
 
-    let (fx_sku, frame_sku) = i
-        .prof
-        .map(|p| (p.effect_sku, p.frame_sku))
-        .unwrap_or_default();
-    let effect = fx_sku
-        .and_then(|s| fx::product(app, s, cx))
-        .and_then(|c| fx::effect(app.fx_clock(), &c, 300., cx));
-    let frame = frame_sku
-        .and_then(|s| fx::product(app, s, cx))
-        .and_then(|c| c.frame);
     let body = scrollbar::host(scrollbar::Bar::ThinFade)
         .min_h_0()
         .child(body)
@@ -361,40 +314,10 @@ fn popout_card_inner<H: ProfileViewHost>(
         .child(header)
         .child(body)
         .children(footer);
-    let card = card::popout_shell(theme, bg, inner, effect)
+    card::popout_shell(theme, bg, inner)
         .children((!me).then(|| banner_buttons(app, uid, guild, 12., cx)))
         .children(toolbar::scrim(uid, Layout::Popout))
-        .children(toolbar::toast(uid, 105.));
-    let frame_w = if theme.is_some() { 304. } else { 300. };
-    match frame {
-        None => card,
-        Some(f) => card::popout_framed(
-            card,
-            fx::frame(&f, frame_w, false, cx),
-            fx::frame(&f, frame_w, true, cx),
-        ),
-    }
-}
-
-thread_local! {
-    static RECENT: std::cell::RefCell<std::collections::HashMap<Id, Vec<RecentGame>>> = Default::default();
-    static RECENT_REQUESTS: std::cell::RefCell<std::collections::HashSet<Id>> = Default::default();
-}
-
-fn recent_games<H: ProfileViewHost>(app: &H, uid: Id, cx: &mut Context<H>) -> Vec<RecentGame> {
-    if let Some(r) = RECENT.with(|m| m.borrow().get(&uid).cloned()) {
-        return r;
-    }
-    if RECENT_REQUESTS.with(|r| r.borrow_mut().insert(uid)) {
-        let fut = app.backend().recent_activity(uid);
-        cx.spawn(async move |this, cx| {
-            let games = fut.await.unwrap_or_default();
-            RECENT.with(|m| m.borrow_mut().insert(uid, games));
-            let _ = this.update(cx, |_, cx| cx.notify());
-        })
-        .detach();
-    }
-    Vec::new()
+        .children(toolbar::toast(uid, 105.))
 }
 
 fn panel_is_empty_activity<H: ProfileViewHost>(i: &Info, offline: bool, app: &H, uid: Id) -> bool {
@@ -437,16 +360,6 @@ fn modal_card_inner<H: ProfileViewHost>(
     let rel = rel_info.map(|r| r.0).unwrap_or(RelationshipKind::None);
     let bot = app.user(uid).is_some_and(|u| u.bot);
     let me = uid == app.me().id;
-    let shop_look =
-        (!me && rel != RelationshipKind::Blocked && app.shop_look_shown(uid, cx)).then(|| {
-            let es = e.clone();
-            icon_btn(("profile-modal-shop-look", uid.0), "shop-sparkle")
-                .tooltip(tip(t!("shop_look.title")))
-                .on_click(move |ev, w, cx| {
-                    H::open_shop_look_menu(uid, ev.position(), w);
-                    es.update(cx, |_, cx| cx.notify());
-                })
-        });
     let actions = modal_actions(me, rel);
     let buttons = (actions != ModalActions::Hidden).then(|| {
         use RelationshipKind as R;
@@ -479,7 +392,7 @@ fn modal_card_inner<H: ProfileViewHost>(
                 .child(more);
         }
         if bot || rel == R::Incoming {
-            return row.child(send(true)).children(shop_look).child(more);
+            return row.child(send(true)).child(more);
         }
         if matches!(rel, R::Friend | R::Outgoing) {
             let (id, icon, tip_key) = if rel == R::Friend {
@@ -496,7 +409,7 @@ fn modal_card_inner<H: ProfileViewHost>(
             return row
                 .child(send(true))
                 .child(friend)
-                .children(shop_look)
+                
                 .child(more);
         }
         let e_add = e.clone();
@@ -517,17 +430,16 @@ fn modal_card_inner<H: ProfileViewHost>(
             .on_click(move |_, _, cx| e3.update(cx, |a, cx| a.message_user(uid, cx)));
         row.child(add)
             .child(msg_icon)
-            .children(shop_look)
+            
             .child(more)
     });
 
     let mut pbody = card::modal_body()
-        .child(name_block_clickable::<H>(
+        .child(name_block_with::<H>(
             &i,
             true,
             None,
             false,
-            Some(cx.entity()),
         ))
         .children(buttons);
     match i.prof {
@@ -556,16 +468,15 @@ fn modal_card_inner<H: ProfileViewHost>(
         }
     }
     pbody = pbody.children(roles_section(app, guild, uid, cx));
-    if let Some(p) = i.prof {
-        pbody = pbody.children(connections_section::<H>(&p.connections));
-        if note::shown(
+    if let Some(p) = i.prof
+        && note::shown(
             note::Surface::FullProfile,
             me,
             false,
             app.streamer_hides_info(),
-        ) {
-            pbody = pbody.child(note_section(p, uid, cx));
-        }
+        )
+    {
+        pbody = pbody.child(note_section(p, uid, cx));
     }
 
     let profile = card::modal_profile_shell(pw, theme, card_bg)
@@ -598,12 +509,7 @@ fn modal_card_inner<H: ProfileViewHost>(
         .children(toolbar::toast(uid, BANNER))
         .child(card::modal_banner_spacer())
         .child(pbody);
-    let effect = i
-        .prof
-        .and_then(|p| p.effect_sku)
-        .and_then(|s| fx::product(app, s, cx))
-        .and_then(|c| fx::effect(app.fx_clock(), &c, pw, cx));
-    let profile = card::modal_with_effect(profile, effect, pw);
+    let profile = profile.into_any_element();
 
     let mutual_f = i.prof.map(|p| p.mutual_friends_count).unwrap_or(0);
     let shared_servers = i
@@ -611,27 +517,11 @@ fn modal_card_inner<H: ProfileViewHost>(
         .map(|p| mutual_guilds_in_rail_order(p, app))
         .unwrap_or_default();
     let mutual_s = shared_servers.len();
-    let board = board::get(app, uid, cx);
-    let has_board = !board.is_empty();
-    let sel = card::modal_tab();
-    let has_wishlist = me || !board.wishlist.is_empty();
-    let new_wish = if me { 0 } else { board.new_wishlist_items() };
-    let sel = match sel {
-        TAB_BOARD if !has_board => 0,
-        TAB_WISHLIST if !has_wishlist => 0,
+    let sel = match card::modal_tab() {
         TAB_FRIENDS | TAB_SERVERS if me => 0,
         s => s,
     };
-    let first = if has_board { TAB_BOARD } else { 0 };
-    let tab = |n: u8, t: SharedString| {
-        card::tab_button(
-            n,
-            t,
-            sel,
-            first,
-            (n == TAB_WISHLIST && new_wish > 0).then(board::new_content_dot),
-        )
-    };
+    let tab = |n: u8, t: SharedString| card::tab_button(n, t, sel, 0, None);
     let mut panel = card::tab_panel();
     let empty = card::empty_text;
     let failed = app.profile_failed(uid);
@@ -657,24 +547,6 @@ fn modal_card_inner<H: ProfileViewHost>(
         }
     };
     match sel {
-        TAB_BOARD => {
-            panel = panel.gap(z(12.));
-            let wcol = widget_colors(true);
-            let gcol = board::Colors {
-                strong: c(tok(idx::TEXT_STRONG)),
-                card: c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)),
-                cover: c(tok(idx::BACKGROUND_MOD_SUBTLE)),
-            };
-            panel = panel.children(board::ordered(
-                &board,
-                |w| widgets::render(w, &wcol),
-                |w| board::card(w, &gcol),
-            ));
-        }
-        TAB_WISHLIST => {
-            board::ack_wishlist(app, uid, cx);
-            panel = panel.child(wishlist_panel(app, uid, &board.wishlist, cx));
-        }
         TAB_FRIENDS => {
             panel = panel.gap(z(12.));
             let mut friends: Vec<User> =
@@ -762,29 +634,15 @@ fn modal_card_inner<H: ProfileViewHost>(
                     )),
                 }
             }
-            let recent = recent_games(app, uid, cx);
             if !cards.is_empty() {
                 panel = panel.child(card::activity_section(cards));
-            }
-            if !recent.is_empty() {
-                let col = phoenix_settings_ui::profile_activity::Colors {
-                    strong: c(tok(idx::TEXT_STRONG)),
-                    muted: c(tok(idx::TEXT_DEFAULT)),
-                    card: c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)),
-                    link: c(tok(idx::TEXT_LINK)),
-                };
-                panel = panel.child(phoenix_settings_ui::profile_activity::render(
-                    &recent, me, &col,
-                ));
             } else if panel_is_empty_activity(&i, offline, app, uid) {
                 panel = panel.child(empty(t!("profile.idle_activity", name = i.display)));
             }
         }
     }
     let tabs: Vec<AnyElement> = [
-        has_board.then(|| tab(TAB_BOARD, t!("pe.tab.board"))),
         Some(tab(0, t!("profile.activity"))),
-        has_wishlist.then(|| tab(TAB_WISHLIST, t!("pe.tab.wishlist"))),
         (!me).then(|| {
             tab(
                 TAB_FRIENDS,
@@ -827,21 +685,7 @@ fn modal_card_inner<H: ProfileViewHost>(
     let close = card::close_button(&mb, e.clone());
 
     card::modal_frame(&mb, pad, theme, backdrop)
-        .child({
-            let frame = i
-                .prof
-                .and_then(|p| p.frame_sku)
-                .and_then(|s| fx::product(app, s, cx))
-                .and_then(|c| c.frame);
-            match frame {
-                None => profile,
-                Some(f) => card::modal_framed(
-                    profile,
-                    fx::frame(&f, pw, false, cx),
-                    fx::frame(&f, pw, true, cx),
-                ),
-            }
-        })
+        .child(profile)
         .child(right)
         .child(close)
 }

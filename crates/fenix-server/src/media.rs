@@ -1,6 +1,4 @@
-//! Files: avatars, guild icons, default avatars and message attachments, served under the same
-//! paths as Discord's CDN (the client rewrites `cdn.discordapp.com` to the instance), plus profile
-//! and guild edits that set them.
+//! Instance media storage, downloads and profile edits.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -83,6 +81,11 @@ impl Store {
             dir,
             slots: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Where interface artwork served under `/assets/` lives.
+    pub fn asset_path(&self, file: &str) -> PathBuf {
+        self.dir.join("assets").join(file)
     }
 
     fn path(&self, kind: &str, owner: u64, name: &str) -> PathBuf {
@@ -234,7 +237,9 @@ pub fn file_routes() -> Router<Shared> {
     Router::new()
         .route("/avatars/{owner}/{file}", get(avatar))
         .route("/icons/{owner}/{file}", get(icon))
+        .route("/banners/{owner}/{file}", get(banner))
         .route("/embed/avatars/{file}", get(default_avatar))
+        .route("/assets/{file}", get(ui_asset))
         .route("/attachments/{c}/{a}/{name}", get(attachment_file))
         .route(
             "/uploads/{token}/{name}",
@@ -246,6 +251,7 @@ pub fn api_routes() -> Router<Shared> {
     Router::new()
         .route("/channels/{id}/attachments", post(slots))
         .route("/users/{id}/profile", get(profile))
+        .route("/users/@me/profile", patch(edit_me))
         .route("/guilds/{id}", patch(edit_guild))
 }
 
@@ -294,6 +300,43 @@ async fn avatar(Ext(s): Ext<Shared>, Path((owner, file)): Path<(String, String)>
 
 async fn icon(Ext(s): Ext<Shared>, Path((owner, file)): Path<(String, String)>) -> Response {
     serve_image(s, "icons", owner, file).await
+}
+
+async fn banner(Ext(s): Ext<Shared>, Path((owner, file)): Path<(String, String)>) -> Response {
+    serve_image(s, "banners", owner, file).await
+}
+
+/// Interface artwork (illustrations shown by the client). The operator drops files into
+/// `<media dir>/assets/`; names are flat (`a1b2.svg`), anything else is refused.
+async fn ui_asset(Ext(s): Ext<Shared>, Path(file): Path<String>) -> Response {
+    let safe = !file.is_empty()
+        && !file.starts_with('.')
+        && file
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
+    if !safe {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let mime = match file.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()) {
+        Some(e) if e == "svg" => "image/svg+xml",
+        Some(e) if e == "png" => "image/png",
+        Some(e) if e == "gif" => "image/gif",
+        Some(e) if e == "webp" => "image/webp",
+        Some(e) if e == "jpg" || e == "jpeg" => "image/jpeg",
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    let path = s.media.asset_path(&file);
+    match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
+        Ok(Ok(bytes)) => (
+            [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, "public, max-age=86400"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn default_avatar(Path(file): Path<String>) -> Response {
@@ -417,6 +460,12 @@ pub async fn edit_me(
         Some(None) => Some(None),
         None => None,
     };
+    let banner = match nullable(&o, "banner") {
+        Some(Some(data)) => Some(Some(s.media.save_image("banners", user, data)?)),
+        Some(None) => Some(None),
+        None => None,
+    };
+    let pronouns = o.get("pronouns").map(|v| v.as_str().unwrap_or_default().chars().take(40).collect::<String>());
     let global =
         nullable(&o, "global_name").map(|g| g.map(|x| x.chars().take(32).collect::<String>()));
     let bio = o.get("bio").map(|v| {
@@ -429,13 +478,21 @@ pub async fn edit_me(
     let ctx = s.ctx();
     let (me, public, audience) =
         s.db.run(move |c| {
+            let tx = c.transaction()?;
             store::update_user(
-                c,
+                &tx,
                 user,
                 avatar.as_ref().map(|a| a.as_deref()),
                 global.as_ref().map(|g| g.as_deref()),
                 bio.as_deref(),
             )?;
+            if let Some(banner) = banner {
+                tx.execute("UPDATE users SET banner = ?1 WHERE id = ?2", rusqlite::params![banner, user as i64])?;
+            }
+            if let Some(pronouns) = pronouns {
+                tx.execute("UPDATE users SET pronouns = ?1 WHERE id = ?2", rusqlite::params![pronouns, user as i64])?;
+            }
+            tx.commit()?;
             let row = store::user(c, user)?.ok_or_else(|| anyhow::anyhow!("user vanished"))?;
             Ok((
                 js::me(&row, &ctx),
@@ -467,7 +524,7 @@ async fn profile(
             let mutual: Vec<Value> = store::guilds_of(c, uid)?.into_iter().filter(|g| mine.contains(g)).map(|g| json!({ "id": g.to_string(), "nick": null })).collect();
             Ok(Ok(json!({
                 "user": js::user(&u, &ctx),
-                "user_profile": { "bio": u.bio, "accent_color": null, "pronouns": "", "banner": null, "theme_colors": null },
+                "user_profile": { "bio": u.bio, "accent_color": null, "pronouns": u.pronouns, "banner": u.banner, "theme_colors": null },
                 "mutual_guilds": mutual,
                 "mutual_friends_count": 0,
                 "connected_accounts": [],

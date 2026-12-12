@@ -1061,9 +1061,9 @@ thread_local! {
 }
 
 pub fn set_badge_experiment(list: &[(u32, i64)]) {
-    let on = phoenix_api::rest::experiments::bucket(
+    let on = phoenix_backend::experiments::bucket(
         list,
-        phoenix_api::rest::experiments::SOUNDBOARD_NEW_SOUNDS_BADGE,
+        phoenix_backend::experiments::SOUNDBOARD_NEW_SOUNDS_BADGE,
     ) == 1;
     BADGE_EXP.with(|e| e.set(Some(on)));
 }

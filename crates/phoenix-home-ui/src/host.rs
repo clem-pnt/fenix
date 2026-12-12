@@ -8,17 +8,7 @@ use phoenix_host::AppHost;
 use phoenix_model::{ChannelKind, Id, User};
 use phoenix_ui_kit::icon::Icon;
 
-use crate::{nitro::model::Cta, state::Overlay};
-
-pub trait HomeHost: AppHost {
-    fn run_nitro_cta(&mut self, cta: Cta, cx: &mut Context<Self>);
-    fn ensure_wishlist(&self, cx: &mut Context<Self>);
-    fn toggle_nitro_wish(&mut self, cx: &mut Context<Self>);
-    fn nitro_wish_state() -> (bool, bool);
-    fn ensure_quests(&self, cx: &mut Context<Self>);
-    fn quest_premium_multiplier() -> Option<f64>;
-    fn gifv(key: SharedString, src: SharedString, plays: bool, cx: &App) -> AnyElement;
-}
+use crate::state::Overlay;
 
 pub trait FriendsHost: AppHost + phoenix_host::SharedHost + crate::slices::UiSlices {
     fn nav_request(
@@ -41,7 +31,6 @@ pub trait FriendsHost: AppHost + phoenix_host::SharedHost + crate::slices::UiSli
     fn open_notice_dialog(title: SharedString, body: SharedString, ok: SharedString);
     fn open_friend_row_menu(user: Id, at: Point<Pixels>, window: &mut Window);
     fn open_user_menu(user: Id, at: Point<Pixels>, window: &mut Window);
-    fn open_discovery_servers();
     fn server_tag(tag: &(SharedString, Option<SharedString>)) -> gpui::Div;
     fn activity_icon(a: &Activity) -> Option<&'static str>;
     fn activity_text(a: &Activity) -> Option<SharedString>;
@@ -57,9 +46,8 @@ pub trait FriendsHost: AppHost + phoenix_host::SharedHost + crate::slices::UiSli
     fn stream_preview_url(key: &str) -> Option<SharedString>;
     fn stream_preview_loading(key: &str) -> bool;
     fn watching_stream(key: &str) -> bool;
-    fn stream_empty_preview(light: bool) -> &'static str;
+    fn stream_empty_preview(light: bool) -> String;
     fn active_now_width() -> f32;
-    fn deco_source(user: Option<&User>) -> Option<SharedString>;
     fn now() -> i64;
     fn since_short(start_ms: i64, now_s: i64) -> String;
     fn elapsed(start_ms: i64, now_s: i64) -> String;

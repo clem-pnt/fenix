@@ -113,28 +113,6 @@ impl DmProfileHost for PhoenixApp {
         self.nav.is_ignored(user) || crate::actions::user::is_ignored(user)
     }
 
-    fn game_requests_from(&self, user: Id) -> Vec<Id> {
-        self.nav
-            .game_requests
-            .iter()
-            .filter(|(u, _)| *u == user)
-            .map(|(_, a)| *a)
-            .collect()
-    }
-
-    fn answer_game_request(&mut self, user: Id, app: Id, accept: bool, cx: &mut Context<Self>) {
-        let w = if accept {
-            crate::actions::guard::GuardedWrite::accept_game_friend(user.0, app.0)
-        } else {
-            crate::actions::guard::GuardedWrite::remove_game_relationship(user.0, app.0)
-        };
-        self.blocked_write(w, cx);
-    }
-
-    fn panel_fx_clock(&self) -> &phoenix_profile_ui::fx::PlaybackClock {
-        &self.profile_fx_clock
-    }
-
     fn dm_banner_buttons(&self, user: Id, cx: &mut Context<Self>) -> Div {
         crate::ui::profile::banner_buttons(self, user, None, 8., cx)
     }
@@ -192,24 +170,6 @@ impl DmProfileHost for PhoenixApp {
         self.composer.update(cx, |s, cx| s.focus(window, cx));
     }
 
-    fn open_wishlist_item(&mut self, owner: Id, sku: SharedString, cx: &mut Context<Self>) {
-        let Ok(id) = sku.parse::<u64>() else {
-            self.open_profile_modal_at(owner, phoenix_profile_ui::card::TAB_WISHLIST, cx);
-            return;
-        };
-        let fut = self.backend.storefront_skus(vec![id]);
-        cx.spawn(async move |this, cx| {
-            let found = fut
-                .await
-                .ok()
-                .and_then(|v| v.into_iter().find(|l| l.sku == id));
-            let _ = this.update(cx, |a, cx| match found {
-                Some(l) => a.open_shop_product(l, cx),
-                None => a.open_profile_modal_at(owner, phoenix_profile_ui::card::TAB_WISHLIST, cx),
-            });
-        })
-        .detach();
-    }
 }
 
 fn top_level_subcommands(raw: &serde_json::Value) -> bool {

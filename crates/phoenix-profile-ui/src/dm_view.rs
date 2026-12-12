@@ -5,7 +5,6 @@ use gpui::{
     img, prelude::*, svg,
 };
 
-use phoenix_backend::backend::Backend as _;
 use phoenix_backend::state::Slices;
 use phoenix_backend::types::home::{RelAction, RelationshipKind};
 use phoenix_backend::types::presence::{Activity, ActivityKind};
@@ -18,14 +17,14 @@ use phoenix_voice_ui::voice_row::VoiceRowHost;
 use crate::dm_panel::*;
 use crate::header::{
     HeaderHost, avatar_block, banner_gated, ensure_avatar_colour, info, mutuals_row,
-    name_block_clickable,
+    name_block_with,
 };
 use crate::parts::{
-    Info, activity_header, mana_button, mana_button_icon, section_title, theme_backdrop,
+    Info, activity_header, mana_button, section_title, theme_backdrop,
 };
 use crate::toolbar::{self, ToolbarHost};
 use crate::voice::{self, VoiceCardHost};
-use crate::{board, fx, games, note, widgets};
+use crate::note;
 
 pub trait DmProfileHost:
     DmPanelHost + HeaderHost + ToolbarHost + VoiceCardHost + VoiceRowHost + Slices
@@ -35,9 +34,6 @@ pub trait DmProfileHost:
     fn relationship_kind(&self, user: Id) -> Option<RelationshipKind>;
     fn is_blocked(&self, user: Id) -> bool;
     fn user_ignored(&self, user: Id) -> bool;
-    fn game_requests_from(&self, user: Id) -> Vec<Id>;
-    fn answer_game_request(&mut self, user: Id, app: Id, accept: bool, cx: &mut Context<Self>);
-    fn panel_fx_clock(&self) -> &fx::PlaybackClock;
     fn dm_banner_buttons(&self, user: Id, cx: &mut Context<Self>) -> Div;
     fn open_activity_link(
         &mut self,
@@ -57,10 +53,9 @@ pub trait DmProfileHost:
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     );
-    fn open_wishlist_item(&mut self, owner: Id, sku: SharedString, cx: &mut Context<Self>);
 }
 
-const HIDDEN_PREVIEW: &str = "https://discord.com/assets/5682f76b7c3741bd.svg";
+const HIDDEN_PREVIEW: &str = "5682f76b7c3741bd.svg";
 
 thread_local! {
     static REVEALED: Cell<Option<Id>> = const { Cell::new(None) };
@@ -102,24 +97,6 @@ pub fn render<H: DmProfileHost>(app: &H, cx: &mut Context<H>) -> Option<AnyEleme
     }))
 }
 
-fn steam_button(uid: Id, n: usize, url: SharedString) -> gpui::Stateful<Div> {
-    mana_button_icon(
-        (
-            "profile-activity-steam",
-            uid.0.wrapping_mul(16).wrapping_add(n as u64),
-        ),
-        t!("activity.get_on_steam"),
-        Some("steam"),
-        false,
-        false,
-    )
-    .w_full()
-    .on_click(move |_, _, cx| {
-        cx.stop_propagation();
-        cx.open_url(&url);
-    })
-}
-
 pub fn activity_card<H: DmProfileHost>(
     app: &H,
     a: &Activity,
@@ -131,16 +108,6 @@ pub fn activity_card<H: DmProfileHost>(
 ) -> Option<AnyElement> {
     let e = cx.entity();
     let title = activity_header(a)?;
-    let app_id = a
-        .application_id
-        .as_ref()
-        .and_then(|s| s.parse::<u64>().ok());
-    if let Some(id) = app_id {
-        phoenix_voice_ui::activity_view::ensure(app, id, cx);
-    }
-    let app_info = app_id
-        .map(phoenix_voice_ui::activity_view::info)
-        .unwrap_or_default();
     let (header_px, header_fg) = if sidebar {
         (14., idx::TEXT_STRONG)
     } else {
@@ -243,42 +210,6 @@ pub fn activity_card<H: DmProfileHost>(
                     }),
                 );
             }
-        } else if !a.buttons.is_empty() {
-            for (bi, label) in a.buttons.iter().enumerate() {
-                let path = button_metadata_path(uid, a);
-                let e = cx.entity();
-                let shown = label.clone();
-                buttons.push(
-                    mana_button(
-                        (
-                            "profile-activity-button",
-                            key.wrapping_mul(4).wrapping_add(bi as u64),
-                        ),
-                        label.clone(),
-                        false,
-                        false,
-                    )
-                    .w_full()
-                    .on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        let Some(path) = path.clone() else { return };
-                        let shown = shown.clone();
-                        let e = e.clone();
-                        let req = e.read(cx).backend().directory_get(path);
-                        let handle = window.window_handle();
-                        cx.spawn(async move |cx| {
-                            let Ok(meta) = req.await else { return };
-                            let Some(url) = button_url(&meta, bi) else {
-                                return;
-                            };
-                            let _ = handle.update(cx, |_, window, cx| {
-                                e.update(cx, |a, cx| a.open_activity_link(shown, url, window, cx))
-                            });
-                        })
-                        .detach();
-                    }),
-                );
-            }
         } else if let Some(url) = watch_url(a) {
             buttons.push(
                 mana_button(
@@ -330,7 +261,7 @@ pub fn activity_card<H: DmProfileHost>(
                 )
         });
     let art: Option<AnyElement> =
-        (!bot).then(|| match a.image.as_ref().or(app_info.art.as_ref()) {
+        (!bot).then(|| match a.image.as_ref() {
             Some(u) => img(u.clone())
                 .size(z(60.))
                 .rounded(z(8.))
@@ -442,12 +373,7 @@ pub fn activity_card<H: DmProfileHost>(
         .when(!buttons.is_empty(), |d| {
             d.child(div().flex().flex_col().gap(z(8.)).children(buttons))
         })
-        .children(
-            app_info
-                .steam
-                .filter(|_| others)
-                .map(|url| steam_button(uid, n, url)),
-        );
+;
     Some(card.into_any_element())
 }
 
@@ -546,142 +472,6 @@ fn commands_card<H: DmProfileHost>(
             .child(div().flex().flex_col().children(rows))
             .into_any_element(),
     )
-}
-
-fn wishlist_card<H: DmProfileHost>(
-    app: &H,
-    i: &Info,
-    uid: Id,
-    cx: &mut Context<H>,
-) -> Option<AnyElement> {
-    if i.user.as_deref().is_some_and(|u| u.bot) {
-        return None;
-    }
-    let board = board::get(app, uid, cx);
-    if board.wishlist.is_empty() {
-        return None;
-    }
-    let fresh = if uid == app.me().id {
-        0
-    } else {
-        board.new_wishlist_items()
-    };
-    let e = cx.entity();
-    let open = move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
-        e.update(cx, |a, cx| {
-            a.open_profile_modal_at(uid, crate::card::TAB_WISHLIST, cx)
-        })
-    };
-    let badge = (fresh > 0).then(|| {
-        let label = if fresh == 1 {
-            t!("wishlist.new_one", n = fresh)
-        } else {
-            t!("wishlist.new_other", n = fresh)
-        };
-        div()
-            .px(z(6.))
-            .rounded(z(8.))
-            .bg(c(tok(idx::BADGE_PRIMARY_BACKGROUND)))
-            .text_size(z(12.))
-            .line_height(z(16.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(c(tok(idx::WHITE)))
-            .child(label)
-    });
-    let view_all = (board.wishlist.len() > 3 || fresh > 0).then(|| {
-        div()
-            .id(("dm-panel-wishlist-all", uid.0))
-            .px(z(8.))
-            .h(z(24.))
-            .flex()
-            .items_center()
-            .rounded(z(8.))
-            .cursor_pointer()
-            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-            .text_size(z(12.))
-            .line_height(z(16.))
-            .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-            .on_click(open)
-            .child(t!("wishlist.view_all"))
-    });
-    let tiles = board.wishlist.iter().take(3).enumerate().map(|(n, it)| {
-        let e = cx.entity();
-        let sku = it.sku.clone();
-        div()
-            .id((
-                "dm-panel-wishlist-item",
-                uid.0.wrapping_mul(4).wrapping_add(n as u64),
-            ))
-            .size(z(78.))
-            .flex_none()
-            .rounded(z(8.))
-            .overflow_hidden()
-            .cursor_pointer()
-            .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-            .on_click(move |_, _, cx| {
-                e.update(cx, |a, cx| a.open_wishlist_item(uid, sku.clone(), cx))
-            })
-            .tooltip(tip(it.name.clone()))
-            .children(
-                it.image
-                    .clone()
-                    .map(|u| img(u).size_full().object_fit(gpui::ObjectFit::Contain)),
-            )
-    });
-    Some(
-        overlay_card(("dm-panel-wishlist", uid.0))
-            .p(z(12.))
-            .gap(z(12.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(z(8.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(z(8.))
-                            .child(
-                                div()
-                                    .text_size(z(14.))
-                                    .line_height(z(18.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(c(tok(idx::TEXT_DEFAULT)))
-                                    .child(t!("pe.tab.wishlist")),
-                            )
-                            .children(badge),
-                    )
-                    .children(view_all),
-            )
-            .child(div().flex().gap(z(8.)).children(tiles))
-            .into_any_element(),
-    )
-}
-
-fn widget_card<H: DmProfileHost>(
-    app: &H,
-    uid: Id,
-    themed: bool,
-    cx: &mut Context<H>,
-) -> Option<AnyElement> {
-    let board = board::get(app, uid, cx);
-    if let Some(w) = board.widgets.first() {
-        let col = widgets::WidgetColors {
-            strong: c(tok(idx::TEXT_STRONG)),
-            muted: c(tok(idx::TEXT_MUTED)),
-            card: c(tok(idx::USER_PROFILE_OVERLAY_BACKGROUND)),
-            more: false,
-        };
-        return Some(widgets::render_compact(w, &col).into_any_element());
-    }
-    let e = cx.entity();
-    games::breadcrumb(&board.games, themed).map(|b| {
-        b.on_click(move |_, _, cx| e.update(cx, |a, cx| a.open_profile_modal(uid, cx)))
-            .into_any_element()
-    })
 }
 
 fn load_failed_notice<H: DmProfileHost>(app: &H, uid: Id) -> Option<Div> {
@@ -790,117 +580,6 @@ fn incoming_request_card<H: DmProfileHost>(
     )
 }
 
-thread_local! {
-    static GAME_APPS: std::cell::RefCell<std::collections::HashMap<u64, Option<games::Game>>> = Default::default();
-}
-
-fn game_app<H: DmProfileHost>(app: &H, id: u64, cx: &mut Context<H>) -> Option<games::Game> {
-    if id == 0 {
-        return None;
-    }
-    if let Some(g) = GAME_APPS.with(|m| m.borrow().get(&id).cloned()) {
-        return g;
-    }
-    GAME_APPS.with(|m| m.borrow_mut().insert(id, None));
-    let fut = app.backend().games(vec![id]);
-    cx.spawn(async move |this, cx| {
-        let game = fut
-            .await
-            .ok()
-            .and_then(|v| v.into_iter().find(|g| g.id == id));
-        if game.is_some() {
-            GAME_APPS.with(|m| m.borrow_mut().insert(id, game));
-            let _ = this.update(cx, |_, cx| cx.notify());
-        }
-    })
-    .detach();
-    None
-}
-
-fn game_request_cards<H: DmProfileHost>(
-    app: &H,
-    uid: Id,
-    i: &Info,
-    cx: &mut Context<H>,
-) -> Vec<gpui::Stateful<Div>> {
-    let apps: Vec<Id> = app.game_requests_from(uid);
-    let mut out = Vec::new();
-    for a in apps {
-        let Some(game) = game_app(app, a.0, cx) else {
-            continue;
-        };
-        let (body, bold) = game_request_text(&i.display, &game.name);
-        let icon_at = body.find(game.name.as_ref()).unwrap_or(usize::MAX);
-        let mut text = div()
-            .flex()
-            .flex_wrap()
-            .items_end()
-            .text_size(z(14.))
-            .line_height(z(18.))
-            .text_color(c(tok(idx::TEXT_DEFAULT)));
-        for (start, word, strong, spaced) in sentence_words(&body, &bold) {
-            if start == icon_at
-                && let Some(u) = game.icon.clone()
-            {
-                text = text.child(
-                    img(u)
-                        .size(z(16.))
-                        .mb(z(1.))
-                        .mr(z(4.))
-                        .rounded(z(4.))
-                        .flex_none(),
-                );
-            }
-            text = text.child(
-                div()
-                    .when(spaced, |d| d.mr(z(4.)))
-                    .when(strong, |d| d.font_weight(FontWeight::BOLD))
-                    .child(word),
-            );
-        }
-        let write = |accept: bool| {
-            let (uid, a) = (uid, a);
-            cx.listener(move |p: &mut H, _: &gpui::ClickEvent, _, cx| {
-                cx.stop_propagation();
-                p.answer_game_request(uid, a, accept, cx);
-            })
-        };
-        let key = (uid.0 << 8) ^ a.0;
-        let primary = mana_button(
-            ("dm-panel-game-accept", key),
-            t!("friends.accept"),
-            true,
-            false,
-        )
-        .line_height(z(18.))
-        .on_click(write(true));
-        let secondary = mana_button(
-            ("dm-panel-game-ignore", key),
-            t!("friends.ignore"),
-            false,
-            false,
-        )
-        .line_height(z(18.))
-        .on_click(write(false));
-        out.push(
-            overlay_card(("dm-panel-game-request", key))
-                .gap(z(8.))
-                .px(z(12.))
-                .py(z(10.))
-                .child(text)
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(z(8.))
-                        .child(primary)
-                        .child(secondary),
-                ),
-        );
-    }
-    out
-}
-
 fn private_notice(i: &Info, uid: Id) -> Option<gpui::Stateful<Div>> {
     if !i.prof.is_some_and(|p| p.private) {
         return None;
@@ -916,48 +595,21 @@ fn private_notice(i: &Info, uid: Id) -> Option<gpui::Stateful<Div>> {
     )
 }
 
-fn provisional_notice<H: DmProfileHost>(
-    app: &H,
-    i: &Info,
-    uid: Id,
-    cx: &mut Context<H>,
-) -> Option<gpui::Stateful<Div>> {
+fn provisional_notice(i: &Info, uid: Id) -> Option<gpui::Stateful<Div>> {
     if !i.user.as_deref().is_some_and(|u| u.is_provisional()) {
         return None;
     }
     let strong = c(tok(idx::TEXT_STRONG));
-    let game = app
-        .game_requests_from(uid)
-        .first()
-        .and_then(|a| game_app(app, a.0, cx));
-    let body = match &game {
-        Some(g) => t!("dm_panel.provisional_body_app", app = g.name.clone()),
-        None => t!("dm_panel.provisional_body"),
-    };
+    let body = t!("dm_panel.provisional_body");
     let more = t!("dm_panel.provisional_learn_more");
     let link = body.len()..body.len() + more.len();
-    let mut highlights = vec![(
+    let highlights = vec![(
         link.clone(),
         gpui::HighlightStyle {
             color: Some(c(tok(idx::TEXT_LINK))),
             ..Default::default()
         },
     )];
-    if let Some(r) = game
-        .as_ref()
-        .and_then(|g| phoenix_modals_ui::channel_perms::bold_range(&body, &g.name))
-    {
-        highlights.insert(
-            0,
-            (
-                r,
-                gpui::HighlightStyle {
-                    font_weight: Some(FontWeight::BOLD),
-                    ..Default::default()
-                },
-            ),
-        );
-    }
     let text = SharedString::from(format!("{body}{more}"));
     Some(
         overlay_card(("dm-panel-provisional", uid.0))
@@ -1123,7 +775,7 @@ fn hidden_panel<H: DmProfileHost>(
         .relative()
         .size_full()
         .child(
-            img(HIDDEN_PREVIEW)
+            img(phoenix_api::instance::asset(HIDDEN_PREVIEW))
                 .size_full()
                 .object_fit(gpui::ObjectFit::Contain)
                 .opacity(0.3),
@@ -1219,22 +871,6 @@ fn panel<H: DmProfileHost>(app: &H, uid: Id, cx: &mut Context<H>) -> AnyElement 
         REVEALED.with(|r| r.set(None));
     }
     let hidden = hides_profile(blocked, ignored, revealed);
-    let (effect, frame) = if hidden {
-        (None, None)
-    } else {
-        let (fx_sku, frame_sku) = i
-            .prof
-            .map(|p| (p.effect_sku, p.frame_sku))
-            .unwrap_or_default();
-        (
-            fx_sku
-                .and_then(|s| fx::product(app, s, cx))
-                .and_then(|c| fx::effect(app.panel_fx_clock(), &c, 300., cx)),
-            frame_sku
-                .and_then(|s| fx::product(app, s, cx))
-                .and_then(|c| c.frame),
-        )
-    };
     let e = cx.entity();
     let panel_hover = hover::key(("dm-profile-panel", uid.0));
     let content: Vec<AnyElement> = if hidden {
@@ -1289,13 +925,12 @@ fn panel<H: DmProfileHost>(app: &H, uid: Id, cx: &mut Context<H>) -> AnyElement 
                     .flex()
                     .flex_col()
                     .gap(z(8.))
-                    .child(name_block_clickable::<H>(
+                    .child(name_block_with::<H>(
                         &i,
                         false,
                         (!hide_notes)
                             .then(|| note::note_button(uid, i.prof.map(|p| p.note.clone()), cx)),
                         false,
-                        Some(e.clone()),
                     ))
                     .children(
                         if note::shown(
@@ -1312,10 +947,9 @@ fn panel<H: DmProfileHost>(app: &H, uid: Id, cx: &mut Context<H>) -> AnyElement 
                     .children(i.prof.and_then(|p| mutuals_row(p, uid, app, &cx.entity()))),
             )
             .children(incoming_request_card(app, uid, &i, cx))
-            .children(game_request_cards(app, uid, &i, cx))
             .children(blocked_notice(app, uid, blocked, ignored, cx))
             .children(private_notice(&i, uid))
-            .children(provisional_notice(app, &i, uid, cx));
+            .children(provisional_notice(&i, uid));
         if let Some(b) = bio {
             let e2 = e.clone();
             let more = bio_overflows(&b, cx);
@@ -1365,11 +999,10 @@ fn panel<H: DmProfileHost>(app: &H, uid: Id, cx: &mut Context<H>) -> AnyElement 
                     ),
             );
         }
-        let cards: Vec<AnyElement> = widget_card(app, uid, theme.is_some(), cx)
+        let cards: Vec<AnyElement> = activity_cards(app, &i, uid, cx)
+            .map(IntoElement::into_any_element)
             .into_iter()
-            .chain(activity_cards(app, &i, uid, cx).map(IntoElement::into_any_element))
             .chain(commands_card(app, &i, uid, cx))
-            .chain(wishlist_card(app, &i, uid, cx))
             .collect();
         if !cards.is_empty() {
             body = body.child(div().flex().flex_col().gap(z(8.)).children(cards));
@@ -1423,9 +1056,7 @@ fn panel<H: DmProfileHost>(app: &H, uid: Id, cx: &mut Context<H>) -> AnyElement 
         .p(z(2.))
         .rounded(z(8.))
         .overflow_hidden()
-        .when(frame.is_none(), |d| {
-            d.shadow(phoenix_ui_kit::shadow::shadow_border())
-        })
+        .shadow(phoenix_ui_kit::shadow::shadow_border())
         .when(theme.is_none(), |d| d.bg(c(card_bg)))
         .when_some(theme, |d, t| d.children(theme_backdrop(t, 72.)))
         .child(
@@ -1438,7 +1069,6 @@ fn panel<H: DmProfileHost>(app: &H, uid: Id, cx: &mut Context<H>) -> AnyElement 
                 .flex()
                 .flex_col()
                 .children(content)
-                .children(effect)
                 .children((!hidden).then(|| {
                     let dy = PANEL_SCROLL.with(|h| h.offset().y);
                     div()
@@ -1459,19 +1089,7 @@ fn panel<H: DmProfileHost>(app: &H, uid: Id, cx: &mut Context<H>) -> AnyElement 
                     toolbar::toast(uid, 105.)
                 }),
         );
-    let card = match frame {
-        None => card.into_any_element(),
-        Some(f) => div()
-            .relative()
-            .flex_1()
-            .min_h_0()
-            .mt(z(f.overflow_top * 304. / f.inner_width))
-            .mb(z(f.overflow_bottom * 304. / f.inner_width))
-            .children(fx::frame(&f, 304., false, cx))
-            .child(card)
-            .children(fx::frame(&f, 304., true, cx))
-            .into_any_element(),
-    };
+    let card = card.into_any_element();
     div()
         .w(z(320.))
         .flex_none()

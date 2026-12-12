@@ -23,7 +23,6 @@ phoenix-media = { path = "../phoenix-media" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-members-ui = { path = "../phoenix-members-ui" }
 phoenix-model = { path = "../phoenix-model" }
-phoenix-shop-ui = { path = "../phoenix-shop-ui" }
 phoenix-text = { path = "../phoenix-text" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }

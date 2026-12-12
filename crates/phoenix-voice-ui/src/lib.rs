@@ -1,5 +1,3 @@
-pub mod activity;
-pub mod activity_view;
 pub mod call;
 pub mod call_access;
 pub mod call_bar;

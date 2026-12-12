@@ -523,7 +523,7 @@ pub fn build<H: AppHost>(app: &H, query: &str, reaction: bool, cx: &App) -> Grid
             .iter()
             .map(|(g, _)| (g.id, g.name.clone()))
             .collect(),
-        premium: app.backend().has_premium(),
+        premium: true,
         current_guild: app.selected_guild(),
         ..Default::default()
     };

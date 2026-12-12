@@ -176,7 +176,7 @@ fn policy_url(v: &Violation) -> SharedString {
     }
 }
 
-pub const SENT_ART: &str = "https://discord.com/assets/60e9812b94a3894e.png";
+pub const SENT_ART: &str = "60e9812b94a3894e.png";
 
 #[derive(Clone, Copy)]
 struct Flags {
@@ -777,7 +777,7 @@ fn sent<H: LoginHost>(cx: &mut Cx<H>) -> Vec<AnyElement> {
     .w_full()
     .on_click(cx.listener(|a, _, w, cx| a.login_action(LoginAction::AppealNext, w, cx)));
     let art = div().pt(z(24.)).flex().justify_center().child(
-        gpui::img(SharedString::from(SENT_ART))
+        gpui::img(SharedString::from(phoenix_api::instance::asset(SENT_ART)))
             .w(z(258.))
             .h(z(235.))
             .object_fit(gpui::ObjectFit::Contain),

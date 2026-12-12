@@ -99,7 +99,8 @@ pub fn apply_games(games: &mut Vec<ProfileGame>, fetched: &Value) {
             icon.and_then(|i| i.get("value")).and_then(Value::as_str),
         ) {
             (Some("hash"), Some(h)) if !h.is_empty() => Some(format!(
-                "https://cdn.discordapp.com/app-icons/{}/{h}.png?size=48",
+                "{}/app-icons/{}/{h}.png?size=48",
+                phoenix_api::instance::base(),
                 g.id
             )),
             (Some("url"), Some(u)) if !u.is_empty() => Some(u.to_owned()),
@@ -109,7 +110,8 @@ pub fn apply_games(games: &mut Vec<ProfileGame>, fetched: &Value) {
                 .filter(|h| !h.is_empty())
                 .map(|h| {
                     format!(
-                        "https://cdn.discordapp.com/app-icons/{}/{h}.png?size=48",
+                        "{}/app-icons/{}/{h}.png?size=48",
+                        phoenix_api::instance::base(),
                         g.id
                     )
                 }),
@@ -299,11 +301,11 @@ mod tests {
         );
         assert_eq!(
             p.games[1].icon.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/1/ab.png?size=48")
+            Some("https://fenix.aragonite.fr/app-icons/1/ab.png?size=48")
         );
         assert_eq!(
             p.games[0].icon.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/2/cd.png?size=48")
+            Some("https://fenix.aragonite.fr/app-icons/2/cd.png?size=48")
         );
     }
 

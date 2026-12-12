@@ -675,7 +675,8 @@ fn file_input<H: crate::Host>(
 fn tag_glyph(tag: &Tag) -> AnyElement {
     match tag {
         Tag::Custom { id, animated, .. } => gpui::img(SharedString::from(format!(
-            "https://cdn.discordapp.com/emojis/{id}.{}?size=48",
+            "{}/emojis/{id}.{}?size=48",
+            phoenix_api::instance::base(),
             if *animated { "gif" } else { "webp" }
         )))
         .size(z(20.))

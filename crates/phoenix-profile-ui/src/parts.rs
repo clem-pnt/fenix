@@ -785,7 +785,7 @@ mod role_fit_tests {
             connection: false,
         };
         assert_eq!(role_pill_w(40., &r, false), 2. + 2. + 12. + 8. + 40. + 8.);
-        r.icon = Some("https://cdn.discordapp.com/role-icons/2/a.webp".into());
+        r.icon = Some("https://fenix.aragonite.fr/role-icons/2/a.webp".into());
         assert_eq!(
             role_pill_w(40., &r, false),
             2. + 2. + 12. + 8. + 40. + 16. + 8.

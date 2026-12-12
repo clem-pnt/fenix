@@ -5,7 +5,7 @@ use phoenix_model::{ImageRef, Presence, User};
 use phoenix_theme::{DEFAULT_AVATAR, Palette, c};
 
 use crate::tag::Tag as _;
-use crate::{blob_mask, deco, status_svg};
+use crate::{blob_mask, status_svg};
 
 pub fn avatar(user: Option<&User>, size: f32) -> AnyElement {
     avatar_ref(
@@ -55,20 +55,8 @@ pub fn avatar_ref(img_ref: ImageRef, size: f32) -> AnyElement {
     }
 }
 
-const DEFAULT_AVATAR_URLS: [&str; 6] = [
-    "https://cdn.discordapp.com/embed/avatars/0.png",
-    "https://cdn.discordapp.com/embed/avatars/1.png",
-    "https://cdn.discordapp.com/embed/avatars/2.png",
-    "https://cdn.discordapp.com/embed/avatars/3.png",
-    "https://cdn.discordapp.com/embed/avatars/4.png",
-    "https://cdn.discordapp.com/embed/avatars/5.png",
-];
-
 fn default_avatar_url(ix: u8) -> SharedString {
-    match DEFAULT_AVATAR_URLS.get(ix as usize) {
-        Some(url) => SharedString::new_static(url),
-        None => format!("https://cdn.discordapp.com/embed/avatars/{ix}.png").into(),
-    }
+    format!("{}/embed/avatars/{ix}.png", phoenix_api::instance::base()).into()
 }
 
 pub fn avatar_with_status(user: Option<&User>, size: f32, p: Presence, ring: Hsla) -> Div {
@@ -80,54 +68,37 @@ pub fn avatar_with_status_overlay(
     size: f32,
     p: Presence,
     ring: Hsla,
-    overlay: impl FnOnce(Div) -> Div,
-) -> Div {
-    avatar_with_status_deco(user, size, p, ring, overlay, None)
-}
-
-pub fn avatar_with_status_deco(
-    user: Option<&User>,
-    size: f32,
-    p: Presence,
-    ring: Hsla,
-    overlay: impl FnOnce(Div) -> Div,
-    deco: Option<SharedString>,
-) -> Div {
-    avatar_with_status_deco_hover(user, size, p, ring, overlay, deco, false)
-}
-
-pub fn avatar_with_status_deco_hover(
-    user: Option<&User>,
-    size: f32,
-    p: Presence,
-    ring: Hsla,
     _overlay: impl FnOnce(Div) -> Div,
-    deco: Option<SharedString>,
+) -> Div {
+    avatar_with_status_hover(user, size, p, ring, false)
+}
+
+pub fn avatar_with_status_hover(
+    user: Option<&User>,
+    size: f32,
+    p: Presence,
+    ring: Hsla,
     play: bool,
 ) -> Div {
-    avatar_with_status_speaking(user, size, p, ring, deco, play, None)
+    avatar_with_status_speaking(user, size, p, ring, play, None)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn avatar_with_status_speaking(
     user: Option<&User>,
     size: f32,
     p: Presence,
     ring: Hsla,
-    deco: Option<SharedString>,
     play: bool,
     speaking: Option<AnyElement>,
 ) -> Div {
-    avatar_with_status_tagged(user, size, p, ring, deco, play, speaking, None)
+    avatar_with_status_tagged(user, size, p, ring, play, speaking, None)
 }
 
-#[allow(clippy::too_many_arguments)]
 pub fn avatar_with_status_tagged(
     user: Option<&User>,
     size: f32,
     p: Presence,
     ring: Hsla,
-    deco: Option<SharedString>,
     play: bool,
     speaking: Option<AnyElement>,
     ids: Option<(String, String)>,
@@ -141,7 +112,6 @@ pub fn avatar_with_status_tagged(
             (nid, dot)
         }
     };
-    let deco_id = deco.as_ref().and(nid.as_ref()).map(|n| format!("deco-{n}"));
     if user.is_some_and(User::is_system) {
         return div()
             .relative()
@@ -149,9 +119,7 @@ pub fn avatar_with_status_tagged(
             .size(px(size))
             .node_opt("avatar", nid)
             .child(avatar_hover(user, size, play))
-            .children(speaking)
-            .when_some(deco, |d, src| d.child(deco::layer(src, size)))
-            .when_some(deco_id, |d, id| d.child(deco::marker(size, id)));
+            .children(speaking);
     }
     div()
         .relative()
@@ -163,9 +131,7 @@ pub fn avatar_with_status_tagged(
                 .relative()
                 .size(px(size))
                 .child(avatar_hover(user, size, play))
-                .children(speaking)
-                .when_some(deco, |d, src| d.child(deco::layer(src, size)))
-                .when_some(deco_id, |d, id| d.child(deco::marker(size, id))),
+                .children(speaking),
             [blob_mask::status_hole(size)],
         ))
         .child(

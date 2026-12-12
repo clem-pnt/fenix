@@ -11,7 +11,6 @@ use phoenix_modals_ui::{
     host::ModalsHost,
 };
 use phoenix_model::Id;
-use phoenix_shop_ui::quests::Quest;
 use phoenix_ui_kit::context_menu::{self, MenuItem};
 
 use crate::extra_view::Area;
@@ -24,7 +23,6 @@ pub enum Target {
         user: Id,
         guild: Option<Id>,
     },
-    ShopLook(Id),
     FriendActions(Id),
     EditProfile(Id),
     AvatarEdit,
@@ -33,8 +31,6 @@ pub enum Target {
     SettingsMore,
     DmMore,
     Image(SharedString),
-    WishlistAdd,
-    WishlistMore(Option<String>),
     AnnouncementSend {
         channel: Id,
         can_thread: bool,
@@ -43,14 +39,11 @@ pub enum Target {
         user: Id,
         guild: Id,
     },
-    QuestMore(Box<Quest>),
-    QuestBarMore(Box<Quest>),
     SecurityKey {
         id: String,
         name: SharedString,
         last: bool,
     },
-    BoostBar(Id),
     Role {
         guild: Id,
         role: u64,
@@ -126,9 +119,7 @@ pub fn place(target: &Target, pos: Point<Pixels>, items: Vec<MenuItem>) -> Optio
     });
     let corner = match target {
         Target::DmMore | Target::Role { .. } => gpui::Anchor::TopLeft,
-        Target::WishlistAdd
-        | Target::WishlistMore(_)
-        | Target::SecurityKey { .. }
+        Target::SecurityKey { .. }
         | Target::MemberActivity => gpui::Anchor::TopRight,
         Target::AnnouncementSend { .. } => gpui::Anchor::BottomRight,
         Target::SettingsMore => gpui::Anchor::BottomCenter,

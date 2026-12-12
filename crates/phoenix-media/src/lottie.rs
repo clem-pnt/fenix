@@ -8,7 +8,7 @@ const MAX_FRAMES: usize = 180;
 const MAX_ANIMS: usize = 8;
 
 pub fn url(id: u64) -> SharedString {
-    format!("https://cdn.discordapp.com/stickers/{id}.json").into()
+    format!("{}/stickers/{id}.json", phoenix_api::instance::base()).into()
 }
 
 type M = [f64; 6];

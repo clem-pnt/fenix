@@ -80,10 +80,6 @@ impl BotHost for PhoenixApp {
         self.message_user(uid, cx);
     }
 
-    fn bot_add_app(&mut self, app_id: u64, window: &mut gpui::Window, cx: &mut Context<Self>) {
-        crate::ui::modals::app_install::start(self, app_id, window, cx);
-    }
-
     fn bot_open_guild(&mut self, gid: Id, cx: &mut Context<Self>) {
         self.people.close_overlays();
         self.select_guild(Some(gid), cx);

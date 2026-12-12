@@ -12,7 +12,6 @@ pub enum LoginAction {
     Submit,
     ReturnToLogin,
     RestoreAccount,
-    RetryQr,
     MfaBack,
     MfaSlide(MfaSlide),
     MfaSubmit,
@@ -48,7 +47,6 @@ pub trait LoginHost: AppHost {
     fn login_ui_mut(&mut self) -> &mut LoginUi;
     fn login_action(&mut self, action: LoginAction, window: &mut Window, cx: &mut Context<Self>);
     fn standing_card(&self, state: u64) -> AnyElement;
-    fn scanned_avatar(&self, url: &str, size: f32) -> AnyElement;
     fn time_ago(&self, secs: i64) -> String;
     fn accounts(&self) -> AccountsProps;
     fn demo_badge(&self) -> AnyElement;

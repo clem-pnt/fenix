@@ -115,15 +115,6 @@ pub fn bottom_controls<H: AppHost>(
                                 ))
                                 .child(app.call_tray_probe(false)),
                         )
-                        .child(center_button(
-                            "call-activity",
-                            glyph("icons/voice/activity.svg", 20., white).into_any_element(),
-                            Look::Dark,
-                            false,
-                            phoenix_i18n::t!("voice.start_activity"),
-                            |a: &mut H, cx| a.open_call_activities(cx),
-                            cx,
-                        ))
                         .child(app.call_soundboard_button(cx))
                         .child(
                             div()

@@ -86,7 +86,8 @@ pub fn parse_guild(g: &serde_json::Value) -> Option<SourceGuild> {
     let id: u64 = g.get("id")?.as_str()?.parse().ok()?;
     let icon = g.get("icon").and_then(|i| i.as_str()).map(|h| {
         SharedString::from(format!(
-            "https://cdn.discordapp.com/icons/{id}/{h}.webp?size=64"
+            "{}/icons/{id}/{h}.webp?size=64",
+            phoenix_api::instance::base()
         ))
     });
     let discoverable = g
@@ -191,7 +192,7 @@ pub fn toggle<H: PopoutHost>(
     }
     let custom = phoenix_text::emoji::parse_custom(&token);
     let name = phoenix_ui_kit::emoji_text::emoji_tip(&token);
-    let premium = app.backend().has_premium();
+    let premium = true;
     let current = app.selected_guild();
     let mut st = Open {
         key: key.clone(),
@@ -368,10 +369,7 @@ fn go_guild<H: PopoutHost>(
     joined: bool,
     cx: &mut Context<H>,
 ) {
-    if discoverable {
-        close();
-        app.lurk_guild(g, cx);
-    } else if joined {
+    if joined || discoverable {
         close();
         app.open_guild(Id(g), cx);
     }
@@ -463,7 +461,7 @@ pub fn guild_row<H: PopoutHost>(
                 idx::TEXT_DEFAULT,
                 phoenix_i18n::t!(
                     "emoji.popout.online",
-                    n = phoenix_home_ui::discovery::group_digits(n)
+                    n = crate::group_digits(n)
                 ),
             );
             let dot = div()
@@ -530,26 +528,7 @@ pub fn cta_button<H: PopoutHost>(
 ) -> Option<AnyElement> {
     let e = entity.clone();
     let b = match kind {
-        Cta::GetPremium => button_sm(
-            "emoji-pop-nitro",
-            SharedString::default(),
-            BtnKind::Expressive,
-        )
-        .gap(z(4.))
-        .child(
-            gpui::svg()
-                .path(phoenix_theme::icons::path("nitro"))
-                .flex_none()
-                .size(z(16.))
-                .text_color(c(tok(idx::CONTROL_EXPRESSIVE_TEXT_DEFAULT))),
-        )
-        .child(phoenix_i18n::t!("emoji.popout.get_nitro"))
-        .on_click(move |_, _, cx: &mut App| {
-            e.update(cx, |a, cx| {
-                close();
-                a.open_nitro_upsell(cx);
-            });
-        }),
+        Cta::GetPremium => return None,
         Cta::JoinGuild => {
             let g = guild?;
             button_sm(
@@ -577,33 +556,17 @@ fn learn_more<H: PopoutHost>(entity: &Entity<H>, desc: SharedString) -> AnyEleme
 }
 
 pub fn inline_link<H: PopoutHost>(
-    entity: &Entity<H>,
+    _entity: &Entity<H>,
     id: &'static str,
     pre: String,
     post: &str,
 ) -> AnyElement {
-    let e = entity.clone();
-    let link = phoenix_i18n::t!("emoji.popout.learn_more");
-    let start = pre.len();
-    let range = start..start + link.len();
-    let style = gpui::HighlightStyle {
-        color: Some(c(tok(idx::TEXT_LINK))),
-        ..Default::default()
-    };
-    let styled = gpui::StyledText::new(format!("{pre}{link}{post}"))
-        .with_highlights(vec![(range.clone(), style)]);
     div()
+        .id(id)
         .text_size(z(14.))
         .line_height(z(18.))
         .text_color(c(tok(idx::TEXT_DEFAULT)))
-        .child(
-            gpui::InteractiveText::new(id, styled).on_click(vec![range], move |_, _, cx| {
-                e.update(cx, |a, cx| {
-                    close();
-                    a.open_nitro_upsell(cx);
-                });
-            }),
-        )
+        .child(format!("{}{post}", pre.trim_end()))
         .into_any_element()
 }
 
@@ -816,7 +779,7 @@ mod tests {
         assert_eq!(g.presence, Some(1234));
         assert_eq!(
             g.icon.as_deref(),
-            Some("https://cdn.discordapp.com/icons/42/ab.webp?size=64")
+            Some("https://fenix.aragonite.fr/icons/42/ab.webp?size=64")
         );
         assert_eq!(
             g.emojis,

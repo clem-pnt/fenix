@@ -46,9 +46,8 @@ impl phoenix_nav_ui::channel_row_parts::ChannelRowHost for PhoenixApp {
         typing: bool,
     ) -> AnyElement {
         let _ = selected;
-        let deco = crate::ui::avatar_deco::source(u, None);
         if typing {
-            return crate::ui::avatar_typing(u, 32., p, deco)
+            return crate::ui::avatar_typing(u, 32., p)
                 .node("avatar", move || format!("dm-row-avatar-{}", id.0))
                 .into_any_element();
         }
@@ -57,7 +56,6 @@ impl phoenix_nav_ui::channel_row_parts::ChannelRowHost for PhoenixApp {
             32.,
             p,
             c(Palette::BG_TERTIARY),
-            deco,
             false,
             None,
             phoenix_ui_kit::tag::id_for(|| format!("dm-row-avatar-{}", id.0))
@@ -120,14 +118,7 @@ impl phoenix_nav_ui::channel_row_parts::ChannelRowHost for PhoenixApp {
             .then(|| crate::voice::start_time::get(id.0))
             .flatten()
             .map(|st| crate::voice::start_time::now_s() - st),
-            activities: if ch.kind == ChannelKind::Voice {
-                crate::ui::call_activity::channel_activities(self, id)
-                    .iter()
-                    .filter_map(|(a, _)| crate::ui::call_activity::info(*a).name)
-                    .collect()
-            } else {
-                Vec::new()
-            },
+            activities: Vec::new(),
         };
         crate::ui::a11y::channel(
             crate::ui::a11y::Kind::of(ch.kind, is_dm, is_group),
@@ -143,7 +134,7 @@ impl phoenix_nav_ui::channel_row_parts::ChannelRowHost for PhoenixApp {
         dm_user: Option<&crate::model::User>,
         selected: bool,
     ) -> AnyElement {
-        let hovered = crate::ui::avatar_deco::hovered(crate::ui::avatar_deco::hover_key(4, id.0));
+        let hovered = crate::ui::avatar_motion::hovered(crate::ui::avatar_motion::hover_key(4, id.0));
         let effect = selected || hovered;
         let motion = if hovered {
             crate::fonts::Motion::Loop
@@ -166,7 +157,7 @@ impl phoenix_nav_ui::channel_row_parts::ChannelRowHost for PhoenixApp {
     }
 
     fn deco_guard(&self, id: Id) -> AnyElement {
-        crate::ui::avatar_deco::guard(crate::ui::avatar_deco::hover_key(4, id.0))
+        crate::ui::avatar_motion::guard(crate::ui::avatar_motion::hover_key(4, id.0))
     }
 }
 
@@ -229,14 +220,6 @@ pub fn self_audio_controls(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> im
 impl phoenix_nav_ui::sidebar_view::SidebarHost for PhoenixApp {
     fn open_favorites_add(pos: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
         crate::ui::nav_menus::open(crate::ui::nav_menus::Target::FavoritesAdd, pos, window)
-    }
-
-    fn open_boost_bar_menu(guild: Id, pos: gpui::Point<gpui::Pixels>, window: &mut gpui::Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::BoostBar(guild), pos, window)
-    }
-
-    fn open_boost_layer(guild: Id) {
-        crate::ui::boost_layer::open(guild)
     }
 
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id> {
@@ -316,16 +299,6 @@ impl phoenix_nav_ui::sidebar_list::SidebarListHost for PhoenixApp {
             .map(|c| c.id)
     }
 
-    fn discovery_sidebar(cx: &mut Context<Self>) -> Option<AnyElement> {
-        crate::ui::discovery::current()
-            .is_some()
-            .then(|| crate::ui::discovery::sidebar(cx))
-    }
-
-    fn ensure_home_quests(&self, cx: &mut Context<Self>) {
-        crate::ui::quests_page::ensure_loaded(self, cx);
-        crate::ui::quests_page::ensure_hero(self, cx);
-    }
 
     fn open_sidebar_blank_menu(
         guild: Id,

@@ -180,24 +180,6 @@ impl phoenix_voice_ui::call_room::CallRoomHost for PhoenixApp {
         header_status(self, ch, cx)
     }
 
-    fn call_channel_activities(&self, ch: Id) -> Vec<(u64, Vec<u64>)> {
-        crate::ui::call_activity::channel_activities(self, ch)
-    }
-
-    fn call_activity_tile(
-        &self,
-        app_id: u64,
-        w: f32,
-        h: f32,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        crate::ui::call_activity::tile(self, app_id, w, h, cx)
-    }
-
-    fn call_activity_badge(&self, user: Id, width: f32, cx: &mut gpui::App) -> Option<AnyElement> {
-        crate::ui::call_activity::badge(self, user, width, cx)
-    }
-
     fn call_deco_avatar(&self, user: Id, size: f32, speaking: bool) -> AnyElement {
         crate::ui::voice_panel::speaking_deco_avatar(
             self.users.get(&user),
@@ -214,10 +196,6 @@ impl phoenix_voice_ui::call_room::CallRoomHost for PhoenixApp {
     fn call_avatar_color(url: &str, cx: &mut Context<Self>) -> Option<u32> {
         crate::ui::avatar_color::ensure(url, cx);
         crate::ui::avatar_color::get(url)
-    }
-
-    fn call_choose_activity(&mut self, cx: &mut Context<Self>) {
-        self.stub(&crate::t!("call.choose_activity"), cx);
     }
 
     fn close_call_popout(cx: &mut gpui::App) {

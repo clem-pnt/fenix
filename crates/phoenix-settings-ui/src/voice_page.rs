@@ -1145,7 +1145,7 @@ pub fn backgrounds<H: VoicePageHost>(app: &H, cx: &mut Context<H>) -> AnyElement
             div()
                 .bg(c(0x1E1F22))
                 .child(
-                    gpui::img(BLUR_IMG)
+                    gpui::img(phoenix_api::instance::asset(BLUR_IMG))
                         .absolute()
                         .inset_0()
                         .size_full()
@@ -1207,7 +1207,11 @@ pub fn backgrounds<H: VoicePageHost>(app: &H, cx: &mut Context<H>) -> AnyElement
         let inner = match img {
             Some(u) => div()
                 .bg(c(0x1E1F22))
-                .child(gpui::img(*u).size_full().object_fit(gpui::ObjectFit::Cover)),
+                .child(
+                    gpui::img(phoenix_api::instance::asset(u))
+                        .size_full()
+                        .object_fit(gpui::ObjectFit::Cover),
+                ),
             None => div().bg(c(0x1E1F22)).child(
                 div()
                     .absolute()

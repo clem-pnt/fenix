@@ -77,7 +77,6 @@ mod tests {
             Some(root.join(".config").join(APP_DIR).join("voice.json"))
         );
         assert!(env_dir("XDG_CONFIG_HOME").is_none());
-        assert!(crate::discord_cache::discord_caches().is_empty());
         assert!(phoenix_api::build_info::discord_config_dirs().is_empty());
     }
 }

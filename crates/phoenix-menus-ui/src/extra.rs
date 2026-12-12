@@ -1,56 +1,14 @@
 use gpui::{App, Entity};
 use phoenix_api::rest::settings::JoinSound;
-use phoenix_backend::{
-    backend::Backend,
-    perms::{MANAGE_GUILD, MANAGE_GUILD_EXPRESSIONS},
-    types::synced::SettingsPatch,
-};
+use phoenix_backend::{perms::MANAGE_GUILD_EXPRESSIONS, types::synced::SettingsPatch};
 use phoenix_model::{Id, ImageRef, Role};
 use phoenix_ui_kit::context_menu::MenuItem;
 
 use crate::{
-    announce::wishlist_public,
     host::MenusHost,
     items::{act, copy},
-    links::{sized, wishlist_article_url},
+    links::sized,
 };
-
-pub fn wishlist_add_items<H: MenusHost>(e: &Entity<H>) -> Vec<MenuItem> {
-    vec![
-        act(e, phoenix_i18n::t!("wishlist.discord_shop"), |a, _, cx| {
-            a.open_shop(cx)
-        })
-        .with_icon("shop"),
-        act(e, phoenix_i18n::t!("wishlist.nitro"), |a, _, cx| {
-            a.wishlist_add_nitro(cx)
-        })
-        .with_icon("nitro"),
-    ]
-}
-
-pub fn wishlist_more_items<H: MenusHost>(e: &Entity<H>, wishlist: Option<String>) -> Vec<MenuItem> {
-    let ev = e.clone();
-    vec![
-        MenuItem::check(
-            phoenix_i18n::t!("wishlist.public"),
-            wishlist_public(),
-            move |_, _, cx: &mut App| {
-                let w = wishlist.clone().unwrap_or_default();
-                ev.update(cx, |a, cx| {
-                    a.set_wishlist_public(&w, !wishlist_public(), cx)
-                })
-            },
-        )
-        .with_subtext(phoenix_i18n::t!("wishlist.public_sub")),
-        MenuItem::Separator,
-        MenuItem::action(
-            phoenix_i18n::t!("wishlist.learn_more"),
-            None,
-            |_, _, cx: &mut App| cx.open_url(&wishlist_article_url()),
-        )
-        .with_trailing("menu/open-link"),
-    ]
-}
 
 pub fn mod_view_role_items<H: MenusHost>(
     host: &H,
@@ -110,7 +68,6 @@ pub fn profile_items<H: MenusHost>(
             ));
         }
     }
-    items.extend(host.shop_look_item(e, user));
     if !me {
         items.push(MenuItem::Separator);
         let ign = if host.user_ignored(user) {
@@ -150,7 +107,7 @@ pub fn profile_items<H: MenusHost>(
         )];
         copies.push(copy(
             phoenix_i18n::t!("profile.copy_profile_link"),
-            format!("https://discord.com/users/{}", user.0),
+            format!("{}/users/{}", phoenix_api::instance::base(), user.0),
         ));
         if let Some(ImageRef::Url(u)) = host.cached_user(user).map(|u| &u.avatar) {
             copies.push(copy(
@@ -189,25 +146,23 @@ pub fn sound_items<H: MenusHost>(
             move |a, _, cx| a.open_server_settings(g, section, cx),
         ));
     }
-    if host.backend().premium_tier2() {
-        let source_guild = guild.map_or(0, |g| g.0);
-        let js = JoinSound {
-            sound: sound.0,
-            source_guild,
-        };
-        if let Some(here) = host.selected_guild() {
-            items.push(act(
-                e,
-                phoenix_i18n::t!("soundboard.menu_entrance_server"),
-                move |a, _, cx| a.save_settings(SettingsPatch::JoinSound(here.0, Some(js)), cx),
-            ));
-        }
+    let source_guild = guild.map_or(0, |g| g.0);
+    let js = JoinSound {
+        sound: sound.0,
+        source_guild,
+    };
+    if let Some(here) = host.selected_guild() {
         items.push(act(
             e,
-            phoenix_i18n::t!("soundboard.menu_entrance_global"),
-            move |a, _, cx| a.save_settings(SettingsPatch::JoinSound(0, Some(js)), cx),
+            phoenix_i18n::t!("soundboard.menu_entrance_server"),
+            move |a, _, cx| a.save_settings(SettingsPatch::JoinSound(here.0, Some(js)), cx),
         ));
     }
+    items.push(act(
+        e,
+        phoenix_i18n::t!("soundboard.menu_entrance_global"),
+        move |a, _, cx| a.save_settings(SettingsPatch::JoinSound(0, Some(js)), cx),
+    ));
     if guild.is_some_and(|g| g.0 != 0) {
         let url: gpui::SharedString = host.sound_url(sound).into();
         let name = format!("{}.mp3", sound.0);
@@ -226,18 +181,3 @@ pub fn sound_items<H: MenusHost>(
     items
 }
 
-pub fn boost_bar_items<H: MenusHost>(host: &H, e: &Entity<H>, guild: Id) -> Vec<MenuItem> {
-    let on = host.backend().guild_boosts(guild).is_some_and(|(_, on)| on);
-    let manage = host.has_permission(Some(guild), MANAGE_GUILD);
-    let e = e.clone();
-    vec![MenuItem::check(
-        phoenix_i18n::t!("guild.boost_goal.enable"),
-        on,
-        move |_, _, cx: &mut App| {
-            if !manage {
-                return;
-            }
-            e.update(cx, |a, cx| a.set_boost_bar(guild, !on, cx))
-        },
-    )]
-}

@@ -105,8 +105,7 @@ pub fn render<H: LoginHost>(app: &H, window: &mut Window, cx: &mut Context<H>) -
         .flex()
         .items_center()
         .gap(z(32.))
-        .child(form(app, window, cx))
-        .child(login::qr_panel(app, cx));
+        .child(form(app, window, cx));
     let back_btn = button(
         "addacct-back",
         phoenix_i18n::t!("addacct.back"),

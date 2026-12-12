@@ -5,7 +5,6 @@ use crate::{
     backend::BackendError,
     model::Id,
     ui::home::data::{NavReply, NavRequest},
-    ui::settings::connections::{self, LinkedAccount},
 };
 pub use phoenix_backend::rest::join_flow::{
     member_verification_submit_body, onboarding_response_body,
@@ -27,22 +26,6 @@ impl JoinHost for PhoenixApp {
         done: impl FnOnce(&mut Self, Result<NavReply, BackendError>, &mut Context<Self>) + 'static,
     ) {
         self.nav_request(req, cx, done);
-    }
-
-    fn join_fetch_connections(&self, cx: &mut Context<Self>) {
-        connections::fetch(self, cx);
-    }
-
-    fn join_linked_accounts() -> Option<Vec<LinkedAccount>> {
-        connections::get()
-    }
-
-    fn join_connect(&mut self, kind: &str, cx: &mut Context<Self>) {
-        connections::connect(self, kind, cx);
-    }
-
-    fn join_discovery_open() -> bool {
-        crate::ui::discovery::current().is_some()
     }
 
     fn join_guild_left(&mut self, guild: Id, cx: &mut Context<Self>) {

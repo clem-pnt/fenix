@@ -13,9 +13,6 @@ use crate::{
 };
 
 fn title(app: &PhoenixApp) -> Option<(Icon, SharedString)> {
-    if crate::ui::discovery::current().is_some() {
-        return Some((Icon::Compass, crate::t!("discovery.title")));
-    }
     if app.side.favorites_view {
         return Some((Icon::Hash, crate::t!("fav.title")));
     }
@@ -28,9 +25,6 @@ fn title(app: &PhoenixApp) -> Option<(Icon, SharedString)> {
     }
     Some(match app.nav.home {
         HomeView::Dm => (Icon::Clyde, crate::t!("dm.title")),
-        HomeView::Nitro => (Icon::Nitro, crate::t!("settings.page.nitro")),
-        HomeView::Shop => (Icon::Shop, crate::t!("dm.shop")),
-        HomeView::Quests => (Icon::Quests, crate::t!("dm.quests")),
         HomeView::Friends => (Icon::Friends, crate::t!("friends.title")),
         HomeView::MessageRequests => return None,
     })
@@ -47,11 +41,11 @@ pub fn render(
         crate::shortcuts::keymap::history_can(true),
         crate::shortcuts::keymap::history_can(false),
     );
-    let favorites = app.side.favorites_view && crate::ui::discovery::current().is_none();
+    let favorites = app.side.favorites_view;
     let guild = app
         .sel
         .guild
-        .filter(|_| crate::ui::discovery::current().is_none() && !favorites)
+        .filter(|_| !favorites)
         .and_then(|g| app.guilds.iter().find(|x| x.id == g));
     crate::ui::window_chrome::drag_region(div().id("app-title-bar"))
         .h(z(m::TITLE_BAR_H))

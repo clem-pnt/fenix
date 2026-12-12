@@ -1,9 +1,5 @@
 use gpui::{AnyElement, App, Context, Pixels, Point, SharedString, Window};
-use phoenix_home_ui::{
-    host::{FriendsHost, HomeHost},
-    nitro::model::Cta,
-    state::HomeView,
-};
+use phoenix_home_ui::host::FriendsHost;
 
 use crate::{
     app::PhoenixApp,
@@ -13,61 +9,6 @@ use crate::{
     presence::Activity,
     ui::home::data::{NavReply, NavRequest},
 };
-
-fn nitro_sku() -> u64 {
-    crate::ui::extra_menus::NITRO_SKU
-        .parse()
-        .unwrap_or_default()
-}
-
-impl HomeHost for PhoenixApp {
-    fn run_nitro_cta(&mut self, cta: Cta, cx: &mut Context<Self>) {
-        let page = match cta {
-            Cta::Quests => return self.open_home_view(HomeView::Quests, cx),
-            Cta::Shop => return self.open_home_view(HomeView::Shop, cx),
-            Cta::VoiceVideo => crate::ui::settings::Page::VoiceVideo,
-            Cta::Profiles => crate::ui::settings::Page::Profiles,
-            Cta::Themes | Cta::AppIcons => crate::ui::settings::Page::Appearance,
-        };
-        crate::ui::settings::open(self, cx);
-        if let Some(s) = self.settings.as_mut() {
-            s.page = page;
-        }
-        cx.notify();
-    }
-
-    fn ensure_wishlist(&self, cx: &mut Context<Self>) {
-        crate::ui::shop_page::ensure_wishlist(self, cx);
-    }
-
-    fn toggle_nitro_wish(&mut self, cx: &mut Context<Self>) {
-        let sku = nitro_sku();
-        let current = crate::ui::shop_page::wished(sku);
-        self.blocked_write(
-            crate::ui::shop_page::wishlist_write(sku, current.as_ref()),
-            cx,
-        );
-    }
-
-    fn nitro_wish_state() -> (bool, bool) {
-        (
-            crate::ui::shop_page::wished(nitro_sku()).is_some(),
-            crate::ui::shop_page::wishlist_empty(),
-        )
-    }
-
-    fn ensure_quests(&self, cx: &mut Context<Self>) {
-        crate::ui::quests_page::ensure_loaded(self, cx);
-    }
-
-    fn quest_premium_multiplier() -> Option<f64> {
-        crate::ui::quests_page::premium_multiplier()
-    }
-
-    fn gifv(key: SharedString, src: SharedString, plays: bool, cx: &App) -> AnyElement {
-        crate::ui::chat::video_player::gifv(key, src, SharedString::default(), plays, cx)
-    }
-}
 
 impl FriendsHost for PhoenixApp {
     fn nav_request(
@@ -141,10 +82,6 @@ impl FriendsHost for PhoenixApp {
 
     fn open_user_menu(user: Id, at: Point<Pixels>, window: &mut Window) {
         crate::ui::user_menu::open(user, None, at, window);
-    }
-
-    fn open_discovery_servers() {
-        crate::ui::discovery::open(crate::ui::discovery::Tab::Servers);
     }
 
     fn server_tag(tag: &(SharedString, Option<SharedString>)) -> gpui::Div {
@@ -222,7 +159,7 @@ impl FriendsHost for PhoenixApp {
         crate::voice::call::watching(key)
     }
 
-    fn stream_empty_preview(light: bool) -> &'static str {
+    fn stream_empty_preview(light: bool) -> String {
         crate::ui::call_view::stream_empty_preview(light)
     }
 
@@ -234,10 +171,6 @@ impl FriendsHost for PhoenixApp {
         crate::ui::title_bar::active_now_w(
             vw - crate::theme::m::SERVER_BAR_W - crate::ui::sidebar_resize::width(),
         )
-    }
-
-    fn deco_source(user: Option<&User>) -> Option<SharedString> {
-        crate::ui::avatar_deco::source(user, None)
     }
 
     fn now() -> i64 {

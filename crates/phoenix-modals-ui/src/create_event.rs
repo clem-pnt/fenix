@@ -82,7 +82,7 @@ const CREATE_EVENTS: u64 = 1 << 44;
 const MANAGE_EVENTS: u64 = 1 << 33;
 const MANAGE_CHANNELS: u64 = 1 << 4;
 pub const CREATE_INVITE: u64 = 1;
-pub const COVER_EDIT_ICON: &str = "https://discord.com/assets/8f18dfd4baacebf4.svg";
+pub const COVER_EDIT_ICON: &str = "8f18dfd4baacebf4.svg";
 pub const COVER_ASPECT_W: f32 = 5.0;
 pub const COVER_ASPECT_H: f32 = 2.0;
 pub const COVER_OUT_W: u32 = 800;
@@ -382,8 +382,8 @@ fn channel_icon(kind: Kind, locked: bool) -> &'static str {
 
 pub fn event_link(code: &str, event: Option<Id>) -> String {
     match event {
-        Some(e) => format!("https://discord.gg/{code}?event={}", e.0),
-        None => format!("https://discord.gg/{code}"),
+        Some(e) => format!("{}?event={}", phoenix_api::instance::invite_url(code), e.0),
+        None => phoenix_api::instance::invite_url(code),
     }
 }
 
@@ -1270,7 +1270,7 @@ fn cover_field<H: EventHost>(s: &State, cx: &mut Context<H>) -> AnyElement {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(gpui::img(SharedString::from(COVER_EDIT_ICON)).size(z(18.))),
+                        .child(gpui::img(SharedString::from(phoenix_api::instance::asset(COVER_EDIT_ICON))).size(z(18.))),
                 ),
         )
         .child(
@@ -2057,9 +2057,12 @@ mod tests {
     fn event_links_carry_the_event_id() {
         assert_eq!(
             event_link("abc", Some(Id(42))),
-            "https://discord.gg/abc?event=42"
+            "https://fenix.aragonite.fr/invite/abc?event=42"
         );
-        assert_eq!(event_link("abc", None), "https://discord.gg/abc");
+        assert_eq!(
+            event_link("abc", None),
+            "https://fenix.aragonite.fr/invite/abc"
+        );
     }
 
     #[test]

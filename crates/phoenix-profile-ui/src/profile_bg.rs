@@ -104,8 +104,8 @@ mod tests {
     #[test]
     fn still_png_url() {
         assert_eq!(
-            still_url("https://cdn.discordapp.com/banners/1/a_ab.gif?size=600"),
-            "https://cdn.discordapp.com/banners/1/a_ab.png?size=480"
+            still_url("https://fenix.aragonite.fr/banners/1/a_ab.gif?size=600"),
+            "https://fenix.aragonite.fr/banners/1/a_ab.png?size=480"
         );
     }
 

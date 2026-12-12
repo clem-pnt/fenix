@@ -618,9 +618,6 @@ pub fn related<H: SettingsHost>(
                 s.page = page;
                 s.open_select = None;
             }
-            if page == Page::RegisteredGames {
-                crate::games::refresh(a, cx);
-            }
             cx.notify();
         }))
         .child(lead)
@@ -922,7 +919,7 @@ pub fn render<H: SettingsHost>(app: &H, blocks: &'static [B<H>], cx: &mut Contex
 
 const GATED: &[(&str, &str)] = &[(
     "act-status",
-    phoenix_api::rest::experiments::NOTIFY_FRIENDS_ON_CUSTOM_STATUS,
+    phoenix_backend::experiments::NOTIFY_FRIENDS_ON_CUSTOM_STATUS,
 )];
 
 thread_local! {
@@ -938,7 +935,7 @@ fn shown<H: SettingsHost>(app: &H, b: &B<H>, cx: &mut Context<H>) -> bool {
     let on = EXPERIMENTS.with(|e| {
         e.borrow()
             .as_ref()
-            .map(|l| phoenix_api::rest::experiments::bucket(l, name) == 1)
+            .map(|l| phoenix_backend::experiments::bucket(l, name) == 1)
     });
     if on.is_none() && !FETCHING.with(|f| f.replace(true)) {
         let fut = phoenix_backend::backend::Backend::user_experiments(app.backend().as_ref());

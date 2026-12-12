@@ -2,16 +2,9 @@ pub use phoenix_server_pages_ui::guide::*;
 
 use gpui::Context;
 
-use crate::{app::PhoenixApp, model::Id, presence::TagPopout};
+use crate::{app::PhoenixApp, model::Id};
 
 impl GuideHost for PhoenixApp {
-    fn tag_popout(&self) -> Option<&TagPopout> {
-        self.people.tag_popout.as_ref()
-    }
-
-    fn tag_popout_slot(&mut self) -> &mut Option<TagPopout> {
-        &mut self.people.tag_popout
-    }
 
     fn guild_channel_ids(&self, guild: Id) -> Vec<Id> {
         self.guild_channels.get(&guild).cloned().unwrap_or_default()

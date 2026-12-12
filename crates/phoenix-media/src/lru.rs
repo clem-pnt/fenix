@@ -263,9 +263,7 @@ fn coolable(resource: &Resource) -> bool {
     let svg = path
         .get(path.len().saturating_sub(4)..)
         .is_some_and(|e| e.eq_ignore_ascii_case(".svg"));
-    !svg && (s.starts_with("https://cdn.discordapp.com/")
-        || s.starts_with("https://media.discordapp.net/")
-        || s.starts_with("https://images-ext-"))
+    !svg && s.strip_prefix(&phoenix_api::instance::base()).is_some_and(|p| p.starts_with('/'))
 }
 
 fn settles(
@@ -824,19 +822,16 @@ mod tests {
     }
 
     #[test]
-    fn only_raster_discord_media_goes_cold() {
+    fn only_raster_instance_media_goes_cold() {
         let uri = |s: &'static str| Resource::Uri(gpui::SharedUri::from(s));
         assert!(coolable(&uri(
-            "https://media.discordapp.net/attachments/1/2/a.png?width=550&height=275"
+            "https://fenix.aragonite.fr/attachments/1/2/a.png?width=550&height=275"
         )));
         assert!(coolable(&uri(
-            "https://cdn.discordapp.com/avatars/1/abc.webp?size=128"
-        )));
-        assert!(coolable(&uri(
-            "https://images-ext-1.discordapp.net/external/x/https/example.com/a.jpg"
+            "https://fenix.aragonite.fr/avatars/1/abc.webp?size=128"
         )));
         assert!(!coolable(&uri(
-            "https://images-ext-1.discordapp.net/external/x/https/example.com/logo.SVG?width=4"
+            "https://fenix.aragonite.fr/attachments/1/2/logo.SVG?width=4"
         )));
         assert!(!coolable(&uri("https://example.com/a.png")));
         assert!(!coolable(&Resource::Path(

@@ -93,7 +93,8 @@ pub fn emoji_of(s: &SoundboardSound) -> Option<AnyElement> {
     if let Some(id) = s.emoji_id {
         return Some(
             img(SharedString::from(format!(
-                "https://cdn.discordapp.com/emojis/{}.webp?size=40",
+                "{}/emojis/{}.webp?size=40",
+                phoenix_api::instance::base(),
                 id.0
             )))
             .size(px(20.))

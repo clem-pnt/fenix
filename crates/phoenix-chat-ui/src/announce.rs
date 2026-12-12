@@ -43,9 +43,9 @@ pub fn force(on: bool) {
 }
 
 pub fn set_assignments(list: &[(u32, i64)]) {
-    let on = phoenix_api::rest::experiments::bucket(
+    let on = phoenix_backend::experiments::bucket(
         list,
-        phoenix_api::rest::experiments::ANNOUNCEMENT_COMPOSER,
+        phoenix_backend::experiments::ANNOUNCEMENT_COMPOSER,
     ) == 1;
     EXP.with(|e| e.set(if on { Exp::On } else { Exp::Off }));
 }
@@ -192,8 +192,8 @@ mod tests {
     #[test]
     fn experiment_bucket_one_turns_the_composer_on() {
         set_assignments(&[(
-            phoenix_api::rest::experiments::murmur3(
-                phoenix_api::rest::experiments::ANNOUNCEMENT_COMPOSER,
+            phoenix_backend::experiments::murmur3(
+                phoenix_backend::experiments::ANNOUNCEMENT_COMPOSER,
             ),
             1,
         )]);

@@ -4,7 +4,6 @@ use phoenix_backend::{
     backend::Backend,
     types::pickers::{GuildEmoji, StickerData},
 };
-use phoenix_host::AppHost;
 use phoenix_model::{ChannelKind, Id};
 use phoenix_pickers_ui::{grid::PickItem, state::Pickers};
 use phoenix_text::emoji_table::{self as emoji, name_score};
@@ -12,7 +11,7 @@ use phoenix_text::emoji_table::{self as emoji, name_score};
 use crate::{
     autocomplete::{Kind, token_at, with_stickers},
     autocomplete_state::{
-        Active, Autocomplete, AutocompleteHost, Item, MAX, dismiss, game_items, games_arrived,
+        Active, Autocomplete, AutocompleteHost, Item, MAX, dismiss,
         insertion,
     },
 };
@@ -112,13 +111,6 @@ pub fn suggestions<H: AutocompleteHost>(app: &H, kind: Kind, q: &str) -> Vec<Ite
                         ));
                     }
                 }
-                if game_enabled(app) && "game".starts_with(&q) {
-                    scored.push((
-                        if q.is_empty() { 6 } else { 1 },
-                        "game".into(),
-                        Item::GameEntry,
-                    ));
-                }
             } else if let Some(c) = app.selected_channel().filter(|c| app.ac_has_messages(*c)) {
                 for m in app.ac_recent_authors(c) {
                     consider(m, &mut scored);
@@ -149,18 +141,12 @@ pub fn suggestions<H: AutocompleteHost>(app: &H, kind: Kind, q: &str) -> Vec<Ite
             scored.sort_by_key(|(s, p, _)| (*s, *p));
             scored.into_iter().take(MAX).map(|(_, _, i)| i).collect()
         }
-        Kind::Game => crate::game_mention::closest(&q)
-            .map(|(_, r)| r)
-            .unwrap_or_default()
-            .into_iter()
-            .map(Item::Game)
-            .collect(),
     }
 }
 
 fn sticker_matches<H: AutocompleteHost>(app: &H, q: &str, cx: &App) -> Vec<Item> {
     let q = q.to_lowercase();
-    let premium = app.backend().has_premium();
+    let premium = true;
     let mut pool: Vec<(StickerData, Option<SharedString>)> = Vec::new();
     for g in app.guilds() {
         if premium || Some(g.id) == app.selected_guild() {
@@ -227,10 +213,6 @@ fn target<H: AutocompleteHost>(app: &H, edit: bool) -> Entity<TextareaState> {
         .unwrap_or_else(|| app.ac_composer())
 }
 
-fn game_enabled<H: AppHost>(app: &H) -> bool {
-    app.synced().flag(crate::game_mention::SETTING)
-}
-
 pub fn refresh<H: AutocompleteHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
     if !cx.has_global::<Autocomplete>() {
         cx.set_global(Autocomplete::default());
@@ -240,29 +222,7 @@ pub fn refresh<H: AutocompleteHost>(app: &mut H, window: &mut Window, cx: &mut C
         let s = target(app, edit).read(cx);
         (s.value().to_string(), s.cursor())
     };
-    let game = game_enabled(app)
-        .then(|| crate::game_mention::query_at(&text, cursor))
-        .flatten();
-    let next = if let Some((query, start)) = game {
-        let items = game_items(crate::game_mention::results(
-            app,
-            game_enabled(app),
-            &query,
-            |a: &mut H, cx| games_arrived(a, cx),
-            cx,
-        ));
-        Some(Active {
-            kind: Kind::Game,
-            query,
-            start,
-            end: cursor,
-            items,
-            selected: 0,
-            edit,
-        })
-    } else {
-        None
-    };
+    let next: Option<Active> = None;
     let next = next.or_else(|| {
         token_at(&text, cursor).and_then(|(kind, query, start)| {
             let mut items = suggestions(app, kind, &query);

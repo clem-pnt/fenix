@@ -697,7 +697,7 @@ pub fn still_sticker(u: SharedString, fmt: phoenix_media::StickerFormat) -> Shar
         fmt,
         phoenix_media::StickerFormat::Apng | phoenix_media::StickerFormat::Gif
     );
-    if !animated || phoenix_media::sticker_plays(&u) || !u.contains("media.discordapp.net") {
+    if !animated || phoenix_media::sticker_plays(&u) || !u.strip_prefix(&phoenix_api::instance::base()).is_some_and(|p| p.starts_with("/stickers/")) {
         return u;
     }
     if u.contains("&animated=true") {
@@ -947,8 +947,8 @@ mod tests {
         let gif = Attachment {
             kind: AttachmentKind::Image,
             filename: "cat.gif".into(),
-            url: "https://media.discordapp.net/attachments/1/2/cat.gif?ex=1".into(),
-            original: "https://cdn.discordapp.com/attachments/1/2/cat.gif?ex=1".into(),
+            url: "https://fenix.aragonite.fr/attachments/1/2/cat.gif?ex=1".into(),
+            original: "https://fenix.aragonite.fr/attachments/1/2/cat.gif?ex=1".into(),
             width: 320,
             height: 240,
             ..Default::default()
@@ -956,18 +956,18 @@ mod tests {
         let fav = attachment_favorite(&gif).unwrap();
         assert_eq!(
             fav.url,
-            "https://cdn.discordapp.com/attachments/1/2/cat.gif?ex=1"
+            "https://fenix.aragonite.fr/attachments/1/2/cat.gif?ex=1"
         );
         assert_eq!(
             fav.src,
-            "https://media.discordapp.net/attachments/1/2/cat.gif?ex=1"
+            "https://fenix.aragonite.fr/attachments/1/2/cat.gif?ex=1"
         );
         assert_eq!(fav.format, GIF_FORMAT_IMAGE);
 
         let webp = Attachment {
             kind: AttachmentKind::Image,
             filename: "anim.webp".into(),
-            url: "https://media.discordapp.net/attachments/1/2/anim.webp?animated=true".into(),
+            url: "https://fenix.aragonite.fr/attachments/1/2/anim.webp?animated=true".into(),
             width: 200,
             height: 200,
             ..Default::default()
@@ -977,7 +977,7 @@ mod tests {
         let static_png = Attachment {
             kind: AttachmentKind::Image,
             filename: "pic.png".into(),
-            url: "https://media.discordapp.net/attachments/1/2/pic.png".into(),
+            url: "https://fenix.aragonite.fr/attachments/1/2/pic.png".into(),
             width: 200,
             height: 200,
             ..Default::default()
@@ -997,7 +997,7 @@ mod tests {
             kind: Some("image".into()),
             url: Some("https://i.imgur.com/cat.gif".into()),
             thumbnail: Some(EmbedMedia {
-                url: "https://images-ext-1.discordapp.net/external/x/https/i.imgur.com/cat.gif"
+                url: "https://fenix.aragonite.fr/external/x/https/i.imgur.com/cat.gif"
                     .into(),
                 width: 400,
                 height: 300,
@@ -1032,7 +1032,7 @@ mod tests {
             kind: Some("image".into()),
             url: Some("https://example.com/pic.png".into()),
             thumbnail: Some(EmbedMedia {
-                url: "https://images-ext-1.discordapp.net/external/x/https/example.com/pic.png"
+                url: "https://fenix.aragonite.fr/external/x/https/example.com/pic.png"
                     .into(),
                 width: 400,
                 height: 300,

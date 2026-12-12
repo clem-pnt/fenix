@@ -20,10 +20,9 @@ pub use phoenix_backend::types::events::GuildEvent;
 
 pub fn on_resync(app: &mut App, r: Resync, cx: &mut Context<App>) {
     let (guild, channel) = (app.sel.guild, app.sel.channel);
-    let (home, discovery) = (app.nav.home, crate::ui::discovery::current());
+    let home = app.nav.home;
     app.apply_ready(r.0, cx);
     app.forums_after_resync();
-    crate::ui::quests_page::after_resync();
     if guild.is_none() || app.guilds.iter().any(|g| Some(g.id) == guild) {
         app.select_guild(guild, cx);
     }
@@ -34,9 +33,6 @@ pub fn on_resync(app: &mut App, r: Resync, cx: &mut Context<App>) {
     }
     if guild.is_none() && channel.is_none() {
         app.nav.home = home;
-    }
-    if let Some(tab) = discovery {
-        crate::ui::discovery::open(tab);
     }
 }
 
@@ -79,7 +75,7 @@ mod tests {
 
     #[gpui::test]
     fn resync_keeps_the_open_home_page(cx: &mut gpui::TestAppContext) {
-        use crate::ui::{discovery, home::data::HomeView};
+        use crate::ui::home::data::HomeView;
         let backend = std::sync::Arc::new(MockBackend::synchronous());
         let ready = || {
             futures::executor::block_on(
@@ -96,14 +92,10 @@ mod tests {
                 app.select_guild(None, cx);
                 app.chat.create_thread = None;
                 app.sel.channel = None;
-                app.nav.home = HomeView::Quests;
+                app.nav.home = HomeView::MessageRequests;
                 on_resync(app, Resync(ready()), cx);
-                assert_eq!(app.nav.home, HomeView::Quests);
+                assert_eq!(app.nav.home, HomeView::MessageRequests);
                 assert_eq!(app.sel.guild, None);
-                discovery::open(discovery::Tab::Apps);
-                on_resync(app, Resync(ready()), cx);
-                assert_eq!(discovery::current(), Some(discovery::Tab::Apps));
-                discovery::close();
             })
             .unwrap();
     }

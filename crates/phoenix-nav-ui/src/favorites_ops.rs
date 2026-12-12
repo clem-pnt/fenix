@@ -1,7 +1,6 @@
 use gpui::{Context, SharedString};
 use phoenix_api::rest::favorites::{CATEGORY, Favorites, Known, Move, Row, snowflake_at};
 use phoenix_backend::{
-    backend::Backend,
     state::{lists::SidebarRow, side::SideState},
     types::synced::SettingsPatch,
 };
@@ -67,10 +66,6 @@ fn now_ms() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as u64)
         .unwrap_or(0)
-}
-
-fn nitro<H: FavoritesHost>(app: &H) -> bool {
-    app.backend().premium_tier2()
 }
 
 pub fn tooltip<H: FavoritesHost>(app: &H) -> crate::rail::GuildTooltipState {
@@ -267,7 +262,7 @@ pub fn add<H: FavoritesHost>(app: &mut H, channel: Id, parent: Option<u64>, cx: 
     let mut fav = data(app).clone();
     fav.prune(|id| known(app, id));
     let ty = channel_type(app, channel);
-    let res = fav.add(&[(channel.0, ty)], parent, nitro(app));
+    let res = fav.add(&[(channel.0, ty)], parent, true);
     added(app, fav, res, cx);
 }
 
@@ -278,7 +273,7 @@ pub fn add_many<H: FavoritesHost>(app: &mut H, channels: &[Id], cx: &mut Context
         .iter()
         .map(|c| (c.0, channel_type(app, *c)))
         .collect();
-    let res = fav.add(&list, None, nitro(app));
+    let res = fav.add(&list, None, true);
     added(app, fav, res, cx);
 }
 
@@ -288,7 +283,7 @@ pub fn create_category<H: FavoritesHost>(app: &mut H, name: &str, cx: &mut Conte
     }
     let mut fav = data(app).clone();
     fav.prune(|id| known(app, id));
-    if let Some(limit) = fav.limit_reached(CATEGORY, nitro(app)) {
+    if let Some(limit) = fav.limit_reached(CATEGORY, true) {
         app.parity_toast(t!("fav.limit", count = limit), cx);
         return;
     }
@@ -341,7 +336,7 @@ pub fn add_to_new_category<H: FavoritesHost>(
         &[(channel.0, ty)],
         name.trim(),
         snowflake_at(now_ms()),
-        nitro(app),
+        true,
     );
     added(app, fav, res, cx);
 }
@@ -410,7 +405,7 @@ pub fn save_thread_settings<H: FavoritesHost>(app: &mut H, cx: &mut Context<H>) 
         st.initial,
         st.draft,
         snowflake_at(now_ms()),
-        nitro(app),
+        true,
     ) {
         app.parity_toast(t!("fav.limit", count = limit), cx);
         return;

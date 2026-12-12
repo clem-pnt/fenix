@@ -396,10 +396,14 @@ pub fn user_name(u: &Value) -> String {
 pub fn user_avatar(u: &Value, size: u32) -> SharedString {
     let id = s(u, "id");
     match u.get("avatar").and_then(Value::as_str) {
-        Some(h) => format!("https://cdn.discordapp.com/avatars/{id}/{h}.webp?size={size}").into(),
+        Some(h) => format!(
+            "{}/avatars/{id}/{h}.webp?size={size}",
+            phoenix_api::instance::base()
+        )
+        .into(),
         None => {
             let ix = id.parse::<u64>().map(|i| (i >> 22) % 6).unwrap_or(0);
-            format!("https://cdn.discordapp.com/embed/avatars/{ix}.png").into()
+            format!("{}/embed/avatars/{ix}.png", phoenix_api::instance::base()).into()
         }
     }
 }
@@ -444,7 +448,7 @@ mod tests {
         assert_eq!(super::n(&v, "n"), 3);
         assert_eq!(super::user_name(&v), "ferris");
         assert!(
-            super::user_avatar(&v, 32).starts_with("https://cdn.discordapp.com/embed/avatars/")
+            super::user_avatar(&v, 32).starts_with("https://fenix.aragonite.fr/embed/avatars/")
         );
         assert_eq!(super::snowflake_unix(41_771_983_423_143_937), 1_430_029_616);
     }
