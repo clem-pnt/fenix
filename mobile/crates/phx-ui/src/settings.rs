@@ -369,12 +369,13 @@ impl App {
     fn group(&mut self, c: &Canvas, y: f32, title: Option<&str>, rows: Vec<(&str, String, Action, Option<bool>, bool)>) -> f32 {
         let w = self.w;
         let mut y = y;
-        if let Some(t) = title { ui::label_vc(c, &self.text, t, 16.0, y, 28.0, self.st(13.0, 600, "text-muted"), w - 32.0); y += 30.0; }
+        if let Some(t) = title { ui::label_vc(c, &self.text, &t.to_uppercase(), 20.0, y, 28.0, self.st(11.5, 700, "ig-muted"), w - 40.0); y += 30.0; }
         let gr = Rect::from_xywh(16.0, y, w - 32.0, rows.len() as f32 * ROW);
-        ui::rrect(c, gr, 16.0, self.theme.c("background-mod-subtle"));
+        ui::rrect(c, gr, 18.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, gr.with_inset((0.5, 0.5)), 18.0, 1.0, self.theme.c("ig-line"));
         for (i, (icon, label, a, check, danger)) in rows.into_iter().enumerate() {
             let rr = Rect::from_xywh(gr.left, y + i as f32 * ROW, gr.width(), ROW);
-            if i > 0 { ui::fill(c, Rect::from_xywh(rr.left + 16.0, rr.top, rr.width() - 16.0, 0.6), self.theme.c("background-mod-subtle")); }
+            if i > 0 { ui::fill(c, Rect::from_xywh(rr.left, rr.top, rr.width(), 1.0), self.theme.c("ig-line")); }
             let mut tx = rr.left + 16.0;
             if !icon.is_empty() {
                 let col = self.theme.c(if danger { "text-feedback-critical" } else { "icon-default" });
@@ -392,15 +393,52 @@ impl App {
             match check {
                 Some(on) => {
                     let (cx, cy) = (rr.right - 28.0, rr.top + ROW / 2.0);
-                    if on { ui::circle(c, cx, cy, 11.0, self.theme.c("background-brand")); ui::circle(c, cx, cy, 4.5, Color::WHITE); }
-                    else { ui::circle(c, cx, cy, 11.0, self.theme.c("interactive-text-default")); ui::circle(c, cx, cy, 9.0, self.theme.c("background-base-lower")); }
+                    if on { let (cols, pos) = self.theme.flamme(); ui::grad_rrect(c, Rect::from_xywh(cx - 11.0, cy - 11.0, 22.0, 22.0), 11.0, &cols, &pos); ui::circle(c, cx, cy, 4.5, Color::WHITE); }
+                    else { ui::circle(c, cx, cy, 11.0, self.theme.c("ig-muted")); ui::circle(c, cx, cy, 9.0, self.theme.c("ig-surface")); }
                 }
-                None if !danger && a != Action::Settings(SA::Neutral) => self.icons.draw(c, "ChevronSmallRightIcon", rr.right - 36.0, rr.top + 14.0, 24.0, self.theme.c("icon-muted")),
+                None if !danger && a != Action::Settings(SA::Neutral) => self.icons.draw(c, "ChevronSmallRightIcon", rr.right - 32.0, rr.top + ROW / 2.0 - 9.0, 18.0, self.theme.c("ig-muted")),
                 None => {}
             }
             self.hits.push((rr, a));
         }
         gr.bottom + 20.0
+    }
+
+    /// Choix du thème : trois aperçus côte à côte (fond, bulles, bouton dégradé de chaque palette), le thème
+    /// actif cerclé d'accent. Renvoie le bas.
+    fn apercus_themes(&mut self, c: &Canvas, y: f32) -> f32 {
+        let w = self.w;
+        ui::label_vc(c, &self.text, "THÈME", 20.0, y, 28.0, self.st(11.5, 700, "ig-muted"), w - 40.0);
+        let y = y + 32.0;
+        let (gap, n) = (10.0, THEMES.len() as f32);
+        let cw = (w - 32.0 - gap * (n - 1.0)) / n;
+        let ch = cw * 1.45;
+        for (i, (k, nom)) in THEMES.iter().enumerate() {
+            let t = crate::theme::Theme::load(k);
+            let r = Rect::from_xywh(16.0 + i as f32 * (cw + gap), y, cw, ch);
+            let actif = self.theme.name == *k;
+            if actif { ui::rrect(c, r.with_outset((3.0, 3.0)), 19.0, self.theme.c("ig-accent")); ui::rrect(c, r.with_outset((1.0, 1.0)), 17.0, self.theme.c("ig-bg")); }
+            ui::rrect(c, r, 16.0, t.c("ig-bg"));
+            ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 16.0, 1.0, t.c("ig-line"));
+            // mini écran : en-tête, deux bulles (l'une à soi, teintée), bouton dégradé
+            let ix = r.left + 10.0;
+            let iw = r.width() - 20.0;
+            ui::circle(c, ix + 7.0, r.top + 17.0, 7.0, t.c("ig-accent"));
+            ui::rrect(c, Rect::from_xywh(ix + 19.0, r.top + 14.0, iw * 0.5, 6.0), 3.0, t.c("ig-soft"));
+            ui::rrect(c, Rect::from_xywh(ix, r.top + 34.0, iw * 0.72, 18.0), 8.0, t.c("ig-surface2"));
+            let (mc, mp) = t.mine();
+            ui::rrect(c, Rect::from_xywh(r.right - 10.0 - iw * 0.6, r.top + 58.0, iw * 0.6, 18.0), 8.0, t.c("ig-bg"));
+            ui::grad_rrect(c, Rect::from_xywh(r.right - 10.0 - iw * 0.6, r.top + 58.0, iw * 0.6, 18.0), 8.0, &mc, &mp);
+            ui::rrect(c, Rect::from_xywh(ix, r.top + 82.0, iw * 0.5, 18.0), 8.0, t.c("ig-surface2"));
+            let (fc, fp) = t.flamme();
+            ui::grad_rrect(c, Rect::from_xywh(ix, r.bottom - 26.0, iw, 16.0), 8.0, &fc, &fp);
+            // nom et coche
+            let ly = r.bottom + 8.0;
+            let st = self.st(13.5, if actif { 700 } else { 500 }, if actif { "ig-text" } else { "ig-soft" });
+            ui::label_centered(c, &self.text, nom, Rect::from_xywh(r.left, ly, r.width(), 20.0), st, Some(1));
+            self.hits.push((Rect::from_xywh(r.left, r.top, r.width(), ch + 30.0), Action::Settings(SA::Theme(k))));
+        }
+        y + ch + 8.0 + 20.0 + 24.0
     }
 
     fn status_glyph(&self, c: &Canvas, s: &str, cx: f32, cy: f32, r: f32) {
@@ -467,9 +505,9 @@ impl App {
     fn carte(&mut self, c: &Canvas, mut y: f32, titre: &str, lignes: &[(&str, &str, &str, SA)]) -> f32 {
         let w = self.w;
         if !titre.is_empty() {
-            let p = text::simple(&self.text, titre, self.st(16.0, 400, "text-muted").lh(19.0), w - 32.0, None, TextAlign::Left);
-            p.paint(c, Point::new(16.0, y));
-            y += p.height() + 6.0;
+            let p = text::simple(&self.text, &titre.to_uppercase(), self.st(11.5, 700, "ig-muted").lh(16.0), w - 40.0, None, TextAlign::Left);
+            p.paint(c, Point::new(20.0, y));
+            y += p.height() + 8.0;
         }
         let mut rows = Vec::new();
         let top = y;
@@ -500,31 +538,20 @@ impl App {
             rows.push((y, height, x, p, trailing, detail));
             y += height;
         }
-        ui::rrect(c, Rect::from_xywh(16.0, top, w - 32.0, y - top), 12.0, self.surface_parametres(true));
+        let cr = Rect::from_xywh(16.0, top, w - 32.0, y - top);
+        ui::rrect(c, cr, 18.0, self.surface_parametres(true));
+        ui::stroke_rrect(c, cr.with_inset((0.5, 0.5)), 18.0, 1.0, self.theme.c("ig-line"));
         for ((icon, _, value, action), (ry, height, x, p, trailing, detail)) in lignes.iter().zip(rows) {
             let cy = ry + height * 0.5;
             if ry != top {
-                ui::fill(c, Rect::from_xywh(x, ry, w - 16.0 - x, 0.65), self.theme.c("background-mod-normal"));
+                ui::fill(c, Rect::from_xywh(16.0, ry, w - 32.0, 1.0), self.theme.c("ig-line"));
             }
             if !icon.is_empty() {
-                self.icons.draw(
-                    c,
-                    icon,
-                    32.0,
-                    cy - 12.0,
-                    24.0,
-                    self.theme.c(if *action == SA::AskLogout { "text-feedback-critical" } else { "icon-default" }),
-                );
-            }
-            if *icon == "CircleInformationIcon" {
-                ui::label_centered(
-                    c,
-                    &self.text,
-                    "ℹ",
-                    Rect::from_xywh(32.0, cy - 12.0, 24.0, 24.0),
-                    Style::new(13.0, 700, self.surface_parametres(true)),
-                    Some(1),
-                );
+                // icône dans une case teintée (`.ri` de la maquette)
+                let ri = Rect::from_xywh(28.0, cy - 16.0, 32.0, 32.0);
+                ui::rrect(c, ri, 10.0, self.theme.c("ig-surface2"));
+                let danger = matches!(action, SA::AskLogout | SA::Avertir);
+                self.icons.draw(c, icon, ri.left + 7.5, ri.top + 7.5, 17.0, self.theme.c(if danger { "ig-red" } else { "ig-accent" }));
             }
             if let Some(detail) = detail {
                 p.paint(c, Point::new(x, ry + 14.0));
@@ -546,7 +573,7 @@ impl App {
                 v.paint(c, Point::new(right - v.max_width(), cy - v.height() * 0.5));
             }
             if !info && !matches!(action, SA::AskLogout | SA::Avertir) {
-                self.icons.draw(c, "ChevronSmallRightIcon", w - 52.0, cy - 12.0, 24.0, self.theme.c("icon-muted"));
+                self.icons.draw(c, "ChevronSmallRightIcon", w - 48.0, cy - 9.0, 18.0, self.theme.c("ig-muted"));
             }
             self.hits.push((Rect::from_xywh(16.0, ry, w - 32.0, height), Action::Settings(action.clone())));
         }
@@ -568,15 +595,9 @@ impl App {
         );
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, header), self.surface_parametres(false));
         let close = matches!(page, Page::Main | Page::Edition(Edition::Affichage));
-        self.icons.draw(
-            c,
-            if close { "XLargeIcon" } else { "ArrowLargeLeftIcon" },
-            16.0,
-            header - 36.0,
-            24.0,
-            self.theme.c("icon-default"),
-        );
-        self.hits.push((Rect::from_xywh(0.0, top, 52.0, 60.0), Action::Settings(SA::CloseSettings)));
+        // retour (ou fermeture) dans une case, comme les écrans Ignis
+        self.boite_icone(c, Rect::from_xywh(16.0, top + 11.0, 38.0, 38.0), if close { "XLargeIcon" } else { "ArrowLeftIcon" }, Action::Settings(SA::CloseSettings));
+        self.hits.push((Rect::from_xywh(0.0, top, 60.0, 60.0), Action::Settings(SA::CloseSettings)));
         let title = match page {
             Page::Main => "Paramètres",
             Page::Appearance => "Apparence",
@@ -586,7 +607,7 @@ impl App {
             Page::Edition(e) => e.titre(),
             Page::Conf(p) => p.titre(),
         };
-        ui::label_vc(c, &self.text, title, 56.0, top + 8.0, 52.0, self.st(17.0, 600, "text-strong"), w - 72.0);
+        ui::label_vc(c, &self.text, title, 66.0, top + 4.0, 52.0, self.st(20.0, 800, "ig-text"), w - 82.0);
         if let Page::Edition(e) = page {
             self.dessiner_edition(c, header, e);
         } else {
@@ -597,9 +618,10 @@ impl App {
             match page {
                 Page::Main => {
                     let r = Rect::from_xywh(16.0, y, w - 32.0, 41.0);
-                    ui::stroke_rrect(c, r, 8.0, 1.0, self.theme.c("background-mod-strong"));
-                    self.icons.draw(c, "MagnifyingGlassIcon", 28.0, y + 12.0, 18.0, self.theme.c("icon-muted"));
-                    ui::label_vc(c, &self.text, "Rechercher", 52.0, y, 42.0, self.st(15.5, 400, "text-muted"), w - 90.0);
+                    ui::rrect(c, r, 13.0, self.theme.c("ig-surface2"));
+                    ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 13.0, 1.0, self.theme.c("ig-line"));
+                    self.icons.draw(c, "MagnifyingGlassIcon", 29.0, y + 12.0, 17.0, self.theme.c("ig-muted"));
+                    ui::label_vc(c, &self.text, "Rechercher", 54.0, y, 42.0, self.st(14.0, 400, "ig-muted"), w - 90.0);
                     y = self.carte(
                         c,
                         r.bottom + 23.0,
@@ -647,16 +669,7 @@ impl App {
                 Page::Appareils => y = self.dessiner_appareils(c, y),
                 Page::Conf(p) => y = self.dessiner_conf(c, y, p),
                 Page::Appearance => {
-                    let cur = self.theme.name;
-                    y = self.group(
-                        c,
-                        y,
-                        Some("Thème"),
-                        THEMES
-                            .iter()
-                            .map(|(k, l)| ("", l.to_string(), Action::Settings(SA::Theme(k)), Some(cur == *k), false))
-                            .collect(),
-                    );
+                    y = self.apercus_themes(c, y);
                     y = self.group(c, y, Some("Animations"), vec![("", "Lecture automatique".into(),
                         Action::Settings(SA::LectureAuto), Some(self.set.lecture_auto), false)]);
                     let z = self.set.zoom;
