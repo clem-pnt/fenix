@@ -80,8 +80,9 @@ async fn session(s: Shared, mut ws: WebSocket) {
     let instance = s.ctx();
     let gw = crate::http::gateway_url(&s.cfg.public_url);
     let sess = session_id.clone();
+    let online = s.hub.statuses();
     let ready =
-        s.db.run(move |c| views::ready(c, &instance, user, &sess, &gw))
+        s.db.run(move |c| views::ready(c, &instance, user, &sess, &gw, &online))
             .await
             .map(|mut r| {
                 s.voice.patch_guilds(&mut r["guilds"]);

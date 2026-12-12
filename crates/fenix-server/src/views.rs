@@ -45,12 +45,14 @@ pub fn system_channel(c: &Connection, guild: u64) -> Result<Option<u64>> {
 
 /// Full guild object, flat properties (the client also accepts them nested under `properties`).
 /// `with_users` embeds users in members (GUILD_CREATE); READY sends them in `merged_members`.
+/// `online` (public statuses of connected users) fills `presences` for the other members.
 pub fn guild(
     c: &Connection,
     users: &mut Users,
     id: u64,
     me: u64,
     with_users: bool,
+    online: &HashMap<u64, &'static str>,
 ) -> Result<Value> {
     let g = store::guild(c, id)?.ok_or_else(|| anyhow!("unknown guild {id}"))?;
     let channels: Vec<Value> = store::guild_channels(c, id)?
@@ -71,6 +73,7 @@ pub fn guild(
     } else {
         Vec::new()
     };
+    let presences = member_presences(members.iter().map(|m| m.user_id), me, online, Some(id));
     let system_channel = system_channel(c, id)?.map(|ch| ch.to_string());
     Ok(json!({
         "id": g.id.to_string(),
@@ -87,7 +90,7 @@ pub fn guild(
         "stickers": [],
         "threads": [],
         "voice_states": [],
-        "presences": [],
+        "presences": presences,
         "verification_level": 0,
         "default_message_notifications": 1,
         "explicit_content_filter": 0,
@@ -197,6 +200,18 @@ pub fn presence(user: u64, status: &str, guild: Option<u64>) -> Value {
     v
 }
 
+/// Presences of the online users among `ids`, `me` excluded (the client knows its own status).
+fn member_presences(
+    ids: impl Iterator<Item = u64>,
+    me: u64,
+    online: &HashMap<u64, &'static str>,
+    guild: Option<u64>,
+) -> Vec<Value> {
+    ids.filter(|u| *u != me)
+        .filter_map(|u| online.get(&u).map(|st| presence(u, st, guild)))
+        .collect()
+}
+
 /// Everyone who should hear about `user`'s presence: guild co-members and friends.
 pub fn presence_audience(c: &Connection, user: u64) -> Result<Vec<u64>> {
     let mut out: Vec<u64> = Vec::new();
@@ -215,6 +230,18 @@ pub fn presence_audience(c: &Connection, user: u64) -> Result<Vec<u64>> {
     Ok(out)
 }
 
+fn friend_presences(
+    c: &Connection,
+    me: u64,
+    online: &HashMap<u64, &'static str>,
+) -> Result<Vec<Value>> {
+    let friends = store::relationships(c, me)?
+        .into_iter()
+        .filter(|(_, k, _)| *k == store::FRIEND)
+        .map(|(u, _, _)| u);
+    Ok(member_presences(friends, me, online, None))
+}
+
 /// READY_SUPPLEMENTAL: who is online, per guild (in READY order) and among friends.
 pub fn ready_supplemental(
     c: &Connection,
@@ -224,19 +251,11 @@ pub fn ready_supplemental(
     let mut guilds = Vec::new();
     let mut ids = Vec::new();
     for gid in store::guilds_of(c, me)? {
-        let ps: Vec<Value> = store::member_ids(c, gid)?
-            .into_iter()
-            .filter(|u| *u != me)
-            .filter_map(|u| online.get(&u).map(|st| presence(u, st, None)))
-            .collect();
+        let ps = member_presences(store::member_ids(c, gid)?.into_iter(), me, online, None);
         guilds.push(Value::Array(ps));
         ids.push(json!({ "id": gid.to_string(), "voice_states": [], "activity_instances": [] }));
     }
-    let friends: Vec<Value> = store::relationships(c, me)?
-        .into_iter()
-        .filter(|(_, k, _)| *k == store::FRIEND)
-        .filter_map(|(u, _, _)| online.get(&u).map(|st| presence(u, st, None)))
-        .collect();
+    let friends = friend_presences(c, me, online)?;
     Ok(json!({
         "guilds": ids,
         "merged_presences": { "guilds": guilds, "friends": friends },
@@ -245,12 +264,15 @@ pub fn ready_supplemental(
     }))
 }
 
+/// READY. `online` fills the initial presences (friends at the top level, members in each guild),
+/// so nobody looks offline until READY_SUPPLEMENTAL or their next change.
 pub fn ready(
     c: &Connection,
     instance: &crate::Ctx,
     me: u64,
     session_id: &str,
     gateway_url: &str,
+    online: &HashMap<u64, &'static str>,
 ) -> Result<Value> {
     let me_row = store::user(c, me)?.ok_or_else(|| anyhow!("unknown user {me}"))?;
     let mut users = Users::new(c, instance);
@@ -258,7 +280,7 @@ pub fn ready(
     let mut merged = Vec::new();
     let mut known = Vec::new();
     for gid in store::guilds_of(c, me)? {
-        guilds.push(guild(c, &mut users, gid, me, false)?);
+        guilds.push(guild(c, &mut users, gid, me, false, online)?);
         let members = store::members(c, gid)?;
         merged.push(
             members
@@ -285,6 +307,7 @@ pub fn ready(
         .map(|(u, k, since)| relationship(&mut users, u, k, since))
         .collect::<Result<_>>()?;
     let users_list: Vec<Value> = known.iter().map(|u| users.get(*u)).collect::<Result<_>>()?;
+    let presences = friend_presences(c, me, online)?;
     Ok(json!({
         "v": 9,
         "user": json::me(&me_row, instance),
@@ -296,6 +319,7 @@ pub fn ready(
         "users": users_list,
         "private_channels": private,
         "relationships": relationships,
+        "presences": presences,
         "read_state": { "entries": read_state, "partial": false, "version": 0 },
         "user_guild_settings": { "entries": [], "partial": false, "version": 0 },
         "guild_join_requests": [],
