@@ -9,16 +9,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// (code, nom dans la langue, nom en français). Le premier est la langue d'origine.
 pub const LANGUES: &[(&str, &str, &str, &str)] = &[
     ("fr", "\u{1f1eb}\u{1f1f7}", "Français", "Français"),
-    ("pt-BR", "\u{1f1e7}\u{1f1f7}", "Português do Brasil", "Portugais (Brésil)"),
+    ("en", "\u{1f1ec}\u{1f1e7}", "English", "Anglais"),
 ];
 
 static COURANTE: AtomicUsize = AtomicUsize::new(0);
-static PT_BR: OnceLock<HashMap<String, String>> = OnceLock::new();
+static EN: OnceLock<HashMap<String, String>> = OnceLock::new();
 
 fn dictionnaire(code: &str) -> Option<&'static HashMap<String, String>> {
     match code {
-        "pt-BR" => Some(PT_BR.get_or_init(|| {
-            serde_json::from_str(include_str!("../../../assets/i18n/pt-BR.json")).unwrap_or_default()
+        "en" => Some(EN.get_or_init(|| {
+            serde_json::from_str(include_str!("../../../assets/i18n/en.json")).unwrap_or_default()
         })),
         _ => None,
     }
@@ -28,6 +28,8 @@ fn dictionnaire(code: &str) -> Option<&'static HashMap<String, String>> {
 pub fn definir(code: &str) {
     let i = LANGUES.iter().position(|l| l.0 == code).unwrap_or(0);
     COURANTE.store(i, Ordering::Relaxed);
+    // langue annoncée à l'instance (en-tête accept-language, propriétés du client)
+    phx_core::set_locale(if LANGUES[i].0 == "en" { "en-US" } else { "fr-FR" });
 }
 
 pub fn courante() -> &'static str {
@@ -47,17 +49,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn dictionnaire_portugais_valide() {
-        let d = dictionnaire("pt-BR").unwrap();
+    fn dictionnaire_anglais_valide() {
+        let d = dictionnaire("en").unwrap();
         assert!(d.len() > 100, "{} entrées", d.len());
-        for (fr, pt) in d {
+        for (fr, en) in d {
             for (i, _) in fr.match_indices('{') {
                 let fin = fr[i..].find('}').map(|j| &fr[i..=i + j]).unwrap_or("");
-                assert!(pt.contains(fin), "{fr:?} → {pt:?} perd {fin}");
+                assert!(en.contains(fin), "{fr:?} → {en:?} perd {fin}");
             }
         }
-        definir("pt-BR");
-        assert_eq!(tr("Langue"), "Idioma");
+        definir("en");
+        assert_eq!(tr("Langue"), "Language");
         assert_eq!(tr("texte inconnu"), "texte inconnu");
         definir("fr");
         assert_eq!(tr("Langue"), "Langue");

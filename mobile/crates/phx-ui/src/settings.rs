@@ -36,7 +36,7 @@ pub struct Prefs { pub lecture_auto: bool, pub theme: String, pub zoom: f32, pub
     pub commandes_recentes: Vec<(Id, Vec<String>)>,
     /// Dossiers du rail ouverts (identifiants) ; absent = fermé.
     pub dossiers_ouverts: Vec<i64>,
-    /// Langue de l'interface (`fr`, `pt-BR`).
+    /// Langue de l'interface (`fr`, `en`).
     pub langue: String }
 impl Default for Prefs { fn default() -> Self { Prefs { lecture_auto: true, theme: "midnight".into(), zoom: 1.0, refus_vus: vec![], commandes_recentes: vec![], dossiers_ouverts: vec![], langue: "fr".into() } } }
 
