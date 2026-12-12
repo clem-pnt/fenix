@@ -125,7 +125,7 @@ async fn custom_emojis_end_to_end() {
     let pid = party["id"].as_str().unwrap().to_owned();
     assert_eq!(party["name"], "party");
     assert_eq!(party["animated"], false);
-    assert_eq!(party["user"]["username"], "clem");
+    assert_eq!(party["user"]["username"], "clem@aragonite");
     let GatewayEvent::GuildEmojisUpdate(up) = wait_for(&mut ce, "GUILD_EMOJIS_UPDATE", |e| {
         matches!(e, GatewayEvent::GuildEmojisUpdate(_))
     })
