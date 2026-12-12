@@ -822,25 +822,13 @@ pub fn render<H: GoLiveHost>(app: &H, s: &State, cx: &mut Context<H>) -> AnyElem
                                             .absolute()
                                             .size_full(),
                                         )
-                                        .child(phoenix_ui_kit::hover_icon::icon(
-                                            hover::key("golive-options"),
-                                            phoenix_theme::icons::lottie_icons::Lottie::Settings,
-                                            false,
-                                            20. * phoenix_theme::zoom(),
-                                            (
-                                                t(idx::CONTROL_SECONDARY_TEXT_DEFAULT),
-                                                t(idx::CONTROL_SECONDARY_TEXT_DEFAULT),
-                                            ),
-                                            || {
-                                                svg()
-                                                    .path(icons::path("gear"))
-                                                    .size(z(20.))
-                                                    .text_color(t(
-                                                        idx::CONTROL_SECONDARY_TEXT_DEFAULT,
-                                                    ))
-                                                    .into_any_element()
-                                            },
-                                        ))
+                                        .child(
+                                            svg()
+                                                .path(icons::path("gear"))
+                                                .size(z(20.))
+                                                .text_color(t(idx::CONTROL_SECONDARY_TEXT_DEFAULT))
+                                                .into_any_element(),
+                                        )
                                         .on_click(
                                             cx.listener(|_, _, _, cx| {
                                                 update(cx, |s| s.menu = !s.menu)

@@ -365,9 +365,4 @@ impl phoenix_pickers_ui::host::PickerHost for PhoenixApp {
             0.
         }
     }
-
-    fn picker_mark_burst_education(&mut self) {
-        self.prefs.local.ui.insert(grid::BURST_EDU_KEY.into(), 1);
-        self.prefs.local.save();
-    }
 }

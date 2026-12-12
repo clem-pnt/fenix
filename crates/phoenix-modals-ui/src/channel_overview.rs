@@ -689,8 +689,7 @@ fn emoji_glyph(e: &Value, size: f32) -> Option<AnyElement> {
         .get("emoji_name")
         .and_then(Value::as_str)
         .filter(|n| !n.is_empty())?;
-    let url = phoenix_media::emoji::twemoji_url(n)?;
-    Some(gpui::img(url).size(z(size)).flex_none().into_any_element())
+    Some(phoenix_media::emoji::emoji_element(n, f32::from(z(size))))
 }
 
 fn tag_pill(n: usize, t: &Value) -> gpui::Stateful<gpui::Div> {

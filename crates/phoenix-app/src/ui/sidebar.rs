@@ -214,23 +214,15 @@ pub fn self_audio_controls(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> im
             cx,
         ))
         .child(
-            panel_button(
-                "settings",
-                crate::ui::voice_panel::lottie_glyph(
-                    crate::ui::voice_panel::panel_key("settings", false),
-                    crate::icons::lottie_icons::Lottie::Settings,
-                    false,
-                    false,
-                    || panel_glyph(Icon::Gear, false),
-                ),
-                false,
-            )
-            .node("button", || "user-panel-settings".into())
-            .tip(crate::t!("settings.user_settings"))
-            .map(|d| {
-                crate::ui::a11y::named(d, gpui::Role::Button, || crate::t!("a11y.user_settings"))
-            })
-            .on_click(cx.listener(|a, _, _, cx| crate::ui::settings::open(a, cx))),
+            panel_button("settings", panel_glyph(Icon::Gear, false), false)
+                .node("button", || "user-panel-settings".into())
+                .tip(crate::t!("settings.user_settings"))
+                .map(|d| {
+                    crate::ui::a11y::named(d, gpui::Role::Button, || {
+                        crate::t!("a11y.user_settings")
+                    })
+                })
+                .on_click(cx.listener(|a, _, _, cx| crate::ui::settings::open(a, cx))),
         )
 }
 

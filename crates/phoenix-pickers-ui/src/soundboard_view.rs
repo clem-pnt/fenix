@@ -9,7 +9,7 @@ use gpui_component::input::{InputEvent, InputState};
 use phoenix_i18n::t;
 use phoenix_model::{Guild, Id, ImageRef, SoundboardSound};
 use phoenix_theme::{generated::idx, z};
-use phoenix_ui_kit::{hover as states, hover_icon, tag::Tag as _, tooltip::Tipped as _};
+use phoenix_ui_kit::{hover as states, tag::Tag as _, tooltip::Tipped as _};
 
 use crate::host::{PickersHost, with_host};
 use crate::parts::{empty_state, search_box, tk};
@@ -883,25 +883,17 @@ pub fn call_button<H: PickersHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
             app.sb_disabled_reason()
                 .unwrap_or_else(|| t!("voice.soundboard")),
         )
-        .child(hover_icon::icon(
-            hk,
-            phoenix_theme::icons::lottie_icons::Lottie::Soundboard,
-            false,
-            20. * phoenix_theme::zoom(),
-            (tk(idx::WHITE), tk(idx::WHITE)),
-            || {
-                gpui::svg()
-                    .path("icons/voice/soundboard.svg")
-                    .size(z(20.))
-                    .flex_none()
-                    .text_color(tk(idx::WHITE))
-                    .into_any_element()
-            },
-        ))
+        .child(
+            gpui::svg()
+                .path("icons/voice/soundboard.svg")
+                .size(z(20.))
+                .flex_none()
+                .text_color(tk(idx::WHITE))
+                .into_any_element(),
+        )
         .child(anchor_probe())
         .on_click(cx.listener(move |app, _, window, cx| {
             if !off {
-                hover_icon::clicked(hk);
                 toggle_from_call(app, window, cx);
             }
         }))
@@ -945,21 +937,14 @@ pub fn panel_button<H: PickersHost>(app: &H, cx: &mut Context<H>) -> AnyElement 
                 .relative()
                 .flex_none()
                 .size(z(20.))
-                .child(hover_icon::icon(
-                    hk,
-                    phoenix_theme::icons::lottie_icons::Lottie::Soundboard,
-                    false,
-                    20. * phoenix_theme::zoom(),
-                    (fg, fg),
-                    || {
-                        gpui::svg()
-                            .path("icons/voice/soundboard.svg")
-                            .size(z(20.))
-                            .flex_none()
-                            .text_color(fg)
-                            .into_any_element()
-                    },
-                ))
+                .child(
+                    gpui::svg()
+                        .path("icons/voice/soundboard.svg")
+                        .size(z(20.))
+                        .flex_none()
+                        .text_color(fg)
+                        .into_any_element(),
+                )
                 .when(dot, |d| {
                     d.child(
                         div()
@@ -984,7 +969,6 @@ pub fn panel_button<H: PickersHost>(app: &H, cx: &mut Context<H>) -> AnyElement 
         .child(panel_anchor_probe())
         .on_click(cx.listener(move |app, _, window, cx| {
             if !off {
-                hover_icon::clicked(hk);
                 toggle_from_panel(app, window, cx);
             }
         }))
@@ -1134,31 +1118,16 @@ pub fn has_new_sounds<H: PickersHost + phoenix_host::AppHost>(
 
 pub fn ensure_loaded<H: PickersHost + phoenix_host::AppHost>(app: &H, cx: &mut Context<H>) {
     let vg = app.sb_voice_guild();
-    let (need_defaults, need_guilds, need_top) = {
+    let (need_guilds, need_top) = {
         let st = &mut cx.global_mut::<Pickers>().soundboard;
-        let nd = st.defaults.is_none() && !st.loading;
-        if nd {
-            st.loading = true;
-        }
-        let ng = !st.requested_guilds;
+        st.defaults.get_or_insert_with(Vec::new);
+        let need_guilds = !st.requested_guilds;
         st.requested_guilds = true;
-        let nt = vg.filter(|g| st.top_requested.insert(*g));
-        (nd, ng, nt)
+        (
+            need_guilds,
+            vg.filter(|guild| st.top_requested.insert(*guild)),
+        )
     };
-    if need_defaults {
-        let fut = app.backend().soundboard_default_sounds();
-        cx.spawn(async move |this, cx| {
-            let res = fut.await.unwrap_or_default();
-            let _ = this.update(cx, |app: &mut H, cx| {
-                let st = &mut cx.global_mut::<Pickers>().soundboard;
-                st.defaults = Some(res);
-                st.loading = false;
-                refresh(app, cx);
-                cx.notify();
-            });
-        })
-        .detach();
-    }
     if need_guilds {
         let guild_ids: Vec<Id> = app.guilds().iter().map(|g| g.id).collect();
         if !guild_ids.is_empty() {

@@ -1,6 +1,5 @@
 use gpui::prelude::FluentBuilder as _;
 use gpui::{Div, InteractiveElement, ParentElement, StatefulInteractiveElement, Styled, div, svg};
-use phoenix_theme::icons::lottie_icons::Lottie;
 use phoenix_theme::{c, generated::idx, tok, z};
 
 use crate::hover::*;
@@ -8,15 +7,6 @@ use crate::icon::Icon;
 
 pub fn composer_button(id: &'static str, i: Icon) -> gpui::Stateful<Div> {
     composer_button_ext(id, i, 20., true)
-}
-
-pub fn composer_lottie(id: &str) -> Option<Lottie> {
-    match id {
-        "gift" => Some(Lottie::Gift),
-        "gif" => Some(Lottie::Gif),
-        "sticker" => Some(Lottie::Sticker),
-        _ => None,
-    }
 }
 
 pub fn composer_button_ext(
@@ -42,23 +32,15 @@ pub fn composer_button_full(
             .path(i.path())
             .size(z(glyph))
             .flex_none()
-            .text_color(c(tok(idx::INTERACTIVE_TEXT_DEFAULT)))
+            .text_color(c(tok(if active {
+                idx::INTERACTIVE_TEXT_ACTIVE
+            } else {
+                idx::INTERACTIVE_TEXT_DEFAULT
+            })))
             .group_hover(id, |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_HOVER))))
             .id("glyph")
             .group_active(id, |s| s.text_color(c(tok(idx::INTERACTIVE_TEXT_ACTIVE))))
             .into_any_element()
-    };
-    let size = glyph * phoenix_theme::zoom();
-    let colors = (
-        c(tok(idx::INTERACTIVE_TEXT_DEFAULT)),
-        c(tok(idx::INTERACTIVE_TEXT_HOVER)),
-    );
-    let glyph_el = match composer_lottie(id) {
-        Some(kind) => crate::hover_icon::icon(k, kind, false, size, colors, fallback),
-        None if id == "emoji" => {
-            crate::hover_icon::emoji_button(k, active, size, colors.0, fallback)
-        }
-        None => fallback(),
     };
     let el = track(div().id(id), k)
         .relative()
@@ -80,10 +62,7 @@ pub fn composer_button_full(
         .justify_center()
         .rounded(z(8.))
         .cursor_pointer()
-        .child(glyph_el)
-        .when(composer_lottie(id).is_some(), |d| {
-            d.on_click(move |_, _, _| crate::hover_icon::clicked(k))
-        });
+        .child(fallback());
     let dx = if id == "emoji" { -4. } else { 0. };
     crate::focus_ring::ring_inset(el, k, if hover_bg { 8. } else { 4. }, dx, 4.)
 }

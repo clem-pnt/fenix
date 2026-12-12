@@ -63,7 +63,7 @@ impl BootHost for PhoenixApp {
             .local
             .flag(crate::ui::server_bar::DISCODO_KEY, false)
         {
-            crate::sounds::play("discodo", 1.);
+            crate::sounds::play("reconnect", 1.);
         }
     }
 
@@ -76,7 +76,10 @@ impl BootHost for PhoenixApp {
     }
 
     fn boot_http_get(url: &str) -> Option<Vec<u8>> {
-        crate::ui::burst::http_get(url)
+        if phoenix_api::offline::active() {
+            return None;
+        }
+        phoenix_base::net::get(url, Some(std::time::Duration::from_secs(15)))
     }
 
     fn boot_font_family() -> &'static str {

@@ -15,7 +15,6 @@ pub mod guild_icon;
 pub mod header_wash;
 pub mod hover;
 pub mod hover_buttons;
-pub mod hover_icon;
 pub mod icon;
 pub mod icon_fallback;
 pub mod message_controls;

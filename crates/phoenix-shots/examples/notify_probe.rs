@@ -24,7 +24,7 @@ const STAND_IN: api::Snowflake = api::Snowflake(1);
 const CUES: [&str; 9] = [
     "message1",
     "message3",
-    "discodo",
+    "reconnect",
     "user_join",
     "user_leave",
     "disconnect",
@@ -86,7 +86,7 @@ fn summary(cache: &Cache, ready: &phoenix_api::gateway::Ready) {
     );
     for cue in CUES {
         let ok = phoenix_app::sounds::assets::load(cue)
-            .and_then(|b| phoenix_app::sounds::assets::decode(&b))
+            .and_then(phoenix_app::sounds::assets::decode)
             .is_some();
         println!(
             "probe: sound {cue} {}",

@@ -8,7 +8,7 @@ use gpui::{
 use crate::{
     app::PhoenixApp,
     backend::Upload,
-    model::{Id, Message, Reaction},
+    model::{Id, Message},
 };
 use gpui::Entity;
 use gpui_component::input::TextareaState;
@@ -463,17 +463,6 @@ impl ChatActionsHost for PhoenixApp {
     }
     fn ca_jump_around(&mut self, channel: Id, id: Id, cx: &mut Context<Self>) {
         self.jump_around(channel, id, cx);
-    }
-    fn ca_burst_write(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>) {
-        let e = crate::actions::exec::emoji(r);
-        PhoenixApp::blocked_write(
-            self,
-            crate::actions::guard::GuardedWrite::burst_reaction(channel.0, msg.0, &e, !r.me_burst),
-            cx,
-        );
-    }
-    fn ca_burst_upsell(cx: &mut Context<Self>) {
-        crate::ui::modals::burst_upsell::open(cx);
     }
     fn ca_sync_area(&mut self, input: &Entity<TextareaState>, cx: &mut Context<Self>) {
         super::rich_input::sync_area(self, input, cx);

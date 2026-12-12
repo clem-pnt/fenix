@@ -16,7 +16,7 @@ pub mod call_toasts;
 pub mod call_toasts_view;
 pub mod clips;
 pub mod device_suggest;
-pub mod effects;
+
 pub mod game_media;
 pub mod game_overlay;
 pub mod go_live;

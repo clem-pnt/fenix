@@ -9,7 +9,6 @@ use phoenix_theme::{Palette, c, generated::idx, tok, z};
 use phoenix_ui_kit::icon::Icon;
 use phoenix_ui_kit::tag::Tag as _;
 
-use crate::burst;
 use crate::burst_tip::{self, BurstTipHost};
 use crate::state::{ChatState, EmojiTarget};
 use crate::tk;
@@ -27,7 +26,7 @@ pub trait MessageExtHost: BurstTipHost<Chat = ChatState> + phoenix_host::SharedH
     fn can_edit(&self, msg: &Message) -> bool;
     fn bookmarked(&self, msg: Id) -> bool;
     fn engagement_section() -> usize;
-    fn reaction_a11y(token: &str, count: u32, me: bool, burst: bool) -> SharedString;
+    fn reaction_a11y(token: &str, count: u32, me: bool) -> SharedString;
     fn edit_box_probe() -> AnyElement;
     fn textarea_menu(area: &Entity<gpui_component::input::TextareaState>, window: &mut Window);
     fn composer_button(id: &'static str, icon: Icon, glyph: f32, hover_bg: bool) -> Stateful<Div>;
@@ -277,9 +276,6 @@ pub fn reactions<H: MessageExtHost>(
         .gap(z(4.))
         .items_center();
     for (ix, r) in msg.reactions.iter().enumerate() {
-        if r.burst_count > 0 {
-            row = row.child(burst_pill(app, entity, msg, ix, r));
-        }
         if r.count > 0 {
             row = row.child(normal_pill(app, entity, msg, ix, r));
         }
@@ -323,7 +319,7 @@ pub fn normal_pill<H: MessageExtHost>(
         ix,
         r.clone(),
         fade_key,
-        H::reaction_a11y(&r.emoji, r.count, r.me, false),
+        H::reaction_a11y(&r.emoji, r.count, r.me),
         burst_tip::probe(fade_key),
     )
     .node_id(phoenix_ui_kit::tag::id_for(|| {
@@ -340,67 +336,6 @@ pub fn normal_pill<H: MessageExtHost>(
             e.update(cx, |a, cx| a.toggle_reaction(ch, id, &rc, cx));
         })
         .into_any_element()
-}
-
-pub fn burst_pill<H: MessageExtHost>(
-    app: &H,
-    entity: &Entity<H>,
-    msg: &Message,
-    ix: usize,
-    r: &Reaction,
-) -> AnyElement {
-    let (ch, id) = (msg.channel, msg.id);
-    let fade_key = burst_tip::pill_key(ch, id, r, true);
-    let accent = burst::palette(&r.burst_colors, !phoenix_theme::is_light()).map(|p| p.accent);
-    let (e_hover, e_click) = (entity.clone(), entity.clone());
-    let (rh, rc) = (r.clone(), r.clone());
-    let gate = gate_for(app, ch);
-    let ro = gate.updates_off;
-    let props = crate::reactions::BurstPillProps {
-        channel: ch,
-        msg: id,
-        ix,
-        reaction: r.clone(),
-        fade_key,
-        label: H::reaction_a11y(&r.emoji, r.burst_count, r.me_burst, true),
-        probe: burst_tip::probe(fade_key),
-        tip: (!ro)
-            .then(|| burst_tip::layer(app, entity, msg, r, true))
-            .flatten(),
-        read_only: ro && !gate.lurking,
-    };
-    crate::reactions::burst_pill(
-        props,
-        move |on, changed, _, cx| {
-            if changed && !ro {
-                burst_tip::on_pill_hover(&e_hover, ch, id, &rh, true, on, cx);
-            }
-            if on && let Some(accent) = accent {
-                let rh = rh.clone();
-                e_hover.update(cx, |_, cx| {
-                    burst::play(
-                        burst::Play {
-                            channel: ch,
-                            msg: id,
-                            token: &rh.emoji,
-                            emoji_id: rh.emoji_id,
-                            accent,
-                            kind: burst::Kind::Hover,
-                        },
-                        cx,
-                    )
-                });
-            }
-        },
-        move |window, cx| {
-            if ro {
-                return;
-            }
-            burst_tip::dismiss::<H>(fade_key);
-            window.refresh();
-            e_click.update(cx, |a, cx| a.toggle_burst(ch, id, &rc, cx));
-        },
-    )
 }
 
 pub fn edit_box<H: MessageExtHost>(

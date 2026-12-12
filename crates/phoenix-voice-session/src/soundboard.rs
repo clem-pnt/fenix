@@ -8,7 +8,9 @@ use phoenix_voice::audio::effects::Handle;
 pub use crate::prefs::perceptual;
 
 pub fn sound_url(id: Id) -> String {
-    format!("https://cdn.discordapp.com/soundboard-sounds/{}", id.0)
+    let base =
+        phoenix_api::instance::base().unwrap_or_else(|| phoenix_api::instance::DEFAULT.to_owned());
+    format!("{base}/soundboard-sounds/{}", id.0)
 }
 
 pub fn playback_volume(sound_volume: f32, setting: f32, output_volume: u32) -> f32 {

@@ -30,8 +30,8 @@ impl VoiceMsgHost for PhoenixApp {
     }
 
     fn vm_play_stopped_sound(&self) {
-        if !crate::sounds::is_disabled("voice_message_recording_stopped") {
-            crate::sounds::play("voice_message_recording_stopped", 0.4);
+        if !crate::sounds::is_disabled("ptt_stop") {
+            crate::sounds::play("ptt_stop", 0.4);
         }
     }
 

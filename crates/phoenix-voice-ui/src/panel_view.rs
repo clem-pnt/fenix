@@ -102,7 +102,7 @@ pub fn self_speaking_overlay(inset: f32, soundboard: bool) -> AnyElement {
         .into_any_element()
 }
 
-pub fn server_tag(tag: &(SharedString, Option<SharedString>), size: f32) -> AnyElement {
+pub fn server_tag(tag: &(SharedString, Option<SharedString>)) -> AnyElement {
     div()
         .flex_shrink(1.)
         .min_w_0()
@@ -115,9 +115,6 @@ pub fn server_tag(tag: &(SharedString, Option<SharedString>), size: f32) -> AnyE
         .flex()
         .items_center()
         .gap(z(2.))
-        .when_some(tag.1.clone(), |d, url| {
-            d.child(gpui::img(url).size(z(size)).flex_none())
-        })
         .child(
             div()
                 .flex_none()

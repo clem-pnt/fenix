@@ -1,4 +1,3 @@
-use crate::ui::chat::state::ChatActionsHost;
 use gpui::{AnyElement, App, Context, Entity, SharedString};
 
 pub use phoenix_chat_ui::burst_tip::{
@@ -22,14 +21,12 @@ impl BurstTipHost for PhoenixApp {
         crate::ui::modals::reactions::tab_label(r)
     }
 
-    fn reaction_tab(list: &[Reaction], r: &Reaction, burst: bool) -> usize {
+    fn reaction_tab(list: &[Reaction], r: &Reaction) -> usize {
         crate::ui::modals::reactions::entries(list)
             .iter()
             .position(|en| {
-                en.burst == burst
-                    && list
-                        .get(en.index)
-                        .is_some_and(|x| x.emoji == r.emoji && x.emoji_id == r.emoji_id)
+                list.get(*en)
+                    .is_some_and(|x| x.emoji == r.emoji && x.emoji_id == r.emoji_id)
             })
             .unwrap_or(0)
     }
@@ -42,10 +39,6 @@ impl BurstTipHost for PhoenixApp {
         cx: &mut Context<Self>,
     ) {
         self.open_reactions(channel, msg, selected, cx);
-    }
-
-    fn toggle_burst(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>) {
-        self.toggle_burst_reaction(channel, msg, r, cx);
     }
 
     fn collapse_reaction_emoji(pill: u64) {

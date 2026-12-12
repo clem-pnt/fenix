@@ -11,7 +11,7 @@ use crate::{
 };
 
 pub use phoenix_chat_ui::message_ext::{
-    MessageExtHost, burst_pill, edit_box, edit_frame, normal_pill, on_right_click, open_author,
+    MessageExtHost, edit_box, edit_frame, normal_pill, on_right_click, open_author,
     open_author_menu, open_user, open_user_menu, reactions, thread_chip, toolbar,
 };
 pub use phoenix_chat_ui::rich_emoji::{RichEmojiHost, link_icon, new_divider, runs_fg_at};
@@ -60,12 +60,8 @@ impl MessageExtHost for PhoenixApp {
         crate::ui::modals::server_settings::section_index("menu.gs.engagement")
     }
 
-    fn reaction_a11y(token: &str, count: u32, me: bool, burst: bool) -> SharedString {
-        if burst {
-            crate::ui::a11y::super_reaction(token, count, me)
-        } else {
-            crate::ui::a11y::reaction(token, count, me)
-        }
+    fn reaction_a11y(token: &str, count: u32, me: bool) -> SharedString {
+        crate::ui::a11y::reaction(token, count, me)
     }
 
     fn edit_box_probe() -> AnyElement {

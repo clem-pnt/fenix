@@ -1,8 +1,7 @@
 use std::cell::RefCell;
 use std::time::{Duration, Instant};
 
-use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, img, prelude::*, px};
-use phoenix_desktop::sound_assets::asset_file;
+use gpui::{AnyElement, Context, IntoElement, ParentElement, Styled, div, prelude::*, px};
 use phoenix_desktop::sounds;
 use phoenix_voice::audio::effects::Handle;
 
@@ -69,24 +68,11 @@ fn rays(alpha: f32) -> gpui::Canvas<()> {
     .size_full()
 }
 
-const SYMBOL: &str = "a53fe63d4b568d70.svg";
-const PRIMARY: [&str; 4] = [
-    "3e4d5e236f62c4ba.png",
-    "c385ef9dd294be87.png",
-    "ec22204197211dc7.png",
-    "47b5cca448b07ece.png",
-];
-const SECONDARY: [&str; 4] = [
-    "f3cbcdad40b7140d.png",
-    "65e38691f7c05321.png",
-    "3f93966b676ef0fb.png",
-    "2063fc2ef0c778bf.png",
-];
 const ARROWS: [(&str, &str, &str); 4] = [
-    ("left", "574907598f87a615.svg", "ddr-left"),
-    ("down", "0a9fe5975bf11d56.svg", "ddr-down"),
-    ("up", "1930678cb18a10c6.svg", "ddr-up"),
-    ("right", "600de8edafaf94b2.svg", "ddr-right"),
+    ("left", "←", "ddr-left"),
+    ("down", "↓", "ddr-down"),
+    ("up", "↑", "ddr-up"),
+    ("right", "→", "ddr-right"),
 ];
 
 #[derive(Default)]
@@ -111,12 +97,6 @@ pub fn preload() {
 }
 
 fn preload_now() {
-    for f in PRIMARY.iter().chain(&SECONDARY).chain([&SYMBOL]) {
-        let _ = asset_file(f);
-    }
-    for (_, f, _) in ARROWS {
-        let _ = asset_file(f);
-    }
     sounds::warm(&["ddr-up", "ddr-down", "ddr-left", "ddr-right"]);
 }
 
@@ -185,7 +165,7 @@ pub fn toggle_lofi() {
     match with(|s| s.lofi.take()) {
         Some(h) => fade(h, 0.5, 0., true),
         None => {
-            if let Some(h) = sounds::play_loop("vibing_wumpus", 0.) {
+            if let Some(h) = sounds::play_loop("ember_loop", 0.) {
                 with(|s| s.lofi = Some(h.clone()));
                 fade(h, 0., 0.5, false);
             }
@@ -237,7 +217,6 @@ fn ease_out(p: f32) -> f32 {
 }
 
 struct Part {
-    file: &'static str,
     rect: (f32, f32, f32, f32),
     origin: Option<(f32, f32)>,
     anim: (f32, f32),
@@ -251,13 +230,12 @@ fn part(p: &Part, t: f32, k: f32, base: (f32, f32)) -> Option<AnyElement> {
     if !(0. ..1.).contains(&q) {
         return None;
     }
-    let path = asset_file(p.file)?;
     let s = p.scale.0 + (p.scale.1 - p.scale.0) * ease_out(q);
     let (x, y, w, h) = p.rect;
     let (ox, oy) = p.origin.unwrap_or((w / 2., h / 2.));
     let (nx, ny) = (x + ox * (1. - s), y + oy * (1. - s));
     Some(
-        img(path)
+        gpui::img(phoenix_theme::icons::art::ember())
             .absolute()
             .left(px(base.0 + nx * k))
             .top(px(base.1 + ny * k))
@@ -271,7 +249,6 @@ fn part(p: &Part, t: f32, k: f32, base: (f32, f32)) -> Option<AnyElement> {
 fn primary() -> [Part; 4] {
     [
         Part {
-            file: PRIMARY[0],
             rect: (43., 69., 70., 69.),
             origin: None,
             anim: (2., 1.),
@@ -279,7 +256,6 @@ fn primary() -> [Part; 4] {
             plateau: (0.08, 0.7),
         },
         Part {
-            file: PRIMARY[1],
             rect: (30., 56., 96., 95.),
             origin: None,
             anim: (3., 0.),
@@ -287,7 +263,6 @@ fn primary() -> [Part; 4] {
             plateau: (0.08, 0.7),
         },
         Part {
-            file: PRIMARY[2],
             rect: (0., 59., 183., 104.),
             origin: Some((77., 43.)),
             anim: (2.5, 1.5),
@@ -295,7 +270,6 @@ fn primary() -> [Part; 4] {
             plateau: (0.2, 0.5),
         },
         Part {
-            file: PRIMARY[3],
             rect: (71., 0., 69., 180.),
             origin: Some((3., 110.)),
             anim: (2., 1.),
@@ -308,7 +282,6 @@ fn primary() -> [Part; 4] {
 fn secondary() -> [Part; 4] {
     [
         Part {
-            file: SECONDARY[0],
             rect: (58., 130., 61., 58.),
             origin: Some((30.5, 27.5)),
             anim: (2., 1.),
@@ -316,7 +289,6 @@ fn secondary() -> [Part; 4] {
             plateau: (0.08, 0.7),
         },
         Part {
-            file: SECONDARY[1],
             rect: (46., 115., 85., 85.),
             origin: None,
             anim: (3., 0.),
@@ -324,7 +296,6 @@ fn secondary() -> [Part; 4] {
             plateau: (0.08, 0.7),
         },
         Part {
-            file: SECONDARY[2],
             rect: (19., 68., 162., 173.),
             origin: Some((70., 91.)),
             anim: (2.5, 1.5),
@@ -332,7 +303,6 @@ fn secondary() -> [Part; 4] {
             plateau: (0.2, 0.5),
         },
         Part {
-            file: SECONDARY[3],
             rect: (5., 6., 156., 306.),
             origin: Some((87., 150.)),
             anim: (2., 1.),
@@ -413,9 +383,7 @@ pub fn render_demon<H: EasterHost>(
             }
         }
     }
-    if (SYMBOL_MS..CLOSE_MS).contains(&ms)
-        && let Some(path) = asset_file(SYMBOL)
-    {
+    if (SYMBOL_MS..CLOSE_MS).contains(&ms) {
         let q = (ms - SYMBOL_MS) / 3000.;
         let (o, s) = if q < 0.05 {
             (q / 0.15, 0.8 + 0.25 * (q / 0.05))
@@ -444,7 +412,12 @@ pub fn render_demon<H: EasterHost>(
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(img(path).w(px(w)).h(px(h)).opacity(o)),
+                .child(
+                    gpui::img(phoenix_theme::icons::art::ember())
+                        .w(px(w))
+                        .h(px(h))
+                        .opacity(o),
+                ),
         );
     }
     Some(
@@ -472,18 +445,15 @@ pub fn render_demon<H: EasterHost>(
 pub fn arrows() -> AnyElement {
     let now = Instant::now();
     let mut row = div().absolute().top(px(22.)).right(px(40.)).flex();
-    for (i, (_, file, _)) in ARROWS.iter().enumerate() {
+    for (i, (_, arrow, _)) in ARROWS.iter().enumerate() {
         let since = with(|s| s.arrows[i]).map(|t| now.duration_since(t).as_millis() as u64);
-        let y = match since {
-            Some(ms) if ms < 100 => -50.,
-            Some(ms) if ms < 500 => -100.,
-            _ => 0.,
-        };
+        let pressed = since.is_some_and(|ms| ms < 500);
         let cell = div().size(px(50.)).m(px(4.)).overflow_hidden().relative();
-        row = row.child(match asset_file(file) {
-            Some(p) => cell.child(img(p).absolute().left_0().top(px(y)).w(px(50.)).h(px(150.))),
-            None => cell,
-        });
+        row = row.child(
+            cell.text_size(px(32.))
+                .opacity(if pressed { 1. } else { 0.6 })
+                .child(*arrow),
+        );
     }
     row.into_any_element()
 }

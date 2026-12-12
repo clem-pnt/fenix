@@ -355,39 +355,6 @@ fn upload_badge<H: AddServerHost>(cx: &mut Context<H>) -> gpui::Stateful<gpui::D
         .and_then(phoenix_modals_ui::file_pick::decode)
     {
         box_el = box_el.child(gpui::img(image).size(z(80.)).rounded_full());
-    } else if let Some(art) = phoenix_theme::icons::art::guild_upload() {
-        box_el = box_el.child(
-            div()
-                .relative()
-                .size(z(80.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .child(
-                    svg()
-                        .path(format!("local/{}", art.ring.to_string_lossy()))
-                        .size(z(80.))
-                        .text_color(c(Palette::INTERACTIVE)),
-                )
-                .child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .right_0()
-                        .size(z(24.))
-                        .rounded_full()
-                        .bg(c(Palette::BLURPLE))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            svg()
-                                .path(format!("local/{}", art.plus.to_string_lossy()))
-                                .size(z(24.))
-                                .text_color(gpui::white()),
-                        ),
-                ),
-        );
     } else {
         box_el = box_el.child(
             div()

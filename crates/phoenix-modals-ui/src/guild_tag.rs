@@ -11,7 +11,6 @@ use phoenix_ui_kit::{
 };
 
 use crate::{card::close_action, host::ModalsHost};
-pub use phoenix_backend::rest::guild_tag::badge_url;
 
 pub const FALLBACK_TAG: &str = "WUMP";
 
@@ -49,16 +48,8 @@ pub const PREVIEW_CHIP: ChipStyle = ChipStyle {
     color: idx::TEXT_DEFAULT,
 };
 
-pub fn chip(guild: Id, tag: &str, badge: Option<&str>, s: &ChipStyle) -> gpui::Div {
-    chip_with(
-        tag,
-        badge.map(|b| {
-            img(badge_url(guild, b, 32))
-                .size(z(s.badge))
-                .into_any_element()
-        }),
-        s,
-    )
+pub fn chip(_: Id, tag: &str, _: Option<&str>, s: &ChipStyle) -> gpui::Div {
+    chip_with(tag, None, s)
 }
 
 pub fn chip_with(tag: &str, badge: Option<AnyElement>, s: &ChipStyle) -> gpui::Div {
@@ -167,8 +158,6 @@ pub fn preview(guild: Id, tag: &str, badge: Option<&str>) -> gpui::Div {
 }
 
 pub fn preview_with(lily_chip: AnyElement) -> gpui::Div {
-    let av = phoenix_theme::icons::art::tag_adopt_avatars();
-    let a = |i: usize| av.map(|a| &a[i]);
     div()
         .w(z(288.))
         .p(z(12.))
@@ -178,7 +167,7 @@ pub fn preview_with(lily_chip: AnyElement) -> gpui::Div {
         .rounded(z(4.))
         .bg(color(idx::BACKGROUND_BASE_LOWEST))
         .child(preview_message(
-            a(0),
+            None,
             "Roka",
             idx::BRAND_400,
             phoenix_i18n::t!("guild_tag.preview.roka"),
@@ -186,7 +175,7 @@ pub fn preview_with(lily_chip: AnyElement) -> gpui::Div {
             false,
         ))
         .child(preview_message(
-            a(1),
+            None,
             "hongo",
             idx::GREEN_230,
             phoenix_i18n::t!("guild_tag.preview.hongo"),
@@ -194,7 +183,7 @@ pub fn preview_with(lily_chip: AnyElement) -> gpui::Div {
             false,
         ))
         .child(preview_message(
-            a(2),
+            None,
             "Lily",
             idx::ORANGE_300,
             phoenix_i18n::t!("guild_tag.preview.lily"),
@@ -202,7 +191,7 @@ pub fn preview_with(lily_chip: AnyElement) -> gpui::Div {
             true,
         ))
         .child(preview_message(
-            a(3),
+            None,
             "sharon",
             idx::BRAND_400,
             phoenix_i18n::t!("guild_tag.preview.sharon"),
@@ -210,7 +199,7 @@ pub fn preview_with(lily_chip: AnyElement) -> gpui::Div {
             false,
         ))
         .child(preview_message(
-            a(2),
+            None,
             "Lily",
             idx::ORANGE_300,
             phoenix_i18n::t!("guild_tag.preview.lily_again"),
@@ -393,13 +382,6 @@ pub fn render<H: ModalsHost>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyElem
 
 #[cfg(test)]
 mod tests {
-    use super::*;
-
-    #[test]
-    fn badge_comes_from_the_clan_badge_cdn_path() {
-        assert!(badge_url(Id(5), "4f56", 32).ends_with("/clan-badges/5/4f56.png?size=32"));
-    }
-
     #[test]
     fn preview_strings_exist() {
         for k in [

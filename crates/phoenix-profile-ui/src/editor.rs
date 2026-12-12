@@ -1,6 +1,6 @@
 use gpui::{
     AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString, Stateful, Styled, div,
-    img, prelude::*,
+    prelude::*,
 };
 use phoenix_theme::{c, generated::idx, icons, tok, z};
 use phoenix_ui_kit::tag::Tag as _;
@@ -183,7 +183,7 @@ pub fn bio_markup(t: SharedString) -> gpui::StyledText {
     gpui::StyledText::new(t).with_highlights(hl)
 }
 
-pub fn tag_select((t, badge): (SharedString, Option<SharedString>), color: gpui::Hsla) -> Div {
+pub fn tag_select((t, _): (SharedString, Option<SharedString>), color: gpui::Hsla) -> Div {
     div()
         .flex_none()
         .h(z(24.))
@@ -204,7 +204,6 @@ pub fn tag_select((t, badge): (SharedString, Option<SharedString>), color: gpui:
                 .line_height(z(16.))
                 .not_italic()
                 .text_color(color)
-                .when_some(badge, |d, b| d.child(img(b).size(z(14.)).flex_none()))
                 .child(t),
         )
         .child(

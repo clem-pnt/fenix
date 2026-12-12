@@ -92,7 +92,7 @@ fn pcm(name: &str) -> Option<Arc<Pcm>> {
     if let Some(p) = memory().lock().ok()?.get(name) {
         return Some(p.clone());
     }
-    let p = Arc::new(assets::decode(&assets::load(name)?)?);
+    let p = Arc::new(assets::decode(assets::load(name)?)?);
     memory().lock().ok()?.insert(name.to_owned(), p.clone());
     Some(p)
 }
@@ -181,7 +181,6 @@ pub fn warm(names: &'static [&'static str]) {
 }
 
 pub fn init() {
-    assets::init();
     MUTED.store(cfg!(test), Ordering::Relaxed);
 }
 

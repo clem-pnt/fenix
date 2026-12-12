@@ -369,11 +369,6 @@ fn render_profile<H: GuideHost>(
         .clone()
         .or_else(|| (!pop.tag.is_empty()).then(|| pop.tag.to_string()))
         .map(|tag| {
-            let badge_url = p
-                .badge_hash
-                .as_ref()
-                .map(|h| cdn(format!("guild-tag-badges/{}/{h}.png?size=16", gid.0)))
-                .or_else(|| pop.badge.clone());
             div()
                 .flex_none()
                 .h(z(16.))
@@ -383,7 +378,6 @@ fn render_profile<H: GuideHost>(
                 .flex()
                 .items_center()
                 .gap(z(2.))
-                .when_some(badge_url, |d, u| d.child(img(u).size(z(14.)).flex_none()))
                 .child(
                     div()
                         .text_size(z(12.))

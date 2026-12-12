@@ -165,7 +165,6 @@ impl AppHost for PhoenixApp {
     }
 
     fn open_call_activities(&mut self, cx: &mut Context<Self>) {
-        ui::hover_icon::clicked(ui::call_view::call_key("call-activity"));
         ui::chat::app_launcher::open_activities(self, cx);
     }
 

@@ -489,12 +489,6 @@ fn card(g: &Guild, p: &GuildProfile) -> gpui::Div {
             .flex()
             .items_center()
             .gap(z(2.))
-            .when_some(p.badge_hash.clone(), |d, h| {
-                d.child(
-                    gpui::img(cdn(format!("guild-tag-badges/{}/{h}.png?size=16", gid.0)))
-                        .size(z(14.)),
-                )
-            })
             .child(
                 div()
                     .text_size(z(12.))

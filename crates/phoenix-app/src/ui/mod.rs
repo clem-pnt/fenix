@@ -91,7 +91,6 @@ pub use phoenix_forum_ui::thread_resize;
 pub use phoenix_nav_ui::sidebar_resize;
 pub use phoenix_nav_ui::thread_more;
 pub mod states;
-pub use phoenix_ui_kit::hover_icon;
 pub use phoenix_ui_kit::popout_motion;
 pub mod status_picker;
 pub use phoenix_ui_kit::status_svg;
@@ -110,7 +109,7 @@ pub mod user_menu;
 pub mod view_as;
 pub mod voice_effects;
 pub mod wave;
-pub use phoenix_chat_ui::burst;
+
 pub mod app_profile;
 pub mod boost_layer;
 pub mod camera_preview;

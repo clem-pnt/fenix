@@ -16,7 +16,7 @@ pub mod pages;
 pub mod presence;
 pub mod safety;
 pub mod tag;
-pub mod tag_colors;
+
 pub mod tag_popout;
 pub mod template;
 pub mod view_as;

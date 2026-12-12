@@ -15,7 +15,11 @@ impl PopoutHost for PhoenixApp {
     }
 
     fn open_nitro_upsell(&mut self, cx: &mut Context<Self>) {
-        crate::ui::modals::burst_upsell::open_nitro(self, cx);
+        crate::ui::settings::open(self, cx);
+        if let Some(settings) = self.settings.as_mut() {
+            settings.page = crate::ui::settings::Page::Nitro;
+        }
+        cx.notify();
     }
 
     fn load_sticker_packs(&mut self, cx: &mut Context<Self>) {

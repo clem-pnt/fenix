@@ -52,9 +52,6 @@ pub fn server_tag(tag: &(SharedString, Option<SharedString>)) -> gpui::Div {
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(c(Palette::TEXT_NORMAL))
         .whitespace_nowrap()
-        .when_some(tag.1.clone(), |d, url| {
-            d.child(gpui::img(url).size(z(14.)).mr(z(2.)).flex_none())
-        })
         .child(tag.0.clone())
 }
 

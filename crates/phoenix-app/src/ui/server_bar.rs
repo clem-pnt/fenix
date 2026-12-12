@@ -38,7 +38,7 @@ pub(crate) fn on_home_click(a: &mut PhoenixApp, cx: &mut Context<PhoenixApp>) {
         let on = !a.prefs.local.flag(DISCODO_KEY, false);
         a.prefs.local.ui.insert(DISCODO_KEY.into(), u64::from(on));
         a.prefs.local.save();
-        crate::sounds::play(if on { "discodo" } else { "user_leave" }, 1.);
+        crate::sounds::play(if on { "reconnect" } else { "user_leave" }, 1.);
         DISCODO_SHOWN.set(Some(now));
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(DISCODO_LABEL).await;

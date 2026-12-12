@@ -59,8 +59,6 @@ pub trait ChatActionsHost: ChatStateHost {
     fn ca_leave_detached(&mut self, cx: &mut Context<Self>) -> bool;
     fn ca_select_channel(&mut self, ch: Id, cx: &mut Context<Self>);
     fn ca_open_channel_chat(&mut self, ch: Id, cx: &mut Context<Self>);
-    fn ca_burst_write(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>);
-    fn ca_burst_upsell(cx: &mut Context<Self>);
     fn ca_sync_area(&mut self, input: &Entity<TextareaState>, cx: &mut Context<Self>);
     fn ca_autocomplete_refresh(&mut self, window: &mut Window, cx: &mut Context<Self>);
     fn ca_autocomplete_dismiss(cx: &mut App);
@@ -338,20 +336,6 @@ pub trait ChatActionsHost: ChatStateHost {
 
     fn toggle_reaction(&mut self, channel: Id, msg: Id, r: &Reaction, cx: &mut Context<Self>) {
         self.set_reaction_local(channel, msg, r.emoji.clone(), r.emoji_id, !r.me, cx);
-    }
-
-    fn toggle_burst_reaction(
-        &mut self,
-        channel: Id,
-        msg: Id,
-        r: &Reaction,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.backend().has_premium() {
-            Self::ca_burst_upsell(cx);
-            return;
-        }
-        self.ca_burst_write(channel, msg, r, cx);
     }
 
     fn react_with(

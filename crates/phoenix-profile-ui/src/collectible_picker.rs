@@ -231,7 +231,7 @@ fn profile_card<H: PickerHost>(app: &H, e: &EditorState, overlay: Option<SharedS
         ),
     };
     let bio: SharedString = e.original.bio.clone().into();
-    let tag = me.tag.clone().map(|(t, badge)| {
+    let tag = me.tag.clone().map(|(t, _)| {
         div()
             .flex_none()
             .h(z(24.))
@@ -246,7 +246,6 @@ fn profile_card<H: PickerHost>(app: &H, e: &EditorState, overlay: Option<SharedS
             .text_size(z(12.))
             .line_height(z(16.))
             .text_color(strong)
-            .when_some(badge, |d, b| d.child(img(b).size(z(14.)).flex_none()))
             .child(t)
     });
     let body = div()

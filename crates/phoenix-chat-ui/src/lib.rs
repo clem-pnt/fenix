@@ -11,7 +11,7 @@ pub mod automod;
 pub mod automod_view;
 pub mod avatar_color;
 pub mod bars;
-pub mod burst;
+
 pub mod burst_tip;
 pub mod channel_unread_bar;
 pub mod command_msg;
