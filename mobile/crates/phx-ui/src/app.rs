@@ -137,6 +137,8 @@ pub(crate) enum Action {
     Slash(slash::Choix), Ignorer(Id, Id), IgnorerInteraction(String),
     OuvrirComptes, RetourComptes, AjouterCompte, Retirer(Id), Basculer(Id), GotoLogin, Login, BackFromLogin, Focus(Focus), CloseCrash, CopyCrash,
     SelectGuild(Id), SelectHome, OpenChannel(Id), CloseChat, ToggleCategory(Id),
+    /// Pastille de filtre de la liste des MP (0 tous, 1 non lus, 2 groupes).
+    FiltreMp(u8),
     Tab(Tab), Send, React { ch: Id, msg: Id, emoji: String, me: bool }, RevealSpoiler(u64),
     Ux(actions::UxAction),
     Attach(attach::AttachAction),
@@ -862,6 +864,7 @@ impl App {
             Action::OpenChannel(c) => self.open_channel(c),
             Action::CloseChat => self.close_chat(),
             Action::ToggleCategory(c) => { if !self.collapsed.remove(&c) { self.collapsed.insert(c); } }
+            Action::FiltreMp(f) => { self.ux.filtre_mp = f; self.sc_dms.offset = 0.0; }
             Action::Tab(t) => { if t != Tab::Servers || self.tab != Tab::Servers { self.fav.ouvert = false; } self.tab = t; }
             Action::IgnorerInteraction(n) => self.store.interaction_ignorer(&n),
             Action::Ignorer(ch, id) => { if let Some(ms) = self.store.messages.get_mut(&ch) { ms.list.retain(|m| m.id != id); } }

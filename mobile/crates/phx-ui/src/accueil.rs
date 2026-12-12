@@ -20,8 +20,6 @@ pub enum AA {
     Retour,
     /// Champ actif de l'étape (index).
     Champ(u8),
-    /// Fonction pas encore disponible : message « Bientôt ».
-    Bientot,
     Oeil,
 }
 
@@ -141,7 +139,6 @@ impl App {
             AA::Retour => self.insc_retour(),
             AA::Champ(i) => { self.acc.champ = i; self.focus = Focus::Insc; }
             AA::Oeil => self.acc.oeil = !self.acc.oeil,
-            AA::Bientot => self.friends.toast = 2.0,
             AA::Suivant => {
                 let an = self.annee_courante();
                 if self.acc.envoi || !self.acc.peut_continuer(&self.instance, an) { return; }

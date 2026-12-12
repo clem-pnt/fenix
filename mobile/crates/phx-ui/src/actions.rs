@@ -75,13 +75,15 @@ pub(crate) struct Ux {
     pub no_ack: Option<Id>,
     section_tops: Vec<f32>,
     pub sel: super::picker::Sel,
+    /// Filtre de la liste des MP : 0 tous, 1 non lus, 2 groupes.
+    pub filtre_mp: u8,
 }
 
 impl Default for Ux {
     fn default() -> Self {
         Ux { sheet: None, sheet_anim: Spring::new(0.0), picker: None, picker_anim: Spring::new(0.0), picker_scroll: Scroll::default(),
             search: String::new(), confirm: None, compose: Compose::None, reply_ping: true, msg_hits: vec![], long_fired: false, recent: vec![],
-            glyphs: HashMap::new(), no_ack: None, section_tops: vec![], sel: Default::default() }
+            glyphs: HashMap::new(), no_ack: None, section_tops: vec![], sel: Default::default(), filtre_mp: 0 }
     }
 }
 
