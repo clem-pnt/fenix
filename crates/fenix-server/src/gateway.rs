@@ -54,11 +54,12 @@ async fn session(s: Shared, mut ws: WebSocket) {
         match v["op"].as_u64() {
             Some(2) => {
                 let token = v["d"]["token"].as_str().unwrap_or_default().to_owned();
-                let status =
-                    Status::parse(v["d"]["presence"]["status"].as_str().unwrap_or("online"));
+                let asked = v["d"]["presence"]["status"].as_str().unwrap_or("unknown").to_owned();
                 let found = s.db.run(move |c| store::user_for_token(c, &token)).await;
                 match found {
-                    Ok(Some(u)) => break (u, status),
+                    Ok(Some(u)) => {
+                        break (u, crate::settings::identify_status(&s, u, &asked).await);
+                    }
                     _ => {
                         close(&mut ws, 4004, "Authentication failed.").await;
                         return;

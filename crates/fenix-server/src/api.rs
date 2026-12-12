@@ -21,9 +21,9 @@ pub fn routes() -> Router<Shared> {
     Router::new()
         .route("/auth/login", post(login))
         .route("/auth/register", post(register))
+        .route("/auth/logout", post(logout))
         .route("/experiments", get(experiments))
         .route("/users/@me", get(me).patch(crate::media::edit_me))
-        .route("/users/@me/settings-proto/{n}", get(settings_proto))
         .route("/users/@me/settings", get(empty_object))
         .route("/users/@me/consent", get(consent))
         .route("/users/@me/email-settings", get(empty_object))
@@ -35,6 +35,8 @@ pub fn routes() -> Router<Shared> {
                 .patch(crate::manage::reorder_channels),
         )
         .merge(crate::messages::routes())
+        .merge(crate::search::routes())
+        .merge(crate::settings::routes())
         .merge(crate::invites::routes())
         .merge(crate::social::routes())
         .merge(crate::media::api_routes())
@@ -50,16 +52,7 @@ impl FromRequestParts<Shared> for Me {
     type Rejection = ApiError;
 
     async fn from_request_parts(parts: &mut Parts, s: &Shared) -> Result<Self, ApiError> {
-        let token = parts
-            .headers
-            .get("authorization")
-            .and_then(|v| v.to_str().ok())
-            .unwrap_or_default();
-        let token = token
-            .strip_prefix("Bearer ")
-            .unwrap_or(token)
-            .trim()
-            .to_owned();
+        let token = bearer(&parts.headers);
         if token.is_empty() {
             return Err(ApiError::unauthorized());
         }
@@ -67,6 +60,33 @@ impl FromRequestParts<Shared> for Me {
             .await?
             .map(Me)
             .ok_or_else(ApiError::unauthorized)
+    }
+}
+
+/// The raw token of a request (`Authorization: <token>` or `Bearer <token>`), empty if none.
+fn bearer(headers: &axum::http::HeaderMap) -> String {
+    let token = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    token
+        .strip_prefix("Bearer ")
+        .unwrap_or(token)
+        .trim()
+        .to_owned()
+}
+
+/// Signs this device out: the token stops working everywhere at once.
+async fn logout(Ext(s): Ext<Shared>, headers: axum::http::HeaderMap) -> ApiResult<StatusCode> {
+    let token = bearer(&headers);
+    if token.is_empty() {
+        return Err(ApiError::unauthorized());
+    }
+    let revoked = s.db.run(move |c| store::delete_token(c, &token)).await?;
+    if revoked {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiError::unauthorized())
     }
 }
 
@@ -81,10 +101,6 @@ async fn empty_object() -> Json<Value> {
 
 async fn experiments() -> Json<Value> {
     Json(json!({ "fingerprint": null, "assignments": [], "guild_experiments": [] }))
-}
-
-async fn settings_proto() -> Json<Value> {
-    Json(json!({ "settings": "" }))
 }
 
 async fn consent() -> Json<Value> {

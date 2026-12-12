@@ -91,6 +91,11 @@ pub fn add_token(c: &Connection, token: &str, user: u64, now: u64) -> Result<()>
     Ok(())
 }
 
+/// Revokes a token; false if it did not exist.
+pub fn delete_token(c: &Connection, token: &str) -> Result<bool> {
+    Ok(c.execute("DELETE FROM tokens WHERE token = ?1", [token])? > 0)
+}
+
 pub fn user_for_token(c: &Connection, token: &str) -> Result<Option<u64>> {
     Ok(c.query_row(
         "SELECT user_id FROM tokens WHERE token = ?1",
@@ -902,6 +907,7 @@ pub mod perm {
     pub const ADMINISTRATOR: u64 = 1 << 3;
     pub const MANAGE_CHANNELS: u64 = 1 << 4;
     pub const MANAGE_GUILD: u64 = 1 << 5;
+    pub const VIEW_CHANNEL: u64 = 1 << 10;
     pub const MANAGE_MESSAGES: u64 = 1 << 13;
     pub const CHANGE_NICKNAME: u64 = 1 << 26;
     pub const MANAGE_NICKNAMES: u64 = 1 << 27;

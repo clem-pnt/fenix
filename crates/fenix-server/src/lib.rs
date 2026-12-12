@@ -16,6 +16,8 @@ pub mod manage;
 pub mod media;
 pub mod messages;
 pub mod presence;
+pub mod search;
+pub mod settings;
 pub mod snowflake;
 pub mod social;
 pub mod store;
