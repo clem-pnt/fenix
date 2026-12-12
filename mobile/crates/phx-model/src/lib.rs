@@ -239,7 +239,9 @@ pub struct Guild {
     pub threads: Vec<Channel>,
     /// Événements planifiés (READY : `guild_scheduled_events`).
     #[serde(default, alias = "guild_scheduled_events", skip_serializing_if = "Vec::is_empty")]
-    pub events: Vec<GuildEvent>,
+    pub events: Vec<GuildEvent>,    /// Présences des membres en ligne (READY, GUILD_CREATE) : versées dans le store à l'arrivée, jamais conservées.
+    #[serde(default, skip_serializing)]
+    pub presences: Vec<Presence>,
 }
 
 /// Événement planifié d'un serveur (états : 1 planifié, 2 en cours, 3 terminé, 4 annulé ; types : 1 stage, 2 vocal, 3 externe).
