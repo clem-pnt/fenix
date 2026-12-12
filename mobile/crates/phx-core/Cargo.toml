@@ -9,6 +9,8 @@ log = "0.4.35"
 phx-model = { version = "0.1.0", path = "../phx-model" }
 reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls", "cookies"] }
 serde_json = "1.0.154"
+rustls = { version = "0.23", default-features = false, features = ["std", "aws_lc_rs", "tls12"] }
+webpki-roots = "1"
 serde = { version = "1", features = ["derive"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 tokio = { version = "1.54.1", features = ["rt", "macros", "time", "sync", "net"] }

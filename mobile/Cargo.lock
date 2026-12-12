@@ -1040,10 +1040,12 @@ dependencies = [
  "log",
  "phx-model",
  "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "tokio",
  "tokio-tungstenite",
+ "webpki-roots 1.0.12",
 ]
 
 [[package]]

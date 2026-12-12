@@ -45,7 +45,23 @@ pub trait Transport: Send + Sync {
 /// Transport par défaut (bureau, faux backend) : reqwest + tokio-tungstenite.
 pub struct Reqwest { c: reqwest::Client }
 impl Reqwest {
-    pub fn new() -> Self { Reqwest { c: reqwest::Client::builder().cookie_store(true).build().unwrap() } }
+    pub fn new() -> Self {
+        Reqwest { c: reqwest::Client::builder().cookie_store(true).tls_backend_preconfigured(tls_config()).build().unwrap() }
+    }
+}
+
+/// TLS avec les racines Mozilla embarquées : le vérificateur « plateforme » de reqwest exige
+/// une initialisation JNI sur Android (panique sinon) et n'apporte rien ici.
+pub fn tls_config() -> rustls::ClientConfig {
+    let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+    let provider = std::sync::Arc::new(rustls::crypto::aws_lc_rs::default_provider());
+    let mut c = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .expect("versions TLS")
+        .with_root_certificates(roots)
+        .with_no_client_auth();
+    c.alpn_protocols = vec![b"http/1.1".to_vec()];
+    c
 }
 impl Transport for Reqwest {
     fn http(&self, r: HttpReq) -> BoxFut<Result<HttpResp, String>> {
@@ -95,5 +111,17 @@ impl Transport for Reqwest {
             });
             Ok((out_tx, in_rx))
         })
+    }
+}
+
+#[cfg(test)]
+mod tls_tests {
+    #[test]
+    #[ignore = "réseau"]
+    fn https_with_embedded_roots() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let c = super::Reqwest::new();
+        let s = rt.block_on(async { c.c.get("https://fenix.aragonite.fr/api/v9/gateway").send().await.map(|r| r.status()) });
+        assert!(s.unwrap().is_success());
     }
 }
