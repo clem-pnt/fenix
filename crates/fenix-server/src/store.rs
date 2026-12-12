@@ -456,6 +456,7 @@ pub fn delete_message(c: &Connection, id: u64) -> Result<()> {
 pub struct Emoji {
     pub name: Option<String>,
     pub id: Option<u64>,
+    pub animated: bool,
 }
 
 impl Emoji {
@@ -470,11 +471,13 @@ impl Emoji {
                 Some(Self {
                     name: (name != "_" && !name.is_empty()).then(|| name.to_owned()),
                     id: Some(id.parse().ok()?),
+                    animated: false,
                 })
             }
             _ => Some(Self {
                 name: Some(raw.to_owned()),
                 id: None,
+                animated: false,
             }),
         }
     }
@@ -485,7 +488,7 @@ impl Emoji {
     }
 
     pub fn json(&self) -> serde_json::Value {
-        serde_json::json!({ "id": self.id.map(|i| i.to_string()), "name": self.name, "animated": false })
+        serde_json::json!({ "id": self.id.map(|i| i.to_string()), "name": self.name, "animated": self.animated })
     }
 }
 
@@ -509,7 +512,9 @@ pub fn remove_reaction(c: &Connection, message: u64, user: u64, e: &Emoji) -> Re
 /// Reactions of a message, in the order they were first added: (emoji, count, includes `viewer`).
 pub fn reactions(c: &Connection, message: u64, viewer: u64) -> Result<Vec<(Emoji, u32, bool)>> {
     let mut st = c.prepare(
-        "SELECT emoji_name, emoji_id, COUNT(*), MAX(user_id = ?2) FROM reactions WHERE message_id = ?1 GROUP BY emoji_key ORDER BY MIN(created_ms), MIN(rowid)",
+        "SELECT COALESCE(MAX(e.name), r.emoji_name), r.emoji_id, COUNT(*), MAX(r.user_id = ?2), COALESCE(MAX(e.animated), 0)
+         FROM reactions r LEFT JOIN emojis e ON e.id = r.emoji_id
+         WHERE r.message_id = ?1 GROUP BY r.emoji_key ORDER BY MIN(r.created_ms), MIN(r.rowid)",
     )?;
     let rows = st
         .query_map(params![message as i64, viewer as i64], |r| {
@@ -517,6 +522,7 @@ pub fn reactions(c: &Connection, message: u64, viewer: u64) -> Result<Vec<(Emoji
                 Emoji {
                     name: r.get(0)?,
                     id: opt_id(r.get(1)?),
+                    animated: r.get::<_, i64>(4)? != 0,
                 },
                 r.get::<_, i64>(2)? as u32,
                 r.get::<_, i64>(3)? != 0,
@@ -535,6 +541,90 @@ pub fn reaction_users(c: &Connection, message: u64, e: &Emoji, limit: u32) -> Re
         )?
         .collect::<rusqlite::Result<_>>()?;
     Ok(rows)
+}
+
+// --- Custom emojis -----------------------------------------------------------------------------
+
+/// A custom guild emoji.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EmojiRow {
+    pub id: u64,
+    pub guild_id: u64,
+    pub name: String,
+    pub animated: bool,
+    pub user_id: Option<u64>,
+    pub available: bool,
+}
+
+const EMOJI_COLS: &str = "id, guild_id, name, animated, user_id, available";
+
+fn emoji_row(r: &Row) -> rusqlite::Result<EmojiRow> {
+    Ok(EmojiRow {
+        id: r.get::<_, i64>(0)? as u64,
+        guild_id: r.get::<_, i64>(1)? as u64,
+        name: r.get(2)?,
+        animated: r.get::<_, i64>(3)? != 0,
+        user_id: opt_id(r.get(4)?),
+        available: r.get::<_, i64>(5)? != 0,
+    })
+}
+
+/// Custom emojis of a guild, oldest first.
+pub fn guild_emojis(c: &Connection, guild: u64) -> Result<Vec<EmojiRow>> {
+    let mut st = c.prepare(&format!(
+        "SELECT {EMOJI_COLS} FROM emojis WHERE guild_id = ?1 ORDER BY id"
+    ))?;
+    let rows = st
+        .query_map([guild as i64], emoji_row)?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+pub fn emoji(c: &Connection, id: u64) -> Result<Option<EmojiRow>> {
+    Ok(c.query_row(
+        &format!("SELECT {EMOJI_COLS} FROM emojis WHERE id = ?1"),
+        [id as i64],
+        emoji_row,
+    )
+    .optional()?)
+}
+
+pub fn create_emoji(c: &Connection, e: &EmojiRow) -> Result<()> {
+    c.execute(
+        "INSERT INTO emojis (id, guild_id, name, animated, user_id, available) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![e.id as i64, e.guild_id as i64, e.name, e.animated, e.user_id.map(|u| u as i64), e.available],
+    )?;
+    Ok(())
+}
+
+pub fn rename_emoji(c: &Connection, id: u64, name: &str) -> Result<()> {
+    c.execute(
+        "UPDATE emojis SET name = ?1 WHERE id = ?2",
+        params![name, id as i64],
+    )?;
+    Ok(())
+}
+
+/// The guild's custom emojis most used in reactions inside the guild, most used first.
+pub fn top_emojis(c: &Connection, guild: u64, limit: u32) -> Result<Vec<u64>> {
+    let mut st = c.prepare(
+        "SELECT r.emoji_id FROM reactions r
+         JOIN emojis e ON e.id = r.emoji_id AND e.guild_id = ?1
+         JOIN messages m ON m.id = r.message_id
+         JOIN channels ch ON ch.id = m.channel_id AND ch.guild_id = ?1
+         GROUP BY r.emoji_id ORDER BY COUNT(*) DESC, r.emoji_id LIMIT ?2",
+    )?;
+    let rows = st
+        .query_map(params![guild as i64, i64::from(limit)], |r| {
+            r.get::<_, i64>(0).map(|v| v as u64)
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(rows)
+}
+
+pub fn delete_emoji(c: &Connection, id: u64) -> Result<()> {
+    c.execute("DELETE FROM emojis WHERE id = ?1", [id as i64])?;
+    Ok(())
 }
 
 // --- Invites -----------------------------------------------------------------------------------
@@ -912,6 +1002,8 @@ pub mod perm {
     pub const CHANGE_NICKNAME: u64 = 1 << 26;
     pub const MANAGE_NICKNAMES: u64 = 1 << 27;
     pub const MANAGE_ROLES: u64 = 1 << 28;
+    /// Discord's MANAGE_GUILD_EXPRESSIONS (formerly MANAGE_EMOJIS_AND_STICKERS).
+    pub const MANAGE_EXPRESSIONS: u64 = 1 << 30;
     /// Everything the client knows about.
     pub const ALL: u64 = (1 << 51) - 1;
 }

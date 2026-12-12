@@ -46,7 +46,15 @@ Paths are relative to `crates/`.
 - Messages: `PATCH /channels/{c}/messages/{m}` `{content}` (author only) → Message + MESSAGE_UPDATE;
   `DELETE` (author or guild owner) → 204 + MESSAGE_DELETE `{id, channel_id, guild_id?}`.
 - Reactions: `PUT .../reactions/{emoji}/@me`, `DELETE .../reactions/{emoji}/{type}/{@me|user}`, `GET .../reactions/{emoji}`
-  → MESSAGE_REACTION_ADD/REMOVE. `emoji` is the unicode text or `name:id`. Messages carry `reactions` with `me` per viewer.
+  → MESSAGE_REACTION_ADD/REMOVE. `emoji` is the unicode text or `name:id` (`_:id` too). Messages carry `reactions` with `me` per viewer.
+  A custom emoji must exist on the instance (else 400 code 10014); events and messages carry its current name and `animated`.
+- Custom emojis: `GET /guilds/{g}/emojis[/{id}]` (members, with `user` = uploader), `POST /guilds/{g}/emojis`
+  `{name, image}` (data URI, PNG/WebP static or GIF animated, ≤ 256 KiB, name 2–32 `[A-Za-z0-9_]` unique per guild,
+  100 per guild → 30008), `PATCH .../{id}` `{name}`, `DELETE .../{id}`; writes need MANAGE_GUILD_EXPRESSIONS (bit 30).
+  Each change sends GUILD_EMOJIS_UPDATE `{guild_id, emojis}` (full list); GUILD_CREATE/READY guilds carry `emojis`.
+  Image: `GET /emojis/{id}.{png|gif|webp}` (stored bytes whatever the extension, query ignored).
+  Also `GET /guilds/{g}/top-emojis` (`{items:[{emoji_id, emoji_rank}]}`, by reaction use) and
+  `GET /emojis/{id}/source` (`{type:"GUILD", guild:{id,name,icon,emojis}}`).
 - Invites: `POST /channels/{id}/invites` `{max_age, max_uses, temporary}`, `GET /invites/{code}`, `POST /invites/{code}`
   (join: GUILD_CREATE to the joiner, GUILD_MEMBER_ADD + a type 7 join message to members), `DELETE /invites/{code}`,
   `GET /guilds/{id}/invites`, `GET /channels/{id}/invites`. Links are `<instance>/invite/CODE`.

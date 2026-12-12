@@ -181,6 +181,18 @@ CREATE TABLE user_settings_proto (
     PRIMARY KEY (user_id, type)
 );
 "#,
+    // Custom guild emojis; the image lives in the media store under `emojis/<id>/data`.
+    r#"
+CREATE TABLE emojis (
+    id INTEGER PRIMARY KEY,
+    guild_id INTEGER NOT NULL REFERENCES guilds(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    animated INTEGER NOT NULL DEFAULT 0,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    available INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX emojis_by_guild ON emojis(guild_id, id);
+"#,
 ];
 
 /// Applies the migrations not yet applied, up to `upto` (exclusive).

@@ -5,6 +5,7 @@ pub mod api;
 pub mod auth;
 pub mod config;
 pub mod db;
+pub mod emojis;
 pub mod error;
 pub mod gateway;
 pub mod http;

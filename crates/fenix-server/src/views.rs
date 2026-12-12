@@ -86,7 +86,7 @@ pub fn guild(
         "member_count": members.len(),
         "joined_at": joined,
         "features": [],
-        "emojis": [],
+        "emojis": crate::emojis::guild_json(c, id)?,
         "stickers": [],
         "threads": [],
         "voice_states": [],
