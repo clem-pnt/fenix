@@ -41,7 +41,8 @@ pub fn routes() -> Router<Shared> {
         .route("/channels/{c}/pins", get(list_pins))
         .route("/channels/{c}/pins/ack", post(no_content))
         .route("/channels/{c}/pins/{m}", put(pin).delete(unpin))
-        .route("/read-states/ack-bulk", post(no_content))
+        .route("/read-states/ack-bulk", post(ack_bulk))
+        .route("/guilds/{id}/profile", get(guild_profile))
 }
 
 fn missing() -> ApiError {
@@ -175,22 +176,9 @@ async fn delete_channel(
 ) -> ApiResult<Json<Value>> {
     let channel = id_param(&id, 10003, "Channel")?;
     let a = access(&s, user, channel).await?;
-    let ctx = s.ctx();
     let Some(guild) = a.guild else {
         // Closing a DM keeps it; leaving a group DM removes you from it.
-        let v =
-            s.db.run(move |c| {
-                let v = views::private_channel(c, &mut views::Users::new(c, &ctx), channel, user)?;
-                if a.kind == 3 {
-                    c.execute(
-                        "DELETE FROM channel_recipients WHERE channel_id = ?1 AND user_id = ?2",
-                        rusqlite::params![channel as i64, user as i64],
-                    )?;
-                }
-                Ok(v)
-            })
-            .await?;
-        s.hub.send_to(&[user], "CHANNEL_DELETE", &v);
+        let v = crate::social::leave_private(&s, user, channel, a.kind).await?;
         return Ok(Json(v));
     };
     let (ch, audience) =
@@ -833,4 +821,105 @@ async fn unpin(
     Path((c, m)): Path<(String, String)>,
 ) -> ApiResult<StatusCode> {
     set_pin(s, user, c, m, false).await
+}
+
+#[derive(serde::Deserialize)]
+struct AckBulkBody {
+    #[serde(default)]
+    read_states: Vec<AckEntry>,
+}
+
+#[derive(serde::Deserialize)]
+struct AckEntry {
+    channel_id: String,
+    message_id: String,
+    /// 0 = channel messages; other types (guild events, notification center...) are not tracked.
+    #[serde(default)]
+    read_state_type: u8,
+}
+
+/// "Mark as read" on several channels at once. Channels the user cannot see are skipped silently,
+/// like Discord does for stale entries.
+async fn ack_bulk(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Json(b): Json<AckBulkBody>,
+) -> ApiResult<StatusCode> {
+    if b.read_states.len() > 100 {
+        return Err(ApiError::field("read_states", "Must be 100 or fewer in length."));
+    }
+    let acks: Vec<(u64, u64)> = b
+        .read_states
+        .iter()
+        .filter(|r| r.read_state_type == 0)
+        .filter_map(|r| Some((r.channel_id.parse().ok()?, r.message_id.parse().ok()?)))
+        .collect();
+    let done =
+        s.db.run(move |c| {
+            let tx = c.unchecked_transaction()?;
+            let mut done = Vec::new();
+            for (ch, m) in acks {
+                let Some(row) = store::channel(&tx, ch)? else {
+                    continue;
+                };
+                let visible = match row.guild_id {
+                    Some(g) => store::is_member(&tx, g, user)?,
+                    None => store::recipients(&tx, ch)?.contains(&user),
+                };
+                if visible {
+                    store::ack(&tx, user, ch, m)?;
+                    done.push((ch, m));
+                }
+            }
+            tx.commit()?;
+            Ok(done)
+        })
+        .await?;
+    for (ch, m) in done {
+        s.hub.send_to(
+            &[user],
+            "MESSAGE_ACK",
+            &json!({ "channel_id": ch.to_string(), "message_id": m.to_string(), "version": 0 }),
+        );
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Public card of a guild (server tag preview): name, icon, counts.
+async fn guild_profile(
+    Ext(s): Ext<Shared>,
+    Me(_): Me,
+    Path(id): Path<String>,
+) -> ApiResult<Json<Value>> {
+    let guild = id_param(&id, 10004, "Guild")?;
+    let found =
+        s.db.run(move |c| {
+            Ok(match store::guild(c, guild)? {
+                Some(g) => Some((g, store::member_ids(c, guild)?)),
+                None => None,
+            })
+        })
+        .await?;
+    let Some((g, members)) = found else {
+        return Err(ApiError::not_found(10004, "Guild"));
+    };
+    let online = s.hub.statuses();
+    let online_count = members
+        .iter()
+        .filter(|u| online.get(u).is_some_and(|st| *st != "offline"))
+        .count();
+    Ok(Json(json!({
+        "id": g.id.to_string(),
+        "name": g.name,
+        "icon_hash": g.icon,
+        "banner_hash": null,
+        "custom_banner_hash": null,
+        "description": null,
+        "member_count": members.len(),
+        "online_count": online_count,
+        "features": [],
+        "visibility": 1,
+        "tag": null,
+        "badge": null,
+    })))
 }
