@@ -699,6 +699,14 @@ impl Store {
             "CHANNEL_DELETE" => if let Some(id) = d["id"].as_str().and_then(|x| x.parse().ok()).map(Id) {
                 if d["guild_id"].is_null() && self.dms.iter().any(|c| c.id == id) { self.remove_dm(id); }
             },
+            // groupe privé : quelqu'un entre ou sort (les autres membres reçoivent l'événement)
+            "CHANNEL_RECIPIENT_ADD" | "CHANNEL_RECIPIENT_REMOVE" => if let (Some(id), Ok(u)) = (d["channel_id"].as_str().and_then(|x| x.parse().ok()).map(Id), serde_json::from_value::<User>(d["user"].clone())) {
+                if let Some(c) = self.dms.iter_mut().find(|c| c.id == id) {
+                    c.recipients.retain(|r| r.id != u.id);
+                    if t == "CHANNEL_RECIPIENT_ADD" { c.recipients.push(u); }
+                    self.version += 1;
+                }
+            },
             "USER_GUILD_SETTINGS_UPDATE" => if let Ok(s) = serde_json::from_value::<UserGuildSettings>(d) {
                 // l'événement remplace les réglages du serveur (ou des MP) concerné
                 let chans: Vec<Id> = match s.guild_id {
@@ -1266,6 +1274,18 @@ mod tests_salons {
         assert_eq!(s.guilds[0].channels.len(), 2);
         assert_eq!(s.channel(Id(11)).unwrap().parent_id, None);
         assert!(s.dms.is_empty());
+    }
+
+    #[test]
+    fn groupe_prive_depart_et_arrivee() {
+        use serde_json::json;
+        let mut s = Store::default();
+        s.apply(d("CHANNEL_CREATE", json!({ "id": "7", "type": 3, "recipients": [{ "id": "2", "username": "alice" }, { "id": "3", "username": "bob" }] })));
+        assert_eq!(s.dms.len(), 1);
+        s.apply(d("CHANNEL_RECIPIENT_REMOVE", json!({ "channel_id": "7", "user": { "id": "2", "username": "alice" } })));
+        assert_eq!(s.dms[0].recipients.iter().map(|u| u.id).collect::<Vec<_>>(), vec![Id(3)]);
+        s.apply(d("CHANNEL_RECIPIENT_ADD", json!({ "channel_id": "7", "user": { "id": "4", "username": "zoe" } })));
+        assert_eq!(s.dms[0].recipients.len(), 2);
     }
 }
 

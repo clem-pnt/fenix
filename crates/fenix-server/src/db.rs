@@ -144,7 +144,56 @@ CREATE TABLE read_states (
     PRIMARY KEY (user_id, channel_id)
 );
 "#,
+    // Message search: an external-content FTS5 index over `messages.content`, kept in sync by
+    // triggers and filled from the existing messages.
+    r#"
+CREATE VIRTUAL TABLE messages_fts USING fts5(
+    content,
+    content = 'messages',
+    content_rowid = 'id',
+    tokenize = 'unicode61 remove_diacritics 2'
+);
+INSERT INTO messages_fts (messages_fts) VALUES ('rebuild');
+CREATE TRIGGER messages_fts_insert AFTER INSERT ON messages BEGIN
+    INSERT INTO messages_fts (rowid, content) VALUES (new.id, new.content);
+END;
+CREATE TRIGGER messages_fts_delete AFTER DELETE ON messages BEGIN
+    INSERT INTO messages_fts (messages_fts, rowid, content) VALUES ('delete', old.id, old.content);
+END;
+CREATE TRIGGER messages_fts_update AFTER UPDATE OF content ON messages BEGIN
+    INSERT INTO messages_fts (messages_fts, rowid, content) VALUES ('delete', old.id, old.content);
+    INSERT INTO messages_fts (rowid, content) VALUES (new.id, new.content);
+END;
+"#,
+    // Per-user settings: notification settings per guild (`guild_id` 0 = DMs) as a JSON object, and
+    // the client's protobuf settings blobs (`type` 1 = preloaded settings, 2 = frecency).
+    r#"
+CREATE TABLE user_guild_settings (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    guild_id INTEGER NOT NULL,
+    settings TEXT NOT NULL,
+    PRIMARY KEY (user_id, guild_id)
+);
+CREATE TABLE user_settings_proto (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type INTEGER NOT NULL,
+    data BLOB NOT NULL,
+    PRIMARY KEY (user_id, type)
+);
+"#,
 ];
+
+/// Applies the migrations not yet applied, up to `upto` (exclusive).
+fn migrate(conn: &mut Connection, upto: usize) -> Result<()> {
+    let version: usize = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    for (i, sql) in MIGRATIONS.iter().enumerate().take(upto).skip(version) {
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.pragma_update(None, "user_version", i + 1)?;
+        tx.commit()?;
+    }
+    Ok(())
+}
 
 #[derive(Clone)]
 pub struct Db(Arc<Mutex<Connection>>);
@@ -162,13 +211,7 @@ impl Db {
     fn setup(mut conn: Connection) -> Result<Self> {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
-        let version: usize = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        for (i, sql) in MIGRATIONS.iter().enumerate().skip(version) {
-            let tx = conn.transaction()?;
-            tx.execute_batch(sql)?;
-            tx.pragma_update(None, "user_version", i + 1)?;
-            tx.commit()?;
-        }
+        migrate(&mut conn, MIGRATIONS.len())?;
         Ok(Self(Arc::new(Mutex::new(conn))))
     }
 
@@ -198,5 +241,41 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(v, MIGRATIONS.len());
+    }
+
+    /// The search index is filled with the messages written before it existed, then follows edits
+    /// and deletions.
+    #[test]
+    fn search_index_covers_old_and_new_messages() {
+        let mut c = Connection::open_in_memory().unwrap();
+        migrate(&mut c, 4).unwrap();
+        c.execute_batch(
+            "INSERT INTO users (id, username, password_hash, created_ms) VALUES (1, 'clem', '', 0);
+             INSERT INTO channels (id, type) VALUES (2, 1);
+             INSERT INTO messages (id, channel_id, author_id, content) VALUES (3, 2, 1, 'Le café est prêt');",
+        )
+        .unwrap();
+        migrate(&mut c, MIGRATIONS.len()).unwrap();
+        let hits = |c: &Connection, q: &str| -> Vec<i64> {
+            c.prepare("SELECT rowid FROM messages_fts WHERE messages_fts MATCH ?1 ORDER BY rowid")
+                .unwrap()
+                .query_map([q], |r| r.get(0))
+                .unwrap()
+                .map(|r| r.unwrap())
+                .collect()
+        };
+        assert_eq!(hits(&c, "cafe"), vec![3], "accents are folded");
+        c.execute(
+            "INSERT INTO messages (id, channel_id, author_id, content) VALUES (4, 2, 1, 'un autre café')",
+            [],
+        )
+        .unwrap();
+        assert_eq!(hits(&c, "café"), vec![3, 4]);
+        c.execute("UPDATE messages SET content = 'du thé' WHERE id = 3", [])
+            .unwrap();
+        assert_eq!(hits(&c, "café"), vec![4]);
+        assert_eq!(hits(&c, "thé"), vec![3]);
+        c.execute("DELETE FROM messages WHERE id = 4", []).unwrap();
+        assert!(hits(&c, "café").is_empty());
     }
 }

@@ -23,6 +23,10 @@ pub fn routes() -> Router<Shared> {
             get(private_channels).post(open_private),
         )
         .route("/users/{id}", get(user_profile))
+        .route(
+            "/channels/{id}/recipients/@me",
+            put(accept_request).delete(leave_private_route),
+        )
         .route("/users/{id}/relationships", get(mutual_friends))
 }
 
@@ -360,4 +364,83 @@ async fn user_profile(
         })
         .await??;
     Ok(Json(v))
+}
+
+/// Accepting a message request: there are none on an instance (strangers cannot DM), so the DM is
+/// already open; checked only for access.
+async fn accept_request(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path(id): Path<String>,
+) -> ApiResult<StatusCode> {
+    let channel = id_param(&id, 10003, "Channel")?;
+    let a = crate::messages::access(&s, user, channel).await?;
+    if a.guild.is_some() {
+        return Err(ApiError::not_found(10003, "Channel"));
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `DELETE /channels/{id}/recipients/@me`: leaves a group DM (or closes a DM).
+async fn leave_private_route(
+    Ext(s): Ext<Shared>,
+    Me(user): Me,
+    Path(id): Path<String>,
+) -> ApiResult<StatusCode> {
+    let channel = id_param(&id, 10003, "Channel")?;
+    let a = crate::messages::access(&s, user, channel).await?;
+    if a.guild.is_some() {
+        return Err(ApiError::not_found(10003, "Channel"));
+    }
+    leave_private(&s, user, channel, a.kind).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Closes a DM (it stays, and reopens on the next message) or leaves a group DM: the others get
+/// `CHANNEL_RECIPIENT_REMOVE`, and the ownership passes on if the owner leaves. Returns the
+/// channel as `user` saw it.
+pub async fn leave_private(s: &Shared, user: u64, channel: u64, kind: u8) -> ApiResult<Value> {
+    let ctx = s.ctx();
+    let (v, me, rest, updates) =
+        s.db.run(move |c| {
+            let mut users = views::Users::new(c, &ctx);
+            let v = views::private_channel(c, &mut users, channel, user)?;
+            let me = users.get(user)?;
+            if kind != 3 {
+                return Ok((v, me, Vec::new(), Vec::new()));
+            }
+            let tx = c.unchecked_transaction()?;
+            tx.execute(
+                "DELETE FROM channel_recipients WHERE channel_id = ?1 AND user_id = ?2",
+                rusqlite::params![channel as i64, user as i64],
+            )?;
+            let rest = store::recipients(&tx, channel)?;
+            let mut updates = Vec::new();
+            if store::channel_owner(&tx, channel)? == Some(user)
+                && let Some(heir) = rest.first()
+            {
+                tx.execute(
+                    "UPDATE channels SET owner_id = ?1 WHERE id = ?2",
+                    rusqlite::params![*heir as i64, channel as i64],
+                )?;
+                for u in &rest {
+                    updates.push((*u, views::private_channel(&tx, &mut users, channel, *u)?));
+                }
+            }
+            tx.commit()?;
+            Ok((v, me, rest, updates))
+        })
+        .await?;
+    s.hub.send_to(&[user], "CHANNEL_DELETE", &v);
+    if !rest.is_empty() {
+        s.hub.send_to(
+            &rest,
+            "CHANNEL_RECIPIENT_REMOVE",
+            &json!({ "channel_id": channel.to_string(), "user": me }),
+        );
+    }
+    for (u, ch) in &updates {
+        s.hub.send_to(&[*u], "CHANNEL_UPDATE", ch);
+    }
+    Ok(v)
 }
