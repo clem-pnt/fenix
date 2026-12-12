@@ -1478,8 +1478,7 @@ fn synthetic_bold_strength(device_ppem: f32) -> f32 {
 }
 
 fn check_is_known_emoji_font(postscript_name: &str) -> bool {
-    // TODO: Include other common emoji fonts
-    postscript_name == "NotoColorEmoji"
+    matches!(postscript_name, "NotoColorEmoji" | "TwemojiMozilla")
 }
 
 #[cfg(test)]
