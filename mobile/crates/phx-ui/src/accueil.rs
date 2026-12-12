@@ -167,10 +167,11 @@ impl App {
         if oeil {
             let ic = if self.acc.oeil { "EyeSlashIcon" } else { "EyeIcon" };
             self.icons.draw(c, ic, r.right - 38.0, r.top + (CH_H - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
-            self.hits.push((Rect::from_xywh(r.right - 48.0, r.top, 48.0, CH_H), Action::Accueil(AA::Oeil)));
         }
         let _ = f;
         self.hits.push((r, a));
+        // After the field: hit zones are searched last-pushed first, so the eye wins over the field.
+        if oeil { self.hits.push((Rect::from_xywh(r.right - 48.0, r.top, 48.0, CH_H), Action::Accueil(AA::Oeil))); }
         r.bottom
     }
 
