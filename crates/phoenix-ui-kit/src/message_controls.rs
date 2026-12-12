@@ -35,23 +35,12 @@ pub fn checkbox(on: bool) -> AnyElement {
 
 pub fn circle_check(size: f32, color: gpui::Hsla, secondary: gpui::Hsla) -> gpui::Div {
     div()
-        .relative()
         .size(px(size))
         .flex_none()
+        .rounded_full()
+        .bg(secondary)
         .child(
             gpui::svg()
-                .absolute()
-                .top_0()
-                .left_0()
-                .path(phoenix_theme::icons::path("circle-check-bg"))
-                .size(px(size))
-                .text_color(secondary),
-        )
-        .child(
-            gpui::svg()
-                .absolute()
-                .top_0()
-                .left_0()
                 .path(phoenix_theme::icons::path("circle-check"))
                 .size(px(size))
                 .text_color(color),

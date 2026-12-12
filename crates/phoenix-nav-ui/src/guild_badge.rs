@@ -100,23 +100,7 @@ fn hex(i: usize) -> String {
     )
 }
 
-pub fn paths_of(svg: &str) -> Vec<String> {
-    svg.split(" d=\"")
-        .skip(1)
-        .filter_map(|s| s.split('"').next().map(str::to_owned))
-        .collect()
-}
-
-pub fn view_box_width(svg: &str) -> f32 {
-    svg.split("viewBox=\"")
-        .nth(1)
-        .and_then(|v| v.split('"').next())
-        .and_then(|v| v.split_whitespace().nth(2))
-        .and_then(|w| w.parse().ok())
-        .unwrap_or(24.)
-}
-
-pub fn badge_svg(look: &Look, glyph_paths: &[String], glyph_box: f32, size: f32) -> String {
+fn badge_svg(look: &Look, glyph: &str, size: f32) -> String {
     let scale = size / 16.;
     let (defs, fill) = match &look.bg {
         Fill::Flat(i) => (String::new(), hex(*i)),
@@ -131,13 +115,10 @@ pub fn badge_svg(look: &Look, glyph_paths: &[String], glyph_box: f32, size: f32)
     };
     let g = look.glyph_size;
     let off = (size - g) / 2.;
-    let glyph: String = glyph_paths
-        .iter()
-        .map(|d| format!(r#"<path fill="{}" d="{d}"/>"#, hex(look.fg)))
-        .collect();
     format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}">{defs}<path transform="scale({scale})" fill="{fill}" fill-rule="evenodd" clip-rule="evenodd" d="{FLOWER_STAR}"/><g transform="translate({off} {off}) scale({})">{glyph}</g></svg>"#,
-        g / glyph_box
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" viewBox="0 0 {size} {size}">{defs}<path transform="scale({scale})" fill="{fill}" fill-rule="evenodd" clip-rule="evenodd" d="{FLOWER_STAR}"/><g color="{}" transform="translate({off} {off}) scale({})">{glyph}</g></svg>"#,
+        hex(look.fg),
+        g / 24.
     )
 }
 
@@ -146,19 +127,20 @@ thread_local! {
 }
 
 pub fn discovery(size: f32) -> AnyElement {
-    let layer = |name: &str, color: usize| {
-        gpui::svg()
-            .path(phoenix_theme::icons::path(name))
-            .absolute()
-            .size(z(size))
-            .text_color(c(tok(color)))
-    };
     div()
-        .relative()
         .size(z(size))
         .flex_none()
-        .child(layer("discovery-badge", idx::BADGE_INVERTED_BACKGROUND))
-        .child(layer("discovery-badge-fg", idx::BADGE_INVERTED_TEXT))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded_full()
+        .bg(c(tok(idx::BADGE_INVERTED_BACKGROUND)))
+        .child(
+            gpui::svg()
+                .path(phoenix_theme::icons::path("discovery-badge-fg"))
+                .size(z(size * 0.75))
+                .text_color(c(tok(idx::BADGE_INVERTED_TEXT))),
+        )
         .into_any_element()
 }
 
@@ -170,11 +152,11 @@ pub fn element(kind: Kind, premium: bool, size: f32) -> Option<AnyElement> {
             .entry((kind, premium, dark))
             .or_insert_with(|| {
                 let svg = phoenix_theme::icons::lookup(&phoenix_theme::icons::path(look.glyph))
-                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+                    .and_then(|b| std::str::from_utf8(b).ok())
                     .unwrap_or_default();
                 Arc::new(gpui::Image::from_bytes(
                     gpui::ImageFormat::Svg,
-                    badge_svg(&look, &paths_of(&svg), view_box_width(&svg), size).into_bytes(),
+                    badge_svg(&look, svg, size).into_bytes(),
                 ))
             })
             .clone()
@@ -240,15 +222,6 @@ mod tests {
         assert_eq!(
             look(Kind::Staff, false, true, 18.).unwrap().glyph,
             "guild/staff"
-        );
-        assert_eq!(
-            view_box_width(r#"<svg viewBox="0 0 16 16"><path d="M1"/></svg>"#),
-            16.
-        );
-        assert_eq!(view_box_width("<svg><path/></svg>"), 24.);
-        assert_eq!(
-            paths_of(r#"<svg><path d="M1 2"/><path fill="x" d="M3 4Z"/></svg>"#),
-            vec!["M1 2".to_owned(), "M3 4Z".to_owned()]
         );
     }
 }
