@@ -18,12 +18,6 @@ pub(crate) fn est_video(url: &str) -> bool {
     [".mp4", ".webm", ".mov", ".m4v"].iter().any(|e| chemin.ends_with(e))
 }
 
-/// Hôtes de médias Discord (CDN et proxy) : seuls ceux-ci sont contactés sans passer par le proxy.
-pub(crate) fn hote_discord(url: &str) -> bool {
-    let Some(reste) = url.strip_prefix("https://") else { return false };
-    let hote = reste.split(['/', '?', '#']).next().unwrap_or("");
-    hote == "cdn.discordapp.com" || hote == "media.discordapp.net" || (hote.ends_with(".discordapp.net") && hote.starts_with("images-ext-"))
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Etat { Telechargement, Pret, Lecture, Echec }
@@ -146,20 +140,12 @@ mod tests {
     #[test]
     fn extensions_video() {
         assert!(est_video("https://media.tenor.com/a/b.mp4"));
-        assert!(est_video("https://cdn.discordapp.com/attachments/1/2/V.MOV?ex=1&is=2&hm=3"));
+        assert!(est_video("https://fenix.example/attachments/1/2/V.MOV?hm=3"));
         assert!(est_video("https://x/y.webm#t=1"));
         assert!(!est_video("https://www.youtube.com/embed/abc"));
         assert!(!est_video("https://x/a.gif"));
     }
 
-    #[test]
-    fn hotes_discord() {
-        assert!(hote_discord("https://cdn.discordapp.com/a.mp4"));
-        assert!(hote_discord("https://images-ext-1.discordapp.net/external/x/https/media.tenor.com/a.mp4"));
-        assert!(!hote_discord("https://media.tenor.com/a.mp4"));
-        assert!(!hote_discord("https://discord.com/a.mp4"));
-        assert!(!hote_discord("https://cdn.discordapp.com.evil.fr/a.mp4"));
-    }
 
     #[test]
     fn cycle_de_lecture_visible_seulement() {

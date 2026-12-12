@@ -262,7 +262,7 @@ impl App {
                     }
                     return;
                 }
-                let nonce = Id::from_timestamp_ms(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(DISCORD_EPOCH_MS).max(DISCORD_EPOCH_MS), 1).0.to_string();
+                let nonce = Id::from_timestamp_ms(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(ID_EPOCH_MS).max(ID_EPOCH_MS), 1).0.to_string();
                 let body = m.corps(&self.store.session_id, &nonce);
                 self.cmd(Command::CommandeSlash { body });
                 self.modale_action(MA::Fermer);

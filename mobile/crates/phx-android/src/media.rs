@@ -1,5 +1,5 @@
 //! Médias côté Android, via PhoenixActivity (code Java dans Media.java) : lecture audio
-//! (MediaPlayer), enregistrement d'image dans la galerie (MediaStore, Pictures/Discord), partage
+//! (MediaPlayer), enregistrement d'image dans la galerie (MediaStore, Pictures/Fenix), partage
 //! (ACTION_SEND par MediaProvider) et vidéo dans le lecteur système (ACTION_VIEW). L'état de lecture
 //! revient par le rappel `onMediaState`, mis en file puis lu par la boucle native (réveillée par le waker).
 //! Aussi : suivi du pincement à deux doigts (`Pinch`).

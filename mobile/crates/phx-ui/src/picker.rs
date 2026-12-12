@@ -1,5 +1,5 @@
 //! Onglets GIF et Autocollants de la feuille du compositeur (comme l'appli mobile 2025) :
-//! GIF par catégories / tendances / recherche (API /gifs/*), stickers des serveurs et packs Discord.
+//! GIF par catégories / tendances / recherche (API /gifs/* de l'instance), stickers des serveurs.
 use super::*;
 use super::actions::UxAction;
 use serde_json::Value;
@@ -34,8 +34,6 @@ pub(crate) struct Sel {
     pub typed_q: String,
     pub typed_at: Option<Instant>,
     pub loading: bool,
-    pub asked_packs: bool,
-    pub packs: Vec<(String, Vec<Sticker>)>,
     pub recent_st: Vec<Sticker>,
     pub st_tops: Vec<f32>,
 }
@@ -101,10 +99,6 @@ impl App {
                 self.cmd(Command::FetchPicker { key: "gif:trending".into(), path: self.gif_path("trending?media_format=mp4&") });
                 self.cmd(Command::FetchPicker { key: "gif:une".into(), path: self.gif_path("trending-gifs?media_format=mp4&") });
             }
-            PTab::Stickers if !self.ux.sel.asked_packs => {
-                self.ux.sel.asked_packs = true;
-                self.cmd(Command::FetchPicker { key: "stickers:packs".into(), path: "/sticker-packs?locale=fr".into() });
-            }
             _ => {}
         }
     }
@@ -118,9 +112,6 @@ impl App {
                 if s.une.is_empty() { s.une = parse_gifs(&d); }
             }
             "gif:une" => { let g = parse_gifs(&d); if !g.is_empty() { s.une = g; } }
-            "stickers:packs" => {
-                s.packs = d["sticker_packs"].as_array().map(|a| a.iter().map(|p| (p["name"].as_str().unwrap_or("").to_string(), parse_stickers(&p["stickers"]))).filter(|p| !p.1.is_empty()).collect()).unwrap_or_default();
-            }
             k => if let Some(q) = k.strip_prefix("gif:search:") { if q == s.asked_q { s.results = parse_gifs(&d); s.loading = false; } }
         }
         self.store.version += 1;
@@ -262,10 +253,9 @@ impl App {
 
     fn sticker_sections(&self) -> Vec<StSection> {
         let cur_guild = self.chat.and_then(|c| self.store.channel(c)).and_then(|c| c.guild_id);
-        let nitro = matches!(self.store.me.as_ref().and_then(|u| u.premium_type), Some(1) | Some(2));
         let q = self.ux.search.trim().to_lowercase();
         let keep = |s: &Sticker| q.is_empty() || s.name.to_lowercase().contains(&q) || s.tags.as_deref().unwrap_or("").to_lowercase().contains(&q);
-        let locked = |s: &Sticker| s.available == Some(false) || (!nitro && s.guild_id.is_some() && s.guild_id != cur_guild);
+        let locked = |s: &Sticker| s.available == Some(false);
         let mut out = vec![];
         let recent: Vec<_> = self.ux.sel.recent_st.iter().filter(|s| keep(s)).map(|s| (s.clone(), locked(s))).collect();
         if !recent.is_empty() { out.push(StSection { title: "Fréquemment utilisés".into(), icon_guild: None, icon: "ClockIcon", items: recent }); }
@@ -276,23 +266,15 @@ impl App {
             let items: Vec<_> = g.stickers.iter().filter(|s| keep(s)).map(|s| { let mut s = s.clone(); s.guild_id = s.guild_id.or(Some(g.id)); let l = locked(&s); (s, l) }).collect();
             if !items.is_empty() { out.push(StSection { title: g.name.clone(), icon_guild: Some(g.id), icon: "ServerIcon", items }); }
         }
-        for (name, list) in &self.ux.sel.packs {
-            let items: Vec<_> = list.iter().filter(|s| keep(s)).map(|s| (s.clone(), false)).collect();
-            if !items.is_empty() { out.push(StSection { title: name.clone(), icon_guild: None, icon: "StickerIcon", items }); }
-        }
         out
     }
 
-    /// Vignette d'un sticker : PNG/APNG/GIF du CDN ; Lottie : vignette PNG du proxy média.
+    /// Vignette d'un sticker servie par l'instance (PNG/APNG/GIF ; Lottie : vignette PNG).
     fn sticker_thumb(&self, s: &Sticker) -> Option<String> {
         #[cfg(feature = "lottie")]
         if s.format_type == 3 { return self.local_url(&format!("{}/stickers/{}.json", self.cfg.cdn, s.id.0)); }
-        let (base, ext) = match s.format_type {
-            3 => (if self.cfg.official { "https://media.discordapp.net".to_string() } else { self.cfg.cdn.clone() }, "png"),
-            4 => (if self.cfg.official { "https://media.discordapp.net".to_string() } else { self.cfg.cdn.clone() }, "gif"),
-            _ => (self.cfg.cdn.clone(), "png"),
-        };
-        self.local_url(&format!("{base}/stickers/{}.{ext}?size=160", s.id.0))
+        let ext = if s.format_type == 4 { "gif" } else { "png" };
+        self.local_url(&format!("{}/stickers/{}.{ext}?size=160", self.cfg.cdn, s.id.0))
     }
 
     pub(crate) fn draw_sticker_body(&mut self, c: &Canvas, top: f32, bot: f32, bar_h: f32) {

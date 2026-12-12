@@ -1035,7 +1035,6 @@ dependencies = [
 name = "phx-core"
 version = "0.1.0"
 dependencies = [
- "flate2",
  "futures-util",
  "log",
  "phx-model",

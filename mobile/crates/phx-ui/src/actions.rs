@@ -218,7 +218,7 @@ impl App {
             UxAction::CopyLink => {
                 if let Some((ch, msg)) = target {
                     let g = self.store.channel(ch).and_then(|c| c.guild_id).map(|g| g.0.to_string()).unwrap_or_else(|| "@me".into());
-                    self.copy_request = Some(format!("https://discord.com/channels/{g}/{}/{}", ch.0, msg.0));
+                    self.copy_request = Some(format!("{}/channels/{g}/{}/{}", self.cfg.cdn, ch.0, msg.0));
                 }
                 self.ux.sheet_anim.target = 0.0;
             }
@@ -456,9 +456,7 @@ impl App {
     }
 
     pub(super) fn emoji_url(&self, id: Id, animated: bool) -> String {
-        // comme l'officiel : WebP (animé avec animated=true), décodé par le Skia Android compilé avec WebP
-        if self.cfg.official { format!("{}/emojis/{}.webp?size=48{}", self.cfg.cdn, id.0, if animated { "&animated=true" } else { "" }) }
-        else { format!("{}/emojis/{}.{}", self.cfg.cdn, id.0, if animated { "gif" } else { "png" }) }
+        format!("{}/emojis/{}.{}", self.cfg.cdn, id.0, if animated { "gif" } else { "png" })
     }
 
     /// Dessine un emoji personnalisé dans `r` (animé s'il l'est et que la lecture automatique est active).

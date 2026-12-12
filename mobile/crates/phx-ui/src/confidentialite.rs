@@ -9,12 +9,12 @@ use skia_safe::Point;
 use super::settings::SA;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum ConfPage { Donnees, Contenu, Bloques, Ignores, Sensible, Clips }
+pub(crate) enum ConfPage { Donnees, Contenu, Bloques, Ignores, Sensible }
 
 impl ConfPage {
     pub(crate) fn titre(self) -> &'static str { match self {
         Self::Donnees => "Données et confidentialité", Self::Contenu => "Contenu et social",
-        Self::Bloques => "Comptes bloqués", Self::Ignores => "Comptes ignorés", Self::Sensible => "Filtres de contenu sensible", Self::Clips => "Clips",
+        Self::Bloques => "Comptes bloqués", Self::Ignores => "Comptes ignorés", Self::Sensible => "Filtres de contenu sensible",
     } }
     /// Page d'où l'on vient (None : la page Paramètres).
     pub(crate) fn parent(self) -> Option<ConfPage> { match self {
@@ -25,13 +25,10 @@ impl ConfPage {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum CA {
     Ouvrir(ConfPage),
-    Onglet(usize),
     /// Réglage inconnu / incertain : message « Bientôt », aucune requête.
     Bientot,
     /// Écriture protobuf immédiate (chemin de champs, valeur).
     Ecrire(&'static [u32], Value),
-    /// Consentement (POST /users/@me/consent) : type, nouvel état.
-    Consent(&'static str, bool),
     /// Bascule d'un réglage « serveurs » : demande d'abord s'il s'applique aux serveurs existants.
     /// `true` : messages privés (sinon demandes de message) ; second champ : nouvel état de la restriction.
     DemanderServeurs(bool, bool),
@@ -49,9 +46,6 @@ pub(crate) enum CA {
 pub(crate) struct ConfUi {
     /// Octets bruts de PreloadedUserSettings (None : pas encore reçus).
     pub proto: Option<Vec<u8>>,
-    /// Consentements lus (GET /users/@me/consent) : (type, consenti).
-    pub consents: Option<Result<Vec<(String, bool)>, String>>,
-    tab: usize,
     /// Boîte de dialogue : (titre, message).
     dialogue: Option<(String, String)>,
     /// Boutons du dialogue (libellé, action, critique) ; vide : simple « OK ».
@@ -64,24 +58,17 @@ pub(crate) struct ConfUi {
 const PRIVACY_RESTRICTED_IDS: &[u32] = &[8, 3];
 const PRIVACY_MSG_REQUEST_IDS: &[u32] = &[8, 16];
 
-const MSG_BIENTOT: &str = "Ce réglage arrive bientôt dans Phoenix. En attendant, tu peux le modifier depuis l'appli officielle.";
+const MSG_BIENTOT: &str = "Ce réglage n'est pas encore disponible dans Fenix.";
 
 // Chemins de champs (PreloadedUserSettings) : voir la spec.
 const PRIVACY_PROFILE_VISIBILITY: &[u32] = &[8, 32];
-const PRIVACY_ACTIVITY_V2: &[u32] = &[8, 29];
-const PRIVACY_QUESTS_3P: &[u32] = &[8, 30];
 const PRIVACY_RESTRICTED_V2: &[u32] = &[8, 27];
 const PRIVACY_RESTRICTED_V1: &[u32] = &[8, 4];
 const PRIVACY_MSG_REQUEST: &[u32] = &[8, 17];
 const PRIVACY_FRIEND_SOURCE: &[u32] = &[8, 11];
 const PRIVACY_HIDE_NOTES: &[u32] = &[8, 33];
-const PRIVACY_CONTACT_SYNC: &[u32] = &[8, 10];
-const PRIVACY_DISCOVERY: &[u32] = &[8, 12];
 const TEXT_DM_SPAM_V2: &[u32] = &[6, 27];
 const TEXT_NSFW_COMMANDS: &[u32] = &[6, 23];
-const STATUS_SHOW_GAME: &[u32] = &[11, 3];
-/// clips (19) . allow_voice_recording (1), BoolValue ; absent : autorisé (défaut de l'appli officielle, supposé).
-const CLIPS_VOIX: &[u32] = &[19, 1];
 
 const CARD_PAD: f32 = 16.0;
 const TEXT_X: f32 = 28.0;
@@ -106,7 +93,7 @@ impl App {
     pub(super) fn conf_settings_event(&mut self, b: Vec<u8>) { self.rail_settings_event(&b); self.conf.proto = Some(b); }
     pub(super) fn conf_error_event(&mut self, m: String) {
         if !self.settings_open() { return; } self.conf.boutons.clear(); self.conf.dialogue = Some(("Réglage non modifié".into(), m)); }
-    /// Dialogue à boutons (utilisé aussi par « Applications connectées »).
+    /// Dialogue à boutons.
     pub(super) fn conf_dialogue_choix(&mut self, titre: &str, msg: &str, boutons: Vec<(String, SA, bool)>) {
         self.conf.boutons = boutons; self.conf.dialogue = Some((titre.into(), msg.into()));
     }
@@ -114,34 +101,18 @@ impl App {
     pub(super) fn conf_ids(&self, path: &[u32]) -> Vec<u64> { self.conf.proto.as_deref().and_then(|b| proto::get_ids(b, path)).unwrap_or_default() }
     pub(super) fn conf_proto_charge(&self) -> bool { self.conf.proto.is_some() }
     /// Échec d'une écriture hors protobuf : message, puis rechargement de l'état réel.
-    pub(super) fn conf_echec_event(&mut self, message: String, applis: bool, consents: bool, flags: Option<(Id, u64)>) {
-        if applis { self.applis.connexions = None; self.applis.apps = None; self.cmd(Command::FetchApplis); }
-        if consents { self.conf.consents = None; self.cmd(Command::FetchConsents); }
+    pub(super) fn conf_echec_event(&mut self, message: String, flags: Option<(Id, u64)>) {
         if let Some((g, f)) = flags { if f == 0 { self.store.guild_flags.remove(&g); } else { self.store.guild_flags.insert(g, f); } self.store.version += 1; }
         // hors des Paramètres (tiroir du serveur) : retour arrière silencieux, pas de dialogue invisible
         if self.settings_open() { self.conf_error_event(message); }
     }
-    pub(super) fn conf_consents_event(&mut self, r: Result<Vec<(String, bool)>, String>) { self.conf.consents = Some(r); }
     pub(super) fn conf_dialogue_ouvert(&self) -> bool { self.conf.dialogue.is_some() }
     pub(super) fn conf_fermer_dialogue(&mut self) { self.conf.dialogue = None; self.conf.boutons.clear(); }
 
     pub(super) fn conf_act(&mut self, a: CA) {
         match a {
-            CA::Ouvrir(p) => {
-                if p == ConfPage::Donnees { self.conf.consents = None; self.cmd(Command::FetchConsents); }
-                if p == ConfPage::Contenu { self.conf.tab = 0; }
-                self.ouvrir_page_conf(p);
-            }
-            CA::Onglet(i) => if self.conf.tab != i { self.conf.tab = i; self.set.scroll.offset = 0.0; self.set.scroll.vel = 0.0; },
+            CA::Ouvrir(p) => self.ouvrir_page_conf(p),
             CA::Bientot => { self.conf.boutons.clear(); self.conf.dialogue = Some(("Bientôt".into(), MSG_BIENTOT.into())) }
-            CA::Consent(t, on) => {
-                // mise à jour optimiste de l'état lu ; retour arrière par rechargement si l'API refuse
-                if let Some(Ok(l)) = self.conf.consents.as_mut() {
-                    match l.iter_mut().find(|(k, _)| k == t) { Some(e) => e.1 = on, None => l.push((t.to_string(), on)) }
-                }
-                let (g, r) = if on { (vec![t.to_string()], vec![]) } else { (vec![], vec![t.to_string()]) };
-                self.cmd(Command::Consent { grant: g, revoke: r });
-            }
             CA::DemanderServeurs(mp, restreint) => {
                 let (nom, etat) = if mp { ("les messages privés", if restreint { "désactivés" } else { "activés" }) } else { ("les demandes de message", if restreint { "filtrées" } else { "non filtrées" }) };
                 let msg = format!("Veux-tu aussi appliquer ce réglage à tous tes serveurs actuels ? Sinon, il ne concernera que les serveurs que tu rejoindras ensuite ({nom} : {etat}).");
@@ -306,9 +277,6 @@ impl App {
             c.draw_circle((cx, cy), r, &p);
             let d = r * 0.707;
             c.draw_line((cx - d, cy + d), (cx + d, cy - d), &p);
-        } else if nom == "discord" {
-            ui::rrect(c, Rect::from_xywh(x - 2.0, y - 2.0, size + 4.0, size + 4.0), 8.0, self.theme.c("background-brand"));
-            self.icons.draw(c, "GameControllerIcon", x + 3.0, y + 3.0, size - 6.0, Color::WHITE);
         } else {
             self.icons.draw(c, nom, x, y, size, col);
         }
@@ -316,91 +284,31 @@ impl App {
 
     // ------------------------------------------------------------------ pages
 
-    pub(super) fn dessiner_conf(&mut self, c: &Canvas, y: f32, page: ConfPage, header: f32) -> f32 {
+    pub(super) fn dessiner_conf(&mut self, c: &Canvas, y: f32, page: ConfPage) -> f32 {
         match page {
             ConfPage::Donnees => self.page_donnees(c, y),
-            ConfPage::Contenu => self.page_contenu(c, y, header),
+            ConfPage::Contenu => self.page_contenu(c, y),
             ConfPage::Bloques => self.page_comptes(c, y, true),
             ConfPage::Ignores => self.page_comptes(c, y, false),
             ConfPage::Sensible => self.page_sensible(c, y),
-            ConfPage::Clips => self.page_clips(c, y),
         }
-    }
-
-    fn consent(&self, nom: &str) -> bool {
-        matches!(&self.conf.consents, Some(Ok(l)) if l.iter().any(|(k, v)| k == nom && *v))
     }
 
     fn page_donnees(&mut self, c: &Canvas, y: f32) -> f32 {
-        // consentements : valeurs lues, écriture non activée (correspondance libellé -> type supposée)
-        let mut y = self.conf_carte(c, y, vec![{ let on = self.consent("usage_statistics"); Ligne::new("Utiliser les données pour améliorer Discord", Ctl::Toggle(on), CA::Consent("usage_statistics", !on)) }]);
-        y = self.conf_pied(c, y - 14.0, "Ceci nous permet d'utiliser et de traiter tes informations afin de comprendre et d'améliorer nos services. ", "En savoir plus", "");
-        y = self.conf_carte(c, y, vec![{ let on = self.consent("personalization"); Ligne::new("Utiliser mes données pour personnaliser mon expérience sur Discord", Ctl::Toggle(on), CA::Consent("personalization", !on)) }]);
-        y = self.conf_pied(c, y - 14.0, "Ceci nous autorise à utiliser tes informations (comme tes interlocuteurs ou les jeux auxquels tu joues) afin de personnaliser Discord rien que pour toi. ", "En savoir plus", "");
-        y = self.conf_carte(c, y, vec![Ligne::new("Utiliser mon activité Discord pour personnaliser du contenu sponsorisé", Ctl::Toggle(false), CA::Rien).bientot()]);
-        y = self.conf_pied(c, y - 14.0, "Cela nous permet de personnaliser le contenu sponsorisé, comme les quêtes, en utilisant ton activité Discord, comme les jeux auxquels tu joues. Si tu désactives cette option, tu pourras toujours voir les quêtes, mais elles ne seront pas personnalisées. ", "En savoir plus", "");
-        // quests_3p_data_opted_out (BoolValue, sens inversé : désactivé = refus)
-        let tiers = self.rw(PRIVACY_QUESTS_3P).map_or(true, |v| v == 0);
-        y = self.conf_carte(c, y, vec![Ligne::new("Utiliser des données tierces pour personnaliser du contenu sponsorisé", Ctl::Toggle(tiers), CA::Ecrire(PRIVACY_QUESTS_3P, Value::Wrapper(tiers as u64)))]);
-        y = self.conf_pied(c, y - 14.0, "Cela nous permet de personnaliser le contenu sponsorisé, comme les quêtes, en utilisant les données que nous recevons des annonceurs et des fournisseurs de données tiers. Si tu désactives cette option, tu pourras toujours voir les quêtes, mais elles ne seront pas personnalisées en utilisant des données tierces. ", "En savoir plus", "");
-        y = self.conf_carte(c, y, vec![Ligne::new("Affiche le contenu de mes messages provenant des salons en mode Découverte sur les pages internet", Ctl::Toggle(false), CA::Rien).bientot()]);
-        y = self.conf_pied(c, y - 14.0, "Autorise le contenu des messages que tu envoies dans les salons en mode Découverte à apparaître sur des pages internet. Ces messages apparaîtront tels que tu les as écrits, mais ne montreront pas ton nom d'utilisateur. ", "En savoir plus", "");
-
-        y = self.conf_section(c, y, "Demande tes données");
-        // l'export n'est jamais demandé depuis Phoenix : lecture seule
-        y = self.conf_carte(c, y, vec![Ligne::new("Demander toutes mes données", Ctl::Chevron, CA::Rien).bientot().desc("L'état de ta dernière demande n'est pas encore affiché.")]);
-        y = self.conf_pied(c, y - 14.0, "", "En savoir plus", " sur le fonctionnement de l'obtention d'une copie de tes données personnelles");
-
-        y = self.conf_section(c, y, "Partager mon profil complet avec");
+        let y = self.conf_section(c, y, "Partager mon profil complet avec");
         let pv = match self.rv(PRIVACY_PROFILE_VISIBILITY).unwrap_or(0) { 0 => 3, v => v };
-        y = self.conf_carte(c, y, vec![
+        let y = self.conf_carte(c, y, vec![
             Ligne::new("Ami(e)s et tous les serveurs", Ctl::Radio(pv == 3), CA::Ecrire(PRIVACY_PROFILE_VISIBILITY, Value::Varint(3))).desc("Ton profil complet est visible pour tes ami(e)s et tous les serveurs que tu rejoins."),
             Ligne::new("Ami(e)s et petits serveurs uniquement", Ctl::Radio(pv == 2), CA::Ecrire(PRIVACY_PROFILE_VISIBILITY, Value::Varint(2))).desc("Ton profil complet est visible pour tes ami(e)s et tous les serveurs de 200 membres ou moins que tu rejoins. Toutes les autres personnes n'en voient qu'une version limitée."),
         ]);
-        y = self.conf_pied(c, y - 14.0, "Ton profil complet comprend des informations comme ta bio et tes comptes connectés. L'activité est partagée avec tes ami(e)s et les serveurs que tu as sélectionnés dans tes ", "paramètres Contenu et Social", ".");
-        y = self.conf_carte(c, y, vec![Ligne::new("Partager quand je mets mon profil à jour", Ctl::Toggle(false), CA::Rien).bientot().desc("Autorise tes ami(e)s à recevoir une notification push lorsque tu mets ton profil à jour.")]);
-
-        y = self.conf_section(c, y, "Confidentialité vocale");
-        y = self.conf_carte(c, y, vec![Ligne::new("Active les codes de vérification permanents", Ctl::Toggle(false), CA::Rien).bientot().desc("Permet aux utilisateurs d'enregistrer tes appareils et de les marquer comme vérifiés.")]);
-        y = self.conf_pied(c, y - 14.0, "Tous tes appels sur Discord sont chiffrés de bout en bout, et ce quels qu'ils soient. Cela signifie que personne — pas même Wumpus — ne peut écouter tes conversations. Ces paramètres te permettent de contrôler les détails optionnels lors de la vérification de notre protocole de chiffrement. ", "En savoir plus", "");
-
-        y = self.conf_section(c, y, "Politiques et divulgations");
-        y = self.conf_carte(c, y, vec![Ligne::new("Conditions d'utilisation", Ctl::Chevron, CA::Rien), Ligne::new("Politique de confidentialité", Ctl::Chevron, CA::Rien)]);
-        self.conf_pied(c, y - 14.0, "Nous avons besoin de stocker et traiter des données afin de te fournir les fonctionnalités de base de Discord telles que tes messages, les serveurs dans lesquels tu es et tes messages privés. En utilisant Discord, tu nous autorises à fournir ces fonctionnalités de base. Tu peux arrêter tout ça en ", "désactivant ou supprimant ton compte", ".")
+        self.conf_pied(c, y - 14.0, "Tes messages, serveurs et réglages sont stockés sur ton instance, gérée par son administrateur.", "", "")
     }
 
-    fn page_contenu(&mut self, c: &Canvas, y: f32, header: f32) -> f32 {
-        let w = self.w;
-        let sel = self.conf.tab;
-        let fin = if sel == 1 {
-            let y = y + 22.0 + 43.0 + 1.0;
-            let st = self.st(20.0, 600, "text-strong").lh(24.0);
-            let p = text::simple(&self.text, "Aucun jeu connecté", st, w - 32.0, None, TextAlign::Left);
-            p.paint(c, Point::new(16.0, y + 8.0));
-            self.conf_pied_taille(c, y + 8.0 + p.height() - 14.0, "Tu veux connecter un jeu à ton compte ? ", "En savoir plus", "", 13.2)
-        } else {
-            self.contenu_discord(c, y + 22.0 + 43.0 + 1.0)
-        };
-        // onglets segmentés fixes sous l'en-tête (dessinés après le contenu qui défile dessous)
-        ui::fill(c, Rect::from_xywh(0.0, header, w, 16.0 + 43.0 + 8.0), self.surface_parametres(false));
-        let r = Rect::from_xywh(16.0, header + 16.0, w - 32.0, 43.0);
-        ui::rrect(c, r, 12.0, self.surface_parametres(true));
-        let moitie = (r.width() - 8.0) / 2.0;
-        let pill = Rect::from_xywh(r.left + 4.0 + moitie * sel as f32, r.top + 4.0, moitie, r.height() - 8.0);
-        ui::rrect(c, pill, 9.0, self.theme.c("background-mod-strong"));
-        for (i, t) in ["Discord", "Jeux connectés"].iter().enumerate() {
-            let rr = Rect::from_xywh(r.left + 4.0 + moitie * i as f32, r.top + 4.0, moitie, r.height() - 8.0);
-            ui::label_centered(c, &self.text, t, rr, self.st(16.0, 600, if i == sel { "text-strong" } else { "text-muted" }), Some(1));
-            self.hits.push((rr, Action::Settings(SA::Conf(CA::Onglet(i)))));
-        }
-        fin
-    }
-
-    fn contenu_discord(&mut self, c: &Canvas, y: f32) -> f32 {
+    fn page_contenu(&mut self, c: &Canvas, y: f32) -> f32 {
         let nb_bloques = self.comptes(true).len();
         let nb_ignores = self.comptes(false).len();
         let mut y = self.conf_carte(c, y, vec![Ligne::new("Filtres de contenu sensible", Ctl::Chevron, CA::Ouvrir(ConfPage::Sensible)).icone("ImageWarningIcon")]);
-        y = self.conf_pied(c, y - 14.0, "Choisis la façon dont tu veux voir le contenu média à base d'images détecté par les filtres de contenu sensible de Discord. ", "En savoir plus", "");
+        y = self.conf_pied(c, y - 14.0, "Choisis la façon dont tu veux voir le contenu média à base d'images détecté par les filtres de contenu sensible. ", "", "");
 
         y = self.conf_section(c, y, "Spam en messages privés");
         let spam = match self.rv(TEXT_DM_SPAM_V2).unwrap_or(0) { 0 => 2, v => v };
@@ -416,26 +324,10 @@ impl App {
         y = self.conf_carte(c, y, vec![Ligne::new("Activer les commandes de limite d'âge", Ctl::Toggle(nsfw), CA::Ecrire(TEXT_NSFW_COMMANDS, Value::Wrapper(!nsfw as u64))).desc("Depuis les applications dans les messages privés")]);
         y = self.conf_pied(c, y - 14.0, "Ce réglage s'applique à toutes les applications. Il autorise les personnes de 18 ans et plus à accéder aux commandes marquées comme soumises à une limite d'âge dans les messages privés.", "", "");
 
-        y = self.conf_section(c, y, "Partage d'Activité");
-        let jeu = self.rw(STATUS_SHOW_GAME).map_or(true, |v| v != 0);
-        y = self.conf_carte(c, y, vec![Ligne::new("Partager mon activité", Ctl::Toggle(jeu), CA::Ecrire(STATUS_SHOW_GAME, Value::Wrapper(!jeu as u64))).desc("Partage des informations concernant les jeux et applications connectés que j'utilise, y compris la date et la façon dont je les utilise.")]);
-
-        y = self.conf_section(c, y, "Partager automatiquement mon activité avec");
-        let act = self.rv(PRIVACY_ACTIVITY_V2).unwrap_or(0);
-        y = self.conf_carte(c, y, vec![
-            Ligne::new("Ami(e)s et tous les serveurs", Ctl::Radio(act == 1), CA::Ecrire(PRIVACY_ACTIVITY_V2, Value::Varint(1))).desc("Ton activité est partagée avec tes ami(e)s et tous les serveurs que tu rejoins."),
-            Ligne::new("Ami(e)s et petits serveurs uniquement", Ctl::Radio(act == 2), CA::Ecrire(PRIVACY_ACTIVITY_V2, Value::Varint(2))).desc("Ton activité est partagée avec tes ami(e)s et tous les serveurs que tu rejoins avec 200 membres ou moins."),
-            Ligne::new("Ami(e)s uniquement", Ctl::Radio(act == 3), CA::Ecrire(PRIVACY_ACTIVITY_V2, Value::Varint(3))),
-        ]);
-        y = self.conf_carte(c, y - 4.0, vec![Ligne::new("Partager quand je me connecte en ligne", Ctl::Toggle(false), CA::Rien).bientot().desc("Autorise tes ami(e)s à recevoir une notification push lorsque tu te connectes en ligne.")]);
-        y = self.conf_carte(c, y - 4.0, vec![Ligne::new("Partager quand je mets mon statut personnalisé à jour", Ctl::Toggle(false), CA::Rien).bientot().desc("Autorise tes ami(e)s à recevoir une notification push lorsque tu mets ton statut personnalisé à jour.")]);
-        y = self.conf_carte(c, y - 4.0, vec![Ligne::new("Partager quand je commence à streamer", Ctl::Toggle(false), CA::Rien).bientot().desc("Autorise les membres avec qui tu interagis le plus à recevoir une notification lorsque tu commences à streamer sur de petits serveurs.")]);
-
         y = self.conf_section(c, y, "Paramètres du serveur");
         let mp_off = self.rw(PRIVACY_RESTRICTED_V2).or_else(|| self.rv(PRIVACY_RESTRICTED_V1)).unwrap_or(0) != 0;
         let demandes = self.rw(PRIVACY_MSG_REQUEST).unwrap_or(0) != 0;
         y = self.conf_carte(c, y, vec![
-            Ligne::new("Tous les serveurs", Ctl::Chevron, CA::Rien).bientot().icone("discord"),
             Ligne::new("Messages privés", Ctl::Toggle(!mp_off), CA::DemanderServeurs(true, !mp_off)).desc("Autoriser les MP des autres membres de serveurs"),
             Ligne::new("Demandes de message", Ctl::Toggle(demandes), CA::DemanderServeurs(false, !demandes)).desc("Filtre les messages venant des membres du serveur que tu pourrais ne pas connaître."),
         ]);
@@ -458,17 +350,7 @@ impl App {
         ]);
         y = self.conf_pied(c, y - 14.0, "Tu as le contrôle. Pour comparer tes options pour réduire les interactions non désirées, ", "consulte notre guide des fonctionnalités", "");
 
-        y = self.conf_section(c, y, "Trouver tes amis");
-        let sync = self.rw(PRIVACY_CONTACT_SYNC).unwrap_or(0) != 0;
-        y = self.conf_carte(c, y, vec![Ligne::new("Synchroniser les contacts", Ctl::Toggle(sync), CA::Rien).bientot()]);
-        y = self.conf_pied(c, y - 14.0, "Discord te connecte avec tes amis et leur permet de te retrouver plus facilement. Tes contacts nous seront transmis régulièrement. ", "En savoir plus", "");
-
-        y = self.conf_section(c, y, "Découverte");
-        let dec = self.rw(PRIVACY_DISCOVERY).unwrap_or(0);
-        self.conf_carte(c, y, vec![
-            Ligne::new("Téléphone", Ctl::Toggle(dec & 2 != 0), CA::Rien).bientot(),
-            Ligne::new("E-mail", Ctl::Toggle(dec & 4 != 0), CA::Rien).bientot(),
-        ])
+        y
     }
 
     /// Captures : conf:donnees, conf:contenu, conf:mp (dialogue des serveurs existants).
@@ -484,16 +366,8 @@ impl App {
         true
     }
 
-    fn page_clips(&mut self, c: &Canvas, y: f32) -> f32 {
-        let on = self.rw(CLIPS_VOIX).map(|v| v != 0).unwrap_or(true);
-        self.conf_carte(c, y, vec![
-            Ligne::new("Autoriser l'enregistrement de ma voix dans les clips", Ctl::Toggle(on), CA::Ecrire(CLIPS_VOIX, Value::Wrapper(if on { 0 } else { 1 })))
-                .desc("En activant ce paramètre, ta voix peut être incluse lorsque quelqu'un dans le même salon vocal utilise des clips."),
-        ])
-    }
-
     fn page_sensible(&mut self, c: &Canvas, y: f32) -> f32 {
-        let mut y = self.conf_pied(c, y - 14.0, "Choisis la façon dont tu veux voir le contenu média à base d'images détecté par les filtres de contenu sensible de Discord. ", "En savoir plus", "");
+        let mut y = self.conf_pied(c, y - 14.0, "Choisis la façon dont tu veux voir le contenu média à base d'images détecté par les filtres de contenu sensible. ", "", "");
         // explicit_content_settings (text_and_images.29) : 1 afficher, 2 flouter, 3 bloquer ; 0 = défaut
         const GUILDS: &[u32] = &[6, 29, 1];
         const AMIS: &[u32] = &[6, 29, 2];

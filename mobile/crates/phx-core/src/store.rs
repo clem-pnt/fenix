@@ -259,7 +259,7 @@ impl Store {
             Event::LoginOk { token } => { self.token = Some(token); self.login_error = None; }
             Event::InstructionsEnvoyees => {}
             Event::LoginError(m) => self.login_error = Some(m),
-            Event::MfaRequired { .. } | Event::CaptchaRequired { .. } => {}
+            Event::MfaRequired { .. } => {}
             Event::Ready(r) => {
                 let r = *r;
                 // nouvelle session (pas une reprise) : des messages ont pu être manqués pendant la coupure,
@@ -334,7 +334,6 @@ impl Store {
             Event::EventRsvpFailed { guild, event, on } => { self.set_rsvp(guild, event, !on); }
             Event::Dispatch { t, d } => self.dispatch(&t, d),
             Event::Image { .. } | Event::Media { .. } => {}
-            Event::ProfileEffects(_) => {}
             Event::Profile { profile, .. } => { if let Some(p) = profile { self.users.insert(p.user.id, p.user.clone()); } }
             Event::FriendRequest { .. } => {}
             Event::DmOpened(ch) => self.add_dm(*ch),
@@ -376,7 +375,7 @@ impl Store {
                 f.first = first_messages.into_iter().map(|m| (m.channel_id, m)).collect();
             }
             Event::Preview { channel, message } => { if let Some(m) = message { note_users(&mut self.users, &m); self.previews.insert(channel, m); } }
-            Event::Invite(_) | Event::InvitePreview { .. } | Event::GuildProfile { .. } | Event::InviteJoined { .. } | Event::InviteForm { .. } | Event::Verification { .. } | Event::JoinRequestSent { .. } | Event::JoinRequestWithdrawn { .. } | Event::GuildCreated(_) | Event::PollSent(_) | Event::ThreadCreated(_) | Event::EventCreated(_) | Event::Moderation { .. } | Event::Salon { .. } | Event::Mentions(_) | Event::Sessions(_) | Event::Settings(_) | Event::SettingsError(_) | Event::EcritureEchouee { .. } | Event::Consents(_) | Event::Connexions(_) | Event::AppsAutorisees(_) | Event::Picker { .. } => {}
+            Event::Invite(_) | Event::InvitePreview { .. } | Event::GuildProfile { .. } | Event::InviteJoined { .. } | Event::InviteForm { .. } | Event::Verification { .. } | Event::JoinRequestSent { .. } | Event::JoinRequestWithdrawn { .. } | Event::GuildCreated(_) | Event::PollSent(_) | Event::ThreadCreated(_) | Event::EventCreated(_) | Event::Moderation { .. } | Event::Salon { .. } | Event::Mentions(_) | Event::Sessions(_) | Event::Settings(_) | Event::SettingsError(_) | Event::EcritureEchouee { .. } | Event::Picker { .. } => {}
         }
     }
 
@@ -578,7 +577,7 @@ impl Store {
         }
         self.version += 1;
     }
-    /// Retire un salon d'un serveur ; si c'est une catégorie, ses salons n'ont plus de parent (comme Discord).
+    /// Retire un salon d'un serveur ; si c'est une catégorie, ses salons n'ont plus de parent (comme le serveur).
     pub fn salon_retirer(&mut self, guild: Id, id: Id) {
         let Some(g) = self.guilds.iter_mut().find(|g| g.id == guild) else { return };
         g.channels.retain(|c| c.id != id);
@@ -690,7 +689,6 @@ impl Store {
                 v.push((ts.user_id, std::time::Instant::now()));
             },
             "PRESENCE_UPDATE" => if let Ok(p) = serde_json::from_value::<Presence>(d) {
-                if p.user.collectibles.is_some() { if let Some(u) = self.users.get_mut(&p.user.id) { u.collectibles = p.user.collectibles.clone(); } }
                 self.presences.insert(p.user.id, p.status); self.activities.insert(p.user.id, p.activities); },
             "MESSAGE_ACK" => if let (Some(c), Some(m)) = (d["channel_id"].as_str().and_then(|x| x.parse().ok()), d["message_id"].as_str().and_then(|x| x.parse().ok())) {
                 self.last_read.insert(Id(c), Id(m)); self.mentions.insert(Id(c), d["mention_count"].as_u64().unwrap_or(0) as u32);
@@ -1021,7 +1019,7 @@ fn iso_ms(t: &str) -> Option<i64> {
 
 
 /// Auteur, utilisateurs mentionnés et auteur du message cité : connus pour afficher les @mentions.
-/// Fusionne une MESSAGE_UPDATE dans le message connu : Discord envoie des mises à jour partielles
+/// Fusionne une MESSAGE_UPDATE dans le message connu : l'instance envoie des mises à jour partielles
 /// (aperçus de liens : seulement id, channel_id, embeds…), qui ne se désérialisent pas en `Message` complet.
 pub(crate) fn merge_update(old: Option<&Message>, d: serde_json::Value) -> Option<Message> {
     if let (Some(old), serde_json::Value::Object(patch)) = (old, &d) {
@@ -1039,50 +1037,14 @@ fn note_users(users: &mut HashMap<Id, User>, m: &Message) {
     if let Some(r) = &m.referenced_message { note_user(users, &r.author); }
 }
 
-/// Ajoute un utilisateur, ou complète l'existant avec le tag de serveur et la plaque s'ils sont plus récents.
+/// Ajoute un utilisateur s'il est encore inconnu.
 pub fn note_user(users: &mut HashMap<Id, User>, u: &User) {
-    let x = users.entry(u.id).or_insert_with(|| u.clone());
-    if u.primary_guild.is_some() { x.primary_guild = u.primary_guild.clone(); }
-    if u.collectibles.is_some() { x.collectibles = u.collectibles.clone(); }
+    users.entry(u.id).or_insert_with(|| u.clone());
 }
 
-/// Remplace l'utilisateur connu (données plus fraîches) sans perdre le tag ni la plaque déjà appris si la nouvelle source ne les porte pas.
+/// Remplace l'utilisateur connu (données plus fraîches).
 fn remplacer_user(users: &mut HashMap<Id, User>, u: &User) {
-    let ancien = users.insert(u.id, u.clone());
-    if let (Some(a), Some(n)) = (ancien, users.get_mut(&u.id)) {
-        if n.primary_guild.is_none() { n.primary_guild = a.primary_guild; }
-        if n.collectibles.is_none() { n.collectibles = a.collectibles; }
-    }
-}
-
-#[cfg(test)]
-mod tests_plaques {
-    use super::*;
-    fn u(j: serde_json::Value) -> User { serde_json::from_value(j).unwrap() }
-    #[test]
-    fn plaque_conservee_entre_sources() {
-        let mut m = HashMap::new();
-        let avec = u(serde_json::json!({ "id": "5", "username": "a", "collectibles": { "nameplate": { "asset": "nameplates/x/", "sku_id": "9", "label": "X", "palette": "cobalt", "expires_at": null } } }));
-        let sans = u(serde_json::json!({ "id": "5", "username": "a" }));
-        note_user(&mut m, &avec);
-        note_user(&mut m, &sans); // une source sans plaque ne l'efface pas
-        assert_eq!(m[&Id(5)].collectibles.as_ref().unwrap().nameplate.as_ref().unwrap().palette.as_deref(), Some("cobalt"));
-        remplacer_user(&mut m, &sans);
-        assert!(m[&Id(5)].collectibles.is_some());
-        // inconnu d'abord (membre sans plaque), puis complété par le READY ou un message
-        let mut m2 = HashMap::new();
-        note_user(&mut m2, &sans); note_user(&mut m2, &avec);
-        assert!(m2[&Id(5)].collectibles.is_some());
-    }
-    #[test]
-    fn plaque_malformee_tolérée() {
-        let x = u(serde_json::json!({ "id": "5", "username": "a", "collectibles": { "nameplate": 12 } }));
-        assert!(x.collectibles.map(|c| c.nameplate.is_none()).unwrap_or(true));
-        let y = u(serde_json::json!({ "id": "5", "username": "a", "collectibles": "?" }));
-        assert!(y.collectibles.is_none());
-        let z = u(serde_json::json!({ "id": "5", "username": "a", "collectibles": { "nameplate": { "asset": "a/", "expires_at": 1767225600000i64 } } }));
-        assert_eq!(z.collectibles.unwrap().nameplate.unwrap().expires_at.as_deref(), Some("1767225600000"));
-    }
+    users.insert(u.id, u.clone());
 }
 
 #[cfg(test)]
@@ -1094,7 +1056,7 @@ mod tests_maj_partielle {
         let d = |t: &str, d: serde_json::Value| Event::Dispatch { t: t.into(), d };
         s.apply(d("MESSAGE_CREATE", serde_json::json!({ "id": "800", "channel_id": "30", "author": { "id": "2", "username": "lune" }, "content": "voir https://exemple.fr", "timestamp": "t" })));
         s.apply(d("MESSAGE_UPDATE", serde_json::json!({ "id": "800", "channel_id": "30", "guild_id": "10",
-            "embeds": [{ "type": "article", "title": "Exemple", "url": "https://exemple.fr", "thumbnail": { "url": "https://exemple.fr/a.png", "proxy_url": "https://images-ext-1.discordapp.net/a.png", "width": 10, "height": 10 } }] })));
+            "embeds": [{ "type": "article", "title": "Exemple", "url": "https://exemple.fr", "thumbnail": { "url": "https://exemple.fr/a.png", "proxy_url": "https://exemple.fr/proxy/a.png", "width": 10, "height": 10 } }] })));
         let m = &s.messages[&Id(30)].list[0];
         assert_eq!(m.content, "voir https://exemple.fr");
         assert_eq!(m.author.username, "lune");

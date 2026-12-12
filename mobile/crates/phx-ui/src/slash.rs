@@ -1,6 +1,6 @@
 //! Commandes slash : popup « / » groupé par application (récentes en tête), saisie des options sous forme de
 //! pastilles (requises d'abord, facultatives ensuite), validation typée, autocomplétion, envoi (interaction type 2).
-//! Format de l'API (docs.discord.food) : POST /interactions {type 2|4, application_id, guild_id, channel_id,
+//! Format de l'API : POST /interactions {type 2|4, application_id, guild_id, channel_id,
 //! session_id, nonce, data{version, id, name, type, options, application_command, attachments}}.
 //! Supposé : le nom de l'évènement gateway de l'autocomplétion (APPLICATION_COMMAND_AUTOCOMPLETE_RESPONSE),
 //! l'ordre des commandes dans le popup officiel, la persistance des récentes (ici seulement pour la session).
@@ -405,7 +405,7 @@ impl Slash {
     fn nonce(&mut self) -> String {
         self.compteur += 1;
         let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
-        Id::from_timestamp_ms(ms.max(DISCORD_EPOCH_MS), self.compteur).0.to_string()
+        Id::from_timestamp_ms(ms.max(ID_EPOCH_MS), self.compteur).0.to_string()
     }
 }
 

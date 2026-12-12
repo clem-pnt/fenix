@@ -4,7 +4,7 @@
 //! octet pour octet. Aucune dépendance de schéma : on adresse un champ par un chemin de numéros
 //! (ex. `[8, 32]` = `privacy(8).profile_visibility(32)`).
 //!
-//! Règle d'écriture de Discord : un PATCH remplace un champ de premier niveau ENTIER. On renvoie donc
+//! Règle d'écriture de l'API : un PATCH remplace un champ de premier niveau ENTIER. On renvoie donc
 //! toujours le message de premier niveau complet (`partial_patch`), jamais un sous-message partiel.
 
 /// Un champ du format filaire. `data` = octets bruts de la charge utile (varint tel quel, 4 ou 8
@@ -366,7 +366,7 @@ pub fn ecrire_dossiers(buf: &[u8], neuf: &[Dossier], connu: &dyn Fn(u64) -> bool
 
 // ---------------------------------------------------------------------------------------------
 // Favoris : `PreloadedUserSettings.favorites` (champ 15, message `Favorites`) — numéros VÉRIFIÉS dans
-// discord-protos (user_settings) :
+// schéma protobuf des réglages utilisateur (user_settings) :
 //   Favorites       { map<fixed64, FavoriteChannel> favorite_channels = 1; bool muted = 2; … champs 3 à 8 }
 //   (entrée de map) { fixed64 key = 1; FavoriteChannel value = 2; }
 //   FavoriteChannel { string nickname = 1; FavoriteChannelType type = 2 (1 salon, 2 catégorie);

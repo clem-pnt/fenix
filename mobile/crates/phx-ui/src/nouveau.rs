@@ -104,17 +104,14 @@ impl App {
         self.hits.push((fr, Action::Focus(Focus::NouveauMsg)));
     }
 
-    /// Ligne d'ami : avatar avec statut, nom stylé et tag de serveur, nom d'utilisateur en dessous.
+    /// Ligne d'ami : avatar avec statut, nom, nom d'utilisateur en dessous.
     fn nm_ligne(&mut self, c: &Canvas, u: &User, y: f32, sep: bool) {
         let w = self.w;
-        self.avatar_deco(c, u, 28.0, y + ROW / 2.0 - 16.0, 32.0, true);
+        self.avatar(c, u, 28.0, y + ROW / 2.0 - 16.0, 32.0, true);
         let tx = 71.0;
         let maxw = w - 16.0 - tx - 8.0;
         self.hits.push((Rect::from_xywh(16.0, y, w - 32.0, ROW), Action::Friends(FA::NmMessage(u.id))));
-        let nw = self.draw_display_name(c, u, tx, y + 26.0, 16.5, maxw);
-        if let Some(t) = u.primary_guild.clone().filter(|p| p.identity_enabled && p.tag.is_some()) {
-            if nw + 60.0 < maxw { self.guild_tag_sized(c, &t, tx + nw + 6.0, y + 26.0, 13.0); }
-        }
+        self.draw_display_name(c, u, tx, y + 26.0, 16.5, maxw);
         ui::label_bl(c, &self.text, &u.username, tx, y + 47.0, self.st(13.5, 500, "text-muted"), maxw);
         if sep { ui::fill(c, Rect::from_xywh(tx, y + ROW - 0.5, w - 16.0 - tx, 0.6), self.theme.c("background-mod-subtle")); }
     }

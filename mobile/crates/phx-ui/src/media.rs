@@ -15,7 +15,7 @@ pub enum MediaRequest {
     Resume,
     Seek { ms: i32 },
     Stop,
-    /// Enregistre une image dans la galerie (Pictures/Discord).
+    /// Enregistre une image dans la galerie (Pictures/Fenix).
     SaveImage { path: String, name: String, mime: String },
     /// Partage un fichier (feuille de partage système).
     Share { path: String, name: String, mime: String },
@@ -124,7 +124,7 @@ impl App {
     /// Lecteur vidéo plein écran (streaming) ; coupe l'audio en cours.
     pub(crate) fn media_stream(&mut self, url: &str) {
         if self.media.play.take().is_some() { self.media.requests.push(MediaRequest::Stop); }
-        let ua = if self.cfg.official { phx_core::ident::UA } else { "DiscordPhoenix/0.1" };
+        let ua = phx_core::ident::UA;
         self.media.requests.push(MediaRequest::PlayVideo { url: url.into(), ua: ua.into() });
     }
     /// Demandes en attente pour la plateforme.
@@ -243,7 +243,7 @@ impl App {
 
     /// URL de téléchargement d'une pièce jointe (fichier d'origine, CDN sans authentification).
     pub(crate) fn attachment_file_url(&self, a: &Attachment) -> Option<String> {
-        if self.cfg.official { Some(a.url.clone()).filter(|u| !u.is_empty()) } else { self.local_url(&a.url) }
+        self.local_url(&a.url)
     }
 
     // ------------------------------------------------------------------ boucle

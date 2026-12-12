@@ -1,4 +1,4 @@
-//! Markdown Discord : gras, italique, souligné, barré, code, blocs de code, citations, titres, listes,
+//! Markdown des messages : gras, italique, souligné, barré, code, blocs de code, citations, titres, listes,
 //! spoilers, liens, mentions. Produit des blocs de « runs » aplatis, prêts pour SkParagraph.
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

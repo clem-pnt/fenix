@@ -112,17 +112,7 @@ pub(crate) fn emoji_placeholder(b: &mut ParagraphBuilder, id: u64, animated: boo
 /// Messages rendus comme messages système (icône + phrase).
 pub(crate) fn is_system(kind: u8) -> bool { matches!(kind, 1..=11 | 18 | 46) }
 
-/// Format des vignettes fixes demandé au proxy (comme l'officiel) : Skia est compilé avec WebP.
-pub(crate) const PROXY_FORMAT: &str = "webp";
-
 fn est_gif(url: &str) -> bool { url.split(['?', '#']).next().unwrap_or("").to_ascii_lowercase().ends_with(".gif") }
-
-/// URL du proxy média redimensionnée, en conservant les paramètres existants de la requête.
-pub(crate) fn proxy_resize(proxy: &str, w: u32, h: u32) -> String {
-    if est_gif(proxy) { return proxy.to_owned(); }
-    let sep = if proxy.contains('?') { '&' } else { '?' };
-    format!("{proxy}{sep}format={PROXY_FORMAT}&width={w}&height={h}")
-}
 
 pub(crate) fn decode_b64(s: &str) -> Vec<u8> {
     let val = |c: u8| -> Option<u32> {
@@ -159,47 +149,32 @@ pub(crate) fn wave_bars(samples: &[u8], n: usize) -> Vec<f32> {
     }).collect()
 }
 
-/// Messages d'accueil de Discord (arrivée sur le serveur), indexés par horodatage % 13.
-const JOIN: [(&str, &str); 13] = [
-    ("", " a rejoint la fête."),
-    ("", " est là."),
-    ("Bienvenue, ", ". Nous espérons que tu as apporté de la pizza."),
-    ("Un ", " sauvage apparaît."),
-    ("", " vient d'atterrir."),
-    ("", " vient de se glisser dans le serveur."),
-    ("", " vient de se pointer !"),
-    ("Bienvenue ", ". Dis bonjour !"),
-    ("", " a sauté dans le serveur."),
-    ("Souhaitez tous la bienvenue à ", " !"),
-    ("Content que tu sois là, ", "."),
-    ("Contents de te voir, ", "."), // officiel FR (réf. ajust1.jpg) ; les autres libellés ne sont pas vérifiés
-    ("Youpi, tu as réussi, ", " !"),
+/// Messages d'arrivée sur le serveur, choisis d'après l'horodatage.
+const JOIN: [(&str, &str); 6] = [
+    ("", " a rejoint le serveur."),
+    ("Bienvenue, ", " !"),
+    ("", " vient d'arriver."),
+    ("Bienvenue à ", ", dis bonjour !"),
+    ("", " est parmi nous."),
+    ("Content de te voir, ", "."),
 ];
 
 #[derive(Clone, Copy)]
 enum Seg { Muted, Strong, Plain }
 
 impl App {
-    /// URL d'un média : telle quelle avec le vrai Discord ; avec le faux backend, les domaines Discord
-    /// sont redirigés vers le CDN local et tout autre hôte externe est bloqué (aucune requête sortante).
+    /// URL d'un média : seuls les fichiers servis par l'instance (et un serveur local de test) sont
+    /// chargés ; tout autre hôte externe est bloqué (aucune requête sortante vers des tiers).
     pub(crate) fn local_url(&self, url: &str) -> Option<String> {
         if url.is_empty() { return None; }
-        if self.cfg.official || url.starts_with(&self.cfg.cdn) { return Some(url.to_string()); }
-        for h in ["https://cdn.discordapp.com/", "https://media.discordapp.net/"] {
-            if let Some(r) = url.strip_prefix(h) { return Some(format!("{}/{}", self.cfg.cdn, r)); }
-        }
+        if url.starts_with(&self.cfg.cdn) { return Some(url.to_string()); }
         if url.starts_with("http://127.0.0.1") || url.starts_with("http://localhost") { return Some(url.to_string()); }
         None
     }
 
-    /// URL redimensionnée par le proxy média (vrai Discord) ; URL locale sinon.
-    pub(crate) fn proxied(&self, url: &str, proxy: Option<&str>, w: f32, h: f32) -> Option<String> {
-        match proxy.filter(|p| self.cfg.official && !p.is_empty()) {
-            Some(p) => {
-                Some(proxy_resize(p, (w * self.density).round() as u32, (h * self.density).round() as u32))
-            }
-            None => self.local_url(url),
-        }
+    /// URL d'une image d'embed : l'adresse servie par l'instance (`proxy_url` d'abord, sinon `url`).
+    pub(crate) fn proxied(&self, url: &str, proxy: Option<&str>) -> Option<String> {
+        proxy.and_then(|p| self.local_url(p)).or_else(|| self.local_url(url))
     }
 
     fn member_name(&self, m: &Message) -> String {
@@ -236,12 +211,9 @@ impl App {
         let who = self.member_name(m);
         let other = m.mentions.first().map(|u| u.display_name().to_string()).unwrap_or_else(|| "quelqu'un".into());
         let group = self.store.channel(m.channel_id).map(|c| c.kind == ChannelType::GroupDm).unwrap_or(m.guild_id.is_none());
-        let guild_name = m.guild_id.or_else(|| self.store.channel(m.channel_id).and_then(|c| c.guild_id))
-            .and_then(|g| self.store.guild(g)).map(|g| g.name.clone()).unwrap_or_else(|| "Le serveur".into());
         let positive = self.theme.c("icon-feedback-positive");
         let danger = self.theme.c("icon-feedback-critical");
         let muted = self.theme.c("icon-muted");
-        let pink = Color::from_rgb(255, 115, 250);
         use Seg::*;
         let s = |t: &str, k: Seg| (t.to_string(), k);
         let (icon, color, segs): (&'static str, Color, Vec<(String, Seg)>) = match m.kind {
@@ -269,28 +241,20 @@ impl App {
             5 => ("PencilIcon", muted, vec![s(&who, Strong), s(" a changé l'icône du groupe.", Muted)]),
             6 => ("PinIcon", muted, vec![s(&who, Strong), s(" a épinglé ", Muted), s("un message", Strong), s(" dans ce salon. Voir tous les ", Muted), s("messages épinglés", Strong), s(".", Muted)]),
             7 => {
-                let (a, b) = JOIN[(m.id.timestamp_ms() % 13) as usize];
+                let (a, b) = JOIN[(m.id.timestamp_ms() % JOIN.len() as u64) as usize];
                 ("ArrowLargeRightIcon", positive, vec![s(&format!("{a}{who}{b}"), Plain)])
             }
-            8..=11 => {
-                let n: u32 = m.content.trim().parse().unwrap_or(1);
-                let mut v = vec![s(&who, Strong)];
-                if n > 1 { v.push(s(" vient de booster le serveur ", Muted)); v.push(s(&format!("{n} fois"), Strong)); v.push(s(" !", Muted)); }
-                else { v.push(s(" vient de booster le serveur !", Muted)); }
-                if m.kind >= 9 { v.push(s(" ", Muted)); v.push(s(&guild_name, Strong)); v.push(s(" a atteint le ", Muted)); v.push(s(&format!("niveau {} !", m.kind - 8), Strong)); }
-                ("BoostGemIcon", pink, v)
-            }
             18 => ("ThreadIcon", muted, vec![s(&who, Strong), s(" a commencé un fil : ", Muted), s(&m.content, Strong), s(". Voir tous les ", Muted), s("fils", Strong), s(".", Muted)]),
-            // fin de sondage (POLL_RESULT) : textes en anglais comme l'appli officielle (non traduits côté Discord, réf. 06/12/2026)
+            // fin de sondage (POLL_RESULT)
             46 => {
                 let champ = |k: &str| m.embeds.iter().flat_map(|e| e.fields.iter()).find(|f| f.name == k).map(|f| f.value.clone());
                 let question = champ("poll_question_text").unwrap_or_default();
                 let total: u32 = champ("total_votes").and_then(|v| v.parse().ok()).unwrap_or(0);
                 let votes: u32 = champ("victor_answer_votes").and_then(|v| v.parse().ok()).unwrap_or(0);
-                let mut v = vec![s(&who, Strong), s("'s poll ", Plain), s(&question, Strong), s(" has closed!", Plain)];
+                let mut v = vec![s("Le sondage de ", Plain), s(&who, Strong), s(" ", Plain), s(&question, Strong), s(" est terminé !", Plain)];
                 if let (Some(gagnant), true) = (champ("victor_answer_text"), total > 0) {
                     let pct = (votes as f32 * 100.0 / total as f32).round() as u32;
-                    v.push(s("\n", Plain)); v.push(s("The winner was ", Plain)); v.push(s(&gagnant, Strong)); v.push(s(&format!(" ({pct}%)"), Plain));
+                    v.push(s("\n", Plain)); v.push(s("Réponse gagnante : ", Plain)); v.push(s(&gagnant, Strong)); v.push(s(&format!(" ({pct}%)"), Plain));
                 }
                 ("ListBulletsIcon", muted, v)
             }
@@ -391,7 +355,7 @@ impl App {
             if let Some(b) = self.layout_embed(e, m.id.0 ^ (i as u64 * 977), CONTENT_X, start(bottom), width, out) { bottom = b + 4.0; }
         }
         if m.embeds.is_empty() && !masques {
-            if let Some(code) = super::links::invite_code(&m.content) {
+            if let Some(code) = super::links::invite_code(&m.content, &self.cfg.cdn) {
                 bottom = self.layout_invite(&code, CONTENT_X, start(bottom), width, out) + 4.0;
             }
         }
@@ -403,7 +367,7 @@ impl App {
         bottom
     }
 
-    /// Carte d'invitation (discord.gg/x) : bannière, icône, nom, en ligne / membres, ancienneté, bouton.
+    /// Carte d'invitation (`<instance>/invite/x`) : bannière, icône, nom, en ligne / membres, ancienneté, bouton.
     fn layout_invite(&self, code: &str, x: f32, top: f32, width: f32, out: &mut Vec<Part>) -> f32 {
         let ew = width.min(432.0);
         let pad = 16.0;
@@ -454,7 +418,7 @@ impl App {
         let lab = if member { "Aller sur le serveur" } else { "Rejoindre le serveur" };
         let pl = text::simple(&self.text, lab, Style::new(16.0, 600, Color::WHITE), inner, Some(1), TextAlign::Center);
         let ph = pl.height(); parts.push(Part::Para { p: pl, x: br.left, top: br.top + (br.height() - ph) / 2.0 });
-        let act = match info.guild_id.filter(|_| member) { Some(g) => Action::Liens(super::links::LA::GoTo(g)), None => Action::Ct(super::pins::CtAction::OpenLink(format!("https://discord.gg/{code}"))) };
+        let act = match info.guild_id.filter(|_| member) { Some(g) => Action::Liens(super::links::LA::GoTo(g)), None => Action::Ct(super::pins::CtAction::OpenLink(self.invite_url(&code))) };
         parts.push(Part::Hit { r: br, a: act });
         y = br.bottom + pad;
         let r = Rect::from_xywh(x, top, ew, y - top);
@@ -464,8 +428,11 @@ impl App {
         r.bottom
     }
 
+    /// « oct. 2019 » à partir d'un horodatage en ms.
     fn month_year(&self, ms: u64) -> String {
-        super::tagapercu::mois_annee(ms)
+        const M: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+        let (y, m, _) = time::civil((ms / 86_400_000) as i64);
+        format!("{} {y}", M[(m - 1) as usize])
     }
 
     pub(super) fn gif_embed(&self, e: &Embed) -> Option<String> {
@@ -481,15 +448,10 @@ impl App {
         e.video.as_ref().and_then(|m| self.video_media_url(m))
     }
 
-    /// URL lisible d'un média vidéo : proxy de Discord de préférence ; l'URL d'origine seulement si
-    /// elle est déjà sur le CDN (jamais d'hôte tiers, jamais discord.com). Faux backend : URL locale.
+    /// URL lisible d'un média vidéo : seulement un fichier servi par l'instance (jamais d'hôte tiers).
     pub(super) fn video_media_url(&self, m: &EmbedMedia) -> Option<String> {
-        let proxy = m.proxy_url.as_deref().filter(|p| !p.is_empty() && super::gifv::est_video(p));
-        if self.cfg.official {
-            return proxy.map(str::to_owned)
-                .or_else(|| Some(m.url.as_str()).filter(|u| super::gifv::est_video(u) && super::gifv::hote_discord(u)).map(str::to_owned));
-        }
-        Some(m.url.as_str()).filter(|u| super::gifv::est_video(u)).and_then(|u| self.local_url(u))
+        m.proxy_url.as_deref().into_iter().chain(std::iter::once(m.url.as_str()))
+            .filter(|u| super::gifv::est_video(u)).find_map(|u| self.local_url(u))
     }
 
     /// URL de streaming d'un embed `video` (pas YouTube : sa `video.url` est une page, pas un fichier).
@@ -507,10 +469,8 @@ impl App {
     pub(super) fn sticker_url(&self, st: &StickerItem) -> Option<String> {
         #[cfg(feature = "lottie")]
         if st.format_type == 3 { return self.local_url(&format!("{}/stickers/{}.json", self.cfg.cdn, st.id.0)); }
-        let gif = st.format_type == 4;
-        let base = if gif && self.cfg.official { "https://media.discordapp.net" } else { &self.cfg.cdn };
-        let ext = if gif { "gif" } else { "png" };
-        self.local_url(&format!("{base}/stickers/{}.{ext}?size=320", st.id.0))
+        let ext = if st.format_type == 4 { "gif" } else { "png" };
+        self.local_url(&format!("{}/stickers/{}.{ext}?size=320", self.cfg.cdn, st.id.0))
     }
 
     fn layout_sticker(&self, st: &StickerItem, x: f32, top: f32, out: &mut Vec<Part>) -> f32 {
@@ -540,7 +500,7 @@ impl App {
             let maxw = width.min(self.w - CONTENT_X - 12.0).max(1.0);
             let s = (maxw / iw).min(350.0 / ih);
             let r = Rect::from_xywh(x, top, iw * s, ih * s);
-            let url = if self.cfg.official && !a.proxy_url.is_empty() { self.proxied(&a.url, Some(&a.proxy_url), r.width(), r.height()) } else { None };
+            let url: Option<String> = None;
             out.push(Part::Image { url, fallback: None, r, radius: IMG_R, bg: Some(Color::from_rgb(16, 16, 19)) });
             out.push(Part::Circle { cx: r.center_x(), cy: r.center_y(), r: 24.0, color: Color::from_argb(160, 0, 0, 0) });
             out.push(Part::Icon { name: "PlayIcon", x: r.center_x() - 12.0, y: r.center_y() - 12.0, size: 24.0, color: Color::WHITE });
@@ -621,7 +581,7 @@ impl App {
                 let (iw, ih) = (a.width.filter(|v| *v > 0).unwrap_or(400) as f32, a.height.filter(|v| *v > 0).unwrap_or(300) as f32);
                 let sc = (bw / iw).min(300.0 / ih);
                 let r = Rect::from_xywh(bx, t, iw * sc, ih * sc);
-                let url = self.proxied(&a.url, Some(&a.proxy_url), r.width(), r.height());
+                let url = self.proxied(&a.url, Some(&a.proxy_url));
                 parts.push(Part::Image { url, fallback: None, r, radius: IMG_R, bg: Some(self.theme.c("background-mod-subtle")) });
                 bottom = r.bottom;
             } else {
@@ -655,7 +615,7 @@ impl App {
             let maxw = width.min(self.w - CONTENT_X - 12.0).max(1.0);
             let s = (maxw / iw).min(350.0 / ih).min(1.0);
             let r = Rect::from_xywh(x, top, iw * s, ih * s);
-            let vignette = self.proxied(&m.url, m.proxy_url.as_deref(), r.width(), r.height());
+            let vignette = self.proxied(&m.url, m.proxy_url.as_deref());
             let gif = self.gif_embed(e); let a_gif = gif.is_some();
             let (url, fallback) = if kind == "gifv" && gif.is_some() { (gif, vignette) } else { (vignette, None) };
             out.push(Part::Image { url, fallback, r, radius: IMG_R, bg: Some(self.theme.c("background-mod-subtle")) });
@@ -746,7 +706,7 @@ impl App {
             let (iw, ih) = (t.width.filter(|v| *v > 0).unwrap_or(80) as f32, t.height.filter(|v| *v > 0).unwrap_or(80) as f32);
             let s = (80.0 / iw).min(80.0 / ih);
             let r = Rect::from_xywh(r.right - iw * s, r.top, iw * s, ih * s);
-            let url = self.proxied(&t.url, t.proxy_url.as_deref(), r.width(), r.height());
+            let url = self.proxied(&t.url, t.proxy_url.as_deref());
             parts.push(Part::Image { url, fallback: None, r, radius: 8.0, bg: Some(self.theme.c("background-mod-subtle")) });
             r.bottom
         });
@@ -758,7 +718,7 @@ impl App {
             let (iw, ih) = (im.width.filter(|v| *v > 0).unwrap_or(16) as f32, im.height.filter(|v| *v > 0).unwrap_or(9) as f32);
             let s = (inner / iw).min(344.0 / ih);
             let r = Rect::from_xywh(tx, y, iw * s, ih * s);
-            let url = self.proxied(&im.url, im.proxy_url.as_deref(), r.width(), r.height());
+            let url = self.proxied(&im.url, im.proxy_url.as_deref());
             parts.push(Part::Image { url, fallback: None, r, radius: 12.0, bg: Some(self.theme.c("background-mod-subtle")) });
             if !video { parts.push(Part::Media(super::media::MP::Tap { r, key: im.url.clone() })); }
             if video {
@@ -1024,42 +984,47 @@ mod tests {
 #[cfg(test)]
 mod tests_proxy {
     use super::*;
+    const INST: &str = "https://fenix.example";
+    fn app() -> App { App::new(phx_core::Config::fenix(INST), "midnight") }
     #[test]
     fn choix_des_urls_animees() {
-        let mut app = App::new(phx_core::Config::discord(), "midnight");
+        let mut app = app();
         let mut utilisateur = User { avatar: Some("a_hash".into()), ..Default::default() };
-        assert!(app.avatar_url(&utilisateur).contains("a_hash.gif?"));
+        assert!(app.avatar_url(&utilisateur).starts_with("https://fenix.example/avatars/0/a_hash.gif?"));
         app.set.lecture_auto = false;
         assert!(app.avatar_url(&utilisateur).contains("a_hash.png?"));
-        utilisateur.avatar = Some("fixe".into());
-        app.set.lecture_auto = true;
-        assert!(app.avatar_url(&utilisateur).contains("fixe.png?"));
-        assert!(app.emoji_url(Id(7), true).contains("/7.webp?size=48&animated=true"));
-        assert!(!app.emoji_url(Id(7), false).contains("animated"));
+        utilisateur.avatar = None;
+        assert_eq!(app.avatar_url(&utilisateur), "https://fenix.example/embed/avatars/0.png");
+        assert_eq!(app.emoji_url(Id(7), true), "https://fenix.example/emojis/7.gif");
+        assert_eq!(app.emoji_url(Id(7), false), "https://fenix.example/emojis/7.png");
     }
     #[test]
     fn url_des_autocollants_par_format() {
-        let app = App::new(phx_core::Config::discord(), "midnight");
+        let app = app();
         let url = |f| app.sticker_url(&StickerItem { id: Id(9), name: "x".into(), format_type: f }).unwrap();
-        assert!(url(1).contains("/stickers/9.png"));
-        assert!(url(2).contains("/stickers/9.png"));
-        assert!(url(4).contains("media.discordapp.net/stickers/9.gif"));
+        assert!(url(1).starts_with("https://fenix.example/stickers/9.png"));
+        assert!(url(4).starts_with("https://fenix.example/stickers/9.gif"));
         #[cfg(feature = "lottie")]
         assert!(url(3).ends_with("/stickers/9.json"));
+    }
+    #[test]
+    fn medias_externes_bloques() {
+        let app = app();
+        assert_eq!(app.local_url("https://fenix.example/attachments/1/2/a.png?hm=k").as_deref(), Some("https://fenix.example/attachments/1/2/a.png?hm=k"));
+        assert_eq!(app.local_url("https://ailleurs.example/a.png"), None);
+        assert_eq!(app.proxied("https://ailleurs.example/a.png", Some("https://fenix.example/p/a.png")).as_deref(), Some("https://fenix.example/p/a.png"));
     }
     fn media(url: &str, proxy: Option<&str>) -> EmbedMedia {
         EmbedMedia { url: url.into(), proxy_url: proxy.map(str::to_owned), width: Some(320), height: Some(240) }
     }
     #[test]
     fn selection_des_url_video_et_gifv() {
-        let app = App::new(phx_core::Config::discord(), "midnight");
-        // gifv Tenor : mp4 via le proxy, jamais l'hôte tiers
-        let gifv = Embed { kind: Some("gifv".into()), video: Some(media("https://media.tenor.com/x/a.mp4", Some("https://images-ext-1.discordapp.net/external/h/https/media.tenor.com/x/a.mp4"))), ..Default::default() };
-        assert_eq!(app.gifv_mp4(&gifv).as_deref(), Some("https://images-ext-1.discordapp.net/external/h/https/media.tenor.com/x/a.mp4"));
-        let sans_proxy = Embed { kind: Some("gifv".into()), video: Some(media("https://media.tenor.com/x/a.mp4", None)), ..Default::default() };
-        assert_eq!(app.gifv_mp4(&sans_proxy), None);
-        // CDN Discord : URL signée conservée telle quelle
-        let cdn = "https://cdn.discordapp.com/attachments/1/2/v.mp4?ex=65&is=66&hm=ab";
+        let app = app();
+        // gifv d'un hôte tiers : jamais chargé directement
+        let gifv = Embed { kind: Some("gifv".into()), video: Some(media("https://media.tenor.com/x/a.mp4", None)), ..Default::default() };
+        assert_eq!(app.gifv_mp4(&gifv), None);
+        // fichier de l'instance : URL signée conservée telle quelle
+        let cdn = "https://fenix.example/attachments/1/2/v.mp4?hm=ab";
         let direct = Embed { kind: Some("video".into()), video: Some(media(cdn, None)), ..Default::default() };
         assert_eq!(app.video_embed_url(&direct).as_deref(), Some(cdn));
         // YouTube : page d'intégration, pas un fichier
@@ -1072,13 +1037,6 @@ mod tests_proxy {
         assert_eq!(app.video_attachment_url(&a).as_deref(), Some(cdn));
         a.content_type = Some("image/png".into());
         assert_eq!(app.video_attachment_url(&a), None);
-    }
-    #[test]
-    fn proxy_conserve_les_parametres_signes() {
-        let u = proxy_resize("https://media.discordapp.net/attachments/1/2/a.gif?ex=65&is=66&hm=ab", 300, 200);
-        assert_eq!(u, "https://media.discordapp.net/attachments/1/2/a.gif?ex=65&is=66&hm=ab");
-        assert!(proxy_resize("https://x/a.png", 1, 2).starts_with("https://x/a.png?format=webp"));
-        assert!(!u.contains("webp"));
     }
     // images minuscules générées avec ImageMagick : webp statique, GIF animé de 2 images
     const GIF: &[u8] = &[71,73,70,56,57,97,8,0,6,0,240,0,0,255,0,0,0,0,0,33,249,4,0,0,0,0,0,33,255,11,78,69,84,83,67,65,80,69,50,46,48,3,1,0,0,0,44,0,0,0,0,8,0,6,0,0,2,6,132,143,169,203,125,5,0,33,249,4,0,10,0,0,0,44,0,0,0,0,8,0,6,0,128,0,0,255,0,0,0,2,6,132,143,169,203,125,5,0,59];
@@ -1133,8 +1091,8 @@ mod tests_arrivee {
         assert!(a_coucou(&app.layout_system(&mk(&autre), 0.0, 300.0).0));
     }
     #[test]
-    fn phrase_officielle_fr() {
-        assert_eq!(JOIN[11], ("Contents de te voir, ", "."));
+    fn phrases_d_arrivee() {
+        assert!(JOIN.iter().all(|(a, b)| !a.is_empty() || !b.is_empty()));
     }
 }
 

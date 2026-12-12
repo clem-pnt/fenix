@@ -467,19 +467,15 @@ impl App {
         let w = self.w;
         let left = 28.0;
         let cy = y + ROW / 2.0;
-        self.avatar_deco(c, u, left, cy - 16.0, 32.0, kind == 1);
+        self.avatar(c, u, left, cy - 16.0, 32.0, kind == 1);
         let tx = 71.0;
         let btns_w = if kind == 1 { 100.0 } else { 100.0 };
         let maxw = w - 16.0 - btns_w - tx;
         let sub = if kind == 1 { self.activite_ligne(u.id) } else { None };
         let two = kind != 1 || sub.is_some();
         let base = if two { y + 26.0 } else { cy + 6.5 };
-        // zone de la ligne posée avant le tag (qui garde sa propre zone par-dessus)
         self.hits.push((Rect::from_xywh(16.0, y, w - 32.0, ROW), Action::Friends(FA::Profile(u.id))));
-        let nw = self.draw_display_name(c, u, tx, base, 16.5, maxw);
-        if let Some(t) = u.primary_guild.clone().filter(|p| p.identity_enabled && p.tag.is_some()) {
-            if nw + 60.0 < maxw { self.guild_tag_sized(c, &t, tx + nw + 6.0, base, 13.0); }
-        }
+        self.draw_display_name(c, u, tx, base, 16.5, maxw);
         if kind != 1 {
             ui::label_bl(c, &self.text, &u.username, tx, y + 47.0, self.st(13.5, 500, "text-muted"), maxw);
         } else if let Some((icone, texte)) = sub {
@@ -585,7 +581,7 @@ impl App {
         let (msg, tok) = match &self.friends.result {
             Some(Ok(n)) => (format!("C'est fait ! Ta demande d'ami a été envoyée à {n}."), "text-feedback-positive"),
             Some(Err(e)) => (e.clone(), "text-feedback-critical"),
-            None => ("Tu peux ajouter des amis grâce à leur nom d'utilisateur Discord. Attention aux majuscules !".into(), "text-muted"),
+            None => ("Tu peux ajouter des amis grâce à leur nom d'utilisateur. Attention aux majuscules !".into(), "text-muted"),
         };
         let p = text::simple(&self.text, &msg, self.st(13.0, 500, tok), w - 32.0, Some(3), TextAlign::Left);
         p.paint(c, (16.0, y)); y += p.height() + 20.0;

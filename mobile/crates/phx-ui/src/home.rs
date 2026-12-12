@@ -409,7 +409,7 @@ impl App {
         }
         ui::stroke_rrect(c, art, 9.0, 0.9, white(0.12));
         let tx = art.right + 9.8;
-        self.avatar_deco(c, u, tx, cr.top + 8.0, 28.0, true);
+        self.avatar(c, u, tx, cr.top + 8.0, 28.0, true);
         let nom_w = cr.right - tx - 12.0;
         ui::label_bl(c, &self.text, u.display_name(), tx, cr.top + 51.0, self.st(15.0, 500, "text-default"), nom_w);
         let texte = if a.kind == 4 { a.state.clone().unwrap_or_default() } else { a.name.clone() };
@@ -424,18 +424,6 @@ impl App {
     fn dm_row(&mut self, c: &Canvas, dm: &Channel, left: f32, ry: f32, right: f32, me: Option<Id>) {
         let avatar_y = ry + 12.2;
         let name_bl = ry + 13.0 + 11.7;
-        // plaque du correspondant (MP seulement) : ligne arrondie à fond de palette, mesurée sur l'officiel
-        let plaque = if dm.kind == ChannelType::Dm {
-            match dm.recipients.first().cloned() {
-                Some(u) => {
-                    let pr = Rect::from_xywh(left - 8.5, ry + 2.2, self.w - 9.0 - (left - 8.5), 51.0);
-                    let ok = self.dessiner_plaque(c, pr, 16.0, &u);
-                    if ok { ui::stroke_rrect(c, pr.with_inset((0.45, 0.45)), 16.0, 0.9, white(0.12)); }
-                    ok
-                }
-                None => false,
-            }
-        } else { false };
         let sub_bl = name_bl + 19.0;
         let is_group = dm.kind == ChannelType::GroupDm;
         if is_group {
@@ -447,17 +435,12 @@ impl App {
                 self.avatar(c, b, bx, by, 19.6, false);
             }
         } else if let Some(u) = dm.recipients.first().cloned() {
-            self.avatar_deco(c, &u, left, avatar_y - 2.8, 32.0, true);
+            self.avatar(c, &u, left, avatar_y - 2.8, 32.0, true);
         }
         let tx = left + 32.0 + 10.7;
         // horodatage + épingle à droite
         let ts = dm.last_message_id.map(|m| self.clock.short_ago(m.timestamp_ms() as i64)).unwrap_or_default();
         let st_t = self.st(12.0, 500, "text-muted");
-        if plaque && !ts.is_empty() {
-            // pastille sombre derrière l'horodatage pour rester lisible sur l'image
-            let w0 = ui::measure(&self.text, &ts, st_t).0;
-            ui::rrect(c, Rect::from_xywh(right - 4.3 - w0 - 6.0, name_bl - 18.0, w0 + 12.0, 21.0), 6.0, ui::alpha(Color::BLACK, 0.5));
-        }
         let tw = ui::label_bl_right(c, &self.text, &ts, right - 4.3, name_bl - 1.8, st_t);
         let mut name_right = right - 4.3 - tw - 6.0;
         if self.store.pinned_dms.contains(&dm.id) {
@@ -470,16 +453,8 @@ impl App {
             _ => (dm.recipients.first().map(|u| u.display_name().to_string()).unwrap_or_default(), dm.recipients.first().cloned()),
         };
         let unread = self.store.unread(dm);
-        let name_st = {
-            let mut s = self.st(16.0, if unread { 600 } else { 500 }, if unread { "text-strong" } else { "text-muted" });
-            if user.as_ref().and_then(|u| u.display_name_styles.as_ref()).is_some() { s.weight = 800; s.italic = true; }
-            s
-        };
-        // tag de serveur
-        let tag = user.as_ref().and_then(|u| u.primary_guild.clone()).filter(|p| p.identity_enabled && p.tag.is_some());
-        let tag_w = tag.as_ref().map(|t| 18.0 + ui::measure(&self.text, t.tag.as_deref().unwrap_or(""), self.st(14.0, 600, "text-default")).0 + 4.0).unwrap_or(0.0);
-        let nw = ui::label_bl(c, &self.text, &title, tx, name_bl, name_st, (name_right - tx - if tag.is_some() { tag_w + 4.0 } else { 0.0 }).max(10.0));
-        if let (Some(t), Some(u)) = (tag, user.as_ref()) { self.guild_tag(c, u, &t, tx + nw + 4.0, name_bl); }
+        let name_st = self.st(16.0, if unread { 600 } else { 500 }, if unread { "text-strong" } else { "text-muted" });
+        ui::label_bl(c, &self.text, &title, tx, name_bl, name_st, (name_right - tx).max(10.0));
         // sous-titre : statut perso (bots), jeu, ou dernier message
         let sub_st = self.st(15.0, 500, "text-muted");
         let mut sx = tx;
@@ -518,70 +493,23 @@ impl App {
         }
     }
 
-    /// Badge de tag de serveur : fond arrondi, icône du badge, texte.
-    fn guild_tag(&mut self, c: &Canvas, _u: &User, t: &PrimaryGuild, x: f32, baseline: f32) -> f32 { self.guild_tag_sized(c, t, x, baseline, 14.0) }
-
-    pub(crate) fn guild_tag_sized(&mut self, c: &Canvas, t: &PrimaryGuild, x: f32, baseline: f32, size: f32) -> f32 {
-        let k = size / 14.0;
-        let text = t.tag.clone().unwrap_or_default();
-        let st = self.st(size, 600, "text-default");
-        let (tw, _) = ui::measure(&self.text, &text, st);
-        let r = Rect::from_xywh(x, baseline - 15.5 * k, (4.0 + 13.0 + 2.0 + 4.0) * k + tw, 18.6 * k);
-        ui::rrect(c, r, 4.0 * k, self.theme.c("background-mod-normal"));
-        if let Some(b) = &t.badge {
-            // CDN réel : /clan-badges/<serveur>/<badge>.png (le faux backend garde son chemin)
-            let url = match (self.cfg.official, t.identity_guild_id) {
-                (true, Some(g)) => format!("{}/clan-badges/{}/{}.png?size=32", self.cfg.cdn, g.0, b),
-                _ => format!("{}/guild-tag-badges/{}.png", self.cfg.cdn, b),
-            };
-            if let Some(img) = self.image(&url) { ui::image_rrect(c, &img, Rect::from_xywh(r.left + 3.5 * k, r.top + 2.7 * k, 13.0 * k, 13.0 * k), 0.0); }
-        }
-        ui::label_bl(c, &self.text, &text, r.left + 19.5 * k, baseline, st, tw + 2.0);
-        self.tag_zone(r.with_outset((3.0, 6.0)), t);
-        r.width()
-    }
-
-    /// Avatar avec décoration éventuelle et pastille de statut.
-    pub(crate) fn avatar_deco(&mut self, c: &Canvas, u: &User, x: f32, y: f32, size: f32, status: bool) {
-        self.avatar(c, u, x, y, size, status);
-        if let Some(d) = &u.avatar_decoration_data {
-            let url = format!("{}/avatar-decoration-presets/{}.png", self.cfg.cdn, d.asset);
-            if let Some(img) = self.image(&url) {
-                let ds = size * 1.2 * 1.08;
-                c.save();
-                let r = Rect::from_xywh(x + size / 2.0 - ds / 2.0, y + size / 2.0 - ds / 2.0, ds, ds);
-                c.draw_image_rect(&img, None, r, &Paint::default());
-                c.restore();
-                if status { self.status_dot(c, u.id, x, y, size); }
-            }
-        }
-    }
-
     fn draw_user_panel(&mut self, c: &Canvas) {
-        let Some(mut me) = self.store.me.clone() else { return };
-        // tag et plaque : READY les fournit, sinon les messages où j'apparais (annuaire des utilisateurs)
-        if let Some(u) = self.store.users.get(&me.id) {
-            if me.primary_guild.is_none() { me.primary_guild = u.primary_guild.clone(); }
-            if me.collectibles.is_none() { me.collectibles = u.collectibles.clone(); }
-        }
+        let Some(me) = self.store.me.clone() else { return };
         let w = self.w;
         let bottom = self.h - self.inset_bottom - 8.0;
         let r = Rect::from_xywh(16.0, bottom - 56.0, w - 32.0, 56.0);
         ui::rrect(c, r, 20.0, self.theme.c("background-surface-high"));
-        // plaque de pseudo (rendu commun)
-        self.dessiner_plaque(c, r, 20.0, &me);
         ui::stroke_rrect(c, r.with_inset((0.45, 0.45)), 20.0, 0.9, white(0.12));
         // avatar débordant
         let asz = 52.0;
         let ax = r.left - 1.2; let ay = r.top + (r.height() - asz) / 2.0 + 1.0;
-        self.avatar_deco(c, &me, ax, ay, asz, false);
+        self.avatar(c, &me, ax, ay, asz, false);
         self.status_dot(c, me.id, ax, ay, asz);
         let tx = r.left + 71.3 - 16.0 + 16.0 - 16.0 + 16.0;
         let tx = tx.max(ax + asz + 12.0);
-        let nst = { let mut s = self.st(16.0, 800, "text-strong"); s.italic = me.display_name_styles.is_some(); s };
+        let nst = self.st(16.0, 800, "text-strong");
         let nw = ui::label_bl(c, &self.text, me.display_name(), tx, r.top + 24.4, nst, 120.0);
-        let mut nx = tx + nw + 5.0;
-        if let Some(t) = me.primary_guild.clone().filter(|p| p.identity_enabled) { nx += self.guild_tag(c, &me, &t, nx, r.top + 24.4) + 6.0; }
+        let nx = tx + nw + 5.0;
         self.icons.draw(c, "ChevronSmallDownIcon", nx, r.top + 9.0, 18.0, self.theme.c("icon-default"));
         if let Some(cs) = self.store.custom_status(me.id).cloned() {
             let mut sx = tx;

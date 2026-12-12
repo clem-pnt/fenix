@@ -250,7 +250,7 @@ impl App {
         // les présences de la liste alimentent aussi les pastilles ailleurs
         let pres: Vec<(Id, String)> = ml.items.iter().flatten().filter_map(|i| if let MItem::Member(m) = i { Some((m.user.id, m.status.clone())) } else { None }).collect();
         for (u, s) in pres { self.store.presences.insert(u, s); }
-        // plaque (et tag) des membres : gardées dans l'annuaire, comme pour les messages
+        // membres : gardés dans l'annuaire, comme pour les messages
         let vus: Vec<User> = ml.items.iter().flatten().filter_map(|i| if let MItem::Member(m) = i { Some(m.user.clone()) } else { None }).collect();
         for u in &vus { phx_core::store::note_user(&mut self.store.users, u); }
     }
@@ -282,7 +282,8 @@ impl App {
 
     /// Lien d'invitation affiché, copié, partagé ou envoyé (avec l'événement partagé s'il y en a un).
     pub(crate) fn lien_invitation(&self, code: &str) -> String {
-        match self.gui.inv_event { Some(e) => format!("https://discord.gg/{code}?event={}", e.0), None => format!("https://discord.gg/{code}") }
+        let lien = self.invite_url(code);
+        match self.gui.inv_event { Some(e) => format!("{lien}?event={}", e.0), None => lien }
     }
 
     /// Partager un événement : feuille « Inviter un ami » sur le salon de l'événement (sinon le salon d'invitation par défaut).
@@ -315,10 +316,9 @@ impl App {
 
     fn creer_invitation(&mut self) {
         let Some(ch) = self.gui.inv_ch else { return };
-        let guild = self.store.channel(ch).and_then(|c| c.guild_id);
         self.gui.invite = Some(Err("Création du lien…".into())); self.gui.invite_copied = false;
         self.gui.inv_made = (self.gui.inv_age, self.gui.inv_uses);
-        self.cmd(Command::CreateInvite { channel: ch, guild, max_age: self.gui.inv_age, max_uses: self.gui.inv_uses, location: self.gui.inv_loc.to_string() });
+        self.cmd(Command::CreateInvite { channel: ch, max_age: self.gui.inv_age, max_uses: self.gui.inv_uses });
     }
 
     pub(crate) fn guild_event_invite(&mut self, r: Result<String, String>) { self.gui.invite = Some(r); self.gui.invite_copied = false; }

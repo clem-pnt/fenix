@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn detecte_json() {
-        assert!(est_lottie("https://cdn.discordapp.com/stickers/1.json"));
+        assert!(est_lottie("https://fenix.example/stickers/1.json"));
         assert!(est_lottie("http://x/stickers/1.JSON?size=160"));
         assert!(!est_lottie("http://x/stickers/1.png"));
     }

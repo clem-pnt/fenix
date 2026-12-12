@@ -620,13 +620,6 @@ impl App {
             ui::label_vc(c, &self.text, "Aucune application", marge, y, 30.0, self.st(15.0, 500, "text-muted"), cw);
             y += 40.0;
         }
-        // activités : pas de données, annoncées comme à venir
-        ui::label_vc(c, &self.text, "Activités", marge, y, 32.0, titre, cw);
-        let st = self.st(12.0, 600, "text-muted");
-        let (tw, _) = ui::measure(&self.text, "Bientôt", st);
-        let tag = Rect::from_xywh(marge + 112.0, y + 5.0, tw + 20.0, 22.0);
-        ui::rrect(c, tag, 11.0, self.theme.c("background-mod-subtle"));
-        ui::label_centered(c, &self.text, "Bientôt", tag, st, Some(1));
         c.restore();
     }
 

@@ -1,4 +1,4 @@
-//! Adaptation du format réel de Discord (client utilisateur) vers le modèle de l'appli.
+//! Adaptation du format réel de l'API (client utilisateur) vers le modèle de l'appli.
 //! Le READY réel dédoublonne les utilisateurs (`users` + `recipient_ids`/`user_id`), range les
 //! infos des serveurs dans `properties`, et code les réglages en protobuf (`user_settings_proto`).
 use serde_json::{json, Map, Value};
@@ -158,7 +158,7 @@ fn permissions_full(g: &Value, me: &str) -> Perms {
 #[cfg(test)]
 fn hidden_channels(g: &Value, me: &str) -> Vec<String> { permissions(g, me).0 }
 
-/// Date UTC actuelle au format ISO (comparable lexicographiquement aux `end_time` de Discord).
+/// Date UTC actuelle au format ISO (comparable lexicographiquement aux `end_time` de l'API).
 fn iso_now_utc() -> String {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     let (days, rem) = (s.div_euclid(86400), s.rem_euclid(86400));

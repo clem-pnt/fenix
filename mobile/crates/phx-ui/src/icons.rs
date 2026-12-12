@@ -1,4 +1,4 @@
-//! Icônes vectorielles du design system Discord (viewBox 24x24), dessinées à la taille voulue.
+//! Icônes vectorielles (viewBox 24x24), dessinées à la taille voulue.
 use skia_safe::{Canvas, Color, Paint, Path, PathFillType, Rect, RRect};
 use std::collections::HashMap;
 

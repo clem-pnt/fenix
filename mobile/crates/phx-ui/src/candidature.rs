@@ -3,7 +3,7 @@
 //!   paragraphe, choix multiple ; « Terminer » estompé tant qu'une réponse obligatoire manque) ;
 //! - boîte « Ta candidature est en attente ! » (« Compris », « Retirer la candidature ») et boîte de refus ;
 //! - le serveur en attente vit dans le rail (pastille horloge, groupe sablier) : `Store.join_requests`.
-//! Formats (docs.discord.food, SUPPOSÉ) : GET /guilds/{id}/member-verification, PUT/DELETE /guilds/{id}/requests/@me.
+//! Formats (SUPPOSÉ) : GET /guilds/{id}/member-verification, PUT/DELETE /guilds/{id}/requests/@me.
 //! Le même formulaire sert au serveur qui n'a qu'un écran de règles (membre `pending`).
 use super::*;
 use super::friends::Touch;

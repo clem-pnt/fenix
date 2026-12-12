@@ -78,18 +78,8 @@ impl App {
             let (img, vid) = (ct.starts_with("image/"), ct.starts_with("video/"));
             if !img && !vid { continue; }
             let (iw, ih) = (a.width.filter(|v| *v > 0).unwrap_or(if vid { 16 } else { 400 }) as f32, a.height.filter(|v| *v > 0).unwrap_or(if vid { 9 } else { 300 }) as f32);
-            let official = self.cfg.official && !a.proxy_url.is_empty();
-            let full = if img {
-                if official {
-                    // proxy média à la taille de l'écran (jamais plus grand que l'original)
-                    let (fw, _) = fit(iw, ih);
-                    let k = (self.density * fw / iw).min(1.0);
-                    Some(super::msgparts::proxy_resize(&a.proxy_url, (iw * k).round() as u32, (ih * k).round() as u32))
-                } else { self.local_url(&a.url) }
-            } else if official {
-                Some(super::msgparts::proxy_resize(&a.proxy_url, (fit(iw, ih).0 * self.density) as u32, (fit(iw, ih).1 * self.density) as u32))
-            } else { None };
-            let thumb_prefix = if official { Some(a.proxy_url.clone()) } else { self.local_url(&a.url) };
+            let full = if img { self.local_url(&a.url) } else { None };
+            let thumb_prefix = self.local_url(&a.url);
             out.push(GItem { key: a.url.clone(), full, thumb_prefix, file: self.attachment_file_url(a), name: a.filename.clone(), mime: ct, w: iw, h: ih, video: vid });
         }
         for e in &m.embeds {
@@ -98,16 +88,12 @@ impl App {
             let Some(im) = im else { continue };
             let (iw, ih) = (im.width.filter(|v| *v > 0).unwrap_or(400) as f32, im.height.filter(|v| *v > 0).unwrap_or(300) as f32);
             let local = self.local_url(&im.url);
-            let full = match im.proxy_url.as_deref().filter(|p| self.cfg.official && !p.is_empty()) {
-                Some(p) => { let (fw, fh) = fit(iw, ih);
-                    Some(super::msgparts::proxy_resize(p, (fw * self.density).round() as u32, (fh * self.density).round() as u32)) }
-                None => local.clone(),
-            };
+            let full = self.proxied(&im.url, im.proxy_url.as_deref());
             let full = self.gif_embed(e).or(full);
-            let thumb_prefix = im.proxy_url.clone().filter(|p| self.cfg.official && !p.is_empty()).or(local.clone());
+            let thumb_prefix = full.clone().or(local.clone());
             let name = im.url.split('?').next().and_then(|u| u.rsplit('/').next()).filter(|n| n.contains('.')).unwrap_or("image.png").to_string();
             let mime = mime_of(&name);
-            out.push(GItem { key: im.url.clone(), full, thumb_prefix, file: if self.cfg.official { Some(im.url.clone()) } else { local }, name, mime, w: iw, h: ih, video: false });
+            out.push(GItem { key: im.url.clone(), full, thumb_prefix, file: local, name, mime, w: iw, h: ih, video: false });
         }
         for st in m.sticker_items.iter().take(3) {
             if st.format_type == 3 { continue; }

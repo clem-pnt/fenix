@@ -9,11 +9,10 @@ pub(crate) enum SA {
     Avatar, Compte, Modifier(Edition), Champ(usize), Enregistrer, Effacer(usize), Oeil(usize), Avertir, FermerAvis,
     ModifierProfil, OpenSettings, CloseSettings, Appearance, Theme(&'static str), Zoom(u8), LectureAuto, Langues, Langue(&'static str), Appareils, AskSession(String), AskSessions, ConfirmSessions, CancelSessions, AskLogout, CancelLogout, Logout, RechercherMaj, Version, Info, Neutral,
     Conf(super::confidentialite::CA),
-    Applis(super::applis::AA),
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Page { Main, Appearance, Langue, Compte, Appareils, Edition(Edition), Conf(super::confidentialite::ConfPage), Applis(super::applis::AppPage) }
+pub(super) enum Page { Main, Appearance, Langue, Compte, Appareils, Edition(Edition), Conf(super::confidentialite::ConfPage) }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Edition { Affichage, Utilisateur, MotDePasse }
@@ -93,12 +92,10 @@ impl App {
         if self.set.sheet_anim.target == 0.0 { self.set.sheet = false; }
         if self.set.page_anim.target == 0.0 { self.set.page = None; }
     }
-    pub(super) fn ouvrir_page_applis(&mut self, p: super::applis::AppPage) { self.ouvrir_sous_page(Page::Applis(p)); }
     pub(super) fn ouvrir_page_conf(&mut self, p: super::confidentialite::ConfPage) { self.ouvrir_sous_page(Page::Conf(p)); }
     pub(crate) fn settings_back(&mut self) -> bool {
         if self.set.envoi { return true; }
         if self.conf_dialogue_ouvert() { self.conf_fermer_dialogue(); return true; }
-        if self.applis_feuille_ouverte() { self.applis_fermer_feuille(); return true; }
         if self.set.avis { self.set.avis = false; return true; }
         if self.set.confirm_logout { self.set.confirm_logout = false; return true; }
         if self.set.confirm_session.is_some() { self.set.confirm_session = None; return true; }
@@ -110,7 +107,6 @@ impl App {
             }
             // Compte ouvert depuis Appareils (lien « changer ton mot de passe ») : la pile compte deux niveaux.
             Some(Page::Compte) if self.set.parent_scrolls.len() >= 2 => { self.revenir_page(Page::Appareils); true }
-            Some(Page::Applis(p)) => { self.revenir_page(match p { super::applis::AppPage::Permissions => Page::Applis(super::applis::AppPage::Detail), super::applis::AppPage::Detail => Page::Applis(super::applis::AppPage::Liste), super::applis::AppPage::Liste => Page::Main }); true }
             Some(Page::Conf(p)) => { self.revenir_page(p.parent().map(Page::Conf).unwrap_or(Page::Main)); true }
             Some(Page::Compte) | Some(Page::Appearance) | Some(Page::Appareils) => { self.revenir_page(Page::Main); true }
             Some(Page::Main) if self.set.page_anim.target > 0.0 => { self.set.page_anim.target = 0.0; true }
@@ -243,7 +239,7 @@ impl App {
     }
 
     pub(super) fn settings_scrollable(&self) -> bool {
-        self.set.page.is_some() && self.set.scroll.max > 0.0 && !self.set.confirm_logout && self.set.confirm_session.is_none() && !self.set.sheet && !self.set.avis && !self.conf_dialogue_ouvert() && !self.applis_feuille_ouverte()
+        self.set.page.is_some() && self.set.scroll.max > 0.0 && !self.set.confirm_logout && self.set.confirm_session.is_none() && !self.set.sheet && !self.set.avis && !self.conf_dialogue_ouvert()
     }
 
     pub(super) fn reponse_compte(&mut self, erreur: Option<String>) {
@@ -286,7 +282,6 @@ impl App {
         match a {
             SA::Compte => self.ouvrir_sous_page(Page::Compte),
             SA::Conf(a) => self.conf_act(a),
-            SA::Applis(a) => self.applis_act(a),
             SA::Appareils => {
                 // une seule requête à l'ouverture (touche sur l'erreur : nouvel essai)
                 if self.set.page != Some(Page::Appareils) { self.ouvrir_sous_page(Page::Appareils); }
@@ -363,7 +358,6 @@ impl App {
         if self.set.sheet { self.draw_status_sheet(c); }
         if self.set.confirm_logout { self.draw_logout_confirm(c); }
         if self.set.confirm_session.is_some() { self.draw_appareil_confirm(c); }
-        if self.applis_feuille_ouverte() { self.draw_applis_feuille(c); }
         if self.conf_dialogue_ouvert() { self.draw_conf_dialogue(c); }
     }
 
@@ -586,7 +580,6 @@ impl App {
             self.theme.c("icon-default"),
         );
         self.hits.push((Rect::from_xywh(0.0, top, 52.0, 60.0), Action::Settings(SA::CloseSettings)));
-        let titre_applis = if let Page::Applis(p) = page { self.titre_applis(p) } else { String::new() };
         let title = match page {
             Page::Main => "Paramètres",
             Page::Appearance => "Apparence",
@@ -595,7 +588,6 @@ impl App {
             Page::Appareils => "Appareils",
             Page::Edition(e) => e.titre(),
             Page::Conf(p) => p.titre(),
-            Page::Applis(_) => &titre_applis,
         };
         ui::label_vc(c, &self.text, title, 56.0, top + 8.0, 52.0, self.st(17.0, 600, "text-strong"), w - 72.0);
         if let Page::Edition(e) = page {
@@ -619,11 +611,7 @@ impl App {
                             ("UserCircleIcon", "Compte", "", SA::Compte),
                             ("UserIcon", "Contenu et social", "", SA::Conf(super::confidentialite::CA::Ouvrir(super::confidentialite::ConfPage::Contenu))),
                             ("ShieldIcon", "Données et confidentialité", "", SA::Conf(super::confidentialite::CA::Ouvrir(super::confidentialite::ConfPage::Donnees))),
-                            ("GroupIcon", "Centre familial", "", SA::Neutral),
                             ("ScreenIcon", "Appareils", "", SA::Appareils),
-                            ("LinkIcon", "Applications connectées", "", SA::Applis(super::applis::AA::Ouvrir)),
-                            ("VideoIcon", "Clips", "", SA::Conf(super::confidentialite::CA::Ouvrir(super::confidentialite::ConfPage::Clips))),
-                            ("AppsIcon", "Scanner le code QR", "", SA::Neutral),
                         ],
                     );
                     let status = match self.my_status().as_str() {
@@ -642,7 +630,6 @@ impl App {
                             ("UserCircleIcon", "Statut", status, SA::OpenStatus),
                         ],
                     );
-                    y = self.carte(c, y, "Nouveautés", &[("CircleInformationIcon", "Nouveautés", "", SA::Neutral)]);
                     y = self.carte(c, y, "", &[("DoorExitIcon", "Déconnexion", "", SA::AskLogout)]);
                     let etat_maj = if self.maj.message.is_empty() && self.maj.verifie { "À jour".into() } else { self.maj.message.clone() };
                     y = self.carte(
@@ -650,7 +637,7 @@ impl App {
                         y,
                         "Paramètres des développeurs",
                         &[
-                            ("GameControllerIcon", "Version de l'application", &format!("Fenix {}", crate::maj::nom_version()), SA::Version),
+                            ("CircleInformationIcon", "Version de l'application", &format!("Fenix {}", crate::maj::nom_version()), SA::Version),
                             ("ChannelListMagnifyingGlassIcon", "Rechercher une mise à jour", &etat_maj, SA::RechercherMaj),
                             ("MobilePhoneIcon", "Infos de l'appareil", phx_core::ident::model(), SA::Info),
                             ("ClipboardCheckIcon", "Infos du client", "", SA::Neutral),
@@ -661,8 +648,7 @@ impl App {
                 }
                 Page::Compte => y = self.dessiner_compte(c, y),
                 Page::Appareils => y = self.dessiner_appareils(c, y),
-                Page::Conf(p) => y = self.dessiner_conf(c, y, p, header),
-                Page::Applis(p) => y = self.dessiner_applis(c, y, p),
+                Page::Conf(p) => y = self.dessiner_conf(c, y, p),
                 Page::Appearance => {
                     let cur = self.theme.name;
                     y = self.group(
@@ -792,7 +778,7 @@ impl App {
         ui::label_centered(
             c,
             &self.text,
-            "Utilise l'appli officielle pour cette action.",
+            "Cette action n'est pas encore disponible dans Fenix.",
             Rect::from_xywh(32.0, boite.top + 8.0, self.w - 64.0, 58.0),
             self.st(16.0, 500, "text-default"),
             Some(2),
@@ -1053,7 +1039,7 @@ impl App {
         match &self.set.sessions { Some(Ok(l)) => l.clone(), _ => vec![] }
     }
 
-    /// Index de la session « Cet appareil ». Discord ne donne aucun marqueur fiable :
+    /// Index de la session « Cet appareil ». L'API ne donne aucun marqueur fiable :
     /// à défaut, on prend la plus récemment utilisée dont l'OS est Android.
     fn appareil_actuel(&self) -> Option<usize> {
         let l = self.sessions_liste();
@@ -1064,7 +1050,7 @@ impl App {
     fn dessiner_appareils(&mut self, c: &Canvas, mut y: f32) -> f32 {
         let w = self.w;
         y -= 12.0;
-        let intro = "Voici tous les appareils actuellement connectés à ton compte Discord. Tu peux déconnecter tous les appareils en une fois ou séparément.\n\nSi tu remarques une activité inhabituelle sur ton compte, change le mot de passe de ton compte Discord immédiatement.";
+        let intro = "Voici tous les appareils actuellement connectés à ton compte. Tu peux déconnecter tous les appareils en une fois ou séparément.\n\nSi tu remarques une activité inhabituelle sur ton compte, change ton mot de passe immédiatement.";
         let p = text::simple(&self.text, intro, self.st(15.0, 400, "text-default").lh(19.5), w - 32.0, None, TextAlign::Left);
         p.paint(c, Point::new(16.0, y));
         y += p.height() + 22.0;

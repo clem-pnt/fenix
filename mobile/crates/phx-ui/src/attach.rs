@@ -69,7 +69,7 @@ impl App {
         for f in files {
             let gal_id = if depuis_galerie { match self.gal_attendu() { Some(None) => continue, Some(g) => g, None => None } } else { None };
             if f.bytes.len() as u64 > MAX_FILE {
-                self.attach.error = Some(format!("« {} » est trop volumineux ({}) : 10 Mo maximum sans Nitro.", f.name, upload::human_size(f.bytes.len() as u64)));
+                self.attach.error = Some(format!("« {} » est trop volumineux ({}) : 25 Mo maximum.", f.name, upload::human_size(f.bytes.len() as u64)));
                 continue;
             }
             if self.attach.drafts.len() >= 10 { self.attach.error = Some("10 fichiers au maximum par message.".into()); break; }
@@ -100,7 +100,7 @@ impl App {
 
     /// Fichier refusé par la plateforme avant lecture (trop volumineux).
     pub fn file_too_large(&mut self, name: &str, size: u64) {
-        self.attach.error = Some(format!("« {name} » est trop volumineux ({}) : 10 Mo maximum sans Nitro.", upload::human_size(size)));
+        self.attach.error = Some(format!("« {name} » est trop volumineux ({}) : 25 Mo maximum.", upload::human_size(size)));
     }
 
     /// Ouvre le panneau d'ajout (outil de capture).

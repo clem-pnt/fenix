@@ -9,7 +9,7 @@ use super::guild::GA;
 use super::tiroir::{Cle, Dim};
 use skia_safe::Point;
 
-/// Réglages protobuf `privacy` : serveurs aux MP coupés / aux demandes de message filtrées (numéros d'après discord-protos).
+/// Réglages protobuf `privacy` : serveurs aux MP coupés / aux demandes de message filtrées.
 const PRIV_RESTRICTED: &[u32] = &[8, 3];
 const PRIV_MSG_REQ: &[u32] = &[8, 16];
 /// `flags` de user_guild_settings : OPT_IN_CHANNELS_OFF (1 << 13) = montrer tous les salons du serveur.
@@ -297,7 +297,7 @@ impl App {
         let mw = ui::label_vc(c, &self.text, &format!("{} membres", g.member_count), x + 12.0, cy, 22.0, self.st(13.0, 500, "text-muted"), 160.0);
         self.hits.push((Rect::from_xywh(MARGE, cy, x + 12.0 + mw - MARGE, 22.0), Action::Guild(GA::Members)));
         // boutons : espacés régulièrement, libellé dessous
-        let mut btns: Vec<(&str, &str, GA)> = vec![("BoostGemIcon", "Boost", GA::Bientot(100))];
+        let mut btns: Vec<(&str, &str, GA)> = vec![];
         if self.invite_channel(gid).is_some() { btns.push(("UserPlusIcon", "Inviter", GA::Invite)); }
         btns.push(("BellIcon", "Notifications", GA::Notifs));
         btns.push(("SettingsIcon", "Paramètres", GA::Bientot(101)));
@@ -312,7 +312,7 @@ impl App {
             let cx = x + bw / 2.0;
             let br = Rect::from_xywh(cx - TUILE / 2.0, ty, TUILE, TUILE);
             ui::rrect(c, br, 14.0, self.theme.c("background-mod-subtle"));
-            let col = if ic == "BoostGemIcon" { Color::from_rgb(255, 115, 250) } else { self.theme.c("icon-default") };
+            let col = self.theme.c("icon-default");
             let ic = if self.icons.has(ic) { ic } else { "FriendsIcon" };
             self.icons.draw(c, ic, cx - 12.0, ty + 11.0, 24.0, col);
             let soon = matches!(a, GA::Bientot(_));

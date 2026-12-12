@@ -104,29 +104,6 @@ fn font_scale(app: &AndroidApp) -> Option<f32> {
     r.ok()
 }
 
-/// Lance CaptchaActivity (WebView hCaptcha) ; la réponse sera écrite dans `out`.
-fn start_captcha(app: &AndroidApp, sitekey: &str, rqdata: Option<&str>, out: &str) -> bool {
-    let Ok(vm) = (unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut _) }) else { return false };
-    let Ok(mut env) = vm.attach_current_thread() else { return false };
-    let act = unsafe { jni::objects::JObject::from_raw(app.activity_as_ptr() as jni::sys::jobject) };
-    let r = (|| -> jni::errors::Result<()> {
-        let intent = env.new_object("android/content/Intent", "()V", &[])?;
-        let cls = env.new_string("fr.aragonite.phoenix.CaptchaActivity")?;
-        env.call_method(&intent, "setClassName", "(Landroid/content/Context;Ljava/lang/String;)Landroid/content/Intent;", &[(&act).into(), (&cls).into()])?;
-        for (k, v) in [("sitekey", Some(sitekey)), ("rqdata", rqdata), ("out", Some(out))] {
-            if let Some(v) = v {
-                let (k, v) = (env.new_string(k)?, env.new_string(v)?);
-                env.call_method(&intent, "putExtra", "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;", &[(&k).into(), (&v).into()])?;
-            }
-        }
-        env.call_method(&act, "startActivity", "(Landroid/content/Intent;)V", &[(&intent).into()])?;
-        Ok(())
-    })();
-    if r.is_err() { let _ = env.exception_describe(); let _ = env.exception_clear(); }
-    std::mem::forget(act);
-    r.is_ok()
-}
-
 /// Modèle et version Android réels (android.os.Build), pour l'identité client.
 fn device_info(app: &AndroidApp) -> Option<(String, String, String)> {
     let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr() as *mut _) }.ok()?;
@@ -173,7 +150,7 @@ fn host() -> String {
 #[no_mangle]
 fn android_main(app: AndroidApp) {
     android_logger::init_once(android_logger::Config::default().with_max_level(log::LevelFilter::Info).with_tag("phoenix"));
-    log::info!("démarrage Discord Phoenix");
+    log::info!("démarrage de Fenix");
     // journal d'incidents : toute panique (même dans le thread réseau) y est consignée avec son emplacement
     if let Some(d) = app.internal_data_path() { phx_core::diag::set_path(d.join("incidents.txt")); }
     std::panic::set_hook(Box::new(|info| {
@@ -183,14 +160,9 @@ fn android_main(app: AndroidApp) {
     }));
     let previous = phx_core::diag::take();
     let t_start = Instant::now();
-    // identité : vrai modèle du téléphone + identifiant d'installation stable (comme device_vendor_id officiel)
-    if let Some(dir) = app.internal_data_path() {
-        let vid_path = dir.join("vendor_id");
-        let vid = std::fs::read_to_string(&vid_path).ok().filter(|v| v.len() == 36).unwrap_or_else(|| {
-            let v = phx_core::ident::uuid(); let _ = std::fs::write(&vid_path, &v); v });
-        let (model, _maker, sdk) = device_info(&app).unwrap_or(("Pixel 7".into(), "Google".into(), "35".into()));
-        phx_core::ident::set(&model, &sdk, &vid);
-    }
+    // identité envoyée à l'instance : modèle du téléphone et version d'Android
+    let (model, _maker, sdk) = device_info(&app).unwrap_or(("Android".into(), String::new(), "35".into()));
+    phx_core::ident::set(&model, &sdk);
     let mut cfg = config(&app);
     // Fenix : comptes, cache local et images toujours conservés dans le stockage privé
     let real = true;
@@ -201,7 +173,7 @@ fn android_main(app: AndroidApp) {
     ui.crash_report = previous;
     ui.font_scale = font_scale(&app).unwrap_or(1.0);
     let waker = app.create_waker();
-    // réseau : reqwest et tungstenite (rustls) ; le pont OkHttp ne servait qu'à imiter l'appli officielle de Discord
+    // réseau : reqwest et tungstenite (rustls)
     let transport: Option<std::sync::Arc<dyn phx_core::net::Transport>> = None;
     ui.connect_with(transport, move || waker.wake());
     if real {
@@ -230,7 +202,7 @@ fn android_main(app: AndroidApp) {
     // galerie du panneau « + » (permission médias, MediaStore, miniatures : galerie.rs / Galerie.java)
     let galerie = galerie::Galerie::new(&app);
     if galerie.is_some() { ui.gallery_enable(); }
-    // liens Discord et partage vers l'appli (intents VIEW / SEND, intents.rs) ; Java livre l'intent de lancement
+    // liens de l'instance et partage vers l'appli (intents VIEW / SEND, intents.rs) ; Java livre l'intent de lancement
     intents::init(&app);
     // médias : lecteur audio, galerie, partage, vidéo (media.rs / Media.java) ; pincement à deux doigts
     let media = media::Media::new(&app);
@@ -241,7 +213,6 @@ fn android_main(app: AndroidApp) {
     let mut quit = false;
     let mut combining: Option<char> = None;
     let mut first_frame = true;
-    let mut captcha_file: Option<std::path::PathBuf> = None;
     let mut save_now = false;
     let mut last_save = Instant::now();
     let periode = Duration::from_secs(6 * 3600);
@@ -260,7 +231,7 @@ fn android_main(app: AndroidApp) {
                 MainEvent::WindowResized { .. } | MainEvent::ContentRectChanged { .. } | MainEvent::RedrawNeeded { .. } => dirty = true,
                 MainEvent::ConfigChanged { .. } => { density = app.config().density().map(|d| d as f32 / 160.0).unwrap_or(density); dirty = true; }
                 MainEvent::Resume { .. } => { ouverte = true; ui.au_premier_plan(); }
-                MainEvent::Pause => { ouverte = false; save_now = true; ui.track("app_background", serde_json::json!({})); }
+                MainEvent::Pause => { ouverte = false; save_now = true; }
                 MainEvent::SaveState { .. } | MainEvent::Stop => save_now = true,
                 MainEvent::Destroy => { save_now = true; quit = true; }
                 _ => {}
@@ -315,20 +286,6 @@ fn android_main(app: AndroidApp) {
             }
         }
         dirty |= ui.pump();
-        if let Some((key, rq)) = ui.captcha_request.take() {
-            if let Some(p) = app.internal_data_path().map(|d| d.join("captcha")) {
-                let _ = std::fs::remove_file(&p);
-                if start_captcha(&app, &key, rq.as_deref(), &p.to_string_lossy()) { captcha_file = Some(p); } else { ui.captcha_result(None); }
-            }
-        }
-        if let Some(p) = &captcha_file {
-            if let Ok(t) = std::fs::read_to_string(p) {
-                let _ = std::fs::remove_file(p);
-                captcha_file = None;
-                ui.captcha_result(Some(t.trim().to_string()));
-                dirty = true;
-            }
-        }
         if let Some(inst) = ui.instance_a_sauver.take() {
             if let Some(p) = instance_path(&app) {
                 if std::fs::write(&p, &inst).is_err() { log::error!("Échec de sauvegarde de l'instance"); }

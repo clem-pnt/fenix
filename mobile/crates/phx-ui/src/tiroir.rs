@@ -107,10 +107,6 @@ pub(crate) enum Cle {
     Picker,
     /// Aperçu d'invitation (links.rs).
     Invitation,
-    /// Aperçu d'un tag de serveur (tagapercu.rs).
-    TagApercu,
-    /// Feuille d'un badge (badges.rs).
-    Badge,
 }
 
 /// Feuille posée à la dernière image.
@@ -206,7 +202,6 @@ impl App {
             Cle::Guilde(_) => Some(&mut self.gui.members_scroll),
             Cle::Profil => Some(&mut self.profile.sc),
             Cle::Picker => Some(&mut self.ux.picker_scroll),
-            Cle::Badge => Some(&mut self.bdg.sc),
             _ => None,
         }
     }
@@ -223,8 +218,6 @@ impl App {
             Cle::Actions => reprise(&mut self.ux.sheet_anim),
             Cle::Picker => { reprise(&mut self.ux.picker_anim); if self.focus == Focus::Search { self.focus = Focus::None; } }
             Cle::Invitation => reprise(&mut self.liens.inv_anim),
-            Cle::TagApercu => reprise(&mut self.tagap.anim),
-            Cle::Badge => reprise(&mut self.bdg.feuille),
         }
         self.tir.decal = Spring::new(0.0);
     }

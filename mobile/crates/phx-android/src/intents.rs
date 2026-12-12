@@ -1,4 +1,4 @@
-//! Intents entrants de PhoenixActivity : liens Discord ouverts depuis une autre appli (VIEW) et partage
+//! Intents entrants de PhoenixActivity : liens de l'instance ouverts depuis une autre appli (VIEW) et partage
 //! vers l'appli (SEND / SEND_MULTIPLE). Les rappels natifs `onLink` et `onShared` mettent les demandes en
 //! file ; la boucle native les lit (réveillée par le waker), comme le sélecteur de fichiers.
 //! Les rappels ne sont enregistrés qu'ici : la plateforme Java attend `nativeReady()` avant d'en émettre.

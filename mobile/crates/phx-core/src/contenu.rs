@@ -20,7 +20,7 @@ pub fn query_encode(s: &str) -> String {
 /// Nonce snowflake, comme le client officiel.
 fn nonce() -> String {
     let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
-    (((ms - DISCORD_EPOCH_MS) << 22) | (ms & 0x3f_ffff)).to_string()
+    (((ms - ID_EPOCH_MS) << 22) | (ms & 0x3f_ffff)).to_string()
 }
 
 /// Liste des épinglés : format 2025 `{items:[{pinned_at, message}], has_more}` ou ancien tableau de messages.
@@ -186,7 +186,7 @@ pub async fn run(api: &Api, c: Command) -> Option<Event> {
             match crate::upload::check(&files) {
                 Err(e) => diag::report("commande slash", &e),
                 Ok(()) => match crate::upload::deposer(api, channel, files).await {
-                    Err((e, _)) => diag::report("commande slash", &e),
+                    Err(e) => diag::report("commande slash", &e),
                     Ok(refs) => {
                         crate::upload::joindre_a_interaction(&mut body, refs);
                         match api.call(api.req("POST", "/interactions").json(&body), true).await {
