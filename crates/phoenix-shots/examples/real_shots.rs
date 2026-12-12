@@ -2140,7 +2140,7 @@ fn main() -> anyhow::Result<()> {
                                         }
                                         if step >= 3 {
                                             s.done = true;
-                                            s.link = Some("https://discord.gg/hTKzmak?event=1".into());
+                                            s.link = Some("https://fenix.aragonite.fr/invite/hTKzmak?event=1".into());
                                         }
                                     }
                                 });

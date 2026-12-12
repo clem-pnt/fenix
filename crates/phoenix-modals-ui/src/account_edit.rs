@@ -104,9 +104,9 @@ fn specs(flow: Flow) -> &'static [Spec] {
     }
 }
 
-pub const SCAM_ARTICLE: &str = "https://discord.com/safety/understanding-and-avoiding-common-scams";
-pub const EMAIL_ART: &str = "https://discord.com/assets/902087e396aa9987.svg";
-pub const SCAM_ART: &str = "https://cdn.discordapp.com/assets/content/971d3a140aa11a3830346a83266ea28b2f4e586e9b4f02eed4315538f6a9ebbe.svg";
+pub const SCAM_ARTICLE: &str = "https://github.com/clem-pnt/fenix";
+pub const EMAIL_ART: &str = "902087e396aa9987.svg";
+pub const SCAM_ART: &str = "971d3a140aa11a3830346a83266ea28b2f4e586e9b4f02eed4315538f6a9ebbe.svg";
 const WARN_REASONS: [u8; 2] = [0, 1];
 
 impl State {
@@ -375,7 +375,7 @@ fn hero(
         .items_center()
         .gap(z(8.))
         .child(
-            img(art)
+            img(phoenix_api::instance::asset(art))
                 .h(z(120.))
                 .max_w(z(200.))
                 .object_fit(gpui::ObjectFit::Contain),

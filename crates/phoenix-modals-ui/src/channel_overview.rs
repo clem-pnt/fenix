@@ -163,11 +163,11 @@ fn topic_block<H: ModalsHost>(s: &State, forum: bool, cx: &mut Context<H>) -> Op
     )
 }
 
-pub const ILLUSTRATION: &str = "https://discord.com/assets/b00bbf36ff21d401.svg";
+pub const ILLUSTRATION: &str = "b00bbf36ff21d401.svg";
 
 fn illustration() -> gpui::Div {
     div().mt(z(60.)).flex().justify_center().child(
-        gpui::img(SharedString::from(ILLUSTRATION))
+        gpui::img(SharedString::from(phoenix_api::instance::asset(ILLUSTRATION)))
             .w(z(280.))
             .h(z(165.)),
     )

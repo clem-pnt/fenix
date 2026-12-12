@@ -87,10 +87,10 @@ pub fn counts(guild: &Value, rules: &Value) -> Counts {
 }
 
 pub const ART: [&str; 4] = [
-    "https://discord.com/assets/22060f02ea963ef3.svg",
-    "https://discord.com/assets/d253b51d9c2ac233.svg",
-    "https://discord.com/assets/afce11491007f19a.svg",
-    "https://discord.com/assets/b5d15eff2a0074e3.svg",
+    "22060f02ea963ef3.svg",
+    "d253b51d9c2ac233.svg",
+    "afce11491007f19a.svg",
+    "b5d15eff2a0074e3.svg",
 ];
 
 fn badge(url: &'static str) -> AnyElement {
@@ -99,7 +99,7 @@ fn badge(url: &'static str) -> AnyElement {
         .flex_none()
         .rounded_full()
         .overflow_hidden()
-        .child(gpui::img(SharedString::from(url)).size(z(40.)))
+        .child(gpui::img(SharedString::from(phoenix_api::instance::asset(url))).size(z(40.)))
         .into_any_element()
 }
 

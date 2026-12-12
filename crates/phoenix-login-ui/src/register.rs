@@ -24,7 +24,7 @@ use crate::{
     login::{card, error_line, field, label, text_link},
 };
 
-pub const PRIVACY_LINK: &str = "https://discord.com/privacy";
+pub const PRIVACY_LINK: &str = "https://github.com/clem-pnt/fenix";
 pub const AGE_GATE_ARTICLE: &str = "https://github.com/clem-pnt/fenix";
 pub const UNDERAGE_LOCK: Duration = Duration::from_secs(2 * 60 * 60);
 pub const NAME_MAX: usize = 32;

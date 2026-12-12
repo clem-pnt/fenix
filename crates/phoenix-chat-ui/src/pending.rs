@@ -66,7 +66,7 @@ pub fn local_copy(
     }
 }
 
-const CLYDE_AVATAR: &str = "https://discord.com/assets/9380e4b5bd8d267c.png";
+const CLYDE_AVATAR: &str = "9380e4b5bd8d267c.png";
 
 pub fn ephemeral_footer<H: PendingHost>(entity: &Entity<H>, msg: &Message) -> AnyElement {
     let (e, ch, id) = (entity.clone(), msg.channel, msg.id);
@@ -260,7 +260,7 @@ fn insert_system_notice<H: PendingHost>(
         id: SYSTEM_BOT,
         name: "clyde".into(),
         display_name: "Clyde".into(),
-        avatar: ImageRef::Url(CLYDE_AVATAR.into()),
+        avatar: ImageRef::Url(phoenix_api::instance::asset(CLYDE_AVATAR).into()),
         bot: true,
         verified_bot: true,
         flags: 0,

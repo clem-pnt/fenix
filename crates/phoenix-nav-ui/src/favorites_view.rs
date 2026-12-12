@@ -15,7 +15,7 @@ pub trait FavoriteChannelsHost: AppHost {
     fn save_favorite_threads(&mut self, cx: &mut Context<Self>);
 }
 
-const EMPTY_ART: &str = "https://cdn.discordapp.com/assets/content/88fc1694d1f36c93bf35b9cdc7dda25f1064d8205bfa103d62fd6cbf7fe636f7.png";
+const EMPTY_ART: &str = "88fc1694d1f36c93bf35b9cdc7dda25f1064d8205bfa103d62fd6cbf7fe636f7.png";
 
 pub fn empty_page<H: FavoriteChannelsHost>(cx: &mut Context<H>) -> AnyElement {
     let button = div()
@@ -67,7 +67,7 @@ pub fn empty_page<H: FavoriteChannelsHost>(cx: &mut Context<H>) -> AnyElement {
                 .flex_col()
                 .items_center()
                 .gap(z(16.))
-                .child(gpui::img(EMPTY_ART).w(z(197.)).h(z(107.)).flex_none())
+                .child(gpui::img(phoenix_api::instance::asset(EMPTY_ART)).w(z(197.)).h(z(107.)).flex_none())
                 .child(
                     div()
                         .flex()

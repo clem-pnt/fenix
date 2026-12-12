@@ -25,17 +25,17 @@ pub trait FollowHost: AppHost {
     fn submit_follow(&mut self, cx: &mut Context<Self>);
 }
 
-pub const HEADER_ART_DARK: &str = "https://discord.com/assets/ef95e909088f721c.svg";
-pub const HEADER_ART_LIGHT: &str = "https://discord.com/assets/9b2c01218d4ab2ff.svg";
+pub const HEADER_ART_DARK: &str = "ef95e909088f721c.svg";
+pub const HEADER_ART_LIGHT: &str = "9b2c01218d4ab2ff.svg";
 pub const SUCCESS_ART_DARK: [&str; 3] = [
-    "https://discord.com/assets/6dadee9234160dc1.svg",
-    "https://discord.com/assets/62d886a31822c89a.svg",
-    "https://discord.com/assets/377cb29b8f197452.svg",
+    "6dadee9234160dc1.svg",
+    "62d886a31822c89a.svg",
+    "377cb29b8f197452.svg",
 ];
 pub const SUCCESS_ART_LIGHT: [&str; 3] = [
-    "https://discord.com/assets/36668e0a5832822f.svg",
-    "https://discord.com/assets/3a31d989497ba4f1.svg",
-    "https://discord.com/assets/f959ee6e6a8d2d0b.svg",
+    "36668e0a5832822f.svg",
+    "3a31d989497ba4f1.svg",
+    "f959ee6e6a8d2d0b.svg",
 ];
 pub const SUCCESS_LINES: usize = 10;
 pub const TOO_MANY_WEBHOOKS: &str = "30007";
@@ -255,9 +255,9 @@ fn header<H: FollowHost>(app: &H, s: &State) -> AnyElement {
         .and_then(|g| app.guilds().iter().find(|x| x.id == g));
     let icon = guild.map(|g| guild_icon(Some(&g.icon), &g.name, 50.));
     let art = if is_light() {
-        HEADER_ART_LIGHT
+        phoenix_api::instance::asset(HEADER_ART_LIGHT)
     } else {
-        HEADER_ART_DARK
+        phoenix_api::instance::asset(HEADER_ART_DARK)
     };
     div()
         .relative()
@@ -541,7 +541,9 @@ pub fn success<H: FollowHost>(line: usize, art: usize, cx: &mut Context<H>) -> A
         .flex_col()
         .items_center()
         .child(
-            gpui::img(SharedString::from(arts[art % arts.len()]))
+            gpui::img(SharedString::from(phoenix_api::instance::asset(
+                arts[art % arts.len()],
+            )))
                 .flex_none()
                 .w(z(280.))
                 .h(z(120.))

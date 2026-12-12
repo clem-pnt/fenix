@@ -1327,7 +1327,7 @@ fn add_friend<H: FriendsHost>(app: &H, window: &Window, cx: &mut Context<H>) -> 
                                 .bottom(z(-16.))
                                 .w(z(84.))
                                 .h(z(72.))
-                                .child(gpui::img(WUMPUS_WAVING).size_full()),
+                                .child(gpui::img(phoenix_api::instance::asset(WUMPUS_WAVING)).size_full()),
                         ),
                 )
                 .child(form_box)

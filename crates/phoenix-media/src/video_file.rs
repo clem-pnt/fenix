@@ -761,11 +761,11 @@ mod tests {
 
     #[test]
     fn temp_names_keep_a_safe_extension() {
-        let a = temp_path("https://cdn.discordapp.com/attachments/1/2/clip.MP4?ex=1&hm=2");
+        let a = temp_path("https://fenix.aragonite.fr/attachments/1/2/clip.MP4?ex=1&hm=2");
         assert_eq!(a.extension().and_then(|e| e.to_str()), Some("mp4"));
         assert_ne!(
             a,
-            temp_path("https://cdn.discordapp.com/attachments/1/3/clip.mp4")
+            temp_path("https://fenix.aragonite.fr/attachments/1/3/clip.mp4")
         );
         assert_eq!(
             temp_path("https://x/y/noext")

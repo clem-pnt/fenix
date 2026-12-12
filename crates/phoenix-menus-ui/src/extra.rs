@@ -107,7 +107,7 @@ pub fn profile_items<H: MenusHost>(
         )];
         copies.push(copy(
             phoenix_i18n::t!("profile.copy_profile_link"),
-            format!("https://discord.com/users/{}", user.0),
+            format!("{}/users/{}", phoenix_api::instance::base(), user.0),
         ));
         if let Some(ImageRef::Url(u)) = host.cached_user(user).map(|u| &u.avatar) {
             copies.push(copy(

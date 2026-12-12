@@ -46,7 +46,7 @@ pub trait FriendsHost: AppHost + phoenix_host::SharedHost + crate::slices::UiSli
     fn stream_preview_url(key: &str) -> Option<SharedString>;
     fn stream_preview_loading(key: &str) -> bool;
     fn watching_stream(key: &str) -> bool;
-    fn stream_empty_preview(light: bool) -> &'static str;
+    fn stream_empty_preview(light: bool) -> String;
     fn active_now_width() -> f32;
     fn now() -> i64;
     fn since_short(start_ms: i64, now_s: i64) -> String;

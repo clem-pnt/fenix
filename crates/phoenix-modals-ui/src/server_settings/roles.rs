@@ -819,9 +819,9 @@ fn browse_role_icon<H: ModalsHost>(cx: &mut Cx<H>) {
     });
 }
 
-const EMPTY_ROLES_ART: &str = "https://cdn.discordapp.com/assets/content/b79820f6ba221c996b84565cae31b15b94dc23c5449e50f978369d2d82ac6355.svg";
+const EMPTY_ROLES_ART: &str = "b79820f6ba221c996b84565cae31b15b94dc23c5449e50f978369d2d82ac6355.svg";
 
-const SPARKLES_ART: &str = "https://discord.com/assets/4c12db677c616b52.svg";
+const SPARKLES_ART: &str = "4c12db677c616b52.svg";
 
 pub fn icon_modal<H: ModalsHost>(e: &Editor, tab: IconTab, cx: &mut Cx<H>) -> AnyElement {
     let ent = cx.entity();
@@ -923,7 +923,7 @@ pub fn icon_modal<H: ModalsHost>(e: &Editor, tab: IconTab, cx: &mut Cx<H>) -> An
                     .flex()
                     .items_center()
                     .justify_center()
-                    .child(gpui::img(SPARKLES_ART).w(z(88.)).h(z(80.)))
+                    .child(gpui::img(phoenix_api::instance::asset(SPARKLES_ART)).w(z(88.)).h(z(80.)))
                     .child(
                         div()
                             .absolute()
@@ -1147,7 +1147,7 @@ pub fn list<H: ModalsHost>(app: &H, s: &State, cx: &mut Cx<H>) -> AnyElement {
                     .items_center()
                     .text_center()
                     .child(
-                        gpui::img(EMPTY_ROLES_ART)
+                        gpui::img(phoenix_api::instance::asset(EMPTY_ROLES_ART))
                             .mt(z(12.))
                             .mb(z(32.))
                             .w(z(288.))
@@ -2107,9 +2107,9 @@ fn permissions<H: ModalsHost>(app: &H, s: &State, e: &Editor, cx: &mut Cx<H>) ->
     col.into_any_element()
 }
 
-const WUMPUS_AVATAR: &str = "https://cdn.discordapp.com/assets/content/2532e8cd0600ccfbc61ff81c21959bde90a6645d0e71644a92f6cde5bfc48439.png";
-const DEFAULT_ROLE_ICON_DARK: &str = "https://discord.com/assets/6263c90899ad6dae.svg";
-const DEFAULT_ROLE_ICON_LIGHT: &str = "https://discord.com/assets/36799e0a695f945e.svg";
+const WUMPUS_AVATAR: &str = "2532e8cd0600ccfbc61ff81c21959bde90a6645d0e71644a92f6cde5bfc48439.png";
+const DEFAULT_ROLE_ICON_DARK: &str = "6263c90899ad6dae.svg";
+const DEFAULT_ROLE_ICON_LIGHT: &str = "36799e0a695f945e.svg";
 
 pub fn style_preset(style: Style) -> RoleColors {
     match style {
@@ -2132,11 +2132,11 @@ fn preview_icon(guild: u64, role: &Value, e: &Editor, size: f32) -> AnyElement {
         return draft_icon(guild, role, e, size);
     }
     let src = if phoenix_theme::is_light() {
-        DEFAULT_ROLE_ICON_LIGHT
+        phoenix_api::instance::asset(DEFAULT_ROLE_ICON_LIGHT)
     } else {
-        DEFAULT_ROLE_ICON_DARK
+        phoenix_api::instance::asset(DEFAULT_ROLE_ICON_DARK)
     };
-    gpui::img(SharedString::new_static(src))
+    gpui::img(SharedString::from(src))
         .size(z(size))
         .flex_none()
         .into_any_element()
@@ -2207,7 +2207,7 @@ fn style_card<H: ModalsHost>(
                     ),
             )
             .child(
-                gpui::img(SharedString::new_static(WUMPUS_AVATAR))
+                gpui::img(SharedString::from(phoenix_api::instance::asset(WUMPUS_AVATAR)))
                     .absolute()
                     .left(z(12.))
                     .top(z(14.))
@@ -2828,7 +2828,7 @@ fn theme_preview(guild: u64, role: &Value, e: &Editor) -> AnyElement {
                         .rounded_full()
                         .overflow_hidden()
                         .child(
-                            gpui::img(SharedString::new_static(WUMPUS_AVATAR))
+                            gpui::img(SharedString::from(phoenix_api::instance::asset(WUMPUS_AVATAR)))
                                 .size(z(40.))
                                 .rounded_full(),
                         ),

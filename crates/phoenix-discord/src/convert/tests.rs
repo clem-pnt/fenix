@@ -260,9 +260,9 @@ fn attachment_spoilers_from_flag_or_prefix() {
         "id": "5", "channel_id": "7", "content": "", "timestamp": "2026-11-24T15:00:00+00:00",
         "author": {"id": "1", "username": "me"},
         "attachments": [
-            {"id": "1", "filename": "a.png", "size": 3, "url": "https://cdn.discordapp.com/a.png", "proxy_url": "https://media.discordapp.net/a.png", "content_type": "image/png", "flags": 8},
-            {"id": "2", "filename": "SPOILER_b.png", "size": 3, "url": "https://cdn.discordapp.com/b.png", "proxy_url": "https://media.discordapp.net/b.png", "content_type": "image/png"},
-            {"id": "3", "filename": "c.png", "size": 3, "url": "https://cdn.discordapp.com/c.png", "proxy_url": "https://media.discordapp.net/c.png", "content_type": "image/png"}
+            {"id": "1", "filename": "a.png", "size": 3, "url": "https://fenix.aragonite.fr/a.png", "proxy_url": "https://fenix.aragonite.fr/a.png", "content_type": "image/png", "flags": 8},
+            {"id": "2", "filename": "SPOILER_b.png", "size": 3, "url": "https://fenix.aragonite.fr/b.png", "proxy_url": "https://fenix.aragonite.fr/b.png", "content_type": "image/png"},
+            {"id": "3", "filename": "c.png", "size": 3, "url": "https://fenix.aragonite.fr/c.png", "proxy_url": "https://fenix.aragonite.fr/c.png", "content_type": "image/png"}
         ]
     }))
     .unwrap();

@@ -101,7 +101,7 @@ pub fn reply(c: &ServerCall) -> Value {
             "channel_messages": { "enabled": false, "channels": [] } })
         }
         S::ServerIndex { .. } => {
-            json!({ "seo": { "canonical_url": "https://discord.com/servers/phoenix-demo-1" } })
+            json!({ "seo": { "canonical_url": "https://chat.example.org/servers/phoenix-demo-1" } })
         }
         S::Profile { .. } => {
             json!({ "tag": "PHX", "badge": 8, "badge_color_primary": "#ff9b00", "badge_color_secondary": "#008dff", "badge_hash": "" })

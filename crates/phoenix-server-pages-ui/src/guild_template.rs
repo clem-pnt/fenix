@@ -59,7 +59,7 @@ thread_local! {
 
 pub const MODAL_MIN_CONTAINER: f32 = 1080.;
 pub const MODAL_MAX_W: f32 = 1280.;
-pub const GUIDELINES_URL: &str = "https://discord.com/guidelines";
+pub const GUIDELINES_URL: &str = "https://github.com/clem-pnt/fenix";
 
 pub fn modal_width(viewport: f32) -> f32 {
     if viewport >= MODAL_MIN_CONTAINER {

@@ -33,7 +33,7 @@ pub trait AddServerHost: InviteHost {
     fn record_guild_creation(&mut self, guild: Id);
 }
 
-pub const ROW_ARROW: &str = "https://discord.com/assets/050c2ac76232eff6.svg";
+pub const ROW_ARROW: &str = "050c2ac76232eff6.svg";
 
 #[derive(Default)]
 struct State {
@@ -267,7 +267,7 @@ fn template_row(id: &'static str, t: TemplateSpec) -> gpui::Stateful<gpui::Div> 
                 .m(z(16.))
                 .size(z(20.))
                 .flex_none()
-                .child(gpui::img(SharedString::from(t.icon)).size(z(20.))),
+                .child(gpui::img(SharedString::from(phoenix_api::instance::asset(t.icon))).size(z(20.))),
         )
         .child(
             div()
@@ -285,7 +285,7 @@ fn template_row(id: &'static str, t: TemplateSpec) -> gpui::Stateful<gpui::Div> 
                 .mr(z(16.))
                 .size(z(20.))
                 .flex_none()
-                .child(gpui::img(SharedString::from(ROW_ARROW)).size(z(20.))),
+                .child(gpui::img(SharedString::from(phoenix_api::instance::asset(ROW_ARROW))).size(z(20.))),
         )
 }
 

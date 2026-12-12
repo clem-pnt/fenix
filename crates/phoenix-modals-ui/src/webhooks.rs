@@ -371,7 +371,7 @@ fn expanded<H: ModalsHost>(
         .or_else(|| {
             w.get("token")
                 .and_then(Value::as_str)
-                .map(|t| format!("https://discord.com/api/webhooks/{id}/{t}"))
+                .map(|t| format!("{}/webhooks/{id}/{t}", phoenix_api::instance::api_base()))
         });
     let mut options = webhook_channels(app, s.guild);
     if options.is_empty() {
@@ -777,7 +777,7 @@ fn avatar_uploader<H: ModalsHost>(
         ))
         .into(),
         (None, None) => {
-            SharedString::from("https://discord.com/assets/2ccd8ae8b2379360.png").into()
+            SharedString::from(phoenix_api::instance::asset("2ccd8ae8b2379360.png")).into()
         }
     };
     div()
@@ -832,9 +832,9 @@ fn avatar_uploader<H: ModalsHost>(
                 .items_center()
                 .justify_center()
                 .child(
-                    gpui::img(SharedString::from(
-                        "https://discord.com/assets/6ca913b246a05ffc.svg",
-                    ))
+                    gpui::img(SharedString::from(phoenix_api::instance::asset(
+                        "6ca913b246a05ffc.svg",
+                    )))
                     .size(z(28.)),
                 ),
         )

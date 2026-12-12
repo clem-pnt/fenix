@@ -149,14 +149,14 @@ pub fn banner_gated<H: HeaderHost>(
         })
 }
 
-pub const GIF_TAG: &str = "https://discord.com/assets/9811b405dc8e999f.svg";
+pub const GIF_TAG: &str = "9811b405dc8e999f.svg";
 
 pub fn shows_gif_tag(animated: bool, plays: bool, hovered: bool) -> bool {
     animated && !plays && !hovered
 }
 
 fn gif_tag() -> gpui::Img {
-    img(SharedString::from(GIF_TAG))
+    img(SharedString::from(phoenix_api::instance::asset(GIF_TAG)))
         .absolute()
         .top(z(8.))
         .left(z(8.))

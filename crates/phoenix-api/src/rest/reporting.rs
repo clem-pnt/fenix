@@ -303,7 +303,7 @@ mod tests {
         "nodes":{
           "7":{"id":7,"key":"MESSAGE_WELCOME","header":"Report Message","subheader":"Pick one","info":null,"button":{"type":"cancel","target":null},
                "elements":[{"name":"message_preview","type":"message_preview","data":null,"should_submit_data":false,"require_all_options":false,"skip_if_unlocalized":false,"is_localized":true},
-                           {"name":"external_link","type":"external_link","data":{"is_localized":true,"link_text":"Report illegal content","url":"https://discord.com/report","link_description":null,"is_header_hidden":true},"should_submit_data":false,"require_all_options":false,"skip_if_unlocalized":true,"is_localized":true}],
+                           {"name":"external_link","type":"external_link","data":{"is_localized":true,"link_text":"Report illegal content","url":"https://chat.example.org/report","link_description":null,"is_header_hidden":true},"should_submit_data":false,"require_all_options":false,"skip_if_unlocalized":true,"is_localized":true}],
                "report_type":null,"children":[["I don't like it",99],["Spam",100],["Private info",81],["Something else",82]],"is_multi_select_required":false,"is_auto_submit":false},
           "17":{"id":17,"key":"GENERIC_SUBMIT","header":"Report Summary","subheader":"Review","info":null,"button":{"type":"submit","target":null},"elements":[{"name":"breadcrumbs","type":"breadcrumbs","data":null,"should_submit_data":false,"require_all_options":false,"skip_if_unlocalized":false,"is_localized":true}],"report_type":null,"children":[],"is_multi_select_required":false,"is_auto_submit":false},
           "81":{"id":81,"key":"SHARING_PII","header":"What was shared?","subheader":null,"info":null,"button":{"type":"next","target":17},
@@ -338,7 +338,7 @@ mod tests {
         assert!(root.has("message_preview"));
         let link = root.links().next().unwrap();
         assert!(link.link_localized() && link.link_header_hidden());
-        assert_eq!(link.link().unwrap().url, "https://discord.com/report");
+        assert_eq!(link.link().unwrap().url, "https://chat.example.org/report");
         assert!(m.node(99).unwrap().is_auto_submit);
         assert_eq!(m.node(82).unwrap().button, None);
     }

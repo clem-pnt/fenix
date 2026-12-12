@@ -231,7 +231,7 @@ pub fn a11y_preview<H: SettingsHost>(app: &H, _: &mut Context<H>) -> AnyElement 
         .child(
             div()
                 .text_color(c(tok(idx::TEXT_LINK)))
-                .child("https://discord.com/accessibility"),
+                .child("https://github.com/clem-pnt/fenix"),
         )
         .into_any_element();
     let left = div()

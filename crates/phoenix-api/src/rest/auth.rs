@@ -367,7 +367,7 @@ mod tests {
             ("400 Bad Request", r#"{"message":"Account suspended","code":20013,"suspended_user_token":"sut"}"#),
             (
                 "200 OK",
-                r#"{"classifications":[{"id":"1300000000000000000","description":"Spam","max_expiration_time":"2099-01-01T00:00:00+00:00","explainer_link":"https://discord.com/safety/spam","is_coppa":true,"flagged_content":[{"type":"message","content":"buy now","attachments":[{"filename":"a.png"}]}]}],"guild_classifications":[{"id":"1200000000000000000","description":"Raids","guild_metadata":{"name":"Srv","member_type":1}}],"account_standing":{"state":500},"username":"u","is_appeal_eligible":true,"is_dsa_eligible":true,"appeal_eligibility":[3],"manual_review_decided_underage":false}"#,
+                r#"{"classifications":[{"id":"1300000000000000000","description":"Spam","max_expiration_time":"2099-01-01T00:00:00+00:00","explainer_link":"https://chat.example.org/safety/spam","is_coppa":true,"flagged_content":[{"type":"message","content":"buy now","attachments":[{"filename":"a.png"}]}]}],"guild_classifications":[{"id":"1200000000000000000","description":"Raids","guild_metadata":{"name":"Srv","member_type":1}}],"account_standing":{"state":500},"username":"u","is_appeal_eligible":true,"is_dsa_eligible":true,"appeal_eligibility":[3],"manual_review_decided_underage":false}"#,
             ),
             ("400 Bad Request", r#"{"message":"Invalid token","code":20087}"#),
             ("204 No Content", ""),
@@ -409,7 +409,7 @@ mod tests {
         assert!(hub.classifications[0].appeal_status.is_none());
         assert_eq!(
             hub.classifications[0].explainer_link.as_deref(),
-            Some("https://discord.com/safety/spam")
+            Some("https://chat.example.org/safety/spam")
         );
         timeout(rest.request_suspended_review("sut", "1300000000000000000", Some(3), ""))
             .await

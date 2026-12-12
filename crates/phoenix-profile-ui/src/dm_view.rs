@@ -55,7 +55,7 @@ pub trait DmProfileHost:
     );
 }
 
-const HIDDEN_PREVIEW: &str = "https://discord.com/assets/5682f76b7c3741bd.svg";
+const HIDDEN_PREVIEW: &str = "5682f76b7c3741bd.svg";
 
 thread_local! {
     static REVEALED: Cell<Option<Id>> = const { Cell::new(None) };
@@ -775,7 +775,7 @@ fn hidden_panel<H: DmProfileHost>(
         .relative()
         .size_full()
         .child(
-            img(HIDDEN_PREVIEW)
+            img(phoenix_api::instance::asset(HIDDEN_PREVIEW))
                 .size_full()
                 .object_fit(gpui::ObjectFit::Contain)
                 .opacity(0.3),

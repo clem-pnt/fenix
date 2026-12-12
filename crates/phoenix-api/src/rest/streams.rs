@@ -43,10 +43,10 @@ mod tests {
     #[test]
     fn preview_url_parses() {
         let p: super::StreamPreview =
-            serde_json::from_str(r#"{"url":"https://media.discordapp.net/x.jpeg"}"#).unwrap();
+            serde_json::from_str(r#"{"url":"https://fenix.aragonite.fr/x.jpeg"}"#).unwrap();
         assert_eq!(
             p.url.as_deref(),
-            Some("https://media.discordapp.net/x.jpeg")
+            Some("https://fenix.aragonite.fr/x.jpeg")
         );
     }
 }

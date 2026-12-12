@@ -3405,8 +3405,8 @@ fn discovery_form<H: ModalsHost>(s: &State, view: View, cx: &mut Cx<H>) -> AnyEl
         .into_any_element()
 }
 
-pub const CHECKLIST_OK: &str = "https://discord.com/assets/eaee201e4840b582.svg";
-pub const CHECKLIST_FAIL: &str = "https://discord.com/assets/47fa1a531cbfd55c.svg";
+pub const CHECKLIST_OK: &str = "eaee201e4840b582.svg";
+pub const CHECKLIST_FAIL: &str = "47fa1a531cbfd55c.svg";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Check {
@@ -3592,7 +3592,7 @@ fn critical_hook(word: SharedString) -> Hook {
     }
 }
 
-pub const TERMS_URL: &str = "https://discord.com/terms";
+pub const TERMS_URL: &str = "https://github.com/clem-pnt/fenix";
 pub const GUIDELINES_ARTICLE: &str = "360035969312";
 
 fn guidelines_url() -> String {
@@ -3891,9 +3891,9 @@ fn checklist<H: ModalsHost>(app: &H, s: &State, header: AnyElement, cx: &mut Cx<
             .bg(c(tok(idx::BACKGROUND_BASE_LOWEST)))
             .child(
                 gpui::img(if flag(req, "sufficient") {
-                    CHECKLIST_OK
+                    phoenix_api::instance::asset(CHECKLIST_OK)
                 } else {
-                    CHECKLIST_FAIL
+                    phoenix_api::instance::asset(CHECKLIST_FAIL)
                 })
                 .w(z(40.))
                 .h(z(40.))

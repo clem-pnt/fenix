@@ -54,11 +54,11 @@ mod tests {
 
     #[test]
     fn silent_avatar_uses_the_first_frame() {
-        let gif = "https://cdn.discordapp.com/avatars/1/a_ab.gif?size=80";
+        let gif = "https://fenix.aragonite.fr/avatars/1/a_ab.gif?size=80";
         assert_eq!(speaking_avatar_src(gif, true).as_ref(), gif);
         assert_eq!(
             speaking_avatar_src(gif, false).as_ref(),
-            "https://cdn.discordapp.com/avatars/1/a_ab.png?size=80"
+            "https://fenix.aragonite.fr/avatars/1/a_ab.png?size=80"
         );
     }
 }

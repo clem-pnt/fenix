@@ -102,6 +102,11 @@ pub fn host() -> Option<String> {
     Some(rest.split('/').next().unwrap_or(rest).to_ascii_lowercase())
 }
 
+/// Interface artwork served by the instance (`<base>/assets/<file>`).
+pub fn asset(file: &str) -> String {
+    format!("{}/assets/{}", base(), file.trim_start_matches('/'))
+}
+
 pub fn invite_url(code: &str) -> String {
     format!("{}/invite/{code}", base())
 }

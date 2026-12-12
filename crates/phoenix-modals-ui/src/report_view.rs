@@ -575,7 +575,7 @@ pub fn render<H: ReportHost>(app: &H, r: &Report, cx: &mut Context<H>) -> AnyEle
                                 .mb(z(16.))
                                 .flex()
                                 .justify_center()
-                                .child(gpui::img(SUCCESS_ART).w(z(288.)).h(z(162.)).flex_none()),
+                                .child(gpui::img(phoenix_api::instance::asset(SUCCESS_ART)).w(z(288.)).h(z(162.)).flex_none()),
                         )
                         .child(sub),
                 );

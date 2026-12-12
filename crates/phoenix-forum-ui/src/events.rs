@@ -351,8 +351,10 @@ fn select_tab<H: AppHost>(app: &mut H, tab: u8, cx: &mut Context<H>) {
 
 fn copy_link(guild: Id, event: Id, cx: &mut App) {
     cx.write_to_clipboard(gpui::ClipboardItem::new_string(format!(
-        "https://discord.com/events/{}/{}",
-        guild.0, event.0
+        "{}/events/{}/{}",
+        phoenix_api::instance::base(),
+        guild.0,
+        event.0
     )));
     with(cx, |e| e.copied = Some(event));
     cx.refresh_windows();
@@ -480,7 +482,11 @@ pub fn ics(e: &GuildEvent, location: &str, now: i64) -> String {
         "VERSION:2.0".to_owned(),
         "PRODID:-//sebbo.net//ical-generator//EN".to_owned(),
         "BEGIN:VEVENT".to_owned(),
-        format!("UID:{}@discord.com", e.id.0),
+        format!(
+            "UID:{}@{}",
+            e.id.0,
+            phoenix_api::instance::host().unwrap_or_default()
+        ),
         "SEQUENCE:0".to_owned(),
         format!("DTSTAMP:{}", utc_stamp(now)),
         format!("DTSTART:{}", utc_stamp(e.start)),
@@ -579,8 +585,10 @@ fn event_menu<H: AppHost>(
         None,
         move |_, _, cx| {
             cx.write_to_clipboard(gpui::ClipboardItem::new_string(format!(
-                "https://discord.com/events/{}/{}",
-                guild.0, id.0
+                "{}/events/{}/{}",
+                phoenix_api::instance::base(),
+                guild.0,
+                id.0
             )));
         },
     ));

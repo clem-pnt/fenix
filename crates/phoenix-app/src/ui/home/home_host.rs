@@ -159,7 +159,7 @@ impl FriendsHost for PhoenixApp {
         crate::voice::call::watching(key)
     }
 
-    fn stream_empty_preview(light: bool) -> &'static str {
+    fn stream_empty_preview(light: bool) -> String {
         crate::ui::call_view::stream_empty_preview(light)
     }
 

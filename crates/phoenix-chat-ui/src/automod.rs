@@ -7,8 +7,8 @@ use phoenix_theme::{generated::idx, z};
 
 use crate::tk;
 
-pub const AVATAR_PNG: &str = "https://discord.com/assets/32336875baac6ac1.png";
-pub const AVATAR_GIF: &str = "https://discord.com/assets/d9bd8932f55dc4ba.gif";
+pub const AVATAR_PNG: &str = "32336875baac6ac1.png";
+pub const AVATAR_GIF: &str = "d9bd8932f55dc4ba.gif";
 
 pub const CONTENT_BLOCK: usize = 0xA0;
 pub const CHANNEL_BLOCK: usize = 0xA1;
@@ -419,7 +419,7 @@ pub fn avatar(group: SharedString) -> AnyElement {
             div()
                 .size(z(40.))
                 .group_hover(group.clone(), |s| s.opacity(0.))
-                .child(gpui::img(SharedString::new_static(AVATAR_PNG)).size(z(40.))),
+                .child(gpui::img(SharedString::from(phoenix_api::instance::asset(AVATAR_PNG))).size(z(40.))),
         )
         .child(
             div()
@@ -427,7 +427,7 @@ pub fn avatar(group: SharedString) -> AnyElement {
                 .inset_0()
                 .opacity(0.)
                 .group_hover(group, |s| s.opacity(1.))
-                .child(gpui::img(SharedString::new_static(AVATAR_GIF)).size(z(40.))),
+                .child(gpui::img(SharedString::from(phoenix_api::instance::asset(AVATAR_GIF))).size(z(40.))),
         )
         .into_any_element()
 }

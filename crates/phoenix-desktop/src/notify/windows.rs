@@ -206,14 +206,14 @@ mod tests {
 
     #[test]
     fn avatar_cache_name_is_stable_per_url() {
-        let a = avatar_cache_name("https://cdn.discordapp.com/avatars/1/a.png?size=128");
+        let a = avatar_cache_name("https://fenix.aragonite.fr/avatars/1/a.png?size=128");
         assert_eq!(
             a,
-            avatar_cache_name("https://cdn.discordapp.com/avatars/1/a.png?size=128")
+            avatar_cache_name("https://fenix.aragonite.fr/avatars/1/a.png?size=128")
         );
         assert_ne!(
             a,
-            avatar_cache_name("https://cdn.discordapp.com/avatars/2/b.png?size=128")
+            avatar_cache_name("https://fenix.aragonite.fr/avatars/2/b.png?size=128")
         );
         assert!(a.ends_with(".png") && a.len() == 20);
     }

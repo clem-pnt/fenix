@@ -2183,9 +2183,9 @@ fn home_step<H: Host>(c: &Ctx, cx: &mut Context<H>) -> AnyElement {
         )))
         .child(
             gpui::img(SharedString::from(if tab {
-                PREVIEW_EXISTING
+                phoenix_api::instance::asset(PREVIEW_EXISTING)
             } else {
-                PREVIEW_NEW
+                phoenix_api::instance::asset(PREVIEW_NEW)
             }))
             .mt(z(10.))
             .w(z(264.))

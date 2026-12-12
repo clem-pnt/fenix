@@ -22,7 +22,7 @@ fn c(i: usize) -> gpui::Hsla {
 
 const HEADER_DOT: u32 = 0x97979f3d;
 const STREAM_VIEW_LOW_FPS_CODE: u32 = 2002;
-const SOLO_ART: &str = "https://discord.com/assets/664390de11a80444.svg";
+const SOLO_ART: &str = "664390de11a80444.svg";
 
 pub fn header_icon(locked: bool, stage: bool) -> &'static str {
     match (stage, locked) {
@@ -344,7 +344,7 @@ pub fn solo_tile<H: AppHost>(
                 .items_center()
                 .justify_center()
                 .child(
-                    gpui::img(SOLO_ART)
+                    gpui::img(phoenix_api::instance::asset(SOLO_ART))
                         .w(z(400f32.min((w - 32.).max(0.))))
                         .h(z(210f32.min((h - 32. - 40. - 24.).max(0.))))
                         .mb(z(24.)),

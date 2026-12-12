@@ -80,33 +80,33 @@ pub const PRESETS: &[(&str, Option<&str>, bool)] = &[
     (
         "sp.vo.bg5",
         Some(
-            "https://cdn.discordapp.com/assets/content/e321ddf99270fad41d4c5b21de89a82984d8469c892a3f9a924f5996764d33b4.png",
+            "e321ddf99270fad41d4c5b21de89a82984d8469c892a3f9a924f5996764d33b4.png",
         ),
         false,
     ),
     (
         "sp.vo.bg6",
         Some(
-            "https://cdn.discordapp.com/assets/content/435961b527cedf836cfdfb34cf7c4c7353b248f93be15c30a9a3b778b7d20c76.png",
+            "435961b527cedf836cfdfb34cf7c4c7353b248f93be15c30a9a3b778b7d20c76.png",
         ),
         false,
     ),
     (
         "sp.vo.bg7",
         Some(
-            "https://cdn.discordapp.com/assets/content/cc4247f477caba753bfda3b66dd480a417c59ccd741b3809fedbfc3c8bdd49fd.png",
+            "cc4247f477caba753bfda3b66dd480a417c59ccd741b3809fedbfc3c8bdd49fd.png",
         ),
         false,
     ),
     (
         "sp.vo.bg8",
         Some(
-            "https://cdn.discordapp.com/assets/content/857242c637737acc689e8e06fdde1ce120fc595fd65833f4f86944eaea46527e.png",
+            "857242c637737acc689e8e06fdde1ce120fc595fd65833f4f86944eaea46527e.png",
         ),
         false,
     ),
 ];
-pub const BLUR_IMG: &str = "https://cdn.discordapp.com/assets/content/9b1bb92a5685e3f1d67378826197687bb24f8cf1319a4ab2375fbc8a3fb7d0fe.png";
+pub const BLUR_IMG: &str = "9b1bb92a5685e3f1d67378826197687bb24f8cf1319a4ab2375fbc8a3fb7d0fe.png";
 
 pub fn new_badge() -> Div {
     div()

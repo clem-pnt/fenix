@@ -28,7 +28,7 @@ pub trait VoiceStatusHost: AppHost {
 pub const MAX_LEN: usize = 500;
 pub const SHOW_REMAINING: usize = 250;
 pub const WIDTH: f32 = 480.;
-pub const ART: &str = "https://discord.com/assets/4ed48b8404cc8dd4.svg";
+pub const ART: &str = "4ed48b8404cc8dd4.svg";
 
 pub struct State {
     pub channel: Id,
@@ -229,7 +229,7 @@ pub fn render<H: VoiceStatusHost>(s: &State, cx: &mut Context<H>) -> AnyElement 
                 .flex()
                 .justify_center()
                 .child(
-                    img(SharedString::from(ART))
+                    img(SharedString::from(phoenix_api::instance::asset(ART)))
                         .max_w(z(288.))
                         .max_h(z(120.))
                         .object_fit(gpui::ObjectFit::Contain),

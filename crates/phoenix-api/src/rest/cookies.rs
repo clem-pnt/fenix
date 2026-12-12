@@ -386,20 +386,20 @@ mod tests {
     fn keeps_every_cookie_the_browser_keeps() {
         let jar = CookieJar::default();
         jar.store_at(
-            "discord.com",
+            "chat.example.org",
             "/api/v9/experiments",
             &headers(&[
                 "__dcfduid=d1; Expires=Wed, 01-Dec-2027 00:00:00 GMT; Max-Age=31536000; Secure; HttpOnly; Path=/; SameSite=Lax",
                 "__sdcfduid=s1; Expires=Wed, 01-Dec-2027 00:00:00 GMT; Max-Age=31536000; Secure; HttpOnly; Path=/; SameSite=Lax",
-                "__cfruid=r1; path=/; domain=.discord.com; HttpOnly; Secure; SameSite=None",
-                "_cfuvid=u1; path=/; domain=.discord.com; HttpOnly; Secure; SameSite=None",
-                "cf_clearance=c1; Path=/; Expires=Thu, 02 Dec 2027 00:00:00 GMT; Domain=.discord.com; HttpOnly; Secure; SameSite=None",
+                "__cfruid=r1; path=/; domain=.chat.example.org; HttpOnly; Secure; SameSite=None",
+                "_cfuvid=u1; path=/; domain=.chat.example.org; HttpOnly; Secure; SameSite=None",
+                "cf_clearance=c1; Path=/; Expires=Thu, 02 Dec 2027 00:00:00 GMT; Domain=.chat.example.org; HttpOnly; Secure; SameSite=None",
                 "dbind=b1; Path=/; Max-Age=3600; Secure",
             ]),
             NOW,
         );
         assert_eq!(
-            jar.crumbs_at("discord.com", "/api/v9/users/@me", true, NOW),
+            jar.crumbs_at("chat.example.org", "/api/v9/users/@me", true, NOW),
             [
                 "__dcfduid=d1",
                 "__sdcfduid=s1",
@@ -410,16 +410,16 @@ mod tests {
             ]
         );
         assert!(
-            jar.crumbs_at("gateway.discord.gg", "/", true, NOW)
+            jar.crumbs_at("chat.example.org", "/", true, NOW)
                 .is_empty()
         );
-        assert!(jar.crumbs_at("discord.com", "/", false, NOW).is_empty());
+        assert!(jar.crumbs_at("chat.example.org", "/", false, NOW).is_empty());
         assert_eq!(
-            jar.crumbs_at("status.discord.com", "/", true, NOW),
+            jar.crumbs_at("status.chat.example.org", "/", true, NOW),
             ["__cfruid=r1", "_cfuvid=u1", "cf_clearance=c1"]
         );
         assert_eq!(
-            jar.crumbs_at("discord.com", "/api", true, NOW + 7200).len(),
+            jar.crumbs_at("chat.example.org", "/api", true, NOW + 7200).len(),
             5
         );
     }
@@ -428,29 +428,29 @@ mod tests {
     fn overwrite_keeps_creation_order_and_max_age_zero_deletes() {
         let jar = CookieJar::default();
         jar.store_at(
-            "discord.com",
+            "chat.example.org",
             "/api/v9/x",
             &headers(&["a=1; Path=/; Max-Age=100", "b=2; Path=/; Max-Age=100"]),
             NOW,
         );
         jar.store_at(
-            "discord.com",
+            "chat.example.org",
             "/api/v9/x",
             &headers(&["a=3; Path=/; Max-Age=100"]),
             NOW,
         );
         assert_eq!(
-            jar.crumbs_at("discord.com", "/api/v9/x", true, NOW),
+            jar.crumbs_at("chat.example.org", "/api/v9/x", true, NOW),
             ["a=3", "b=2"]
         );
         jar.store_at(
-            "discord.com",
+            "chat.example.org",
             "/api/v9/x",
             &headers(&["a=; Path=/; Max-Age=0"]),
             NOW,
         );
         assert_eq!(
-            jar.crumbs_at("discord.com", "/api/v9/x", true, NOW),
+            jar.crumbs_at("chat.example.org", "/api/v9/x", true, NOW),
             ["b=2"]
         );
     }
@@ -459,7 +459,7 @@ mod tests {
     fn rejects_foreign_domains_and_orders_longer_paths_first() {
         let jar = CookieJar::default();
         jar.store_at(
-            "discord.com",
+            "chat.example.org",
             "/api/v9/x",
             &headers(&[
                 "evil=1; Domain=example.com",
@@ -471,11 +471,11 @@ mod tests {
             NOW,
         );
         assert_eq!(
-            jar.crumbs_at("discord.com", "/api/v9/x", true, NOW),
+            jar.crumbs_at("chat.example.org", "/api/v9/x", true, NOW),
             ["api=1", "root=1"]
         );
         assert_eq!(
-            jar.crumbs_at("discord.com", "/assets/x.js", true, NOW),
+            jar.crumbs_at("chat.example.org", "/assets/x.js", true, NOW),
             ["root=1"]
         );
         assert_eq!(default_path("/api/v9/x?y=/z"), "/api/v9");
@@ -492,9 +492,9 @@ mod tests {
             format!("__dcfduid=d1; Max-Age={}; Path=/", far - now_secs()).into_boxed_str(),
         );
         jar.store(
-            "discord.com",
+            "chat.example.org",
             "/api/v9/x",
-            &headers(&[line, "__cfruid=r1; Path=/; Domain=.discord.com"]),
+            &headers(&[line, "__cfruid=r1; Path=/; Domain=.chat.example.org"]),
         );
         assert_eq!(jar.names(), ["__dcfduid", "__cfruid"]);
         #[cfg(unix)]
@@ -513,20 +513,20 @@ mod tests {
     #[test]
     fn session_cookie_and_bootstrap_detection() {
         let jar = CookieJar::default();
-        assert!(!jar.has_discord_cookies("discord.com", NOW));
-        jar.set_session("discord.com", "locale", "fr");
+        assert!(!jar.has_discord_cookies("chat.example.org", NOW));
+        jar.set_session("chat.example.org", "locale", "fr");
         assert_eq!(
-            jar.crumbs_at("discord.com", "/api/v9/users/@me", true, NOW),
+            jar.crumbs_at("chat.example.org", "/api/v9/users/@me", true, NOW),
             ["locale=fr"]
         );
-        jar.set_session("discord.com", "locale", "en-US");
+        jar.set_session("chat.example.org", "locale", "en-US");
         assert_eq!(
-            jar.crumbs_at("discord.com", "/api/v9/users/@me", true, NOW),
+            jar.crumbs_at("chat.example.org", "/api/v9/users/@me", true, NOW),
             ["locale=en-US"]
         );
-        assert!(!jar.has_discord_cookies("discord.com", NOW));
+        assert!(!jar.has_discord_cookies("chat.example.org", NOW));
         jar.store_at(
-            "discord.com",
+            "chat.example.org",
             "/api/v9/experiments",
             &headers(&[
                 "__dcfduid=d1; Max-Age=3600; Path=/; Secure",
@@ -534,7 +534,7 @@ mod tests {
             ]),
             NOW,
         );
-        assert!(jar.has_discord_cookies("discord.com", NOW));
-        assert!(!jar.has_discord_cookies("discord.com", NOW + 7200));
+        assert!(jar.has_discord_cookies("chat.example.org", NOW));
+        assert!(!jar.has_discord_cookies("chat.example.org", NOW + 7200));
     }
 }

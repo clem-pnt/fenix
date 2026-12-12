@@ -256,7 +256,7 @@ pub fn placeholder<H: ComposerHost>(app: &H) -> SharedString {
     }
 }
 
-const SYSTEM_DM_IMAGE: &str = "https://discord.com/assets/f13bb5d4ef6ec865.svg";
+const SYSTEM_DM_IMAGE: &str = "f13bb5d4ef6ec865.svg";
 
 fn system_dm_notice<H: ComposerHost>(app: &H) -> Option<AnyElement> {
     let user = app.cmp_dm_peer()?;

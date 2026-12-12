@@ -21,7 +21,7 @@ fn ready_user_account_shape() {
     assert_eq!(r.analytics_token.as_deref(), Some("xyz"));
     assert_eq!(
         r.resume_gateway_url.as_deref(),
-        Some("wss://gateway-us-east1-b.discord.gg")
+        Some("wss://chat.example.org")
     );
     assert_eq!(r.users.len(), 2);
     assert_eq!(r.users[1].tag(), "bob#4242");
@@ -193,11 +193,11 @@ fn member_list_update() {
 fn voice_events() {
     let GatewayEvent::VoiceServerUpdate(v) = parse_dispatch(
         "VOICE_SERVER_UPDATE",
-        r#"{"token":"t0k","guild_id":"1","endpoint":"c-cdg07.discord.media:443"}"#,
+        r#"{"token":"t0k","guild_id":"1","endpoint":"c-cdg07.voice.example.org:443"}"#,
     ) else {
         panic!()
     };
-    assert_eq!(v.endpoint.as_deref(), Some("c-cdg07.discord.media:443"));
+    assert_eq!(v.endpoint.as_deref(), Some("c-cdg07.voice.example.org:443"));
     let GatewayEvent::VoiceStateUpdate(s) = parse_dispatch(
         "VOICE_STATE_UPDATE",
         r#"{"guild_id":"1","channel_id":"2","user_id":"3","session_id":"abc","deaf":false,"mute":false,"self_deaf":false,"self_mute":true,"self_video":false,"suppress":false}"#,
@@ -236,7 +236,7 @@ fn snowflake_time() {
 fn ready_with_the_client_capabilities_parses() {
     let raw = r#"{
         "v": 9, "_trace": ["[\"gateway-prd\",{}]"], "session_id": "s1", "session_type": "normal", "static_client_session_id": "c1",
-        "resume_gateway_url": "wss://gateway-us-east1-c.discord.gg",
+        "resume_gateway_url": "wss://chat.example.org",
         "user": {"id": "100", "username": "phoenix", "global_name": null, "discriminator": "0", "avatar": null},
         "users": [{"id": "101", "username": "alice", "global_name": "Alice", "discriminator": "0", "avatar": null}],
         "user_settings_proto": "WgIKAA==",

@@ -264,7 +264,7 @@ mod tests {
     #[test]
     fn leaves_ordinary_lines_alone() {
         for line in [
-            "INFO phoenix_api::gateway: gateway connecting url=wss://gateway.discord.gg/?v=9&encoding=json resume=false",
+            "INFO phoenix_api::gateway: gateway connecting url=wss://chat.example.org/?v=9&encoding=json resume=false",
             "WARN phoenix_voice::session: encoder unavailable, trying next codec kind=Video codec=AV1",
             "channel 1403447573389381652 opened in 12.5ms",
         ] {

@@ -1,9 +1,9 @@
 use gpui::SharedString;
 use phoenix_model::Id;
 
-pub const EMPTY_DARK: &str = "https://discord.com/assets/4e11cf8e80a816c6.svg";
+pub const EMPTY_DARK: &str = "4e11cf8e80a816c6.svg";
 
-pub const EMPTY_LIGHT: &str = "https://discord.com/assets/a09cfd7678b20f8c.svg";
+pub const EMPTY_LIGHT: &str = "a09cfd7678b20f8c.svg";
 
 pub fn sorted(ids: &[Id], last: impl Fn(Id) -> Option<Id>) -> Vec<Id> {
     let mut v = ids.to_vec();

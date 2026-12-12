@@ -482,8 +482,8 @@ fn mfa<H: NestedHost>(app: &H, cx: &mut Context<H>) -> Div {
 }
 
 const FAMILY_ARTICLE: &str = "https://github.com/clem-pnt/fenix";
-const FAMILY_HERO_ART: &str = "https://discord.com/assets/bc9100f5e54f39a8.svg";
-const FAMILY_LINK_ART: &str = "https://cdn.discordapp.com/assets/content/bb4093f4ae937ad09bc359b162988c3cbb7d49d924073fee7d66a763e738fc67.svg";
+const FAMILY_HERO_ART: &str = "bc9100f5e54f39a8.svg";
+const FAMILY_LINK_ART: &str = "bb4093f4ae937ad09bc359b162988c3cbb7d49d924073fee7d66a763e738fc67.svg";
 
 fn family_box() -> Div {
     div()
@@ -624,7 +624,7 @@ fn family_hero<H: NestedHost>(cx: &mut Context<H>) -> Div {
                 .pl(z(16.))
                 .when(!wide, |d| d.mt(z(32.)))
                 .child(
-                    gpui::img(SharedString::from(FAMILY_HERO_ART))
+                    gpui::img(SharedString::from(phoenix_api::instance::asset(FAMILY_HERO_ART)))
                         .w(z(188.))
                         .h(z(136.))
                         .object_fit(gpui::ObjectFit::Contain),
@@ -964,7 +964,7 @@ fn family_members() -> Div {
                         ),
                 )
                 .child(
-                    gpui::img(SharedString::from(FAMILY_LINK_ART))
+                    gpui::img(SharedString::from(phoenix_api::instance::asset(FAMILY_LINK_ART)))
                         .flex_none()
                         .w(z(224.))
                         .h(z(224. * 192. / 288.))

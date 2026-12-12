@@ -83,6 +83,11 @@ impl Store {
         }
     }
 
+    /// Where interface artwork served under `/assets/` lives.
+    pub fn asset_path(&self, file: &str) -> PathBuf {
+        self.dir.join("assets").join(file)
+    }
+
     fn path(&self, kind: &str, owner: u64, name: &str) -> PathBuf {
         self.dir.join(kind).join(owner.to_string()).join(name)
     }
@@ -234,6 +239,7 @@ pub fn file_routes() -> Router<Shared> {
         .route("/icons/{owner}/{file}", get(icon))
         .route("/banners/{owner}/{file}", get(banner))
         .route("/embed/avatars/{file}", get(default_avatar))
+        .route("/assets/{file}", get(ui_asset))
         .route("/attachments/{c}/{a}/{name}", get(attachment_file))
         .route(
             "/uploads/{token}/{name}",
@@ -298,6 +304,39 @@ async fn icon(Ext(s): Ext<Shared>, Path((owner, file)): Path<(String, String)>) 
 
 async fn banner(Ext(s): Ext<Shared>, Path((owner, file)): Path<(String, String)>) -> Response {
     serve_image(s, "banners", owner, file).await
+}
+
+/// Interface artwork (illustrations shown by the client). The operator drops files into
+/// `<media dir>/assets/`; names are flat (`a1b2.svg`), anything else is refused.
+async fn ui_asset(Ext(s): Ext<Shared>, Path(file): Path<String>) -> Response {
+    let safe = !file.is_empty()
+        && !file.starts_with('.')
+        && file
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
+    if !safe {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let mime = match file.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()) {
+        Some(e) if e == "svg" => "image/svg+xml",
+        Some(e) if e == "png" => "image/png",
+        Some(e) if e == "gif" => "image/gif",
+        Some(e) if e == "webp" => "image/webp",
+        Some(e) if e == "jpg" || e == "jpeg" => "image/jpeg",
+        _ => return StatusCode::NOT_FOUND.into_response(),
+    };
+    let path = s.media.asset_path(&file);
+    match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
+        Ok(Ok(bytes)) => (
+            [
+                (header::CONTENT_TYPE, mime),
+                (header::CACHE_CONTROL, "public, max-age=86400"),
+            ],
+            bytes,
+        )
+            .into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn default_avatar(Path(file): Path<String>) -> Response {

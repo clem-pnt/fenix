@@ -491,9 +491,9 @@ mod tests {
 
     #[test]
     fn only_real_hosts_are_scoped() {
-        assert!(scoped(true, "https://discord.com/api/v10"));
-        assert!(scoped(true, "https://canary.discord.com/api/v9"));
-        assert!(!scoped(false, "https://discord.com/api/v10"));
+        assert!(scoped(true, "https://chat.example.org/api/v10"));
+        assert!(scoped(true, "https://canary.chat.example.org/api/v9"));
+        assert!(!scoped(false, "https://chat.example.org/api/v10"));
         assert!(!scoped(true, "http://127.0.0.1:4567"));
         assert!(!scoped(true, "http://localhost:80"));
         assert!(scoped(true, "http://127.0.0.1.evil.example:80"));

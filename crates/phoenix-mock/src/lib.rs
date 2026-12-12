@@ -645,7 +645,11 @@ impl MockBackend {
                 c.id == channel && c.guild == Some(Id(101)) && c.name.as_ref() == "off-topic"
             }) && let Some(m) = h.last_mut()
             {
-                m.content = format!("come hang out https://discord.gg/{DEMO_INVITE}").into();
+                m.content = format!(
+                    "come hang out {}",
+                    phoenix_api::instance::invite_url(DEMO_INVITE)
+                )
+                .into();
             }
             if let Some(guild) = inner
                 .channels
@@ -964,7 +968,7 @@ pub fn mock_safety_hub(
             description: "Spam".into(),
             expires: Some(now + chrono::Duration::days(87)),
             explainer_link: Some(
-                "https://discord.com/safety/platform-manipulation-policy-explainer".to_owned(),
+                "https://chat.example.org/safety/platform-manipulation-policy-explainer".to_owned(),
             ),
             flagged: Some(phoenix_backend::backend::FlaggedMessage {
                 content: "Free Nitro for everyone, claim it here before it runs out!".into(),
@@ -995,7 +999,7 @@ pub fn mock_suspended_hub(
             expires: Some(expires),
             guild: guild.map(|(n, o)| (n.to_owned(), o)),
             explainer_link: Some(
-                "https://discord.com/safety/platform-manipulation-policy-explainer".to_owned(),
+                "https://chat.example.org/safety/platform-manipulation-policy-explainer".to_owned(),
             ),
             ..Default::default()
         }

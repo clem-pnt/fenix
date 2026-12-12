@@ -240,7 +240,7 @@ pub fn messages(channel: Id, ts: i64) -> Vec<Message> {
             image,
         ];
     }
-    let mut link = at(LINK_MESSAGE, 2, "https://discord.com");
+    let mut link = at(LINK_MESSAGE, 2, "https://chat.example.org");
     link.reactions.push(Reaction {
         emoji: "👍".into(),
         count: 2,

@@ -87,7 +87,7 @@ pub fn icon_el(glyph: SysIcon) -> AnyElement {
             .absolute()
             .left(z(36.))
             .top(z(7.))
-            .child(gpui::img(SharedString::new_static(url)).size(z(16.)))
+            .child(gpui::img(SharedString::from(phoenix_api::instance::asset(url))).size(z(16.)))
             .into_any_element(),
         SysIcon::Glyph(icon, color) => div()
             .absolute()
@@ -317,7 +317,7 @@ pub fn automod_line<H: SysHost>(
         .line_height(z(22.))
         .child(
             div().absolute().left(z(24.)).top(z(2.)).child(
-                gpui::img(SharedString::new_static(AUTOMOD_AVATAR))
+                gpui::img(SharedString::from(phoenix_api::instance::asset(AUTOMOD_AVATAR)))
                     .size(z(40.))
                     .rounded_full(),
             ),

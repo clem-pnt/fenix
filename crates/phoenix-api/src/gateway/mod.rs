@@ -1279,12 +1279,12 @@ mod tests {
     fn url_building() {
         let c = GatewayConfig::new("t");
         assert_eq!(
-            c.connect_url("wss://gateway.discord.gg/", false),
-            "wss://gateway.discord.gg/?encoding=json&v=9&compress=zstd-stream"
+            c.connect_url("wss://chat.example.org/", false),
+            "wss://chat.example.org/?encoding=json&v=9&compress=zstd-stream"
         );
         assert_eq!(
-            c.connect_url("wss://gateway.discord.gg/", true),
-            "wss://gateway.discord.gg/?encoding=json&v=9&compress=zlib-stream"
+            c.connect_url("wss://chat.example.org/", true),
+            "wss://chat.example.org/?encoding=json&v=9&compress=zlib-stream"
         );
     }
 

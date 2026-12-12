@@ -249,7 +249,7 @@ fn empty(spam: bool) -> impl IntoElement {
                     .w(z(415.))
                     .h(z(200.))
                     .mb(z(40.))
-                    .child(gpui::img(if light { EMPTY_LIGHT } else { EMPTY_DARK }).size_full()),
+                    .child(gpui::img(if light { phoenix_api::instance::asset(EMPTY_LIGHT) } else { phoenix_api::instance::asset(EMPTY_DARK) }).size_full()),
             )
             .child(
                 div()

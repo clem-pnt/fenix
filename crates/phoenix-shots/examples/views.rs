@@ -138,7 +138,7 @@ fn main() -> anyhow::Result<()> {
                             "unknown-user" => phoenix_app::ui::user_menu::open(Id(424242424242), g, at, window),
                             "sound" => open(Target::Sound { id: Id(1), guild: g }, at, window),
                             "attachment-link" => open(
-                                Target::AttachmentLink { url: "https://cdn.discordapp.com/attachments/1/2/notes.txt".into(), name: "notes.txt".into() },
+                                Target::AttachmentLink { url: "https://fenix.aragonite.fr/attachments/1/2/notes.txt".into(), name: "notes.txt".into() },
                                 at,
                                 window,
                             ),
@@ -288,7 +288,7 @@ fn main() -> anyhow::Result<()> {
                                 }
                             }
                             "viewer" => {
-                                let url: gpui::SharedString = "https://cdn.discordapp.com/embed/avatars/0.png".into();
+                                let url: gpui::SharedString = "https://fenix.aragonite.fr/embed/avatars/0.png".into();
                                 phoenix_app::media::open_viewer(
                                     phoenix_app::media::ViewerImage { url: url.clone(), original: url, filename: "0.png".into(), width: 256, height: 256, author: None, video: None },
                                     cx,

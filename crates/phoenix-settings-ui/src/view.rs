@@ -659,7 +659,7 @@ fn footer<H: SettingsViewHost>(cx: &mut Context<H>) -> Div {
                         "settings-privacy",
                         note(phoenix_i18n::t!("settings.footer.privacy"), idx::TEXT_LINK),
                     )
-                    .on_click(|_, _, cx| cx.open_url("https://discord.com/privacy")),
+                    .on_click(|_, _, cx| cx.open_url("https://github.com/clem-pnt/fenix")),
                 )
                 .child(bullet())
                 .child(
@@ -667,7 +667,7 @@ fn footer<H: SettingsViewHost>(cx: &mut Context<H>) -> Div {
                         "settings-terms",
                         note(phoenix_i18n::t!("settings.footer.terms"), idx::TEXT_LINK),
                     )
-                    .on_click(|_, _, cx| cx.open_url("https://discord.com/terms")),
+                    .on_click(|_, _, cx| cx.open_url("https://github.com/clem-pnt/fenix")),
                 )
                 .child(bullet())
                 .child(

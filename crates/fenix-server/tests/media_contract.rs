@@ -263,3 +263,33 @@ async fn avatars_icons_and_attachments() {
     let stolen = clem.request_json(Method::POST, &format!("/channels/{text}/messages"), Some(json!({ "content": "", "attachments": [{ "id": "0", "filename": "x.txt", "uploaded_filename": up }] }))).await;
     assert!(stolen.is_err());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn interface_assets_come_from_the_media_dir() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let state = fenix_server::State::ephemeral("aragonite", &base).unwrap();
+    let art = state.media.asset_path("wave.svg");
+    std::fs::create_dir_all(art.parent().unwrap()).unwrap();
+    std::fs::write(&art, b"<svg xmlns=\"http://www.w3.org/2000/svg\"/>").unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, fenix_server::http::router(state))
+            .await
+            .unwrap()
+    });
+
+    let r = reqwest::get(format!("{base}/assets/wave.svg")).await.unwrap();
+    assert_eq!(r.status().as_u16(), 200);
+    assert_eq!(
+        r.headers()["content-type"].to_str().unwrap(),
+        "image/svg+xml"
+    );
+    assert!(r.bytes().await.unwrap().starts_with(b"<svg"));
+
+    let (status, _) = get(&format!("{base}/assets/missing.svg")).await;
+    assert_eq!(status, 404);
+    let (status, _) = get(&format!("{base}/assets/..%2Ffenix.db")).await;
+    assert_eq!(status, 404);
+    let (status, _) = get(&format!("{base}/assets/notes.txt")).await;
+    assert_eq!(status, 404);
+}

@@ -5,7 +5,7 @@ use phoenix_api::rest::guard::{
 };
 use reqwest::Method;
 
-const BASE: &str = "https://discord.com/api/v9";
+const BASE: &str = "https://chat.example.org/api/v9";
 
 #[test]
 fn the_opt_in_only_guards_actions_driven_by_the_mcp_server() {

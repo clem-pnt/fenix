@@ -399,7 +399,7 @@ mod sweep_tests {
     #[test]
     fn blur_resets_the_hovered_avatar_so_refocus_shows_the_first_frame() {
         let url: gpui::SharedString =
-            "https://cdn.discordapp.com/avatars/1/a_ff.gif?size=64".into();
+            "https://fenix.aragonite.fr/avatars/1/a_ff.gif?size=64".into();
         phoenix_media::HOVERED_AVATAR.with(|h| *h.borrow_mut() = Some(url.clone()));
         assert!(phoenix_media::avatar_hovered(&url));
         blur_all();

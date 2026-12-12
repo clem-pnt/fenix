@@ -354,7 +354,7 @@ mod tests {
 
     #[test]
     fn websocket_upgrade_matches_chromium() {
-        let h = ws_handshake_headers("gateway.discord.gg", "UA", "fr", "k==", true);
+        let h = ws_handshake_headers("chat.example.org", "UA", "fr", "k==", true);
         let names: Vec<_> = h.iter().map(|(n, _)| *n).collect();
         assert_eq!(names, WS_ORDER);
         assert_eq!(h[1].1, "Upgrade");
