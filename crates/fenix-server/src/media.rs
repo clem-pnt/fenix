@@ -193,6 +193,24 @@ impl Store {
         })
     }
 
+    /// Writes the image of custom emoji `id`.
+    pub fn save_emoji(&self, id: u64, bytes: &[u8]) -> anyhow::Result<()> {
+        let path = self.path("emojis", id, "data");
+        std::fs::create_dir_all(path.parent().expect("has parent"))?;
+        std::fs::write(&path, bytes)?;
+        Ok(())
+    }
+
+    pub fn emoji_path(&self, id: u64) -> PathBuf {
+        self.path("emojis", id, "data")
+    }
+
+    pub fn remove_emoji(&self, id: u64) {
+        drop(std::fs::remove_dir_all(
+            self.dir.join("emojis").join(id.to_string()),
+        ));
+    }
+
     pub fn remove_attachment(&self, id: u64) {
         drop(std::fs::remove_dir_all(
             self.dir.join("attachments").join(id.to_string()),
@@ -240,6 +258,7 @@ pub fn file_routes() -> Router<Shared> {
         .route("/banners/{owner}/{file}", get(banner))
         .route("/embed/avatars/{file}", get(default_avatar))
         .route("/assets/{file}", get(ui_asset))
+        .route("/emojis/{file}", get(emoji_file))
         .route("/attachments/{c}/{a}/{name}", get(attachment_file))
         .route(
             "/uploads/{token}/{name}",
@@ -335,6 +354,19 @@ async fn ui_asset(Ext(s): Ext<Shared>, Path(file): Path<String>) -> Response {
             bytes,
         )
             .into_response(),
+        _ => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// `/emojis/<id>.<ext>`: the stored image whatever the extension asked for (clients ask for
+/// `.png`, `.gif` or `.webp`); the content type follows the actual bytes.
+async fn emoji_file(Ext(s): Ext<Shared>, Path(file): Path<String>) -> Response {
+    let Ok(id) = stem(&file).parse::<u64>() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let path = s.media.emoji_path(id);
+    match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
+        Ok(Ok(b)) => image_response(b),
         _ => StatusCode::NOT_FOUND.into_response(),
     }
 }

@@ -293,10 +293,15 @@ async fn delete_guild(
                 return Ok(Err(missing()));
             }
             let audience = store::member_ids(c, guild)?;
+            let emojis = store::guild_emojis(c, guild)?;
             store::delete_guild(c, guild)?;
-            Ok(Ok(audience))
+            Ok(Ok((audience, emojis)))
         })
         .await??;
+    let (audience, emojis) = audience;
+    for e in emojis {
+        s.media.remove_emoji(e.id);
+    }
     s.hub.send_to(
         &audience,
         "GUILD_DELETE",

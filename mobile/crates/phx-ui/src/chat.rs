@@ -360,7 +360,8 @@ impl App {
         if !m.reactions.is_empty() {
             let mut rx = CONTENT_X; let mut ry = bottom + 5.0;
             for r in &m.reactions {
-                let label = r.emoji.name.clone().unwrap_or_default();
+                // émoji perso : forme `nom:id` de la route de réaction (le libellé n'est dessiné que sans image)
+                let label = match r.emoji.id { Some(id) => format!("{}:{}", r.emoji.name.as_deref().unwrap_or("_"), id.0), None => r.emoji.name.clone().unwrap_or_default() };
                 let (cw, _) = ui::measure(&self.text, &r.count.to_string(), self.st(12.0, 700, "reaction-text-default"));
                 let rw = 8.0 + 16.0 + 4.0 + cw + 9.0;
                 if rx + rw > CONTENT_X + col_w && rx > CONTENT_X { rx = CONTENT_X; ry += 30.0; }

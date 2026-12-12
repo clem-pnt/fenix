@@ -435,6 +435,16 @@ fn emoji(raw: &str) -> ApiResult<Emoji> {
     Emoji::parse(raw).ok_or_else(|| ApiError::new(StatusCode::BAD_REQUEST, 10014, "Unknown Emoji"))
 }
 
+/// Fills a custom emoji's name and `animated` from the instance's emojis; `None` if unknown.
+fn resolve(c: &rusqlite::Connection, mut e: Emoji) -> anyhow::Result<Option<Emoji>> {
+    let Some(id) = e.id else { return Ok(Some(e)) };
+    Ok(store::emoji(c, id)?.map(|row| {
+        e.name = Some(row.name);
+        e.animated = row.animated;
+        e
+    }))
+}
+
 fn reaction_event(user: u64, channel: u64, message: u64, guild: Option<u64>, e: &Emoji) -> Value {
     let mut ev = json!({
         "user_id": user.to_string(),
@@ -459,13 +469,16 @@ async fn react(
     let mid = id_param(&m, 10008, "Message")?;
     let e = emoji(&e)?;
     let a = access(&s, user, channel).await?;
-    let e2 = e.clone();
-    let added =
+    let (added, e) =
         s.db.run(move |c| {
             if store::message(c, channel, mid)?.is_none() {
                 return Ok(Err(ApiError::not_found(10008, "Message")));
             }
-            Ok(Ok(store::add_reaction(c, mid, user, &e2, now_ms())?))
+            // A custom emoji must exist on the instance; its stored name wins over the route's.
+            let Some(e) = resolve(c, e)? else {
+                return Ok(Err(ApiError::new(StatusCode::BAD_REQUEST, 10014, "Unknown Emoji")));
+            };
+            Ok(Ok((store::add_reaction(c, mid, user, &e, now_ms())?, e)))
         })
         .await??;
     if added {
@@ -507,10 +520,14 @@ async fn unreact(
             "Missing Permissions",
         ));
     }
-    let e2 = e.clone();
-    let removed =
-        s.db.run(move |c| store::remove_reaction(c, mid, target, &e2))
-            .await?;
+    let (removed, e) =
+        s.db.run(move |c| {
+            let removed = store::remove_reaction(c, mid, target, &e)?;
+            // A deleted emoji keeps the name the client sent.
+            let e = resolve(c, e.clone())?.unwrap_or(e);
+            Ok((removed, e))
+        })
+        .await?;
     if removed {
         s.hub.send_to(
             &a.audience,

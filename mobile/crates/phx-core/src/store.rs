@@ -751,7 +751,8 @@ impl Store {
                 let add = t.ends_with("ADD");
                 let me = self.me.as_ref().map(|m| m.id) == Some(r.user_id);
                 if let Some(c) = self.messages.get_mut(&r.channel_id) { if let Some(m) = c.list.iter_mut().find(|x| x.id == r.message_id) {
-                    let pos = m.reactions.iter().position(|x| x.emoji.name == r.emoji.name && x.emoji.id == r.emoji.id);
+                    // émoji perso : l'identifiant suffit (le nom peut avoir changé)
+                    let pos = m.reactions.iter().position(|x| x.emoji.id == r.emoji.id && (r.emoji.id.is_some() || x.emoji.name == r.emoji.name));
                     match (pos, add) {
                         (Some(p), true) => { m.reactions[p].count += 1; if me { m.reactions[p].me = true; } }
                         (None, true) => m.reactions.push(Reaction { count: 1, me, emoji: r.emoji }),
@@ -774,6 +775,10 @@ impl Store {
                 self.noter_presence(&p);
             },
             "GUILD_UPDATE" => self.serveur_maj(&d),
+            // liste complète des émojis perso du serveur (ajout, renommage, suppression)
+            "GUILD_EMOJIS_UPDATE" => if let (Some(g), Ok(e)) = (id_de(&d["guild_id"]), serde_json::from_value::<Vec<Emoji>>(d["emojis"].clone())) {
+                if let Some(gu) = self.guilds.iter_mut().find(|x| x.id == g) { gu.emojis = e; }
+            },
             "GUILD_MEMBER_ADD" | "GUILD_MEMBER_UPDATE" => self.membre_maj(&d, t == "GUILD_MEMBER_ADD"),
             "GUILD_MEMBER_REMOVE" => if let (Some(g), Some(u)) = (id_de(&d["guild_id"]), id_de(&d["user"]["id"])) {
                 if let Some(gu) = self.guilds.iter_mut().find(|x| x.id == g) {
@@ -1340,6 +1345,36 @@ mod tests_serveur_en_direct {
         assert_eq!(s.guild(Id(1)).unwrap().icon, None);
         s.apply(d("GUILD_UPDATE", json!({ "id": "77", "name": "X" })));
         assert_eq!(s.guilds.len(), 1);
+    }
+
+    #[test]
+    fn guild_emojis_update_remplace_la_liste() {
+        let mut s = magasin();
+        s.apply(d("GUILD_EMOJIS_UPDATE", json!({ "guild_id": "1", "emojis": [
+            { "id": "40", "name": "fete", "animated": false, "roles": [], "require_colons": true, "available": true },
+            { "id": "41", "name": "danse", "animated": true },
+        ] })));
+        let e = &s.guild(Id(1)).unwrap().emojis;
+        assert_eq!(e.len(), 2);
+        assert_eq!((e[1].id, e[1].name.as_deref(), e[1].animated), (Some(Id(41)), Some("danse"), true));
+        s.apply(d("GUILD_EMOJIS_UPDATE", json!({ "guild_id": "1", "emojis": [{ "id": "41", "name": "danse", "animated": true }] })));
+        assert_eq!(s.guild(Id(1)).unwrap().emojis.len(), 1);
+        s.apply(d("GUILD_EMOJIS_UPDATE", json!({ "guild_id": "77", "emojis": [] })));
+        assert_eq!(s.guild(Id(1)).unwrap().emojis.len(), 1, "serveur inconnu ignoré");
+    }
+
+    #[test]
+    fn reaction_perso_reconnue_par_son_id() {
+        let mut s = magasin();
+        let m: Message = serde_json::from_value(json!({ "id": "50", "channel_id": "10", "guild_id": "1", "content": "x", "timestamp": "2026-01-01T00:00:00Z", "author": { "id": "3", "username": "alice" } })).unwrap();
+        s.messages.entry(Id(10)).or_default().list.push(m);
+        let ev = |t: &str, nom: &str, u: &str| d(t, json!({ "user_id": u, "channel_id": "10", "message_id": "50", "emoji": { "id": "41", "name": nom } }));
+        s.apply(ev("MESSAGE_REACTION_ADD", "danse", "3"));
+        s.apply(ev("MESSAGE_REACTION_ADD", "dance", "2"));
+        let r = &s.messages[&Id(10)].list[0].reactions;
+        assert_eq!((r.len(), r[0].count, r[0].me), (1, 2, true), "renommé entre-temps : même réaction");
+        s.apply(ev("MESSAGE_REACTION_REMOVE", "autre", "3"));
+        assert_eq!(s.messages[&Id(10)].list[0].reactions[0].count, 1);
     }
 
     #[test]
