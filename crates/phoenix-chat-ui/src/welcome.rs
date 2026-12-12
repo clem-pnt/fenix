@@ -47,7 +47,7 @@ fn step_icon(name: &'static str) -> Div {
         ),
     ];
     static LOCAL_ART: LazyLock<[Option<PathBuf>; ART.len()]> = LazyLock::new(|| {
-        let directory = phoenix_theme::icons::out_dir().map(|dir| dir.join("welcome"));
+        let directory = phoenix_base::paths::cache_dir().map(|dir| dir.join("icons/welcome"));
         ART.map(|(name, _)| {
             let path = directory.as_ref()?.join(format!("{name}.svg"));
             path.is_file().then_some(path)

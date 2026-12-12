@@ -8306,6 +8306,7 @@ dependencies = [
  "regex",
  "serde_json",
  "tracing",
+ "usvg 0.46.0",
 ]
 
 [[package]]

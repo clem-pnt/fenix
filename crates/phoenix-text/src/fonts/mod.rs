@@ -26,7 +26,7 @@ const MAGIC: [u8; 8] = [0x30, 0x5c, 0x72, 0xa7, 0x1b, 0x6d, 0xfb, 0xfc];
 const EOF_MAGIC: [u8; 8] = [0xd8, 0x41, 0x0d, 0x97, 0x45, 0x6f, 0xfa, 0xf4];
 
 pub fn out_dir() -> Option<PathBuf> {
-    phoenix_theme::icons::out_dir().map(|d| d.with_file_name("fonts"))
+    phoenix_base::paths::cache_dir().map(|d| d.join("fonts"))
 }
 
 fn asset_key(head: &[u8]) -> Option<String> {

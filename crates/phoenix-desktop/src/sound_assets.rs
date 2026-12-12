@@ -131,7 +131,7 @@ const EOF_MAGIC: [u8; 8] = [0xd8, 0x41, 0x0d, 0x97, 0x45, 0x6f, 0xfa, 0xf4];
 const SPARSE_MAGIC: u64 = 0xeb97_bf01_6553_676b;
 
 pub fn out_dir() -> Option<PathBuf> {
-    phoenix_theme::icons::out_dir().map(|d| d.with_file_name("sounds"))
+    phoenix_base::paths::cache_dir().map(|d| d.join("sounds"))
 }
 
 pub fn parse_bundle(js: &str) -> HashMap<String, String> {

@@ -190,27 +190,6 @@ fn cdn(path: String) -> SharedString {
     SharedString::from(format!("https://cdn.discordapp.com/{path}"))
 }
 
-fn discovery_badge(size: f32) -> gpui::Div {
-    div()
-        .relative()
-        .flex_none()
-        .size(z(size))
-        .child(
-            gpui::svg()
-                .path(phoenix_theme::icons::path("discovery-badge"))
-                .absolute()
-                .size(z(size))
-                .text_color(t(idx::BADGE_INVERTED_BACKGROUND)),
-        )
-        .child(
-            gpui::svg()
-                .path(phoenix_theme::icons::path("discovery-badge-fg"))
-                .absolute()
-                .size(z(size))
-                .text_color(t(idx::BADGE_INVERTED_TEXT)),
-        )
-}
-
 fn icon(g: &Guild, size: f32, radius: f32) -> AnyElement {
     match &g.icon {
         phoenix_model::ImageRef::Url(u) => gpui::img(gpui::ImageSource::from(u.clone()))
@@ -288,7 +267,9 @@ fn header<H: GuideHost>(app: &H, g: &Guild, cx: &Context<H>) -> gpui::Div {
                         .text_color(t(idx::TEXT_STRONG))
                         .child(phoenix_ui_kit::emoji_text::label(g.name.clone(), 32.)),
                 )
-                .when(g.discoverable, |d| d.child(discovery_badge(24.)))
+                .when(g.discoverable, |d| {
+                    d.child(phoenix_nav_ui::guild_badge::discovery(24.))
+                })
                 .child(div().flex_1())
                 .child(invite),
         )
@@ -574,7 +555,7 @@ fn card(g: &Guild, p: &GuildProfile) -> gpui::Div {
                                     .w(z(20.))
                                     .flex()
                                     .justify_center()
-                                    .child(discovery_badge(18.)),
+                                    .child(phoenix_nav_ui::guild_badge::discovery(18.)),
                             )
                         })
                         .children(tag),
