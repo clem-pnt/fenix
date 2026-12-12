@@ -145,7 +145,8 @@ pub fn copy_channel_link<H: ShortcutNavHost>(app: &H, cx: &mut Context<H>) {
         .and_then(|c| c.guild)
         .map_or("@me".to_string(), |g| g.0.to_string());
     cx.write_to_clipboard(ClipboardItem::new_string(format!(
-        "https://discord.com/channels/{guild}/{}",
+        "{}/channels/{guild}/{}",
+        phoenix_api::instance::base(),
         ch.0
     )));
 }

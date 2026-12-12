@@ -46,8 +46,6 @@ pub trait ProfileViewHost:
     fn edit_profile_button(user: Id, guild: Option<Id>, cx: &mut Context<Self>) -> Stateful<Div>;
     fn open_profile_overflow(user: Id, guild: Option<Id>, pos: Point<Pixels>, window: &mut Window);
     fn open_friend_actions(user: Id, pos: Point<Pixels>, window: &mut Window);
-    fn open_shop_look_menu(user: Id, pos: Point<Pixels>, window: &mut Window);
-    fn shop_look_shown(&self, user: Id, cx: &mut Context<Self>) -> bool;
     fn open_mod_view(&mut self, guild: Id, user: Id, cx: &mut Context<Self>);
     fn stream_activity_card(
         &self,
@@ -437,16 +435,6 @@ fn modal_card_inner<H: ProfileViewHost>(
     let rel = rel_info.map(|r| r.0).unwrap_or(RelationshipKind::None);
     let bot = app.user(uid).is_some_and(|u| u.bot);
     let me = uid == app.me().id;
-    let shop_look =
-        (!me && rel != RelationshipKind::Blocked && app.shop_look_shown(uid, cx)).then(|| {
-            let es = e.clone();
-            icon_btn(("profile-modal-shop-look", uid.0), "shop-sparkle")
-                .tooltip(tip(t!("shop_look.title")))
-                .on_click(move |ev, w, cx| {
-                    H::open_shop_look_menu(uid, ev.position(), w);
-                    es.update(cx, |_, cx| cx.notify());
-                })
-        });
     let actions = modal_actions(me, rel);
     let buttons = (actions != ModalActions::Hidden).then(|| {
         use RelationshipKind as R;
@@ -479,7 +467,7 @@ fn modal_card_inner<H: ProfileViewHost>(
                 .child(more);
         }
         if bot || rel == R::Incoming {
-            return row.child(send(true)).children(shop_look).child(more);
+            return row.child(send(true)).child(more);
         }
         if matches!(rel, R::Friend | R::Outgoing) {
             let (id, icon, tip_key) = if rel == R::Friend {
@@ -496,7 +484,7 @@ fn modal_card_inner<H: ProfileViewHost>(
             return row
                 .child(send(true))
                 .child(friend)
-                .children(shop_look)
+                
                 .child(more);
         }
         let e_add = e.clone();
@@ -517,7 +505,7 @@ fn modal_card_inner<H: ProfileViewHost>(
             .on_click(move |_, _, cx| e3.update(cx, |a, cx| a.message_user(uid, cx)));
         row.child(add)
             .child(msg_icon)
-            .children(shop_look)
+            
             .child(more)
     });
 

@@ -2801,7 +2801,11 @@ pub fn card_guild<H: ModalsHost>(app: &H, s: &State) -> super::hooks::DiscoveryC
         .and_then(Value::as_str)
         .filter(|h| !h.is_empty())
         .map(|h| {
-            format!("https://cdn.discordapp.com/discovery-splashes/{id}/{h}.jpg?size=480").into()
+            format!(
+                "{}/discovery-splashes/{id}/{h}.jpg?size=480",
+                phoenix_api::instance::base()
+            )
+            .into()
         });
     let (online, members) = guild_counts(app, s);
     super::hooks::DiscoveryCard {
@@ -3648,10 +3652,7 @@ pub const TERMS_URL: &str = "https://discord.com/terms";
 pub const GUIDELINES_ARTICLE: &str = "360035969312";
 
 fn guidelines_url() -> String {
-    format!(
-        "https://support.discord.com/hc/{}/articles/{GUIDELINES_ARTICLE}",
-        phoenix_i18n::locale().to_lowercase()
-    )
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 pub fn banned_channels(
@@ -4397,7 +4398,8 @@ pub fn palette_url(s: &State) -> Option<String> {
         .and_then(Value::as_str)
         .filter(|h| !h.is_empty())?;
     Some(format!(
-        "https://cdn.discordapp.com/icons/{}/{h}.webp?size=40",
+        "{}/icons/{}/{h}.webp?size=40",
+        phoenix_api::instance::base(),
         s.guild.0
     ))
 }

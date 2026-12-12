@@ -43,16 +43,6 @@ pub struct UrlMatch {
     pub message: Option<u64>,
 }
 
-const HOSTS: [&str; 7] = [
-    "discord.com",
-    "discordapp.com",
-    "canary.discord.com",
-    "canary.discordapp.com",
-    "ptb.discord.com",
-    "ptb.discordapp.com",
-    "staging.discord.co",
-];
-
 fn segment(s: &str) -> usize {
     let b = s.as_bytes();
     if b.first().is_some_and(u8::is_ascii_digit) {
@@ -83,14 +73,10 @@ fn query_len(s: &str) -> usize {
 }
 
 fn after_host(rest: &str) -> Option<usize> {
-    let tail = rest.strip_prefix("https://")?;
-    let host = HOSTS
-        .iter()
-        .filter(|h| tail.starts_with(*h))
-        .max_by_key(|h| h.len())?;
-    let path = &tail[host.len()..];
-    path.starts_with("/channels/")
-        .then_some(8 + host.len() + "/channels/".len())
+    let base = phoenix_api::instance::base();
+    rest.strip_prefix(&base)?
+        .starts_with("/channels/")
+        .then_some(base.len() + "/channels/".len())
 }
 
 pub fn match_url(rest: &str) -> Option<UrlMatch> {
@@ -357,36 +343,39 @@ mod tests {
     #[test]
     fn urls_follow_the_client_regex() {
         let m = |u: &str| match_url(u).map(|m| (m.len, m.guild, m.channel, m.message));
-        let u = "https://discord.com/channels/1/10/99";
+        let u = "https://fenix.aragonite.fr/channels/1/10/99";
         assert_eq!(m(u), Some((u.len(), Some(1), Some(10), Some(99))));
         assert_eq!(
-            m("https://ptb.discordapp.com/channels/@me/30"),
+            m("https://fenix.aragonite.fr/channels/@me/30"),
             Some((42, None, Some(30), None))
         );
         assert_eq!(
-            m("https://discord.com/channels/1/10/99/extra").map(|x| x.0),
+            m("https://fenix.aragonite.fr/channels/1/10/99/extra").map(|x| x.0),
             Some(u.len())
         );
         assert_eq!(
-            m("https://discord.com/channels/1/10?summaryId=5").map(|x| x.0),
-            Some(45)
+            m("https://fenix.aragonite.fr/channels/1/10?summaryId=5").map(|x| x.0),
+            Some("https://fenix.aragonite.fr/channels/1/10?summaryId=5".len())
         );
         assert_eq!(
-            m("https://discord.com/channels/1/2/threads/3/4"),
-            Some((44, Some(1), Some(3), Some(4)))
+            m("https://fenix.aragonite.fr/channels/1/2/threads/3/4"),
+            Some((51, Some(1), Some(3), Some(4)))
         );
-        assert_eq!(m("https://discord.com/channels/1/2/threads/3"), None);
-        assert_eq!(m("https://discord.com/channels/1/shop"), None);
-        assert_eq!(m("http://discord.com/channels/1/10"), None);
+        assert_eq!(m("https://fenix.aragonite.fr/channels/1/2/threads/3"), None);
+        assert_eq!(m("https://fenix.aragonite.fr/channels/1/shop"), None);
+        assert_eq!(m("http://external.example/channels/1/10"), None);
         assert_eq!(m("https://example.com/channels/1/10"), None);
-        assert_eq!(m("https://discord.com/channels/1").map(|x| x.2), Some(None));
+        assert_eq!(
+            m("https://fenix.aragonite.fr/channels/1").map(|x| x.2),
+            Some(None)
+        );
     }
 
     #[test]
     fn labels_follow_the_client_layout() {
         let chan = LinkIcon::Channel;
         assert_eq!(
-            label("https://discord.com/channels/1/10/99"),
+            label("https://fenix.aragonite.fr/channels/1/10/99"),
             Some((
                 "#general\u{203A}\u{1F4AC}".into(),
                 vec![chan("hash"), LinkIcon::Chevron, chan("chat")],
@@ -395,31 +384,31 @@ mod tests {
             ))
         );
         assert_eq!(
-            label("https://discord.com/channels/1/10"),
+            label("https://fenix.aragonite.fr/channels/1/10"),
             Some(("#general".into(), vec![chan("hash")], Some(1), None))
         );
         assert_eq!(
-            label("https://discord.com/channels/1/11/5").map(|l| l.0),
+            label("https://fenix.aragonite.fr/channels/1/11/5").map(|l| l.0),
             Some("#ideas\u{203A}#post".into())
         );
-        let other = label("https://discord.com/channels/2/20/7").unwrap();
+        let other = label("https://fenix.aragonite.fr/channels/2/20/7").unwrap();
         assert_eq!(other.0, "\u{2060}Other\u{203A}\u{1F4AC}");
         assert_eq!(other.1[0], LinkIcon::Guild("https://cdn/icon.png".into()));
         assert_eq!(
-            label("https://discord.com/channels/2/20").map(|l| l.0),
+            label("https://fenix.aragonite.fr/channels/2/20").map(|l| l.0),
             Some("\u{2060}Other\u{203A}#lounge".into())
         );
         assert_eq!(
-            label("https://discord.com/channels/@me/30/4").map(|l| (l.0, l.2)),
+            label("https://fenix.aragonite.fr/channels/@me/30/4").map(|l| (l.0, l.2)),
             Some(("#wumpus\u{203A}\u{1F4AC}".into(), None))
         );
         let unknown = resolve(
             &R,
-            &match_url("https://discord.com/channels/2/77/8").unwrap(),
+            &match_url("https://fenix.aragonite.fr/channels/2/77/8").unwrap(),
         )
         .unwrap();
         assert!(unknown.italic);
         assert!(unknown.text.starts_with("\u{2060}Other\u{203A}#"));
-        assert!(label("https://discord.com/channels/1").is_none());
+        assert!(label("https://fenix.aragonite.fr/channels/1").is_none());
     }
 }

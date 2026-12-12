@@ -1,5 +1,5 @@
 //! Fenix server: a self-hostable instance speaking the Discord-compatible API the Fenix client
-//! already uses, so the client only needs the instance URL instead of discord.com.
+//! already uses, so the client only needs the instance URL for all requests.
 
 pub mod api;
 pub mod auth;

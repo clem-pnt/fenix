@@ -44,7 +44,7 @@ pub fn trusted(app: &PhoenixApp, text: &str, url: &str) -> bool {
     }
     let shown = crate::markdown::link_title_attr(text, url).unwrap_or_else(|| text.to_owned());
     let shown_as_is = shown == url && !dm_with_stranger(app);
-    shown_as_is || discord_host(&p.host) || local.trusted_domains.contains(&p.host.to_lowercase())
+    shown_as_is || instance_link(url) || local.trusted_domains.contains(&p.host.to_lowercase())
 }
 
 pub fn dm_with_stranger(app: &PhoenixApp) -> bool {

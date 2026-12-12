@@ -18,10 +18,12 @@ fn user_row(r: &Row) -> rusqlite::Result<UserRow> {
         avatar: r.get(3)?,
         email: r.get(4)?,
         bio: r.get(5)?,
+        banner: r.get(6)?,
+        pronouns: r.get(7)?,
     })
 }
 
-const USER_COLS: &str = "id, username, global_name, avatar, email, bio";
+const USER_COLS: &str = "id, username, global_name, avatar, email, bio, banner, pronouns";
 
 pub fn user(c: &Connection, id: u64) -> Result<Option<UserRow>> {
     Ok(c.query_row(
@@ -43,7 +45,7 @@ pub fn user_for_login(
     Ok(c.query_row(
         &format!("SELECT {USER_COLS}, password_hash FROM users WHERE email = ?1 OR username = ?2"),
         params![login, local],
-        |r| Ok((user_row(r)?, r.get::<_, String>(6)?)),
+        |r| Ok((user_row(r)?, r.get::<_, String>(8)?)),
     )
     .optional()?)
 }

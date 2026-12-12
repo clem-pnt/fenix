@@ -29,7 +29,8 @@ impl CustomEmoji {
         }
         let anim = if self.animated { "&animated=true" } else { "" };
         format!(
-            "https://cdn.discordapp.com/emojis/{}.webp?size={}{anim}",
+            "{}/emojis/{}.webp?size={}{anim}",
+            phoenix_api::instance::base(),
             self.id,
             cdn_size(size)
         )
@@ -41,7 +42,8 @@ impl CustomEmoji {
             return format!("local/{d}/{}.png", self.id).into();
         }
         format!(
-            "https://cdn.discordapp.com/emojis/{}.webp?size={}",
+            "{}/emojis/{}.webp?size={}",
+            phoenix_api::instance::base(),
             self.id,
             cdn_size(size)
         )
@@ -53,7 +55,7 @@ impl CustomEmoji {
             return None;
         }
         let ext = if self.animated && play { "gif" } else { "png" };
-        Some(format!("https://cdn.discordapp.com/emojis/{}.{ext}", self.id).into())
+        Some(format!("{}/emojis/{}.{ext}", phoenix_api::instance::base(), self.id).into())
     }
 }
 
@@ -217,11 +219,11 @@ mod tests {
         };
         assert_eq!(
             e.url(48).as_ref(),
-            "https://cdn.discordapp.com/emojis/9.webp?size=48&animated=true"
+            "https://fenix.aragonite.fr/emojis/9.webp?size=48&animated=true"
         );
         assert_eq!(
             e.static_url(48).as_ref(),
-            "https://cdn.discordapp.com/emojis/9.webp?size=48"
+            "https://fenix.aragonite.fr/emojis/9.webp?size=48"
         );
         let s = CustomEmoji {
             animated: false,
@@ -229,7 +231,7 @@ mod tests {
         };
         assert_eq!(
             s.url(60).as_ref(),
-            "https://cdn.discordapp.com/emojis/9.webp?size=60"
+            "https://fenix.aragonite.fr/emojis/9.webp?size=60"
         );
     }
 
@@ -250,11 +252,11 @@ mod tests {
         };
         assert_eq!(
             e.unsized_url(true).as_deref(),
-            Some("https://cdn.discordapp.com/emojis/7.gif")
+            Some("https://fenix.aragonite.fr/emojis/7.gif")
         );
         assert_eq!(
             e.unsized_url(false).as_deref(),
-            Some("https://cdn.discordapp.com/emojis/7.png")
+            Some("https://fenix.aragonite.fr/emojis/7.png")
         );
     }
 

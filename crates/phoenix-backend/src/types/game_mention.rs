@@ -23,7 +23,13 @@ pub fn icon_url(id: u64, icon: &Value) -> Option<SharedString> {
         Some("hash") => icon.get("value").and_then(Value::as_str)?,
         _ => return None,
     };
-    Some(format!("https://cdn.discordapp.com/app-icons/{id}/{hash}.png?size=32").into())
+    Some(
+        format!(
+            "{}/app-icons/{id}/{hash}.png?size=32",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 pub fn parse(v: &Value) -> Vec<GameHit> {

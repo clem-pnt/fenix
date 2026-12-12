@@ -187,7 +187,7 @@ pub fn established(guild: Id) -> SharedString {
 }
 
 fn cdn(path: String) -> SharedString {
-    SharedString::from(format!("https://cdn.discordapp.com/{path}"))
+    SharedString::from(format!("{}/{path}", phoenix_api::instance::base()))
 }
 
 fn icon(g: &Guild, size: f32, radius: f32) -> AnyElement {

@@ -70,7 +70,7 @@ pub fn debug_open_wallet(v: bool) {
     WALLET_SUB.with(|c| c.set(v));
 }
 
-const ORBS_HELP: &str = "https://support.discord.com/hc/articles/30593690165783-Discord-Orbs";
+const ORBS_HELP: &str = "https://github.com/clem-pnt/fenix";
 
 pub fn orb_wallet<H: StatusHost>(balance: u64, cx: &mut Context<H>) -> gpui::Stateful<gpui::Div> {
     let cta = |id: &'static str, ic: &'static str, label: SharedString| {

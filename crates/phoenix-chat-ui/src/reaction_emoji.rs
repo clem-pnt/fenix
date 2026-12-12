@@ -185,7 +185,8 @@ fn guild_card<H: BurstTipHost>(
         .to_string();
     let icon = guild.get("icon").and_then(Value::as_str).map(|h| {
         SharedString::from(format!(
-            "https://cdn.discordapp.com/icons/{id}/{h}.webp?size=32"
+            "{}/icons/{id}/{h}.webp?size=32",
+            phoenix_api::instance::base()
         ))
     });
     let online = guild

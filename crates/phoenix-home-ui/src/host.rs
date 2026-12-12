@@ -8,17 +8,7 @@ use phoenix_host::AppHost;
 use phoenix_model::{ChannelKind, Id, User};
 use phoenix_ui_kit::icon::Icon;
 
-use crate::{nitro::model::Cta, state::Overlay};
-
-pub trait HomeHost: AppHost {
-    fn run_nitro_cta(&mut self, cta: Cta, cx: &mut Context<Self>);
-    fn ensure_wishlist(&self, cx: &mut Context<Self>);
-    fn toggle_nitro_wish(&mut self, cx: &mut Context<Self>);
-    fn nitro_wish_state() -> (bool, bool);
-    fn ensure_quests(&self, cx: &mut Context<Self>);
-    fn quest_premium_multiplier() -> Option<f64>;
-    fn gifv(key: SharedString, src: SharedString, plays: bool, cx: &App) -> AnyElement;
-}
+use crate::state::Overlay;
 
 pub trait FriendsHost: AppHost + phoenix_host::SharedHost + crate::slices::UiSlices {
     fn nav_request(

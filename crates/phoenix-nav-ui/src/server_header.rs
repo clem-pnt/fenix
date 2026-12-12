@@ -86,7 +86,8 @@ pub fn render<H: RailHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
                         .when_some(hash.clone(), |d, hash| {
                             let url = |ext: &str| -> SharedString {
                                 format!(
-                                    "https://cdn.discordapp.com/banners/{gid}/{hash}.{ext}?size=480"
+                                    "{}/banners/{gid}/{hash}.{ext}?size=480",
+                                    phoenix_api::instance::base()
                                 )
                                 .into()
                             };

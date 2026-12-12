@@ -69,7 +69,11 @@ pub fn webhook_avatar(w: &Value, size: f32) -> AnyElement {
     let id = webhook_id(w).unwrap_or(0);
     let img = match w.get("avatar").and_then(Value::as_str) {
         Some(h) => ImageRef::Url(
-            format!("https://cdn.discordapp.com/avatars/{id}/{h}.png?size=128").into(),
+            format!(
+                "{}/avatars/{id}/{h}.png?size=128",
+                phoenix_api::instance::base()
+            )
+            .into(),
         ),
         None => ImageRef::Default(((id >> 22) % 6) as u8),
     };
@@ -768,7 +772,8 @@ fn avatar_uploader<H: ModalsHost>(
     let src: gpui::ImageSource = match (local, w.get("avatar").and_then(Value::as_str)) {
         (Some(p), _) => p.to_path_buf().into(),
         (None, Some(h)) => SharedString::from(format!(
-            "https://cdn.discordapp.com/avatars/{id}/{h}.png?size=128"
+            "{}/avatars/{id}/{h}.png?size=128",
+            phoenix_api::instance::base()
         ))
         .into(),
         (None, None) => {

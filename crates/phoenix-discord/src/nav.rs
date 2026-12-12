@@ -400,7 +400,12 @@ fn extra(cache: &Cache, c: &api::Channel) -> ChannelExtra {
         locked: everyone_denied(c),
         group_icon: c.icon.as_ref().filter(|_| group).map(|h| {
             ImageRef::Url(
-                format!("{}/channel-icons/{}/{h}.png?size=64", api::CDN_BASE, c.id).into(),
+                format!(
+                    "{}/channel-icons/{}/{h}.png?size=64",
+                    phoenix_api::instance::base(),
+                    c.id
+                )
+                .into(),
             )
         }),
         recipients: if c.kind.is_private() {
@@ -783,14 +788,22 @@ fn invite_preview(v: &Value) -> InvitePreview {
     let gid = g.and_then(|g| g.get("id")).and_then(snowflake);
     let icon = match (gid, s(g.and_then(|g| g.get("icon")))) {
         (Some(gid), Some(h)) => Some(ImageRef::Url(
-            format!("{}/icons/{gid}/{h}.png?size=128", api::CDN_BASE).into(),
+            format!(
+                "{}/icons/{gid}/{h}.png?size=128",
+                phoenix_api::instance::base()
+            )
+            .into(),
         )),
         _ => None,
     };
     let splash = match (gid, s(g.and_then(|g| g.get("splash")))) {
-        (Some(gid), Some(h)) => {
-            Some(format!("{}/splashes/{gid}/{h}.jpg?size=512", api::CDN_BASE).into())
-        }
+        (Some(gid), Some(h)) => Some(
+            format!(
+                "{}/splashes/{gid}/{h}.jpg?size=512",
+                phoenix_api::instance::base()
+            )
+            .into(),
+        ),
         _ => None,
     };
     let u = v.get("inviter");
@@ -802,7 +815,11 @@ fn invite_preview(v: &Value) -> InvitePreview {
     let inviter_id = u.and_then(|u| u.get("id")).and_then(snowflake);
     let inviter_avatar = match (inviter_id, s(u.and_then(|u| u.get("avatar")))) {
         (Some(uid), Some(h)) => Some(ImageRef::Url(
-            format!("{}/avatars/{uid}/{h}.png?size=128", api::CDN_BASE).into(),
+            format!(
+                "{}/avatars/{uid}/{h}.png?size=128",
+                phoenix_api::instance::base()
+            )
+            .into(),
         )),
         _ => None,
     };
@@ -814,7 +831,11 @@ fn invite_preview(v: &Value) -> InvitePreview {
         .map(|t| t as u8);
     let channel_icon = match (channel_id, s(ch.and_then(|c| c.get("icon")))) {
         (Some(cid), Some(h)) => Some(ImageRef::Url(
-            format!("{}/channel-icons/{cid}/{h}.png?size=128", api::CDN_BASE).into(),
+            format!(
+                "{}/channel-icons/{cid}/{h}.png?size=128",
+                phoenix_api::instance::base()
+            )
+            .into(),
         )),
         _ => None,
     };
@@ -916,7 +937,11 @@ fn invite_user(u: &Value) -> phoenix_backend::types::home::InviteUser {
             .into(),
         avatar: match (uid, s("avatar")) {
             (Some(uid), Some(h)) => Some(ImageRef::Url(
-                format!("{}/avatars/{uid}/{h}.png?size=128", api::CDN_BASE).into(),
+                format!(
+                    "{}/avatars/{uid}/{h}.png?size=128",
+                    phoenix_api::instance::base()
+                )
+                .into(),
             )),
             _ => None,
         },

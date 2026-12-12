@@ -5,7 +5,6 @@ use gpui_component::input::TextareaState;
 use phoenix_host::AppHost;
 use phoenix_i18n::t;
 use phoenix_model::Id;
-use phoenix_shop_ui::quests::Quest;
 use phoenix_spell as spell;
 use phoenix_theme::icons;
 use phoenix_ui_kit::context_menu::MenuItem;
@@ -13,7 +12,7 @@ use phoenix_ui_kit::context_menu::MenuItem;
 use crate::{
     host::MenusHost,
     items::{act, native_link_items},
-    links::{SLASH_SUGGEST, SPELLCHECK, quest_link, spellcheck_article_url},
+    links::{SLASH_SUGGEST, SPELLCHECK, spellcheck_article_url},
     textarea::{
         SpellMenu, SpellTarget, TextareaEntry, copy_keys, cut_keys, paste_keys, textarea_layout,
     },
@@ -35,16 +34,6 @@ pub trait ExtraMenusHost: MenusHost {
     );
     fn mark_unread_at(&mut self, channel: Id, msg: Id, cx: &mut Context<Self>);
     fn delete_at(&mut self, channel: Id, msg: Id, skip: bool, cx: &mut Context<Self>);
-    fn hide_quest_bar(&mut self, quest: u64, cx: &mut Context<Self>) {
-        self.blocked_write(
-            phoenix_backend::guard::GuardedWrite::quest_dismiss(
-                quest,
-                phoenix_shop_ui::quest_bar::QUEST_BAR_V2,
-            ),
-            cx,
-        )
-    }
-    fn open_quest_why(&mut self, quest: Quest, cx: &mut Context<Self>);
     fn rename_security_key(
         &mut self,
         id: String,
@@ -81,60 +70,6 @@ fn textarea_area<H: ExtraMenusHost>(app: &H) -> Area {
 
 pub fn spellcheck_on<H: AppHost>(app: &H) -> bool {
     app.local_prefs().flag(SPELLCHECK, true)
-}
-
-fn quest_major_items<H: ExtraMenusHost>(e: &Entity<H>, q: &Quest) -> Vec<MenuItem> {
-    let quest = q.id;
-    let mut items = Vec::new();
-    if let Some((label, url)) = q.cta.clone().zip(q.cta_link.clone()) {
-        items.push(MenuItem::action(
-            label,
-            Some(icons::path("menu/open-link")),
-            move |_, _, cx: &mut App| cx.open_url(&url),
-        ));
-    }
-    let share = e.clone();
-    items.push(MenuItem::action(
-        t!("quests.share"),
-        Some(icons::path("chat/link")),
-        move |_, _, cx: &mut App| {
-            cx.write_to_clipboard(ClipboardItem::new_string(quest_link(quest)));
-            share.update(cx, |a, cx| a.toast(t!("viewer.link_copied"), cx));
-        },
-    ));
-    items
-}
-
-pub fn quest_bar_items<H: ExtraMenusHost>(e: &Entity<H>, q: &Quest) -> Vec<MenuItem> {
-    let quest = q.id;
-    let mut items = quest_major_items(e, q);
-    items.push(MenuItem::Separator);
-    items.push(
-        act(e, t!("quests.view_more"), |a, _, cx| a.open_quests_home(cx)).with_icon("quests"),
-    );
-    items.push(
-        act(e, t!("quests.hide"), move |a, _, cx| {
-            a.hide_quest_bar(quest, cx)
-        })
-        .with_subtext(t!("quests.hide_hint")),
-    );
-    items
-}
-
-pub fn quest_items<H: ExtraMenusHost>(e: &Entity<H>, q: &Quest) -> Vec<MenuItem> {
-    let mut items = quest_major_items(e, q);
-    items.push(MenuItem::Separator);
-    let why = e.clone();
-    let detail = q.clone();
-    items.push(MenuItem::action(
-        t!("quests.why"),
-        None,
-        move |_, _, cx: &mut App| {
-            let d = detail.clone();
-            why.update(cx, |a, cx| a.open_quest_why(d, cx))
-        },
-    ));
-    items
 }
 
 fn pref_check<H: ExtraMenusHost>(
@@ -466,6 +401,6 @@ mod tests {
         assert_eq!(t.learned.as_deref(), Some("ami"));
         let t = spell_target(text, 8, |w| w == "fauxx", |_| None, |_| None);
         assert!(t.corrections.is_empty());
-        assert!(spellcheck_article_url().ends_with("/articles/360000877191"));
+        assert!(spellcheck_article_url().starts_with("https://"));
     }
 }

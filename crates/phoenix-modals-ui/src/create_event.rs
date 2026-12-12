@@ -382,8 +382,8 @@ fn channel_icon(kind: Kind, locked: bool) -> &'static str {
 
 pub fn event_link(code: &str, event: Option<Id>) -> String {
     match event {
-        Some(e) => format!("https://discord.gg/{code}?event={}", e.0),
-        None => format!("https://discord.gg/{code}"),
+        Some(e) => format!("{}?event={}", phoenix_api::instance::invite_url(code), e.0),
+        None => phoenix_api::instance::invite_url(code),
     }
 }
 
@@ -2057,9 +2057,12 @@ mod tests {
     fn event_links_carry_the_event_id() {
         assert_eq!(
             event_link("abc", Some(Id(42))),
-            "https://discord.gg/abc?event=42"
+            "https://fenix.aragonite.fr/invite/abc?event=42"
         );
-        assert_eq!(event_link("abc", None), "https://discord.gg/abc");
+        assert_eq!(
+            event_link("abc", None),
+            "https://fenix.aragonite.fr/invite/abc"
+        );
     }
 
     #[test]

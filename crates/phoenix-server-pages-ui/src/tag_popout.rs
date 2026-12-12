@@ -68,7 +68,7 @@ pub fn clickable<H: GuideHost>(
 }
 
 fn cdn(path: String) -> SharedString {
-    format!("https://cdn.discordapp.com/{path}").into()
+    format!("{}/{path}", phoenix_api::instance::base()).into()
 }
 
 fn parse_hex_color(s: &str) -> Option<u32> {

@@ -1,107 +1,15 @@
 use gpui::{Context, Window};
 use phoenix_backend::{
-    backend::{Backend as _, BackendError, ReadyData},
-    types::auth::{MfaSlide, RemoteAuthUpdate},
+    backend::Backend as _,
+    types::auth::MfaSlide,
 };
 
 use crate::{
     host::LoginHost,
-    state::{LoginUi, MfaFlow, QrState, clamp_code, next_backoff, qr_matrix},
+    state::{LoginUi, MfaFlow, clamp_code},
 };
 
-pub fn ensure_qr<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
-    if (!app.on_login_screen() && !app.login_ui().adding)
-        || app.login().busy
-        || app.login().mfa_step
-        || app.login().account.is_some()
-        || app.login_ui().register.is_some()
-        || app.login_ui().qr != QrState::Idle
-    {
-        return;
-    }
-    let Some(fut) = app.backend().remote_auth() else {
-        app.login_ui_mut().qr = QrState::Unavailable("QR login isn't available offline.".into());
-        return;
-    };
-    app.login_ui_mut().qr = QrState::Connecting;
-    cx.spawn(async move |this, cx| {
-        let res = fut.await;
-        let _ = this.update(cx, |this, cx| finish(this, res, cx));
-    })
-    .detach();
-}
-
-fn finish<H: LoginHost>(app: &mut H, res: Result<ReadyData, BackendError>, cx: &mut Context<H>) {
-    match res {
-        Ok(ready) => {
-            app.login_ui_mut().qr = QrState::Idle;
-            app.login_mut().error = None;
-            app.finish_login(ready, cx);
-        }
-        Err(e) if e.0.is_empty() => {
-            if !matches!(app.login_ui().qr, QrState::Unavailable(_)) {
-                app.login_ui_mut().qr = QrState::Idle;
-            }
-        }
-        Err(e) => {
-            app.login_ui_mut().qr = QrState::Unavailable(e.0);
-            schedule_qr_retry(app, cx);
-        }
-    }
-    cx.notify();
-}
-
-fn schedule_qr_retry<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
-    let delay = next_backoff(app.login_ui_mut().qr_backoff_ms);
-    app.login_ui_mut().qr_backoff_ms = delay;
-    app.login_ui_mut().qr_retry_gen += 1;
-    let generation = app.login_ui_mut().qr_retry_gen;
-    cx.spawn(async move |this, cx| {
-        cx.background_executor()
-            .timer(std::time::Duration::from_millis(delay))
-            .await;
-        let _ = this.update(cx, |this, cx| {
-            if this.login_ui().qr_retry_gen == generation
-                && matches!(this.login_ui().qr, QrState::Unavailable(_))
-            {
-                this.login_ui_mut().qr = QrState::Idle;
-                cx.notify();
-            }
-        });
-    })
-    .detach();
-}
-
-pub fn on_remote_auth<H: LoginHost>(app: &mut H, u: RemoteAuthUpdate, cx: &mut Context<H>) {
-    app.login_ui_mut().qr = match u {
-        RemoteAuthUpdate::Qr(url) => match qr_matrix(&url) {
-            Some((modules, size)) => {
-                app.login_ui_mut().qr_backoff_ms = 0;
-                QrState::Code { url, modules, size }
-            }
-            None => QrState::Unavailable("Could not draw the QR code.".into()),
-        },
-        RemoteAuthUpdate::Scanned { username, avatar } => QrState::Scanned {
-            name: username,
-            avatar,
-        },
-        RemoteAuthUpdate::Ended(Some(msg)) => QrState::Unavailable(msg),
-        RemoteAuthUpdate::Ended(None) => return,
-    };
-    if matches!(app.login_ui().qr, QrState::Unavailable(_)) {
-        schedule_qr_retry(app, cx);
-    }
-}
-
-pub fn retry_qr<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
-    app.backend().cancel_remote_auth();
-    app.login_ui_mut().qr = QrState::Idle;
-    cx.notify();
-}
-
 pub fn start_mfa<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
-    app.backend().cancel_remote_auth();
-    app.login_ui_mut().qr = QrState::Idle;
     app.login_mut().error = None;
     app.login_mut().mfa_step = true;
     let flow = MfaFlow::new(app.backend().mfa_options());
@@ -239,7 +147,6 @@ pub fn submit_mfa<H: LoginHost>(app: &mut H, cx: &mut Context<H>) {
                 Ok(ready) => {
                     this.login_mut().mfa_step = false;
                     *this.login_ui_mut() = LoginUi::default();
-                    this.backend().cancel_remote_auth();
                     this.finish_login(ready, cx);
                 }
                 Err(e) if this.login_ui_mut().mfa.generation == generation => {

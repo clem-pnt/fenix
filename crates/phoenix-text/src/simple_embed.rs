@@ -86,7 +86,7 @@ mod tests {
             thumbnail: media(),
             ..Default::default()
         };
-        let cdn = "https://cdn.discordapp.com/attachments/1571655566340915312/1571672456920432791/togif.gif";
+        let cdn = "https://fenix.aragonite.fr/attachments/1571655566340915312/1571672456920432791/togif.gif";
         assert!(hides_simple_embed_content(
             cdn,
             std::slice::from_ref(&attachment_gif)

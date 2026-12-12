@@ -144,6 +144,8 @@ CREATE TABLE read_states (
     PRIMARY KEY (user_id, channel_id)
 );
 "#,
+    "ALTER TABLE users ADD COLUMN banner TEXT;
+     ALTER TABLE users ADD COLUMN pronouns TEXT NOT NULL DEFAULT '';",
 ];
 
 #[derive(Clone)]

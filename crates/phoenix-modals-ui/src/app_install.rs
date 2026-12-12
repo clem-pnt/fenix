@@ -184,7 +184,8 @@ pub fn parse_auth(v: &Value) -> Option<Auth> {
     let id = id_of(&a["id"]);
     let icon = a["icon"].as_str().map(|h| {
         SharedString::from(format!(
-            "https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=80"
+            "{}/app-icons/{id}/{h}.png?size=80",
+            phoenix_api::instance::base()
         ))
     });
     let bot = v
@@ -1263,7 +1264,7 @@ mod tests {
         let a = parse_auth(&v).unwrap();
         assert_eq!(
             a.icon.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/42/abc.png?size=80")
+            Some("https://fenix.aragonite.fr/app-icons/42/abc.png?size=80")
         );
         assert_eq!(a.bot, Some(true));
         assert_eq!(

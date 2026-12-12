@@ -132,7 +132,6 @@ impl PhoenixApp {
         }
         push(&mut v, ui::window_chrome::resize_handles(window));
         push(&mut v, ui::incoming_call::render(self, cx));
-        push(&mut v, phoenix_captcha::render(window, cx));
         if ui::a11y::on() {
             v.push(ui::a11y::announcer().into_any_element());
         }

@@ -71,7 +71,7 @@ pub struct Profile {
 }
 
 fn cdn(path: String) -> SharedString {
-    format!("https://cdn.discordapp.com/{path}").into()
+    format!("{}/{path}", phoenix_api::instance::base()).into()
 }
 
 fn s(v: &Value) -> Option<String> {
@@ -1258,7 +1258,7 @@ mod tests {
         let p = parse_profile(&v).unwrap();
         assert_eq!(
             p.banner.as_deref(),
-            Some("https://cdn.discordapp.com/banners/270904126974590976/bn.png?size=1024")
+            Some("https://fenix.aragonite.fr/banners/270904126974590976/bn.png?size=1024")
         );
         assert_eq!(p.permissions, vec![10, 11, 13, 14, 15, 16, 6, 18, 31]);
         assert_eq!(
@@ -1292,7 +1292,7 @@ mod tests {
         );
         assert_eq!(
             s[0].icon.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/5/i.png?size=96")
+            Some("https://fenix.aragonite.fr/app-icons/5/i.png?size=96")
         );
         assert_eq!(
             (s[0].category.as_deref(), s[0].guild_count),

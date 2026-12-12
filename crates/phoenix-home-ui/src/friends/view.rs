@@ -1428,13 +1428,9 @@ fn add_friend<H: FriendsHost>(app: &H, window: &Window, cx: &mut Context<H>) -> 
                         .flex()
                         .items_start()
                         .child(
-                            lead(if phoenix_api::instance::is_fenix() {
-                                phoenix_i18n::t!("friends.add_hint_fenix")
-                            } else {
-                                phoenix_i18n::t!("friends.add_hint")
-                            })
-                            .flex_1()
-                            .min_w_0(),
+                            lead(phoenix_i18n::t!("friends.add_hint_fenix"))
+                                .flex_1()
+                                .min_w_0(),
                         )
                         .child(
                             div()

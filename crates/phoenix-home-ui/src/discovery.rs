@@ -218,7 +218,7 @@ pub fn parse_category_names(
 }
 
 pub fn cdn(path: String) -> SharedString {
-    format!("https://cdn.discordapp.com/{path}").into()
+    format!("{}/{path}", phoenix_api::instance::base()).into()
 }
 
 pub fn parse_guilds(v: &Value) -> Vec<DiscoverableGuild> {
@@ -551,16 +551,16 @@ mod tests {
         assert_eq!(g.len(), 2);
         assert_eq!(
             g[0].icon.as_deref(),
-            Some("https://cdn.discordapp.com/icons/11/ab.webp?size=128")
+            Some("https://fenix.aragonite.fr/icons/11/ab.webp?size=128")
         );
         assert_eq!(
             g[0].banner.as_deref(),
-            Some("https://cdn.discordapp.com/discovery-splashes/11/sp.jpg?size=600")
+            Some("https://fenix.aragonite.fr/discovery-splashes/11/sp.jpg?size=600")
         );
         assert!(g[0].verified && !g[0].partnered);
         assert_eq!(
             g[1].banner.as_deref(),
-            Some("https://cdn.discordapp.com/discovery-splashes/12/s2.jpg?size=600")
+            Some("https://fenix.aragonite.fr/discovery-splashes/12/s2.jpg?size=600")
         );
         assert!(g[1].partnered && g[1].icon.is_none());
         assert_eq!(group_digits(941116), "941\u{202f}116");
@@ -596,18 +596,18 @@ mod tests {
         assert!(c[0].apps[1].promoted && c[0].apps[1].category.is_none());
         assert_eq!(
             c[0].apps[1].banner.as_deref(),
-            Some("https://cdn.discordapp.com/banners/9/bn.png?size=600")
+            Some("https://fenix.aragonite.fr/banners/9/bn.png?size=600")
         );
         let w = &c[1].apps[0];
         assert!(!w.promoted);
         assert_eq!(w.category.as_deref(), Some("Jeux"));
         assert_eq!(
             w.banner.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/7/cv.png?size=600")
+            Some("https://fenix.aragonite.fr/app-icons/7/cv.png?size=600")
         );
         assert_eq!(
             w.icon.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/7/ic.png?size=64")
+            Some("https://fenix.aragonite.fr/app-icons/7/ic.png?size=64")
         );
         assert_eq!(
             (app_columns(1536.), app_columns(1000.), app_columns(700.)),
@@ -703,7 +703,7 @@ mod tests {
         assert_eq!(r.num_pages, 3);
         assert_eq!(
             r.apps[1].banner.as_deref(),
-            Some("https://cdn.discordapp.com/banners/9/bn.png?size=600")
+            Some("https://fenix.aragonite.fr/banners/9/bn.png?size=600")
         );
         let empty = parse_app_search(&Value::Null);
         assert!(empty.apps.is_empty() && empty.num_pages == 0);

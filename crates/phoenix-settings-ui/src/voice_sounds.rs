@@ -121,7 +121,7 @@ fn soundboard_help(id: &'static str, text: SharedString) -> Div {
     note("").child(
         gpui::InteractiveText::new(id, gpui::StyledText::new(text).with_highlights(highlights))
             .on_click(links, |_, _, cx| {
-                cx.open_url("https://support.discord.com/hc/articles/12612888127767")
+                cx.open_url("https://github.com/clem-pnt/fenix")
             }),
     )
 }

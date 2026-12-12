@@ -23,8 +23,6 @@ pub const RAID_TYPES: [&str; 5] = [
     "SETTINGS_SPAM",
 ];
 
-const RAID_ARTICLE: &str = "10989121220631";
-
 pub struct State {
     pub guild: Id,
     pub selected: Vec<&'static str>,
@@ -50,10 +48,7 @@ pub fn toggle(selected: &mut Vec<&'static str>, kind: &'static str) {
 }
 
 pub fn article_url() -> String {
-    format!(
-        "https://support.discord.com/hc/{}/articles/{RAID_ARTICLE}",
-        phoenix_i18n::locale().to_lowercase()
-    )
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 pub fn visible<H: ModalsHost>(app: &H, guild: Id) -> bool {
@@ -165,6 +160,6 @@ mod tests {
 
     #[test]
     fn article_points_at_the_raid_help_page() {
-        assert!(article_url().ends_with("/articles/10989121220631"));
+        assert!(article_url().starts_with("https://"));
     }
 }

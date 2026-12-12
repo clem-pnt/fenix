@@ -10,7 +10,6 @@ pub mod net;
 pub mod offline;
 pub mod paths;
 pub mod props;
-pub mod remote_auth;
 pub mod rest;
 pub mod trap;
 

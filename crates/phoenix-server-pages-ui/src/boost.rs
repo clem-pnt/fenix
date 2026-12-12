@@ -13,7 +13,8 @@ use phoenix_ui_kit::controls::{BtnKind, button, switch};
 pub fn image_url(guild: Id, kind: &str, hash: &str) -> String {
     let ext = if hash.starts_with("a_") { "gif" } else { "png" };
     format!(
-        "https://cdn.discordapp.com/{kind}/{}/{hash}.{ext}?size=640",
+        "{}/{kind}/{}/{hash}.{ext}?size=640",
+        phoenix_api::instance::base(),
         guild.0
     )
 }
@@ -473,7 +474,7 @@ mod tests {
     fn boost_helpers() {
         assert_eq!(
             image_url(Id(1), "banners", "a_x"),
-            "https://cdn.discordapp.com/banners/1/a_x.gif?size=640"
+            "https://fenix.aragonite.fr/banners/1/a_x.gif?size=640"
         );
         assert_eq!(next_goal(9), 14);
         assert!(vanity_ok("aperture-sciences"));

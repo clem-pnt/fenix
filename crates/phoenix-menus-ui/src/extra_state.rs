@@ -11,7 +11,6 @@ use phoenix_modals_ui::{
     host::ModalsHost,
 };
 use phoenix_model::Id;
-use phoenix_shop_ui::quests::Quest;
 use phoenix_ui_kit::context_menu::{self, MenuItem};
 
 use crate::extra_view::Area;
@@ -24,7 +23,6 @@ pub enum Target {
         user: Id,
         guild: Option<Id>,
     },
-    ShopLook(Id),
     FriendActions(Id),
     EditProfile(Id),
     AvatarEdit,
@@ -43,8 +41,6 @@ pub enum Target {
         user: Id,
         guild: Id,
     },
-    QuestMore(Box<Quest>),
-    QuestBarMore(Box<Quest>),
     SecurityKey {
         id: String,
         name: SharedString,

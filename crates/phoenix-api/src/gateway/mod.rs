@@ -24,8 +24,6 @@ use crate::props::ClientProperties;
 use zlib::ZlibStream;
 use zstd::ZstdStream;
 
-pub const GATEWAY_URL: &str = "wss://gateway.discord.gg";
-
 pub mod capabilities {
     pub const LAZY_USER_NOTES: u64 = 1 << 0;
     pub const NO_AFFINE_USER_IDS: u64 = 1 << 1;
@@ -1299,7 +1297,7 @@ mod tests {
         assert_eq!(v["op"], 2);
         assert_eq!(v["d"]["token"], "tok");
         assert_eq!(v["d"]["capabilities"], capabilities::DEFAULT);
-        assert_eq!(v["d"]["properties"]["browser"], "Discord Client");
+        assert_eq!(v["d"]["properties"]["browser"], "Ignis");
         assert_eq!(v["d"]["properties"]["is_fast_connect"], false);
         assert_eq!(
             v["d"]["properties"]["gateway_connect_reasons"],

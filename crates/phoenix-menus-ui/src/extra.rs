@@ -110,7 +110,6 @@ pub fn profile_items<H: MenusHost>(
             ));
         }
     }
-    items.extend(host.shop_look_item(e, user));
     if !me {
         items.push(MenuItem::Separator);
         let ign = if host.user_ignored(user) {

@@ -26,14 +26,20 @@ pub fn asset_url(a: &Value) -> Option<SharedString> {
         return Some(format!("https://i.scdn.co/image/{id}").into());
     }
     if let Some(p) = key.strip_prefix("mp:") {
-        return Some(format!("https://media.discordapp.net/{p}").into());
+        return Some(format!("{}/{p}", phoenix_api::instance::base()).into());
     }
     let app = a.get("application_id").and_then(|v| {
         v.as_str()
             .map(str::to_owned)
             .or_else(|| v.as_u64().map(|n| n.to_string()))
     })?;
-    Some(format!("https://cdn.discordapp.com/app-assets/{app}/{key}.png").into())
+    Some(
+        format!(
+            "{}/app-assets/{app}/{key}.png",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 pub fn parse_activity(a: &Value) -> Option<Activity> {
@@ -401,7 +407,8 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
         .and_then(|g| Some((g.guild_id?, g.banner.clone()?)))
         .map(|(g, h)| {
             SharedString::from(format!(
-                "https://cdn.discordapp.com/guilds/{}/users/{}/banners/{h}.{}?size=600",
+                "{}/guilds/{}/users/{}/banners/{h}.{}?size=600",
+                phoenix_api::instance::base(),
                 g.0,
                 u.id,
                 ext(&h)
@@ -414,7 +421,8 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
             .or_else(|| u.banner.clone())
             .map(|h| {
                 SharedString::from(format!(
-                    "https://cdn.discordapp.com/banners/{}/{h}.{}?size=600",
+                    "{}/banners/{}/{h}.{}?size=600",
+                    phoenix_api::instance::base(),
                     u.id,
                     ext(&h)
                 ))
@@ -479,7 +487,8 @@ pub fn profile_from_api(p: &phoenix_api::rest::profile::UserProfile, note: Strin
                 Some(Badge {
                     id: text("id").into(),
                     description: text("description").into(),
-                    icon: format!("https://cdn.discordapp.com/badge-icons/{icon}.png").into(),
+                    icon: format!("{}/badge-icons/{icon}.png", phoenix_api::instance::base())
+                        .into(),
                     link: b
                         .get("link")
                         .and_then(Value::as_str)

@@ -662,12 +662,12 @@ fn member_banner<H: AppHost>(app: &H, plan: Plan, cx: &mut Context<H>) -> Div {
 fn gift_banner<H: AppHost>(cx: &mut Context<H>) -> Div {
     const OFFER_START: i64 = 1_795_453_200;
     const OFFER_END: i64 = 1_796_112_000;
-    const OFFER_LINK: &str = "https://support.discord.com/hc/articles/44757116266007";
+    const OFFER_LINK: &str = "https://github.com/clem-pnt/fenix";
     let seasonal = (OFFER_START..OFFER_END).contains(&chrono::Utc::now().timestamp());
     let details_url = if seasonal {
         OFFER_LINK
     } else {
-        "https://support.discord.com/hc/articles/115000435108"
+        "https://github.com/clem-pnt/fenix"
     };
     div()
         .w_full()
@@ -776,9 +776,7 @@ pub fn page<H: AppHost>(app: &H, cx: &mut Context<H>) -> AnyElement {
                 phoenix_i18n::t!("sp.ni.official_perks"),
                 BtnKind::Secondary,
             )
-            .on_click(|_, _, cx| {
-                cx.open_url("https://support.discord.com/hc/articles/115000435108")
-            }),
+            .on_click(|_, _, cx| cx.open_url("https://github.com/clem-pnt/fenix")),
         )
     }
     .into_any_element()

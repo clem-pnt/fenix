@@ -22,13 +22,7 @@ impl EscapeHost for PhoenixApp {
     fn escape(&mut self, step: Step, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let app = self;
         match step {
-            Step::Captcha => {
-                (phoenix_captcha::is_open() && {
-                    phoenix_captcha::cancel();
-                    window.refresh();
-                    true
-                }) || ui::safety_detail::escape(app, cx)
-            }
+            Step::SafetyDetail => ui::safety_detail::escape(app, cx),
             Step::Fullscreen => ui::chat::video_player::exit_fullscreen(window, cx),
             Step::Viewer => crate::media::close_viewer(cx),
             Step::VoiceMessage => ui::chat::voice_message::close_modal(cx),

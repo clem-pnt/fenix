@@ -1,12 +1,10 @@
-use phoenix_api::{
-    remote_auth::{self, RemoteAuthEvent},
-    rest::settings::{self as api_settings, PreloadedUserSettings, SettingChange, Theme},
+use phoenix_api::rest::settings::{
+    self as api_settings, PreloadedUserSettings, SettingChange, Theme,
 };
 
 use super::*;
 use phoenix_backend::types::auth::MfaMethod;
 use phoenix_backend::types::auth::MfaOptions;
-use phoenix_backend::types::auth::RemoteAuthUpdate;
 use phoenix_backend::types::synced::SettingsPatch;
 use phoenix_backend::types::synced::SyncedSettings;
 use phoenix_theme::AppTheme;
@@ -173,7 +171,6 @@ impl DiscordBackend {
     pub(super) fn authorize_ip_impl(&self, login: String, code: String) -> BoxFuture<()> {
         self.spawn(move |inner| async move {
             let rest = RestClient::unauthenticated(inner.props.clone());
-            rest.ensure_fingerprint().await;
             let token = rest
                 .verify_phone(login.trim(), &code)
                 .await
@@ -185,7 +182,6 @@ impl DiscordBackend {
     pub(super) fn resend_phone_code_impl(&self, login: String) -> BoxFuture<()> {
         self.spawn(move |inner| async move {
             let rest = RestClient::unauthenticated(inner.props.clone());
-            rest.ensure_fingerprint().await;
             rest.resend_phone_code(login.trim())
                 .await
                 .map_err(phone_err)
@@ -272,62 +268,6 @@ impl DiscordBackend {
         })
     }
 
-    pub(super) fn cancel_remote_auth_impl(&self) {
-        if let Some(h) = self.inner.remote_auth.lock().take() {
-            h.abort();
-        }
-    }
-
-    pub(super) fn remote_auth_impl(&self) -> BoxFuture<ReadyData> {
-        self.cancel_remote_auth_impl();
-        self.spawn(move |inner| async move {
-            if phoenix_api::instance::is_fenix() {
-                // QR login runs on Discord's remote-auth gateway: not available on an instance.
-                return Err(crate::err(""));
-            }
-            let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-            let rest = RestClient::unauthenticated(inner.props.clone());
-            rest.ensure_fingerprint().await;
-            let task = tokio::spawn(remote_auth::run(rest, tx, None));
-            *inner.remote_auth.lock() = Some(task.abort_handle());
-            while let Some(ev) = rx.recv().await {
-                match ev {
-                    RemoteAuthEvent::Qr(url) => {
-                        inner.emit(AppEvent::RemoteAuth(RemoteAuthUpdate::Qr(url)))
-                    }
-                    RemoteAuthEvent::Scanned {
-                        user_id,
-                        avatar,
-                        username,
-                        ..
-                    } => {
-                        let avatar =
-                            phoenix_backend::session::scanned_avatar(&user_id, avatar.as_deref());
-                        inner.emit(AppEvent::RemoteAuth(RemoteAuthUpdate::Scanned {
-                            username,
-                            avatar,
-                        }))
-                    }
-                    RemoteAuthEvent::Token(t) => {
-                        inner.remote_auth.lock().take();
-                        return connect(inner, Secret::new(t), true).await;
-                    }
-                    RemoteAuthEvent::Cancelled => return Err(err("")),
-                }
-            }
-            match task.await {
-                Ok(Err(e)) if e.captcha().is_some() => {
-                    Err(err(phoenix_i18n::t!("login.captcha_failed").to_string()))
-                }
-                Ok(Err(e)) => {
-                    tracing_warn(&format!("remote auth failed: {}", short(&e)));
-                    Err(err(phoenix_i18n::t!("login.qr_error").to_string()))
-                }
-                _ => Err(err("")),
-            }
-        })
-    }
-
     pub(super) fn load_settings_impl(&self) -> BoxFuture<SyncedSettings> {
         self.with_session(move |_, s| async move {
             let mut out = match s.rest.get_settings_proto_raw().await {
@@ -339,7 +279,6 @@ impl DiscordBackend {
             };
             s.rest.set_locale(&out.locale);
             let consent = s.rest.get_consent().await.ok();
-            super::science::apply_consents(consent.as_ref());
             let email = s.rest.get_email_settings().await.ok();
             out.rest =
                 phoenix_backend::types::synced_map::read_rest(consent.as_ref(), email.as_ref());
@@ -355,9 +294,6 @@ impl DiscordBackend {
                 match rest(id).map(|r| r.0) {
                     Some(Rest::Consent(k)) => {
                         s.rest.set_consent(k, *v).await.map_err(api_err)?;
-                        if k == "usage_statistics" {
-                            phoenix_api::rest::science::set_usage_statistics(*v);
-                        }
                     }
                     Some(Rest::Email(k)) => s
                         .rest
@@ -433,11 +369,6 @@ impl DiscordBackend {
             r
         })
     }
-}
-
-fn short(e: &phoenix_api::Error) -> String {
-    let s = e.to_string();
-    s.chars().take(120).collect()
 }
 
 fn theme_to_api(t: AppTheme) -> Theme {

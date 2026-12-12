@@ -66,7 +66,13 @@ fn gradient(inner: u32, outer: u32) -> gpui::Background {
 
 pub fn banner_url(guild: u64, p: &Value) -> Option<SharedString> {
     let h = p.get("custom_banner_hash").and_then(Value::as_str)?;
-    Some(format!("https://cdn.discordapp.com/discovery-splashes/{guild}/{h}.png?size=600").into())
+    Some(
+        format!(
+            "{}/discovery-splashes/{guild}/{h}.png?size=600",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 pub fn icon_url(guild: u64, g: &Value, size: u32) -> Option<SharedString> {
@@ -75,7 +81,13 @@ pub fn icon_url(guild: u64, g: &Value, size: u32) -> Option<SharedString> {
         .or_else(|| g.get("icon_hash"))
         .and_then(Value::as_str)?;
     let ext = if h.starts_with("a_") { "gif" } else { "webp" };
-    Some(format!("https://cdn.discordapp.com/icons/{guild}/{h}.{ext}?size={size}").into())
+    Some(
+        format!(
+            "{}/icons/{guild}/{h}.{ext}?size={size}",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 fn game_cover(app: &Value, size: u32) -> Option<SharedString> {
@@ -84,13 +96,25 @@ fn game_cover(app: &Value, size: u32) -> Option<SharedString> {
         .get("cover_image")
         .or_else(|| app.get("icon"))
         .and_then(Value::as_str)?;
-    Some(format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size={size}").into())
+    Some(
+        format!(
+            "{}/app-icons/{id}/{h}.png?size={size}",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 fn game_icon(app: &Value, size: u32) -> Option<SharedString> {
     let id = kit::s(app, "id");
     let h = app.get("icon").and_then(Value::as_str)?;
-    Some(format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size={size}").into())
+    Some(
+        format!(
+            "{}/app-icons/{id}/{h}.png?size={size}",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 pub fn top_game_ids(top: &Value, selected: &[String]) -> Vec<String> {
@@ -949,7 +973,7 @@ mod tests {
         );
         assert_eq!(
             banner_url(5, s.get("profile").unwrap()).as_deref(),
-            Some("https://cdn.discordapp.com/discovery-splashes/5/abc.png?size=600")
+            Some("https://fenix.aragonite.fr/discovery-splashes/5/abc.png?size=600")
         );
         assert_eq!(
             games(&s)
@@ -960,7 +984,7 @@ mod tests {
         );
         assert_eq!(
             icon_url(5, &json!({ "icon": "a_x" }), 64).as_deref(),
-            Some("https://cdn.discordapp.com/icons/5/a_x.gif?size=64")
+            Some("https://fenix.aragonite.fr/icons/5/a_x.gif?size=64")
         );
     }
 }

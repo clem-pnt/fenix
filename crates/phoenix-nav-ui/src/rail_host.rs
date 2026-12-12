@@ -79,8 +79,6 @@ pub trait RailHost: AppHost + phoenix_home_ui::slices::UiSlices + phoenix_host::
     fn commerce(&self) -> bool {
         self.backend().commerce()
     }
-    fn quest_row(&self) -> crate::dm_list::QuestRow;
-    fn mark_quest_hero_seen();
     fn open_home_view(&mut self, view: phoenix_home_ui::state::HomeView, cx: &mut Context<Self>);
     fn stub(&mut self, what: &str, cx: &mut Context<Self>) {
         self.nav_mut()

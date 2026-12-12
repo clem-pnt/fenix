@@ -22,6 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+      - run: tools/check-no-discord.sh
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy

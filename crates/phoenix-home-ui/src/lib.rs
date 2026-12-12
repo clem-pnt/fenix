@@ -9,7 +9,6 @@ pub mod friends;
 pub mod host;
 pub mod invite;
 pub mod nav;
-pub mod nitro;
 pub mod prefs;
 pub mod requests;
 pub mod slices;

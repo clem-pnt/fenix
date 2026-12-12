@@ -63,7 +63,8 @@ pub fn items(v: &Value) -> Vec<WishItem> {
             let name = str_at(it, &["/sku_name", "/sku/name"]).unwrap_or_default();
             let sku = str_at(it, &["/sku_id", "/sku/id"])?;
             let image = Some(SharedString::from(format!(
-                "https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/static"
+                "{}/media/v1/collectibles-shop/{sku}/static",
+                phoenix_api::instance::base()
             )));
             let added_at = str_at(it, &["/added_at"]).and_then(parse_ms);
             Some(WishItem {

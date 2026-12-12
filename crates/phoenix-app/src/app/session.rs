@@ -21,26 +21,18 @@ impl PhoenixApp {
         cx.notify();
     }
 
-    /// Points the app at the instance typed on the login screen (empty = Discord). Shows an error
+    /// Points the app at the instance typed on the login screen. Shows an error
     /// and returns false when the address is not usable.
     pub(crate) fn apply_instance_field(&mut self, cx: &mut Context<Self>) -> bool {
         let typed = self.login.server.read(cx).value().to_string();
-        let wanted = if typed.trim().is_empty() {
-            None
-        } else {
-            match phoenix_api::instance::parse(&typed) {
-                Some(u) => Some(u),
-                None => {
-                    self.login.error = Some(crate::t!("login.server_invalid"));
-                    cx.notify();
-                    return false;
-                }
-            }
+        let Some(wanted) = phoenix_api::instance::parse(&typed) else {
+            self.login.error = Some(crate::t!("login.server_invalid"));
+            cx.notify();
+            return false;
         };
         if wanted != phoenix_api::instance::base() {
-            let _ = phoenix_api::instance::set(wanted.as_deref());
+            let _ = phoenix_api::instance::set(&wanted);
             phoenix_api::instance::save();
-            crate::auth::retry_qr(self, cx);
         }
         true
     }
@@ -102,7 +94,6 @@ impl PhoenixApp {
                             }
                             let entering = this.login.account != Some(status);
                             this.login.account = Some(status);
-                            crate::auth::retry_qr(this, cx);
                             if entering {
                                 crate::auth::gate::enter(this, status, cx)
                             }
@@ -221,7 +212,6 @@ impl PhoenixApp {
         self.login.with_token = false;
         self.login_ui.adding = true;
         self.login_ui.clear_fields = true;
-        self.login_ui.qr = crate::auth::QrState::Idle;
         crate::actions::open_modal(crate::ui::modals::Modal::AddAccount, None);
         cx.notify();
     }

@@ -5,9 +5,8 @@ use std::{
 
 use chrono::Datelike as _;
 use gpui::{
-    AnyElement, AppContext as _, Context, Entity, Focusable, FontWeight, HighlightStyle,
-    InteractiveText, IntoElement, ParentElement, SharedString, Styled, StyledText, Subscription,
-    Window, div, prelude::*,
+    AnyElement, AppContext as _, Context, Entity, Focusable, FontWeight, IntoElement,
+    ParentElement, SharedString, Styled, Subscription, Window, div, prelude::*,
 };
 use gpui_component::input::{InputEvent, InputState};
 use phoenix_backend::{
@@ -23,11 +22,10 @@ use phoenix_ui_kit::{
 use crate::{
     host::{LoginAction, LoginHost},
     login::{card, error_line, field, label, text_link},
-    state::TOS_LINK,
 };
 
 pub const PRIVACY_LINK: &str = "https://discord.com/privacy";
-pub const AGE_GATE_ARTICLE: &str = "https://support.discord.com/hc/articles/360040724612";
+pub const AGE_GATE_ARTICLE: &str = "https://github.com/clem-pnt/fenix";
 pub const UNDERAGE_LOCK: Duration = Duration::from_secs(2 * 60 * 60);
 pub const NAME_MAX: usize = 32;
 pub const USERNAME_MIN: usize = 2;
@@ -238,7 +236,7 @@ impl RegisterForm {
     }
 
     pub fn apply_meta(&mut self, meta: LocationMetadata) {
-        self.consent = !meta.consent_required || phoenix_api::instance::is_fenix();
+        self.consent = true;
         self.promo = meta.promo_email.is_some_and(|p| p.pre_checked);
         self.meta = Some(meta);
     }
@@ -305,8 +303,6 @@ pub fn open<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>)
         watch(&password, "password", window, cx),
     ];
     email.update(cx, |s, cx| s.focus(window, cx));
-    app.backend().cancel_remote_auth();
-    app.login_ui_mut().qr = crate::state::QrState::Idle;
     app.login_ui_mut().register = Some(RegisterForm {
         email,
         global_name,
@@ -357,7 +353,6 @@ pub fn close<H: LoginHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>
             .email
             .update(cx, |s, cx| s.set_value(email, window, cx));
     }
-    app.login_ui_mut().qr = crate::state::QrState::Idle;
     cx.notify();
 }
 
@@ -695,81 +690,6 @@ fn dob_field<H: LoginHost>(f: &RegisterForm, cx: &mut Context<H>) -> AnyElement 
         .into_any_element()
 }
 
-fn linked(id: &'static str, parts: [SharedString; 5]) -> AnyElement {
-    let [a, terms, b, privacy, end] = parts;
-    let full = format!("{a}{terms}{b}{privacy}{end}");
-    let t0 = a.len();
-    let t1 = t0 + terms.len();
-    let p0 = t1 + b.len();
-    let p1 = p0 + privacy.len();
-    let style = HighlightStyle {
-        color: Some(c(tok(idx::TEXT_LINK))),
-        ..Default::default()
-    };
-    let styled = StyledText::new(full).with_highlights([(t0..t1, style), (p0..p1, style)]);
-    InteractiveText::new(id, styled)
-        .on_click(vec![t0..t1, p0..p1], |i, _, cx| {
-            cx.open_url(if i == 0 { TOS_LINK } else { PRIVACY_LINK })
-        })
-        .into_any_element()
-}
-
-fn consent_block<H: LoginHost>(f: &RegisterForm, cx: &mut Context<H>) -> AnyElement {
-    if phoenix_api::instance::is_fenix() {
-        // Self-hosted instances have no Discord terms to accept.
-        return div().into_any_element();
-    }
-    let required = f.meta.is_some_and(|m| m.consent_required);
-    if required {
-        let text = linked(
-            "register-consent-text",
-            [
-                phoenix_i18n::t!("register.consent_a"),
-                phoenix_i18n::t!("register.terms"),
-                phoenix_i18n::t!("register.consent_b"),
-                phoenix_i18n::t!("register.privacy"),
-                phoenix_i18n::t!("register.consent_c"),
-            ],
-        );
-        div()
-            .mt(z(8.))
-            .mb(z(8.))
-            .child(
-                checkbox_option_el(
-                    "register-consent",
-                    div()
-                        .text_color(c(tok(idx::TEXT_SUBTLE)))
-                        .child(text)
-                        .into_any_element(),
-                    f.consent,
-                )
-                .tag(|| "register-consent".into())
-                .on_click(cx.listener(|a, _, w, cx| {
-                    a.login_action(LoginAction::Register(RegisterAction::ToggleConsent), w, cx)
-                })),
-            )
-            .into_any_element()
-    } else {
-        let text = linked(
-            "register-consent-sub",
-            [
-                phoenix_i18n::t!("register.subtext_a"),
-                phoenix_i18n::t!("register.terms"),
-                phoenix_i18n::t!("register.subtext_b"),
-                phoenix_i18n::t!("register.privacy"),
-                phoenix_i18n::t!("register.subtext_c"),
-            ],
-        );
-        div()
-            .mt(z(8.))
-            .text_size(z(14.))
-            .line_height(z(18.))
-            .text_color(c(tok(idx::TEXT_SUBTLE)))
-            .child(text)
-            .into_any_element()
-    }
-}
-
 fn promo_block<H: LoginHost>(f: &RegisterForm, cx: &mut Context<H>) -> Option<AnyElement> {
     f.meta.and_then(|m| m.promo_email).filter(|p| p.required)?;
     let text = div()
@@ -1036,7 +956,6 @@ pub fn render<H: LoginHost>(
         )
         .child(dob_field(f, cx))
         .children(promo_block(f, cx))
-        .child(consent_block(f, cx))
         .child(div().mt(z(20.)).child(submit))
         .children(message)
         .child(

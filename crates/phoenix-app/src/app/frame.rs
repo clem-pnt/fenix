@@ -36,7 +36,6 @@ impl FrameHost for PhoenixApp {
     }
 
     fn frame_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        crate::auth::ensure_qr(self, cx);
         crate::auth::sync(self, window, cx);
         crate::auth::gate::sync(self, window, cx);
         crate::theme::sync(&self.prefs, window, cx);

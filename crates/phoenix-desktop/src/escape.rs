@@ -18,7 +18,7 @@ pub fn reset_quitting() {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Step {
-    Captcha,
+    SafetyDetail,
     Fullscreen,
     Viewer,
     VoiceMessage,
@@ -112,7 +112,7 @@ fn run<H: EscapeHost>(
 }
 
 pub fn escape_stack<H: EscapeHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
-    if app.escape(Step::Captcha, window, cx)
+    if app.escape(Step::SafetyDetail, window, cx)
         || run(app, MEDIA, window, cx)
         || app.escape(Step::ShortcutHelp, window, cx)
     {

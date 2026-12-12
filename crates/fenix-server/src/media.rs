@@ -1,6 +1,4 @@
-//! Files: avatars, guild icons, default avatars and message attachments, served under the same
-//! paths as Discord's CDN (the client rewrites `cdn.discordapp.com` to the instance), plus profile
-//! and guild edits that set them.
+//! Instance media storage, downloads and profile edits.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -234,6 +232,7 @@ pub fn file_routes() -> Router<Shared> {
     Router::new()
         .route("/avatars/{owner}/{file}", get(avatar))
         .route("/icons/{owner}/{file}", get(icon))
+        .route("/banners/{owner}/{file}", get(banner))
         .route("/embed/avatars/{file}", get(default_avatar))
         .route("/attachments/{c}/{a}/{name}", get(attachment_file))
         .route(
@@ -246,6 +245,7 @@ pub fn api_routes() -> Router<Shared> {
     Router::new()
         .route("/channels/{id}/attachments", post(slots))
         .route("/users/{id}/profile", get(profile))
+        .route("/users/@me/profile", patch(edit_me))
         .route("/guilds/{id}", patch(edit_guild))
 }
 
@@ -294,6 +294,10 @@ async fn avatar(Ext(s): Ext<Shared>, Path((owner, file)): Path<(String, String)>
 
 async fn icon(Ext(s): Ext<Shared>, Path((owner, file)): Path<(String, String)>) -> Response {
     serve_image(s, "icons", owner, file).await
+}
+
+async fn banner(Ext(s): Ext<Shared>, Path((owner, file)): Path<(String, String)>) -> Response {
+    serve_image(s, "banners", owner, file).await
 }
 
 async fn default_avatar(Path(file): Path<String>) -> Response {
@@ -417,6 +421,12 @@ pub async fn edit_me(
         Some(None) => Some(None),
         None => None,
     };
+    let banner = match nullable(&o, "banner") {
+        Some(Some(data)) => Some(Some(s.media.save_image("banners", user, data)?)),
+        Some(None) => Some(None),
+        None => None,
+    };
+    let pronouns = o.get("pronouns").map(|v| v.as_str().unwrap_or_default().chars().take(40).collect::<String>());
     let global =
         nullable(&o, "global_name").map(|g| g.map(|x| x.chars().take(32).collect::<String>()));
     let bio = o.get("bio").map(|v| {
@@ -429,13 +439,21 @@ pub async fn edit_me(
     let ctx = s.ctx();
     let (me, public, audience) =
         s.db.run(move |c| {
+            let tx = c.transaction()?;
             store::update_user(
-                c,
+                &tx,
                 user,
                 avatar.as_ref().map(|a| a.as_deref()),
                 global.as_ref().map(|g| g.as_deref()),
                 bio.as_deref(),
             )?;
+            if let Some(banner) = banner {
+                tx.execute("UPDATE users SET banner = ?1 WHERE id = ?2", rusqlite::params![banner, user as i64])?;
+            }
+            if let Some(pronouns) = pronouns {
+                tx.execute("UPDATE users SET pronouns = ?1 WHERE id = ?2", rusqlite::params![pronouns, user as i64])?;
+            }
+            tx.commit()?;
             let row = store::user(c, user)?.ok_or_else(|| anyhow::anyhow!("user vanished"))?;
             Ok((
                 js::me(&row, &ctx),
@@ -467,7 +485,7 @@ async fn profile(
             let mutual: Vec<Value> = store::guilds_of(c, uid)?.into_iter().filter(|g| mine.contains(g)).map(|g| json!({ "id": g.to_string(), "nick": null })).collect();
             Ok(Ok(json!({
                 "user": js::user(&u, &ctx),
-                "user_profile": { "bio": u.bio, "accent_color": null, "pronouns": "", "banner": null, "theme_colors": null },
+                "user_profile": { "bio": u.bio, "accent_color": null, "pronouns": u.pronouns, "banner": u.banner, "theme_colors": null },
                 "mutual_guilds": mutual,
                 "mutual_friends_count": 0,
                 "connected_accounts": [],

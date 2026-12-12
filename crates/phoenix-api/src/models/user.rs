@@ -2,8 +2,6 @@ use serde::{Deserialize, Serialize};
 
 use super::{Snowflake, UserId, null_default};
 
-pub const CDN_BASE: &str = "https://cdn.discordapp.com";
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct User {
     pub id: UserId,
@@ -69,7 +67,10 @@ pub(crate) fn nameplate_from_collectibles(
     {
         let sep = if asset.ends_with('/') { "" } else { "/" };
         return Some((
-            format!("https://cdn.discordapp.com/assets/collectibles/{asset}{sep}static.png"),
+            format!(
+                "{}/assets/collectibles/{asset}{sep}static.png",
+                crate::instance::base()
+            ),
             palette,
         ));
     }
@@ -78,7 +79,10 @@ pub(crate) fn nameplate_from_collectibles(
         .and_then(|s| s.as_str())
         .filter(|s| !s.is_empty())?;
     Some((
-        format!("https://cdn.discordapp.com/media/v1/collectibles-shop/{sku_id}/static"),
+        format!(
+            "{}/media/v1/collectibles-shop/{sku_id}/static",
+            crate::instance::base()
+        ),
         palette,
     ))
 }
@@ -141,7 +145,10 @@ impl PrimaryGuild {
 
     pub fn badge_url(&self) -> Option<String> {
         let (g, b) = (self.identity_guild_id?, self.badge.as_ref()?);
-        Some(format!("{CDN_BASE}/guild-tag-badges/{g}/{b}.png?size=16"))
+        Some(format!(
+            "{}/guild-tag-badges/{g}/{b}.png?size=16",
+            crate::instance::base()
+        ))
     }
 }
 
@@ -165,7 +172,11 @@ impl User {
         match &self.avatar {
             Some(hash) => {
                 let ext = if hash.starts_with("a_") { "gif" } else { "png" };
-                format!("{CDN_BASE}/avatars/{}/{hash}.{ext}?size={size}", self.id)
+                format!(
+                    "{}/avatars/{}/{hash}.{ext}?size={size}",
+                    crate::instance::base(),
+                    self.id
+                )
             }
             None => {
                 let idx = if self.discriminator.is_empty() || self.discriminator == "0" {
@@ -173,7 +184,7 @@ impl User {
                 } else {
                     self.discriminator.parse::<u64>().unwrap_or(0) % 5
                 };
-                format!("{CDN_BASE}/embed/avatars/{idx}.png")
+                format!("{}/embed/avatars/{idx}.png", crate::instance::base())
             }
         }
     }
@@ -245,7 +256,7 @@ mod nameplate_tests {
         let (url, pal) = u.nameplate().unwrap();
         assert_eq!(
             url,
-            "https://cdn.discordapp.com/assets/collectibles/nameplates/nameplates/test/static.png"
+            format!("{}/assets/collectibles/nameplates/nameplates/test/static.png", crate::instance::base())
         );
         assert_eq!(pal.as_deref(), Some("crimson"));
         let none: User = serde_json::from_str(

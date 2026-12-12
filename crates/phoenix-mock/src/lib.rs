@@ -661,8 +661,11 @@ impl MockBackend {
                 let target = h[h.len() - 10].id;
                 let at = h.len() - 2;
                 h[at].content = format!(
-                    "see the message above https://discord.com/channels/{}/{}/{}",
-                    guild.0, channel.0, target.0
+                    "see the message above {}/channels/{}/{}/{}",
+                    phoenix_api::instance::base(),
+                    guild.0,
+                    channel.0,
+                    target.0
                 )
                 .into();
                 h[at].embeds.clear();
@@ -925,7 +928,7 @@ fn safety_samples(channel: Id, next_id: &mut u64, ts: i64) -> Vec<Message> {
                 ("ctas", "policy_violation_detail,learn_more_link".into()),
                 (
                     "learn_more_link",
-                    "https://support.discord.com/hc/articles/18210965981847".into(),
+                    "https://github.com/clem-pnt/fenix".into(),
                 ),
                 ("classification_id", safety_classification().to_string()),
             ],
@@ -1109,7 +1112,7 @@ fn media_posts(users: &[Id]) -> Vec<phoenix_backend::types::commands::ForumPost>
             filename: format!("{}.{ext}", p.name).into(),
             url: format!(
                 "{}/avatars/{id}/{hash}.{ext}?size=1024",
-                phoenix_api::models::CDN_BASE
+                phoenix_api::instance::base()
             )
             .into(),
             width: 1024,
@@ -1250,7 +1253,7 @@ fn demo_gifs() -> Vec<phoenix_backend::types::pickers::GifItem> {
         .map(|(id, _)| {
             item(format!(
                 "{}/emojis/{id}.webp?size=160&animated=true",
-                phoenix_api::models::CDN_BASE
+                phoenix_api::instance::base()
             ))
         })
         .chain(

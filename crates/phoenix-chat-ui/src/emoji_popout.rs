@@ -86,7 +86,8 @@ pub fn parse_guild(g: &serde_json::Value) -> Option<SourceGuild> {
     let id: u64 = g.get("id")?.as_str()?.parse().ok()?;
     let icon = g.get("icon").and_then(|i| i.as_str()).map(|h| {
         SharedString::from(format!(
-            "https://cdn.discordapp.com/icons/{id}/{h}.webp?size=64"
+            "{}/icons/{id}/{h}.webp?size=64",
+            phoenix_api::instance::base()
         ))
     });
     let discoverable = g
@@ -816,7 +817,7 @@ mod tests {
         assert_eq!(g.presence, Some(1234));
         assert_eq!(
             g.icon.as_deref(),
-            Some("https://cdn.discordapp.com/icons/42/ab.webp?size=64")
+            Some("https://fenix.aragonite.fr/icons/42/ab.webp?size=64")
         );
         assert_eq!(
             g.emojis,

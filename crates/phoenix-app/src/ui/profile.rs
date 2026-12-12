@@ -294,17 +294,7 @@ impl ProfileViewHost for PhoenixApp {
         )
     }
 
-    fn open_shop_look_menu(user: Id, pos: Point<Pixels>, window: &mut Window) {
-        crate::ui::extra_menus::open(crate::ui::extra_menus::Target::ShopLook(user), pos, window)
-    }
 
-    fn shop_look_shown(&self, user: Id, cx: &mut Context<Self>) -> bool {
-        use crate::ui::shop_look as sl;
-        sl::button_experiment(self, cx) && {
-            sl::prefetch(self, user, cx);
-            sl::button_shown(true, &sl::state(&sl::skus(self, user)))
-        }
-    }
 
     fn open_mod_view(&mut self, guild: Id, user: Id, cx: &mut Context<Self>) {
         PhoenixApp::open_mod_view(self, guild, user, cx)

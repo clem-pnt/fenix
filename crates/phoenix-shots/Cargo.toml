@@ -15,7 +15,6 @@ path = "examples/phoenix-mcp.rs"
 [dev-dependencies]
 phoenix-app = { path = "../phoenix-app" }
 phoenix-api = { path = "../phoenix-api" }
-phoenix-captcha = { path = "../phoenix-captcha" }
 phoenix-profile-ui = { path = "../phoenix-profile-ui" }
 phoenix-voice = { path = "../phoenix-voice", features = ["audio"] }
 gpui = { package = "gpui-pre", version = "=0.3.12", features = ["test-support"] }

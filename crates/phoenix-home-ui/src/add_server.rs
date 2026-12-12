@@ -102,7 +102,9 @@ fn ensure_name_input<H: AddServerHost>(
 
 pub fn open<H: AddServerHost>(app: &mut H, window: &mut Window, cx: &mut Context<H>) {
     reset();
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder("https://discord.gg/hTKzmak"));
+    let input = cx.new(|cx| {
+        InputState::new(window, cx).placeholder(phoenix_api::instance::invite_url("hTKzmak"))
+    });
     let sub = cx.subscribe_in(
         &input,
         window,
@@ -633,7 +635,7 @@ pub fn render_step<H: AddServerHost>(
     }
 }
 
-fn sample_chip(text: &'static str) -> gpui::Div {
+fn sample_chip(text: impl Into<gpui::SharedString>) -> gpui::Div {
     div()
         .px(z(4.))
         .py(z(4.))
@@ -644,7 +646,7 @@ fn sample_chip(text: &'static str) -> gpui::Div {
         .text_size(z(14.))
         .line_height(z(18.))
         .text_color(c(Palette::TEXT_NORMAL))
-        .child(text)
+        .child(text.into())
 }
 
 fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div {
@@ -740,8 +742,10 @@ fn render_join_step<H: AddServerHost>(app: &H, cx: &mut Context<H>) -> gpui::Div
                     .flex_wrap()
                     .gap(z(8.))
                     .child(sample_chip("hTKzmak"))
-                    .child(sample_chip("https://discord.gg/hTKzmak"))
-                    .child(sample_chip("https://discord.gg/wumpus-friends")),
+                    .child(sample_chip(phoenix_api::instance::invite_url("hTKzmak")))
+                    .child(sample_chip(phoenix_api::instance::invite_url(
+                        "wumpus-friends",
+                    ))),
             ),
     };
     body = body.child(

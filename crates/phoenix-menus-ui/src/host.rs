@@ -1,7 +1,6 @@
-use gpui::{Context, Entity, SharedString};
+use gpui::{Context, SharedString};
 use phoenix_host::AppHost;
 use phoenix_model::Id;
-use phoenix_ui_kit::context_menu::MenuItem;
 
 pub trait MenusHost:
     AppHost
@@ -30,7 +29,6 @@ pub trait MenusHost:
     fn member_roles(&self, guild: Id, user: Id) -> Vec<Id>;
     fn set_member_role(&mut self, guild: Id, user: Id, role: Id, add: bool, cx: &mut Context<Self>);
     fn open_full_profile(&mut self, user: Id, cx: &mut Context<Self>);
-    fn shop_look_item(&self, e: &Entity<Self>, user: Id) -> Option<MenuItem>;
     fn user_ignored(&self, user: Id) -> bool;
     fn request_ignore(&mut self, user: Id, cx: &mut Context<Self>);
     fn user_blocked(&self, user: Id) -> bool;

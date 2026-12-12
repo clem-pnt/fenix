@@ -6,7 +6,7 @@ use phoenix_theme::{c, generated::idx, tok};
 use phoenix_ui_kit::{
     context_menu::MenuItem,
     controls::{BtnKind, button_sm},
-    hover_buttons::{composer_button, composer_button_ext, composer_button_full},
+    hover_buttons::{composer_button, composer_button_full},
     icon::Icon,
     tag::Tag as _,
 };
@@ -258,7 +258,6 @@ pub fn placeholder<H: ComposerHost>(app: &H) -> SharedString {
 }
 
 const SYSTEM_DM_IMAGE: &str = "https://discord.com/assets/f13bb5d4ef6ec865.svg";
-const SYSTEM_DM_ARTICLE: &str = "360036118732";
 
 fn system_dm_notice<H: ComposerHost>(app: &H) -> Option<AnyElement> {
     let user = app.cmp_dm_peer()?;
@@ -270,12 +269,7 @@ fn system_dm_notice<H: ComposerHost>(app: &H) -> Option<AnyElement> {
         phoenix_i18n::t!("chat.system_dm_learn"),
         BtnKind::Secondary,
     )
-    .on_click(|_, _, cx| {
-        cx.open_url(&format!(
-            "https://support.discord.com/hc/{}/articles/{SYSTEM_DM_ARTICLE}",
-            phoenix_i18n::locale().to_lowercase()
-        ))
-    });
+    .on_click(|_, _, cx| cx.open_url("https://github.com/clem-pnt/fenix"));
     Some(composer_bars::dm_notice(
         Some(SYSTEM_DM_IMAGE),
         phoenix_i18n::t!("chat.system_dm_notice"),
@@ -349,17 +343,6 @@ fn render_text_area<H: ComposerHost>(
         )
     });
     let mut buttons = Vec::new();
-    if app.backend().commerce() {
-        buttons.push(
-            composer_button_ext("gift", Icon::Gift, 20., false)
-                .node("button", || "composer-gift".into())
-                .on_click(cx.listener(|a: &mut H, _, _, cx| {
-                    let recipient = a.cmp_dm_peer();
-                    a.open_gift_nitro(recipient, cx);
-                }))
-                .into_any_element(),
-        );
-    }
     if full_buttons() {
         buttons.push(
             composer_button("gif", Icon::Gif)

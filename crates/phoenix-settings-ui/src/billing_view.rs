@@ -192,10 +192,7 @@ fn sources<H: SettingsHost>(_: &H, _: &mut Context<H>) -> AnyElement {
 }
 
 fn support() -> String {
-    format!(
-        "https://support.discord.com/hc/{}/requests/new?ticket_form_id=360000118612",
-        phoenix_i18n::locale().to_lowercase()
-    )
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 fn icon(p: &crate::billing::Payment) -> AnyElement {

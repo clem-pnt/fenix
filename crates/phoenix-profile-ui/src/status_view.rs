@@ -15,7 +15,7 @@ use crate::{
 };
 
 pub trait StatusViewHost:
-    StatusHost + HeaderHost + ToolbarHost + phoenix_shop_ui::host::ShopHost
+    StatusHost + HeaderHost + ToolbarHost
 {
     fn open_profile_settings(&mut self, cx: &mut Context<Self>);
     fn open_status_badges(&mut self, cx: &mut Context<Self>);
@@ -133,32 +133,6 @@ fn render_inner<H: StatusViewHost>(
     ));
     let badges = hover_off("acct-badges", "ribbon", t!("status.badges"))
         .on_click(cx.listener(|a: &mut H, _, _, cx| a.open_status_badges(cx)));
-    let wallet_open = wallet_open();
-    let orbs = phoenix_shop_ui::page::orbs_balance(app, cx).map(|n| {
-        pop_row(
-            "acct-orbs",
-            icon("orbs"),
-            text(t!("quests.orbs", n = n)),
-            None,
-            true,
-        )
-        .relative()
-        .on_hover(|h, w, _| {
-            if *h {
-                set_wallet(true, w)
-            }
-        })
-        .on_click(|_, w, _| set_wallet(!crate::status_picker::wallet_open(), w))
-        .when(wallet_open, |d| {
-            d.child(deferred(
-                anchored()
-                    .position_mode(gpui::AnchoredPositionMode::Local)
-                    .position(point(px(252. + 12.), px(-16.)))
-                    .snap_to_window()
-                    .child(orb_wallet(n, cx)),
-            ))
-        })
-    });
     let accounts_open = accounts_open();
     let switch = pop_row(
         "acct-switch",
@@ -205,7 +179,6 @@ fn render_inner<H: StatusViewHost>(
                 badges.into_any_element(),
             ]
             .into_iter()
-            .chain(orbs.map(IntoElement::into_any_element))
             .collect(),
         ))
         .child(pop_group(vec![

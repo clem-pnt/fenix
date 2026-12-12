@@ -24,7 +24,11 @@ pub fn apply_icons(games: &mut [RecentGame], apps: &Value) {
         };
         for g in games.iter_mut().filter(|g| g.app_id == id) {
             g.icon = Some(
-                format!("https://cdn.discordapp.com/app-icons/{id}/{icon}.png?size=128").into(),
+                format!(
+                    "{}/app-icons/{id}/{icon}.png?size=128",
+                    phoenix_api::instance::base()
+                )
+                .into(),
             );
         }
     }

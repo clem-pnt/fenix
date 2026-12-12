@@ -172,7 +172,13 @@ pub fn parse_game(id: u64, v: &Value) -> Game {
         .get("icon_hash")
         .and_then(Value::as_str)
         .filter(|h| !h.is_empty())
-        .map(|h| format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=48").into());
+        .map(|h| {
+            format!(
+                "{}/app-icons/{id}/{h}.png?size=48",
+                phoenix_api::instance::base()
+            )
+            .into()
+        });
     Game {
         id,
         name: name.into(),

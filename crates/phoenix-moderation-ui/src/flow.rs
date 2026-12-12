@@ -1166,7 +1166,8 @@ fn connection_card<H: JoinHost>(
             .unwrap_or_else(|| t!("join_flow.conn_unknown_app"));
         let icon = match app.and_then(|a| a.1.clone()) {
             Some(h) => gpui::img(SharedString::from(format!(
-                "https://cdn.discordapp.com/app-icons/{}/{h}.webp?size=80",
+                "{}/app-icons/{}/{h}.webp?size=80",
+                phoenix_api::instance::base(),
                 conn.application_id
             )))
             .size(z(40.))

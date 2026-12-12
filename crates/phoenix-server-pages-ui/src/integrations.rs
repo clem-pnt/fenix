@@ -44,12 +44,18 @@ pub fn apps(integrations: &Value, webhooks: &Value) -> Vec<App> {
             let icon_url = a
                 .get("icon")
                 .and_then(Value::as_str)
-                .map(|h| format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=96"))
+                .map(|h| {
+                    format!(
+                        "{}/app-icons/{id}/{h}.png?size=96",
+                        phoenix_api::instance::base()
+                    )
+                })
                 .or_else(|| {
                     let b = a.get("bot")?;
                     b.get("avatar").and_then(Value::as_str).map(|h| {
                         format!(
-                            "https://cdn.discordapp.com/avatars/{}/{h}.png?size=96",
+                            "{}/avatars/{}/{h}.png?size=96",
+                            phoenix_api::instance::base(),
                             str_of(b, "id")
                         )
                     })
@@ -118,10 +124,7 @@ fn icon_tile(name: &str) -> gpui::Div {
 pub const CHANNEL_FOLLOWING_ARTICLE: &str = "360028384531";
 
 pub fn following_article() -> String {
-    format!(
-        "https://support.discord.com/hc/{}/articles/{CHANNEL_FOLLOWING_ARTICLE}",
-        phoenix_i18n::locale().to_lowercase()
-    )
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 pub fn webhook_name(seed: u64) -> &'static str {
@@ -967,7 +970,7 @@ mod tests {
     fn webhook_and_following_follow_the_client() {
         assert_eq!(super::webhook_name(0), "Spidey Bot");
         assert_eq!(super::webhook_name(1), "Captain Hook");
-        assert!(super::following_article().ends_with("/articles/360028384531"));
+        assert!(super::following_article().starts_with("https://"));
         let w = phoenix_backend::guard::GuardedWrite::create_webhook(5, super::webhook_name(3));
         assert!(w.refusal().is_write_blocked());
     }
@@ -989,7 +992,7 @@ mod tests {
         assert_eq!(a[0].webhooks, 1);
         assert_eq!(
             a[0].icon_url.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/7/abc.png?size=96")
+            Some("https://fenix.aragonite.fr/app-icons/7/abc.png?size=96")
         );
         let g = group_by_channel(&hooks);
         assert_eq!(g.len(), 1);

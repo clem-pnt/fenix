@@ -26,6 +26,8 @@ pub struct UserRow {
     pub avatar: Option<String>,
     pub email: Option<String>,
     pub bio: String,
+    pub banner: Option<String>,
+    pub pronouns: String,
 }
 
 /// Public user object. `username` carries the full handle (`clem@aragonite`): that is what people
@@ -36,6 +38,7 @@ pub fn user(u: &UserRow, instance: &str) -> Value {
         "username": format!("{}@{instance}", u.username),
         "global_name": u.global_name,
         "avatar": u.avatar,
+        "banner": u.banner,
         "discriminator": "0",
         "public_flags": 0,
         "flags": 0,

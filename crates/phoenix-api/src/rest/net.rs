@@ -122,7 +122,7 @@ pub fn ws_handshake_headers(
             "Pragma" | "Cache-Control" => "no-cache".into(),
             "User-Agent" => user_agent.to_owned(),
             "Upgrade" => "websocket".into(),
-            "Origin" => "https://discord.com".into(),
+            "Origin" => crate::instance::origin(),
             "Sec-WebSocket-Version" => "13".into(),
             "Accept-Encoding" => "gzip, deflate, br, zstd".into(),
             "Accept-Language" => accept_language.to_owned(),
@@ -244,7 +244,7 @@ pub async fn ws_connect(
     let h = req.headers_mut();
     for (name, value) in [
         ("user-agent", user_agent),
-        ("origin", "https://discord.com"),
+        ("origin", crate::instance::origin().as_str()),
         ("accept-language", accept_language),
     ] {
         if let (Ok(n), Ok(v)) = (

@@ -319,7 +319,7 @@ pub fn render<H: WelcomeHost>(app: &H, entity: &Entity<H>, ch: Id) -> Option<Div
     }));
     let desc_el = InteractiveText::new("nsw-guide", styled)
         .on_click(link.into_iter().collect(), |_, _, cx| {
-            cx.open_url("https://support.discord.com/hc/articles/360045138571")
+            cx.open_url("https://github.com/clem-pnt/fenix")
         });
     Some(
         div()

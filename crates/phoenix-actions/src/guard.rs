@@ -239,7 +239,7 @@ async fn allowed_moderation_goes_through_the_normal_send_path() {
     let lower = req.to_ascii_lowercase();
     assert!(req.starts_with("PUT /guilds/1/bans/2 HTTP/1.1"), "{req}");
     assert!(lower.contains("authorization: test-token"));
-    assert!(lower.contains("x-super-properties:"));
+    assert!(!lower.contains("x-super-properties:"));
     assert!(req.contains(r#""delete_message_seconds":60"#), "{req}");
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

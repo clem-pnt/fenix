@@ -129,14 +129,14 @@ pub const GIF_FORMAT_VIDEO: i32 = 2;
 
 const SIGNED_PARAMS: [&str; 3] = ["ex", "is", "hm"];
 
-fn discord_media_host(host: &str) -> bool {
-    matches!(host, "cdn.discordapp.com" | "media.discordapp.net")
-        || host.ends_with(".discordapp.net")
-        || host.ends_with(".discordapp.com")
+fn instance_media_host(host: &str) -> bool {
+    crate::instance::host().as_deref() == Some(host)
 }
 
 fn split_url(url: &str) -> Option<(&str, &str, &str)> {
-    let rest = url.strip_prefix("https://")?;
+    let rest = url
+        .strip_prefix("https://")
+        .or_else(|| url.strip_prefix("http://"))?;
     let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
     let host = &rest[..host_end];
     let (path, query) = match url.find('?') {
@@ -149,7 +149,7 @@ fn split_url(url: &str) -> Option<(&str, &str, &str)> {
 fn signed_attachment(url: &str) -> Option<(&str, &str)> {
     let (host, path, query) = split_url(url)?;
     let tail = &path[path.find(host)? + host.len()..];
-    (discord_media_host(host)
+    (instance_media_host(host)
         && ["/attachments/", "/ephemeral-attachments/"]
             .iter()
             .any(|p| tail.starts_with(p)))
@@ -201,7 +201,7 @@ fn animated_media_src(src: &str) -> String {
     };
     let lower = path.to_ascii_lowercase();
     let proxied = signed_attachment(src).is_some()
-        || (discord_media_host(host) && path.contains("/external/"));
+        || (instance_media_host(host) && path.contains("/external/"));
     let (webp, avif, gif) = (
         lower.ends_with(".webp"),
         lower.ends_with(".avif"),
@@ -252,7 +252,7 @@ pub fn favorite_gif_entry(g: &NewFavoriteGif, order: u32) -> FavoriteGif {
         p.ends_with(".mp4") || p.ends_with(".webm")
     };
     let proxied = split_url(&g.src).is_some_and(|(h, p, _)| {
-        discord_media_host(h) && (p.contains("/attachments/") || p.contains("/external/"))
+        instance_media_host(h) && (p.contains("/attachments/") || p.contains("/external/"))
     });
     let gif_src = g.gif_src.as_deref().filter(|s| !s.is_empty());
     let picked = match gif_src {
@@ -934,10 +934,10 @@ mod tests {
             ..Default::default()
         };
         let raw = prost::Message::encode_to_vec(&base);
-        let url = "https://cdn.discordapp.com/attachments/1/2/cat.gif?ex=aa&is=bb&hm=cc&";
+        let url = "https://fenix.aragonite.fr/attachments/1/2/cat.gif?ex=aa&is=bb&hm=cc&";
         let g = NewFavoriteGif {
             url: url.into(),
-            src: "https://media.discordapp.net/attachments/1/2/cat.gif?ex=aa&is=bb&hm=cc&".into(),
+            src: "https://fenix.aragonite.fr/attachments/1/2/cat.gif?ex=aa&is=bb&hm=cc&".into(),
             gif_src: None,
             width: 220,
             height: 124,
@@ -947,12 +947,12 @@ mod tests {
         let d: FrecencyUserSettings = prost::Message::decode(added.as_slice()).unwrap();
         let f = d.favorite_gifs.unwrap();
         assert_eq!(f.gifs.len(), 2);
-        let e = &f.gifs["https://cdn.discordapp.com/attachments/1/2/cat.gif"];
+        let e = &f.gifs["https://fenix.aragonite.fr/attachments/1/2/cat.gif"];
         assert_eq!(e.order, 8);
         assert_eq!(e.format, GIF_FORMAT_IMAGE);
         assert_eq!(
             e.src,
-            "https://media.discordapp.net/attachments/1/2/cat.gif?ex=aa&is=bb&hm=cc&format=webp&animated=true"
+            "https://fenix.aragonite.fr/attachments/1/2/cat.gif?ex=aa&is=bb&hm=cc&format=webp&animated=true"
         );
         assert_eq!(d.favorite_emojis.unwrap().emojis, vec!["smile".to_owned()]);
         let removed = with_favorite_gif(&added, url, None);
@@ -968,11 +968,9 @@ mod tests {
     fn klipy_embed_favorites_use_the_proxied_thumbnail() {
         let g = NewFavoriteGif {
             url: "https://klipy.com/gifs/cat-67-1".into(),
-            src: "https://images-ext-1.discordapp.net/external/x/https/static.klipy.com/a.mp4"
-                .into(),
+            src: "https://fenix.aragonite.fr/external/x/https/static.klipy.com/a.mp4".into(),
             gif_src: Some(
-                "https://images-ext-1.discordapp.net/external/y/https/static.klipy.com/a.webp"
-                    .into(),
+                "https://fenix.aragonite.fr/external/y/https/static.klipy.com/a.webp".into(),
             ),
             width: 498,
             height: 476,
@@ -981,7 +979,7 @@ mod tests {
         let e = favorite_gif_entry(&g, 3);
         assert_eq!(
             e.src,
-            "https://images-ext-1.discordapp.net/external/y/https/static.klipy.com/a.webp?animated=true"
+            "https://fenix.aragonite.fr/external/y/https/static.klipy.com/a.webp?animated=true"
         );
         assert_eq!(e.format, GIF_FORMAT_IMAGE);
     }
@@ -1299,9 +1297,9 @@ mod tests {
         );
         assert_eq!(
             favorite_gif_preview(
-                "https://images-ext-1.discordapp.net/external/y/https/static.klipy.com/a.webp?animated=true"
+                "https://fenix.aragonite.fr/external/y/https/static.klipy.com/a.webp?animated=true"
             ),
-            "https://images-ext-1.discordapp.net/external/y/https/static.klipy.com/a.webp?animated=true"
+            "https://fenix.aragonite.fr/external/y/https/static.klipy.com/a.webp?animated=true"
         );
     }
 }

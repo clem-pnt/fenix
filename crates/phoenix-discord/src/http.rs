@@ -2,10 +2,6 @@ use futures::{AsyncReadExt, FutureExt, future::BoxFuture};
 use gpui::http_client::{self, AsyncBody, HttpClient, Request, Response, Url, http::HeaderValue};
 
 const ALLOWED_HOSTS: &[&str] = &[
-    "cdn.discordapp.com",
-    "media.discordapp.net",
-    "images-ext-1.discordapp.net",
-    "images-ext-2.discordapp.net",
     "cdn.jsdelivr.net",
     "static.klipy.com",
     "media.tenor.com",
@@ -15,18 +11,14 @@ const ALLOWED_HOSTS: &[&str] = &[
 
 pub fn host_allowed(url: &str) -> bool {
     // Files served by the Fenix instance the user signed in to (avatars, icons, attachments).
-    if phoenix_api::instance::base().is_some_and(|base| {
-        url.strip_prefix(base.trim_end_matches('/'))
-            .is_some_and(|rest| rest.starts_with('/'))
-    }) {
+    if url
+        .strip_prefix(&phoenix_api::instance::base())
+        .is_some_and(|rest| rest.starts_with('/'))
+    {
         return true;
     }
     Url::parse(url).ok().is_some_and(|u| {
-        u.scheme() == "https"
-            && u.host_str().is_some_and(|h| {
-                ALLOWED_HOSTS.contains(&h)
-                    || (h == "discord.com" && u.path().starts_with("/assets/"))
-            })
+        u.scheme() == "https" && u.host_str().is_some_and(|h| ALLOWED_HOSTS.contains(&h))
     })
 }
 
@@ -68,7 +60,7 @@ impl HttpClient for CdnHttpClient {
     ) -> BoxFuture<'static, anyhow::Result<Response<AsyncBody>>> {
         let url = req.uri().to_string();
         if !host_allowed(&url) {
-            return async move { Err(anyhow::anyhow!("blocked non-Discord media host")) }.boxed();
+            return async move { Err(anyhow::anyhow!("blocked media host")) }.boxed();
         }
         let (parts, mut body) = req.into_parts();
         let client = self.client.clone();
@@ -113,10 +105,10 @@ mod tests {
     #[test]
     fn only_discord_media_hosts() {
         assert!(host_allowed(
-            "https://cdn.discordapp.com/avatars/1/a.png?size=128"
+            "https://fenix.aragonite.fr/avatars/1/a.png?size=128"
         ));
         assert!(host_allowed(
-            "https://media.discordapp.net/attachments/1/2/x.png?width=10&height=10"
+            "https://fenix.aragonite.fr/attachments/1/2/x.png?width=10&height=10"
         ));
         assert!(!host_allowed("http://cdn.discordapp.com/x.png"));
         assert!(!host_allowed("https://evil.example/x.png"));

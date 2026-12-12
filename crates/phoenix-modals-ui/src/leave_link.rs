@@ -23,16 +23,6 @@ pub struct State {
     pub trust: bool,
 }
 
-const DISCORD_HOSTS: [&str; 7] = [
-    "discord.gg",
-    "discord.gift",
-    "discord.new",
-    "media.discordapp.net",
-    "discord.com",
-    "open.spotify.com",
-    "www.spotify.com",
-];
-
 #[derive(Debug, PartialEq, Eq)]
 pub struct Parts {
     pub protocol: String,
@@ -62,12 +52,12 @@ pub fn parts(url: &str) -> Option<Parts> {
     })
 }
 
-pub fn discord_host(host: &str) -> bool {
-    let h = host.to_lowercase();
-    DISCORD_HOSTS.contains(&h.as_str())
-        || ["discordapp.com", "discord.com", "discordmerch.com"]
-            .iter()
-            .any(|d| h == *d || h.ends_with(&format!(".{d}")))
+pub fn instance_link(url: &str) -> bool {
+    let base = phoenix_api::instance::base();
+    url == base
+        || url
+            .strip_prefix(&base)
+            .is_some_and(|path| path.starts_with('/'))
 }
 
 fn span(text: String, strong: bool) -> (String, TextRun) {
@@ -210,13 +200,12 @@ mod tests {
     }
 
     #[test]
-    fn discord_hosts_are_trusted() {
-        assert!(discord_host("discord.com"));
-        assert!(discord_host("ptb.discord.com"));
-        assert!(discord_host("cdn.discordapp.com"));
-        assert!(discord_host("discord.gg"));
-        assert!(discord_host("open.spotify.com"));
-        assert!(!discord_host("discord.com.evil.net"));
-        assert!(!discord_host("example.com"));
+    fn only_instance_links_are_internal() {
+        let base = phoenix_api::instance::base();
+        assert!(instance_link(&format!("{base}/channels/1/2")));
+        assert!(!instance_link(&format!(
+            "{base}.external.example/channels/1/2"
+        )));
+        assert!(!instance_link("https://external.example"));
     }
 }

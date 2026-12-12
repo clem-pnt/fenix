@@ -307,7 +307,6 @@ pub enum AppEvent {
         activities: Vec<crate::types::presence::Activity>,
     },
     PresenceReset,
-    RemoteAuth(crate::types::auth::RemoteAuthUpdate),
     Resync(crate::types::commands::Resync),
     Parity(crate::types::commands_state::ParityEvent),
 }
@@ -577,9 +576,6 @@ pub trait Backend: Send + Sync + 'static {
             ))
         })
     }
-    fn remote_auth(&self) -> Option<BoxFuture<ReadyData>> {
-        None
-    }
     fn location_metadata(&self) -> BoxFuture<crate::types::auth::LocationMetadata> {
         Box::pin(async { Ok(crate::types::auth::LocationMetadata::default()) })
     }
@@ -593,7 +589,6 @@ pub trait Backend: Send + Sync + 'static {
             ))
         })
     }
-    fn cancel_remote_auth(&self) {}
     fn authorize_ip(&self, _login: String, _code: String) -> BoxFuture<()> {
         Box::pin(async { Err(BackendError(String::new())) })
     }

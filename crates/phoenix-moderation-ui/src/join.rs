@@ -452,7 +452,8 @@ pub fn splash_url(guild: Id, splash: &str, width: f32, scale: f32) -> SharedStri
         .next_power_of_two()
         .clamp(16, 4096);
     format!(
-        "https://cdn.discordapp.com/splashes/{}/{splash}.jpg?size={size}",
+        "{}/splashes/{}/{splash}.jpg?size={size}",
+        phoenix_api::instance::base(),
         guild.0
     )
     .into()
@@ -668,11 +669,11 @@ mod tests {
     fn splash_url_matches_the_client_cdn_path() {
         assert_eq!(
             super::splash_url(Id(7), "abc", 1920., 1.5).as_ref(),
-            "https://cdn.discordapp.com/splashes/7/abc.jpg?size=4096"
+            "https://fenix.aragonite.fr/splashes/7/abc.jpg?size=4096"
         );
         assert_eq!(
             super::splash_url(Id(7), "abc", 1000., 1.).as_ref(),
-            "https://cdn.discordapp.com/splashes/7/abc.jpg?size=1024"
+            "https://fenix.aragonite.fr/splashes/7/abc.jpg?size=1024"
         );
     }
 

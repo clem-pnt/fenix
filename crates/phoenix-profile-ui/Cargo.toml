@@ -9,6 +9,7 @@ name = "phoenix_profile_ui"
 path = "src/lib.rs"
 
 [dependencies]
+phoenix-api = { path = "../phoenix-api" }
 gpui = { package = "gpui-pre", version = "=0.3.12" }
 futures = "0.3"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
@@ -27,7 +28,6 @@ phoenix-members-ui = { path = "../phoenix-members-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-model = { path = "../phoenix-model" }
 phoenix-settings-ui = { path = "../phoenix-settings-ui" }
-phoenix-shop-ui = { path = "../phoenix-shop-ui" }
 phoenix-shell-ui = { path = "../phoenix-shell-ui" }
 phoenix-server-pages-ui = { path = "../phoenix-server-pages-ui" }
 phoenix-text = { path = "../phoenix-text" }

@@ -2,7 +2,6 @@ pub use phoenix_home_ui::add_friend;
 pub mod data;
 pub mod friends;
 mod home_host;
-pub mod nitro;
 pub mod requests;
 pub mod topic;
 
@@ -78,15 +77,6 @@ fn page_content(
             .p(crate::theme::z(16.))
             .child(crate::t!("join_flow.preview_no_channels"))
             .into_any_element();
-    }
-    if app.sel.guild.is_none() && app.nav.home == HomeView::Shop {
-        return framed_top(crate::ui::shop_page::render(app, window, cx));
-    }
-    if app.sel.guild.is_none() && app.nav.home == HomeView::Quests {
-        return framed_top(crate::ui::quests_page::render(app, window, cx));
-    }
-    if app.sel.guild.is_none() && app.nav.home == HomeView::Nitro {
-        return framed_top(nitro::render(app, window, cx));
     }
     if app.side.favorites_view && app.sel.channel.is_none() {
         return crate::ui::favorites::empty_page(cx);
@@ -205,9 +195,6 @@ impl PhoenixApp {
             self.select_guild(None, cx);
         }
         self.remember_chat_position();
-        if view == HomeView::Shop {
-            phoenix_shop_ui::game_shop::close_game_shop();
-        }
         self.nav.home = view;
         self.chat.create_thread = None;
         self.sel.channel = None;

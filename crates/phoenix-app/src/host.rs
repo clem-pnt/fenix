@@ -814,13 +814,6 @@ impl phoenix_menus_ui::host::MenusHost for PhoenixApp {
         self.open_profile_modal(user, cx);
     }
 
-    fn shop_look_item(
-        &self,
-        e: &gpui::Entity<Self>,
-        user: Id,
-    ) -> Option<ui::context_menu::MenuItem> {
-        ui::shop_look::menu_item(self, e, user)
-    }
 
     fn user_ignored(&self, user: Id) -> bool {
         crate::actions::user::is_ignored(user)
@@ -887,5 +880,3 @@ impl phoenix_actions::ActionHost for PhoenixApp {
             .map(|m| &mut m.roles)
     }
 }
-
-impl phoenix_captcha::CaptchaHost for PhoenixApp {}

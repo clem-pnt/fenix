@@ -686,7 +686,8 @@ pub fn event_card<H: InviteHost>(
     wrapper()
         .when_some(e.image.as_ref(), |d, hash| {
             let url: SharedString = format!(
-                "https://cdn.discordapp.com/guild-events/{}/{hash}.png?size=1024",
+                "{}/guild-events/{}/{hash}.png?size=1024",
+                phoenix_api::instance::base(),
                 e.id.0
             )
             .into();

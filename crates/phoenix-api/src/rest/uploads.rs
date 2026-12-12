@@ -1014,7 +1014,7 @@ mod tests {
         assert!(!first.contains(&"cookie".to_string()));
         assert!(!first.contains(&"origin".to_string()));
         let lower = reqs[0].0.to_ascii_lowercase();
-        assert!(lower.contains("user-agent: mozilla/5.0"), "{lower}");
+        assert!(lower.contains("user-agent: ignis/"), "{lower}");
         if super::super::net::CHROME_TLS {
             assert!(
                 lower.contains("accept-encoding: gzip, deflate, br, zstd"),
@@ -1034,7 +1034,7 @@ mod tests {
         assert_eq!(crumbs, ["__dcfduid=d1", "__sdcfduid=s1"]);
         let at = |n: &str| second.iter().position(|x| x == n).unwrap();
         assert!(at("origin") < at("referer"));
-        assert!(at("accept-language") < at("cookie") && at("cookie") < at("priority"));
+        assert!(at("accept-language") < at("cookie"));
         assert_eq!(rest.cookie_names(), ["__dcfduid", "__sdcfduid", "other"]);
     }
 }

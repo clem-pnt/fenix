@@ -506,7 +506,7 @@ fn download_png(url: String) -> Option<Vec<u8>> {
 }
 
 pub fn custom_emoji_png(id: u64) -> String {
-    format!("https://cdn.discordapp.com/emojis/{id}.png?size=48")
+    format!("{}/emojis/{id}.png?size=48", phoenix_api::instance::base())
 }
 
 pub fn pick_icon_emoji<H: ModalsHost>(pick: IconPick, cx: &mut Cx<H>) {
@@ -854,7 +854,8 @@ fn role_icon(guild: u64, r: &Value, size: f32) -> AnyElement {
     let _ = guild;
     if let Some(h) = r.get("icon").and_then(Value::as_str) {
         return gpui::img(SharedString::from(format!(
-            "https://cdn.discordapp.com/role-icons/{}/{h}.webp?size=48",
+            "{}/role-icons/{}/{h}.webp?size=48",
+            phoenix_api::instance::base(),
             kit::s(r, "id")
         )))
         .size(z(size))
@@ -4568,7 +4569,7 @@ mod tests {
         );
         assert_eq!(
             custom_emoji_png(42),
-            "https://cdn.discordapp.com/emojis/42.png?size=48"
+            "https://fenix.aragonite.fr/emojis/42.png?size=48"
         );
     }
 }

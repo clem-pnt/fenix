@@ -481,7 +481,7 @@ fn mfa<H: NestedHost>(app: &H, cx: &mut Context<H>) -> Div {
     out
 }
 
-const FAMILY_ARTICLE: &str = "https://support.discord.com/hc/articles/14155043715735";
+const FAMILY_ARTICLE: &str = "https://github.com/clem-pnt/fenix";
 const FAMILY_HERO_ART: &str = "https://discord.com/assets/bc9100f5e54f39a8.svg";
 const FAMILY_LINK_ART: &str = "https://cdn.discordapp.com/assets/content/bb4093f4ae937ad09bc359b162988c3cbb7d49d924073fee7d66a763e738fc67.svg";
 

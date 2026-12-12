@@ -120,12 +120,6 @@ impl MfaSlide {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
-pub enum RemoteAuthUpdate {
-    Qr(String),
-    Scanned { username: String, avatar: String },
-    Ended(Option<String>),
-}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RegisterRequest {

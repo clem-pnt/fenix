@@ -93,7 +93,7 @@ fn handle(s: &str) -> bool {
 pub fn valid(tag: &str) -> bool {
     !tag.contains('\n')
         && (plain_username(tag)
-            || (phoenix_api::instance::is_fenix() && handle(tag))
+            || handle(tag)
             || (tag.contains('#') && (email_like(tag) || legacy_tag(tag))))
 }
 
@@ -221,7 +221,7 @@ mod tests {
         assert!(valid("me@x.io#"));
         assert!(!valid("with space"));
         assert!(!valid("old#123"));
-        assert!(!valid("me@x.io"));
+        assert!(valid("me@x.io"));
         assert!(handle("clem@aragonite") && handle("a.b_c@fenix.aragonite.fr"));
         assert!(!handle("clem@") && !handle("@aragonite") && !handle("cl em@aragonite"));
         assert!(!valid(""));

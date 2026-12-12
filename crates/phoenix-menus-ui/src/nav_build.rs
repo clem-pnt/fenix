@@ -393,7 +393,12 @@ pub fn render_inbox_bell<H: NavBuildHost>(app: &H, cx: &mut Context<H>) -> Optio
 }
 
 fn channel_link(g: Id, id: Id) -> String {
-    format!("https://discord.com/channels/{}/{}", g.0, id.0)
+    format!(
+        "{}/channels/{}/{}",
+        phoenix_api::instance::base(),
+        g.0,
+        id.0
+    )
 }
 
 fn channel_items<H: NavBuildHost>(

@@ -262,7 +262,8 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
         Some(p) => Some(std::path::PathBuf::from(p).into()),
         None => g.get("discovery_splash").and_then(Value::as_str).map(|h| {
             SharedString::from(format!(
-                "https://cdn.discordapp.com/discovery-splashes/{}/{h}.jpg?size=512",
+                "{}/discovery-splashes/{}/{h}.jpg?size=512",
+                phoenix_api::instance::base(),
                 guild.0
             ))
             .into()

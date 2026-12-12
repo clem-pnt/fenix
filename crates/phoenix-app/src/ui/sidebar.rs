@@ -322,10 +322,6 @@ impl phoenix_nav_ui::sidebar_list::SidebarListHost for PhoenixApp {
             .then(|| crate::ui::discovery::sidebar(cx))
     }
 
-    fn ensure_home_quests(&self, cx: &mut Context<Self>) {
-        crate::ui::quests_page::ensure_loaded(self, cx);
-        crate::ui::quests_page::ensure_hero(self, cx);
-    }
 
     fn open_sidebar_blank_menu(
         guild: Id,

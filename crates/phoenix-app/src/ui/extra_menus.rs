@@ -156,12 +156,7 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
         Target::Textarea => textarea_items(app, &e, cx),
         Target::FriendRow(u) => friend_row_items(&e, *u),
         Target::ProfileOverflow { user, guild } => {
-            crate::ui::shop_look::prefetch(app, *user, cx);
             profile_items(app, &e, *user, *guild)
-        }
-        Target::ShopLook(u) => {
-            crate::ui::shop_look::prefetch(app, *u, cx);
-            crate::ui::shop_look::button_items(app, &e, *u)
         }
         Target::FriendActions(u) => crate::ui::profile_toolbar::friend_action_items(app, &e, *u),
         Target::EditProfile(g) => crate::ui::profile_toolbar::edit_profile_items(&e, *g),
@@ -183,8 +178,6 @@ pub fn render(app: &PhoenixApp, cx: &mut Context<PhoenixApp>) -> Option<AnyEleme
             can_thread,
         } => announcement_items(*channel, *can_thread),
         Target::ModViewRoles { user, guild } => mod_view_role_items(app, &e, *user, *guild),
-        Target::QuestMore(q) => phoenix_menus_ui::extra_view::quest_items(&e, q),
-        Target::QuestBarMore(q) => phoenix_menus_ui::extra_view::quest_bar_items(&e, q),
         Target::SecurityKey { id, name, last } => {
             security_key_items(&e, id.clone(), name.clone(), *last)
         }
@@ -305,7 +298,4 @@ impl ExtraMenusHost for PhoenixApp {
         self.request_delete(channel, msg, skip, cx)
     }
 
-    fn open_quest_why(&mut self, quest: crate::ui::quests_page::Quest, cx: &mut Context<Self>) {
-        self.open_quest_disclosure(quest, cx)
-    }
 }

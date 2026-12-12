@@ -140,7 +140,8 @@ fn frame(kind: Kind, item: &Value) -> Option<FrameSpec> {
                 _ => Anchor::Center,
             };
             let url = format!(
-                "https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/{}/static",
+                "{}/media/v1/collectibles-shop/{sku}/{}/static",
+                phoenix_api::instance::base(),
                 s("id")?
             );
             Some((url.into(), anchor, s("order") != Some("back")))
@@ -224,14 +225,27 @@ pub fn item_preview(kind: Kind, item: &Value) -> Option<SharedString> {
 fn preview(kind: Kind, item: &Value) -> Option<SharedString> {
     let s = |k: &str| item.get(k).and_then(Value::as_str);
     let url = match kind {
-        Kind::Decoration => format!("https://cdn.discordapp.com/avatar-decoration-presets/{}.png?size=96&passthrough=false", s("asset")?),
+        Kind::Decoration => format!(
+            "{}/avatar-decoration-presets/{}.png?size=96&passthrough=false",
+            phoenix_api::instance::base(),
+            s("asset")?
+        ),
         Kind::Effect => match s("thumbnailPreviewSrc") {
             Some(t) => format!("{t}?width=100&height=195"),
             None => s("staticFrameSrc")?.to_owned(),
         },
-        Kind::Nameplate => format!("https://cdn.discordapp.com/assets/collectibles/{}static.png", s("asset")?),
+        Kind::Nameplate => format!(
+            "{}/assets/collectibles/{}static.png",
+            phoenix_api::instance::base(),
+            s("asset")?
+        ),
         Kind::Frame => s("asset")
-            .map(|a| format!("https://cdn.discordapp.com/avatar-decoration-presets/{a}.png?size=96&passthrough=false"))
+            .map(|a| {
+                format!(
+                    "{}/avatar-decoration-presets/{a}.png?size=96&passthrough=false",
+                    phoenix_api::instance::base()
+                )
+            })
             .or_else(|| s("staticFrameSrc").map(str::to_owned))
             .or_else(|| frame_layer(item))?,
     };
@@ -247,7 +261,8 @@ fn frame_layer(item: &Value) -> Option<String> {
         .find(|l| is(l, "type", "staple") && is(l, "order", "front"))
         .or(layers.first())?;
     Some(format!(
-        "https://cdn.discordapp.com/media/v1/collectibles-shop/{sku}/{}/static",
+        "{}/media/v1/collectibles-shop/{sku}/{}/static",
+        phoenix_api::instance::base(),
         l.get("id")?.as_str()?
     ))
 }
@@ -368,7 +383,7 @@ mod tests {
         );
         assert_eq!(
             c[2].preview.as_deref(),
-            Some("https://cdn.discordapp.com/assets/collectibles/nameplates/x/static.png")
+            Some("https://fenix.aragonite.fr/assets/collectibles/nameplates/x/static.png")
         );
     }
 
@@ -391,7 +406,7 @@ mod tests {
         assert_eq!(v.iter().map(|c| c.sku).collect::<Vec<_>>(), vec![3, 2]);
         assert_eq!(
             s.shop[1].preview.as_deref(),
-            Some("https://cdn.discordapp.com/media/v1/collectibles-shop/3/8/static")
+            Some("https://fenix.aragonite.fr/media/v1/collectibles-shop/3/8/static")
         );
         let f = s.shop[1].frame.as_ref().unwrap();
         assert_eq!(f.layers.len(), 2);

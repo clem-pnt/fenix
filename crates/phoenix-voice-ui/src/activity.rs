@@ -23,7 +23,8 @@ pub fn parse_public(app_id: u64, v: &Value) -> (Option<SharedString>, Option<Sha
         .filter(|s| !s.is_empty())
         .map(|h| {
             SharedString::from(format!(
-                "https://cdn.discordapp.com/app-icons/{app_id}/{h}.png?size=32"
+                "{}/app-icons/{app_id}/{h}.png?size=32",
+                phoenix_api::instance::base()
             ))
         });
     (name, icon)
@@ -34,7 +35,13 @@ pub fn parse_art(app_id: u64, v: &Value) -> Option<SharedString> {
         .get("icon")
         .and_then(Value::as_str)
         .filter(|s| !s.is_empty())?;
-    Some(format!("https://cdn.discordapp.com/app-icons/{app_id}/{h}.png?size=160").into())
+    Some(
+        format!(
+            "{}/app-icons/{app_id}/{h}.png?size=160",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 pub fn parse_steam(v: &Value) -> Option<SharedString> {
@@ -61,15 +68,25 @@ pub fn parse_splash(app_id: u64, v: &Value) -> Option<SharedString> {
         .as_str()?;
     (!id.is_empty()).then(|| {
         SharedString::from(format!(
-            "https://cdn.discordapp.com/app-assets/{app_id}/{id}.png?size=1024"
+            "{}/app-assets/{app_id}/{id}.png?size=1024",
+            phoenix_api::instance::base()
         ))
     })
 }
 
 pub fn join_url(guild: Option<Id>, channel: Id) -> String {
     match guild {
-        Some(g) => format!("https://discord.com/channels/{}/{}", g.0, channel.0),
-        None => format!("https://discord.com/channels/@me/{}", channel.0),
+        Some(g) => format!(
+            "{}/channels/{}/{}",
+            phoenix_api::instance::base(),
+            g.0,
+            channel.0
+        ),
+        None => format!(
+            "{}/channels/@me/{}",
+            phoenix_api::instance::base(),
+            channel.0
+        ),
     }
 }
 
@@ -118,7 +135,7 @@ mod tests {
         let v = json!([{ "id": "1", "name": "embedded_cover", "type": 1 }, { "id": "2", "name": "embedded_background", "type": 1 }]);
         assert_eq!(
             parse_splash(9, &v).as_deref(),
-            Some("https://cdn.discordapp.com/app-assets/9/2.png?size=1024")
+            Some("https://fenix.aragonite.fr/app-assets/9/2.png?size=1024")
         );
         assert_eq!(
             parse_splash(9, &json!([{ "id": "1", "name": "embedded_cover" }])),
@@ -131,7 +148,7 @@ mod tests {
         let v = serde_json::json!({"icon": "abc", "third_party_skus": [{"distributor": "gog", "id": "1"}, {"distributor": "steam", "id": "1091500", "sku": "1091500"}]});
         assert_eq!(
             super::parse_art(7, &v).as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/7/abc.png?size=160")
+            Some("https://fenix.aragonite.fr/app-icons/7/abc.png?size=160")
         );
         assert_eq!(
             super::parse_steam(&v).as_deref(),
@@ -151,7 +168,7 @@ mod tests {
         assert_eq!(name.as_deref(), Some("Poker"));
         assert_eq!(
             icon.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/5/ab.png?size=32")
+            Some("https://fenix.aragonite.fr/app-icons/5/ab.png?size=32")
         );
         assert_eq!(
             parse_public(5, &json!({ "name": "", "icon": null })),
@@ -163,9 +180,12 @@ mod tests {
     fn join_opens_the_voice_channel_on_the_web_client() {
         assert_eq!(
             join_url(Some(Id(5)), Id(9)),
-            "https://discord.com/channels/5/9"
+            "https://fenix.aragonite.fr/channels/5/9"
         );
-        assert_eq!(join_url(None, Id(9)), "https://discord.com/channels/@me/9");
+        assert_eq!(
+            join_url(None, Id(9)),
+            "https://fenix.aragonite.fr/channels/@me/9"
+        );
     }
 
     #[test]

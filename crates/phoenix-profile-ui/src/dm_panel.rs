@@ -40,10 +40,7 @@ pub fn peer<H: DmPanelHost>(app: &H) -> Option<Id> {
 }
 
 pub fn provisional_article_url() -> String {
-    format!(
-        "https://support.discord.com/hc/{}/articles/{PROVISIONAL_ARTICLE}",
-        phoenix_i18n::locale().to_lowercase()
-    )
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 pub fn wrapped_lines(bio: &str, room: f32, width: impl Fn(&str) -> f32) -> usize {

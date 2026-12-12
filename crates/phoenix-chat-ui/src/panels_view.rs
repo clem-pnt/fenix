@@ -235,7 +235,8 @@ fn forum_post_bar<H: ChatPanelsHost>(
     let bar = ForumPostBar {
         thread,
         link: format!(
-            "https://discord.com/channels/{}/{}",
+            "{}/channels/{}/{}",
+            phoenix_api::instance::base(),
             f.guild.map_or(0, |g| g.0),
             thread.0
         ),

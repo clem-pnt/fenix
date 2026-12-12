@@ -302,7 +302,7 @@ impl PhoenixApp {
             if let Ok(list) = experiments.await {
                 let menu = phoenix_ui_kit::context_menu::MANA_EXPERIMENT;
                 phoenix_ui_kit::context_menu::set_mana(
-                    phoenix_api::rest::experiments::bucket(&list, menu) == 1,
+                    phoenix_backend::experiments::bucket(&list, menu) == 1,
                 );
             }
         })

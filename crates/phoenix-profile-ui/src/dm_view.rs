@@ -57,7 +57,6 @@ pub trait DmProfileHost:
         window: &mut gpui::Window,
         cx: &mut Context<Self>,
     );
-    fn open_wishlist_item(&mut self, owner: Id, sku: SharedString, cx: &mut Context<Self>);
 }
 
 const HIDDEN_PREVIEW: &str = "https://discord.com/assets/5682f76b7c3741bd.svg";
@@ -548,118 +547,6 @@ fn commands_card<H: DmProfileHost>(
     )
 }
 
-fn wishlist_card<H: DmProfileHost>(
-    app: &H,
-    i: &Info,
-    uid: Id,
-    cx: &mut Context<H>,
-) -> Option<AnyElement> {
-    if i.user.as_deref().is_some_and(|u| u.bot) {
-        return None;
-    }
-    let board = board::get(app, uid, cx);
-    if board.wishlist.is_empty() {
-        return None;
-    }
-    let fresh = if uid == app.me().id {
-        0
-    } else {
-        board.new_wishlist_items()
-    };
-    let e = cx.entity();
-    let open = move |_: &gpui::ClickEvent, _: &mut gpui::Window, cx: &mut gpui::App| {
-        e.update(cx, |a, cx| {
-            a.open_profile_modal_at(uid, crate::card::TAB_WISHLIST, cx)
-        })
-    };
-    let badge = (fresh > 0).then(|| {
-        let label = if fresh == 1 {
-            t!("wishlist.new_one", n = fresh)
-        } else {
-            t!("wishlist.new_other", n = fresh)
-        };
-        div()
-            .px(z(6.))
-            .rounded(z(8.))
-            .bg(c(tok(idx::BADGE_PRIMARY_BACKGROUND)))
-            .text_size(z(12.))
-            .line_height(z(16.))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(c(tok(idx::WHITE)))
-            .child(label)
-    });
-    let view_all = (board.wishlist.len() > 3 || fresh > 0).then(|| {
-        div()
-            .id(("dm-panel-wishlist-all", uid.0))
-            .px(z(8.))
-            .h(z(24.))
-            .flex()
-            .items_center()
-            .rounded(z(8.))
-            .cursor_pointer()
-            .bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_DEFAULT)))
-            .hover(|s| s.bg(c(tok(idx::CONTROL_SECONDARY_BACKGROUND_HOVER))))
-            .text_size(z(12.))
-            .line_height(z(16.))
-            .text_color(c(tok(idx::CONTROL_SECONDARY_TEXT_DEFAULT)))
-            .on_click(open)
-            .child(t!("wishlist.view_all"))
-    });
-    let tiles = board.wishlist.iter().take(3).enumerate().map(|(n, it)| {
-        let e = cx.entity();
-        let sku = it.sku.clone();
-        div()
-            .id((
-                "dm-panel-wishlist-item",
-                uid.0.wrapping_mul(4).wrapping_add(n as u64),
-            ))
-            .size(z(78.))
-            .flex_none()
-            .rounded(z(8.))
-            .overflow_hidden()
-            .cursor_pointer()
-            .bg(c(tok(idx::BACKGROUND_MOD_SUBTLE)))
-            .on_click(move |_, _, cx| {
-                e.update(cx, |a, cx| a.open_wishlist_item(uid, sku.clone(), cx))
-            })
-            .tooltip(tip(it.name.clone()))
-            .children(
-                it.image
-                    .clone()
-                    .map(|u| img(u).size_full().object_fit(gpui::ObjectFit::Contain)),
-            )
-    });
-    Some(
-        overlay_card(("dm-panel-wishlist", uid.0))
-            .p(z(12.))
-            .gap(z(12.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap(z(8.))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(z(8.))
-                            .child(
-                                div()
-                                    .text_size(z(14.))
-                                    .line_height(z(18.))
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(c(tok(idx::TEXT_DEFAULT)))
-                                    .child(t!("pe.tab.wishlist")),
-                            )
-                            .children(badge),
-                    )
-                    .children(view_all),
-            )
-            .child(div().flex().gap(z(8.)).children(tiles))
-            .into_any_element(),
-    )
-}
 
 fn widget_card<H: DmProfileHost>(
     app: &H,
@@ -1369,7 +1256,6 @@ fn panel<H: DmProfileHost>(app: &H, uid: Id, cx: &mut Context<H>) -> AnyElement 
             .into_iter()
             .chain(activity_cards(app, &i, uid, cx).map(IntoElement::into_any_element))
             .chain(commands_card(app, &i, uid, cx))
-            .chain(wishlist_card(app, &i, uid, cx))
             .collect();
         if !cards.is_empty() {
             body = body.child(div().flex().flex_col().gap(z(8.)).children(cards));

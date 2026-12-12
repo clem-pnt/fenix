@@ -46,7 +46,6 @@ use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 use gpui::{AppContext, Entity, HeadlessAppContext, px, size};
 use gpui_component::Root;
 use phoenix_app::ui::modals::create_event::EventHost as _;
-use phoenix_app::ui::shop_page::ShopHost as _;
 use phoenix_app::{
     app::PhoenixApp,
     assets::Assets,
@@ -1494,9 +1493,6 @@ fn main() -> anyhow::Result<()> {
                 }
             });
             let tab = std::env::var("PHX_TAB").unwrap_or_default();
-            if std::env::var_os("PHX_CAPTCHA").is_some() {
-                phoenix_captcha::preview();
-            }
             if view == "inbox" && guild.is_none() && channel.is_none() {
                 app.select_guild(None, cx);
                 app.nav.home = phoenix_app::ui::home::data::HomeView::Friends;
@@ -2436,10 +2432,6 @@ fn main() -> anyhow::Result<()> {
                     }
                     cx.notify();
                 }
-                "questsview" => {
-                    phoenix_app::ui::quests_page::debug_open(arg == "claimed", arg.as_str());
-                    cx.notify();
-                }
                 "boost" => {
                     if let Some(g) = app.sel.guild {
                         phoenix_app::ui::boost_layer::open(g);
@@ -2584,59 +2576,9 @@ fn main() -> anyhow::Result<()> {
                         }
                     }
                 }
-                "shoptab" => {
-                    phoenix_app::ui::shop_page::select_tab(arg.parse().unwrap_or(0));
-                    cx.notify();
-                }
-                "shopcollection" => {
-                    let sku = parse_id(&arg).map(|i| i.0).or_else(|| {
-                        phoenix_app::ui::shop_page::home_loaded()?.blocks.iter().find_map(|b| match b {
-                            phoenix_app::ui::shop_page::Block::Marketing(t) => t.first().map(|t| t.category),
-                            _ => None,
-                        })
-                    });
-                    if let Some(sku) = sku {
-                        phoenix_app::ui::shop_page::open_collection(sku);
-                    }
-                    cx.notify();
-                }
-                "shopcard" | "shopbuy" | "shopgift" => {
-                    let card = phoenix_app::ui::shop_page::home_loaded().and_then(|h| {
-                        h.blocks.iter().find_map(|b| match b {
-                            phoenix_app::ui::shop_page::Block::Hero { skus, .. } => skus.first().and_then(|s| h.cards.get(s).cloned()),
-                            _ => None,
-                        })
-                    });
-                    if let Some(k) = card {
-                        let look = phoenix_app::ui::shop_page::look_of(&k);
-                        match kind.as_str() {
-                            "shopcard" => app.open_shop_product(look, cx),
-                            k => app.open_shop_purchase(look, k == "shopgift", cx),
-                        }
-                    }
-                }
-                "questvideo" => {
-                    if let Some(q) = phoenix_app::ui::quests_page::first_video_quest() {
-                        app.open_quest_video(q, cx);
-                    }
-                }
-                "questmenu" | "questwhy" => {
-                    if let Some(q) = phoenix_app::ui::quests_page::first_quest() {
-                        if kind == "questwhy" {
-                            app.open_quest_disclosure(q, cx);
-                        } else {
-                            phoenix_app::ui::extra_menus::open(phoenix_app::ui::extra_menus::Target::QuestMore(Box::new(q)), gpui::point(px(900.), px(300.)), window);
-                        }
-                    }
-                }
                 "addtodm" => {
                     if let Some(c) = app.sel.channel {
                         app.open_add_to_dm(c, cx);
-                    }
-                }
-                "shoplook" => {
-                    if let Some(user) = parse_id(&arg) {
-                        phoenix_app::ui::extra_menus::open(phoenix_app::ui::extra_menus::Target::ShopLook(user), gpui::point(px(900.), px(250.)), window);
                     }
                 }
                 "profilemenu" => {

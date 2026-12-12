@@ -55,20 +55,8 @@ pub fn avatar_ref(img_ref: ImageRef, size: f32) -> AnyElement {
     }
 }
 
-const DEFAULT_AVATAR_URLS: [&str; 6] = [
-    "https://cdn.discordapp.com/embed/avatars/0.png",
-    "https://cdn.discordapp.com/embed/avatars/1.png",
-    "https://cdn.discordapp.com/embed/avatars/2.png",
-    "https://cdn.discordapp.com/embed/avatars/3.png",
-    "https://cdn.discordapp.com/embed/avatars/4.png",
-    "https://cdn.discordapp.com/embed/avatars/5.png",
-];
-
 fn default_avatar_url(ix: u8) -> SharedString {
-    match DEFAULT_AVATAR_URLS.get(ix as usize) {
-        Some(url) => SharedString::new_static(url),
-        None => format!("https://cdn.discordapp.com/embed/avatars/{ix}.png").into(),
-    }
+    format!("{}/embed/avatars/{ix}.png", phoenix_api::instance::base()).into()
 }
 
 pub fn avatar_with_status(user: Option<&User>, size: f32, p: Presence, ring: Hsla) -> Div {

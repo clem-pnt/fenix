@@ -6,7 +6,8 @@ pub use phoenix_text::emoji_table::reaction_name;
 
 pub fn message_link(guild: Option<u64>, channel: u64, id: u64) -> String {
     format!(
-        "https://discord.com/channels/{}/{channel}/{id}",
+        "{}/channels/{}/{channel}/{id}",
+        phoenix_api::instance::base(),
         guild.map_or_else(|| "@me".to_string(), |g| g.to_string())
     )
 }
@@ -23,11 +24,11 @@ mod tests {
     fn message_links_use_me_for_dms() {
         assert_eq!(
             message_link(None, 2, 3),
-            "https://discord.com/channels/@me/2/3"
+            "https://fenix.aragonite.fr/channels/@me/2/3"
         );
         assert_eq!(
             message_link(Some(1), 2, 3),
-            "https://discord.com/channels/1/2/3"
+            "https://fenix.aragonite.fr/channels/1/2/3"
         );
         assert!(editable_type(19) && !editable_type(7));
     }

@@ -259,7 +259,8 @@ pub fn emoji(e: &Value) -> AnyElement {
             "webp"
         };
         return gpui::img(SharedString::from(format!(
-            "https://cdn.discordapp.com/emojis/{id}.{ext}?size=48"
+            "{}/emojis/{id}.{ext}?size=48",
+            phoenix_api::instance::base()
         )))
         .size(z(24.))
         .flex_none()

@@ -82,7 +82,7 @@ fn load_affinities<H: FriendsHost>(app: &H, cx: &mut Context<H>) {
             let res = fut.await;
             let _ = this.update(cx, |_, cx| {
                 let sort = res.ok().and_then(|l| {
-                    affinity_sort(phoenix_api::rest::experiments::bucket(
+                    affinity_sort(phoenix_backend::experiments::bucket(
                         &l,
                         VOICE_AFFINITY_EXPERIMENT,
                     ))

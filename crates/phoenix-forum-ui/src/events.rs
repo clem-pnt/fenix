@@ -817,7 +817,8 @@ fn status_line(e: &GuildEvent) -> gpui::Div {
 fn banner(e: &GuildEvent, h: f32) -> Option<gpui::Img> {
     let hash = e.image.as_ref()?;
     let url: SharedString = format!(
-        "https://cdn.discordapp.com/guild-events/{}/{hash}.png?size=600",
+        "{}/guild-events/{}/{hash}.png?size=600",
+        phoenix_api::instance::base(),
         e.id.0
     )
     .into();
@@ -1671,7 +1672,7 @@ mod tests {
         assert_eq!(got[1].name.as_ref(), "bob");
         assert_eq!(
             got[1].avatar.as_ref(),
-            "https://cdn.discordapp.com/avatars/4/abc.webp?size=48"
+            "https://fenix.aragonite.fr/avatars/4/abc.webp?size=48"
         );
     }
 

@@ -192,24 +192,6 @@ impl DmProfileHost for PhoenixApp {
         self.composer.update(cx, |s, cx| s.focus(window, cx));
     }
 
-    fn open_wishlist_item(&mut self, owner: Id, sku: SharedString, cx: &mut Context<Self>) {
-        let Ok(id) = sku.parse::<u64>() else {
-            self.open_profile_modal_at(owner, phoenix_profile_ui::card::TAB_WISHLIST, cx);
-            return;
-        };
-        let fut = self.backend.storefront_skus(vec![id]);
-        cx.spawn(async move |this, cx| {
-            let found = fut
-                .await
-                .ok()
-                .and_then(|v| v.into_iter().find(|l| l.sku == id));
-            let _ = this.update(cx, |a, cx| match found {
-                Some(l) => a.open_shop_product(l, cx),
-                None => a.open_profile_modal_at(owner, phoenix_profile_ui::card::TAB_WISHLIST, cx),
-            });
-        })
-        .detach();
-    }
 }
 
 fn top_level_subcommands(raw: &serde_json::Value) -> bool {

@@ -81,7 +81,6 @@ pub(super) fn wire(
         let _ = tx.unbounded_send((crate::perf::stamp(), ev));
     });
     backend.set_event_sink(crate::demo_account::gated(sink));
-    phoenix_captcha::install(cx);
     cx.spawn(async move |this, cx| {
         while let Some(ev) = rx.next().await {
             let mut batch = vec![ev];

@@ -34,7 +34,8 @@ pub fn parse(v: &Value) -> Vec<Collection> {
                     let s = |k: &str| a.get(k).and_then(Value::as_str).filter(|s| !s.is_empty());
                     let asset = |h: &str, size: u32| {
                         SharedString::from(format!(
-                            "https://cdn.discordapp.com/app-icons/{id}/{h}.png?size={size}"
+                            "{}/app-icons/{id}/{h}.png?size={size}",
+                            phoenix_api::instance::base()
                         ))
                     };
                     Some((
@@ -99,12 +100,17 @@ pub fn parse_shelf(v: &Value, title: SharedString) -> Option<Collection> {
                 .and_then(|x| x.get("id")?.as_str())
                 .map(|asset| {
                     SharedString::from(format!(
-                        "https://cdn.discordapp.com/app-assets/{id}/{asset}.png?size=512"
+                        "{}/app-assets/{id}/{asset}.png?size=512",
+                        phoenix_api::instance::base()
                     ))
                 })
                 .or_else(|| {
                     s("cover_image").map(|h| {
-                        format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=512").into()
+                        format!(
+                            "{}/app-icons/{id}/{h}.png?size=512",
+                            phoenix_api::instance::base()
+                        )
+                        .into()
                     })
                 });
             Some((
@@ -122,7 +128,11 @@ pub fn parse_shelf(v: &Value, title: SharedString) -> Option<Collection> {
                         .to_owned()
                         .into(),
                     icon: s("icon").map(|h| {
-                        format!("https://cdn.discordapp.com/app-icons/{id}/{h}.png?size=160").into()
+                        format!(
+                            "{}/app-icons/{id}/{h}.png?size=160",
+                            phoenix_api::instance::base()
+                        )
+                        .into()
                     }),
                     cover,
                 },
@@ -233,7 +243,7 @@ mod tests {
         assert_eq!(cols[0].apps[0].description.as_ref(), "Wordle desc");
         assert_eq!(
             cols[0].apps[0].icon.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/2/ab.png?size=160")
+            Some("https://fenix.aragonite.fr/app-icons/2/ab.png?size=160")
         );
     }
 
@@ -254,11 +264,11 @@ mod tests {
         assert_eq!(col.apps[0].description.as_ref(), "Watch videos");
         assert_eq!(
             col.apps[0].cover.as_deref(),
-            Some("https://cdn.discordapp.com/app-assets/1/88.png?size=512")
+            Some("https://fenix.aragonite.fr/app-assets/1/88.png?size=512")
         );
         assert_eq!(
             col.apps[0].icon.as_deref(),
-            Some("https://cdn.discordapp.com/app-icons/1/ic.png?size=160")
+            Some("https://fenix.aragonite.fr/app-icons/1/ic.png?size=160")
         );
         assert_eq!(col.apps[1].cover, None);
         assert!(

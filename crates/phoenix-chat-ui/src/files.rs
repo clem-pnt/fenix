@@ -123,20 +123,11 @@ pub fn file_class(filename: &str) -> &'static str {
 
 pub fn file_icon_url(class: &str) -> &'static str {
     match class {
-        "acrobat" => "https://discord.com/assets/a42338c030af6d9c.svg",
-        "ae" => "https://discord.com/assets/88b289225ff6142a.svg",
-        "ai" => "https://discord.com/assets/93636da24d7ab467.svg",
-        "archive" => "https://discord.com/assets/f89b66e97ea52ba7.svg",
-        "audio" => "https://discord.com/assets/a6db1d05d35f13d0.svg",
-        "code" => "https://discord.com/assets/f4bad77442422ded.svg",
-        "document" => "https://discord.com/assets/9ebe3ef63aafee84.svg",
-        "image" => "https://discord.com/assets/5dea307a4037ec4e.svg",
-        "ps" => "https://discord.com/assets/1084490cf680dd7c.svg",
-        "sketch" => "https://discord.com/assets/c9f0992f0ab98d49.svg",
-        "spreadsheet" => "https://discord.com/assets/b8ca4488a6d443bc.svg",
-        "video" => "https://discord.com/assets/98178bd2173d947a.svg",
-        "webcode" => "https://discord.com/assets/6e688b0c124e0ca8.svg",
-        _ => "https://discord.com/assets/94660b205108a49f.svg",
+        "archive" => "icons/folder.svg",
+        "audio" => "icons/headphones.svg",
+        "image" => "icons/image.svg",
+        "video" => "icons/video-call.svg",
+        _ => "icons/file.svg",
     }
 }
 
@@ -163,9 +154,9 @@ mod tests {
         assert_eq!(super::file_class("art.psd"), "ps");
         assert_eq!(super::file_class("photo.png"), "image");
         assert_eq!(super::file_class("README"), "unknown");
-        assert!(super::file_icon_url("acrobat").ends_with("a42338c030af6d9c.svg"));
-        assert!(super::file_icon_url("image").ends_with("5dea307a4037ec4e.svg"));
-        assert!(super::file_icon_url("unknown").ends_with("94660b205108a49f.svg"));
+        assert!(super::file_icon_url("acrobat").ends_with("file.svg"));
+        assert!(super::file_icon_url("image").ends_with("image.svg"));
+        assert!(super::file_icon_url("unknown").ends_with("file.svg"));
     }
 
     use super::human_size;

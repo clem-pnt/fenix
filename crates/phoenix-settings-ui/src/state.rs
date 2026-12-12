@@ -109,17 +109,13 @@ impl Page {
 
 #[cfg(windows)]
 const APPS_NAV: &[Page] = &[
-    Page::RegisteredGames,
     Page::ActivityPrivacy,
     Page::Clips,
     Page::GameOverlay,
-    Page::Connections,
 ];
 #[cfg(not(windows))]
 const APPS_NAV: &[Page] = &[
-    Page::RegisteredGames,
     Page::ActivityPrivacy,
-    Page::Connections,
 ];
 
 pub const NAV: &[(&str, &[Page])] = &[
@@ -130,16 +126,6 @@ pub const NAV: &[(&str, &[Page])] = &[
             Page::DataPrivacy,
             Page::PrivacySafety,
             Page::Notifications,
-        ],
-    ),
-    (
-        "settings.nav.billing",
-        &[
-            Page::Nitro,
-            Page::ServerBoost,
-            Page::Subscriptions,
-            Page::GiftInventory,
-            Page::Billing,
         ],
     ),
     (

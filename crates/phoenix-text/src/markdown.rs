@@ -907,28 +907,7 @@ fn autolink(inner: &str) -> bool {
 }
 
 pub fn attachment_link(url: &str) -> Option<(usize, &str)> {
-    let rest = url.strip_prefix("https://")?;
-    let slash = rest.find('/')?;
-    let host = &rest[..slash];
-    let word = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
-    let suffixed = |s: &str, base: &str| {
-        s == base
-            || s.strip_prefix(base)
-                .and_then(|t| t.strip_prefix('-'))
-                .is_some_and(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_alphanumeric()))
-    };
-    let labels: Vec<&str> = host.split('.').collect();
-    let ok_host = match labels.as_slice() {
-        [pre @ .., h, "discordapp", "net"] => {
-            (suffixed(h, "media") || suffixed(h, "images")) && pre.iter().all(|l| word(l))
-        }
-        [pre @ .., h, "discordapp", "com"] => suffixed(h, "cdn") && pre.iter().all(|l| word(l)),
-        _ => false,
-    };
-    if !ok_host {
-        return None;
-    }
-    let path = &rest[slash..];
+    let path = url.strip_prefix(&phoenix_api::instance::base())?;
     let tail = ["/attachments/", "/ephemeral-attachments/"]
         .into_iter()
         .find_map(|p| path.strip_prefix(p))?;
@@ -951,7 +930,7 @@ pub fn attachment_link(url: &str) -> Option<(usize, &str)> {
     if n == 0 {
         return None;
     }
-    let name_start = "https://".len() + slash + (path.len() - file.len());
+    let name_start = url.len() - file.len();
     let mut end = name_start + n;
     if url[end..].starts_with('?') {
         end += url[end..]
@@ -1513,27 +1492,27 @@ mod tests {
 
     #[test]
     fn attachment_urls_show_their_file_name() {
-        let u = "https://cdn.discordapp.com/attachments/1/2/report.final.pdf?ex=6a&is=6b&hm=c1";
+        let u = "https://fenix.aragonite.fr/attachments/1/2/report.final.pdf?ex=6a&is=6b&hm=c1";
         assert_eq!(attachment_link(u), Some((u.len(), "report.final.pdf")));
         assert_eq!(
-            attachment_link("https://media.discordapp.net/ephemeral-attachments/3/4/a_b.png")
+            attachment_link("https://fenix.aragonite.fr/ephemeral-attachments/3/4/a_b.png")
                 .map(|x| x.1),
             Some("a_b.png")
         );
         assert_eq!(
-            attachment_link("https://cdn.discordapp.com/avatars/1/2/x.png"),
+            attachment_link("https://fenix.aragonite.fr/avatars/1/2/x.png"),
             None
         );
         assert_eq!(
             attachment_link("https://evil.com/attachments/1/2/x.png"),
             None
         );
-        let i = inline("voir https://cdn.discordapp.com/attachments/1/2/notes.txt fin");
+        let i = inline("voir https://fenix.aragonite.fr/attachments/1/2/notes.txt fin");
         assert_eq!(i.text, "voir \u{2060}notes.txt fin");
         assert_eq!(i.channel_icons, vec![(5, ATTACHMENT_ICON)]);
         assert!(
             i.spans.iter().any(|s| s.link.as_deref()
-                == Some("https://cdn.discordapp.com/attachments/1/2/notes.txt"))
+                == Some("https://fenix.aragonite.fr/attachments/1/2/notes.txt"))
         );
     }
 

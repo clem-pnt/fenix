@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub const ACKNOWLEDGEMENTS_URL: &str = "https://discord.com/acknowledgements";
-pub const SUPPORT_URL: &str = "https://support.discord.com";
+pub const SUPPORT_URL: &str = "https://github.com/clem-pnt/fenix";
 pub const PRIVACY_URL: &str = "https://discord.com/privacy";
 pub const TERMS_URL: &str = "https://discord.com/terms";
 

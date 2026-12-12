@@ -328,9 +328,9 @@ mod tests {
         assert_eq!(p.client_build_number, 700_000);
         assert_eq!(p.client_version, "1.0.200");
         assert_eq!(p.browser_version, "45.0.0");
-        assert!(
-            p.browser_user_agent
-                .contains("discord/1.0.200 Chrome/153.0.1.2 Electron/45.0.0")
+        assert_eq!(
+            p.browser_user_agent,
+            concat!("Ignis/", env!("CARGO_PKG_VERSION"))
         );
     }
 }

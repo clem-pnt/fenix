@@ -9,7 +9,10 @@ pub fn connections() -> Vec<(&'static str, String, bool)> {
     let app = |n, u: &str| {
         (
             n,
-            format!("https://cdn.discordapp.com/app-icons/{u}.png?size=240"),
+            format!(
+                "{}/app-icons/{u}.png?size=240",
+                phoenix_api::instance::base()
+            ),
             true,
         )
     };

@@ -678,7 +678,8 @@ fn emoji_glyph(e: &Value, size: f32) -> Option<AnyElement> {
     if let Some(id) = e.get("emoji_id").and_then(Value::as_str) {
         return Some(
             gpui::img(SharedString::from(format!(
-                "https://cdn.discordapp.com/emojis/{id}.webp?size=48"
+                "{}/emojis/{id}.webp?size=48",
+                phoenix_api::instance::base()
             )))
             .size(z(size))
             .flex_none()

@@ -66,10 +66,7 @@ fn cell(icon: &str, title: SharedString, description: SharedString, last: bool) 
 }
 
 pub fn guide_url() -> String {
-    format!(
-        "https://support.discord.com/hc/{}/articles/{GUIDE_ARTICLE}",
-        phoenix_i18n::locale().to_lowercase()
-    )
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 pub fn render<H: ModalsHost>(app: &H, user: Id, cx: &mut Context<H>) -> AnyElement {

@@ -174,14 +174,10 @@ impl ClientProperties {
     pub fn from_build_info(b: &crate::build_info::BuildInfo) -> Self {
         let electron = b.electron_version.as_str();
         let client = b.client_version.as_str();
-        let chrome = b.chrome_version.as_str();
-        let ua = format!(
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) \
-             discord/{client} Chrome/{chrome} Electron/{electron} Safari/537.36"
-        );
+        let ua = concat!("Ignis/", env!("CARGO_PKG_VERSION")).to_owned();
         Self {
             os: "Linux".into(),
-            browser: "Discord Client".into(),
+            browser: "Ignis".into(),
             release_channel: b.release_channel.clone(),
             client_version: client.into(),
             os_version: os_release(),
@@ -318,7 +314,7 @@ mod tests {
             .decode(p.to_header_with("focused"))
             .unwrap();
         let v: serde_json::Value = serde_json::from_slice(&raw).unwrap();
-        assert_eq!(v["browser"], "Discord Client");
+        assert_eq!(v["browser"], "Ignis");
         assert_eq!(v["os"], "Linux");
         assert!(v["client_build_number"].is_u64());
         assert_eq!(v["os_version_is_release"], true);

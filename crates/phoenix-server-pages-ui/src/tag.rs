@@ -425,10 +425,7 @@ pub fn render<H: crate::Host>(app: &H, guild: Id, cx: &mut Context<H>) -> AnyEle
                         "tag-change-info",
                         phoenix_i18n::t!("gs2.tag_change_info"),
                         &phoenix_i18n::t!("gs2.tag_change_learn"),
-                        format!(
-                            "https://support.discord.com/hc/{}/articles/31444248479639",
-                            phoenix_i18n::locale().to_lowercase()
-                        ),
+                        "https://github.com/clem-pnt/fenix".to_owned(),
                     )),
             )
         })

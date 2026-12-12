@@ -105,7 +105,7 @@ fn message_full() {
     assert!(m.is_reply());
     assert_eq!(
         m.author.avatar_url(64),
-        "https://cdn.discordapp.com/avatars/200000000000000003/bobhash.png?size=64"
+        "https://fenix.aragonite.fr/avatars/200000000000000003/bobhash.png?size=64"
     );
     assert_eq!(m.member.as_ref().unwrap().nick.as_deref(), Some("Bobby"));
     assert!(m.mentions_user(Snowflake(200000000000000002)));

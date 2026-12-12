@@ -1,8 +1,4 @@
-//! Which network the client talks to: Discord (default) or a self-hosted Fenix instance.
-//!
-//! Initially from `FENIX_INSTANCE` (e.g. `https://fenix.aragonite.fr` or `http://127.0.0.1:8080`),
-//! else from the address remembered from the last login ([`load_saved`]). The login screen changes
-//! it with [`set`] before signing in; clients built afterwards use the new address.
+//! Address of the self-hosted instance used by the client.
 
 use std::sync::RwLock;
 
@@ -14,10 +10,7 @@ const SAVED: &str = "instance";
 /// Instance used until the user picks another one on the login screen.
 pub const DEFAULT: &str = "https://fenix.aragonite.fr";
 
-/// What the saved file holds when the user chose Discord itself.
-const DISCORD: &str = "discord";
-
-static INSTANCE: RwLock<Option<Option<String>>> = RwLock::new(None);
+static INSTANCE: RwLock<Option<String>> = RwLock::new(None);
 
 fn normalize(url: &str) -> Option<String> {
     let url = url.trim().trim_end_matches('/');
@@ -25,20 +18,34 @@ fn normalize(url: &str) -> Option<String> {
     (url.starts_with("https://") || url.starts_with("http://")).then(|| url.to_owned())
 }
 
-/// Base URL of the Fenix instance, or `None` when talking to Discord.
-pub fn base() -> Option<String> {
-    if let Some(v) = INSTANCE.read().ok().and_then(|g| g.clone()) {
-        return v;
+pub fn base() -> String {
+    if let Some(value) = INSTANCE.read().unwrap_or_else(|e| e.into_inner()).as_ref() {
+        return value.clone();
     }
-    let initial = std::env::var(ENV).ok().as_deref().and_then(normalize);
-    let mut g = INSTANCE.write().unwrap_or_else(|e| e.into_inner());
-    g.get_or_insert(initial).clone()
+    INSTANCE
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(|| {
+            std::env::var(ENV)
+                .ok()
+                .and_then(|s| parse(&s))
+                .or_else(|| {
+                    if crate::paths::is_sandboxed() {
+                        return None;
+                    }
+                    let saved =
+                        std::fs::read_to_string(crate::paths::config_dir()?.join(SAVED)).ok()?;
+                    parse(&saved)
+                })
+                .unwrap_or_else(|| DEFAULT.to_owned())
+        })
+        .clone()
 }
 
 /// Accepts `chat.example.org`, `http://127.0.0.1:8080/` or a full URL; bare hosts get `https://`.
 pub fn parse(input: &str) -> Option<String> {
     let t = input.trim();
-    if t.is_empty() {
+    if t.is_empty() || t.eq_ignore_ascii_case("discord") {
         return None;
     }
     if t.contains("://") {
@@ -52,35 +59,10 @@ pub fn parse(input: &str) -> Option<String> {
     })
 }
 
-/// Picks the network: an instance URL, or `None` for Discord. Clients built afterwards follow it.
-pub fn set(url: Option<&str>) -> Result<(), String> {
-    let wanted = match url {
-        Some(u) => Some(parse(u).ok_or_else(|| format!("not an instance address: {u}"))?),
-        None => None,
-    };
+pub fn set(url: &str) -> Result<(), String> {
+    let wanted = parse(url).ok_or_else(|| format!("invalid instance address: {url}"))?;
     *INSTANCE.write().unwrap_or_else(|e| e.into_inner()) = Some(wanted);
     Ok(())
-}
-
-/// Uses the instance remembered from the last login, unless `FENIX_INSTANCE` chose already. With
-/// nothing remembered the client starts on [`DEFAULT`].
-pub fn load_saved() {
-    if std::env::var_os(ENV).is_some() || crate::paths::is_sandboxed() {
-        return;
-    }
-    let saved =
-        crate::paths::config_dir().and_then(|d| std::fs::read_to_string(d.join(SAVED)).ok());
-    match saved.as_deref().map(str::trim) {
-        Some(DISCORD) => {
-            let _ = set(None);
-        }
-        Some(s) if parse(s).is_some() => {
-            let _ = set(Some(s));
-        }
-        _ => {
-            let _ = set(Some(DEFAULT));
-        }
-    }
 }
 
 /// Remembers the current choice for the next launch.
@@ -92,57 +74,46 @@ pub fn save() {
         return;
     };
     let path = dir.join(SAVED);
-    let value = base().unwrap_or_else(|| DISCORD.to_owned());
+    let value = base();
     let _ = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(&path, value));
 }
 
-pub fn is_fenix() -> bool {
-    base().is_some()
-}
-
 pub fn api_base() -> String {
-    base().map_or_else(
-        || crate::rest::API_BASE.to_owned(),
-        |b| format!("{b}/api/v9"),
-    )
+    format!("{}/api/v9", base())
 }
 
 pub fn gateway_url() -> String {
-    base().map_or_else(
-        || crate::gateway::GATEWAY_URL.to_owned(),
-        |b| {
-            format!(
-                "{}/gateway",
-                b.replacen("https://", "wss://", 1)
-                    .replacen("http://", "ws://", 1)
-            )
-        },
+    format!(
+        "{}/gateway",
+        base()
+            .replacen("https://", "wss://", 1)
+            .replacen("http://", "ws://", 1)
     )
 }
 
-/// Origin the client claims in `Origin` and `Referer`.
 pub fn origin() -> String {
-    base().unwrap_or_else(|| "https://discord.com".to_owned())
+    base()
 }
 
 /// Host of the instance (`fenix.aragonite.fr`, `127.0.0.1:8080`), used to keep its secrets apart.
 pub fn host() -> Option<String> {
-    let b = base()?;
+    let b = base();
     let rest = b.split_once("://").map_or(b.as_str(), |(_, r)| r);
     Some(rest.split('/').next().unwrap_or(rest).to_ascii_lowercase())
 }
 
-/// Shareable invite link: `https://discord.gg/CODE`, or `<instance>/invite/CODE` on Fenix.
 pub fn invite_url(code: &str) -> String {
-    match base() {
-        Some(b) => format!("{b}/invite/{code}"),
-        None => format!("https://discord.gg/{code}"),
-    }
+    format!("{}/invite/{code}", base())
 }
 
 /// The instance's invite prefix as it appears in text (`fenix.aragonite.fr/invite/`).
-pub fn invite_prefix() -> Option<String> {
-    host().map(|h| format!("{h}/invite/"))
+pub fn invite_prefix() -> String {
+    let base = base();
+    format!(
+        "{}/invite/",
+        base.split_once("://")
+            .map_or(base.as_str(), |(_, rest)| rest)
+    )
 }
 
 #[cfg(test)]

@@ -15,14 +15,6 @@ pub struct InviteLink {
     pub event: Option<Id>,
 }
 
-const HOSTS: [&str; 3] = [
-    "discord.gg/",
-    "discord.com/invite/",
-    "discordapp.com/invite/",
-];
-
-const SUBDOMAINS: [&str; 3] = ["www.", "ptb.", "canary."];
-
 fn strip_code(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
@@ -60,10 +52,6 @@ fn strip_code(s: &str) -> String {
 
 fn host_boundary(text: &str, at: usize) -> bool {
     let before = &text[..at];
-    let before = SUBDOMAINS
-        .iter()
-        .find_map(|s| before.strip_suffix(s))
-        .unwrap_or(before);
     before
         .chars()
         .next_back()
@@ -74,7 +62,8 @@ pub fn links(content: &str) -> Vec<InviteLink> {
     let text = strip_code(content);
     let mut found: Vec<(usize, InviteLink)> = Vec::new();
     let instance = phoenix_api::instance::invite_prefix();
-    for host in HOSTS.iter().copied().chain(instance.as_deref()) {
+    {
+        let host = instance.as_str();
         let mut from = 0;
         while let Some(off) = text[from..].find(host) {
             let at = from + off;
@@ -536,27 +525,29 @@ mod tests {
     #[test]
     fn finds_invite_links() {
         assert_eq!(
-            codes("https://discord.gg/cS8CHeVv"),
+            codes("https://fenix.aragonite.fr/invite/cS8CHeVv"),
             vec![("cS8CHeVv".into(), None)]
         );
         assert_eq!(
-            codes("viens <https://discord.com/invite/abc-1?event=42> ou discord.gg/xyz"),
+            codes(
+                "viens <https://fenix.aragonite.fr/invite/abc-1?event=42> ou fenix.aragonite.fr/invite/xyz"
+            ),
             vec![("abc-1".into(), Some(42)), ("xyz".into(), None)]
         );
+        assert!(codes("https://other.example/invite/old").is_empty());
+        assert!(codes("https://ptb.fenix.aragonite.fr/invite/p1").is_empty());
+        assert!(codes("notfenix.aragonite.fr/invite/abc").is_empty());
+        assert!(
+            codes("`fenix.aragonite.fr/invite/code` and ```\nfenix.aragonite.fr/invite/block\n```")
+                .is_empty()
+        );
+        assert!(codes("https://fenix.aragonite.fr/invite/").is_empty());
         assert_eq!(
-            codes("https://ptb.discord.com/invite/p1 et canary.discord.com/invite/p1"),
-            vec![("p1".into(), None)]
+            codes("fenix.aragonite.fr/invite/a fenix.aragonite.fr/invite/a"),
+            vec![("a".into(), None)]
         );
         assert_eq!(
-            codes("https://discordapp.com/invite/old"),
-            vec![("old".into(), None)]
-        );
-        assert!(codes("notdiscord.gg/abc").is_empty());
-        assert!(codes("`discord.gg/code` and ```\ndiscord.gg/block\n```").is_empty());
-        assert!(codes("https://discord.gg/").is_empty());
-        assert_eq!(codes("discord.gg/a discord.gg/a"), vec![("a".into(), None)]);
-        assert_eq!(
-            codes("https://discord.gg/ev?foo=1&event=7"),
+            codes("https://fenix.aragonite.fr/invite/ev?foo=1&event=7"),
             vec![("ev".into(), Some(7))]
         );
     }

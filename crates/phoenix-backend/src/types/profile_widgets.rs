@@ -64,7 +64,13 @@ pub fn asset_url(app: u64, cfg: &Value, key: &str, size: u32) -> Option<SharedSt
         .iter()
         .find(|a| a.get("key").and_then(Value::as_str) == Some(key))?;
     let id = a.get("asset_id")?.as_str()?;
-    Some(format!("https://cdn.discordapp.com/app-assets/{app}/{id}.png?size={size}").into())
+    Some(
+        format!(
+            "{}/app-assets/{app}/{id}.png?size={size}",
+            phoenix_api::instance::base()
+        )
+        .into(),
+    )
 }
 
 pub fn resolve(
@@ -131,7 +137,8 @@ pub fn build(app: u64, configs: &Value, data: &[(String, String)]) -> Option<App
         .to_owned();
     let icon = appl.and_then(|a| a.get("icon")?.as_str()).map(|h| {
         SharedString::from(format!(
-            "https://cdn.discordapp.com/app-icons/{app}/{h}.png?size=32"
+            "{}/app-icons/{app}/{h}.png?size=32",
+            phoenix_api::instance::base()
         ))
     });
     Some(AppWidget {
@@ -199,7 +206,7 @@ mod tests {
         assert_eq!(w.name, "Bot");
         assert_eq!(
             w.hero.as_deref(),
-            Some("https://cdn.discordapp.com/app-assets/42/7.png?size=512")
+            Some("https://fenix.aragonite.fr/app-assets/42/7.png?size=512")
         );
         assert_eq!(
             w.items

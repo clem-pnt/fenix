@@ -31,7 +31,7 @@ fn the_app_backend_registers_creates_a_guild_and_chats() {
     let data = std::env::temp_dir().join(format!("fenix-app-backend-{}", std::process::id()));
     // SAFETY: set before any other thread of this test binary reads the environment.
     unsafe { std::env::set_var("PHOENIX_DATA_DIR", &data) };
-    phoenix_api::instance::set(Some(&base)).unwrap();
+    phoenix_api::instance::set(&base).unwrap();
 
     let backend = DiscordBackend::with_store(Arc::new(MemoryStore(Mutex::new(None))));
     let (tx, rx) = mpsc::channel::<(u64, String)>();

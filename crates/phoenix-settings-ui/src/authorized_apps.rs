@@ -192,7 +192,8 @@ pub fn render<H: SettingsHost>(_: &H, cx: &mut Context<H>) -> AnyElement {
             .as_ref()
             .map(|h| {
                 format!(
-                    "https://cdn.discordapp.com/app-icons/{}/{h}.png?size=80",
+                    "{}/app-icons/{}/{h}.png?size=80",
+                    phoenix_api::instance::base(),
                     a.app_id
                 )
             })

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use super::{
-    CDN_BASE, Channel, ChannelId, EmojiId, GuildId, Member, Permissions, Role, RoleId, User,
-    UserId, VoiceState, null_default,
+    Channel, ChannelId, EmojiId, GuildId, Member, Permissions, Role, RoleId, User, UserId,
+    VoiceState, null_default,
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
@@ -32,7 +32,8 @@ fn yes() -> bool {
 impl Emoji {
     pub fn url(&self) -> Option<String> {
         let ext = if self.animated { "gif" } else { "webp" };
-        self.id.map(|id| format!("{CDN_BASE}/emojis/{id}.{ext}"))
+        self.id
+            .map(|id| format!("{}/emojis/{id}.{ext}", crate::instance::base()))
     }
 }
 
@@ -232,7 +233,11 @@ impl Guild {
     pub fn icon_url(&self, size: u32) -> Option<String> {
         self.properties.icon.as_ref().map(|h| {
             let ext = if h.starts_with("a_") { "gif" } else { "png" };
-            format!("{CDN_BASE}/icons/{}/{h}.{ext}?size={size}", self.id)
+            format!(
+                "{}/icons/{}/{h}.{ext}?size={size}",
+                crate::instance::base(),
+                self.id
+            )
         })
     }
 

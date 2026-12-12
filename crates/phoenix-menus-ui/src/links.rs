@@ -4,11 +4,8 @@ pub const SLASH_SUGGEST: &str = "slash-suggest";
 pub const SPELLCHECK: &str = "spellcheck";
 pub const SPELLCHECK_ARTICLE: &str = "360000877191";
 
-pub fn support_article_url(article: &str) -> String {
-    format!(
-        "https://support.discord.com/hc/{}/articles/{article}",
-        phoenix_i18n::locale().to_lowercase()
-    )
+pub fn support_article_url(_article: &str) -> String {
+    "https://github.com/clem-pnt/fenix".to_owned()
 }
 
 pub fn wishlist_article_url() -> String {

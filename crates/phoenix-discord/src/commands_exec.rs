@@ -57,7 +57,13 @@ pub fn merge_commands(indexes: &[CommandIndex]) -> Vec<SlashCommand> {
             let app = idx.applications.iter().find(|a| a.id == c.application_id);
             let app_name = app.map(|a| a.name.clone()).unwrap_or_default();
             let app_icon = app.and_then(|a| {
-                a.icon.as_ref().map(|i| format!("https://cdn.discordapp.com/app-icons/{}/{i}.png?size=64&keep_aspect_ratio=false", a.id))
+                a.icon.as_ref().map(|i| {
+                    format!(
+                        "{}/app-icons/{}/{i}.png?size=64&keep_aspect_ratio=false",
+                        phoenix_api::instance::base(),
+                        a.id
+                    )
+                })
             });
             let raw = serde_json::to_value(c).unwrap_or(Value::Null);
             let leaves = if c.kind == 1 {
@@ -342,7 +348,11 @@ pub async fn request_with(
                     else {
                         continue;
                     };
-                    let url: gpui::SharedString = format!("https://cdn.discordapp.com/app-icons/{id}/{icon}.png?size=240&keep_aspect_ratio=false").into();
+                    let url: gpui::SharedString = format!(
+                        "{}/app-icons/{id}/{icon}.png?size=240&keep_aspect_ratio=false",
+                        phoenix_api::instance::base()
+                    )
+                    .into();
                     for x in out.iter_mut().filter(|x| x.app.map(|a| a.0) == Some(id)) {
                         x.icon = Some(url.clone());
                     }

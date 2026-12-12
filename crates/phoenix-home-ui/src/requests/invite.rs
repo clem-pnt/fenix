@@ -8,17 +8,7 @@ pub fn invite_code(input: &str) -> Option<String> {
         .or_else(|| s.strip_prefix("http://"))
         .unwrap_or(s);
     let instance = phoenix_api::instance::invite_prefix();
-    let code = [
-        "discord.gg/",
-        "discord.com/invite/",
-        "discordapp.com/invite/",
-        "ptb.discord.com/invite/",
-        "canary.discord.com/invite/",
-    ]
-    .into_iter()
-    .chain(instance.as_deref())
-    .find_map(|p| s.strip_prefix(p))
-    .unwrap_or(s);
+    let code = s.strip_prefix(&instance).unwrap_or(s);
     let code = code.split(['?', '#']).next().unwrap_or_default();
     (!code.is_empty()
         && code.len() <= 32

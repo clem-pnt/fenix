@@ -71,11 +71,11 @@ mod tests {
     #[test]
     fn invite_codes() {
         assert_eq!(
-            invite_code("https://discord.gg/rust").as_deref(),
+            invite_code("https://fenix.aragonite.fr/invite/rust").as_deref(),
             Some("rust")
         );
         assert_eq!(
-            invite_code("discord.com/invite/abc-DEF?event=1").as_deref(),
+            invite_code("fenix.aragonite.fr/invite/abc-DEF?event=1").as_deref(),
             Some("abc-DEF")
         );
         assert_eq!(invite_code("  xyz123 ").as_deref(), Some("xyz123"));

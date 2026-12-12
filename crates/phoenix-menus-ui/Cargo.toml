@@ -27,7 +27,6 @@ phoenix-home-ui = { path = "../phoenix-home-ui" }
 phoenix-modals-ui = { path = "../phoenix-modals-ui" }
 phoenix-nav-ui = { path = "../phoenix-nav-ui" }
 phoenix-model = { path = "../phoenix-model" }
-phoenix-shop-ui = { path = "../phoenix-shop-ui" }
 phoenix-spell = { path = "../phoenix-spell" }
 phoenix-theme = { path = "../phoenix-theme" }
 phoenix-ui-kit = { path = "../phoenix-ui-kit" }

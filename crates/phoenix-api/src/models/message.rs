@@ -318,7 +318,7 @@ impl StickerItem {
             StickerFormat::Gif => "gif",
             _ => "png",
         };
-        format!("{}/stickers/{}.{ext}", super::CDN_BASE, self.id)
+        format!("{}/stickers/{}.{ext}", crate::instance::base(), self.id)
     }
 }
 

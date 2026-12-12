@@ -380,7 +380,12 @@ pub fn on_ready(cache: &Cache) {
 }
 
 fn guild_icon_url(guild_id: u64, icon: Option<&str>) -> Option<String> {
-    icon.map(|h| format!("https://cdn.discordapp.com/icons/{guild_id}/{h}.png?size=128"))
+    icon.map(|h| {
+        format!(
+            "{}/icons/{guild_id}/{h}.png?size=128",
+            phoenix_api::instance::base()
+        )
+    })
 }
 
 fn in_voice_channel(cache: &Cache, me: api::Snowflake, guild: u64, channel: u64) -> bool {
@@ -1682,7 +1687,7 @@ mod tests {
         );
         assert_eq!(
             t.icon.as_deref(),
-            Some("https://cdn.discordapp.com/icons/100/abc.png?size=128")
+            Some("https://fenix.aragonite.fr/icons/100/abc.png?size=128")
         );
         assert_eq!(
             scheduled_event_toast(&cache, me, &ev(1, Some("202"), Some("2")))

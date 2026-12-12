@@ -95,21 +95,7 @@ impl phoenix_nav_ui::rail_host::RailHost for PhoenixApp {
         PhoenixApp::open_switcher(self, window, cx)
     }
 
-    fn quest_row(&self) -> phoenix_nav_ui::dm_list::QuestRow {
-        let e = ui::quests_page::sidebar_entry(self.nav.quest_onboarding_dismissed);
-        phoenix_nav_ui::dm_list::QuestRow {
-            onboarding: e.onboarding,
-            hero_badge: e.hero_badge,
-            hero: e.hero.map(|h| phoenix_nav_ui::dm_list::QuestHero {
-                image: h.image,
-                tooltip: h.tooltip,
-            }),
-        }
-    }
 
-    fn mark_quest_hero_seen() {
-        ui::quests_page::mark_hero_seen()
-    }
 
     fn open_home_view(&mut self, view: phoenix_home_ui::state::HomeView, cx: &mut Context<Self>) {
         PhoenixApp::open_home_view(self, view, cx)

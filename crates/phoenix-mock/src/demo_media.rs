@@ -240,7 +240,7 @@ impl DemoPerson {
         let ext = if hash.starts_with("a_") { "gif" } else { "png" };
         format!(
             "{}/avatars/{id}/{hash}.{ext}?size={AVATAR_SIZE}",
-            phoenix_api::models::CDN_BASE
+            phoenix_api::instance::base()
         )
     }
 
@@ -263,13 +263,13 @@ const SERVER_TAG_BADGE_GUILD: u64 = 1369382919948210248;
 pub fn server_badge_url(size: u32) -> String {
     format!(
         "{}/clan-badges/{SERVER_TAG_BADGE_GUILD}/{SERVER_TAG_BADGE}.png?size={size}",
-        phoenix_api::models::CDN_BASE
+        phoenix_api::instance::base()
     )
 }
 
 pub fn alias(url: &str) -> Option<String> {
     let rest = url
-        .strip_prefix(phoenix_api::models::CDN_BASE)?
+        .strip_prefix(&phoenix_api::instance::base())?
         .strip_prefix('/')?;
     let (kind, rest) = rest.split_once('/')?;
     if kind != "clan-badges" && kind != "guild-tag-badges" {
@@ -570,7 +570,7 @@ mod tests {
                     Some(
                         format!(
                             "{}/guild-tag-badges/{g}/{b}.png?size=16",
-                            phoenix_api::models::CDN_BASE
+                            phoenix_api::instance::base()
                         )
                         .as_str()
                     )
