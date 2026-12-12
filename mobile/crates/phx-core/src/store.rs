@@ -257,7 +257,7 @@ impl Store {
         self.version += 1;
         match e {
             Event::LoginOk { token } => { self.token = Some(token); self.login_error = None; }
-            Event::InstructionsEnvoyees => {}
+            Event::InstructionsEnvoyees | Event::InscriptionErreur { .. } => {}
             Event::LoginError(m) => self.login_error = Some(m),
             Event::MfaRequired { .. } => {}
             Event::Ready(r) => {
@@ -269,9 +269,13 @@ impl Store {
                 for c in &r.private_channels { for u in &c.recipients { remplacer_user(&mut self.users, u); } }
                 for rel in &r.relationships { remplacer_user(&mut self.users, &rel.user); }
                 remplacer_user(&mut self.users, &r.user);
-                for p in &r.presences { self.presences.insert(p.user.id, p.status.clone()); self.activities.insert(p.user.id, p.activities.clone()); }
+                // nouvelle session : READY (amis, membres en ligne de chaque serveur) puis READY_SUPPLEMENTAL disent qui est
+                // en ligne ; les présences de l'instantané ou de la session précédente ne valent plus
+                self.presences.clear(); self.activities.clear();
+                for p in r.presences.iter().chain(r.guilds.iter().flat_map(|g| g.presences.iter())) { self.noter_presence(p); }
                 self.me = Some(r.user);
                 self.guilds = r.guilds;
+                for g in &mut self.guilds { g.presences.clear(); }
                 self.dms = r.private_channels;
                 self.relationships = r.relationships;
                 self.pinned_dms = r.pinned_dms;
@@ -602,6 +606,72 @@ impl Store {
     /// Type de relation avec un utilisateur (1 ami, 2 bloqué, 3 demande reçue, 4 demande envoyée).
     pub fn relationship(&self, u: Id) -> Option<u8> { self.relationships.iter().find(|r| r.id == u).map(|r| r.kind) }
 
+    fn noter_presence(&mut self, p: &Presence) {
+        self.presences.insert(p.user.id, p.status.clone());
+        self.activities.insert(p.user.id, p.activities.clone());
+    }
+
+    /// Noms, rôles ou couleurs changés : les mises en page des messages sont à refaire.
+    fn bump_tout(&mut self) { for c in self.messages.values_mut() { c.version += 1; } }
+
+    /// GUILD_UPDATE : propriétés du serveur seulement ; salons, membres, fils et événements, qui ont leurs propres
+    /// événements (et arrivent vides dans ce message), sont conservés.
+    fn serveur_maj(&mut self, d: &serde_json::Value) {
+        let Some(gid) = id_de(&d["id"]) else { return };
+        let d = crate::real::normalize_guild(d.clone());
+        let Some(g) = self.guilds.iter_mut().find(|x| x.id == gid) else { return };
+        let o = |k: &str| d.get(k).filter(|v| !v.is_null());
+        if let Some(n) = o("name").and_then(|v| v.as_str()) { g.name = n.to_string(); }
+        if d.get("icon").is_some() { g.icon = d["icon"].as_str().map(String::from); }
+        if d.get("banner").is_some() { g.banner = d["banner"].as_str().map(String::from); }
+        if d.get("description").is_some() { g.description = d["description"].as_str().map(String::from); }
+        if let Some(v) = o("owner_id").and_then(id_de) { g.owner_id = v; }
+        if let Some(v) = o("features").and_then(|v| serde_json::from_value(v.clone()).ok()) { g.features = v; }
+        if let Some(v) = o("emojis").and_then(|v| serde_json::from_value(v.clone()).ok()) { g.emojis = v; }
+        if let Some(v) = o("stickers").and_then(|v| serde_json::from_value(v.clone()).ok()) { g.stickers = v; }
+        let roles = o("roles").and_then(|v| serde_json::from_value::<Vec<Role>>(v.clone()).ok()).filter(|r| !r.is_empty());
+        let a_roles = roles.is_some();
+        if let Some(r) = roles { g.roles = r; }
+        if let Some(n) = o("member_count").and_then(|v| v.as_u64()) { g.member_count = n as u32; }
+        self.recalculer_permissions(gid);
+        if a_roles { self.bump_tout(); }
+    }
+
+    /// GUILD_MEMBER_ADD / GUILD_MEMBER_UPDATE : membre ajouté ou remplacé (pseudo, rôles), utilisateur rafraîchi.
+    fn membre_maj(&mut self, d: &serde_json::Value, ajout: bool) {
+        let Some(gid) = id_de(&d["guild_id"]) else { return };
+        let Ok(m) = serde_json::from_value::<Member>(d.clone()) else { return };
+        let Some(u) = m.user.clone() else { return };
+        remplacer_user(&mut self.users, &u);
+        let moi = self.me.as_ref().map(|x| x.id) == Some(u.id);
+        let Some(g) = self.guilds.iter_mut().find(|x| x.id == gid) else { return };
+        match g.members.iter_mut().find(|x| x.user.as_ref().map(|x| x.id) == Some(u.id)) {
+            Some(x) => { let joined = std::mem::take(&mut x.joined_at); *x = m; if x.joined_at.is_empty() { x.joined_at = joined; } }
+            None => { g.members.push(m); if ajout { g.member_count += 1; } }
+        }
+        if moi { self.recalculer_permissions(gid); }
+        self.bump_tout();
+    }
+
+    /// Recalcule mes restrictions dans un serveur (salons masqués, sans écriture…) après un changement de rôles,
+    /// de propriétaire ou de mes rôles, avec le même algorithme que le READY.
+    fn recalculer_permissions(&mut self, gid: Id) {
+        let Some(me) = self.me.as_ref().map(|m| m.id.0.to_string()) else { return };
+        let Some(g) = self.guild(gid) else { return };
+        let Ok(v) = serde_json::to_value(g) else { return };
+        let salons: Vec<Id> = g.channels.iter().map(|c| c.id).collect();
+        let q = crate::real::permissions_full(&v, &me);
+        for c in &salons {
+            self.hidden_channels.remove(c); self.no_send.remove(c); self.no_thread_send.remove(c);
+            self.slow_exempt.remove(c); self.no_invite.remove(c);
+        }
+        let ids = |l: Vec<String>| l.into_iter().filter_map(|s| s.parse().ok().map(Id)).collect::<Vec<_>>();
+        self.hidden_channels.extend(ids(q.hidden)); self.no_send.extend(ids(q.no_send)); self.no_thread_send.extend(ids(q.no_thread));
+        self.slow_exempt.extend(ids(q.exempt)); self.no_invite.extend(ids(q.no_invite));
+        if q.events { self.event_guilds.insert(gid); } else { self.event_guilds.remove(&gid); }
+        match q.base { Some(b) => { self.guild_perms.insert(gid, b); } None => { self.guild_perms.remove(&gid); } }
+    }
+
     fn actualiser_compte(&mut self, utilisateur: User) {
         self.users.insert(utilisateur.id, utilisateur.clone());
         self.me = Some(utilisateur);
@@ -688,16 +758,45 @@ impl Store {
                 v.retain(|(u, _)| *u != ts.user_id);
                 v.push((ts.user_id, std::time::Instant::now()));
             },
-            "PRESENCE_UPDATE" => if let Ok(p) = serde_json::from_value::<Presence>(d) {
-                self.presences.insert(p.user.id, p.status); self.activities.insert(p.user.id, p.activities); },
+            "PRESENCE_UPDATE" => if let Ok(p) = serde_json::from_value::<Presence>(d.clone()) {
+                let d_user = d["user"].clone();
+                // la présence peut porter l'utilisateur complet (nouveau nom, nouvel avatar)
+                if let Ok(u) = serde_json::from_value::<User>(d_user) { remplacer_user(&mut self.users, &u); }
+                self.noter_presence(&p);
+            },
+            "GUILD_UPDATE" => self.serveur_maj(&d),
+            "GUILD_MEMBER_ADD" | "GUILD_MEMBER_UPDATE" => self.membre_maj(&d, t == "GUILD_MEMBER_ADD"),
+            "GUILD_MEMBER_REMOVE" => if let (Some(g), Some(u)) = (id_de(&d["guild_id"]), id_de(&d["user"]["id"])) {
+                if let Some(gu) = self.guilds.iter_mut().find(|x| x.id == g) {
+                    let avant = gu.members.len();
+                    gu.members.retain(|m| m.user.as_ref().map(|x| x.id) != Some(u));
+                    if gu.members.len() < avant { gu.member_count = gu.member_count.saturating_sub(1); }
+                }
+            },
+            "GUILD_ROLE_CREATE" | "GUILD_ROLE_UPDATE" => if let (Some(g), Ok(r)) = (id_de(&d["guild_id"]), serde_json::from_value::<Role>(d["role"].clone())) {
+                if let Some(gu) = self.guilds.iter_mut().find(|x| x.id == g) {
+                    match gu.roles.iter_mut().find(|x| x.id == r.id) { Some(x) => *x = r, None => gu.roles.push(r) }
+                    self.recalculer_permissions(g);
+                    self.bump_tout();
+                }
+            },
+            "GUILD_ROLE_DELETE" => if let (Some(g), Some(r)) = (id_de(&d["guild_id"]), id_de(&d["role_id"])) {
+                if let Some(gu) = self.guilds.iter_mut().find(|x| x.id == g) {
+                    gu.roles.retain(|x| x.id != r);
+                    for m in &mut gu.members { m.roles.retain(|x| *x != r); }
+                    self.recalculer_permissions(g);
+                    self.bump_tout();
+                }
+            },
             "MESSAGE_ACK" => if let (Some(c), Some(m)) = (d["channel_id"].as_str().and_then(|x| x.parse().ok()), d["message_id"].as_str().and_then(|x| x.parse().ok())) {
                 self.last_read.insert(Id(c), Id(m)); self.mentions.insert(Id(c), d["mention_count"].as_u64().unwrap_or(0) as u32);
             },
             // serveur rejoint (ou redevenu disponible) : même forme que les serveurs de READY
             "GUILD_CREATE" => if d["unavailable"].as_bool() != Some(true) {
-                if let Ok(g) = serde_json::from_value::<Guild>(d) {
+                if let Ok(mut g) = serde_json::from_value::<Guild>(d) {
                     self.join_requests.retain(|j| j.guild_id != g.id);
                     for m in &g.members { if let Some(u) = &m.user { self.users.insert(u.id, u.clone()); } }
+                    for p in std::mem::take(&mut g.presences) { self.noter_presence(&p); }
                     match self.guilds.iter_mut().find(|x| x.id == g.id) { Some(x) => *x = g, None => self.guilds.push(g) }
                     let folders = std::mem::take(&mut self.folders);
                     self.folders = rail_folders(&self.guilds, folders);
@@ -1036,6 +1135,9 @@ fn note_users(users: &mut HashMap<Id, User>, m: &Message) {
     if let Some(r) = &m.referenced_message { note_user(users, &r.author); }
 }
 
+/// Identifiant JSON (chaîne ou nombre).
+fn id_de(v: &serde_json::Value) -> Option<Id> { serde_json::from_value(v.clone()).ok() }
+
 /// Ajoute un utilisateur s'il est encore inconnu.
 pub fn note_user(users: &mut HashMap<Id, User>, u: &User) {
     users.entry(u.id).or_insert_with(|| u.clone());
@@ -1163,5 +1265,103 @@ mod tests_salons {
         assert_eq!(s.guilds[0].channels.len(), 2);
         assert_eq!(s.channel(Id(11)).unwrap().parent_id, None);
         assert!(s.dms.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod tests_serveur_en_direct {
+    use super::*;
+    use serde_json::json;
+    fn d(t: &str, d: serde_json::Value) -> Event { Event::Dispatch { t: t.into(), d } }
+    const SEND: u64 = 1 << 11;
+    const VIEW: u64 = 1 << 10;
+    /// Serveur 1 (propriétaire 9) : @everyone voit et écrit ; moi (2) et alice (3) membres ; salon 10.
+    fn magasin() -> Store {
+        let mut s = Store { me: Some(User { id: Id(2), username: "moi".into(), ..Default::default() }), ..Default::default() };
+        let u = |id: u64, n: &str| Some(User { id: Id(id), username: n.into(), ..Default::default() });
+        s.guilds.push(Guild { id: Id(1), name: "Club".into(), owner_id: Id(9), member_count: 2,
+            roles: vec![Role { id: Id(1), name: "@everyone".into(), permissions: (VIEW | SEND).to_string(), ..Default::default() }],
+            members: vec![Member { user: u(2, "moi"), joined_at: "2026-01-01".into(), ..Default::default() }, Member { user: u(3, "alice"), ..Default::default() }],
+            channels: vec![Channel { id: Id(10), guild_id: Some(Id(1)), name: Some("général".into()), ..Default::default() }], ..Default::default() });
+        s
+    }
+
+    #[test]
+    fn guild_update_garde_salons_et_membres() {
+        let mut s = magasin();
+        s.apply(d("GUILD_UPDATE", json!({ "id": "1", "name": "Le Club", "icon": "abc", "owner_id": "9", "channels": [], "members": [], "member_count": 2 })));
+        let g = s.guild(Id(1)).unwrap();
+        assert_eq!((g.name.as_str(), g.icon.as_deref()), ("Le Club", Some("abc")));
+        assert_eq!((g.channels.len(), g.members.len(), g.roles.len()), (1, 2, 1), "rien d'autre n'est vidé");
+        // icône retirée explicitement ; serveur inconnu ignoré
+        s.apply(d("GUILD_UPDATE", json!({ "id": "1", "icon": null })));
+        assert_eq!(s.guild(Id(1)).unwrap().icon, None);
+        s.apply(d("GUILD_UPDATE", json!({ "id": "77", "name": "X" })));
+        assert_eq!(s.guilds.len(), 1);
+    }
+
+    #[test]
+    fn membres_ajoutes_modifies_retires() {
+        let mut s = magasin();
+        s.apply(d("GUILD_MEMBER_ADD", json!({ "guild_id": "1", "user": { "id": "4", "username": "bob" }, "roles": [], "joined_at": "2026-02-01" })));
+        let g = s.guild(Id(1)).unwrap();
+        assert_eq!((g.members.len(), g.member_count), (3, 3));
+        assert_eq!(s.users[&Id(4)].username, "bob");
+        // mise à jour : pseudo, rôles et nom global ; la date d'arrivée absente est conservée ; l'effectif ne bouge pas
+        s.apply(d("GUILD_MEMBER_UPDATE", json!({ "guild_id": "1", "user": { "id": "4", "username": "bob", "global_name": "Bobby" }, "nick": "B", "roles": ["5"] })));
+        let g = s.guild(Id(1)).unwrap();
+        let m = g.members.iter().find(|m| m.user.as_ref().unwrap().id == Id(4)).unwrap();
+        assert_eq!((m.nick.as_deref(), m.roles.clone(), m.joined_at.as_str()), (Some("B"), vec![Id(5)], "2026-02-01"));
+        assert_eq!(g.member_count, 3);
+        assert_eq!(s.users[&Id(4)].global_name.as_deref(), Some("Bobby"));
+        s.apply(d("GUILD_MEMBER_REMOVE", json!({ "guild_id": "1", "user": { "id": "4", "username": "bob" } })));
+        let g = s.guild(Id(1)).unwrap();
+        assert_eq!((g.members.len(), g.member_count), (2, 2));
+        // retrait d'un inconnu : l'effectif ne baisse pas
+        s.apply(d("GUILD_MEMBER_REMOVE", json!({ "guild_id": "1", "user": { "id": "44" } })));
+        assert_eq!(s.guild(Id(1)).unwrap().member_count, 2);
+    }
+
+    #[test]
+    fn roles_et_permissions_en_direct() {
+        let mut s = magasin();
+        s.apply(d("GUILD_ROLE_CREATE", json!({ "guild_id": "1", "role": { "id": "5", "name": "Modo", "color": 255, "position": 1, "permissions": "0" } })));
+        assert_eq!(s.guild(Id(1)).unwrap().roles.len(), 2);
+        s.apply(d("GUILD_ROLE_UPDATE", json!({ "guild_id": "1", "role": { "id": "5", "name": "Modération", "color": 16711680, "position": 1, "permissions": "0" } })));
+        let r = s.guild(Id(1)).unwrap().roles.iter().find(|r| r.id == Id(5)).unwrap().clone();
+        assert_eq!((r.name.as_str(), r.color), ("Modération", 16711680));
+        // @everyone perd l'écriture : le salon devient muet pour moi
+        s.apply(d("GUILD_ROLE_UPDATE", json!({ "guild_id": "1", "role": { "id": "1", "name": "@everyone", "color": 0, "position": 0, "permissions": VIEW.to_string() } })));
+        assert!(s.no_send.contains(&Id(10)));
+        // mon nouveau rôle me la rend
+        s.apply(d("GUILD_ROLE_UPDATE", json!({ "guild_id": "1", "role": { "id": "5", "name": "Modération", "color": 0, "position": 1, "permissions": SEND.to_string() } })));
+        s.apply(d("GUILD_MEMBER_UPDATE", json!({ "guild_id": "1", "user": { "id": "2", "username": "moi" }, "roles": ["5"] })));
+        assert!(!s.no_send.contains(&Id(10)));
+        assert_eq!(s.guild_perms.get(&Id(1)), Some(&(VIEW | SEND)));
+        // suppression du rôle : retiré des membres, la restriction revient
+        s.apply(d("GUILD_ROLE_DELETE", json!({ "guild_id": "1", "role_id": "5" })));
+        let g = s.guild(Id(1)).unwrap();
+        assert_eq!(g.roles.len(), 1);
+        assert!(g.members.iter().all(|m| m.roles.is_empty()));
+        assert!(s.no_send.contains(&Id(10)));
+    }
+
+    #[test]
+    fn presences_initiales() {
+        let mut s = magasin();
+        // présence périmée (instantané) : effacée par le READY
+        s.presences.insert(Id(7), "online".into());
+        let ready = json!({ "v": 9, "user": { "id": "2", "username": "moi" }, "session_id": "s", "guilds": [
+            { "id": "1", "name": "Club", "presences": [{ "user": { "id": "3" }, "status": "idle", "activities": [] }] }],
+            "presences": [{ "user": { "id": "8" }, "status": "dnd" }], "private_channels": [], "relationships": [], "read_state": [] });
+        s.apply(Event::Ready(Box::new(serde_json::from_value(ready).unwrap())));
+        assert_eq!((s.status(Id(3)), s.status(Id(8)), s.status(Id(7))), ("idle", "dnd", "offline"));
+        assert!(s.guilds[0].presences.is_empty(), "les présences ne restent pas dans le serveur");
+        // serveur rejoint : ses membres en ligne le sont tout de suite
+        s.apply(d("GUILD_CREATE", json!({ "id": "30", "name": "N", "channels": [], "presences": [{ "user": { "id": "11" }, "status": "online" }] })));
+        assert_eq!(s.status(Id(11)), "online");
+        // une présence qui porte l'utilisateur complet le rafraîchit
+        s.apply(d("PRESENCE_UPDATE", json!({ "user": { "id": "3", "username": "alice", "global_name": "Alice" }, "status": "online" })));
+        assert_eq!((s.status(Id(3)), s.users[&Id(3)].global_name.as_deref()), ("online", Some("Alice")));
     }
 }

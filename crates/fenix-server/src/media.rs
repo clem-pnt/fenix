@@ -524,7 +524,7 @@ async fn edit_guild(
     let (g, audience) =
         s.db.run(move |c| {
             store::update_guild(c, gid, name.as_deref(), icon.as_ref().map(|i| i.as_deref()))?;
-            let g = views::guild(c, &mut views::Users::new(c, &ctx), gid, user, false)?;
+            let g = views::guild(c, &mut views::Users::new(c, &ctx), gid, user, false, &Default::default())?;
             Ok((g, store::member_ids(c, gid)?))
         })
         .await?;

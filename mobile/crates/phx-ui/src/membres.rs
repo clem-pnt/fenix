@@ -87,6 +87,58 @@ pub(crate) fn grouper(items: &[Option<MItem>], groupes: &HashMap<String, u32>) -
     out
 }
 
+/// Texte d'activité affiché sous le nom : statut personnalisé, sinon jeu, direct, écoute ou visionnage.
+fn texte_activite(acts: &[Activity]) -> Option<String> {
+    for a in acts {
+        match a.kind {
+            4 => { if let Some(s) = a.state.as_deref().filter(|s| !s.is_empty()) { return Some(s.to_string()); } }
+            0 => return Some(format!("Joue à {}", a.name)),
+            1 => return Some(format!("Stream {}", a.name)),
+            2 => return Some(format!("Écoute {}", a.name)),
+            3 => return Some(format!("Regarde {}", a.name)),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Nom affiché d'un membre : pseudo sur le serveur, nom global, identifiant.
+fn nom_affiche<'a>(nick: Option<&'a str>, u: &'a User) -> &'a str { nick.filter(|n| !n.is_empty()).unwrap_or_else(|| u.display_name()) }
+
+/// Membres en ligne d'un serveur (moi compris), d'après les présences connues.
+pub(crate) fn en_ligne(g: &Guild, store: &phx_core::store::Store) -> u32 {
+    g.members.iter().filter_map(|m| m.user.as_ref()).filter(|u| store.status(u.id) != "offline").count() as u32
+}
+
+/// Liste des membres construite localement (l'instance n'envoie pas d'op 37), comme l'officiel : les membres en
+/// ligne sous leur rôle affiché séparément (`hoist`) le plus haut, rôles du plus haut au plus bas, puis « En ligne »
+/// pour les autres, puis « Hors ligne » ; tri par nom affiché dans chaque groupe. Utilisateurs et présences du store.
+pub(crate) fn liste_locale(g: &Guild, store: &phx_core::store::Store) -> Vec<Option<MItem>> {
+    let mut hisses: Vec<&Role> = g.roles.iter().filter(|r| r.hoist && r.id != g.id).collect();
+    hisses.sort_by_key(|r| (std::cmp::Reverse(r.position), r.id));
+    // clé de groupe : rang du rôle affiché, puis en ligne, puis hors ligne
+    let (cle_en_ligne, cle_hors) = (hisses.len(), hisses.len() + 1);
+    let mut lignes: Vec<(usize, String, MemberRow)> = vec![];
+    for m in &g.members {
+        let Some(u) = m.user.as_ref() else { continue };
+        let u = store.users.get(&u.id).cloned().unwrap_or_else(|| u.clone());
+        let status = store.status(u.id).to_string();
+        let cle = if status == "offline" { cle_hors } else { hisses.iter().position(|r| m.roles.contains(&r.id)).unwrap_or(cle_en_ligne) };
+        let tri = nom_affiche(m.nick.as_deref(), &u).to_lowercase();
+        let activity = if status == "offline" { None } else { store.activities.get(&u.id).and_then(|a| texte_activite(a)) };
+        lignes.push((cle, tri, MemberRow { user: u, nick: m.nick.clone(), roles: m.roles.clone(), status, activity }));
+    }
+    lignes.sort_by(|a, b| (a.0, &a.1, a.2.user.id).cmp(&(b.0, &b.1, b.2.user.id)));
+    let mut out = vec![];
+    for bloc in lignes.chunk_by(|a, b| a.0 == b.0) {
+        let cle = bloc[0].0;
+        let id = if cle == cle_hors { "offline".to_string() } else if cle == cle_en_ligne { "online".to_string() } else { hisses[cle].id.0.to_string() };
+        out.push(Some(MItem::Group { id, count: bloc.len() as u32 }));
+        out.extend(bloc.iter().map(|(_, _, row)| Some(MItem::Member(Box::new(row.clone())))));
+    }
+    out
+}
+
 /// Noms testés par la recherche locale : pseudo sur le serveur, nom affiché, identifiant.
 fn noms(m: &MemberRow) -> [String; 3] { [m.nick.clone().unwrap_or_default(), m.user.global_name.clone().unwrap_or_default(), m.user.username.clone()] }
 
@@ -202,7 +254,7 @@ impl App {
         self.gui.mb = Default::default();
         if self.focus == Focus::MembresRecherche { self.focus = Focus::None; }
         let n = self.store.channel(ch).map(|c| c.recipients.len() as u32 + 1).unwrap_or(2);
-        self.gui.members = Some(MemberList { guild: Id(0), channel: ch, items: vec![], online: 0, total: n, groupes: Default::default(), dm: true });
+        self.gui.members = Some(MemberList { guild: Id(0), channel: ch, items: vec![], online: 0, total: n, groupes: Default::default(), dm: true, op37: false });
         self.gui.members_anim.value = 0.0; self.gui.members_anim.target = 1.0;
         self.gui.members_scroll = Scroll::default();
     }
@@ -413,6 +465,7 @@ impl App {
         let mut items: Vec<Option<MItem>> = ml.items.clone();
         let mut declares = ml.groupes.clone();
         if dm { items = self.dm_items(ch_dm); declares.insert("dm".into(), items.len().saturating_sub(1) as u32); }
+        else if !ml.op37 { items = liste_locale(g, &self.store); }
         let terme = terme_local(&self.gui.mb.query);
         let groupes = filtrer(&items, grouper(&items, &declares), &terme);
         let mut y = list_top + 24.0 - self.gui.members_scroll.offset;
@@ -705,6 +758,37 @@ mod tests {
         assert_eq!(terme_local("from:alice bob has:image"), "bob");
         assert_eq!(terme_local("AUTHORTYPE:bot"), "");
         assert_eq!(terme_local("bob"), "bob");
+    }
+
+    #[test]
+    fn liste_locale_par_role_en_ligne_hors_ligne() {
+        let mut st = phx_core::store::Store::default();
+        let u = |id: u64, n: &str| Some(User { id: Id(id), username: n.into(), ..Default::default() });
+        let m = |id: u64, n: &str, nick: Option<&str>, roles: Vec<u64>| Member { user: u(id, n), nick: nick.map(String::from), roles: roles.into_iter().map(Id).collect(), ..Default::default() };
+        let role = |id: u64, pos: i32, hoist: bool| Role { id: Id(id), name: format!("r{id}"), position: pos, hoist, ..Default::default() };
+        // rôles affichés 5 (haut) et 6 ; 7 n'est pas affiché séparément
+        let g = Guild { id: Id(1), roles: vec![role(1, 0, false), role(6, 1, true), role(5, 2, true), role(7, 3, false)],
+            members: vec![m(10, "zoe", None, vec![6, 5]), m(11, "bob", Some("Alain"), vec![6]), m(12, "chloe", None, vec![7]), m(13, "dan", None, vec![5]), m(14, "eve", None, vec![]), m(15, "ana", None, vec![])],
+            ..Default::default() };
+        for (id, s) in [(10, "online"), (11, "idle"), (12, "dnd"), (14, "online")] { st.presences.insert(Id(id), s.into()); }
+        st.activities.insert(Id(14), vec![Activity { name: "Custom Status".into(), kind: 4, state: Some("En pause".into()), ..Default::default() }]);
+        // le store a un nom plus récent pour eve
+        st.users.insert(Id(14), User { id: Id(14), username: "eve".into(), global_name: Some("Ève".into()), ..Default::default() });
+        let l = liste_locale(&g, &st);
+        let vue: Vec<String> = l.iter().map(|i| match i {
+            Some(MItem::Group { id, count }) => format!("[{id}:{count}]"),
+            Some(MItem::Member(m)) => m.user.username.clone(),
+            None => "?".into(),
+        }).collect();
+        // zoe sous son rôle affiché le plus haut (5) ; dan hors ligne malgré le rôle 5 ; tri par nom affiché (Alain < chloe < Ève)
+        assert_eq!(vue, ["[5:1]", "zoe", "[6:1]", "bob", "[online:2]", "chloe", "eve", "[offline:2]", "ana", "dan"]);
+        let Some(MItem::Member(e)) = &l[6] else { panic!() };
+        assert_eq!((e.status.as_str(), e.activity.as_deref(), e.user.global_name.as_deref()), ("online", Some("En pause"), Some("Ève")));
+        assert_eq!(en_ligne(&g, &st), 4);
+        // les groupes se lisent comme ceux de l'op 37
+        let gr = grouper(&l, &HashMap::new());
+        assert_eq!(gr.iter().map(|x| (x.id.as_str(), x.n)).collect::<Vec<_>>(), [("5", 1), ("6", 1), ("online", 2), ("offline", 2)]);
+        assert!(liste_locale(&Guild::default(), &st).is_empty());
     }
 
     #[test]
