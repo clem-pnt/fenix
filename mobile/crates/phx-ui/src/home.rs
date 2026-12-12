@@ -1,190 +1,302 @@
-//! Accueil mobile (design 2025) : rail des serveurs, panneau (MP ou salons), panneau utilisateur flottant.
-//! Cotes mesurées sur la capture de référence messages-clem-1 (1080x2400, ~3,43 px/dp, police x1,19).
+//! Accueil mobile Ignis : contenu pleine largeur (salons du serveur, MP ou favoris), et navigation
+//! pour le pouce en bas de l'écran : dock horizontal des serveurs posé sur une barre d'onglets
+//! flottante en pilule (Accueil, MP, Notifications, Vous ; libellé seulement sur l'onglet actif).
 use super::*;
-use skia_safe::{Paint, PaintStyle, RRect};
+use skia_safe::{Paint, PaintStyle, PathEffect, RRect};
 
-pub(crate) const RAIL: f32 = 72.0;
-const BTN: f32 = 48.0;
-const PITCH: f32 = 60.0;
-const BTN_R: f32 = 12.8;
-const PANEL_X: f32 = 70.8;
-const PANEL_R: f32 = 23.0;
+/// Le panneau commence au bord gauche : plus de rail vertical.
+pub(crate) const RAIL: f32 = 0.0;
+/// Barre d'onglets : hauteur, marge basse, écart avec le dock.
+pub(crate) const TABS_H: f32 = 64.0;
+const NAV_BAS: f32 = 6.0;
+const DOCK_GAP: f32 = 8.0;
+/// Dock des serveurs : icônes de 46 dp (rayon 15), écart 9 dp, marge intérieure 9 dp.
+const SV: f32 = 46.0;
+const SV_R: f32 = 15.0;
+const SV_GAP: f32 = 9.0;
+const DOCK_PAD: f32 = 9.0;
+pub(crate) const DOCK_H: f32 = SV + 2.0 * DOCK_PAD;
+/// Rayon des icônes de serveur ailleurs (miniatures, glisser).
+const BTN_R: f32 = SV_R;
 
-fn white(a: f32) -> Color { Color::from_argb((a * 255.0).round() as u8, 255, 255, 255) }
+/// Couleurs des serveurs sans icône (palette de la maquette), choisies d'après l'identifiant.
+pub(crate) const TEINTES: [u32; 6] = [0xe76f51, 0x2a9d8f, 0x8e5cf7, 0xe9a03b, 0x3b82f6, 0xd6457a];
+pub(crate) fn teinte(id: u64) -> Color { ui::rgb(TEINTES[((id >> 22) ^ id) as usize % TEINTES.len()]) }
 
 #[derive(Clone)]
-enum RailItem { Home, Favorites, UnreadDm(Id), Separator, Pending(Vec<Id>), Guild(Id), Folder { id: i64, color: Option<u32>, guilds: Vec<Id> }, Add }
+enum DockItem { Favorites, Pending(Vec<Id>), Guild(Id), Folder { id: i64, color: Option<u32>, guilds: Vec<Id> }, Separator, Add }
 
 impl App {
-    fn rail_items(&self) -> Vec<RailItem> {
-        let mut v = vec![RailItem::Home, RailItem::Favorites];
-        for ch in self.store.dm_order() {
-            if self.store.mentions.get(&ch.id).copied().unwrap_or(0) > 0 || (self.store.unread(ch) && ch.kind == ChannelType::Dm) {
-                v.push(RailItem::UnreadDm(ch.id));
-            }
-        }
-        // candidatures en attente (serveurs à formulaire) : groupe « sablier » en tête du rail, comme l'appli officielle
+    fn dock_items(&self) -> Vec<DockItem> {
+        let mut v = vec![DockItem::Favorites];
+        // candidatures en attente (serveurs à formulaire) : groupe « sablier » en tête du dock
         let attente: Vec<Id> = self.store.join_requests.iter().filter(|j| self.store.guild(j.guild_id).is_none()).map(|j| j.guild_id).collect();
-        if !attente.is_empty() { v.push(RailItem::Pending(attente)); }
-        v.push(RailItem::Separator);
+        if !attente.is_empty() { v.push(DockItem::Pending(attente)); }
         for f in &self.store.folders {
             if let (Some(id), false) = (f.id, f.guild_ids.is_empty()) {
-                v.push(RailItem::Folder { id, color: f.color, guilds: f.guild_ids.clone() });
-            } else { for g in &f.guild_ids { v.push(RailItem::Guild(*g)); } }
+                v.push(DockItem::Folder { id, color: f.color, guilds: f.guild_ids.clone() });
+            } else { for g in &f.guild_ids { v.push(DockItem::Guild(*g)); } }
         }
-        v.push(RailItem::Add);
+        v.push(DockItem::Separator);
+        v.push(DockItem::Add);
         v
     }
 
+    /// Pastille de compteur (dégradé flamme, anneau de la couleur du fond).
     pub(crate) fn badge(&self, c: &Canvas, cx: f32, cy: f32, n: u32, ring: Color) {
         let s = if n > 99 { "99+".to_string() } else { n.to_string() };
-        let st = Style::new(12.0, 700, Color::WHITE);
+        let st = Style::new(11.0, 800, Color::WHITE);
         let (tw, _) = ui::measure(&self.text, &s, st);
-        let h = 14.6;
-        let w = (tw + 8.0).max(h);
+        let h = 18.0;
+        let w = (tw + 10.0).max(h);
         let r = Rect::from_xywh(cx - w / 2.0, cy - h / 2.0, w, h);
-        ui::rrect(c, r.with_outset((2.6, 2.6)), h / 2.0 + 2.6, ring);
-        ui::rrect(c, r, h / 2.0, self.theme.c("background-feedback-notification"));
+        if ring.a() > 0 { ui::rrect(c, r.with_outset((2.5, 2.5)), h / 2.0 + 2.5, ring); }
+        let (cols, pos) = self.theme.flamme();
+        ui::grad_rrect(c, r, h / 2.0, &cols, &pos);
         ui::label_centered(c, &self.text, &s, r, st, Some(1));
     }
 
     pub(crate) fn guild_icon_pub(&mut self, c: &Canvas, g: &Guild, r: Rect) { self.guild_icon(c, g, r) }
 
-    fn guild_icon(&mut self, c: &Canvas, g: &Guild, r: Rect) { self.guild_icon_r(c, g, r, BTN_R) }
+    fn guild_icon(&mut self, c: &Canvas, g: &Guild, r: Rect) { self.guild_icon_r(c, g, r, BTN_R * r.width() / SV) }
 
-    /// Icône de serveur avec un rayon de coins donné (miniatures des dossiers fermés).
+    /// Icône de serveur avec un rayon de coins donné ; sans image : initiales blanches sur une teinte de la palette.
     fn guild_icon_r(&mut self, c: &Canvas, g: &Guild, r: Rect, rad: f32) {
         let url = g.icon.as_ref().map(|h| format!("{}/icons/{}/{}.png?size=96", self.cfg.cdn, g.id.0, h));
         let img = url.and_then(|u| self.image(&u));
         match img {
             Some(i) => ui::image_rrect(c, &i, r, rad),
             None => {
-                ui::rrect(c, r, rad, self.theme.c("background-surface-higher"));
-                let ac = Self::guild_acronym(&g.name);
-                ui::label_centered(c, &self.text, &ac, r, Style::new((r.width() / 3.0).clamp(6.0, 16.0), 600, self.theme.c("text-default")), Some(1));
+                ui::rrect(c, r, rad, teinte(g.id.0));
+                let ac: String = Self::guild_acronym(&g.name).chars().take(2).collect::<String>().to_uppercase();
+                ui::label_centered(c, &self.text, &ac, r, Style::new((r.width() * 0.37).clamp(6.0, 18.0), 800, Color::WHITE), Some(1));
             }
         }
     }
 
+    /// Hauteur réservée en bas de l'écran par la navigation (au-dessus de la barre système).
+    pub(crate) fn nav_h(&self) -> f32 { NAV_BAS + TABS_H + if self.dock_visible() { DOCK_GAP + DOCK_H } else { 0.0 } + 10.0 }
+    /// Le dock des serveurs n'apparaît que sur l'onglet Accueil.
+    fn dock_visible(&self) -> bool { self.tab == Tab::Servers }
+    /// Zone du dock (défilement horizontal), si affiché.
+    pub(crate) fn dock_zone(&self) -> Option<Rect> {
+        if !self.dock_visible() || self.store.me.is_none() { return None; }
+        let bottom = self.h - self.inset_bottom - NAV_BAS - TABS_H - DOCK_GAP;
+        Some(Rect::from_xywh(10.0, bottom - DOCK_H, self.w - 20.0, DOCK_H))
+    }
+
+    /// Fond « verre » des barres flottantes : surface translucide, trait, ombre portée.
+    fn verre(&self, c: &Canvas, r: Rect, radius: f32) {
+        let ombre = if self.theme.clair() { Color::from_argb(31, 60, 30, 10) } else { Color::from_argb(90, 0, 0, 0) };
+        ui::shadow(c, r, radius, ombre, 30.0, 12.0);
+        ui::rrect(c, r, radius, self.theme.c("ig-glass"));
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), radius, 1.0, self.theme.c("ig-line"));
+    }
+
     pub(crate) fn draw_home(&mut self, c: &Canvas) {
         let (w, h) = (self.w, self.h);
-        c.clear(self.theme.c("background-base-lowest"));
+        c.clear(self.theme.c("ig-bg"));
         let top = self.inset_top;
         let bandeau = !self.maj.message.is_empty();
         let top = top + if bandeau { 44.0 } else { 0.0 };
-        let panel_top = top + 4.1;
-        // ---- rail
-        let items = self.rail_items();
-        let x = (RAIL - BTN) / 2.0;
-        let mut y = top + 9.3 - self.sc_guilds.offset;
-        let start = y;
+        let panel_top = top + 4.0;
+        let fav_sel = self.fav.ouvert && self.tab == Tab::Servers;
+        // Accueil sans serveur choisi : le premier serveur du dock
+        if self.tab == Tab::Servers && !fav_sel && self.sel_guild.is_none() {
+            if let Some(g) = self.premier_serveur() { self.sel_guild = Some(g); }
+        }
+        c.save(); c.clip_rect(Rect::from_xywh(0.0, 0.0, w, h - self.inset_bottom), None, true);
+        if fav_sel { self.draw_fav_panel(c, panel_top); }
+        else if self.tab == Tab::Messages { self.draw_dm_panel(c, panel_top); }
+        else if self.sel_guild.is_some() { self.draw_guild_panel(c, panel_top); }
+        else { self.draw_accueil_vide(c, panel_top); }
+        c.restore();
+        self.draw_rail_glisse(c);
+        if bandeau {
+            let r = Rect::from_xywh(0.0, self.inset_top, w, 44.0);
+            ui::rrect(c, r, 0.0, self.theme.c("ig-surface"));
+            ui::fill(c, Rect::from_xywh(0.0, r.bottom - 1.0, w, 1.0), self.theme.c("ig-line"));
+            let largeur = if self.maj.occupe { w - 20.0 } else { w - 96.0 };
+            ui::label_vc(c, &self.text, &self.maj.message, 14.0, r.top, 44.0, self.st(13.0, 600, "text-default"), largeur);
+            if !self.maj.occupe {
+                let bouton = Rect::from_xywh(w - 82.0, r.top + 6.0, 74.0, 32.0);
+                self.fond_primaire(c, bouton, 11.0);
+                let titre = if self.maj.disponible.is_some() { "Installer" } else { "Réessayer" };
+                ui::label_centered(c, &self.text, titre, bouton, Style::new(13.0, 700, self.theme.c("ig-on-accent")), Some(1));
+                self.hits.push((bouton, Action::Maj));
+            }
+        }
+    }
+
+    /// Premier serveur du dock (ordre des dossiers).
+    fn premier_serveur(&self) -> Option<Id> {
+        self.store.folders.iter().flat_map(|f| f.guild_ids.iter()).copied().find(|g| self.store.guild(*g).is_some())
+            .or_else(|| self.store.guilds.first().map(|g| g.id))
+    }
+
+    /// Onglet Accueil sans aucun serveur : invitation à en créer ou en rejoindre un.
+    fn draw_accueil_vide(&mut self, c: &Canvas, panel_top: f32) {
+        let w = self.w;
+        ui::label_bl(c, &self.text, "Accueil", 16.0, panel_top + 34.0, self.st(26.0, 800, "text-strong"), w - 32.0);
+        let carte = Rect::from_xywh(16.0, panel_top + 64.0, w - 32.0, 168.0);
+        ui::rrect(c, carte, 18.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, carte.with_inset((0.5, 0.5)), 18.0, 1.0, self.theme.c("ig-line"));
+        ui::label(c, &self.text, "Aucun serveur pour l'instant", carte.left + 18.0, carte.top + 18.0, self.st(17.0, 700, "text-strong"), carte.width() - 36.0);
+        let p = text::simple(&self.text, "Crée un serveur pour tes amis ou rejoins-en un avec un lien d'invitation.", self.st(14.0, 400, "text-muted").lh(20.0), carte.width() - 36.0, Some(3), TextAlign::Left);
+        p.paint(c, (carte.left + 18.0, carte.top + 46.0));
+        let b = Rect::from_xywh(carte.left + 18.0, carte.bottom - 18.0 - 46.0, carte.width() - 36.0, 46.0);
+        self.bouton_primaire(c, b, "Créer ou rejoindre un serveur", Some("PlusLargeIcon"), Action::Creer(creer::CA::Open));
+    }
+
+    /// Navigation du bas : dock des serveurs (onglet Accueil) puis barre d'onglets en pilule.
+    pub(crate) fn draw_nav(&mut self, c: &Canvas) {
+        if self.store.me.is_none() { return; }
+        let w = self.w;
+        let bottom = self.h - self.inset_bottom - NAV_BAS;
+        if let Some(dz) = self.dock_zone() { self.draw_dock(c, dz); }
+        let r = Rect::from_xywh(10.0, bottom - TABS_H, w - 20.0, TABS_H);
+        self.verre(c, r, 24.0);
+        self.hits.push((r, Action::Ux(actions::UxAction::Cat(usize::MAX))));
+        let pending = self.store.relationships.iter().filter(|r| r.kind == 3).count() as u32;
+        let serveurs: u32 = self.store.guilds.iter().map(|g| self.store.guild_mentions(g.id)).sum();
+        let onglets = [(Tab::Servers, "FireIcon", "Accueil", serveurs), (Tab::Messages, "ChatIcon", "MP", self.store.dm_mentions()),
+            (Tab::Notifications, "BellIcon", "Notifications", pending), (Tab::You, "", "Vous", 0)];
+        let actif = if self.tab == Tab::Servers && self.fav.ouvert { Tab::Servers } else { self.tab };
+        let lst = Style::new(13.0, 700, self.theme.c("ig-accent"));
+        let larg: Vec<f32> = onglets.iter().map(|(t, _, l, _)| if *t == actif { 22.0 + 7.0 + ui::measure(&self.text, l, lst).0 + 32.0 } else { 52.0 }).collect();
+        let libre = r.width() - 16.0 - larg.iter().sum::<f32>();
+        let gap = libre / 3.0;
+        let mut x = r.left + 8.0;
+        let me = self.store.me.clone();
+        for (i, (t, ic, label, n)) in onglets.into_iter().enumerate() {
+            let tr = Rect::from_xywh(x, r.top + 8.0, larg[i], 48.0);
+            let on = t == actif;
+            if on {
+                ui::rrect(c, tr, 17.0, self.theme.c("ig-mention"));
+                ui::stroke_rrect(c, tr.with_inset((0.5, 0.5)), 17.0, 1.0, ui::alpha(self.theme.c("ig-accent"), 0.25));
+            }
+            let col = self.theme.c(if on { "ig-accent" } else { "ig-muted" });
+            let ix = if on { tr.left + 16.0 } else { tr.center_x() - 11.0 };
+            if t == Tab::You {
+                if let Some(u) = &me {
+                    let (ax, ay) = (if on { tr.left + 13.0 } else { tr.center_x() - 14.0 }, tr.center_y() - 14.0);
+                    self.avatar(c, u, ax, ay, 28.0, false);
+                    self.status_dot_sur(c, u.id, ax, ay, 28.0, self.theme.c("ig-surface"));
+                    if on { ui::label_vc(c, &self.text, label, ax + 28.0 + 7.0, tr.top, tr.height(), lst, 80.0); }
+                }
+            } else {
+                self.icons.draw(c, ic, ix, tr.center_y() - 11.0, 22.0, col);
+                if on { ui::label_vc(c, &self.text, label, ix + 22.0 + 7.0, tr.top, tr.height(), lst, tr.right - ix - 29.0); }
+            }
+            if n > 0 && !on { self.badge(c, tr.right - 12.0, tr.top + 12.0, n, self.theme.c("ig-surface")); }
+            let a = match t {
+                Tab::Servers => Action::Tab(Tab::Servers),
+                Tab::Messages => Action::SelectHome,
+                _ => Action::Tab(t),
+            };
+            self.hits.push((tr.with_outset((gap / 2.0, 8.0)), a));
+            x += larg[i] + gap;
+        }
+    }
+
+    /// Dock horizontal des serveurs : favoris, candidatures, serveurs et dossiers, « + » en pointillés.
+    fn draw_dock(&mut self, c: &Canvas, dz: Rect) {
+        self.verre(c, dz, 22.0);
+        self.hits.push((dz, Action::Ux(actions::UxAction::Cat(usize::MAX))));
+        let items = self.dock_items();
         let fav_sel = self.fav.ouvert;
-        let home_sel = !fav_sel && (self.tab == Tab::Messages || self.sel_guild.is_none());
-        // glisser-déposer : cible courante, élément déplacé, écartement cumulé (les zones sont mesurées sans écartement)
         let cible = self.rail_cible();
         let glisse = self.gui.glisse.map(|g| g.elem);
         let mut ecart = 0.0f32;
-        // découpage : le rail défile sous la barre d'état (et le bandeau), pas par-dessus
+        let y = dz.top + DOCK_PAD;
+        let mut x = dz.left + 10.0 - self.sc_guilds.offset;
+        let start = x;
+        let pas = SV + SV_GAP;
         c.save();
-        c.clip_rect(Rect::from_xywh(-8.0, top, RAIL + 8.0, (h - self.inset_bottom - top).max(0.0)), None, true);
+        c.clip_rrect(RRect::new_rect_xy(dz.with_inset((1.0, 1.0)), 21.0, 21.0), None, true);
+        // zones du glisser-déposer : transposées (x <-> y), la logique du rail reste verticale
+        let tz = |r: Rect| Rect::from_xywh(r.top, r.left, r.height(), r.width());
         for it in items {
             match it {
-                RailItem::Home => {
-                    let r = Rect::from_xywh(x, y, BTN, BTN);
-                    ui::rrect(c, r, BTN_R, self.theme.c(if home_sel { "background-brand" } else { "background-surface-higher" }));
-                    self.icons.draw(c, "ChatIcon", x + 12.0, y + 12.0, 24.0, if home_sel { Color::WHITE } else { self.theme.c("mobile-guildbar-icon-default") });
-                    if home_sel { self.rail_pill(c, y, 40.0); } else { self.rail_dm_badge(c, x, y, BTN); }
-                    self.hits.push((r, Action::SelectHome));
-                    y += PITCH;
-                }
-                RailItem::Favorites => {
-                    let r = Rect::from_xywh(x, y, BTN, BTN);
-                    ui::rrect(c, r, BTN_R, self.theme.c(if fav_sel { "background-brand" } else { "background-surface-higher" }));
+                DockItem::Favorites => {
+                    let r = Rect::from_xywh(x, y, SV, SV);
+                    ui::rrect(c, r, SV_R, self.theme.c("ig-surface2"));
+                    ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), SV_R, 1.0, self.theme.c("ig-line"));
                     let ic = if self.icons.has("StarIcon") { "StarIcon" } else { "TextIcon" };
-                    self.icons.draw(c, ic, x + 12.0, y + 12.0, 24.0, if fav_sel { Color::WHITE } else { self.theme.c("icon-muted") });
-                    if fav_sel { self.rail_pill(c, y, 40.0); }
+                    self.icons.draw(c, ic, x + 12.0, y + 12.0, 22.0, self.theme.c(if fav_sel { "ig-accent" } else { "ig-soft" }));
+                    if fav_sel { self.anneau_dock(c, r); }
                     self.hits.push((r, Action::Fav(favoris::FA::Ouvrir)));
-                    y += PITCH;
+                    x += pas;
                 }
-                RailItem::UnreadDm(id) => {
-                    if let Some(ch) = self.store.channel(id).cloned() {
-                        if let Some(u) = ch.recipients.first().cloned() { self.avatar(c, &u, x, y, BTN, false); }
-                        let n = self.store.mentions.get(&id).copied().unwrap_or(0);
-                        if n > 0 { self.badge(c, x + BTN - 8.7, y + BTN - 9.3, n, self.theme.c("background-base-lowest")); }
-                        self.rail_pill(c, y, 8.0);
-                        self.hits.push((Rect::from_xywh(x, y, BTN, BTN), Action::OpenChannel(id)));
-                    }
-                    y += PITCH;
+                DockItem::Separator => {
+                    ui::rrect(c, Rect::from_xywh(x, y + (SV - 28.0) / 2.0, 1.5, 28.0), 1.0, self.theme.c("ig-line"));
+                    x += 1.5 + SV_GAP;
                 }
-                RailItem::Separator => {
-                    ui::fill(c, Rect::from_xywh(x, y - 1.0, BTN, 0.9), white(0.12));
-                    y += 11.7;
-                }
-                RailItem::Guild(gid) => {
-                    if cible == Some(rail::Cible::Avant(Some(rail::Elem::Serveur(gid)))) { y += PITCH; ecart += PITCH; }
-                    self.gui.zones.push((Rect::from_xywh(x - 4.0, y - ecart - 6.0, BTN + 8.0, PITCH), rail::Zone::Haut(rail::Elem::Serveur(gid), true)));
+                DockItem::Guild(gid) => {
+                    if cible == Some(rail::Cible::Avant(Some(rail::Elem::Serveur(gid)))) { x += pas; ecart += pas; }
+                    self.gui.zones.push((tz(Rect::from_xywh(x - ecart - SV_GAP / 2.0, y - 4.0, pas, SV + 8.0)), rail::Zone::Haut(rail::Elem::Serveur(gid), true)));
                     if let Some(g) = self.store.guild(gid).cloned() {
-                        let sel = !home_sel && !fav_sel && self.sel_guild == Some(gid);
-                        self.guild_icon(c, &g, Rect::from_xywh(x, y, BTN, BTN));
-                        self.rail_guild_unread(c, gid, x, y, BTN, sel);
-                        self.hits.push((Rect::from_xywh(x, y, BTN, BTN), Action::SelectGuild(gid)));
-                        self.gui.rail_hits.push((Rect::from_xywh(x, y, BTN, BTN), guild::RailHit::Guild(gid)));
-                        if glisse == Some(rail::Elem::Serveur(gid)) { ui::rrect(c, Rect::from_xywh(x, y, BTN, BTN), BTN_R, Color::from_argb(150, 0, 0, 0)); }
-                        if cible == Some(rail::Cible::SurServeur(gid)) { ui::stroke_rrect(c, Rect::from_xywh(x - 3.0, y - 3.0, BTN + 6.0, BTN + 6.0), BTN_R + 3.0, 2.5, self.theme.c("background-brand")); }
+                        let sel = !fav_sel && self.sel_guild == Some(gid);
+                        let r = Rect::from_xywh(x, y, SV, SV);
+                        self.guild_icon(c, &g, r);
+                        self.dock_marques(c, gid, r, sel);
+                        self.hits.push((r, Action::SelectGuild(gid)));
+                        self.gui.rail_hits.push((r, guild::RailHit::Guild(gid)));
+                        if glisse == Some(rail::Elem::Serveur(gid)) { ui::rrect(c, r, SV_R, Color::from_argb(150, 0, 0, 0)); }
+                        if cible == Some(rail::Cible::SurServeur(gid)) { ui::stroke_rrect(c, r.with_outset((3.0, 3.0)), SV_R + 3.0, 2.5, self.theme.c("ig-accent")); }
                     }
-                    y += PITCH;
+                    x += pas;
                 }
-                RailItem::Add => {
-                    if cible == Some(rail::Cible::Avant(None)) { y += PITCH; ecart += PITCH; }
-                    let r = Rect::from_xywh(x, y, BTN, BTN);
-                    ui::rrect(c, r, BTN_R, self.theme.c("background-surface-higher"));
-                    self.icons.draw(c, "PlusLargeIcon", x + 12.0, y + 12.0, 24.0, self.theme.c("status-online"));
+                DockItem::Add => {
+                    if cible == Some(rail::Cible::Avant(None)) { x += pas; ecart += pas; }
+                    let r = Rect::from_xywh(x, y, SV, SV);
+                    let mut p = Paint::default(); p.set_anti_alias(true); p.set_style(PaintStyle::Stroke); p.set_stroke_width(1.5);
+                    p.set_color(self.theme.c("ig-line")); p.set_path_effect(PathEffect::dash(&[4.0, 3.0], 0.0));
+                    c.draw_rrect(RRect::new_rect_xy(r.with_inset((0.75, 0.75)), SV_R, SV_R), &p);
+                    self.icons.draw(c, "PlusLargeIcon", x + 13.0, y + 13.0, 20.0, self.theme.c("ig-muted"));
                     self.hits.push((r, Action::Creer(creer::CA::Open)));
-                    y += PITCH;
+                    x += pas;
                 }
-                RailItem::Pending(ids) => {
-                    let ch = BTN + ids.len() as f32 * PITCH + 6.0;
-                    ui::rrect(c, Rect::from_xywh(x - 3.6, y, BTN + 7.2, ch), 16.0, self.theme.c("background-surface-higher"));
-                    let hr = Rect::from_xywh(x, y, BTN, BTN);
-                    ui::rrect(c, hr, BTN_R, self.theme.c("background-mod-subtle"));
-                    self.icons.draw(c, "HourglassIcon", x + 12.0, y + 12.0, 24.0, self.theme.c("icon-muted"));
+                DockItem::Pending(ids) => {
+                    let cw = SV + ids.len() as f32 * pas + 6.0;
+                    ui::rrect(c, Rect::from_xywh(x - 3.0, y - 3.0, cw + 6.0, SV + 6.0), SV_R + 3.0, self.theme.c("ig-surface2"));
+                    let hr = Rect::from_xywh(x, y, SV, SV);
+                    self.icons.draw(c, "HourglassIcon", x + 12.0, y + 12.0, 22.0, self.theme.c("ig-muted"));
                     if let Some(g) = ids.first() { self.hits.push((hr, Action::Cand(candidature::CD::Attente(*g)))); }
-                    let mut gy = y + PITCH;
+                    let mut gx = x + pas;
                     for gid in ids {
                         if let Some(j) = self.store.join_requests.iter().find(|j| j.guild_id == gid).cloned() {
                             let g = Guild { id: gid, name: j.name.clone(), icon: j.icon.clone(), ..Default::default() };
-                            self.guild_icon(c, &g, Rect::from_xywh(x, gy, BTN, BTN));
-                            // pastille horloge
-                            let (cx, cy) = (x + BTN - 7.0, gy + BTN - 7.0);
-                            ui::circle(c, cx, cy, 11.0, self.theme.c("background-surface-higher"));
-                            ui::circle(c, cx, cy, 9.0, self.theme.c("background-mod-strong"));
-                            self.icons.draw(c, "ClockIcon", cx - 6.5, cy - 6.5, 13.0, self.theme.c("icon-default"));
-                            self.hits.push((Rect::from_xywh(x, gy, BTN, BTN), Action::Cand(candidature::CD::Attente(gid))));
+                            self.guild_icon(c, &g, Rect::from_xywh(gx, y, SV, SV));
+                            let (cx, cy) = (gx + SV - 6.0, y + SV - 6.0);
+                            ui::circle(c, cx, cy, 10.0, self.theme.c("ig-surface2"));
+                            ui::circle(c, cx, cy, 8.0, self.theme.c("ig-hover"));
+                            self.icons.draw(c, "ClockIcon", cx - 6.0, cy - 6.0, 12.0, self.theme.c("ig-soft"));
+                            self.hits.push((Rect::from_xywh(gx, y, SV, SV), Action::Cand(candidature::CD::Attente(gid))));
                         }
-                        gy += PITCH;
+                        gx += pas;
                     }
-                    y += ch + 6.0;
+                    x += cw + SV_GAP;
                 }
-                RailItem::Folder { id, color, guilds } => {
-                    if cible == Some(rail::Cible::Avant(Some(rail::Elem::Dossier(id)))) { y += PITCH; ecart += PITCH; }
+                DockItem::Folder { id, color, guilds } => {
+                    if cible == Some(rail::Cible::Avant(Some(rail::Elem::Dossier(id)))) { x += pas; ecart += pas; }
                     let t = self.dossier_t(id);
                     let plein = t >= 0.999;
-                    let n = guilds.len() as f32;
-                    let ch = rail::hauteur_dossier(t, guilds.len(), BTN, PITCH);
-                    let extra = if plein && matches!(cible, Some(rail::Cible::DansDossier { id: i, avant: Some(_) }) if i == id) { PITCH } else { 0.0 };
+                    let cw = rail::hauteur_dossier(t, guilds.len(), SV, pas);
+                    let extra = if plein && matches!(cible, Some(rail::Cible::DansDossier { id: i, avant: Some(_) }) if i == id) { pas } else { 0.0 };
                     let mut inner = 0.0f32;
-                    let fr = Rect::from_xywh(x - 3.6, y, BTN + 7.2, ch + extra);
-                    let col = color.map(ui::rgb).unwrap_or(self.theme.c("background-brand"));
-                    let hdr = Rect::from_xywh(x, y, BTN, BTN);
+                    let fr = Rect::from_xywh(x - 3.0, y - 3.0, cw + extra + 6.0, SV + 6.0);
+                    let col = color.map(ui::rgb).unwrap_or(self.theme.c("ig-accent"));
+                    let hdr = Rect::from_xywh(x, y, SV, SV);
                     self.gui.rail_hits.push((hdr, guild::RailHit::Folder(id)));
                     self.hits.push((hdr, Action::Guild(guild::GA::BasculerDossier(id))));
-                    let sel_dans = !home_sel && self.sel_guild.map(|g| guilds.contains(&g)).unwrap_or(false);
-                    // ---- fermé : une case, fond teinté, grille 2x2 des quatre premiers serveurs
+                    let sel_dans = !fav_sel && self.sel_guild.map(|g| guilds.contains(&g)).unwrap_or(false);
                     if t < 0.999 {
+                        // fermé : une case teintée, grille 2x2 des quatre premiers serveurs
                         c.save_layer_alpha(None, ((1.0 - t) * 255.0) as u32);
-                        ui::rrect(c, hdr, BTN_R, self.theme.c("background-surface-higher"));
-                        ui::rrect(c, hdr, BTN_R, col.with_a(70));
-                        let mini = (BTN - 12.0 - 3.0) / 2.0;
+                        ui::rrect(c, hdr, SV_R, self.theme.c("ig-surface2"));
+                        ui::rrect(c, hdr, SV_R, col.with_a(60));
+                        let mini = (SV - 12.0 - 3.0) / 2.0;
                         for (k, gid) in rail::apercu(&guilds).into_iter().enumerate() {
                             if let Some(g) = self.store.guild(gid).cloned() {
                                 let (mx, my) = (x + 6.0 + (k % 2) as f32 * (mini + 3.0), y + 6.0 + (k / 2) as f32 * (mini + 3.0));
@@ -192,126 +304,98 @@ impl App {
                             }
                         }
                         let (non_lu, mentions) = rail::cumul(&guilds, |g| (self.store.guild_unread(g), self.store.guild_mentions(g)));
-                        self.rail_unread_pill(c, y, BTN, sel_dans, non_lu);
-                        if mentions > 0 { self.badge(c, x + BTN - 8.7, y + BTN - 9.3, mentions, self.theme.c("background-base-lowest")); }
+                        if sel_dans { self.anneau_dock(c, hdr); }
+                        else if non_lu { ui::rrect(c, Rect::from_xywh(hdr.center_x() - 7.0, hdr.bottom + 4.0, 14.0, 3.0), 1.5, ui::alpha(self.theme.c("ig-text"), 0.8)); }
+                        if mentions > 0 { self.badge(c, hdr.right - 3.0, hdr.top + 3.0, mentions, self.theme.c("ig-surface")); }
                         c.restore();
                     }
-                    // ---- ouvert : en-tête (icône dossier) puis les serveurs, découpés pendant l'animation
                     if t > 0.001 {
+                        // ouvert : icône dossier puis les serveurs, découpés pendant l'animation
                         c.save();
                         c.clip_rect(fr, None, true);
                         c.save_layer_alpha(None, (t * 255.0) as u32);
-                        ui::rrect(c, fr, 16.0, self.theme.c("background-surface-higher"));
+                        ui::rrect(c, fr, SV_R + 3.0, self.theme.c("ig-surface2"));
                         let ic = if self.icons.has("FolderIcon") { "FolderIcon" } else { "ChatIcon" };
-                        self.icons.draw(c, ic, x + 12.0, y + 12.0, 24.0, col);
-                        let mut gy = y + PITCH;
+                        self.icons.draw(c, ic, x + 12.0, y + 12.0, 22.0, col);
+                        let mut gx = x + pas;
                         for gid in guilds {
-                            if plein && matches!(cible, Some(rail::Cible::DansDossier { id: i, avant: Some(a) }) if i == id && a == gid) { gy += PITCH; inner = PITCH; }
-                            if plein { self.gui.zones.push((Rect::from_xywh(x, gy - ecart - inner, BTN, PITCH - 6.0), rail::Zone::Enfant(id, gid))); }
+                            if plein && matches!(cible, Some(rail::Cible::DansDossier { id: i, avant: Some(a) }) if i == id && a == gid) { gx += pas; inner = pas; }
+                            if plein { self.gui.zones.push((tz(Rect::from_xywh(gx - ecart - inner, y, pas - 6.0, SV)), rail::Zone::Enfant(id, gid))); }
                             if let Some(g) = self.store.guild(gid).cloned() {
+                                let r = Rect::from_xywh(gx, y, SV, SV);
                                 if plein {
-                                    self.gui.rail_hits.push((Rect::from_xywh(x, gy, BTN, BTN), guild::RailHit::Guild(gid)));
-                                    self.hits.push((Rect::from_xywh(x, gy, BTN, BTN), Action::SelectGuild(gid)));
+                                    self.gui.rail_hits.push((r, guild::RailHit::Guild(gid)));
+                                    self.hits.push((r, Action::SelectGuild(gid)));
                                 }
-                                self.guild_icon(c, &g, Rect::from_xywh(x, gy, BTN, BTN));
-                                self.rail_guild_unread(c, gid, x, gy, BTN, !home_sel && self.sel_guild == Some(gid));
+                                self.guild_icon(c, &g, r);
+                                self.dock_marques(c, gid, r, !fav_sel && self.sel_guild == Some(gid));
                             }
-                            gy += PITCH;
+                            gx += pas;
                         }
                         c.restore();
                         c.restore();
                     }
-                    let _ = n;
-                    if glisse == Some(rail::Elem::Dossier(id)) { ui::rrect(c, fr, 16.0, Color::from_argb(150, 0, 0, 0)); }
-                    if matches!(cible, Some(rail::Cible::DansDossier { id: i, avant: None }) if i == id) { ui::stroke_rrect(c, fr, 16.0, 2.5, self.theme.c("background-brand")); }
-                    self.gui.zones.push((Rect::from_xywh(x - 3.6, y - ecart, BTN + 7.2, ch), rail::Zone::Haut(rail::Elem::Dossier(id), false)));
-                    y += ch + extra + 6.0;
+                    if glisse == Some(rail::Elem::Dossier(id)) { ui::rrect(c, fr, SV_R + 3.0, Color::from_argb(150, 0, 0, 0)); }
+                    if matches!(cible, Some(rail::Cible::DansDossier { id: i, avant: None }) if i == id) { ui::stroke_rrect(c, fr, SV_R + 3.0, 2.5, self.theme.c("ig-accent")); }
+                    self.gui.zones.push((tz(Rect::from_xywh(x - 3.0 - ecart, y, cw + 6.0, SV)), rail::Zone::Haut(rail::Elem::Dossier(id), false)));
+                    x += cw + extra + SV_GAP;
                     ecart += extra;
                 }
             }
         }
         c.restore();
-        self.sc_guilds.max = (y - start - (h - top)).max(0.0) + 120.0;
-
-        // ---- panneau
-        let pr = Rect::from_xywh(PANEL_X, panel_top, w - PANEL_X + PANEL_R, h - self.inset_bottom - panel_top + PANEL_R);
-        c.save(); c.clip_rect(Rect::from_xywh(0.0, 0.0, w, h - self.inset_bottom), None, true);
-        ui::rrect(c, pr, PANEL_R, self.theme.c("background-base-low"));
-        let mut p = Paint::default(); p.set_anti_alias(true); p.set_style(PaintStyle::Stroke); p.set_stroke_width(0.9); p.set_color(white(0.12));
-        c.draw_rrect(RRect::new_rect_xy(pr.with_inset((0.45, 0.45)), PANEL_R, PANEL_R), &p);
-        c.save();
-        c.clip_rrect(RRect::new_rect_xy(pr.with_inset((1.0, 1.0)), PANEL_R, PANEL_R), None, true);
-        if fav_sel { self.draw_fav_panel(c, panel_top); } else if home_sel { self.draw_dm_panel(c, panel_top); } else { self.draw_guild_panel(c, panel_top); }
-        c.restore();
-        c.restore();
-
-        // ---- panneau utilisateur
-        self.draw_user_panel(c);
-        self.draw_rail_glisse(c);
-        if bandeau {
-            let r = Rect::from_xywh(0.0, self.inset_top, w, 44.0);
-            ui::rrect(c, r, 0.0, self.theme.c("background-surface-higher"));
-            let largeur = if self.maj.occupe { w - 20.0 } else { w - 90.0 };
-            ui::label_vc(c, &self.text, &self.maj.message, 10.0, r.top, 44.0, self.st(13.0, 600, "text-default"), largeur);
-            if !self.maj.occupe {
-                let bouton = Rect::from_xywh(w - 76.0, r.top + 6.0, 70.0, 32.0);
-                ui::rrect(c, bouton, 12.0, self.theme.c("background-brand"));
-                let titre = if self.maj.disponible.is_some() { "Installer" } else { "Réessayer" };
-                ui::label_centered(c, &self.text, titre, bouton, Style::new(13.0, 600, Color::WHITE), Some(1));
-                self.hits.push((bouton, Action::Maj));
-            }
-        }
+        self.sc_guilds.max = (x - start - SV_GAP - (dz.width() - 20.0)).max(0.0);
     }
 
-    fn rail_pill(&self, c: &Canvas, btn_y: f32, ph: f32) {
-        ui::rrect_radii(c, Rect::from_xywh(-4.0, btn_y + (BTN - ph) / 2.0, 8.0, ph), [4.0, 4.0, 4.0, 4.0], self.theme.c("text-strong"));
+    /// Anneau de sélection d'une icône du dock (2 dp de fond puis 2 dp d'accent).
+    fn anneau_dock(&self, c: &Canvas, r: Rect) {
+        ui::stroke_rrect(c, r.with_outset((3.0, 3.0)), SV_R + 3.0, 2.0, self.theme.c("ig-accent"));
     }
 
-    fn outlined_button(&self, c: &Canvas, r: Rect, radius: f32) {
-        ui::rrect(c, r, radius, self.theme.c("background-surface-higher"));
-        ui::stroke_rrect(c, r.with_inset((0.45, 0.45)), radius, 0.9, white(0.08));
+    /// Sélection, trait de non-lu sous l'icône et pastille de mentions en haut à droite.
+    fn dock_marques(&self, c: &Canvas, gid: Id, r: Rect, sel: bool) {
+        if sel { self.anneau_dock(c, r); }
+        else if self.store.guild_unread(gid) { ui::rrect(c, Rect::from_xywh(r.center_x() - 7.0, r.bottom + 4.0, 14.0, 3.0), 1.5, ui::alpha(self.theme.c("ig-text"), 0.8)); }
+        let n = self.store.guild_mentions(gid);
+        if n > 0 { self.badge(c, r.right - 3.0, r.top + 3.0, n, self.theme.c("ig-surface")); }
+    }
+
+    /// Bouton carré à fond de surface (`.ib.box` de la maquette) : icône centrée.
+    pub(crate) fn boite_icone(&mut self, c: &Canvas, r: Rect, icon: &str, a: Action) {
+        ui::rrect(c, r, 12.0, self.theme.c("ig-surface2"));
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 12.0, 1.0, self.theme.c("ig-line"));
+        let ic = if self.icons.has(icon) { icon } else { "MoreHorizontalIcon" };
+        self.icons.draw(c, ic, r.center_x() - 9.0, r.center_y() - 9.0, 18.0, self.theme.c("ig-soft"));
+        self.hits.push((r, a));
     }
 
     fn draw_dm_panel(&mut self, c: &Canvas, panel_top: f32) {
         let w = self.w;
-        let left = PANEL_X + 17.3;
-        let right = w - 16.1;
-        ui::label_bl(c, &self.text, "Messages", left, panel_top + 35.6, self.st(18.0, 800, "mobile-text-heading-primary"), right - left);
-        // boutons : loupe, [pastille « ✉ N » des demandes], « Ajouter des amis » (réduit à l'icône et « … » avec la pastille), « + »
+        let left = 16.0;
+        let right = w - 16.0;
+        // titre « Messages » et actions : demandes (s'il y en a), recherche, ajouter des amis
+        ui::label_bl(c, &self.text, "Messages", left, panel_top + 36.0, self.st(26.0, 800, "text-strong"), right - left - 140.0);
         self.cartes_zone = None;
         let nreq = self.store.message_requests().len();
-        let by = panel_top + 49.6; let bh = 31.0;
-        let sr = Rect::from_xywh(left, by, bh, bh);
-        self.outlined_button(c, sr, 9.5);
-        self.icons.draw(c, "MagnifyingGlassIcon", sr.left + 6.0, sr.top + 6.0, 19.0, self.theme.c("icon-default"));
-        self.hits.push((sr, Action::Rech(recherche::RA::Open)));
-        let plus = Rect::from_xywh(right - bh, by, bh, bh);
-        ui::rrect(c, plus, 9.5, self.theme.c("background-brand"));
-        self.icons.draw(c, "PlusLargeIcon", plus.left + 6.5, plus.top + 6.5, 18.0, Color::WHITE);
-        self.hits.push((plus, Action::Friends(friends::FA::OpenNouveau)));
-        let mut ax = sr.right + 12.4;
-        if nreq > 0 {
-            let pr = Rect::from_xywh(ax, by, 53.0, bh);
-            self.outlined_button(c, pr, 9.5);
-            self.icons.draw(c, "EnvelopeIcon", pr.left + 8.5, pr.top + 6.0, 19.0, self.theme.c("icon-default"));
-            ui::label_vc(c, &self.text, &nreq.to_string(), pr.left + 30.5, pr.top, bh, self.st(15.0, 700, "text-default"), 20.0);
-            // point bleu en haut à droite
-            ui::circle(c, pr.right - 4.0, pr.top + 4.0, 6.0, self.theme.c("background-base-low"));
-            ui::circle(c, pr.right - 4.0, pr.top + 4.0, 4.3, self.theme.c("background-brand"));
-            self.hits.push((pr, Action::Req(requests::RA::OpenList)));
-            ax = pr.right + 12.4;
-        }
-        let ar = Rect::from_xywh(ax, by, plus.left - 12.4 - ax, bh);
-        self.outlined_button(c, ar, 9.5);
+        let bh = 38.0;
+        let by = panel_top + 10.0;
+        let ar = Rect::from_xywh(right - bh, by, bh, bh);
         let ic = if self.icons.has("UserPlusIcon") { "UserPlusIcon" } else { "GroupPlusIcon" };
-        self.icons.draw(c, ic, ar.left + 12.6, ar.top + 6.3, 18.5, self.theme.c("icon-default"));
+        self.boite_icone(c, ar, ic, Action::Friends(friends::FA::Open));
+        let sr = Rect::from_xywh(ar.left - 6.0 - bh, by, bh, bh);
+        self.boite_icone(c, sr, "MagnifyingGlassIcon", Action::Rech(recherche::RA::Open));
         if nreq > 0 {
-            ui::label_vc(c, &self.text, "…", ar.left + 33.4, ar.top, bh, self.st(14.0, 600, "text-default"), 14.0);
-        } else {
-            ui::label_vc(c, &self.text, "Ajouter des amis", ar.left + 33.4, ar.top, bh, self.st(14.0, 600, "text-default"), ar.right - ar.left - 34.6 - 8.0);
+            let pr = Rect::from_xywh(sr.left - 6.0 - 56.0, by, 56.0, bh);
+            ui::rrect(c, pr, 12.0, self.theme.c("ig-surface2"));
+            ui::stroke_rrect(c, pr.with_inset((0.5, 0.5)), 12.0, 1.0, self.theme.c("ig-line"));
+            self.icons.draw(c, "EnvelopeIcon", pr.left + 9.0, pr.top + 10.0, 18.0, self.theme.c("ig-soft"));
+            ui::label_vc(c, &self.text, &nreq.to_string(), pr.left + 32.0, pr.top, bh, self.st(14.0, 700, "text-strong"), 20.0);
+            ui::circle(c, pr.right - 3.0, pr.top + 3.0, 5.0, self.theme.c("ig-accent"));
+            self.hits.push((pr, Action::Req(requests::RA::OpenList)));
         }
-        self.hits.push((ar, Action::Friends(friends::FA::Open)));
-        let mut y = by + bh + 9.8;
+        let by = by + 12.0;
+        let bh = 30.0;
+        let mut y = by + bh + 16.0;
         // rangée horizontale de cartes : amis / correspondants en jeu, puis ceux qui ont un statut personnalisé (jamais les hors ligne)
         let cartes = self.cartes_accueil();
         if !cartes.is_empty() {
@@ -338,23 +422,24 @@ impl App {
         for id in need { self.preview_req.insert(id); self.cmd(Command::FetchPreview { channel: id }); }
         // découpage : la liste défile sous l'en-tête fixe (titre, boutons, rangée de cartes)
         c.save();
-        c.clip_rect(Rect::from_xywh(PANEL_X, list_top, self.w - PANEL_X, (self.h - self.inset_bottom - list_top).max(0.0)), None, true);
+        let list_bottom = self.h - self.inset_bottom - self.nav_h();
+        c.clip_rect(Rect::from_xywh(0.0, list_top, self.w, (list_bottom - list_top).max(0.0)), None, true);
         let mut ry = list_top - self.sc_dms.offset;
         let me = self.store.me.as_ref().map(|m| m.id);
         for dm in &dms {
-            let row_h = 55.4;
+            let row_h = 66.0;
             if ry > self.h { break; }
             if ry + row_h > list_top - 60.0 {
                 let dim = self.store.chan_muted(dm.id);
                 if dim { c.save_layer_alpha(None, 115); }
                 // zone de la ligne posée avant le dessin : la pastille de tag, dessinée dessus, reste touchable
-                self.hits.push((Rect::from_xywh(PANEL_X, ry, w - PANEL_X, row_h), Action::OpenChannel(dm.id)));
+                self.hits.push((Rect::from_xywh(0.0, ry, w, row_h), Action::OpenChannel(dm.id)));
                 self.dm_row(c, dm, left, ry, right, me);
                 if dim { c.restore(); }
             }
-            self.req.dm_hits.push((Rect::from_xywh(PANEL_X, ry, w - PANEL_X, row_h), dm.id));
+            self.req.dm_hits.push((Rect::from_xywh(0.0, ry, w, row_h), dm.id));
             // avatar d'un MP : feuille de profil
-            if let (ChannelType::Dm, Some(u)) = (dm.kind, dm.recipients.first()) { self.hits.push((Rect::from_xywh(left - 6.0, ry + 4.0, 44.0, 46.0), Action::Profile(profile::PA::Open(u.id, None)))); }
+            if let (ChannelType::Dm, Some(u)) = (dm.kind, dm.recipients.first()) { self.hits.push((Rect::from_xywh(left - 4.0, ry + 8.0, 52.0, 50.0), Action::Profile(profile::PA::Open(u.id, None)))); }
             ry += row_h;
         }
         // « Inviter plus d'amis » : partage d'un lien d'invitation d'ami (endpoint non confirmé : « Bientôt »)
@@ -368,7 +453,12 @@ impl App {
             ry += 48.0;
         }
         c.restore();
-        self.sc_dms.max = (ry + self.sc_dms.offset - list_top - (self.h - list_top - 100.0)).max(0.0);
+        self.sc_dms.max = (ry + self.sc_dms.offset - list_top - (list_bottom - list_top) + 80.0).max(0.0);
+        // bouton flottant : nouveau message
+        let fab = Rect::from_xywh(w - 18.0 - 58.0, list_bottom - 58.0 - 6.0, 58.0, 58.0);
+        self.fond_primaire(c, fab, 20.0);
+        self.icons.draw(c, "PencilIcon", fab.left + 17.0, fab.top + 17.0, 24.0, self.theme.c("ig-on-accent"));
+        self.hits.push((fab, Action::Friends(friends::FA::OpenNouveau)));
     }
 
     /// Amis et correspondants à afficher dans la rangée de cartes : activité d'abord, puis statut personnalisé.
@@ -388,10 +478,10 @@ impl App {
     /// Une carte de la rangée : image carrée (jeu ou emoji du statut) à gauche, avatar, nom et texte à droite.
     fn carte_accueil(&mut self, c: &Canvas, u: &User, a: &Activity, x: f32, y: f32, cw: f32, ch: f32) {
         let cr = Rect::from_xywh(x, y, cw, ch);
-        ui::rrect(c, cr, 20.0, self.theme.c("background-surface-high"));
-        ui::stroke_rrect(c, cr.with_inset((0.45, 0.45)), 20.0, 0.9, white(0.08));
+        ui::rrect(c, cr, 15.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, cr.with_inset((0.5, 0.5)), 15.0, 1.0, self.theme.c("ig-line"));
         let art = Rect::from_xywh(cr.left + 8.8, cr.top + 8.0, 70.5, 70.5);
-        ui::rrect(c, art, 9.0, self.theme.c("background-mod-normal"));
+        ui::rrect(c, art, 12.0, self.theme.c("ig-surface2"));
         if a.kind == 4 {
             match a.emoji.as_ref() {
                 Some(e) if e.id.is_some() => {
@@ -407,7 +497,7 @@ impl App {
             let gi = if self.icons.has("GameControllerIcon") { "GameControllerIcon" } else { "AppsIcon" };
             self.icons.draw(c, gi, art.left + 19.0, art.top + 19.0, 32.0, self.theme.c("icon-muted"));
         }
-        ui::stroke_rrect(c, art, 9.0, 0.9, white(0.12));
+        ui::stroke_rrect(c, art.with_inset((0.5, 0.5)), 12.0, 1.0, self.theme.c("ig-line"));
         let tx = art.right + 9.8;
         self.avatar(c, u, tx, cr.top + 8.0, 28.0, true);
         let nom_w = cr.right - tx - 12.0;
@@ -422,25 +512,26 @@ impl App {
     }
 
     fn dm_row(&mut self, c: &Canvas, dm: &Channel, left: f32, ry: f32, right: f32, me: Option<Id>) {
-        let avatar_y = ry + 12.2;
-        let name_bl = ry + 13.0 + 11.7;
-        let sub_bl = name_bl + 19.0;
+        let avatar_y = ry + 11.0;
+        let name_bl = ry + 29.0;
+        let sub_bl = name_bl + 20.0;
         let is_group = dm.kind == ChannelType::GroupDm;
         if is_group {
             let r = dm.recipients.clone();
-            if let Some(a) = r.first() { self.avatar(c, a, left, avatar_y - 2.8, 19.6, false); }
+            if let Some(a) = r.first() { self.avatar(c, a, left, avatar_y, 30.0, false); }
             if let Some(b) = r.get(1) {
-                let (bx, by) = (left + 12.0, avatar_y - 2.8 + 11.7);
-                ui::circle(c, bx + 9.8, by + 9.8, 9.8 + 2.2, self.theme.c("background-base-low"));
-                self.avatar(c, b, bx, by, 19.6, false);
+                let (bx, by) = (left + 16.0, avatar_y + 16.0);
+                ui::circle(c, bx + 15.0, by + 15.0, 15.0 + 2.5, self.theme.c("ig-bg"));
+                self.avatar(c, b, bx, by, 30.0, false);
             }
         } else if let Some(u) = dm.recipients.first().cloned() {
-            self.avatar(c, &u, left, avatar_y - 2.8, 32.0, true);
+            self.avatar(c, &u, left, avatar_y, 46.0, true);
         }
-        let tx = left + 32.0 + 10.7;
+        let tx = left + 46.0 + 12.0;
         // horodatage + épingle à droite
         let ts = dm.last_message_id.map(|m| self.clock.short_ago(m.timestamp_ms() as i64)).unwrap_or_default();
-        let st_t = self.st(12.0, 500, "text-muted");
+        let unread = self.store.unread(dm);
+        let st_t = if unread { self.st(11.5, 700, "ig-accent") } else { self.st(11.5, 500, "text-muted") };
         let tw = ui::label_bl_right(c, &self.text, &ts, right - 4.3, name_bl - 1.8, st_t);
         let mut name_right = right - 4.3 - tw - 6.0;
         if self.store.pinned_dms.contains(&dm.id) {
@@ -452,11 +543,10 @@ impl App {
             ChannelType::GroupDm => (dm.name.clone().unwrap_or_else(|| dm.recipients.iter().map(|u| u.display_name()).collect::<Vec<_>>().join(", ")), None),
             _ => (dm.recipients.first().map(|u| u.display_name().to_string()).unwrap_or_default(), dm.recipients.first().cloned()),
         };
-        let unread = self.store.unread(dm);
-        let name_st = self.st(16.0, if unread { 600 } else { 500 }, if unread { "text-strong" } else { "text-muted" });
+        let name_st = self.st(15.0, 700, "text-strong");
         ui::label_bl(c, &self.text, &title, tx, name_bl, name_st, (name_right - tx).max(10.0));
         // sous-titre : statut perso (bots), jeu, ou dernier message
-        let sub_st = self.st(15.0, 500, "text-muted");
+        let sub_st = if unread { self.st(13.5, 500, "text-subtle") } else { self.st(13.5, 400, "text-muted") };
         let mut sx = tx;
         let maxw = right - tx - self.dm_row_badge(c, dm, right, sub_bl);
         if let Some(u) = &user {
@@ -493,45 +583,7 @@ impl App {
         }
     }
 
-    fn draw_user_panel(&mut self, c: &Canvas) {
-        let Some(me) = self.store.me.clone() else { return };
-        let w = self.w;
-        let bottom = self.h - self.inset_bottom - 8.0;
-        let r = Rect::from_xywh(16.0, bottom - 56.0, w - 32.0, 56.0);
-        ui::rrect(c, r, 20.0, self.theme.c("background-surface-high"));
-        ui::stroke_rrect(c, r.with_inset((0.45, 0.45)), 20.0, 0.9, white(0.12));
-        // avatar débordant
-        let asz = 52.0;
-        let ax = r.left - 1.2; let ay = r.top + (r.height() - asz) / 2.0 + 1.0;
-        self.avatar(c, &me, ax, ay, asz, false);
-        self.status_dot(c, me.id, ax, ay, asz);
-        let tx = r.left + 71.3 - 16.0 + 16.0 - 16.0 + 16.0;
-        let tx = tx.max(ax + asz + 12.0);
-        let nst = self.st(16.0, 800, "text-strong");
-        let nw = ui::label_bl(c, &self.text, me.display_name(), tx, r.top + 24.4, nst, 120.0);
-        let nx = tx + nw + 5.0;
-        self.icons.draw(c, "ChevronSmallDownIcon", nx, r.top + 9.0, 18.0, self.theme.c("icon-default"));
-        if let Some(cs) = self.store.custom_status(me.id).cloned() {
-            let mut sx = tx;
-            if let Some((e, anim)) = cs.emoji.as_ref().and_then(|e| e.id.map(|i| (i, e.animated))) {
-                self.dessiner_emoji(c, e, anim, Rect::from_xywh(sx - 0.6, r.top + 31.0, 14.6, 14.6));
-                sx += 19.0;
-            }
-            let mut st = self.st(14.0, 600, "text-muted"); st.italic = true;
-            ui::label_bl(c, &self.text, cs.state.as_deref().unwrap_or(""), sx, r.top + 47.9, st, r.right - sx - 70.0);
-        }
-        // cloche
-        let br = Rect::from_xywh(r.right - 11.7 - 52.5, r.top + 13.4, 52.5, 30.6);
-        ui::rrect(c, br, 10.0, ui::alpha(Color::BLACK, 0.55));
-        self.icons.draw(c, "BellIcon", br.left + 8.0, br.top + 5.5, 19.5, Color::WHITE);
-        // comme l'officiel : la cloche ne compte que les demandes d'ami reçues (type 3)
-        let total = self.store.relationships.iter().filter(|r| r.kind == 3).count() as u32;
-        if total > 0 { self.badge(c, br.left + 36.5, br.top + 15.0, total, Color::TRANSPARENT); }
-        self.hits.push((r, Action::Tab(Tab::You)));
-        self.hits.push((br.with_outset((6.0, 8.0)), Action::Tab(Tab::Notifications)));
-    }
-
-    pub(crate) fn status_dot(&self, c: &Canvas, uid: Id, x: f32, y: f32, size: f32) { self.status_dot_sur(c, uid, x, y, size, self.theme.c("background-base-low")); }
+    pub(crate) fn status_dot(&self, c: &Canvas, uid: Id, x: f32, y: f32, size: f32) { self.status_dot_sur(c, uid, x, y, size, self.theme.c("ig-bg")); }
     /// Pastille de statut ; `fond` : couleur de l'anneau (fond derrière l'avatar). Grands avatars : pastille
     /// proportionnellement plus petite (profil, avatar 80 → ~16 dp, mesuré sur l'officiel).
     pub(crate) fn status_dot_sur(&self, c: &Canvas, uid: Id, x: f32, y: f32, size: f32, fond: Color) {

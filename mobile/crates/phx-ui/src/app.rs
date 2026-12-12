@@ -106,6 +106,8 @@ mod nouveau;
 mod tiroir;
 #[path = "menus.rs"]
 mod menus;
+#[path = "ignis.rs"]
+mod ignis;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Input {
@@ -292,7 +294,6 @@ pub struct App {
     menus: menus::Menus,
 }
 
-const RAIL_W: f32 = 72.0;
 const HEADER_H: f32 = 56.0;
 
 impl App {
@@ -634,7 +635,7 @@ impl App {
                     ScrollTarget::Comptes => { self.sc_comptes.drag(-dy); self.sc_comptes.clamp(); }
                     ScrollTarget::Chat => self.sc_chat.drag(dy),
                     ScrollTarget::Channels => self.sc_channels.drag(-dy),
-                    ScrollTarget::Guilds => self.sc_guilds.drag(-dy),
+                    ScrollTarget::Guilds => { self.sc_guilds.drag(-dx); self.sc_guilds.clamp(); }
                     ScrollTarget::Dms => self.sc_dms.drag(-dy),
                     ScrollTarget::Emoji => self.ux.picker_scroll.drag(-dy),
                     ScrollTarget::Members => self.gui.members_scroll.drag(-dy),
@@ -672,7 +673,7 @@ impl App {
                 if p.moved {
                     let v = vel.clamp(-8000.0, 8000.0);
                     match p.target { ScrollTarget::Chat => self.sc_chat.vel = v, ScrollTarget::Channels => self.sc_channels.vel = -v,
-                        ScrollTarget::Guilds => self.sc_guilds.vel = -v, ScrollTarget::Dms => self.sc_dms.vel = -v, ScrollTarget::Emoji => self.ux.picker_scroll.vel = -v, ScrollTarget::Members => self.gui.members_scroll.vel = -v, ScrollTarget::Requests => self.req.scroll.vel = -v, ScrollTarget::Settings => self.set.scroll.vel = -v, ScrollTarget::Notifs => self.notifs.scroll.vel = -v, ScrollTarget::You => self.you.scroll.vel = -v, _ => {} }
+                        ScrollTarget::Guilds => self.sc_guilds.vel = -vx.clamp(-8000.0, 8000.0), ScrollTarget::Dms => self.sc_dms.vel = -v, ScrollTarget::Emoji => self.ux.picker_scroll.vel = -v, ScrollTarget::Members => self.gui.members_scroll.vel = -v, ScrollTarget::Requests => self.req.scroll.vel = -v, ScrollTarget::Settings => self.set.scroll.vel = -v, ScrollTarget::Notifs => self.notifs.scroll.vel = -v, ScrollTarget::You => self.you.scroll.vel = -v, _ => {} }
                     return;
                 }
                 let _ = p.t;
@@ -808,7 +809,8 @@ impl App {
         if self.chat.is_some() && self.chat_anim.value > 0.5 { return if y > self.inset_top + HEADER_H { ScrollTarget::Chat } else { ScrollTarget::None }; }
         if self.tab == Tab::Notifications { return ScrollTarget::Notifs; }
         if self.tab == Tab::You { return ScrollTarget::You; }
-        if x < RAIL_W { return ScrollTarget::Guilds; }
+        if let Some(d) = self.dock_zone() { if x >= d.left && x < d.right && y >= d.top && y < d.bottom { return ScrollTarget::Guilds; } }
+        if y > self.h - self.inset_bottom - self.nav_h() + 4.0 { return ScrollTarget::None; }
         if let Some(z) = self.cartes_zone { if (self.fav.ouvert || self.sel_guild.is_none() || self.tab == Tab::Messages) && x >= z.left && x < z.right && y >= z.top && y < z.bottom { return ScrollTarget::Cartes; } }
         if self.fav.ouvert || self.sel_guild.is_none() || self.tab == Tab::Messages { ScrollTarget::Dms } else { ScrollTarget::Channels }
     }
@@ -858,7 +860,7 @@ impl App {
             Action::OpenChannel(c) => self.open_channel(c),
             Action::CloseChat => self.close_chat(),
             Action::ToggleCategory(c) => { if !self.collapsed.remove(&c) { self.collapsed.insert(c); } }
-            Action::Tab(t) => { self.tab = t; }
+            Action::Tab(t) => { if t != Tab::Servers || self.tab != Tab::Servers { self.fav.ouvert = false; } self.tab = t; }
             Action::IgnorerInteraction(n) => self.store.interaction_ignorer(&n),
             Action::Ignorer(ch, id) => { if let Some(ms) = self.store.messages.get_mut(&ch) { ms.list.retain(|m| m.id != id); } }
             Action::Slash(a) => self.choisir_slash(a),
@@ -1038,8 +1040,8 @@ impl App {
     fn blink_on(&self) -> bool { !self.cursor_blink || (self.t0.elapsed().as_millis() / 530).is_multiple_of(2) }
 
     fn button(&mut self, c: &Canvas, r: Rect, label: &str, bg: Color, fg: Color, a: Action) {
-        ui::rrect(c, r, 8.0, bg);
-        ui::label_centered(c, &self.text, label, r, Style::new(16.0, 600, fg), Some(1));
+        self.fond_bouton(c, r, 14.0, bg);
+        ui::label_centered(c, &self.text, label, r, Style::new(15.0, 700, fg), Some(1));
         self.hits.push((r, a));
     }
 
@@ -1059,6 +1061,7 @@ impl App {
                 Tab::Notifications => self.draw_notifs(c),
                 Tab::You => { self.draw_you(c); if self.profile.user.is_none() { self.draw_toast_profil(c); } }
             }
+            self.draw_nav(c);
             self.draw_friends_layer(c);
             self.draw_rech_layer(c);
             c.restore();
@@ -1126,36 +1129,39 @@ impl App {
     pub(crate) fn draw_guild_panel(&mut self, c: &Canvas, panel_top: f32) {
         let (w, h) = (self.w, self.h);
         let top = panel_top - 4.0;
-        let bottom = h - self.inset_bottom - 72.0;
+        let bottom = h - self.inset_bottom - self.nav_h();
         let px = home::RAIL;
         let Some(gid) = self.sel_guild else { return };
         let Some(g) = self.store.guild(gid).cloned() else { return };
         c.save();
-        // en-tête du serveur
-        let mut y = top + 16.0;
-        let tw = ui::label(c, &self.text, &g.name, px + 16.0, y, self.st(20.0, 700, "mobile-text-heading-primary"), w - px - 56.0);
-        self.hits.push((Rect::from_xywh(px, y - 8.0, w - px, 64.0), Action::Guild(guild::GA::Open(gid))));
-        self.icons.draw(c, "ChevronSmallRightIcon", px + 16.0 + tw + 2.0, y + 2.0, 20.0, self.theme.c("icon-muted"));
-        y += 30.0;
-        let mc = format!("{} membres", g.member_count);
-        ui::label(c, &self.text, &mc, px + 16.0, y, self.st(12.0, 500, "text-muted"), w - px - 32.0);
-        y += 26.0;
-        // barre de recherche + inviter + événements
-        let sr = Rect::from_xywh(px + 16.0, y, w - px - 16.0 - 16.0 - 2.0 * 44.0, 36.0);
-        ui::rrect(c, sr, 18.0, self.theme.c("background-base-lowest"));
-        self.icons.draw(c, "MagnifyingGlassIcon", sr.left + 12.0, y + 9.0, 18.0, self.theme.c("icon-muted"));
-        ui::label_vc(c, &self.text, "Rechercher", sr.left + 36.0, y, 36.0, self.st(14.0, 500, "text-muted"), sr.width() - 44.0);
+        // en-tête du serveur : icône (lueur), nom et chevron, en ligne / membres ; inviter, événements
+        let ic = Rect::from_xywh(16.0, top + 8.0, 44.0, 44.0);
+        ui::shadow(c, ic, 15.0, self.theme.c("ig-glow"), 20.0, 4.0);
+        self.guild_icon_pub(c, &g, ic);
+        let tx = ic.right + 12.0;
+        let boutons = 2.0 * 38.0 + 6.0;
+        let tw = ui::label_bl(c, &self.text, &g.name, tx, ic.top + 20.0, self.st(18.0, 800, "text-strong"), w - tx - boutons - 40.0);
+        self.icons.draw(c, "ChevronSmallDownIcon", tx + tw + 2.0, ic.top + 5.0, 18.0, self.theme.c("ig-muted"));
+        self.hits.push((Rect::from_xywh(0.0, top, w - boutons - 24.0, 60.0), Action::Guild(guild::GA::Open(gid))));
+        let en_ligne = g.members.iter().filter(|m| m.user.as_ref().map(|u| self.store.status(u.id) != "offline").unwrap_or(false)).count();
+        let sous = if en_ligne > 0 { format!("{en_ligne} en ligne · {} membres", g.member_count) } else { format!("{} membres", g.member_count) };
+        if en_ligne > 0 { ui::circle(c, tx + 3.5, ic.top + 34.5, 3.5, self.theme.c("ig-ok")); }
+        ui::label_bl(c, &self.text, &sous, tx + if en_ligne > 0 { 12.0 } else { 0.0 }, ic.top + 39.0, self.st(12.0, 500, "text-muted"), w - tx - boutons - 32.0);
+        let br = Rect::from_xywh(w - 16.0 - 38.0, ic.top + 3.0, 38.0, 38.0);
+        self.boite_icone(c, br, "UserPlusIcon", Action::Guild(guild::GA::Open(gid)));
+        // inviter : même entrée que le menu du serveur (l'invitation y est proposée)
+        let er = Rect::from_xywh(br.left - 6.0 - 38.0, br.top, 38.0, 38.0);
+        self.boite_icone(c, er, "CalendarIcon", Action::Evts(evenements::EA::Open(gid)));
+        let mut y = ic.bottom + 12.0;
+        // recherche
+        let sr = Rect::from_xywh(16.0, y, w - 32.0, 42.0);
+        ui::rrect(c, sr, 13.0, self.theme.c("ig-surface2"));
+        ui::stroke_rrect(c, sr.with_inset((0.5, 0.5)), 13.0, 1.0, self.theme.c("ig-line"));
+        self.icons.draw(c, "MagnifyingGlassIcon", sr.left + 13.0, sr.top + 13.0, 16.0, self.theme.c("ig-muted"));
+        ui::label_vc(c, &self.text, "Aller à… ou chercher", sr.left + 38.0, sr.top, 42.0, self.st(14.0, 400, "text-muted"), sr.width() - 50.0);
         self.hits.push((sr, Action::Rech(recherche::RA::Open)));
-        for (k, ic) in ["UserPlusIcon", "CalendarIcon"].iter().enumerate() {
-            let bx = sr.right + 8.0 + k as f32 * 44.0;
-            ui::circle(c, bx + 18.0, y + 18.0, 18.0, self.theme.c("background-base-lowest"));
-            let icon = if self.icons.has(ic) { *ic } else { "FriendsIcon" };
-            self.icons.draw(c, icon, bx + 9.0, y + 9.0, 18.0, self.theme.c("icon-default"));
-            if k == 1 { self.hits.push((Rect::from_xywh(bx - 2.0, y - 2.0, 40.0, 40.0), Action::Evts(evenements::EA::Open(gid)))); }
-        }
-        y += 52.0;
+        y += 42.0 + 10.0;
         let list_top = y;
-        ui::fill(c, Rect::from_xywh(px, list_top - 8.0, w - px, 1.0), self.theme.c("background-mod-subtle"));
         // liste des salons
         c.clip_rect(Rect::from_xywh(px, list_top - 7.0, w - px, bottom - list_top + 7.0), None, true);
         let mut cats: Vec<&Channel> = g.channels.iter().filter(|c| c.kind == ChannelType::GuildCategory).collect();
@@ -1166,11 +1172,15 @@ impl App {
         // ligne « N événements » en tête de liste (comme l'officiel)
         let nev = self.store.events_of(gid).len();
         if nev > 0 {
-            let r = Rect::from_xywh(px + 8.0, yy, w - px - 16.0, 40.0);
-            self.icons.draw(c, "CalendarIcon", r.left + 8.0, yy + 10.0, 20.0, self.theme.c("channels-default"));
-            ui::label_vc(c, &self.text, &if nev == 1 { "1 événement".to_string() } else { format!("{nev} événements") }, r.left + 40.0, yy, 40.0, self.st(16.0, 500, "channels-default"), r.width() - 48.0);
+            let r = Rect::from_xywh(px + 12.0, yy, w - px - 24.0, 52.0);
+            ui::rrect(c, r, 15.0, self.theme.c("ig-surface"));
+            ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 15.0, 1.0, self.theme.c("ig-line"));
+            let fi = Rect::from_xywh(r.left + 8.0, r.top + 8.0, 36.0, 36.0);
+            self.fond_primaire(c, fi, 12.0);
+            self.icons.draw(c, "CalendarIcon", fi.left + 9.0, fi.top + 9.0, 18.0, Color::WHITE);
+            ui::label_vc(c, &self.text, &if nev == 1 { "1 événement".to_string() } else { format!("{nev} événements") }, fi.right + 10.0, r.top, 52.0, self.st(14.0, 700, "text-strong"), r.width() - 70.0);
             self.hits.push((r, Action::Evts(evenements::EA::Open(gid))));
-            yy += 44.0;
+            yy += 60.0;
         }
         let mut rows: Vec<(Option<Id>, &Channel)> = vec![];
         let mut orphans: Vec<&Channel> = g.channels.iter().filter(|c| c.parent_id.is_none() && c.kind != ChannelType::GuildCategory).collect();
@@ -1190,12 +1200,12 @@ impl App {
         rows.retain(|(_, c)| c.kind != ChannelType::GuildCategory || pleines.contains(&c.id));
         for (_cat, ch) in rows {
             if ch.kind == ChannelType::GuildCategory {
-                yy += 12.0;
+                yy += 8.0;
                 let collapsed = self.collapsed.contains(&ch.id);
-                let col = self.theme.c("channels-default");
-                let name = ch.name.clone().unwrap_or_default();
-                let lw = ui::label_vc(c, &self.text, &name, px + 16.0, yy, 28.0, Style::new(14.0, 600, col), w - px - 60.0);
-                self.icons.draw(c, if collapsed { "ChevronSmallRightIcon" } else { "ChevronSmallDownIcon" }, px + 16.0 + lw + 2.0, yy + 6.0, 16.0, col);
+                let col = self.theme.c(if collapsed { "ig-soft" } else { "ig-muted" });
+                let name = ch.name.clone().unwrap_or_default().to_uppercase();
+                self.icons.draw(c, if collapsed { "ChevronSmallRightIcon" } else { "ChevronSmallDownIcon" }, px + 16.0, yy + 7.0, 14.0, col);
+                ui::label_vc(c, &self.text, &name, px + 34.0, yy, 28.0, Style::new(11.0, 700, col), w - px - 60.0);
                 self.hits.push((Rect::from_xywh(px, yy, w - px, 28.0), Action::ToggleCategory(ch.id)));
                 yy += 30.0;
                 continue;
@@ -1203,20 +1213,24 @@ impl App {
             // catégorie repliée : restent visibles le salon sélectionné et les salons non lus
             if let Some(p) = ch.parent_id { if self.collapsed.contains(&p) && sel_ch != Some(ch.id) && !self.store.channel_unread(ch.id) { continue; } }
             let sel = sel_ch == Some(ch.id);
-            let r = Rect::from_xywh(px + 8.0, yy, w - px - 16.0, 40.0);
-            if sel { ui::rrect(c, r, 8.0, self.theme.c("background-mod-normal")); }
+            let r = Rect::from_xywh(px + 12.0, yy, w - px - 24.0, 42.0);
+            if sel {
+                ui::rrect(c, r, 12.0, self.theme.c("ig-surface2"));
+                let (cols, pos) = self.theme.flamme();
+                ui::grad_rrect(c, Rect::from_xywh(r.left - 4.0, r.top + 10.0, 3.0, r.height() - 20.0), 1.5, &cols, &pos);
+            }
             let dim = self.store.channel_muted(ch);
             if dim { c.save_layer_alpha(None, 115); }
             let (unread, badge_w) = self.channel_row_unread(c, ch, r, px);
             let icon = match ch.kind { ChannelType::GuildVoice => "VoiceNormalIcon", ChannelType::GuildAnnouncement => "AnnouncementsIcon", ChannelType::GuildForum => "ForumIcon", ChannelType::GuildStageVoice => "StageIcon", _ => "TextIcon" };
             let icon = if self.icons.has(icon) { icon } else { "TextIcon" };
-            let col = self.theme.c(if sel || unread { "interactive-text-active" } else { "channels-default" });
-            self.icons.draw(c, icon, px + 20.0, yy + 10.0, 20.0, col);
-            ui::label_vc(c, &self.text, ch.name.as_deref().unwrap_or(""), px + 48.0, yy, 40.0, Style::new(16.0, if unread { 600 } else { 500 }, col), w - px - 64.0 - badge_w);
+            let col = self.theme.c(if sel || unread { "ig-text" } else { "ig-soft" });
+            self.icons.draw(c, icon, px + 22.0, yy + 12.0, 18.0, self.theme.c("ig-muted"));
+            ui::label_vc(c, &self.text, ch.name.as_deref().unwrap_or(""), px + 51.0, yy, 42.0, Style::new(15.0, if sel || unread { 600 } else { 500 }, col), w - px - 72.0 - badge_w);
             if ch.kind != ChannelType::GuildVoice { self.hits.push((r, Action::OpenChannel(ch.id))); }
             if dim { c.restore(); }
             self.req.chan_hits.push((r, ch.id));
-            yy += 40.0 + 2.0;
+            yy += 42.0 + 2.0;
             yy = self.draw_thread_rows(c, ch.id, yy, px, sel_ch);
         }
         self.sc_channels.max = (yy - start + 16.0 - (bottom - list_top)).max(0.0);

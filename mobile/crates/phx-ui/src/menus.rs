@@ -336,23 +336,25 @@ impl App {
         self.hits.clear();
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), Color::from_argb((p * 130.0) as u8, 0, 0, 0));
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, h), Action::Menus(MeA::PopupFermer)));
-        let left = RAIL_W - 1.0;
+        let left = 12.0;
         let pw = w - 12.0 - left;
         let tp = text::simple(&self.text, &g.name, self.st(18.0, 600, "text-strong"), pw - 40.0, Some(2), TextAlign::Left);
         let th = tp.height() + 28.0;
         const SEP: f32 = 4.0;
         const RH: f32 = 46.5;
         let ph = th + SEP + 3.0 * RH;
-        let top = (ydoigt - 28.0).clamp(self.inset_top + 8.0, (h - self.inset_bottom - ph - 8.0).max(self.inset_top + 8.0));
+        // le dock est en bas : le menu s'ouvre au-dessus du doigt
+        let top = (ydoigt - ph - 40.0).clamp(self.inset_top + 8.0, (h - self.inset_bottom - ph - 8.0).max(self.inset_top + 8.0));
         let r = Rect::from_xywh(left, top, pw, ph);
         c.save();
         // apparition : léger zoom depuis le coin du côté de l'icône
         let s = 0.92 + 0.08 * p;
         c.translate((left, top + 20.0)); c.scale((s, s)); c.translate((-left, -(top + 20.0)));
-        ui::rrect(c, r.with_outset((0.5, 0.5)), 13.0, Color::from_argb((p * 110.0) as u8, 255, 255, 255));
-        ui::rrect(c, r, 12.5, ui::alpha(self.theme.c("background-surface-high"), 1.0));
+        ui::shadow(c, r, 18.0, Color::from_argb((p * 110.0) as u8, 0, 0, 0), 30.0, 10.0);
+        ui::rrect(c, r, 18.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 18.0, 1.0, self.theme.c("ig-line"));
         c.save();
-        c.clip_rrect(skia_safe::RRect::new_rect_xy(r, 12.5, 12.5), None, true);
+        c.clip_rrect(skia_safe::RRect::new_rect_xy(r, 18.0, 18.0), None, true);
         tp.paint(c, skia_safe::Point::new(r.left + 20.0, r.top + 14.0));
         ui::fill(c, Rect::from_xywh(r.left, r.top + th, pw, SEP), self.theme.c("background-mod-strong"));
         // fond de la carte (neutre) AVANT les lignes : la dernière zone ajoutée l'emporte
