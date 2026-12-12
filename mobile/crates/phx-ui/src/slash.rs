@@ -1,6 +1,6 @@
 //! Commandes slash : popup « / » groupé par application (récentes en tête), saisie des options sous forme de
 //! pastilles (requises d'abord, facultatives ensuite), validation typée, autocomplétion, envoi (interaction type 2).
-//! Format de l'API (docs.discord.food) : POST /interactions {type 2|4, application_id, guild_id, channel_id,
+//! Format de l'API : POST /interactions {type 2|4, application_id, guild_id, channel_id,
 //! session_id, nonce, data{version, id, name, type, options, application_command, attachments}}.
 //! Supposé : le nom de l'évènement gateway de l'autocomplétion (APPLICATION_COMMAND_AUTOCOMPLETE_RESPONSE),
 //! l'ordre des commandes dans le popup officiel, la persistance des récentes (ici seulement pour la session).
@@ -38,7 +38,7 @@ pub(super) struct Slash {
 }
 
 /// Geste en cours sur le popup (ou la feuille d'un menu).
-struct Doigt { y: f32, sy: f32, sx: f32, moved: bool, menu: bool, samples: Vec<(f32, Instant)> }
+struct Doigt { y: f32, sy: f32, sx: f32, moved: bool, samples: Vec<(f32, Instant)> }
 
 /// Nombre de commandes récentes gardées par serveur.
 pub(super) const RECENTS_MAX: usize = 10;
@@ -98,7 +98,7 @@ pub(super) fn utilisable(cmd: &Value, ctx: &Contexte) -> bool {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Choix {
+pub(crate) enum Choix {
     Commande(Value),
     /// Commande et chemin de sous-commandes (liste aplatie du popup).
     Entree(Value, Vec<Value>),
@@ -405,7 +405,7 @@ impl Slash {
     fn nonce(&mut self) -> String {
         self.compteur += 1;
         let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0);
-        Id::from_timestamp_ms(ms.max(DISCORD_EPOCH_MS), self.compteur).0.to_string()
+        Id::from_timestamp_ms(ms.max(ID_EPOCH_MS), self.compteur).0.to_string()
     }
 }
 
@@ -845,8 +845,8 @@ impl App {
                 self.slash.sc = Scroll::default();
                 self.slash.filtre = filtre.clone();
             }
-            if !self.slash.index.contains_key(&guild) {
-                self.slash.index.insert(guild, Value::Null);
+            if let std::collections::hash_map::Entry::Vacant(e) = self.slash.index.entry(guild) {
+                e.insert(Value::Null);
                 self.cmd(Command::IndexCommandes { guild });
             }
             let index = self.slash.index[&guild].clone();
@@ -1041,7 +1041,7 @@ impl App {
             Input::Down { x, y } if x >= zone.left && x < zone.right && y >= zone.top && y < zone.bottom => {
                 self.slash.sc.dragging = true;
                 self.slash.sc.vel = 0.0;
-                self.slash.doigt = Some(Doigt { y, sy: y, sx: x, moved: false, menu, samples: vec![(y, Instant::now())] });
+                self.slash.doigt = Some(Doigt { y, sy: y, sx: x, moved: false, samples: vec![(y, Instant::now())] });
             }
             Input::Move { x, y } => {
                 let Some(d) = self.slash.doigt.as_mut() else { return false };

@@ -17,7 +17,7 @@ import java.io.OutputStream;
 
 /**
  * Médias pour le code natif (appelé via PhoenixActivity) : lecture audio (MediaPlayer, un seul à la
- * fois), enregistrement d'image dans Pictures/Discord (MediaStore), partage (ACTION_SEND via
+ * fois), enregistrement d'image dans Pictures/Fenix (MediaStore), partage (ACTION_SEND via
  * MediaProvider) et vidéo dans le lecteur système (ACTION_VIEW). La progression est renvoyée au natif
  * toutes les 200 ms par PhoenixActivity.onMediaState (0 lecture, 1 pause, 2 fin, 3 erreur).
  */
@@ -73,7 +73,7 @@ final class Media {
         key = null;
     }
 
-    /** Copie une image dans la galerie (Pictures/Discord), hors du thread UI. */
+    /** Copie une image dans la galerie (Pictures/Fenix), hors du thread UI. */
     void save(final String path, final String name, final String mime) {
         final boolean video = mime != null && mime.startsWith("video/");
         new Thread(() -> {
@@ -84,12 +84,12 @@ final class Media {
                 v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
                 Uri coll;
                 if (android.os.Build.VERSION.SDK_INT >= 29) {
-                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, video ? "Movies/Discord" : "Pictures/Discord");
+                    v.put(MediaStore.MediaColumns.RELATIVE_PATH, video ? "Movies/Fenix" : "Pictures/Fenix");
                     v.put(MediaStore.MediaColumns.IS_PENDING, 1);
                     coll = video ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
                 } else {
                     // Android 8-9 : écriture directe (permission WRITE_EXTERNAL_STORAGE déclarée pour ces versions)
-                    File dir = new File(android.os.Environment.getExternalStoragePublicDirectory(video ? android.os.Environment.DIRECTORY_MOVIES : android.os.Environment.DIRECTORY_PICTURES), "Discord");
+                    File dir = new File(android.os.Environment.getExternalStoragePublicDirectory(video ? android.os.Environment.DIRECTORY_MOVIES : android.os.Environment.DIRECTORY_PICTURES), "Fenix");
                     dir.mkdirs();
                     v.put(MediaStore.MediaColumns.DATA, new File(dir, name).getAbsolutePath());
                     coll = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI;

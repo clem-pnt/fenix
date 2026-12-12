@@ -22,6 +22,7 @@ pub(super) fn instant(ecoule_s: f32, duree: f32, anime: bool) -> f32 {
     if !anime || duree <= 0.0 { 0.0 } else { ecoule_s % duree }
 }
 
+#[cfg_attr(not(feature = "lottie"), allow(dead_code))] // lus seulement avec la fonction « lottie »
 struct Entree<A> {
     url: String,
     /// `None` : chargement en cours (ou échec si `echec`).
@@ -121,7 +122,7 @@ mod tests {
 
     #[test]
     fn detecte_json() {
-        assert!(est_lottie("https://cdn.discordapp.com/stickers/1.json"));
+        assert!(est_lottie("https://fenix.example/stickers/1.json"));
         assert!(est_lottie("http://x/stickers/1.JSON?size=160"));
         assert!(!est_lottie("http://x/stickers/1.png"));
     }

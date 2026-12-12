@@ -1,7 +1,7 @@
 //! Actions de modérateur sur un membre (carte « Actions de modérateur » de la feuille de profil) :
 //! Gérer (pseudo, rôles, exclusion temporaire), Expulser, Bannir. Chaque écriture demande une confirmation
 //! (feuille dédiée), puis part par `Command::Moderer` (bloquée en lecture seule) ; réponse `Event::Moderation`.
-//! Requêtes (docs Discord, certaines) :
+//! Requêtes (API v9 de l'instance) :
 //! - expulsion : `DELETE /guilds/{g}/members/{u}` ;
 //! - bannissement : `PUT /guilds/{g}/bans/{u} {delete_message_seconds}` ;
 //! - exclusion temporaire : `PATCH /guilds/{g}/members/{u} {communication_disabled_until: ISO | null}` ;

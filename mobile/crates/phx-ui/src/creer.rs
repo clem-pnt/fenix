@@ -18,7 +18,6 @@ const MODELES: [(&str, &str, Option<&str>); 6] = [
     ("GlobeEarthIcon", "Communauté locale", None),
     ("PaintPaletteIcon", "Artistes et créateurs", None),
 ];
-const TERMES: &str = "https://discord.com/guidelines";
 const HDR: f32 = 56.0;
 /// Attente maximale de l'arrivée du serveur (GUILD_CREATE) après la réponse de création.
 const ATTENTE: std::time::Duration = std::time::Duration::from_secs(30);
@@ -114,8 +113,6 @@ impl App {
             Err(m) => { self.creer.busy = false; self.creer.erreur = Some(m); }
         }
     }
-    /// Captcha annulé pendant la création.
-    pub(crate) fn creer_echec(&mut self, msg: &str) { self.creer.busy = false; self.creer.erreur = Some(msg.into()); }
 
     /// Icône choisie dans le sélecteur d'images (recadrage carré comme l'avatar).
     pub(crate) fn creer_icone_choisie(&mut self, fichiers: &[attach::Picked]) -> bool {
@@ -142,7 +139,7 @@ impl App {
             CA::Own => { self.creer.etape = Some(Etape::Genre); self.creer.sc = Scroll::default(); self.creer.erreur = None; }
             CA::ToJoin => { self.creer.etape = Some(Etape::Rejoindre); self.creer.sc = Scroll::default(); self.creer.erreur = None; self.focus = Focus::CreerLien; }
             CA::Kind(_) | CA::SkipKind => {
-                // le type de serveur n'est pas envoyé à Discord (question d'orientation du parcours)
+                // le type de serveur n'est pas envoyé à l'instance (question d'orientation du parcours)
                 if self.creer.nom.is_empty() {
                     let me = self.store.me.as_ref().map(|u| u.display_name().to_string()).unwrap_or_default();
                     self.creer.nom = nom_par_defaut(&me);
@@ -153,12 +150,13 @@ impl App {
             CA::FocusName => self.focus = Focus::CreerNom,
             CA::FocusLink => self.focus = Focus::CreerLien,
             CA::JoinLink => {
-                let Some(code) = links::code_depuis_saisie(&self.creer.lien) else {
+                let Some(code) = links::code_depuis_saisie(&self.creer.lien, &self.cfg.cdn) else {
                     self.creer.erreur = Some("Ce lien d’invitation est invalide.".into()); return;
                 };
                 self.focus = Focus::None;
                 self.creer.anim.target = 0.0;
-                self.open_link_from(&format!("https://discord.gg/{code}"), "Join Guild");
+                let url = self.invite_url(&code);
+                self.open_link(&url);
             }
             CA::Create => {
                 if self.creer.busy { return; }
@@ -300,10 +298,11 @@ impl App {
                 ui::label_vc(c, &self.text, "LIEN D’INVITATION", 16.0, y, 20.0, self.st(12.0, 700, "text-muted"), cw);
                 y += 26.0;
                 let lien = self.creer.lien.clone();
-                self.creer_champ(c, Rect::from_xywh(16.0, y, cw, 48.0), &lien, "https://discord.gg/hTKzmak", Focus::CreerLien, CA::FocusLink);
+                let exemple = self.invite_url("hTKzmak");
+                self.creer_champ(c, Rect::from_xywh(16.0, y, cw, 48.0), &lien, &exemple, Focus::CreerLien, CA::FocusLink);
                 y += 48.0 + 10.0;
                 if let Some(e) = &erreur { y += self.creer_para(c, e, self.st(14.0, 500, "text-feedback-critical"), 16.0, y, cw, TextAlign::Left) + 8.0; }
-                y += self.creer_para(c, "Les invitations ressemblent à hTKzmak, discord.gg/hTKzmak ou https://discord.gg/hTKzmak.", self.st(13.0, 500, "text-muted"), 16.0, y, cw, TextAlign::Left) + 16.0;
+                y += self.creer_para(c, "Une invitation est un code comme hTKzmak, ou un lien d'invitation complet de ton instance.", self.st(13.0, 500, "text-muted"), 16.0, y, cw, TextAlign::Left) + 16.0;
             }
             Etape::Genre => {
                 y += self.creer_para(c, "Dis-nous en plus sur ton serveur", titre, 16.0, y, cw, TextAlign::Center) + 8.0;
@@ -344,11 +343,7 @@ impl App {
                 self.creer_champ(c, Rect::from_xywh(16.0, y, cw, 48.0), &nom, "Nom du serveur", Focus::CreerNom, CA::FocusName);
                 y += 48.0 + 12.0;
                 if let Some(e) = &erreur { y += self.creer_para(c, e, self.st(14.0, 500, "text-feedback-critical"), 16.0, y, cw, TextAlign::Left) + 8.0; }
-                ui::label_centered(c, &self.text, "En créant un serveur, tu acceptes les", Rect::from_xywh(16.0, y, cw, 18.0), self.st(12.0, 500, "text-muted"), Some(1));
-                let lr = Rect::from_xywh(16.0, y + 18.0, cw, 20.0);
-                ui::label_centered(c, &self.text, "Règles de la communauté de Discord", lr, self.st(12.0, 600, "text-link"), Some(1));
-                self.hits.push((lr.with_outset((0.0, 8.0)), Action::Ct(pins::CtAction::OpenUrl(TERMES.into()))));
-                y += 48.0;
+                y += 8.0;
             }
         }
         self.creer.sc.max = (y - debut - (zone_bas - zone_haut) + 8.0).max(0.0);

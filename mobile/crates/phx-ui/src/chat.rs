@@ -1,7 +1,7 @@
 //! Écran de conversation (design mobile 2025). Cotes en dp mesurées sur les captures de référence
 //! (clem-18-00-10-01 : groupe Notes, clem-18-00-00-55 : MP), placement par lignes de base.
 use super::*;
-use skia_safe::{Paint, PaintStyle, RRect, Point};
+use skia_safe::{Paint, PaintStyle, Point};
 
 const EPHEMERE_H: f32 = 24.0;
 /// Hauteur d'une ligne de plus quand « Rejeter le message » passe à la ligne.
@@ -69,22 +69,12 @@ pub(crate) struct MsgLayout2 {
 }
 
 impl App {
-    /// Image redimensionnée par le proxy média de Discord (comme l'appli officielle : largeur/hauteur
-    /// à la densité de l'écran, format webp) ; l'URL d'origine pour le faux backend.
-    pub(crate) fn media_url(&self, a: &Attachment, w: f32, h: f32) -> String {
-        if !self.cfg.official || a.proxy_url.is_empty() { return self.local_url(&a.url).unwrap_or_default(); }
-        let (pw, ph) = ((w * self.density).round() as u32, (h * self.density).round() as u32);
-        super::msgparts::proxy_resize(&a.proxy_url, pw, ph)
+    /// Image d'une pièce jointe, servie par l'instance.
+    pub(crate) fn media_url(&self, a: &Attachment) -> String {
+        self.local_url(&a.url).unwrap_or_default()
     }
 
-    fn display_name_style(&self, u: &User, size: f32) -> Style {
-        let mut st = self.st(size, 600, "text-strong");
-        if let Some(ds) = &u.display_name_styles {
-            st.family = text::name_font(ds.font_id);
-            st.weight = 700;
-        }
-        st
-    }
+    fn display_name_style(&self, size: f32) -> Style { self.st(size, 600, "text-strong") }
 
     /// Largeur de l'étiquette « APP » (coche des bots vérifiés comprise).
     pub(crate) fn app_tag_w(&self, u: &User) -> f32 {
@@ -106,28 +96,12 @@ impl App {
         w
     }
 
-    /// Pseudo avec police et effet (dégradé) ; renvoie la largeur dessinée.
+    /// Pseudo ; renvoie la largeur dessinée.
     pub(crate) fn draw_display_name(&self, c: &Canvas, u: &User, x: f32, baseline: f32, size: f32, max_w: f32) -> f32 {
-        let st = self.display_name_style(u, size);
+        let st = self.display_name_style(size);
         let p = text::simple(&self.text, u.display_name(), st, max_w.max(1.0), Some(1), TextAlign::Left);
         let w = p.longest_line().min(max_w);
-        let grad = u.display_name_styles.as_ref().filter(|d| d.effect_id == 1 || d.colors.len() > 1);
-        if let Some(ds) = grad {
-            // dégradé horizontal : couleur de départ -> couleur(s) suivantes
-            let cols: Vec<Color> = if ds.colors.len() > 1 { ds.colors.iter().map(|v| ui::rgb(*v)).collect() } else { vec![Color::WHITE, ds.colors.first().map(|v| ui::rgb(*v)).unwrap_or(Color::from_rgb(150, 150, 150))] };
-            let shader = skia_safe::Shader::linear_gradient(((x, 0.0), (x + w, 0.0)), skia_safe::gradient_shader::GradientShaderColors::Colors(&cols), None, skia_safe::TileMode::Clamp, None, None);
-            let mut ts = st.to_skia();
-            let mut paint = Paint::default(); paint.set_anti_alias(true); if let Some(s) = shader { paint.set_shader(s); }
-            ts.set_foreground_paint(&paint);
-            let mut ps = text::para_style(TextAlign::Left, Some(1));
-            ps.set_text_style(&ts);
-            let mut b = ParagraphBuilder::new(&ps, &self.text.fc);
-            b.push_style(&ts); b.add_text(u.display_name());
-            let mut p2 = b.build(); p2.layout(max_w.max(1.0));
-            p2.paint(c, Point::new(x, baseline - p2.alphabetic_baseline()));
-        } else {
-            p.paint(c, Point::new(x, baseline - p.alphabetic_baseline()));
-        }
+        p.paint(c, Point::new(x, baseline - p.alphabetic_baseline()));
         w
     }
 
@@ -282,7 +256,7 @@ impl App {
         let mut name_bl = y0 + GROUP_GAP;
         if header && (m.referenced_message.is_some() || m.commande().is_some()) { reply_bl = Some(name_bl); name_bl += 30.4; }
         // première ligne de base du contenu
-        let mut next_bl = if header { name_bl + NAME_TO_TEXT } else { y0 + cont_first_bl };
+        let next_bl = if header { name_bl + NAME_TO_TEXT } else { y0 + cont_first_bl };
         let mut last_bl: Option<f32> = None;
         let mut bottom = if header { name_bl } else { y0 };
         let base = Style::new(16.0, 400, self.theme.c("text-default")).lh(LH / text::font_scale());
@@ -311,8 +285,8 @@ impl App {
             let s = (maxw / iw).min(350.0 / ih);
             let top = if last_bl.is_none() && header && bottom == name_bl { name_bl + IMG_GAP } else { bottom + 4.0 };
             let r = Rect::from_xywh(CONTENT_X, top, iw * s, ih * s);
-            let spoiler = (a.flags & 8 != 0 || a.filename.starts_with("SPOILER_")).then(|| a.id.0 ^ 0x5B01_1E12);
-            items.push(Item::Image { url: self.media_url(a, r.width(), r.height()), r, spoiler });
+            let spoiler = (a.flags & 8 != 0 || a.filename.starts_with("SPOILER_")).then_some(a.id.0 ^ 0x5B01_1E12);
+            items.push(Item::Image { url: self.media_url(a), r, spoiler });
             bottom = r.bottom + 4.0;
         }
         // emojis personnalisés du texte, puis fichiers, transferts, embeds, stickers, sondage (msgparts.rs)
@@ -416,8 +390,7 @@ impl App {
             // officiel : nom en gris, police normale (pas le style de pseudo), préfixé de « @ » quand la réponse mentionne l'auteur cité
             let nom = Self::nom_reponse(&ra, &m.mentions);
             let nw = ui::label_bl(c, &self.text, &nom, CONTENT_X + 20.0, by, self.st(14.0, 500, "text-muted"), 120.0);
-            let mut x = CONTENT_X + 20.0 + nw + 4.0;
-            if let Some(t) = ra.primary_guild.clone().filter(|p| p.identity_enabled) { x += self.guild_tag_sized(c, &t, x, by, 12.0) + 4.0; }
+            let x = CONTENT_X + 20.0 + nw + 4.0;
             // contenu cité : même rendu markdown/mentions/emojis que le message, sur une ligne tronquée
             let runs = Self::runs_apercu(&r.content);
             let (p, _) = self.runs_para_max(&runs, self.st(14.0, 400, "text-muted"), (w - x - RIGHT_PAD).max(1.0), r.id.0 ^ 0x4E9, Some(1));
@@ -465,11 +438,11 @@ impl App {
         if l.header {
             let u = m.author.clone();
             let nb = y + l.name_bl;
-            self.avatar_deco(c, &u, AVATAR_X, nb - 18.55, 40.0, false);
+            self.avatar(c, &u, AVATAR_X, nb - 18.55, 40.0, false);
             // l'heure et les étiquettes restent lisibles : c'est le pseudo qui est tronqué
             let ts = if m.timestamp.is_empty() { self.clock.message_stamp(self.clock.now) } else { self.clock.message_stamp(time::parse_iso(&m.timestamp).unwrap_or(0)) };
             let (tsw, _) = ui::measure(&self.text, &ts, self.st(13.0, 500, "text-muted"));
-            let reserve = tsw + 4.6 + if u.a_etiquette() { self.app_tag_w(&u) + 4.0 } else { 0.0 } + if u.primary_guild.as_ref().map(|p| p.identity_enabled && p.tag.is_some()).unwrap_or(false) { 56.0 } else { 0.0 };
+            let reserve = tsw + 4.6 + if u.a_etiquette() { self.app_tag_w(&u) + 4.0 } else { 0.0 };
             let name_max = (w - CONTENT_X - RIGHT_PAD - reserve).clamp(40.0, w * 0.5);
             let nw = self.draw_display_name(c, &u, CONTENT_X, nb, 16.0, name_max);
             // avatar et pseudo : feuille de profil
@@ -480,7 +453,6 @@ impl App {
             if u.a_etiquette() {
                 x += self.app_tag(c, &u, x, nb) + 4.0;
             }
-            if let Some(t) = u.primary_guild.clone().filter(|p| p.identity_enabled && p.tag.is_some()) { x += self.guild_tag_sized(c, &t, x, nb, 14.0) + 8.5; }
             ui::label_bl(c, &self.text, &ts, x, nb + 1.5, self.st(13.0, 500, "text-muted"), w - x - RIGHT_PAD);
         }
         self.media.cur = Some((m.channel_id, m.id));
@@ -697,7 +669,7 @@ impl App {
         } else {
             ui::label_vc(c, &self.text, &placeholder, field_x, pill_top, pill_h, self.st(16.0, 500, "channel-text-area-placeholder"), fw);
             if self.focus == Focus::Composer && self.blink_on() { ui::fill(c, Rect::from_xywh(field_x, pill_top + 18.0, 1.5, 21.0), self.theme.c("text-default")); }
-            for (k, ic) in ["MicrophoneIcon", "ReactionIcon", "GiftIcon"].iter().enumerate() {
+            for (k, ic) in ["MicrophoneIcon", "ReactionIcon"].iter().enumerate() {
                 self.icons.draw(c, ic, pill.right - 22.0 - 24.0 - k as f32 * 37.0, pill_top + 16.4, 24.0, self.theme.c("icon-muted"));
             }
             self.hits.push((Rect::from_xywh(pill.right - 22.0 - 24.0 - 37.0 - 6.0, pill_top, 36.0, pill_h), Action::Ux(actions::UxAction::OpenPicker(actions::PickFor::Composer))));
@@ -904,8 +876,8 @@ mod tests_apercu {
         let a = User { id: Id(1), username: "clem".into(), global_name: Some("Clem".into()), ..Default::default() };
         let b = User { id: Id(2), ..Default::default() };
         assert_eq!(App::nom_reponse(&a, &[]), "Clem");
-        assert_eq!(App::nom_reponse(&a, &[b.clone()]), "Clem");
-        assert_eq!(App::nom_reponse(&a, &[a.clone()]), "@Clem");
+        assert_eq!(App::nom_reponse(&a, std::slice::from_ref(&b)), "Clem");
+        assert_eq!(App::nom_reponse(&a, std::slice::from_ref(&a)), "@Clem");
         let r = App::runs_apercu("\n<@123> salut\nsuite <:x:5>");
         assert!(r.iter().any(|x| x.kind == markdown::RunKind::UserMention(123)));
         assert!(!r.iter().any(|x| x.text.contains("suite")));

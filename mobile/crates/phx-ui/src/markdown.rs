@@ -1,4 +1,4 @@
-//! Markdown Discord : gras, italique, souligné, barré, code, blocs de code, citations, titres, listes,
+//! Markdown des messages : gras, italique, souligné, barré, code, blocs de code, citations, titres, listes,
 //! spoilers, liens, mentions. Produit des blocs de « runs » aplatis, prêts pour SkParagraph.
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -143,25 +143,25 @@ fn parse_inline(s: &str, f: Flags, out: &mut Vec<Run>) {
                 if !inner.is_empty() { out.push(Run { text: inner.trim().to_string(), flags: Flags { code: true, ..f }, kind: RunKind::Text }); }
                 handled = Some(n + p + n);
             }
-        } else if rest.starts_with("||") {
-            if let Some(p) = find_close(&rest[2..], "||") {
-                push_text(out, &s[start..i], f); parse_inline(&rest[2..2 + p], Flags { spoiler: true, ..f }, out); handled = Some(p + 4);
+        } else if let Some(r) = rest.strip_prefix("||") {
+            if let Some(p) = find_close(r, "||") {
+                push_text(out, &s[start..i], f); parse_inline(&r[..p], Flags { spoiler: true, ..f }, out); handled = Some(p + 4);
             }
-        } else if rest.starts_with("***") {
-            if let Some(p) = find_close(&rest[3..], "***") {
-                push_text(out, &s[start..i], f); parse_inline(&rest[3..3 + p], Flags { bold: true, italic: true, ..f }, out); handled = Some(p + 6);
+        } else if let Some(r) = rest.strip_prefix("***") {
+            if let Some(p) = find_close(r, "***") {
+                push_text(out, &s[start..i], f); parse_inline(&r[..p], Flags { bold: true, italic: true, ..f }, out); handled = Some(p + 6);
             }
-        } else if rest.starts_with("**") {
-            if let Some(p) = find_close(&rest[2..], "**") {
-                push_text(out, &s[start..i], f); parse_inline(&rest[2..2 + p], Flags { bold: true, ..f }, out); handled = Some(p + 4);
+        } else if let Some(r) = rest.strip_prefix("**") {
+            if let Some(p) = find_close(r, "**") {
+                push_text(out, &s[start..i], f); parse_inline(&r[..p], Flags { bold: true, ..f }, out); handled = Some(p + 4);
             }
-        } else if rest.starts_with("__") {
-            if let Some(p) = find_close(&rest[2..], "__") {
-                push_text(out, &s[start..i], f); parse_inline(&rest[2..2 + p], Flags { underline: true, ..f }, out); handled = Some(p + 4);
+        } else if let Some(r) = rest.strip_prefix("__") {
+            if let Some(p) = find_close(r, "__") {
+                push_text(out, &s[start..i], f); parse_inline(&r[..p], Flags { underline: true, ..f }, out); handled = Some(p + 4);
             }
-        } else if rest.starts_with("~~") {
-            if let Some(p) = find_close(&rest[2..], "~~") {
-                push_text(out, &s[start..i], f); parse_inline(&rest[2..2 + p], Flags { strike: true, ..f }, out); handled = Some(p + 4);
+        } else if let Some(r) = rest.strip_prefix("~~") {
+            if let Some(p) = find_close(r, "~~") {
+                push_text(out, &s[start..i], f); parse_inline(&r[..p], Flags { strike: true, ..f }, out); handled = Some(p + 4);
             }
         } else if (c == b'*' || c == b'_') && i + 1 < b.len() && !b[i + 1].is_ascii_whitespace() {
             let d = if c == b'*' { "*" } else { "_" };

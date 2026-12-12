@@ -36,8 +36,6 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
-        <activity android:name="fr.aragonite.phoenix.CaptchaActivity" android:exported="false"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar" android:configChanges="orientation|screenSize|keyboardHidden" />
         <receiver android:name="fr.aragonite.phoenix.MiseAJour" android:exported="false" />
         <!-- fichiers du cache média pour le partage et le lecteur vidéo (MediaProvider.java) -->
         <provider android:name="fr.aragonite.phoenix.MediaProvider" android:authorities="fr.aragonite.fenix.media"

@@ -1,4 +1,4 @@
-//! Dates : analyse ISO 8601 et formats d'affichage Discord (français).
+//! Dates : analyse ISO 8601 et formats d'affichage (français).
 
 /// Millisecondes Unix depuis "2026-12-03T14:32:00.000000+00:00".
 pub fn parse_iso(s: &str) -> Option<i64> {
@@ -101,8 +101,8 @@ const MOIS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin",
 const JOURS: [&str; 7] = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 
 impl Clock {
-    /// Horodatage Discord `<t:secs:style>` en français (t, T, d, D, f, F, R).
-    pub fn discord_stamp(&self, secs: i64, style: char) -> String {
+    /// Horodatage de message `<t:secs:style>` en français (t, T, d, D, f, F, R).
+    pub fn horodatage(&self, secs: i64, style: char) -> String {
         let t = secs.saturating_mul(1000);
         let (y, m, d, h, mi) = self.local(t);
         let sec = secs.rem_euclid(60);
@@ -119,7 +119,7 @@ impl Clock {
         }
     }
 
-    /// « il y a 2 heures », « dans 3 jours » (seuils de moment.js, comme Discord).
+    /// « il y a 2 heures », « dans 3 jours » (seuils de moment.js).
     fn relatif(&self, t: i64) -> String {
         let diff = (self.now - t) as f64 / 1000.0;
         let futur = diff < 0.0;
@@ -153,20 +153,20 @@ mod tests {
         assert_eq!(c.day_label(1796308320500), "3 décembre 2026");
     }
     #[test]
-    fn horodatages_discord() {
-        let c = Clock { now: 1796308320_000, fixed_offset: Some(60) }; // jeudi 3 décembre 2026, 15:32 locale
+    fn horodatages_messages() {
+        let c = Clock { now: 1_796_308_320_000, fixed_offset: Some(60) }; // jeudi 3 décembre 2026, 15:32 locale
         let t = 1796308320;
-        assert_eq!(c.discord_stamp(t, 't'), "15:32");
-        assert_eq!(c.discord_stamp(t + 5, 'T'), "15:32:05");
-        assert_eq!(c.discord_stamp(t, 'd'), "03/12/2026");
-        assert_eq!(c.discord_stamp(t, 'D'), "3 décembre 2026");
-        assert_eq!(c.discord_stamp(t, 'f'), "3 décembre 2026 à 15:32");
-        assert_eq!(c.discord_stamp(t, 'F'), "jeudi 3 décembre 2026 à 15:32");
-        assert_eq!(c.discord_stamp(t - 7200, 'R'), "il y a 2 heures");
-        assert_eq!(c.discord_stamp(t + 3 * 86400, 'R'), "dans 3 jours");
-        assert_eq!(c.discord_stamp(t - 10, 'R'), "il y a quelques secondes");
-        assert_eq!(c.discord_stamp(t - 60, 'R'), "il y a une minute");
-        assert_eq!(c.discord_stamp(t - 400 * 86400, 'R'), "il y a un an");
-        assert_eq!(c.discord_stamp(0, 'F'), "jeudi 1 janvier 1970 à 01:00");
+        assert_eq!(c.horodatage(t, 't'), "15:32");
+        assert_eq!(c.horodatage(t + 5, 'T'), "15:32:05");
+        assert_eq!(c.horodatage(t, 'd'), "03/12/2026");
+        assert_eq!(c.horodatage(t, 'D'), "3 décembre 2026");
+        assert_eq!(c.horodatage(t, 'f'), "3 décembre 2026 à 15:32");
+        assert_eq!(c.horodatage(t, 'F'), "jeudi 3 décembre 2026 à 15:32");
+        assert_eq!(c.horodatage(t - 7200, 'R'), "il y a 2 heures");
+        assert_eq!(c.horodatage(t + 3 * 86400, 'R'), "dans 3 jours");
+        assert_eq!(c.horodatage(t - 10, 'R'), "il y a quelques secondes");
+        assert_eq!(c.horodatage(t - 60, 'R'), "il y a une minute");
+        assert_eq!(c.horodatage(t - 400 * 86400, 'R'), "il y a un an");
+        assert_eq!(c.horodatage(0, 'F'), "jeudi 1 janvier 1970 à 01:00");
     }
 }

@@ -22,8 +22,6 @@ macro_rules! extra { ($fam:literal, $f:literal) => { ($fam, include_bytes!(conca
 static EXTRA: &[(&str, &[u8])] = &[
     extra!("Fenix Mono", "Source_Code_Pro-400-normal"), extra!("Fenix Mono", "Source_Code_Pro-700-normal"),
 ];
-/// Police d'un style de pseudo : Fenix n'embarque pas les polices décoratives de Discord, tout reste en police d'interface.
-pub fn name_font(_id: u32) -> &'static str { FAMILY }
 
 pub struct Text { pub fc: FontCollection }
 

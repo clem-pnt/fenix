@@ -34,7 +34,7 @@ public class PhoenixActivity extends NativeActivity {
     static native void onGalerieItems(int offset, long[] ids, String[] uris, int[] types, long[] durees, boolean fin);
     static native void onGalerieMiniature(long id, byte[] jpeg);
 
-    /** Lien Discord reçu (intent VIEW) : URL complète. */
+    /** Lien de l'instance reçu (intent VIEW) : URL complète. */
     static native void onMaj(int type, String texte);
     public void miseAJour(String url, String empreinte) { MiseAJour.lancer(this, url, empreinte); }
 
@@ -45,8 +45,8 @@ public class PhoenixActivity extends NativeActivity {
     /** Sélecteurs, alignés sur le code natif (PickKind). */
     static final int PICK_MEDIA = 0, PICK_FILES = 1, PICK_IMAGE = 2;
     private static final int REQ_PICK = 4242;
-    /** Au-delà, le fichier n'est pas copié (Discord refuse plus de 10 Mo sans Nitro) : chemin vide, taille dans le nom. */
-    private static final long MAX_COPY = 10L * 1024 * 1024;
+    /** Au-delà, le fichier n'est pas copié (l'instance refuse plus de 25 Mo) : chemin vide, taille dans le nom. */
+    private static final long MAX_COPY = 25L * 1024 * 1024;
 
     /** Types de champ, alignés sur le code natif. */
     static final int KIND_TEXT = 0, KIND_EMAIL = 1, KIND_PASSWORD = 2, KIND_NUMBER = 3;
@@ -135,14 +135,14 @@ public class PhoenixActivity extends NativeActivity {
         });
     }
 
-    /** Lien Discord (VIEW) ou partage (SEND, SEND_MULTIPLE) : transmis au code natif, une seule fois par intent. */
+    /** Lien de l'instance (VIEW) ou partage (SEND, SEND_MULTIPLE) : transmis au code natif, une seule fois par intent. */
     private void handleIntent(android.content.Intent i) {
         if (i == null || i.getBooleanExtra("phx_done", false)) return;
         String a = i.getAction();
         if (android.content.Intent.ACTION_VIEW.equals(a) && i.getData() != null) {
             i.putExtra("phx_done", true);
             String s = i.getData().getScheme();
-            if (s != null && (s.equalsIgnoreCase("https") || s.equalsIgnoreCase("http") || s.equalsIgnoreCase("discord"))) onLink(i.getData().toString());
+            if (s != null && (s.equalsIgnoreCase("https") || s.equalsIgnoreCase("http"))) onLink(i.getData().toString());
         } else if (android.content.Intent.ACTION_SEND.equals(a) || android.content.Intent.ACTION_SEND_MULTIPLE.equals(a)) {
             i.putExtra("phx_done", true);
             final java.util.ArrayList<android.net.Uri> uris = new java.util.ArrayList<>();
@@ -199,7 +199,7 @@ public class PhoenixActivity extends NativeActivity {
     public void copy(final String text) {
         runOnUiThread(() -> {
             android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(android.content.ClipData.newPlainText("Rapport Discord Phoenix", text));
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Rapport Fenix", text));
         });
     }
 

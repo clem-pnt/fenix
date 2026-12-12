@@ -134,7 +134,7 @@ impl App {
             MeA::CopierLien => {
                 if let Some(ch) = ch {
                     let g = self.store.channel(ch).and_then(|c| c.guild_id).map(|g| g.0.to_string()).unwrap_or_else(|| "@me".into());
-                    self.copy_request = Some(format!("https://discord.com/channels/{g}/{}", ch.0));
+                    self.copy_request = Some(format!("{}/channels/{g}/{}", self.cfg.cdn, ch.0));
                 }
                 self.menus.anim.target = 0.0;
             }

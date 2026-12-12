@@ -15,3 +15,15 @@ strip = "debuginfo" # garde les noms de fonctions : piles de plantage lisibles
 
 [profile.dev.package."*"]
 opt-level = 2
+
+# Lints clippy écartés : ils contredisent le style du code (fonctions de dessin à nombreux paramètres
+# géométriques, if/else denses sur une ligne, listes de doc compactes, événements de tailles très
+# variables) sans signaler de défaut. Tout le reste passe `cargo clippy -- -D warnings`.
+[workspace.lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+suspicious_else_formatting = "allow"
+possible_missing_else = "allow"
+doc_lazy_continuation = "allow"
+large_enum_variant = "allow"
+new_without_default = "allow"

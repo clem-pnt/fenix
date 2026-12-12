@@ -1,7 +1,7 @@
-//! Liens Discord ouverts dans l'appli et partage vers l'appli.
-//! - `open_link(url)` : invitation (`discord.gg/x`, `discord.com/invite/x`) → feuille d'aperçu (icône, nom,
+//! Liens de l'instance ouverts dans l'appli et partage vers l'appli.
+//! - `open_link(url)` : invitation (`<instance>/invite/x`) → feuille d'aperçu (icône, nom,
 //!   « X en ligne · Y membres », « Rejoindre le serveur » ou « Aller sur le serveur ») ; lien de salon ou de
-//!   message (`discord.com/channels/g/c(/m)`) → ouvre le salon et saute au message.
+//!   message (`<instance>/channels/g/c(/m)`) → ouvre le salon et saute au message.
 //! - `shared(texte, fichiers)` : écran « Partager » (conversations récentes, recherche, aperçu, « Envoyer »).
 use super::*;
 use super::attach::Picked;
@@ -25,43 +25,41 @@ pub(crate) fn invite_cache(code: &str) -> Option<Result<InviteInfo, String>> {
     })
 }
 
-/// Code de la première invitation (discord.gg/x, discord.com/invite/x) d'un texte.
-pub(crate) fn invite_code(text: &str) -> Option<String> {
-    text.split_whitespace().find_map(|w| match analyser(w) { Some(Lien::Invitation(c)) => Some(c), _ => None })
+/// Code de la première invitation (`<instance>/invite/x`) d'un texte.
+pub(crate) fn invite_code(text: &str, instance: &str) -> Option<String> {
+    text.split_whitespace().find_map(|w| match analyser(w, instance) { Some(Lien::Invitation(c)) => Some(c), _ => None })
 }
 
-/// Ce que désigne un lien Discord.
+/// Ce que désigne un lien de l'instance.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Lien { Invitation(String), Salon { guild: Option<Id>, channel: Id, message: Option<Id> } }
 
-/// Code d'invitation d'une saisie : lien complet, `discord.gg/x`, `discord.com/invite/x` ou code seul.
-pub(crate) fn code_depuis_saisie(saisie: &str) -> Option<String> {
+/// Code d'invitation d'une saisie : lien complet, `hote/invite/x` ou code seul.
+pub(crate) fn code_depuis_saisie(saisie: &str, instance: &str) -> Option<String> {
     let t = saisie.trim();
     if t.is_empty() { return None; }
     let url = if t.contains("://") { t.to_string() }
         else if t.contains('/') { format!("https://{t}") }
-        else { format!("https://discord.gg/{t}") };
-    match analyser(&url) { Some(Lien::Invitation(c)) => Some(c), _ => None }
+        else { format!("{}/invite/{t}", instance.trim_end_matches('/')) };
+    match analyser(&url, instance) { Some(Lien::Invitation(c)) => Some(c), _ => None }
 }
 
-/// Analyse une URL (https, http ou discord://) ; None si ce n'est pas un lien Discord géré.
-pub(crate) fn analyser(url: &str) -> Option<Lien> {
-    let u = url.trim();
-    let (scheme, rest) = u.split_once("://")?;
-    let scheme = scheme.to_ascii_lowercase();
+/// Analyse une URL http(s) ; None si elle ne désigne pas une invitation ou un salon de l'instance
+/// (`instance` : adresse de base, ex. `https://fenix.aragonite.fr`).
+pub(crate) fn analyser(url: &str, instance: &str) -> Option<Lien> {
+    let (scheme, rest) = url.trim().split_once("://")?;
+    if !matches!(scheme.to_ascii_lowercase().as_str(), "http" | "https") { return None; }
     let rest = rest.split(['?', '#']).next().unwrap_or("");
+    let base = instance.split_once("://").map(|(_, b)| b).unwrap_or(instance);
+    let mut base_seg = base.split('/').filter(|p| !p.is_empty());
+    let base_host = base_seg.next()?;
     let mut parts = rest.split('/').filter(|p| !p.is_empty());
-    let host = parts.next()?.to_ascii_lowercase();
+    if !parts.next()?.eq_ignore_ascii_case(base_host) { return None; }
+    // chemin de base de l'instance (ex. `/cdn` en test local) à retirer
+    for b in base_seg { if parts.next()? != b { return None; } }
     let seg: Vec<&str> = parts.collect();
     let code_ok = |c: &str| !c.is_empty() && c.len() <= 64 && c.chars().all(|x| x.is_ascii_alphanumeric() || x == '-' || x == '_');
-    let chemin: &[&str] = match (scheme.as_str(), host.as_str()) {
-        ("discord", _) => &seg, // discord://-/channels/g/c ou discord://discord.com/invite/x
-        ("http" | "https", "discord.gg") => { let c = *seg.first()?; return if code_ok(c) { Some(Lien::Invitation(c.to_string())) } else { None }; }
-        ("http" | "https", "discord.com" | "www.discord.com" | "canary.discord.com" | "ptb.discord.com" | "discordapp.com" | "www.discordapp.com") => &seg,
-        _ => return None,
-    };
-    let chemin: &[&str] = if scheme == "discord" && chemin.first().map(|p| *p != "channels" && *p != "invite").unwrap_or(false) { &chemin[1..] } else { chemin };
-    match chemin {
+    match seg.as_slice() {
         ["invite", c, ..] if code_ok(c) => Some(Lien::Invitation(c.to_string())),
         ["channels", g, c, rest @ ..] => {
             let channel = Id(c.parse().ok()?);
@@ -76,8 +74,8 @@ pub(crate) fn analyser(url: &str) -> Option<Lien> {
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum LA { Close, Neutral, Join, GoTo(Id), Toggle(Id), Send, FocusSearch }
 
-struct Invitation { code: String, location: &'static str, info: Option<Result<InviteInfo, String>>, joining: bool, error: Option<String>,
-    /// Échéance de l'attente (réponse ou GUILD_CREATE) ; None pendant que l'utilisateur résout un captcha.
+struct Invitation { code: String, info: Option<Result<InviteInfo, String>>, joining: bool, error: Option<String>,
+    /// Échéance de l'attente (réponse ou GUILD_CREATE).
     deadline: Option<std::time::Instant> }
 
 /// Attente maximale d'une jonction avant de rendre la main à l'utilisateur.
@@ -91,7 +89,7 @@ pub(crate) struct Liens {
     /// Serveur à ouvrir dès que GUILD_CREATE l'a ajouté au store.
     pending_open: Option<Id>,
     /// Lien reçu avant la fin de la connexion.
-    deferred: Option<(String, &'static str)>,
+    deferred: Option<String>,
     deferred_share: Option<(String, Vec<Picked>)>,
     share: Option<Partage>,
     share_anim: Spring,
@@ -111,16 +109,14 @@ const HDR: f32 = 56.0;
 const ROW_H: f32 = 60.0;
 
 impl App {
-    /// Lien Discord reçu (intent VIEW) ou touché dans un message. Renvoie vrai s'il est géré dans l'appli.
-    pub fn open_link(&mut self, url: &str) -> bool { self.open_link_from(url, "Accept Invite Page") }
-
-    pub(crate) fn open_link_from(&mut self, url: &str, location: &'static str) -> bool {
-        let Some(l) = analyser(url) else { return false };
-        if !self.store.ready { self.liens.deferred = Some((url.to_string(), location)); return true; }
+    /// Lien de l'instance reçu (intent VIEW) ou touché dans un message. Renvoie vrai s'il est géré dans l'appli.
+    pub fn open_link(&mut self, url: &str) -> bool {
+        let Some(l) = analyser(url, &self.cfg.cdn) else { return false };
+        if !self.store.ready { self.liens.deferred = Some(url.to_string()); return true; }
         match l {
             Lien::Invitation(code) => {
                 self.focus = Focus::None;
-                self.liens.inv = Some(Invitation { code: code.clone(), location, info: None, joining: false, error: None, deadline: None });
+                self.liens.inv = Some(Invitation { code: code.clone(), info: None, joining: false, error: None, deadline: None });
                 self.liens.inv_anim.target = 1.0;
                 self.cmd(Command::FetchInvite { code });
             }
@@ -171,7 +167,7 @@ impl App {
         a |= self.liens.share_sc.step(dt);
         if self.liens.inv_anim.value == 0.0 && self.liens.inv_anim.target == 0.0 { self.liens.inv = None; }
         if self.liens.share_anim.value == 0.0 && self.liens.share_anim.target == 0.0 { self.liens.share = None; if self.focus == Focus::ShareSearch { self.focus = Focus::None; } }
-        if self.store.ready { if let Some((u, loc)) = self.liens.deferred.take() { self.open_link_from(&u, loc); } }
+        if self.store.ready { if let Some(u) = self.liens.deferred.take() { self.open_link(&u); } }
         if self.store.ready { if let Some((t, f)) = self.liens.deferred_share.take() { self.shared(t, f); } }
         // serveur rejoint : ouvert dès que GUILD_CREATE l'a ajouté
         if let Some(g) = self.liens.pending_open {
@@ -187,14 +183,8 @@ impl App {
         if now < d { return true; }
         i.joining = false; i.deadline = None;
         let attente = self.liens.pending_open.take().is_some();
-        i.error = Some(if attente { "Serveur rejoint, mais il n'apparaît pas encore : réessaie dans un instant." } else { "Pas de réponse de Discord, réessaie." }.into());
+        i.error = Some(if attente { "Serveur rejoint, mais il n'apparaît pas encore : réessaie dans un instant." } else { "Pas de réponse de l'instance, réessaie." }.into());
         false
-    }
-    /// Un captcha est demandé pour la jonction : l'attente est suspendue le temps que l'utilisateur le résolve.
-    pub(crate) fn liens_captcha(&mut self, en_cours: bool) {
-        if let Some(i) = self.liens.inv.as_mut().filter(|i| i.joining) {
-            i.deadline = if en_cours { None } else { Some(std::time::Instant::now() + JOIN_TIMEOUT) };
-        }
     }
     pub(crate) fn liens_settle(&mut self) {
         for s in [&mut self.liens.inv_anim, &mut self.liens.share_anim] { s.value = s.target; s.vel = 0.0; }
@@ -210,7 +200,7 @@ impl App {
     /// Serveur à ouvrir dès que GUILD_CREATE l'a ajouté (déjà présent : ouvert au prochain pas).
     pub(crate) fn liens_attendre(&mut self, g: Id) { self.liens.pending_open = Some(g); }
 
-    /// Affiche le serveur (liste de ses salons, premier salon texte ouvert dans l'appli officielle : ici la liste).
+    /// Affiche le serveur (liste de ses salons, sans ouvrir de salon).
     fn liens_goto(&mut self, g: Id) {
         self.liens.inv_anim.target = 0.0;
         self.chat_anim.target = 0.0;
@@ -260,11 +250,6 @@ impl App {
             _ => {}
         }
     }
-    /// Captcha refusé ou annulé pendant une jonction.
-    pub(crate) fn liens_join_failed(&mut self, msg: &str) {
-        if let Some(i) = self.liens.inv.as_mut() { i.joining = false; i.deadline = None; i.error = Some(msg.into()); }
-    }
-
     pub(crate) fn liens_act(&mut self, a: LA) {
         match a {
             LA::Neutral => {}
@@ -276,9 +261,8 @@ impl App {
                 let Some(i) = self.liens.inv.as_mut() else { return };
                 if i.joining { return; }
                 i.joining = true; i.error = None; i.deadline = Some(std::time::Instant::now() + JOIN_TIMEOUT);
-                let (code, location) = (i.code.clone(), i.location.to_string());
-                let (guild, channel) = match i.info.as_ref().and_then(|r| r.as_ref().ok()) { Some(x) => (x.guild_id, x.channel), None => (None, None) };
-                self.cmd(Command::JoinInvite { code, session_id, location, guild, channel });
+                let code = i.code.clone();
+                self.cmd(Command::JoinInvite { code, session_id });
             }
             LA::GoTo(g) => self.liens_goto(g),
             LA::FocusSearch => self.focus = Focus::ShareSearch,
@@ -439,7 +423,7 @@ impl App {
             }
         };
         let writable = |ch: &Channel| matches!(ch.kind, ChannelType::Dm | ChannelType::GroupDm | ChannelType::GuildText | ChannelType::GuildAnnouncement | ChannelType::PublicThread);
-        let mut push = |out: &mut Vec<_>, ch: &Channel| {
+        let push = |out: &mut Vec<_>, ch: &Channel| {
             if !writable(ch) || out.iter().any(|o: &(Id, String, String, Option<User>)| o.0 == ch.id) { return; }
             let (t, s, u) = titre(ch);
             if !q.is_empty() && !t.to_lowercase().contains(&q) && !s.to_lowercase().contains(&q) { return; }
@@ -447,7 +431,7 @@ impl App {
         };
         for id in &self.recent { if let Some(ch) = self.store.channel(*id) { push(&mut out, ch); } }
         let mut dms: Vec<&Channel> = self.store.dms.iter().collect();
-        dms.sort_by(|a, b| b.last_message_id.cmp(&a.last_message_id));
+        dms.sort_by_key(|c| std::cmp::Reverse(c.last_message_id));
         for ch in dms { push(&mut out, ch); }
         if !q.is_empty() {
             for g in &self.store.guilds { for ch in &g.channels { push(&mut out, ch); } }
@@ -566,28 +550,24 @@ mod tests {
     use super::*;
     fn app_invitation() -> App {
         let mut a = App::new(phx_core::Config::local("x"), "midnight");
-        a.liens.inv = Some(Invitation { code: "abc".into(), location: "Accept Invite Page", info: None, joining: true, error: None, deadline: None });
+        a.liens.inv = Some(Invitation { code: "abc".into(), info: None, joining: true, error: None, deadline: None });
         a
     }
     #[test]
     fn saisie_d_invitation() {
-        for s in ["hTKzmak", "discord.gg/hTKzmak", "https://discord.gg/hTKzmak", " https://discord.com/invite/hTKzmak "] {
-            assert_eq!(code_depuis_saisie(s).as_deref(), Some("hTKzmak"), "{s}");
+        let inst = "https://fenix.example";
+        for s in ["hTKzmak", "fenix.example/invite/hTKzmak", "https://fenix.example/invite/hTKzmak", " https://FENIX.example/invite/hTKzmak?x=1 "] {
+            assert_eq!(code_depuis_saisie(s, inst).as_deref(), Some("hTKzmak"), "{s}");
         }
-        assert_eq!(code_depuis_saisie(""), None);
-        assert_eq!(code_depuis_saisie("pas un lien !"), None);
-        assert_eq!(code_depuis_saisie("https://exemple.fr/x"), None);
+        assert_eq!(code_depuis_saisie("", inst), None);
+        assert_eq!(code_depuis_saisie("pas un lien !", inst), None);
+        assert_eq!(code_depuis_saisie("https://exemple.fr/invite/x", inst), None);
     }
     #[test]
-    fn jonction_delai_et_captcha() {
+    fn jonction_delai() {
         let mut a = app_invitation();
         let t0 = std::time::Instant::now();
-        // captcha en cours : pas d'échéance, le bouton reste occupé
-        a.liens_captcha(true);
-        assert!(!a.liens_timeout(t0 + std::time::Duration::from_secs(300)));
-        assert!(a.liens.inv.as_ref().unwrap().joining);
-        // captcha résolu : nouvelle échéance, puis déblocage avec message
-        a.liens_captcha(false);
+        a.liens.inv.as_mut().unwrap().deadline = Some(t0 + JOIN_TIMEOUT);
         assert!(a.liens_timeout(t0));
         assert!(!a.liens_timeout(t0 + JOIN_TIMEOUT + std::time::Duration::from_secs(2)));
         let i = a.liens.inv.as_ref().unwrap();
@@ -613,13 +593,16 @@ mod tests {
     }
     #[test]
     fn liens() {
-        assert_eq!(analyser("https://discord.gg/abc-DEF_1?x=1"), Some(Lien::Invitation("abc-DEF_1".into())));
-        assert_eq!(analyser("https://discord.com/invite/test"), Some(Lien::Invitation("test".into())));
-        assert_eq!(analyser("https://discord.com/channels/1/2/3"), Some(Lien::Salon { guild: Some(Id(1)), channel: Id(2), message: Some(Id(3)) }));
-        assert_eq!(analyser("https://discord.com/channels/@me/2"), Some(Lien::Salon { guild: None, channel: Id(2), message: None }));
-        assert_eq!(analyser("discord://-/channels/1/2"), Some(Lien::Salon { guild: Some(Id(1)), channel: Id(2), message: None }));
-        assert_eq!(analyser("https://discord.com/blog"), None);
-        assert_eq!(analyser("https://exemple.fr/invite/x"), None);
-        assert_eq!(analyser("https://discord.gg/"), None);
+        let inst = "https://fenix.example";
+        assert_eq!(analyser("https://fenix.example/invite/abc-DEF_1?x=1", inst), Some(Lien::Invitation("abc-DEF_1".into())));
+        assert_eq!(analyser("https://fenix.example/channels/1/2/3", inst), Some(Lien::Salon { guild: Some(Id(1)), channel: Id(2), message: Some(Id(3)) }));
+        assert_eq!(analyser("https://fenix.example/channels/@me/2", inst), Some(Lien::Salon { guild: None, channel: Id(2), message: None }));
+        assert_eq!(analyser("https://fenix.example/blog", inst), None);
+        assert_eq!(analyser("https://exemple.fr/invite/x", inst), None);
+        assert_eq!(analyser("https://fenix.example/invite/", inst), None);
+        assert_eq!(analyser("ftp://fenix.example/invite/x", inst), None);
+        // instance servie sous un chemin
+        assert_eq!(analyser("http://x/cdn/invite/abc", "http://x/cdn"), Some(Lien::Invitation("abc".into())));
+        assert_eq!(analyser("http://x/invite/abc", "http://x/cdn"), None);
     }
 }

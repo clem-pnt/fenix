@@ -3,7 +3,7 @@
 //!   paragraphe, choix multiple ; « Terminer » estompé tant qu'une réponse obligatoire manque) ;
 //! - boîte « Ta candidature est en attente ! » (« Compris », « Retirer la candidature ») et boîte de refus ;
 //! - le serveur en attente vit dans le rail (pastille horloge, groupe sablier) : `Store.join_requests`.
-//! Formats (docs.discord.food, SUPPOSÉ) : GET /guilds/{id}/member-verification, PUT/DELETE /guilds/{id}/requests/@me.
+//! Formats (SUPPOSÉ) : GET /guilds/{id}/member-verification, PUT/DELETE /guilds/{id}/requests/@me.
 //! Le même formulaire sert au serveur qui n'a qu'un écran de règles (membre `pending`).
 use super::*;
 use super::friends::Touch;
@@ -88,11 +88,10 @@ pub(crate) fn regles_seules(v: &Verification) -> bool { v.fields.iter().all(|f| 
 
 impl App {
     pub(crate) fn cand_open(&self) -> bool { self.cand.form.is_some() || self.cand.boite.is_some() }
-    pub(crate) fn cand_form_open(&self) -> bool { self.cand.form.is_some() }
 
     /// Ouvre le formulaire d'un serveur (réponse de l'invitation) et le charge.
     pub(crate) fn cand_ouvrir_form(&mut self, guild: Id, code: Option<String>, nom: String, icon: Option<String>) {
-        let banner = code.as_deref().and_then(|c| super::links::invite_cache(c)).and_then(|r| r.ok()).and_then(|i| i.banner);
+        let banner = code.as_deref().and_then(super::links::invite_cache).and_then(|r| r.ok()).and_then(|i| i.banner);
         self.cand.form = Some(Form { guild, code: code.clone(), nom, icon, banner, data: None, reps: vec![], busy: false, erreur: None });
         self.cand.sc = Scroll::default();
         self.cand.anim.target = 1.0;

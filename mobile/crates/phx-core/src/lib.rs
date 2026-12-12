@@ -5,7 +5,6 @@ pub mod proto;
 pub mod favoris;
 pub mod net;
 pub mod diag;
-pub mod science;
 pub mod upload;
 pub mod contenu;
 pub mod interactions;
@@ -16,21 +15,19 @@ use std::collections::HashSet;
 use std::sync::{mpsc, Arc};
 use tokio::sync::mpsc as tmpsc;
 
-/// Identité client : la même partout (identify gateway, User-Agent, X-Super-Properties), alignée sur
-/// l'appli Android officielle. Une identité incohérente entre gateway et REST est un signal d'automatisation.
+/// Identité du client : la même partout (identify gateway, User-Agent).
 pub mod ident {
     use std::sync::OnceLock;
-    /// Version de l'appli Android officielle imitée (Google Play, 356.11 stable, 02/12/2026).
-    pub const VERSION: &str = "356.11 - Stable";
-    pub const BUILD: u32 = 356011;
-    pub const UA: &str = "Discord-Android/356011;RNA";
-    struct Dev { model: String, os: String, vendor: String, launch: String }
+    /// Version de l'appli (celle de tout Fenix, fixée par tools/build-apk.sh).
+    pub const VERSION: &str = match option_env!("PHX_VERSION_NAME") { Some(v) => v, None => "dev" };
+    pub const UA: &str = "Fenix-Android";
+    struct Dev { model: String, os: String }
     static DEV: OnceLock<Dev> = OnceLock::new();
-    /// Fixée une fois par la plateforme : modèle réel, version d'Android, identifiant d'installation.
-    pub fn set(model: &str, os_version: &str, vendor_id: &str) {
-        let _ = DEV.set(Dev { model: model.into(), os: os_version.into(), vendor: vendor_id.into(), launch: uuid() });
+    /// Fixée une fois par la plateforme : modèle réel et version d'Android.
+    pub fn set(model: &str, os_version: &str) {
+        let _ = DEV.set(Dev { model: model.into(), os: os_version.into() });
     }
-    fn dev() -> &'static Dev { DEV.get_or_init(|| Dev { model: "Pixel 7".into(), os: "35".into(), vendor: uuid(), launch: uuid() }) }
+    fn dev() -> &'static Dev { DEV.get_or_init(|| Dev { model: "Android".into(), os: "35".into() }) }
     pub fn model() -> &'static str { &dev().model }
     /// UUID v4 (aléa du système).
     pub fn uuid() -> String {
@@ -40,14 +37,12 @@ pub mod ident {
         let h: String = b.iter().map(|x| format!("{x:02x}")).collect();
         format!("{}-{}-{}-{}-{}", &h[0..8], &h[8..12], &h[12..16], &h[16..20], &h[20..32])
     }
+    /// Propriétés envoyées à l'IDENTIFY de la gateway.
     pub fn properties() -> serde_json::Value {
         let d = dev();
-        serde_json::json!({ "os": "Android", "browser": "Discord Android", "device": d.model, "system_locale": "fr-FR",
-            "has_client_mods": false, "client_version": VERSION, "release_channel": "googleRelease", "device_vendor_id": d.vendor,
-            "design_id": 2, "browser_user_agent": "", "browser_version": "", "os_version": d.os,
-            "client_build_number": BUILD, "client_event_source": null, "client_launch_id": d.launch, "client_app_state": "active" })
+        serde_json::json!({ "os": "Android", "browser": "Fenix Android", "device": d.model, "system_locale": crate::locale(),
+            "client_version": VERSION, "os_version": d.os })
     }
-    pub fn super_properties() -> String { b64(properties().to_string().as_bytes()) }
     pub fn b64(b: &[u8]) -> String {
         const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
         let mut o = String::new();
@@ -59,10 +54,15 @@ pub mod ident {
     }
 }
 
+/// Langue annoncée à l'instance (`fr-FR` ou `en-US`), fixée par l'interface.
+static LOCALE: std::sync::RwLock<&'static str> = std::sync::RwLock::new("fr-FR");
+pub fn set_locale(l: &'static str) { if let Ok(mut g) = LOCALE.write() { *g = l; } }
+pub fn locale() -> &'static str { LOCALE.read().map(|g| *g).unwrap_or("fr-FR") }
+
 #[derive(Clone, Debug)]
-pub struct Config { pub api: String, pub gateway: String, pub cdn: String,
-    /// Vrai Discord : identité de l'appli officielle, limiteur d'écritures, respect strict des 429.
-    pub official: bool,
+pub struct Config { pub api: String, pub gateway: String,
+    /// Adresse de base des fichiers de l'instance (avatars, icônes, pièces jointes).
+    pub cdn: String,
     /// Bloque toute écriture (mode d'observation).
     pub read_only: bool,
     /// Dossier du cache disque des images (None : pas de cache).
@@ -75,18 +75,15 @@ pub fn fenix_base(input: &str) -> String {
 
 impl Config {
     pub fn local(host: &str) -> Self {
-        Config { api: format!("http://{host}/api/v10"), gateway: format!("ws://{host}/gateway"), cdn: format!("http://{host}/cdn"), official: false, read_only: false, cache_dir: None }
+        Config { api: format!("http://{host}/api/v10"), gateway: format!("ws://{host}/gateway"), cdn: format!("http://{host}/cdn"), read_only: false, cache_dir: None }
     }
     /// Instance Fenix : `base` est son adresse publique (`https://fenix.aragonite.fr`, ou un hôte nu,
-    /// qui passe alors en https). Les fichiers sont servis par l'instance aux chemins du CDN.
+    /// qui passe alors en https). Les fichiers sont servis par l'instance elle-même (`/avatars`, `/icons`,
+    /// `/embed/avatars`, `/attachments`).
     pub fn fenix(base: &str) -> Self {
         let b = fenix_base(base);
         let gw = b.replacen("https://", "wss://", 1).replacen("http://", "ws://", 1);
-        Config { api: format!("{b}/api/v9"), gateway: format!("{gw}/gateway"), cdn: b.clone(), official: false, read_only: false, cache_dir: None }
-    }
-    /// Vrai Discord (client complet).
-    pub fn discord() -> Self {
-        Config { api: "https://discord.com/api/v9".into(), gateway: "wss://gateway.discord.gg".into(), cdn: "https://cdn.discordapp.com".into(), official: true, read_only: false, cache_dir: None }
+        Config { api: format!("{b}/api/v9"), gateway: format!("{gw}/gateway"), cdn: b.clone(), read_only: false, cache_dir: None }
     }
 }
 
@@ -107,8 +104,6 @@ pub enum Command {
     CommandeSlash { body: Value },
     /// Commande slash avec options de type fichier : dépôt préalable des fichiers (comme les messages), puis interaction avec `data.attachments`.
     CommandeSlashFichiers { body: Value, channel: Id, files: Vec<upload::File> },
-    /// Rejoue une commande avec la réponse au captcha demandé par Discord.
-    WithCaptcha { key: String, rqtoken: Option<String>, inner: Box<Command> },
     MotDePasseOublie { login: String },
     Login { login: String, password: String },
     /// Second facteur (code TOTP ou code de secours) après une réponse `mfa: true`.
@@ -146,8 +141,8 @@ pub enum Command {
     FetchInvite { code: String },
     /// Profil public d'un serveur (GET /guilds/{id}/profile, lecture seule, endpoint supposé d'après le client officiel : fiche du tag de serveur) ; réponse `Event::GuildProfile`.
     FetchGuildProfile { guild: Id },
-    /// Rejoint un serveur (POST /invites/{code}, `X-Context-Properties` : `location`) ; réponse `Event::InviteJoined`.
-    JoinInvite { code: String, session_id: String, location: String, guild: Option<Id>, channel: Option<(Id, u8)> },
+    /// Rejoint un serveur (POST /invites/{code}) ; réponse `Event::InviteJoined`.
+    JoinInvite { code: String, session_id: String },
     /// Formulaire d'adhésion (GET /guilds/{id}/member-verification?with_guild=..&invite_code=..) ; réponse `Event::Verification`.
     FetchVerification { guild: Id, code: Option<String>, with_guild: bool },
     /// Dépose la candidature (PUT /guilds/{id}/requests/@me) ; `fields` : champs du formulaire avec leur `response`. Réponse `Event::JoinRequestSent`.
@@ -167,9 +162,8 @@ pub enum Command {
     /// Ferme un MP ou quitte un groupe (DELETE /channels/{id}?silent=false).
     CloseDm { channel: Id },
     /// Crée une invitation vers un salon (POST /channels/{id}/invites ; réponse : Event::Invite).
-    /// `max_age` en secondes (0 : jamais), `max_uses` 0 : illimité ; `location` : « Guild Header » ou « Context Menu »
-    /// (x-context-properties, format supposé identique à celui de la jonction).
-    CreateInvite { channel: Id, guild: Option<Id>, max_age: u32, max_uses: u32, location: String },
+    /// `max_age` en secondes (0 : jamais), `max_uses` 0 : illimité.
+    CreateInvite { channel: Id, max_age: u32, max_uses: u32 },
     LeaveGuild { guild: Id },
     /// Action de modération (expulsion, bannissement, exclusion temporaire, pseudo, rôles) : requête déjà construite par
     /// l'UI (`methode`, `chemin` relatif à l'API, corps JSON) ; `raison` : valeur déjà encodée de `X-Audit-Log-Reason`.
@@ -177,7 +171,7 @@ pub enum Command {
     Moderer { guild: Id, user: Id, genre: String, methode: &'static str, chemin: String, corps: Option<Value>, raison: Option<String> },
     /// Gestion des salons d'un serveur (création, modification, suppression) : requête déjà construite par l'UI
     /// (`methode`, `chemin` relatif à l'API, corps JSON). Seuls POST /guilds/{g}/channels, PATCH et DELETE /channels/{id} sont acceptés.
-    /// Réponse `Event::Salon` (le salon renvoyé par Discord pour création et modification).
+    /// Réponse `Event::Salon` (le salon renvoyé par l'instance pour création et modification).
     SalonApi { guild: Id, genre: String, methode: &'static str, chemin: String, corps: Option<Value>, raison: Option<String> },
     /// Événements planifiés d'un serveur (GET /guilds/{id}/scheduled-events?with_user_count=true) ; réponse `Event::GuildEvents`.
     FetchEvents { guild: Id },
@@ -193,16 +187,8 @@ pub enum Command {
     /// Édite une liste d'identifiants des réglages protobuf (ex. serveurs dont les MP sont coupés) :
     /// (liste actuelle ∪ `ajouter`) \ `retirer`, calculé sur l'état courant.
     ProtoIds { path: Vec<u32>, ajouter: Vec<u64>, retirer: Vec<u64> },
-    /// Consentements (POST /users/@me/consent { grant, revoke }) ; échec : `Event::EcritureEchouee`.
-    Consent { grant: Vec<String>, revoke: Vec<String> },
     /// Drapeaux de réglages d'un serveur (PATCH /users/@me/guilds/{id}/settings { flags }) ; `ancien` sert au retour arrière.
     GuildFlags { guild: Id, flags: u64, ancien: u64 },
-    /// DELETE /users/@me/connections/{type}/{id}.
-    SupprimerConnexion { kind: String, id: String },
-    /// PATCH /users/@me/connections/{type}/{id} { visibility } (1 : affichée sur le profil, 0 : masquée).
-    VisibiliteConnexion { kind: String, id: String, visible: bool },
-    /// DELETE /oauth2/tokens/{id} : retire l'autorisation d'une application.
-    RevoquerApp { id: String },
     /// Réécrit `guild_folders` (ordre du rail et dossiers). `connus` : serveurs de la liste locale ; les autres
     /// serveurs déjà présents dans les réglages sont conservés tels quels.
     SetGuildFolders { layout: Vec<GuildFolder>, connus: Vec<Id> },
@@ -211,11 +197,6 @@ pub enum Command {
     SetFavoris { favoris: Vec<proto::Favori> },
     /// Réglages de notification d'un serveur : corps du PATCH /users/@me/guilds/{id}/settings.
     GuildSettingsBody { guild: Id, body: Value },
-    /// Consentements (GET /users/@me/consent), lecture seule ; réponse `Event::Consents`.
-    FetchConsents,
-    /// Comptes connectés (GET /users/@me/connections) et applications autorisées (GET /oauth2/tokens), lecture seule ;
-    /// réponse `Event::Connexions` et `Event::AppsAutorisees`.
-    FetchApplis,
     /// Ignore (PUT) ou ne plus ignorer (DELETE) un compte : /users/@me/relationships/{id}/ignore.
     Ignore { user: Id, ignore: bool },
     /// Bloque (PUT /users/@me/relationships/{id} {type: 2}, certain) ou débloque (DELETE, certain) un compte.
@@ -232,12 +213,8 @@ pub enum Command {
     LogoutSessions { hashes: Vec<String> },
     /// « Marquer comme lu » sur plusieurs salons (ack-bulk du client officiel).
     AckBulk { acks: Vec<(Id, Id)> },
-    /// Événement de télémétrie (format /science du client officiel).
-    Track { event: String, props: Value },
     /// Profil complet d'un utilisateur (bio, bannière, serveurs et amis en commun ; membre si `guild`).
     FetchProfile { user: Id, guild: Option<Id> },
-    /// GET /user-profile-effects (lecture seule) : ressources des effets de profil.
-    FetchProfileEffects,
     /// Demande d'ami par nom d'utilisateur (POST /users/@me/relationships).
     AddFriend { username: String },
     /// Accepte une demande reçue, ou envoie une demande depuis un profil (PUT /users/@me/relationships/{id} {}).
@@ -297,7 +274,7 @@ pub fn parse_guild_profile(v: &Value) -> GuildProfileInfo {
 #[derive(Debug, Clone, Default)]
 pub struct InviteInfo { pub code: String, pub guild_id: Option<Id>, pub name: String, pub icon: Option<String>, pub description: Option<String>, pub online: u32, pub members: u32, pub channel: Option<(Id, u8)>, pub banner: Option<String> }
 
-/// Champ du formulaire d'adhésion (`field_type` : TERMS, TEXT_INPUT, PARAGRAPH, MULTIPLE_CHOICE ; supposé d'après docs.discord.food).
+/// Champ du formulaire d'adhésion (`field_type` : TERMS, TEXT_INPUT, PARAGRAPH, MULTIPLE_CHOICE ; supposé).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct VerifField {
     pub kind: String, pub label: String, pub description: Option<String>, pub required: bool, pub placeholder: Option<String>,
@@ -348,13 +325,7 @@ pub enum Event {
     /// Échec d'écriture d'un réglage (message à afficher) ; l'état précédent est renvoyé par `Settings`.
     SettingsError(String),
     /// Échec d'une écriture hors protobuf : message, rechargements à faire, drapeaux d'un serveur à restaurer.
-    EcritureEchouee { message: String, applis: bool, consents: bool, flags: Option<(Id, u64)> },
-    /// Consentements lus : (type, consenti) ou message d'erreur.
-    Consents(Result<Vec<(String, bool)>, String>),
-    /// Comptes connectés, ou message d'erreur.
-    Connexions(Result<Vec<Connexion>, String>),
-    /// Applications autorisées, ou message d'erreur.
-    AppsAutorisees(Result<Vec<AppAutorisee>, String>),
+    EcritureEchouee { message: String, flags: Option<(Id, u64)> },
     PasswordRequired,
     ProfilEnregistre,
     /// Résultat de `PatchMembre` (profil par serveur).
@@ -365,8 +336,6 @@ pub enum Event {
     LoginError(String),
     /// Le compte demande la double authentification.
     MfaRequired { ticket: String },
-    /// Discord demande un captcha hCaptcha ; `retry` est à renvoyer dans `Command::WithCaptcha`.
-    CaptchaRequired { sitekey: String, rqdata: Option<String>, rqtoken: Option<String>, retry: Box<Command> },
     Ready(Box<Ready>),
     Dispatch { t: String, d: Value },
     Messages { channel: Id, before: Option<Id>, messages: Vec<Message> },
@@ -406,9 +375,9 @@ pub enum Event {
     EventRsvpFailed { guild: Id, event: Id, on: bool },
     /// Réponse à `CreateEvent` : Ok, ou message d'erreur.
     EventCreated(Result<(), String>),
-    /// Réponse à `SalonApi` : salon renvoyé par Discord (création, modification) ou message d'erreur.
+    /// Réponse à `SalonApi` : salon renvoyé par l'instance (création, modification) ou message d'erreur.
     Salon { guild: Id, genre: String, resultat: Result<Option<Channel>, String> },
-    /// Réponse à `Moderer` : Ok, ou message d'erreur (celui de Discord si fourni).
+    /// Réponse à `Moderer` : Ok, ou message d'erreur (celui de l'instance si fourni).
     Moderation { guild: Id, user: Id, genre: String, resultat: Result<(), String> },
     /// Lien d'invitation créé (code) ou erreur.
     Invite(Result<String, String>),
@@ -419,8 +388,6 @@ pub enum Event {
     Sessions(Result<Vec<SessionInfo>, String>),
     /// Profil reçu (None : introuvable ou erreur).
     Profile { user: Id, guild: Option<Id>, profile: Option<Box<UserProfile>> },
-    /// Configs des effets de profil (None : échec).
-    ProfileEffects(Option<Vec<ProfileEffectConfig>>),
     /// Résultat d'une demande d'ami : Ok(nom) ou Err(message à afficher).
     FriendRequest { result: Result<String, String> },
     /// MP ouvert ou créé : à afficher.
@@ -458,24 +425,18 @@ pub fn start_with(cfg: Config, transport: Option<Arc<dyn Transport>>, events: mp
 type Wake = Arc<dyn Fn() + Send + Sync>;
 const PRELOAD_MAX: usize = 200;
 
-/// Client REST : en-têtes du client officiel, jeton, limiteur.
+/// Client REST de l'instance : en-têtes, jeton, limiteur.
 #[derive(Clone)]
 pub struct Api {
     pub t: Arc<dyn Transport>,
     pub base: String,
-    pub official: bool,
     pub token: Arc<std::sync::Mutex<String>>,
     pub lim: Limiter,
 }
 impl Api {
     fn req_anonyme(&self, method: &'static str, path: &str) -> HttpReq {
         let url = if path.starts_with("http") { path.to_string() } else { format!("{}{}", self.base, path) };
-        let mut r = HttpReq::new(method, url);
-        if self.official {
-            r = r.header("user-agent", ident::UA).header("x-super-properties", ident::super_properties())
-                .header("x-discord-locale", "fr").header("x-discord-timezone", "Europe/Paris").header("accept-language", "fr-FR");
-        } else { r = r.header("user-agent", "DiscordPhoenix/0.1"); }
-        r
+        HttpReq::new(method, url).header("user-agent", ident::UA).header("accept-language", locale())
     }
     pub fn req(&self, method: &'static str, path: &str) -> HttpReq {
         let mut r = self.req_anonyme(method, path);
@@ -501,9 +462,7 @@ async fn lire_sessions(api: &Api, r: HttpReq) -> Result<Vec<SessionInfo>, String
 }
 
 async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceiver<Command>, ev: mpsc::Sender<Event>, wake: Wake) {
-    let api = Api { t: t.clone(), base: cfg.api.clone(), official: cfg.official, token: Arc::new(std::sync::Mutex::new(String::new())), lim: Limiter::new() };
-    let sci = science::Science::new(api.clone(), cfg.official);
-    let mut fingerprint: Option<String> = None;
+    let api = Api { t: t.clone(), base: cfg.api.clone(), token: Arc::new(std::sync::Mutex::new(String::new())), lim: Limiter::new() };
     let mut gw_out: Option<tmpsc::UnboundedSender<Value>> = None;
     // octets bruts de PreloadedUserSettings (None : jamais reçus, écriture refusée)
     let proto_state: ProtoState = Default::default();
@@ -511,11 +470,6 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
     let previews: Arc<std::sync::Mutex<(Vec<Id>, usize)>> = Default::default();
     let emit = |e: Event| { let _ = ev.send(e); wake(); };
     while let Some(c) = rx.recv().await {
-        let (c, cap) = match c { Command::WithCaptcha { key, rqtoken, inner } => (*inner, Some((key, rqtoken))), c => (c, None) };
-        let with_cap = move |r: HttpReq| -> HttpReq {
-            match &cap { Some((k, t)) => { let r = r.header("x-captcha-key", k.clone()); match t { Some(t) => r.header("x-captcha-rqtoken", t.clone()), None => r } } None => r }
-        };
-        let retry = c.clone();
         if cfg.read_only {
             match &c {
                 Command::MotDePasseOublie { .. } => { emit(Event::LoginError("Mode lecture seule.".into())); continue; }
@@ -542,18 +496,14 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 Command::CreateEvent { .. } => { emit(Event::EventCreated(Err("Mode lecture seule.".into()))); continue; }
                 Command::SalonApi { guild, genre, .. } => { emit(Event::Salon { guild: *guild, genre: genre.clone(), resultat: Err("Mode lecture seule.".into()) }); continue; }
                 Command::Moderer { guild, user, genre, .. } => { emit(Event::Moderation { guild: *guild, user: *user, genre: genre.clone(), resultat: Err("Mode lecture seule.".into()) }); continue; }
-                Command::GuildFlags { guild, ancien, .. } => { emit(Event::EcritureEchouee { message: "Mode lecture seule.".into(), applis: false, consents: false, flags: Some((*guild, *ancien)) }); continue; }
-                Command::Consent { .. } => { emit(Event::EcritureEchouee { message: "Mode lecture seule.".into(), applis: false, consents: true, flags: None }); continue; }
-                Command::SupprimerConnexion { .. } | Command::VisibiliteConnexion { .. } | Command::RevoquerApp { .. } => { emit(Event::EcritureEchouee { message: "Mode lecture seule.".into(), applis: true, consents: false, flags: None }); continue; }
+                Command::GuildFlags { guild, ancien, .. } => { emit(Event::EcritureEchouee { message: "Mode lecture seule.".into(), flags: Some((*guild, *ancien)) }); continue; }
                 Command::AddFriend { .. } => { emit(Event::FriendRequest { result: Err("Mode lecture seule.".into()) }); continue; }
                 _ => {}
             }
         }
         match c {
-            Command::Track { event, props } => sci.track(&event, props),
             Command::MotDePasseOublie { login } => {
-                let mut r = with_cap(api.req_anonyme("POST", "/auth/forgot")).json(&json!({ "login": login }));
-                if let Some(f) = &fingerprint { r = r.header("x-fingerprint", f.clone()); }
+                let r = api.req_anonyme("POST", "/auth/forgot").json(&json!({ "login": login }));
                 let resultat = api.call(r, true).await;
                 emit(match resultat {
                     Ok(r) if r.ok() => Event::InstructionsEnvoyees,
@@ -561,30 +511,18 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                         let v = r.json::<Value>().unwrap_or_default();
                         // Pour un téléphone, 70007 signifie que le code de vérification a été envoyé.
                         if v["code"].as_u64() == Some(70007) { Event::InstructionsEnvoyees }
-                        else { captcha_of(&v, retry).unwrap_or_else(|| Event::LoginError(v["message"].as_str()
-                            .unwrap_or("Impossible de demander la réinitialisation.").into())) }
+                        else { Event::LoginError(v["message"].as_str().unwrap_or("Impossible de demander la réinitialisation.").into()) }
                     }
                     Err(_) => Event::LoginError("Réseau indisponible.".into()),
                 });
             }
             Command::Login { login, password } => {
-                // comme le client officiel : empreinte anonyme d'abord (cookies + X-Fingerprint), puis connexion
-                if fingerprint.is_none() {
-                    if let Ok(r) = api.call(api.req_anonyme("GET", "/experiments?with_guild_experiments=true"), false).await {
-                        fingerprint = r.json::<Value>().ok().and_then(|v| v["fingerprint"].as_str().map(String::from));
-                        sci.set_fingerprint(fingerprint.clone());
-                    }
-                }
-                let mut r = with_cap(api.req_anonyme("POST", "/auth/login"))
-                    .json(&json!({ "login": login, "password": password, "undelete": false, "login_source": null, "gift_code_sku_id": null }));
-                if let Some(f) = &fingerprint { r = r.header("x-fingerprint", f.clone()); }
-                emit(login_result(api.call(r, true).await, retry));
+                let r = api.req_anonyme("POST", "/auth/login").json(&json!({ "login": login, "password": password }));
+                emit(login_result(api.call(r, true).await));
             }
             Command::Mfa { ticket, code } => {
-                let mut r = with_cap(api.req_anonyme("POST", "/auth/mfa/totp"))
-                    .json(&json!({ "code": code, "ticket": ticket, "login_source": null, "gift_code_sku_id": null }));
-                if let Some(f) = &fingerprint { r = r.header("x-fingerprint", f.clone()); }
-                emit(login_result(api.call(r, true).await, retry));
+                let r = api.req_anonyme("POST", "/auth/mfa/totp").json(&json!({ "code": code, "ticket": ticket }));
+                emit(login_result(api.call(r, true).await));
             }
             Command::PatchProfile { body } => {
                 let req = api.req("PATCH", "/users/@me/profile").json(&body);
@@ -620,10 +558,10 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 *api.token.lock().unwrap() = tk.clone();
                 let (gtx, grx) = tmpsc::unbounded_channel();
                 gw_out = Some(gtx);
-                let (gw, ev2, wake2, z, t2, sci2) = (cfg.gateway.clone(), ev.clone(), wake.clone(), cfg.official, t.clone(), sci.clone());
+                let (gw, ev2, wake2, t2) = (cfg.gateway.clone(), ev.clone(), wake.clone(), t.clone());
                 let jeton = api.token.clone();
                 let ps = proto_state.clone();
-                tokio::spawn(async move { gateway(t2, gw, jeton, ev2, wake2, grx, z, sci2, ps).await });
+                tokio::spawn(async move { gateway(t2, gw, jeton, ev2, wake2, grx, ps).await });
             }
             Command::DemanderMembres { guild, ids } => {
                 if let Some(g) = &gw_out {
@@ -689,10 +627,8 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 };
                 emit(Event::GuildProfile { guild, result });
             }
-            Command::JoinInvite { code, session_id, location, guild, channel } => {
-                let ctx = ident::b64(join_context(&location, guild, channel).to_string().as_bytes());
-                let r = with_cap(api.req("POST", &format!("/invites/{}", urlenc(&code)))).header("x-context-properties", ctx)
-                    .json(&json!({ "session_id": session_id }));
+            Command::JoinInvite { code, session_id } => {
+                let r = api.req("POST", &format!("/invites/{}", urlenc(&code))).json(&json!({ "session_id": session_id }));
                 let result = match api.call(r, true).await {
                     Ok(r) if r.ok() => {
                         let v = r.json::<Value>().unwrap_or_default();
@@ -707,7 +643,6 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                     }
                     Ok(r) => {
                         let v: Value = r.json().unwrap_or_default();
-                        if let Some(e) = captcha_of(&v, retry) { emit(e); continue; }
                         Err(v["message"].as_str().map(String::from).unwrap_or_else(|| format!("Erreur {}", r.status)))
                     }
                     Err(e) => Err(format!("Réseau : {e}")),
@@ -737,7 +672,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 if let Err(m) = &result {
                     let m = m.to_lowercase();
                     if m.contains("révoquer") || m.contains("revoke") {
-                        // « Reset Guild Join Request » (POST, docs.discord.food) remet la candidature à zéro ; DELETE en repli
+                        // « Reset Guild Join Request » (POST) remet la candidature à zéro ; DELETE en repli
                         let chemin = format!("/guilds/{}/requests/@me", guild.0);
                         let mut remis = matches!(api.call(api.req("POST", &chemin), true).await, Ok(r) if r.ok());
                         if !remis { remis = matches!(api.call(api.req("DELETE", &chemin), true).await, Ok(r) if r.ok()); }
@@ -749,7 +684,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                     if let Ok(r) = api.call(api.req("GET", &format!("/guilds/{}/requests/@me/cooldown", guild.0)), false).await {
                         let s = r.json::<Value>().ok().and_then(|v| v["cooldown"].as_u64()).unwrap_or(0);
                         if r.ok() && s > 0 {
-                            let attente = if s >= 3600 { format!("{} h", (s + 3599) / 3600) } else { format!("{} min", (s + 59) / 60) };
+                            let attente = if s >= 3600 { format!("{} h", s.div_ceil(3600)) } else { format!("{} min", s.div_ceil(60)) };
                             result = Err(format!("Tu pourras postuler à nouveau dans {attente}."));
                         }
                     }
@@ -779,14 +714,11 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 if !ok { emit(Event::EventRsvpFailed { guild, event, on }); }
             }
             Command::CreateEvent { guild, body } => {
-                // X-Context-Properties : supposé, comme l'appli mobile (emplacement « Guild Events »)
-                let ctx = ident::b64(json!({ "location": "Guild Events" }).to_string().as_bytes());
-                let r = with_cap(api.req("POST", &format!("/guilds/{}/scheduled-events", guild.0))).header("x-context-properties", ctx).json(&body);
+                let r = api.req("POST", &format!("/guilds/{}/scheduled-events", guild.0)).json(&body);
                 let result = match api.call(r, true).await {
                     Ok(r) if r.ok() => Ok(()),
                     Ok(r) => {
                         let v: Value = r.json().unwrap_or_default();
-                        if let Some(e) = captcha_of(&v, retry) { emit(e); continue; }
                         Err(v["message"].as_str().map(String::from).unwrap_or_else(|| format!("Erreur {}", r.status)))
                     }
                     Err(e) => Err(format!("Réseau : {e}")),
@@ -795,13 +727,11 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
             }
             Command::CreateGuild { name, icon, template } => {
                 let body = create_guild_body(&name, icon.as_deref(), &template);
-                let ctx = ident::b64(json!({ "location": "Add Guild Modal" }).to_string().as_bytes());
-                let r = with_cap(api.req("POST", "/guilds")).header("x-context-properties", ctx).json(&body);
+                let r = api.req("POST", "/guilds").json(&body);
                 let result = match api.call(r, true).await {
                     Ok(r) if r.ok() => Ok(r.json::<Value>().ok().and_then(|v| v["id"].as_str().and_then(|s| s.parse().ok()).map(Id))),
                     Ok(r) => {
                         let v: Value = r.json().unwrap_or_default();
-                        if let Some(e) = captcha_of(&v, retry) { emit(e); continue; }
                         Err(create_guild_error(r.status, &v))
                     }
                     Err(e) => Err(format!("Réseau : {e}")),
@@ -809,7 +739,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 emit(Event::GuildCreated(result));
             }
             Command::ChannelSettings { guild, channel, mute_secs, level } => {
-                // docs.discord.food (User guild settings) : channel_overrides = { id: { muted, mute_config, message_notifications } }
+                // réglages de serveur de l'utilisateur : channel_overrides = { id: { muted, mute_config, message_notifications } }
                 let mut o = serde_json::Map::new();
                 o.insert("channel_id".into(), json!(channel.0.to_string()));
                 if let Some(s) = mute_secs {
@@ -835,10 +765,8 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
             Command::CloseDm { channel } => {
                 let _ = api.call(api.req("DELETE", &format!("/channels/{}?silent=false", channel.0)), true).await;
             }
-            Command::CreateInvite { channel, guild, max_age, max_uses, location } => {
-                let ctx = ident::b64(join_context(&location, guild, Some((channel, 0))).to_string().as_bytes());
-                let r = api.req("POST", &format!("/channels/{}/invites", channel.0)).header("x-context-properties", ctx)
-                    .json(&invite_body(max_age, max_uses));
+            Command::CreateInvite { channel, max_age, max_uses } => {
+                let r = api.req("POST", &format!("/channels/{}/invites", channel.0)).json(&invite_body(max_age, max_uses));
                 let res = match api.call(r, true).await {
                     Ok(r) if r.ok() => r.json::<Value>().ok().and_then(|v| v["code"].as_str().map(String::from)).ok_or_else(|| "Réponse illisible".to_string()),
                     Ok(r) => Err(r.json::<Value>().ok().and_then(|v| v["message"].as_str().map(String::from)).unwrap_or_else(|| format!("Erreur {}", r.status))),
@@ -882,15 +810,6 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 let calcul = move |ancien: &[u8]| proto::editer_ids(ancien, &path, &ajouter, &retirer);
                 ecrire_proto_avec(&api, &proto_state, &calcul, &ev, &wake).await
             }
-            Command::Consent { grant, revoke } => {
-                let r = api.req("POST", "/users/@me/consent").json(&json!({ "grant": grant, "revoke": revoke }));
-                let echec = match api.call(r, true).await {
-                    Ok(r) if r.ok() => None,
-                    Ok(r) => Some(format!("Consentement refusé ({}).", r.status)),
-                    Err(e) => Some(e),
-                };
-                if let Some(message) = echec { emit(Event::EcritureEchouee { message, applis: false, consents: true, flags: None }); }
-            }
             Command::GuildFlags { guild, flags, ancien } => {
                 let r = api.req("PATCH", &format!("/users/@me/guilds/{}/settings", guild.0)).json(&json!({ "flags": flags }));
                 let echec = match api.call(r, true).await {
@@ -898,61 +817,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                     Ok(r) => Some(format!("Réglage refusé ({}).", r.status)),
                     Err(e) => Some(e),
                 };
-                if let Some(message) = echec { emit(Event::EcritureEchouee { message, applis: false, consents: false, flags: Some((guild, ancien)) }); }
-            }
-            Command::SupprimerConnexion { kind, id } => {
-                let chemin = format!("/users/@me/connections/{}/{}", chemin_seg(&kind), chemin_seg(&id));
-                let echec = match api.call(api.req("DELETE", &chemin), true).await {
-                    Ok(r) if r.ok() => None,
-                    Ok(r) => Some(format!("Retrait refusé ({}).", r.status)),
-                    Err(e) => Some(e),
-                };
-                if let Some(message) = echec { emit(Event::EcritureEchouee { message, applis: true, consents: false, flags: None }); }
-            }
-            Command::VisibiliteConnexion { kind, id, visible } => {
-                let chemin = format!("/users/@me/connections/{}/{}", chemin_seg(&kind), chemin_seg(&id));
-                let r = api.req("PATCH", &chemin).json(&json!({ "visibility": visible as u8 }));
-                let echec = match api.call(r, true).await {
-                    Ok(r) if r.ok() => None,
-                    Ok(r) => Some(format!("Modification refusée ({}).", r.status)),
-                    Err(e) => Some(e),
-                };
-                if let Some(message) = echec { emit(Event::EcritureEchouee { message, applis: true, consents: false, flags: None }); }
-            }
-            Command::RevoquerApp { id } => {
-                let echec = match api.call(api.req("DELETE", &format!("/oauth2/tokens/{}", chemin_seg(&id))), true).await {
-                    Ok(r) if r.ok() => None,
-                    Ok(r) => Some(format!("Retrait refusé ({}).", r.status)),
-                    Err(e) => Some(e),
-                };
-                if let Some(message) = echec { emit(Event::EcritureEchouee { message, applis: true, consents: false, flags: None }); }
-            }
-            Command::FetchConsents => {
-                let (r, a, ev2, wake2) = (api.req("GET", "/users/@me/consent"), api.clone(), ev.clone(), wake.clone());
-                tokio::spawn(async move {
-                    let res = match a.call(r, false).await {
-                        Ok(r) if r.ok() => r.json::<Value>().map_err(|_| "Réponse illisible.".to_string()).map(|v| {
-                            v.as_object().map(|o| o.iter().filter_map(|(k, x)| x["consented"].as_bool().map(|b| (k.clone(), b))).collect()).unwrap_or_default()
-                        }),
-                        Ok(r) => Err(format!("Erreur {}", r.status)),
-                        Err(e) => Err(e),
-                    };
-                    let _ = ev2.send(Event::Consents(res)); wake2();
-                });
-            }
-            Command::FetchApplis => {
-                for chemin in ["/users/@me/connections", "/oauth2/tokens"] {
-                    let (r, a, ev2, wake2) = (api.req("GET", chemin), api.clone(), ev.clone(), wake.clone());
-                    tokio::spawn(async move {
-                        let res = match a.call(r, false).await {
-                            Ok(r) if r.ok() => r.json::<Value>().map_err(|_| "Réponse illisible.".to_string()),
-                            Ok(r) => Err(format!("Chargement refusé ({}).", r.status)),
-                            Err(e) => Err(e),
-                        };
-                        let _ = ev2.send(if chemin == "/oauth2/tokens" { Event::AppsAutorisees(res.map(|v| lire_apps_autorisees(&v))) } else { Event::Connexions(res.map(|v| lire_connexions(&v))) });
-                        wake2();
-                    });
-                }
+                if let Some(message) = echec { emit(Event::EcritureEchouee { message, flags: Some((guild, ancien)) }); }
             }
             Command::Ignore { user, ignore } => {
                 let r = api.req(if ignore { "PUT" } else { "DELETE" }, &format!("/users/@me/relationships/{}/ignore", user.0));
@@ -1059,7 +924,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 }
             }
             Command::Ack { channel, message } => {
-                // last_viewed : jours depuis l'époque Discord (2015-01-01), comme dans read_state
+                // last_viewed : jours depuis l'époque des identifiants (2015-01-01), comme dans read_state
                 let days = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as i64 - 1_420_070_400) / 86_400;
                 let r = api.req("POST", &format!("/channels/{}/messages/{}/ack", channel.0, message.0)).json(&json!({ "token": null, "last_viewed": days }));
                 let a = api.clone();
@@ -1086,7 +951,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
             Command::SendMessage { channel, content, nonce, reply_to, sticker, no_ping } => {
                 let body = CreateMessage { content, sticker_ids: sticker.into_iter().collect(), nonce: Some(Value::String(nonce.clone())), tts: false, flags: 0, allowed_mentions: phx_model::allowed_mentions(no_ping),
                     message_reference: reply_to.map(|m| MessageReference { kind: 0, message_id: Some(m), channel_id: Some(channel), guild_id: None }) };
-                let r = with_cap(api.req("POST", &format!("/channels/{}/messages", channel.0))).json(&body);
+                let r = api.req("POST", &format!("/channels/{}/messages", channel.0)).json(&body);
                 let (a, ev2, wake2) = (api.clone(), ev.clone(), wake.clone());
                 tokio::spawn(async move {
                     // une seule tentative : un 429 de mode lent ne doit pas renvoyer le message tout seul plus tard
@@ -1103,8 +968,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                         Ok(r) if r.ok() => match r.json::<Message>() { Ok(m) => Event::MessageSent { nonce, message: Box::new(m) }, Err(_) => Event::SendFailed { nonce } },
                         Ok(r) if r.status == 429 && slowmode_retry(&r.json::<Value>().unwrap_or_default()).is_some() =>
                             Event::SlowMode { nonce, retry_after: slowmode_retry(&r.json::<Value>().unwrap_or_default()).unwrap_or(1.0) },
-                        Ok(r) => r.json::<Value>().ok().and_then(|v| captcha_of(&v, retry)).unwrap_or(Event::SendFailed { nonce }),
-                        Err(_) => Event::SendFailed { nonce },
+                        _ => Event::SendFailed { nonce },
                     };
                     let _ = ev2.send(e); wake2();
                 });
@@ -1112,8 +976,8 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
             Command::SendFiles { channel, content, nonce, files, reply_to, no_ping } => {
                 let (a, ev2, wake2) = (api.clone(), ev.clone(), wake.clone());
                 tokio::spawn(async move {
-                    let r = upload::send(&a, channel, content, nonce.clone(), files, reply_to, no_ping, with_cap).await;
-                    let _ = ev2.send(upload::outcome(nonce, r, retry)); wake2();
+                    let r = upload::send(&a, channel, content, nonce.clone(), files, reply_to, no_ping).await;
+                    let _ = ev2.send(upload::outcome(nonce, r)); wake2();
                 });
             }
             Command::EditMessage { channel, message, content } => {
@@ -1132,8 +996,8 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 // Les anciennes vignettes .gif ont été mises en cache après conversion en PNG.
                 let variante = if chemin.to_ascii_lowercase().ends_with(".gif") { "-gif" } else { "" };
                 let file = cfg.cache_dir.as_ref().map(|d| d.join(format!("{:016x}{variante}", fnv(chemin))));
-                // CDN : pas d'en-tête d'authentification ni d'identité, comme le chargeur d'images de l'appli
-                let ua = if cfg.official { ident::UA } else { "DiscordPhoenix/0.1" };
+                // fichiers publics de l'instance : pas d'en-tête d'authentification
+                let ua = ident::UA;
                 tokio::spawn(async move {
                     if let Some(b) = file.as_ref().and_then(|f| std::fs::read(f).ok()) { let _ = ev2.send(Event::Image { url, bytes: Some(b) }); wake2(); return; }
                     let bytes = match t2.http(HttpReq::new("GET", url.clone()).header("user-agent", ua).header("accept", IMAGE_ACCEPT)).await { Ok(r) if r.ok() => Some(r.body), _ => None };
@@ -1143,7 +1007,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
             }
             Command::FetchMedia { url, path } => {
                 let (ev2, wake2, t2) = (ev.clone(), wake.clone(), t.clone());
-                let ua = if cfg.official { ident::UA } else { "DiscordPhoenix/0.1" };
+                let ua = ident::UA;
                 tokio::spawn(async move {
                     if std::fs::metadata(&path).map(|m| m.len() > 0).unwrap_or(false) { let _ = ev2.send(Event::Media { url, path: Some(path) }); wake2(); return; }
                     if let Some(d) = path.parent() { let _ = std::fs::create_dir_all(d); }
@@ -1175,7 +1039,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                         let r = a.req("POST", "/channels/preload-messages").json(&json!({ "channels": ids }));
                         let list: Vec<Value> = match a.call(r, false).await {
                             Ok(r) if r.ok() => r.json().unwrap_or_default(),
-                            Ok(r) if r.status >= 500 => { log::warn!("aperçus des MP : HTTP {}", r.status); vec![] } // panne passagère côté Discord
+                            Ok(r) if r.status >= 500 => { log::warn!("aperçus des MP : HTTP {}", r.status); vec![] } // panne passagère de l'instance
                             Ok(r) => { diag::report("aperçus des MP", &format!("HTTP {}", r.status)); vec![] }
                             Err(e) => { log::warn!("aperçus des MP : {e}"); vec![] }
                         };
@@ -1203,7 +1067,6 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 let r = api.req("POST", &format!("/channels/{}/messages/{}/ack", channel.0, message.0)).json(&json!({ "manual": true, "mention_count": 0 }));
                 let _ = api.call(r, true).await;
             }
-            Command::WithCaptcha { .. } => {}
             Command::FetchProfile { user, guild } => {
                 let mut path = format!("/users/{}/profile?with_mutual_guilds=true&with_mutual_friends=true&with_mutual_friends_count=true", user.0);
                 if let Some(g) = guild { path += &format!("&guild_id={}", g.0); }
@@ -1226,24 +1089,13 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                     let _ = ev2.send(Event::Profile { user, guild, profile }); wake2();
                 });
             }
-            Command::FetchProfileEffects => {
-                let (r, a, ev2, wake2) = (api.req("GET", "/user-profile-effects"), api.clone(), ev.clone(), wake.clone());
-                tokio::spawn(async move {
-                    let liste = match a.call(r, false).await {
-                        Ok(r) if r.ok() => r.json::<ProfileEffectList>().ok().map(|l| l.profile_effect_configs),
-                        _ => None,
-                    };
-                    let _ = ev2.send(Event::ProfileEffects(liste)); wake2();
-                });
-            }
             Command::AddFriend { username } => {
                 let name = username.trim().trim_start_matches('@').to_lowercase();
-                let r = with_cap(api.req("POST", "/users/@me/relationships")).json(&json!({ "username": name, "discriminator": null }));
+                let r = api.req("POST", "/users/@me/relationships").json(&json!({ "username": name, "discriminator": null }));
                 let result = match api.call(r, true).await {
                     Ok(r) if r.ok() => Ok(name),
                     Ok(r) => {
                         let v: Value = r.json().unwrap_or_default();
-                        if let Some(e) = captcha_of(&v, retry) { emit(e); continue; }
                         Err(friend_error(&v))
                     }
                     Err(e) => Err(format!("Réseau : {e}")),
@@ -1287,15 +1139,6 @@ fn friend_error(v: &Value) -> String {
     }
 }
 
-/// x-context-properties d'une jonction (docs.discord.food) : lieu, puis serveur et salon de l'invitation.
-fn join_context(location: &str, guild: Option<Id>, channel: Option<(Id, u8)>) -> Value {
-    let mut o = serde_json::Map::new();
-    o.insert("location".into(), json!(location));
-    if let Some(g) = guild { o.insert("location_guild_id".into(), json!(g.0.to_string())); }
-    if let Some((c, t)) = channel { o.insert("location_channel_id".into(), json!(c.0.to_string())); o.insert("location_channel_type".into(), json!(t)); }
-    Value::Object(o)
-}
-
 /// Corps de `POST /guilds` (format du client officiel ; `channels` vide : salons du modèle).
 fn create_guild_body(name: &str, icon: Option<&str>, template: &str) -> Value {
     json!({ "name": name, "icon": icon, "channels": [], "system_channel_id": null, "guild_template_code": template })
@@ -1321,23 +1164,12 @@ fn slowmode_retry(v: &Value) -> Option<f32> {
     Some(v["retry_after"].as_f64().map(|x| x as f32).filter(|x| *x > 0.0).unwrap_or(1.0))
 }
 
-fn captcha_of(v: &Value, retry: Command) -> Option<Event> {
-    v.get("captcha_key")?;
-    Some(Event::CaptchaRequired {
-        sitekey: v["captcha_sitekey"].as_str().unwrap_or_default().into(),
-        rqdata: v["captcha_rqdata"].as_str().map(String::from),
-        rqtoken: v["captcha_rqtoken"].as_str().map(String::from),
-        retry: Box::new(retry),
-    })
-}
-
 /// Interprète la réponse de /auth/login ou /auth/mfa/totp.
-fn login_result(r: Result<HttpResp, String>, retry: Command) -> Event {
+fn login_result(r: Result<HttpResp, String>) -> Event {
     let r = match r { Ok(r) => r, Err(e) => return Event::LoginError(format!("Réseau : {e}")) };
     let v: Value = r.json().unwrap_or_default();
     if let Some(t) = v["token"].as_str() { return Event::LoginOk { token: t.into() }; }
     if v["mfa"].as_bool() == Some(true) { return Event::MfaRequired { ticket: v["ticket"].as_str().unwrap_or_default().into() }; }
-    if let Some(e) = captcha_of(&v, retry) { return e; }
     let err = |k: &str| v["errors"][k]["_errors"][0]["message"].as_str().map(String::from);
     let msg = err("login").or_else(|| err("password")).or_else(|| err("code")).or_else(|| v["message"].as_str().map(String::from))
         .unwrap_or_else(|| format!("Échec de la connexion ({})", r.status));
@@ -1384,29 +1216,6 @@ fn urlencode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
-/// Flux zlib-stream de la gateway : messages binaires accumulés jusqu'au suffixe 00 00 FF FF,
-/// puis décompressés avec un contexte unique pour toute la connexion.
-pub struct ZStream { inflate: flate2::Decompress, buf: Vec<u8> }
-impl ZStream {
-    pub fn new() -> Self { ZStream { inflate: flate2::Decompress::new(true), buf: Vec::new() } }
-    pub fn push(&mut self, b: &[u8]) -> Option<Result<String, String>> {
-        self.buf.extend_from_slice(b);
-        if !self.buf.ends_with(&[0, 0, 0xff, 0xff]) { return None; }
-        let mut out = Vec::with_capacity(self.buf.len() * 8);
-        let mut input = &self.buf[..];
-        let r = loop {
-            out.reserve(64 * 1024);
-            let (i0, o0) = (self.inflate.total_in(), out.len());
-            if let Err(e) = self.inflate.decompress_vec(input, &mut out, flate2::FlushDecompress::Sync) { break Err(e.to_string()); }
-            input = &input[(self.inflate.total_in() - i0) as usize..];
-            if input.is_empty() && out.len() < out.capacity() { break Ok(()); }
-            if out.len() == o0 && self.inflate.total_in() == i0 { break Err("flux zlib bloqué".into()); }
-        };
-        self.buf.clear();
-        Some(r.and_then(|_| String::from_utf8(out).map_err(|e| e.to_string())))
-    }
-}
-
 #[cfg(test)]
 mod tests_recuperation {
     use super::*;
@@ -1424,19 +1233,13 @@ mod tests_recuperation {
             assert!(r.headers.iter().all(|(k, _)| k != "authorization"));
             let corps: Value = serde_json::from_slice(r.body.as_ref().unwrap()).unwrap();
             assert_eq!(corps, json!({ "login": "test@example.invalid" }));
-            let reponse = if r.headers.iter().any(|(k, v)| k == "x-captcha-key" && v == "solution") {
-                assert!(r.headers.iter().any(|(k, v)| k == "x-captcha-rqtoken" && v == "defi"));
-                HttpResp { status: 204, ..Default::default() }
-            } else {
-                HttpResp { status: 400, body: json!({"captcha_key": [], "captcha_sitekey": "site",
-                    "captcha_rqtoken": "defi"}).to_string().into_bytes(), ..Default::default() }
-            };
+            let reponse = HttpResp { status: 204, ..Default::default() };
             Box::pin(async move { Ok(reponse) })
         }
     }
 
     #[test]
-    fn recuperation_avec_captcha_et_lecture_seule() {
+    fn recuperation_et_lecture_seule() {
         for lecture_seule in [true, false] {
             let mut cfg = Config::local("localhost");
             cfg.read_only = lecture_seule;
@@ -1447,8 +1250,6 @@ mod tests_recuperation {
             if lecture_seule {
                 assert!(matches!(recevoir(), Event::LoginError(m) if m == "Mode lecture seule."));
             } else {
-                let Event::CaptchaRequired { retry, rqtoken, .. } = recevoir() else { panic!("captcha attendu") };
-                coeur.send(Command::WithCaptcha { key: "solution".into(), rqtoken, inner: retry });
                 assert!(matches!(recevoir(), Event::InstructionsEnvoyees));
             }
             coeur.arreter();
@@ -1472,16 +1273,6 @@ mod ztests {
         assert_eq!(create_guild_error(500, &serde_json::json!({})), "Erreur 500");
     }
     #[test]
-    fn contexte_de_jonction() {
-        use super::{join_context, Id};
-        let v = join_context("Accept Invite Page", Some(Id(1)), Some((Id(2), 0)));
-        assert_eq!(v["location"], "Accept Invite Page");
-        assert_eq!(v["location_guild_id"], "1");
-        assert_eq!(v["location_channel_id"], "2");
-        assert_eq!(v["location_channel_type"], 0);
-        assert!(join_context("Join Guild", None, None).get("location_guild_id").is_none());
-    }
-    #[test]
     fn mode_lent_et_invitation() {
         use super::{invite_body, slowmode_retry};
         use serde_json::json;
@@ -1491,21 +1282,6 @@ mod ztests {
         let b = invite_body(604800, 0);
         assert_eq!(b["max_age"], 604800); assert_eq!(b["max_uses"], 0);
         assert_eq!(b["temporary"], false); assert!(b["validate"].is_null()); assert!(b.get("target_type").is_none());
-    }
-    #[test]
-    fn zlib_stream() {
-        use flate2::{Compress, Compression, FlushCompress};
-        let mut c = Compress::new(Compression::default(), true);
-        let mut z = super::ZStream::new();
-        let big = format!("{{\"op\":0,\"d\":\"{}\"}}", "x".repeat(300_000));
-        for msg in [r#"{"op":10}"#, big.as_str(), r#"{"op":11}"#] {
-            let mut o = Vec::with_capacity(msg.len() + 1024);
-            c.compress_vec(msg.as_bytes(), &mut o, FlushCompress::Sync).unwrap();
-            // découpé en deux trames comme sur le réseau
-            let (a, b) = o.split_at(o.len() / 2);
-            assert!(z.push(a).is_none());
-            assert_eq!(z.push(b).unwrap().unwrap(), msg);
-        }
     }
 }
 
@@ -1519,7 +1295,7 @@ fn appliquer_maj_proto(state: &ProtoState, d: &Value) -> Option<Vec<u8>> {
     proto::parse(&upd)?;
     let mut g = state.lock().unwrap();
     let neuf = if d["partial"].as_bool().unwrap_or(false) {
-        match g.as_deref() { Some(cur) => proto::merge_top(cur, &upd)?, None => return None }
+        proto::merge_top(g.as_deref()?, &upd)?
     } else { upd };
     *g = Some(neuf.clone());
     Some(neuf)
@@ -1573,24 +1349,21 @@ async fn ecrire_proto_avec(api: &Api, state: &ProtoState, calcul: &dyn Fn(&[u8])
     }
 }
 
-/// Gateway avec reprise de session (RESUME) : comme le client officiel, on évite de refaire un IDENTIFY
-/// à chaque coupure (Discord limite les IDENTIFY quotidiens et les surveille).
+/// Gateway avec reprise de session (RESUME) : on évite de refaire un IDENTIFY à chaque coupure.
 #[allow(clippy::too_many_arguments)]
 async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex<String>>, ev: mpsc::Sender<Event>, wake: Wake,
-                 mut out: tmpsc::UnboundedReceiver<Value>, zlib: bool, sci: science::Science, proto_state: ProtoState) {
+                 mut out: tmpsc::UnboundedReceiver<Value>, proto_state: ProtoState) {
     let emit = |e: Event| { let _ = ev.send(e); wake(); };
     let mut backoff = 2u64;
     let mut failures = 0u32;
     let mut seq: Option<u64> = None;
     let mut session: Option<(String, String)> = None; // (session_id, resume_gateway_url)
-    let headers: Vec<(String, String)> = if zlib { vec![("user-agent".into(), ident::UA.into())] } else { vec![] };
+    let headers: Vec<(String, String)> = vec![("user-agent".into(), ident::UA.into())];
     loop {
         let base = session.as_ref().map(|s| s.1.clone()).filter(|u| !u.is_empty()).unwrap_or_else(|| url.clone());
-        // le client officiel compresse le flux (zlib-stream) : un seul contexte zlib par connexion
-        let q = if zlib { "?encoding=json&v=9&compress=zlib-stream" } else { "?v=10&encoding=json" };
+        let q = "?v=10&encoding=json";
         match t.ws(format!("{}{q}", base.trim_end_matches('/')), headers.clone()).await {
             Ok((tx, mut rx)) => {
-                let mut z = ZStream::new();
                 let mut hb = tokio::time::interval(std::time::Duration::from_secs(3600));
                 hb.tick().await;
                 let mut acked = true;
@@ -1609,7 +1382,7 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                             let Some(o) = o else { let _ = tx.send(WsOut::Close); return; };
                             if o["phx"] == "reveil" {
                                 // retour au premier plan : la connexion a pu mourir en veille sans fermeture visible.
-                                // Battement immédiat (autorisé par Discord) ; sans ACK sous 10 s, on reprend la session.
+                                // Battement immédiat ; sans ACK sous 10 s, on reprend la session.
                                 if !acked { break; }
                                 acked = false;
                                 if !send(json!({"op": op::HEARTBEAT, "d": seq})) { break; }
@@ -1622,11 +1395,7 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                             let Some(m) = m else { break };
                             let text: String = match m {
                                 WsIn::Text(s) => s,
-                                WsIn::Binary(b) => match z.push(&b) {
-                                    None => continue,
-                                    Some(Ok(s)) => s,
-                                    Some(Err(e)) => { log::error!("zlib : {e}"); break; }
-                                },
+                                WsIn::Binary(_) => continue,
                                 WsIn::Closed(code, reason) => {
                                     emit(Event::Disconnected(format!("{code} {reason}")));
                                     // 4004 jeton refusé, 4008 trop de requêtes, 4010+ : ne jamais réessayer en boucle
@@ -1640,7 +1409,7 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                             match p.op {
                                 op::HELLO => {
                                     let ms = p.d["heartbeat_interval"].as_u64().unwrap_or(41250);
-                                    // premier battement après interval × aléa (spécification Discord)
+                                    // premier battement après interval × aléa (spécification de la gateway)
                                     let jitter = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0) % 1000) as u64;
                                     let first = tokio::time::Instant::now() + std::time::Duration::from_millis(ms * jitter / 1000);
                                     hb = tokio::time::interval_at(first, std::time::Duration::from_millis(ms));
@@ -1660,7 +1429,6 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                                     if t == "READY" {
                                         let sid = p.d["session_id"].as_str().unwrap_or_default().to_string();
                                         let rurl = p.d["resume_gateway_url"].as_str().unwrap_or_default().to_string();
-                                        sci.set_token(p.d["analytics_token"].as_str().map(String::from));
                                         session = Some((sid, rurl));
                                         if let Some(buf) = p.d["user_settings_proto"].as_str().and_then(real::b64) {
                                             if proto::parse(&buf).is_some() { *proto_state.lock().unwrap() = Some(buf.clone()); emit(Event::Settings(buf)); }

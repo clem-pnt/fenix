@@ -24,7 +24,7 @@ pub(crate) enum CtAction {
     /// Menu de sélection (type 3) : ouvre la feuille de choix.
     Menu { ch: Id, msg: Id, custom_id: String },
     OpenUrl(String),
-    /// Lien touché dans un message : lien Discord géré dans l'appli, sinon navigateur.
+    /// Lien touché dans un message : lien de l'instance géré dans l'appli, sinon navigateur.
     OpenLink(String),
     /// Ouvre un fil (liste des salons, message « a commencé un fil », carte de forum).
     OpenThread(Id),
@@ -34,6 +34,7 @@ pub(crate) enum CtAction {
     Noop,
 }
 
+#[derive(Default)]
 pub(crate) struct Contenu {
     pub stack: Vec<(Layer, Spring)>,
     pub sc: Scroll,
@@ -48,11 +49,6 @@ pub(crate) struct Contenu {
     pub open_url: Option<String>,
     /// Forums ouverts (défilement de la liste des posts).
     pub forum_sc: Scroll,
-}
-impl Default for Contenu {
-    fn default() -> Self {
-        Contenu { stack: vec![], sc: Scroll::default(), touch: None, query: String::new(), jump: None, flash: None, open_url: None, forum_sc: Scroll::default() }
-    }
 }
 
 const HDR: f32 = 56.0;
@@ -89,7 +85,7 @@ impl App {
             CtAction::Vote { ch, msg, answer } => self.poll_vote(ch, msg, answer),
             CtAction::Button { ch, msg, custom_id } => self.component_click(ch, msg, custom_id),
             CtAction::Menu { ch, msg, custom_id } => self.menu_ouvrir(ch, msg, custom_id),
-            CtAction::OpenUrl(u) | CtAction::OpenLink(u) => { if !self.open_link_from(&u, "Markdown Link") { self.ct.open_url = Some(u); } }
+            CtAction::OpenUrl(u) | CtAction::OpenLink(u) => { if !self.open_link(&u) { self.ct.open_url = Some(u); } }
             CtAction::OpenThread(t) => { self.ct.stack.clear(); self.open_channel(t); }
             CtAction::Coucou { ch, msg } => self.coucou(ch, msg),
             CtAction::Noop => {}

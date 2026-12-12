@@ -1,15 +1,15 @@
-//! Accueil, connexion et inscription, comme l'application officielle (refs-connexion).
-//! - Accueil : fond dessiné (dégradé, planètes floues, étoiles), logo, « BIENVENUE SUR DISCORD »
-//!   (police ABC Ginto Nord, déjà embarquée), boutons « S'inscrire » / « Connexion ».
-//! - Connexion : même flux qu'avant (mot de passe, MFA, mot de passe oublié) avec l'habillage officiel.
+//! Accueil, connexion et inscription.
+//! - Accueil : fond dessiné (dégradé braise, halos, étincelles), flamme, « BIENVENUE SUR FENIX »,
+//!   boutons « S'inscrire » / « Connexion ».
+//! - Connexion : adresse de l'instance, mot de passe, MFA, mot de passe oublié.
 //! - Inscription : 4 étapes en UI seulement (contact téléphone/e-mail, nom d'affichage,
 //!   nom d'utilisateur + mot de passe, date de naissance).
 //!   ATTENTION : `POST /auth/register` n'est JAMAIS envoyé. La création de compte n'est pas autorisée pour
-//!   l'instant (risque de signalement du client) : la dernière étape affiche « Bientôt ».
+//!   l'instant (pas encore ouverte sur l'instance) : la dernière étape affiche « Bientôt ».
 use super::*;
 use skia_safe::{BlurStyle, MaskFilter, Paint};
 
-/// Police d'affichage des grands titres (ABC Ginto Nord, officielle, déjà embarquée avec les polices de pseudo).
+/// Police d'affichage des grands titres.
 const AFFICHAGE: &str = crate::text::FAMILY;
 const MARGE: f32 = 16.0;
 const CH_H: f32 = 47.0;
@@ -129,7 +129,7 @@ impl App {
                 if self.acc.etape < 3 { self.acc.etape += 1; self.acc.champ = 0; self.focus = Focus::Insc; }
                 else {
                     // Dernière étape : on N'ENVOIE PAS `POST /auth/register` (création de compte non autorisée
-                    // pour l'instant, risque de signalement). Aucune commande réseau ici, seulement « Bientôt ».
+                    // pour l'instant). Aucune commande réseau ici, seulement « Bientôt ».
                     self.friends.toast = 2.0;
                 }
             }
@@ -142,7 +142,7 @@ impl App {
         if let Some(a) = a { self.hits.push((r, a)); }
     }
 
-    /// Champ à l'habillage officiel : libellé au-dessus, cadre arrondi, œil optionnel. Renvoie le bas.
+    /// Champ de saisie : libellé au-dessus, cadre arrondi, œil optionnel. Renvoie le bas.
     fn champ_off(&mut self, c: &Canvas, y: f32, label: &str, valeur: &str, secret: bool, oeil: bool, f: Focus, actif: bool, a: Action, indicatif: Option<&str>) -> f32 {
         let w = self.w;
         ui::label(c, &self.text, label, MARGE, y, self.st(15.0, 600, "text-subtle"), w - 2.0 * MARGE);
@@ -188,7 +188,7 @@ impl App {
         y + p.height()
     }
 
-    /// Formes décoratives discrètes du fond des écrans de connexion (losange, disque, rectangle), comme l'officiel.
+    /// Formes décoratives discrètes du fond des écrans de connexion (losange, disque, rectangle).
     fn deco_fond(&self, c: &Canvas) {
         let (w, top) = (self.w, self.inset_top);
         let col = ui::alpha(self.theme.c("text-default"), 0.035);
@@ -201,48 +201,48 @@ impl App {
         ui::rrect(c, Rect::from_xywh(50.0, top + 260.0, 118.0, 30.0), 3.0, col);
     }
 
+    #[allow(deprecated)] // ancienne API de dégradés/matrices de skia-safe, à migrer avec sa prochaine montée de version
     pub(crate) fn draw_landing(&mut self, c: &Canvas) {
         let (w, h) = (self.w, self.h);
         let k = h / 700.0;
-        // dégradé bleu nuit -> bleu roi (mesuré sur la référence)
-        let cols = [rgb(7, 7, 71), rgb(8, 10, 78), rgb(12, 22, 107), rgb(30, 55, 160), rgb(57, 78, 206), rgb(60, 76, 211)];
+        // dégradé braise : nuit chaude en haut, rougeoiement orangé en bas
+        let cols = [rgb(22, 12, 10), rgb(34, 15, 12), rgb(64, 22, 14), rgb(128, 40, 16), rgb(196, 78, 22), rgb(226, 112, 36)];
         let pos = [0.0f32, 0.40, 0.62, 0.80, 0.92, 1.0];
         let mut p = Paint::default();
         if let Some(sh) = skia_safe::Shader::linear_gradient(((0.0, 0.0), (0.0, h)), skia_safe::gradient_shader::GradientShaderColors::Colors(&cols), Some(&pos[..]), skia_safe::TileMode::Clamp, None, None) { p.set_shader(sh); }
         c.draw_rect(Rect::from_xywh(0.0, 0.0, w, h), &p);
-        // planètes floues
-        let planetes: [(f32, f32, f32, (u8, u8, u8), u8); 5] = [
-            (0.80, 140.0, 27.0, (150, 150, 235), 150),
-            (0.13, 255.0, 42.0, (130, 40, 120), 190),
-            (0.50, 35.0, 19.0, (70, 80, 200), 110),
-            (0.78, 525.0, 26.0, (110, 90, 210), 130),
-            (0.12, 232.0, 16.0, (60, 40, 150), 140),
+        // halos flous
+        let halos: [(f32, f32, f32, (u8, u8, u8), u8); 4] = [
+            (0.50, 200.0, 90.0, (255, 120, 40), 60),
+            (0.15, 420.0, 40.0, (255, 90, 30), 70),
+            (0.85, 470.0, 52.0, (255, 150, 60), 60),
+            (0.70, 80.0, 24.0, (200, 70, 40), 70),
         ];
-        for (fx, y, r, (cr, cg, cb), a) in planetes {
+        for (fx, y, r, (cr, cg, cb), a) in halos {
             let mut pp = Paint::default();
             pp.set_anti_alias(true); pp.set_color(Color::from_argb(a, cr, cg, cb));
-            pp.set_mask_filter(MaskFilter::blur(BlurStyle::Normal, 4.5, true));
+            pp.set_mask_filter(MaskFilter::blur(BlurStyle::Normal, r * 0.6, true));
             c.draw_circle((w * fx, y * k), r, &pp);
         }
-        // étoiles : petits carrés pâles (graine fixe) et quelques croix
+        // étincelles : petits points chauds (graine fixe), plus nombreux vers le bas
         let mut s: u32 = 0x9E37_79B9;
         let mut alea = || { s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223); (s >> 8) as f32 / 16_777_216.0 };
-        for i in 0..46 {
-            let (x, y, t, a) = (alea() * w, alea() * h * 0.95, 1.5 + alea() * 2.5, 40.0 + alea() * 110.0);
-            if i % 9 == 0 {
-                let col = Color::from_argb(a as u8, 190, 190, 255);
-                ui::fill(c, Rect::from_xywh(x - 6.0, y - 0.5, 12.0, 1.0), col);
-                ui::fill(c, Rect::from_xywh(x - 0.5, y - 6.0, 1.0, 12.0), col);
-            } else { ui::fill(c, Rect::from_xywh(x, y, t, t), Color::from_argb(a as u8, 170, 170, 255)); }
+        for _ in 0..40 {
+            let (x, y, t, a) = (alea() * w, h * (1.0 - alea() * alea()) * 0.97, 1.2 + alea() * 2.0, 50.0 + alea() * 120.0);
+            ui::circle(c, x, y, t / 2.0, Color::from_argb(a as u8, 255, 190, 120));
         }
-        // logo
-        self.icons.draw(c, "ClydeIcon", w / 2.0 - 52.0, 201.0 - 52.0, 104.0, Color::WHITE);
-        // titre (ABC Ginto Nord, majuscules)
+        // logo : flamme
+        let mut halo = Paint::default();
+        halo.set_anti_alias(true); halo.set_color(Color::from_argb(90, 255, 140, 50));
+        halo.set_mask_filter(MaskFilter::blur(BlurStyle::Normal, 28.0, true));
+        c.draw_circle((w / 2.0, 201.0), 46.0, &halo);
+        self.icons.draw(c, "FireIcon", w / 2.0 - 52.0, 201.0 - 52.0, 104.0, rgb(255, 214, 170));
+        // titre
         let mut st = Style::new(26.0, 800, Color::WHITE); st.family = AFFICHAGE; st = st.lh(28.0);
-        let titre = text::simple(&self.text, "BIENVENUE SUR DISCORD", st, w - 24.0, Some(3), TextAlign::Center);
+        let titre = text::simple(&self.text, "BIENVENUE SUR FENIX", st, w - 24.0, Some(3), TextAlign::Center);
         titre.paint(c, (12.0, 258.0));
         let by = 258.0 + titre.height() + 6.0;
-        let corps = text::simple(&self.text, "Détends-toi, joue à des jeux ou viens simplement discuter. Touche le bouton ci-dessous pour commencer !",
+        let corps = text::simple(&self.text, "Un coin chaleureux pour discuter avec tes proches et tes communautés, sur l'instance de ton choix. Touche le bouton ci-dessous pour commencer !",
             Style::new(17.0, 500, Color::WHITE).lh(21.5), w - 56.0, Some(5), TextAlign::Center);
         corps.paint(c, (28.0, by));
         // boutons
@@ -250,7 +250,7 @@ impl App {
         let b2 = Rect::from_xywh(m, h - self.inset_bottom - 24.0 - CH_H, w - 2.0 * m, CH_H);
         let b1 = Rect::from_xywh(m, b2.top - 8.0 - CH_H, w - 2.0 * m, CH_H);
         self.bouton_off(c, b1, "S'inscrire", Color::WHITE, Color::BLACK, Some(Action::Accueil(AA::Inscrire)));
-        self.bouton_off(c, b2, "Connexion", rgb(17, 28, 84), Color::WHITE, Some(Action::GotoLogin));
+        self.bouton_off(c, b2, "Connexion", rgb(70, 26, 12), Color::WHITE, Some(Action::GotoLogin));
     }
 
     pub(crate) fn draw_login(&mut self, c: &Canvas) {
@@ -370,7 +370,7 @@ impl App {
             }
             _ => {
                 y = self.titre_off(c, top + 56.0, "Quelle est ta date de naissance ?") + 8.0;
-                let p = text::simple(&self.text, "Discord demande ton âge pour adapter l'expérience. Il ne sera pas affiché.", self.st(16.0, 500, "text-default"), w - 32.0, Some(3), TextAlign::Center);
+                let p = text::simple(&self.text, "Ton âge sert à adapter l'expérience. Il ne sera pas affiché.", self.st(16.0, 500, "text-default"), w - 32.0, Some(3), TextAlign::Center);
                 p.paint(c, (16.0, y)); y += p.height() + 22.0;
                 ui::label(c, &self.text, "Date de naissance", MARGE, y, self.st(15.0, 600, "text-subtle"), w - 32.0);
                 let (jour, mois, an) = (self.acc.jour.clone(), self.acc.mois.clone(), self.acc.annee.clone());
@@ -409,6 +409,11 @@ impl App {
     }
 }
 
+impl App {
+    /// Capture : ouvre l'inscription (0 téléphone, 1 e-mail).
+    pub fn acc_demo(&mut self, mode: u8) { self.acc_act(AA::Inscrire); self.acc_act(AA::Onglet(mode == 0)); }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -442,9 +447,4 @@ mod tests {
         a.mdp = "abcdef".into();
         assert!(a.peut_continuer(2026));
     }
-}
-
-impl App {
-    /// Capture : ouvre l'inscription (0 téléphone, 1 e-mail).
-    pub fn acc_demo(&mut self, mode: u8) { self.acc_act(AA::Inscrire); self.acc_act(AA::Onglet(mode == 0)); }
 }

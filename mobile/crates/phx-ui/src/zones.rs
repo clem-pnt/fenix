@@ -14,6 +14,7 @@ thread_local! {
 /// de l'application (translations d'animation incluses) puis découpées au clip de ce canevas.
 pub struct Garde(Option<(*const Canvas, Matrix)>);
 impl Garde {
+    #[allow(deprecated)] // ancienne API de matrices de skia-safe, à migrer avec sa prochaine montée de version
     pub fn poser(c: &Canvas) -> Garde {
         let inv = c.total_matrix().invert().unwrap_or_else(Matrix::new_identity);
         Garde(CANEVAS.with(|k| k.replace(Some((c as *const Canvas, inv)))))
@@ -24,6 +25,7 @@ impl Drop for Garde {
 }
 
 /// Zone convertie en coordonnées d'application et découpée au clip courant ; `None` si invisible.
+#[allow(deprecated)] // ancienne API de matrices de skia-safe, à migrer avec sa prochaine montée de version
 fn visible_canevas(r: Rect) -> Option<Rect> {
     let Some((p, inv)) = CANEVAS.with(|k| k.get()) else { return Some(r) };
     // SAFETY : le pointeur n'est posé que par `Garde`, dont la durée de vie est celle de l'emprunt du canevas.
@@ -47,6 +49,7 @@ impl<T> Zones<T> {
     pub fn new() -> Self { Zones(Vec::new()) }
     pub fn push(&mut self, (r, v): (Rect, T)) { if let Some(r) = visible_canevas(r) { self.0.push((r, v)); } }
     /// Ajout avec un clip explicite (tests, ou dessin hors canevas).
+    #[cfg(test)]
     pub fn push_clip(&mut self, r: Rect, v: T, clip: Option<Rect>) {
         if let Some(r) = decouper(r, clip) { self.0.push((r, v)); }
     }

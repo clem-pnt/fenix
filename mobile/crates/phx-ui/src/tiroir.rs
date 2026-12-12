@@ -76,7 +76,7 @@ pub(crate) fn relacher(e: Etat, d: Dim, v: f32) -> Fin {
         return Fin::Mi;
     }
     if marge <= 0.0 { return Fin::Mi; }
-    if v > SEUIL_VITESSE { Fin::Mi } else if v < -SEUIL_VITESSE { Fin::Plein } else if e.ext >= 0.5 { Fin::Plein } else { Fin::Mi }
+    if v > SEUIL_VITESSE { Fin::Mi } else if v < -SEUIL_VITESSE || e.ext >= 0.5 { Fin::Plein } else { Fin::Mi }
 }
 
 /// Opacité du fond assombri (0 à 1) : suit l'ouverture et la position de la feuille.
@@ -107,18 +107,12 @@ pub(crate) enum Cle {
     Picker,
     /// Aperçu d'invitation (links.rs).
     Invitation,
-    /// Aperçu d'un tag de serveur (tagapercu.rs).
-    TagApercu,
-    /// Feuille d'un badge (badges.rs).
-    Badge,
 }
 
 /// Feuille posée à la dernière image.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Cadre {
     pub cle: Cle,
-    /// Toute la feuille.
-    pub rect: Rect,
     /// Où le geste vertical est pris en charge (la feuille entière, ou son seul en-tête).
     pub zone: Rect,
     pub poignee: Rect,
@@ -180,7 +174,7 @@ impl App {
         let rect = Rect::from_ltrb(0.0, top, w, h + 40.0);
         let poignee = Rect::from_xywh(0.0, top, w, POIGNEE_H);
         let zone = match zone { Some(zh) => Rect::from_xywh(0.0, top, w, zh), None => rect };
-        self.tir.cadre = Some(Cadre { cle, rect, zone, poignee, dim, defil_max });
+        self.tir.cadre = Some(Cadre { cle, zone, poignee, dim, defil_max });
         top
     }
 
@@ -206,7 +200,6 @@ impl App {
             Cle::Guilde(_) => Some(&mut self.gui.members_scroll),
             Cle::Profil => Some(&mut self.profile.sc),
             Cle::Picker => Some(&mut self.ux.picker_scroll),
-            Cle::Badge => Some(&mut self.bdg.sc),
             _ => None,
         }
     }
@@ -223,8 +216,6 @@ impl App {
             Cle::Actions => reprise(&mut self.ux.sheet_anim),
             Cle::Picker => { reprise(&mut self.ux.picker_anim); if self.focus == Focus::Search { self.focus = Focus::None; } }
             Cle::Invitation => reprise(&mut self.liens.inv_anim),
-            Cle::TagApercu => reprise(&mut self.tagap.anim),
-            Cle::Badge => reprise(&mut self.bdg.feuille),
         }
         self.tir.decal = Spring::new(0.0);
     }

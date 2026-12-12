@@ -130,7 +130,7 @@ fn est_image(a: &Attachment) -> bool {
 pub(crate) fn medias_du_salon(msgs: &[Message]) -> Vec<Vignette> {
     let mut v: Vec<Vignette> = msgs.iter().flat_map(|m| m.attachments.iter().filter(|a| est_image(a) || est_video(a))
         .map(move |a| Vignette { pj: a.clone(), msg: m.id, auteur: m.author.clone(), video: est_video(a) })).collect();
-    v.sort_by(|a, b| b.msg.0.cmp(&a.msg.0));
+    v.sort_by_key(|x| std::cmp::Reverse(x.msg.0));
     v
 }
 
@@ -241,7 +241,7 @@ impl App {
         match (chan.kind, chan.recipients.first().cloned()) {
             (ChannelType::Dm, Some(u)) => {
                 let u = self.store.users.get(&u.id).cloned().unwrap_or(u);
-                self.avatar_deco(c, &u, ax, ay, 42.0, true);
+                self.avatar(c, &u, ax, ay, 42.0, true);
                 let tx = ax + 42.0 + 12.0;
                 self.draw_display_name(c, &u, tx, top + 77.0, 19.0, w - tx - 16.0);
                 ui::label_bl(c, &self.text, &u.username, tx, top + 98.0, self.st(15.0, 500, "text-muted"), w - tx - 16.0);
@@ -490,26 +490,21 @@ impl App {
         ui::rrect(c, Rect::from_xywh(16.0 + 62.0, y + LIGNE_H / 2.0 - 6.0, 100.0 + (k % 3) as f32 * 30.0, 12.0), 6.0, self.theme.c("background-mod-subtle"));
     }
 
-    /// Une ligne de membre dans sa carte : plaque en fond, avatar, nom stylé, tag, badge APP, statut personnalisé.
+    /// Une ligne de membre dans sa carte : avatar, nom, badge APP, statut personnalisé.
     fn mb_ligne(&mut self, c: &Canvas, g: &Guild, m: &MemberRow, r: Rect) {
         let u = m.user.clone();
         let hors = m.status == "offline";
         if hors { c.save_layer_alpha(None, 110); }
-        self.dessiner_plaque(c, r, 0.0, &u);
         self.store.presences.entry(u.id).or_insert_with(|| m.status.clone());
         self.avatar(c, &u, r.left + 12.0, r.top + (LIGNE_H - AVATAR) / 2.0, AVATAR, true);
         let x = r.left + 62.0;
         let bl = if m.activity.is_some() { r.top + 26.0 } else { r.top + LIGNE_H / 2.0 + 6.0 };
         let max = r.right - x - 12.0;
         let montre = User { global_name: Some(m.nick.clone().unwrap_or_else(|| u.display_name().to_string())), ..u.clone() };
-        let tag = u.primary_guild.clone().filter(|p| p.identity_enabled && p.tag.is_some());
-        let reserve = if u.a_etiquette() { self.app_tag_w(&u) + 6.0 } else { 0.0 } + if tag.is_some() { 60.0 } else { 0.0 };
-        let nw = if montre.display_name_styles.is_some() { self.draw_display_name(c, &montre, x, bl, 17.0, (max - reserve).max(40.0)) } else {
-            let col = self.role_of(g, &m.roles).map(|r| ui::rgb(r.color)).unwrap_or(self.theme.c("text-strong"));
-            ui::label_bl(c, &self.text, montre.display_name(), x, bl, Style::new(17.0, 600, col), (max - reserve).max(40.0))
-        };
-        let mut nx = x + nw + 6.0;
-        if let Some(t) = tag { nx += self.guild_tag_sized(c, &t, nx, bl - 1.0, 13.0) + 6.0; }
+        let reserve = if u.a_etiquette() { self.app_tag_w(&u) + 6.0 } else { 0.0 };
+        let col = self.role_of(g, &m.roles).map(|r| ui::rgb(r.color)).unwrap_or(self.theme.c("text-strong"));
+        let nw = ui::label_bl(c, &self.text, montre.display_name(), x, bl, Style::new(17.0, 600, col), (max - reserve).max(40.0));
+        let nx = x + nw + 6.0;
         if u.a_etiquette() { self.app_tag(c, &u, nx, bl); }
         if let Some(a) = &m.activity { ui::label_bl(c, &self.text, a, x, bl + 20.0, self.st(14.0, 500, "text-muted"), max); }
         if hors { c.restore(); }
@@ -537,7 +532,7 @@ impl App {
             let r = Rect::from_xywh(16.0 + col * (t + gap), y + lig * (t + gap), t, t);
             if r.bottom < list_top || r.top > bottom { continue; }
             ui::rrect(c, r, 6.0, self.theme.c("background-surface-higher"));
-            let url = self.media_url(&v.pj, t, t);
+            let url = self.media_url(&v.pj);
             if !url.is_empty() {
                 if let Some(img) = self.image_visible(c, r, &url) { ui::image_rrect(c, &img, r, 6.0); }
             }
@@ -546,7 +541,7 @@ impl App {
             self.avatar(c, &v.auteur, r.right - 29.0, r.top + 4.0, 25.0, false);
             self.hits.push((r, Action::Ct(CtAction::Jump { ch, msg: v.msg })));
         }
-        y += ((liste.len() + 2) / 3) as f32 * (t + gap);
+        y += liste.len().div_ceil(3) as f32 * (t + gap);
         (debut, y)
     }
 

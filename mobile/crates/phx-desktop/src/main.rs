@@ -16,12 +16,10 @@ fn main() {
     let (pw, ph): (i32, i32) = (arg(&args, "--w", "1080").parse().unwrap(), arg(&args, "--h", "2400").parse().unwrap());
     let density: f32 = arg(&args, "--density", "2.625").parse().unwrap();
     let theme: &'static str = Box::leak(arg(&args, "--theme", "dark").into_boxed_str());
-    // --host discord : vrai Discord en lecture seule, jeton lu dans .secrets/test-token (jamais affiché)
     // --host fenix:<adresse> : instance Fenix, jeton lu dans --token-file
     let fenix = host.strip_prefix("fenix:").map(str::to_string);
-    let real = host == "discord";
-    let cfg = if let Some(f) = &fenix { phx_core::Config::fenix(f) } else if real { phx_core::Config::discord() } else { phx_core::Config::local(&host) };
-    let token = if fenix.is_some() { std::fs::read_to_string(arg(&args, "--token-file", ".secrets/fenix-token")).expect("jeton").trim().to_string() } else if real { std::fs::read_to_string(arg(&args, "--token-file", ".secrets/test-token")).expect("jeton de test").trim().to_string() } else { "phoenix-test-token".into() };
+    let cfg = if let Some(f) = &fenix { phx_core::Config::fenix(f) } else { phx_core::Config::local(&host) };
+    let token = if fenix.is_some() { std::fs::read_to_string(arg(&args, "--token-file", ".secrets/fenix-token")).expect("jeton").trim().to_string() } else { "phoenix-test-token".into() };
     let mut app = App::new(cfg, theme);
     app.w = pw as f32 / density; app.h = ph as f32 / density;
     app.inset_top = arg(&args, "--inset-top", "32").parse().unwrap();
@@ -63,7 +61,7 @@ fn main() {
         match *s {
             s if s.starts_with("update:") => app.maj.resultat(&s[7..]),
             "landing" => {}
-            "comptes-demo" if !real => {
+            "comptes-demo" if fenix.is_none() => {
                 // Modèles locaux pour les captures sans écoute réseau.
                 let modele = serde_json::json!({ "actif": "1", "entrees": [
                     { "profil": { "id": "1", "username": "camille", "global_name": "Camille" }, "jeton": "" },
@@ -77,7 +75,7 @@ fn main() {
                 }
                 app.ouvrir_comptes();
             }
-            "instructions-demo" if !real => {
+            "instructions-demo" if fenix.is_none() => {
                 app.screen = phx_ui::app::Screen::Login;
                 app.handle_event(phx_core::Event::InstructionsEnvoyees);
             }
@@ -89,7 +87,7 @@ fn main() {
                 app.login_with_token(&token);
                 wait(&mut app, &|a| a.store.ready, 20);
                 // laisse arriver READY_SUPPLEMENTAL, les aperçus et les images
-                let t = Instant::now(); while t.elapsed() < Duration::from_millis(if real { 4000 } else { 300 }) { app.pump(); render(&mut app, 1); std::thread::sleep(Duration::from_millis(30)); }
+                let t = Instant::now(); while t.elapsed() < Duration::from_millis(if fenix.is_some() { 4000 } else { 300 }) { app.pump(); render(&mut app, 1); std::thread::sleep(Duration::from_millis(30)); }
             }
             // cache local : sauvegarde, puis nouvelle appli sans réseau restaurée depuis le cache
             "recache" => {
@@ -129,20 +127,10 @@ fn main() {
             s if s.starts_with("defil-tiroir:") => { render(&mut app, 1); app.defil_tiroir_test(s[13..].parse().unwrap_or(0.0)); }
             s if s.starts_with("defil-reglages:") => { render(&mut app, 1); app.defil_reglages_test(s[15..].parse().unwrap_or(0.0)); }
             "tiroir-srv" => { app.ouvrir_tiroir_srv_test(); wait(&mut app, &|_| false, 1); }
-            // aperçu d'un tag de serveur : tag:<id serveur>:<texte> ; tag-donnees:<id> pose ce tag sur tous les utilisateurs et auteurs de messages
-            s if s.starts_with("tag-donnees:") => { app.tag_donnees_test(s[12..].parse().unwrap_or(0)); }
-            s if s.starts_with("tag:") => { let (g, t) = s[4..].split_once(':').unwrap_or((&s[4..], "TAG")); app.tag_apercu_test(g.parse().unwrap_or(0), t); wait(&mut app, &|_| false, 1); }
-            // écran des badges du profil déjà ouvert (étape « profil:<rang> » avant) : badges ou badges:<k> (feuille du k-ième badge)
-            s if s.starts_with("badges") => {
-                wait(&mut app, &|a| a.profil_charge(), 10);
-                app.badges_test(s[6..].strip_prefix(':').and_then(|k| k.parse().ok()));
-                wait(&mut app, &|_| false, 1);
-            }
             "invite" => { app.ouvrir_invitation_test(); wait(&mut app, &|_| false, 1); }
             "invite-settings" => { app.ouvrir_reglages_invitation_test(); }
             "dms" => { app.tab = phx_ui::app::Tab::Messages; }
             "settings" | "account" => { app.tab = phx_ui::app::Tab::You; app.ouvrir_parametres(*s == "account"); }
-            s if s.starts_with("nitro") => { app.tab = phx_ui::app::Tab::You; app.nitro_test(s); }
             "you" => { app.tab = phx_ui::app::Tab::You; }
             "notifs" => { app.tab = phx_ui::app::Tab::Notifications; }
             s if s.starts_with("guild") => {
@@ -244,7 +232,7 @@ fn main() {
                 app.send_composer();
                 if *s == "send" { wait(&mut app, &|a| a.uploads_in_flight() == 0 && a.store.pending.is_empty(), 15); }
             }
-            // lien Discord touché ou ouvert depuis l'extérieur (invitation, salon, message)
+            // lien de l'instance touché ou ouvert depuis l'extérieur (invitation, salon, message)
             s if s.starts_with("link:") => { app.open_link(&s[5..]); wait(&mut app, &|a| !a.test_waiting(), 3); let t = Instant::now(); while t.elapsed() < Duration::from_millis(400) { app.pump(); std::thread::sleep(Duration::from_millis(10)); } }
             // partage vers l'appli : share:<texte> (ou share:<texte>|<fichier>,<fichier>)
             s if s.starts_with("share:") => {
@@ -260,8 +248,6 @@ fn main() {
             // visionneuse et lecture audio simulée (zoom:<f>, pan:<dx>,<dy>, swipe:<dx>, chrome, play:<n>:<frac>, pause:<n>:<frac>)
             // commandes slash : slash:<commande [sous-commande]>, slash:valeur:<texte>, slash:option:<nom>, slash:envoyer
             other if app.slash_test_step(other) => { let t = Instant::now(); while t.elapsed() < Duration::from_millis(500) { app.pump(); render(&mut app, 1); std::thread::sleep(Duration::from_millis(20)); } }
-            // applications connectées (applis, applis:detail[:n], applis:perm, applis:ajouter)
-            other if app.applis_test_step(other) => { let t = Instant::now(); while t.elapsed() < Duration::from_millis(700) { app.pump(); render(&mut app, 1); std::thread::sleep(Duration::from_millis(20)); } }
             other if app.conf_test_step(other) => { let t = Instant::now(); while t.elapsed() < Duration::from_millis(500) { app.pump(); render(&mut app, 1); std::thread::sleep(Duration::from_millis(20)); } }
             other if app.fav_test_step(other) => {}
             other if app.profile_test_step(other) => {}

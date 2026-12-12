@@ -150,7 +150,7 @@ impl App {
 
     /// Identifiant d'un nouveau dossier : unique parmi les dossiers existants (comme l'officiel : entier aléatoire).
     fn nouvel_id_dossier(&self) -> i64 {
-        let mut i = (time::now_ms() & 0x7fff_ffff) as i64 + 1;
+        let mut i = (time::now_ms() & 0x7fff_ffff) + 1;
         while self.store.folders.iter().any(|f| f.id == Some(i)) { i += 1; }
         i
     }

@@ -1,5 +1,5 @@
 //! État des interactions envoyées par l'utilisateur (commandes slash, autocomplétion, modales).
-//! Évènements gateway utilisateur (format d'après docs.discord.food, connu sauf mention « supposé ») :
+//! Évènements gateway utilisateur (format connu sauf mention « supposé ») :
 //! - INTERACTION_CREATE `{id, nonce}` : l'interaction est enregistrée ;
 //! - INTERACTION_SUCCESS `{id, nonce}` : l'application a accusé réception dans le délai ;
 //! - INTERACTION_FAILURE `{id, nonce, reason_code}` : pas de réponse à temps (« L'application ne répond plus ») ;

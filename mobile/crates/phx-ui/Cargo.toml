@@ -13,3 +13,6 @@ skia-safe = { version = "0.158.0", features = ["gl", "textlayout"] }
 [features]
 # Autocollants Lottie animés (Skia compilé avec skottie : Android seulement)
 lottie = ["skia-safe/skottie"]
+
+[lints]
+workspace = true

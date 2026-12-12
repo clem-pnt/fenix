@@ -46,8 +46,6 @@ mod profile;
 pub mod moderation;
 #[path = "effet.rs"]
 mod effet;
-#[path = "plaques.rs"]
-mod plaques;
 #[path = "guild.rs"]
 mod guild;
 #[path = "membres.rs"]
@@ -62,8 +60,6 @@ mod lent;
 mod requests;
 #[path = "confidentialite.rs"]
 mod confidentialite;
-#[path = "applis.rs"]
-mod applis;
 #[path = "settings.rs"]
 pub mod settings;
 #[path = "notifs.rs"]
@@ -88,10 +84,6 @@ mod threads;
 mod components;
 #[path = "links.rs"]
 mod links;
-#[path = "tagapercu.rs"]
-mod tagapercu;
-#[path = "badges.rs"]
-mod badges;
 #[path = "creer.rs"]
 mod creer;
 #[path = "salons.rs"]
@@ -104,8 +96,6 @@ mod tiroirsrv;
 mod medias;
 #[path = "evenements.rs"]
 mod evenements;
-#[path = "nitro.rs"]
-mod nitro;
 #[path = "candidature.rs"]
 mod candidature;
 #[path = "zones.rs"]
@@ -139,17 +129,17 @@ pub enum Tab { Servers, Messages, Notifications, You }
 pub enum Focus { None, Composer, Insc, LoginInstance, LoginId, LoginPassword, Mfa, Search, AddFriend, AmisRecherche, CustomStatus, Compte(usize), ChatSearch, ShareSearch, QuickSearch, CreerNom, CreerLien, EvtNom, EvtDesc, EvtLieu, SalonNom, SalonSujet, CandChamp, MedQuestion, MedRep(usize), MedNom, MedMsg, MedFiltre, Modale(usize), DossierNom, ModoRaison, ModoPseudo, PsNick, PsBio, PsPronoms, MembresRecherche, NouveauMsg }
 
 #[derive(Clone, Debug, PartialEq)]
-enum Action {
+pub(crate) enum Action {
     Maj,
     Mb(membres::MA),
     Slash(slash::Choix), Ignorer(Id, Id), IgnorerInteraction(String),
-    OuvrirComptes, RetourComptes, AjouterCompte, Retirer(Id), Basculer(Id), MotDePasseOublie, GotoLogin, Login, BackFromLogin, Focus(Focus), CloseCrash, CopyCrash,
+    OuvrirComptes, RetourComptes, AjouterCompte, Retirer(Id), Basculer(Id), GotoLogin, Login, BackFromLogin, Focus(Focus), CloseCrash, CopyCrash,
     SelectGuild(Id), SelectHome, OpenChannel(Id), CloseChat, ToggleCategory(Id),
     Tab(Tab), Send, React { ch: Id, msg: Id, emoji: String, me: bool }, RevealSpoiler(u64),
     Ux(actions::UxAction),
     Attach(attach::AttachAction),
     /// Écran Amis (friends.rs) et feuille de profil (profile.rs).
-    Friends(friends::FA), Profile(profile::PA), YouTab(u8),
+    Friends(friends::FA), Profile(profile::PA),
     /// Menu du serveur et liste des membres (guild.rs).
     Guild(guild::GA),
     /// Serveur virtuel Favoris (favoris.rs).
@@ -165,10 +155,6 @@ enum Action {
     Ct(pins::CtAction),
     /// Aperçu d'invitation et écran Partager (links.rs).
     Liens(links::LA),
-    /// Aperçu d'un tag de serveur (tagapercu.rs).
-    Tag(tagapercu::TA),
-    /// Écran et feuille des badges (badges.rs).
-    Badges(badges::BA),
     /// Création d'un serveur (creer.rs).
     Creer(creer::CA),
     Salons(salons::SA),
@@ -181,8 +167,6 @@ enum Action {
     Medias(medias::MA),
     /// Événements planifiés (evenements.rs).
     Evts(evenements::EA),
-    /// Page Nitro (nitro.rs).
-    Nitro(nitro::NA),
     /// Candidature d'adhésion (candidature.rs).
     Cand(candidature::CD),
     /// Menus contextuels des salons, MP et serveurs (menus.rs).
@@ -205,7 +189,6 @@ pub struct App {
     icons: Icons,
     pub store: Store,
     conf: confidentialite::ConfUi,
-    applis: applis::ApplisUi,
     core: Option<Handle>,
     rx: Option<mpsc::Receiver<Event>>,
     cfg: Config,
@@ -242,12 +225,6 @@ pub struct App {
     #[cfg(feature = "lottie")]
     lotties: lottie::Lotties,
     animation_visible: bool,
-    /// Configs des effets de profil (une requête par session).
-    effets: Option<Vec<ProfileEffectConfig>>,
-    effets_demande: bool,
-    effet_t0: Option<(Id, i64)>,
-    effet_vu: u64,
-    effet_image: u64,
     images: HashMap<String, Img>,
     layouts2: HashMap<(Id, u64, u32), chat::MsgLayout2>,
     revealed: HashSet<u64>,
@@ -271,9 +248,6 @@ pub struct App {
     instructions_envoyees: bool,
     reseau: Option<(Option<std::sync::Arc<dyn phx_core::net::Transport>>, std::sync::Arc<dyn Fn() + Send + Sync>)>,
     mfa_ticket: Option<String>, mfa_code: String,
-    /// Captcha à afficher par la plateforme (sitekey, rqdata) ; la réponse revient par `captcha_result`.
-    pub captcha_request: Option<(String, Option<String>)>,
-    captcha_retry: Option<(Box<Command>, Option<String>)>,
     /// Salons consultés, du plus récent au plus ancien (messages gardés dans le cache local).
     recent: Vec<Id>,
     subscribed: HashSet<Id>,
@@ -286,7 +260,6 @@ pub struct App {
     /// Mode lent : comptes à rebours par salon (lent.rs).
     lent: lent::LentUi,
     crash_copied: bool,
-    opened_tracked: bool,
     last_ack: HashMap<Id, std::time::Instant>,
     ack_attente: Option<std::time::Instant>,
     pub effacer_cache: bool,
@@ -307,17 +280,12 @@ pub struct App {
     unread: unread::Unread,
     ct: pins::Contenu,
     liens: links::Liens,
-    tagap: tagapercu::TagApercu,
-    tagap_touch: Option<friends::Touch>,
-    bdg: badges::Badges,
-    bdg_touch: Option<friends::Touch>,
     creer: creer::Creer,
     salons: salons::Salons,
     modo: moderation::Modo,
     ps: profilsrv::ProfilSrv,
     medias: medias::Medias,
     evts: evenements::Evts,
-    nitro: nitro::Nitro,
     cand: candidature::Cand,
     /// Feuilles du bas : geste commun (tiroir.rs) et menus contextuels (menus.rs).
     tir: tiroir::Tiroir,
@@ -325,27 +293,23 @@ pub struct App {
 }
 
 const RAIL_W: f32 = 72.0;
-const TABBAR_H: f32 = 56.0;
 const HEADER_H: f32 = 56.0;
 
 impl App {
     pub fn new(cfg: Config, theme: &'static str) -> App {
         App {
-            maj: Default::default(), theme: Theme::load(theme), text: Text::new(), icons: Icons::load(), store: Store::default(), conf: Default::default(), applis: Default::default(), core: None, rx: None, cfg,
+            maj: Default::default(), theme: Theme::load(theme), text: Text::new(), icons: Icons::load(), store: Store::default(), conf: Default::default(), core: None, rx: None, cfg,
             w: 411.0, h: 914.0, inset_top: 24.0, inset_bottom: 0.0, keyboard: 0.0,
             screen: Screen::Landing, tab: Tab::Servers, sel_guild: None, sel_channel: HashMap::new(), chat: None,
             chat_anim: Spring::new(0.0), dernier_chat: None, landing_anim: Spring::new(1.0), collapsed: HashSet::new(), inconnus: Default::default(), inconnus_demandes: HashSet::new(),
             composer: String::new(), slash: Default::default(), focus: Focus::None, login_id: String::new(), login_pw: String::new(), instance: String::new(), instance_a_sauver: None, login_busy: false, acc: Default::default(),
             hits: zones::Zones::new(), ptr: None, sc_channels: Scroll::default(), sc_guilds: Scroll::default(), sc_chat: Scroll::default(), sc_dms: Scroll::default(), sc_cartes: Scroll::default(), cartes_zone: None,
-            animations: Default::default(), gifv: Default::default(), #[cfg(feature = "lottie")] lotties: Default::default(), animation_visible: false, effets: None, effets_demande: false, effet_t0: None, effet_vu: 0, effet_image: 0, images: HashMap::new(), layouts2: HashMap::new(), revealed: HashSet::new(), coucou: HashSet::new(),
+            animations: Default::default(), gifv: Default::default(), #[cfg(feature = "lottie")] lotties: Default::default(), animation_visible: false, images: HashMap::new(), layouts2: HashMap::new(), revealed: HashSet::new(), coucou: HashSet::new(),
             clock: Clock { now: time::now_ms(), fixed_offset: None }, nonce: 0, last_typing: std::time::Instant::now(),
-            frozen_time: None, cursor_blink: true, t0: std::time::Instant::now(), preview_req: HashSet::new(), font_scale: 1.0, density: 3.0, comptes: Default::default(), sc_comptes: Default::default(), comptes_modifies: false, generation: 0, ajout_compte: false, instructions_envoyees: false, reseau: None, mfa_ticket: None, mfa_code: String::new(), captcha_request: None, captcha_retry: None, recent: vec![], subscribed: HashSet::new(), crash_report: None, copy_request: None, share_request: None, lent: Default::default(), crash_copied: false, opened_tracked: false, last_ack: HashMap::new(), ack_attente: None, effacer_cache: false, ux: actions::Ux::default(),
-            attach: Default::default(), gal: Default::default(), friends: Default::default(), rech: Default::default(), profile: Default::default(), modo: Default::default(), ps: Default::default(), gui: Default::default(), fav: Default::default(), set: Default::default(), notifs: Default::default(), you: Default::default(), media: Default::default(), unread: Default::default(), ct: Default::default(), liens: Default::default(), tagap: Default::default(), tagap_touch: None, bdg: Default::default(), bdg_touch: None, creer: Default::default(), salons: Default::default(), medias: Default::default(), evts: Default::default(), cand: Default::default(), req: Default::default(), tir: Default::default(), menus: Default::default(), nitro: Default::default(),
+            frozen_time: None, cursor_blink: true, t0: std::time::Instant::now(), preview_req: HashSet::new(), font_scale: 1.0, density: 3.0, comptes: Default::default(), sc_comptes: Default::default(), comptes_modifies: false, generation: 0, ajout_compte: false, instructions_envoyees: false, reseau: None, mfa_ticket: None, mfa_code: String::new(), recent: vec![], subscribed: HashSet::new(), crash_report: None, copy_request: None, share_request: None, lent: Default::default(), crash_copied: false, last_ack: HashMap::new(), ack_attente: None, effacer_cache: false, ux: actions::Ux::default(),
+            attach: Default::default(), gal: Default::default(), friends: Default::default(), rech: Default::default(), profile: Default::default(), modo: Default::default(), ps: Default::default(), gui: Default::default(), fav: Default::default(), set: Default::default(), notifs: Default::default(), you: Default::default(), media: Default::default(), unread: Default::default(), ct: Default::default(), liens: Default::default(), creer: Default::default(), salons: Default::default(), medias: Default::default(), evts: Default::default(), cand: Default::default(), req: Default::default(), tir: Default::default(), menus: Default::default(),
         }
     }
-
-    /// Télémétrie (événements dont le nom existe dans le client officiel ; ignorée hors mode Discord).
-    pub fn track(&self, event: &str, props: serde_json::Value) { if self.cfg.official { self.cmd(Command::Track { event: event.into(), props }); } }
 
     /// Accusé de lecture du salon affiché quand on est en bas (comme le client officiel), au plus toutes les 3 s
     /// par salon. Accuse le dernier message connu du salon (`last_message_id`, qui peut être absent de la liste :
@@ -405,30 +369,9 @@ impl App {
         true
     }
 
-    /// Réponse au captcha (None ou vide : annulé).
-    pub fn captcha_result(&mut self, key: Option<String>) {
-        let Some((retry, rqtoken)) = self.captcha_retry.take() else { return };
-        match key.filter(|k| !k.is_empty()) {
-            Some(key) => {
-                if matches!(*retry, Command::JoinInvite { .. }) { self.liens_captcha(false); }
-                self.cmd(Command::WithCaptcha { key, rqtoken, inner: retry });
-            }
-            None => {
-                self.login_busy = false;
-                match *retry {
-                    Command::SendMessage { nonce, .. } => self.store.apply(Event::SendFailed { nonce }),
-                    Command::SendFiles { nonce, .. } => self.store.apply(Event::SendError { nonce, error: "Vérification annulée.".into() }),
-                    Command::JoinInvite { .. } => self.liens_join_failed("Vérification annulée."),
-                    Command::CreateGuild { .. } => self.creer_echec("Vérification annulée."),
-                    _ => self.store.login_error = Some("Vérification annulée.".into()),
-                }
-            }
-        }
-    }
-
     /// Démarre le cœur réseau ; `wake` réveille la boucle de rendu.
     pub fn connect(&mut self, wake: impl Fn() + Send + Sync + 'static) { self.connect_with(None, wake) }
-    /// Variante avec la pile réseau de la plateforme (OkHttp sur Android en mode Discord).
+    /// Variante avec un transport réseau fourni (tests).
     pub fn connect_with(&mut self, transport: Option<std::sync::Arc<dyn phx_core::net::Transport>>, wake: impl Fn() + Send + Sync + 'static) {
         self.demarrer_reseau(transport, std::sync::Arc::new(wake));
     }
@@ -494,7 +437,7 @@ impl App {
                     if self.store.token.is_some() { return; }
                 } else { self.nouvelle_session(None); }
                 self.comptes_modifies = true; self.effacer_cache = true; self.screen = Screen::Login; self.focus = Focus::LoginPassword;
-                self.store.login_error = Some("Session refusée par Discord, reconnecte-toi.".into());
+                self.store.login_error = Some("Session refusée par l'instance, reconnecte-toi.".into());
             }
         }
         match e {
@@ -542,17 +485,10 @@ impl App {
             Event::JetonRenouvele(token) => { self.store.token = Some(token); self.memoriser_compte(); }
             Event::InstructionsEnvoyees => { self.login_busy = false; self.instructions_envoyees = true; self.store.login_error = None; }
             Event::LoginError(_) => { self.login_busy = false; self.store.apply(e); }
-            Event::CaptchaRequired { sitekey, rqdata, rqtoken, retry } => {
-                self.captcha_request = Some((sitekey, rqdata));
-                if matches!(*retry, Command::JoinInvite { .. }) { self.liens_captcha(true); }
-                self.captcha_retry = Some((retry, rqtoken));
-            }
             Event::Media { url, path } => self.media_event(url, path),
-            Event::ProfileEffects(l) => { match l { Some(l) => self.effets = Some(l), None => self.effets_demande = false } }
             Event::Profile { .. } | Event::FriendRequest { .. } | Event::DmOpened(_) => self.social_event(e),
             Event::Invite(r) => self.guild_event_invite(r),
             Event::InvitePreview { .. } | Event::InviteJoined { .. } | Event::InviteForm { .. } => self.liens_event(e),
-            Event::GuildProfile { .. } => self.tag_event(e),
             Event::Verification { .. } | Event::JoinRequestSent { .. } | Event::JoinRequestWithdrawn { .. } => self.cand_event(e),
             Event::GuildCreated(r) => self.creer_event(r),
             Event::Salon { guild, genre, resultat } => self.salons_event(guild, &genre, resultat),
@@ -565,16 +501,12 @@ impl App {
             Event::Sessions(r) => self.sessions_event(r),
             Event::Settings(b) => self.conf_settings_event(b),
             Event::SettingsError(m) => self.conf_error_event(m),
-            Event::EcritureEchouee { message, applis, consents, flags } => self.conf_echec_event(message, applis, consents, flags),
-            Event::Consents(r) => self.conf_consents_event(r),
-            Event::Connexions(r) => self.applis_connexions_event(r),
-            Event::AppsAutorisees(r) => self.applis_apps_event(r),
+            Event::EcritureEchouee { message, flags } => self.conf_echec_event(message, flags),
             Event::Dispatch { ref t, ref d } => { self.guild_event(t, d); self.store.apply(e); }
             Event::MfaRequired { ticket } => { self.login_busy = false; self.mfa_ticket = Some(ticket); self.mfa_code.clear(); self.focus = Focus::Mfa; }
             Event::Ready(_) => {
                 self.store.apply(e);
                 self.memoriser_compte();
-                if !self.opened_tracked { self.opened_tracked = true; self.track("app_opened", serde_json::json!({ "opened_from": "launcher", "load_id": phx_core::ident::uuid() })); }
                 if !self.ajout_compte && self.screen != Screen::Comptes { self.screen = Screen::Main; }
                 // salon ouvert pendant la coupure : recharge les derniers messages
                 if let Some(c) = self.chat { if !self.store.messages.get(&c).map(|m| m.loading).unwrap_or(false) { self.store.messages.entry(c).or_default().loading = true; self.cmd(Command::FetchMessages { channel: c, before: None }); } }
@@ -612,6 +544,9 @@ impl App {
         }
         self.image(url)
     }
+    /// Lien d'invitation partageable : `<instance>/invite/CODE`.
+    pub(crate) fn invite_url(&self, code: &str) -> String { format!("{}/invite/{code}", self.cfg.cdn) }
+
     fn avatar_url(&self, u: &User) -> String {
         match &u.avatar { Some(h) => format!("{}/avatars/{}/{}.{}?size=128", self.cfg.cdn, u.id.0, h, if h.starts_with("a_") && self.set.lecture_auto { "gif" } else { "png" }), None => format!("{}/embed/avatars/{}.png", self.cfg.cdn, u.default_avatar_index()) }
     }
@@ -628,11 +563,8 @@ impl App {
         if self.media_input(i) { return; }
         if self.gal_input(i) { return; }
         if self.slash_input(i) { return; }
-        if self.badges_input(i) { return; }
-        if self.tag_input(i) { return; }
         if self.liens_input(i) { return; }
         if self.cand_input(i) { return; }
-        if self.nitro_input(i) { return; }
         if self.evts_input(i) { return; }
         if self.medias_input(i) { return; }
         if self.salons_input(i) { return; }
@@ -676,7 +608,7 @@ impl App {
                     // geste horizontal vers la gauche depuis une liste : retour dans le dernier salon
                     else if self.chat.is_none() && !overlay && geste::horizontal(x - p.sx, y - p.sy) && x < p.sx
                         && matches!(p.target, ScrollTarget::Channels | ScrollTarget::Dms | ScrollTarget::Guilds)
-                        && self.dernier_chat.map_or(false, |c| self.store.channel(c).is_some()) {
+                        && self.dernier_chat.is_some_and(|c| self.store.channel(c).is_some()) {
                         p.swipe_open = true;
                         self.chat = self.dernier_chat;
                     }
@@ -776,11 +708,8 @@ impl App {
         if self.screen == Screen::Inscription { self.insc_retour(); return true; }
         if self.screen == Screen::Login && self.focus == Focus::None { self.act(Action::BackFromLogin); return true; }
         if self.media_back() { return true; }
-        if self.badges_back() { return true; }
-        if self.tag_back() { return true; }
         if self.liens_back() { return true; }
         if self.cand_back() { return true; }
-        if self.nitro_back() { return true; }
         if self.evts_back() { return true; }
         if self.modale_back() { return true; }
         if self.medias_back() { return true; }
@@ -873,7 +802,7 @@ impl App {
         if self.settings_scrollable() && y > self.inset_top + 60.0 { return ScrollTarget::Settings; }
         if self.guild_invite_liste(x, y) { return ScrollTarget::Members; }
         if self.medias_visible() { return ScrollTarget::None; }
-        if self.cand_open() || self.liens_open() || self.tag_open() || self.badges_open() || self.creer_visible() || self.salons_visible() || self.ps_visible() || self.evts_open() || self.ux_open() || self.guild_ui_open() || self.fav_sheet_open() || self.settings_open() || self.req_sheet_open() || self.menus_open() { return ScrollTarget::None; }
+        if self.cand_open() || self.liens_open() || self.creer_visible() || self.salons_visible() || self.ps_visible() || self.evts_open() || self.ux_open() || self.guild_ui_open() || self.fav_sheet_open() || self.settings_open() || self.req_sheet_open() || self.menus_open() { return ScrollTarget::None; }
         if self.req_list_active() && !(self.chat.is_some() && self.chat_anim.value > 0.5) { return if y > self.inset_top + 56.0 { ScrollTarget::Requests } else { ScrollTarget::None }; }
         if self.members_open() { return if y > self.inset_top + self.mb_entete_h() { ScrollTarget::Members } else { ScrollTarget::None }; }
         if self.chat.is_some() && self.chat_anim.value > 0.5 { return if y > self.inset_top + HEADER_H { ScrollTarget::Chat } else { ScrollTarget::None }; }
@@ -906,18 +835,6 @@ impl App {
                     }
                 } else { self.screen = Screen::Main; }
             }
-            Action::MotDePasseOublie => {
-                if self.login_busy { return; }
-                self.instructions_envoyees = false;
-                let login = self.login_id.trim().to_owned();
-                if login.is_empty() {
-                    self.store.login_error = Some("Saisis ton adresse e-mail ou ton numéro de téléphone.".into());
-                    self.focus = Focus::LoginId;
-                } else {
-                    self.login_busy = true; self.store.login_error = None; self.focus = Focus::None;
-                    self.cmd(Command::MotDePasseOublie { login });
-                }
-            }
             Action::GotoLogin => { self.screen = Screen::Login; self.focus = Focus::LoginId; }
             Action::BackFromLogin => {
                 if self.login_busy { return; }
@@ -936,10 +853,9 @@ impl App {
             Action::SelectGuild(g) => {
                 self.fav.ouvert = false;
                 if self.subscribed.insert(g) { self.cmd(Command::Subscribe { guild: g }); }
-                self.track("guild_viewed", serde_json::json!({ "guild_id": g.0.to_string() })); self.sel_guild = Some(g); self.tab = Tab::Servers; self.sc_channels = Scroll::default(); }
-            Action::SelectHome => { self.fav.ouvert = false; self.tab = Tab::Messages; self.sel_guild = None; self.track("dm_list_viewed", serde_json::json!({})); }
+                self.sel_guild = Some(g); self.tab = Tab::Servers; self.sc_channels = Scroll::default(); }
+            Action::SelectHome => { self.fav.ouvert = false; self.tab = Tab::Messages; self.sel_guild = None; }
             Action::OpenChannel(c) => self.open_channel(c),
-            Action::YouTab(t) => { self.you.tab = t; self.you.scroll.offset = self.you.scroll.offset.min(self.you.scroll.max); }
             Action::CloseChat => self.close_chat(),
             Action::ToggleCategory(c) => { if !self.collapsed.remove(&c) { self.collapsed.insert(c); } }
             Action::Tab(t) => { self.tab = t; }
@@ -980,8 +896,6 @@ impl App {
             Action::Unread(a) => self.unread_act(a),
             Action::Ct(a) => self.ct_act(a),
             Action::Liens(a) => self.liens_act(a),
-            Action::Tag(a) => self.tag_act(a),
-            Action::Badges(a) => self.badges_act(a),
             Action::Creer(a) => self.creer_act(a),
             Action::Salons(a) => self.salons_act(a),
             Action::Accueil(a) => self.acc_act(a),
@@ -989,17 +903,12 @@ impl App {
             Action::Ps(a) => self.ps_act(a),
             Action::Medias(a) => self.medias_act(a),
             Action::Evts(a) => self.evts_act(a),
-            Action::Nitro(a) => self.nitro_act(a),
             Action::Cand(a) => self.cand_act(a),
             Action::Menus(a) => self.menus_act(a),
             Action::Rech(a) => self.rech_act(a),
         }
     }
     pub fn open_channel(&mut self, c: Id) {
-        if let Some(ch) = self.store.channel(c) {
-            self.track("channel_opened", serde_json::json!({ "channel_id": c.0.to_string(), "channel_type": u8::from(ch.kind),
-                "guild_id": ch.guild_id.map(|g| g.0.to_string()) }));
-        }
         if self.ux.no_ack != Some(c) { self.ux.no_ack = None; }
         self.unread_on_open(c);
         self.recent.retain(|x| *x != c); self.recent.insert(0, c); self.recent.truncate(40);
@@ -1027,15 +936,12 @@ impl App {
         self.media_settle();
         self.ct_settle();
         self.liens_settle();
-        self.tag_settle();
-        self.badges_settle();
         self.creer_settle();
         self.salons_settle();
         self.modo_settle();
         self.ps_settle();
         self.medias_settle();
         self.evts_settle();
-        self.nitro_settle();
         self.cand_settle();
         self.rech_settle();
         self.menus_settle();
@@ -1050,7 +956,6 @@ impl App {
         text::set_font_scale(self.font_scale);
         self.clock.now = self.frozen_time.unwrap_or_else(time::now_ms);
         self.animation_visible = false;
-        self.effet_image += 1;
         self.gifv.debut_image();
         let mut anim = false;
         anim |= self.chat_anim.step(dt);
@@ -1066,8 +971,6 @@ impl App {
         anim |= self.media_step(dt);
         anim |= self.ct_step(dt);
         anim |= self.liens_step(dt);
-        anim |= self.tag_step(dt);
-        anim |= self.badges_step(dt);
         anim |= self.creer_step(dt);
         anim |= self.salons_step(dt);
         anim |= self.modo_step(dt);
@@ -1076,7 +979,6 @@ impl App {
         anim |= self.gal_step(dt);
         anim |= self.slash.sc.step(dt);
         anim |= self.evts_step(dt);
-        anim |= self.nitro_step(dt);
         anim |= self.cand_step(dt);
         anim |= self.lent_tick();
         anim |= self.rech_step(dt);
@@ -1119,7 +1021,7 @@ impl App {
         let mut y = self.inset_top + 16.0;
         ui::label(c, &self.text, "Rapport d'incident", 16.0, y, self.st(20.0, 800, "text-strong"), w - 32.0);
         y += 32.0;
-        ui::label_centered(c, &self.text, "Copie le rapport et colle-le dans Discord.", Rect::from_xywh(16.0, y, w - 32.0, 20.0), self.st(14.0, 500, "text-subtle"), Some(2));
+        ui::label_centered(c, &self.text, "Copie le rapport et envoie-le aux développeurs.", Rect::from_xywh(16.0, y, w - 32.0, 20.0), self.st(14.0, 500, "text-subtle"), Some(2));
         y += 28.0;
         let body: String = rep.replace('\t', "  ").chars().take(3000).collect();
         let mut st = self.st(11.0, 400, "text-default"); st.mono = true;
@@ -1127,13 +1029,13 @@ impl App {
         let avail = h - y - self.inset_bottom - 128.0;
         c.save(); c.clip_rect(Rect::from_xywh(16.0, y, w - 32.0, avail), None, true); p.paint(c, (16.0, y)); c.restore();
         let (bg, fg) = (self.theme.c("control-primary-background-default"), self.theme.c("control-primary-text-default"));
-        let label = if self.crash_copied { "Copié : colle-le dans Discord" } else { "Copier le rapport" };
+        let label = if self.crash_copied { "Rapport copié" } else { "Copier le rapport" };
         self.button(c, Rect::from_xywh(16.0, h - self.inset_bottom - 116.0, w - 32.0, 44.0), label, bg, fg, Action::CopyCrash);
         let (bg2, fg2) = (self.theme.c("control-secondary-background-default"), self.theme.c("control-secondary-text-default"));
         self.button(c, Rect::from_xywh(16.0, h - self.inset_bottom - 60.0, w - 32.0, 44.0), "Fermer", bg2, fg2, Action::CloseCrash);
     }
 
-    fn blink_on(&self) -> bool { !self.cursor_blink || (self.t0.elapsed().as_millis() / 530) % 2 == 0 }
+    fn blink_on(&self) -> bool { !self.cursor_blink || (self.t0.elapsed().as_millis() / 530).is_multiple_of(2) }
 
     fn button(&mut self, c: &Canvas, r: Rect, label: &str, bg: Color, fg: Color, a: Action) {
         ui::rrect(c, r, 8.0, bg);
@@ -1141,25 +1043,10 @@ impl App {
         self.hits.push((r, a));
     }
 
-    fn field(&mut self, c: &Canvas, y: f32, label: &str, value: &str, secret: bool, f: Focus) -> f32 {
-        let w = self.w;
-        ui::label(c, &self.text, label, 16.0, y, self.st(14.0, 600, "text-subtle"), w - 32.0);
-        let r = Rect::from_xywh(16.0, y + 24.0, w - 32.0, 48.0);
-        ui::rrect(c, r, 8.0, self.theme.c("background-base-low"));
-        if self.focus == f { ui::stroke_rrect(c, r, 8.0, 1.0, self.theme.c("text-link")); }
-        let shown: String = if secret { "•".repeat(value.chars().count()) } else { value.to_string() };
-        let st = self.st(16.0, 400, "input-text-default");
-        let tw = ui::label_vc(c, &self.text, &shown, 28.0, r.top, 48.0, st, w - 56.0);
-        if self.focus == f && self.blink_on() { ui::fill(c, Rect::from_xywh(28.0 + tw + 1.0, r.top + 14.0, 1.5, 20.0), self.theme.c("text-default")); }
-        self.hits.push((r, Action::Focus(f)));
-        y + 24.0 + 48.0
-    }
-
     fn draw_main(&mut self, c: &Canvas) {
         if self.parametres_opaques() {
             self.draw_settings(c);
             self.draw_liens(c);
-            self.draw_tag_apercu(c);
             return;
         }
         let p = self.chat_anim.value;
@@ -1200,36 +1087,14 @@ impl App {
         self.draw_profile(c);
         self.draw_modo(c);
         self.draw_settings(c);
-        self.draw_nitro(c);
         self.draw_creer(c);
         self.draw_ps(c);
         self.draw_medias(c);
         self.draw_evts(c);
         self.draw_salons(c);
         self.draw_liens(c);
-        self.draw_tag_apercu(c);
-        self.draw_badges(c);
         self.draw_cand(c);
         self.draw_modale(c);
-    }
-
-    fn draw_tabbar(&mut self, c: &Canvas) {
-        let (w, h) = (self.w, self.h);
-        let y = h - self.inset_bottom - TABBAR_H;
-        ui::fill(c, Rect::from_xywh(0.0, y, w, TABBAR_H + self.inset_bottom), self.theme.c("background-base-lowest"));
-        ui::fill(c, Rect::from_xywh(0.0, y, w, 1.0), self.theme.c("background-mod-subtle"));
-        let tabs = [(Tab::Servers, "HomeIcon", "Serveurs"), (Tab::Messages, "ChatIcon", "Messages"), (Tab::Notifications, "BellIcon", "Notifications"), (Tab::You, "", "Vous")];
-        let tw = w / tabs.len() as f32;
-        for (i, (t, icon, label)) in tabs.iter().enumerate() {
-            let x = i as f32 * tw;
-            let sel = self.tab == *t;
-            let col = self.theme.c(if sel { "interactive-text-active" } else { "interactive-text-default" });
-            if icon.is_empty() {
-                if let Some(me) = self.store.me.clone() { self.avatar(c, &me, x + tw / 2.0 - 12.0, y + 7.0, 24.0, false); }
-            } else { self.icons.draw(c, icon, x + tw / 2.0 - 12.0, y + 7.0, 24.0, col); }
-            ui::label_centered(c, &self.text, label, Rect::from_xywh(x, y + 34.0, tw, 16.0), Style::new(12.0, if sel { 600 } else { 500 }, col), Some(1));
-            self.hits.push((Rect::from_xywh(x, y, tw, TABBAR_H), Action::Tab(*t)));
-        }
     }
 
     fn avatar(&mut self, c: &Canvas, u: &User, x: f32, y: f32, size: f32, status: bool) {
@@ -1239,7 +1104,7 @@ impl App {
             Some(img) => ui::image_rrect(c, &img, r, size / 2.0),
             None => ui::circle(c, x + size / 2.0, y + size / 2.0, size / 2.0, self.theme.c("background-mod-strong")),
         }
-        if status && u.avatar_decoration_data.is_none() { self.status_dot(c, u.id, x, y, size); }
+        if status { self.status_dot(c, u.id, x, y, size); }
         if false {
             let s = self.store.status(u.id).to_string();
             let col = match s.as_str() { "online" => "status-online", "idle" => "status-warning", "dnd" => "status-danger", _ => "" };
@@ -1354,55 +1219,9 @@ impl App {
             yy += 40.0 + 2.0;
             yy = self.draw_thread_rows(c, ch.id, yy, px, sel_ch);
         }
-        self.sc_channels.max = (yy - start + 16.0 - (bottom - list_top)).max(0.0) + if yy - start > bottom - list_top { 0.0 } else { 0.0 };
+        self.sc_channels.max = (yy - start + 16.0 - (bottom - list_top)).max(0.0);
         if yy - start < bottom - list_top { self.sc_channels.max = 0.0; }
         c.restore();
-    }
-
-    fn draw_messages_tab(&mut self, c: &Canvas) {
-        let (w, h) = (self.w, self.h);
-        let top = self.inset_top;
-        let bottom = h - self.inset_bottom - TABBAR_H;
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lower"));
-        ui::label_vc(c, &self.text, "Messages", 16.0, top, 56.0, self.st(20.0, 700, "mobile-text-heading-primary"), w - 32.0);
-        let y0 = top + 56.0;
-        let sr = Rect::from_xywh(16.0, y0, w - 32.0 - 120.0, 36.0);
-        ui::rrect(c, sr, 18.0, self.theme.c("background-base-lowest"));
-        self.icons.draw(c, "MagnifyingGlassIcon", sr.left + 12.0, y0 + 9.0, 18.0, self.theme.c("icon-muted"));
-        ui::label_vc(c, &self.text, "Rechercher", sr.left + 36.0, y0, 36.0, self.st(14.0, 500, "text-muted"), sr.width() - 44.0);
-        self.hits.push((sr, Action::Rech(recherche::RA::Open)));
-        let br = Rect::from_xywh(sr.right + 8.0, y0, 112.0, 36.0);
-        ui::rrect(c, br, 18.0, self.theme.c("background-base-lowest"));
-        self.icons.draw(c, "FriendsIcon", br.left + 12.0, y0 + 9.0, 18.0, self.theme.c("icon-default"));
-        ui::label_vc(c, &self.text, "Ajouter", br.left + 36.0, y0, 36.0, self.st(14.0, 600, "text-default"), 70.0);
-        let list_top = y0 + 52.0;
-        c.save();
-        c.clip_rect(Rect::from_xywh(0.0, list_top, w, bottom - list_top), None, true);
-        let dms: Vec<Channel> = self.store.dms.clone();
-        let mut y = list_top - self.sc_dms.offset;
-        for dm in &dms {
-            let Some(u) = dm.recipients.first().cloned() else { continue };
-            self.avatar(c, &u, 16.0, y + 10.0, 40.0, true);
-            ui::label(c, &self.text, u.display_name(), 68.0, y + 10.0, self.st(16.0, 600, "text-strong"), w - 140.0);
-            let last = self.store.messages.get(&dm.id).and_then(|m| m.list.last()).map(|m| m.content.clone()).unwrap_or_default();
-            if !last.is_empty() { ui::label(c, &self.text, &last.replace('\n', " "), 68.0, y + 32.0, self.st(14.0, 400, "text-muted"), w - 84.0); }
-            if let Some(lm) = dm.last_message_id {
-                let s = self.clock.short_ago(lm.timestamp_ms() as i64);
-                let (tw, _) = ui::measure(&self.text, &s, self.st(12.0, 500, "text-muted"));
-                ui::label(c, &self.text, &s, w - 16.0 - tw, y + 12.0, self.st(12.0, 500, "text-muted"), 80.0);
-            }
-            self.hits.push((Rect::from_xywh(0.0, y, w, 60.0), Action::OpenChannel(dm.id)));
-            y += 64.0;
-        }
-        self.sc_dms.max = (y + self.sc_dms.offset - list_top - (bottom - list_top)).max(0.0);
-        c.restore();
-    }
-
-    fn draw_placeholder(&mut self, c: &Canvas, title: &str, body: &str) {
-        let (w, h) = (self.w, self.h);
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lower"));
-        ui::label_vc(c, &self.text, title, 16.0, self.inset_top, 56.0, self.st(20.0, 700, "mobile-text-heading-primary"), w - 32.0);
-        ui::label_centered(c, &self.text, body, Rect::from_xywh(32.0, h * 0.4, w - 64.0, 44.0), self.st(16.0, 400, "text-muted"), Some(3));
     }
 
     // ------------------------------------------------------------------ chat
@@ -1464,7 +1283,7 @@ impl App {
                 }
                 markdown::RunKind::Everyone => { setc(&mut ts, self.theme.c("mention-foreground")); bg = Some(ui::alpha(self.theme.c("background-brand"), 0.3)); r.text.clone() }
                 markdown::RunKind::CustomEmoji { name, .. } => format!(":{name}:"),
-                markdown::RunKind::Time { secs, style } => { bg = Some(self.theme.c("background-mod-subtle")); self.clock.discord_stamp(*secs, *style) }
+                markdown::RunKind::Time { secs, style } => { bg = Some(self.theme.c("background-mod-subtle")); self.clock.horodatage(*secs, *style) }
                 markdown::RunKind::Text => r.text.clone(),
             };
             if r.flags.code { bg = Some(self.theme.c("background-mod-normal")); }
@@ -1507,8 +1326,6 @@ impl App {
 
 }
 
-trait WithA { fn with_a(self, a: u8) -> Color; }
-impl WithA for Color { fn with_a(self, a: u8) -> Color { Color::from_argb(a, self.r(), self.g(), self.b()) } }
 
 /// Couleur de texte d'un segment (le style de base utilise un pinceau de premier plan, qui masque `set_color`).
 fn setc(ts: &mut skia_safe::textlayout::TextStyle, c: Color) {

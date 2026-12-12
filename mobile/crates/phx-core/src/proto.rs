@@ -4,7 +4,7 @@
 //! octet pour octet. Aucune dépendance de schéma : on adresse un champ par un chemin de numéros
 //! (ex. `[8, 32]` = `privacy(8).profile_visibility(32)`).
 //!
-//! Règle d'écriture de Discord : un PATCH remplace un champ de premier niveau ENTIER. On renvoie donc
+//! Règle d'écriture de l'API : un PATCH remplace un champ de premier niveau ENTIER. On renvoie donc
 //! toujours le message de premier niveau complet (`partial_patch`), jamais un sous-message partiel.
 
 /// Un champ du format filaire. `data` = octets bruts de la charge utile (varint tel quel, 4 ou 8
@@ -74,7 +74,7 @@ fn merged_message(fields: &[Field], num: u32) -> Option<(usize, Vec<u8>)> {
 }
 
 /// Valeur d'un champ à longueur (dernière occurrence).
-fn last<'a>(fields: &'a [Field], num: u32) -> Option<&'a Field> { fields.iter().rev().find(|f| f.num == num) }
+fn last(fields: &[Field], num: u32) -> Option<&Field> { fields.iter().rev().find(|f| f.num == num) }
 
 /// Charge utile du sous-message au chemin donné.
 pub fn get_message(buf: &[u8], path: &[u32]) -> Option<Vec<u8>> {
@@ -114,7 +114,7 @@ pub fn get_ids(buf: &[u8], path: &[u32]) -> Option<Vec<u64>> {
     let mut out = vec![];
     for f in parse(&m)?.iter().filter(|f| f.num == n) {
         match f.wire {
-            2 => { if f.data.len() % 8 != 0 { return None; } for c in f.data.chunks_exact(8) { out.push(u64::from_le_bytes(c.try_into().ok()?)); } }
+            2 => { if f.data.len() % 8 != 0 { return None; } for c in f.data.as_chunks::<8>().0 { out.push(u64::from_le_bytes(*c)); } }
             1 => out.push(u64::from_le_bytes(f.data.as_slice().try_into().ok()?)),
             _ => return None,
         }
@@ -269,7 +269,7 @@ fn lire_dossier(d: &[u8]) -> Option<Dossier> {
     let mut o = Dossier::default();
     for f in parse(d)? {
         match (f.num, f.wire) {
-            (1, 2) => { if f.data.len() % 8 != 0 { return None; } for ch in f.data.chunks_exact(8) { o.serveurs.push(u64::from_le_bytes(ch.try_into().ok()?)); } }
+            (1, 2) => { if f.data.len() % 8 != 0 { return None; } for ch in f.data.as_chunks::<8>().0 { o.serveurs.push(u64::from_le_bytes(*ch)); } }
             (1, 1) => o.serveurs.push(u64::from_le_bytes(f.data.as_slice().try_into().ok()?)),
             (2, 2) => o.id = Some(get_varint(&f.data, &[1]).unwrap_or(0) as i64),
             (3, 2) => o.nom = get_string(&f.data, &[1]),
@@ -366,7 +366,7 @@ pub fn ecrire_dossiers(buf: &[u8], neuf: &[Dossier], connu: &dyn Fn(u64) -> bool
 
 // ---------------------------------------------------------------------------------------------
 // Favoris : `PreloadedUserSettings.favorites` (champ 15, message `Favorites`) — numéros VÉRIFIÉS dans
-// discord-protos (user_settings) :
+// schéma protobuf des réglages utilisateur (user_settings) :
 //   Favorites       { map<fixed64, FavoriteChannel> favorite_channels = 1; bool muted = 2; … champs 3 à 8 }
 //   (entrée de map) { fixed64 key = 1; FavoriteChannel value = 2; }
 //   FavoriteChannel { string nickname = 1; FavoriteChannelType type = 2 (1 salon, 2 catégorie);

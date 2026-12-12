@@ -17,7 +17,7 @@ pub(crate) fn secondes_affichees(reste: Duration) -> u32 { if reste.is_zero() { 
 
 /// Libellé d'un délai : « 10 s », « 5 min », « 2 h ».
 pub(crate) fn libelle_delai(s: u32) -> String {
-    if s >= 3600 && s % 3600 == 0 { format!("{} h", s / 3600) } else if s >= 60 && s % 60 == 0 { format!("{} min", s / 60) } else { format!("{s} s") }
+    if s >= 3600 && s.is_multiple_of(3600) { format!("{} h", s / 3600) } else if s >= 60 && s.is_multiple_of(60) { format!("{} min", s / 60) } else { format!("{s} s") }
 }
 
 impl App {

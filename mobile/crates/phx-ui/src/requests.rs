@@ -10,8 +10,8 @@ pub(crate) enum RA {
     Close, Mute(i64), Level(u8),
     /// « Inviter » (menu d'un salon de serveur) : feuille de création de lien.
     Invite,
-    /// Menu d'un MP (appui long) : marquer lu, notifications, fermer, quitter (confirmation).
-    DmRead, DmNotifs, DmClose, DmAskLeave, DmLeave,
+    /// Menu d'un MP : quitter le groupe (après confirmation).
+    DmLeave,
 }
 
 pub(crate) struct ReqUi {
@@ -133,23 +133,7 @@ impl App {
             }
             RA::Invite => { if let Some(ch) = self.req.notif { self.ouvrir_invitation(ch, "Context Menu"); } }
             RA::Close => { self.req.anim.target = 0.0; self.req.dm_anim.target = 0.0; }
-            RA::DmRead => {
-                if let Some(id) = self.req.dm_menu {
-                    if let Some(m) = self.store.channel(id).and_then(|c| c.last_message_id) {
-                        self.store.last_read.insert(id, m); self.store.mentions.insert(id, 0); self.store.version += 1;
-                        self.cmd(Command::Ack { channel: id, message: m });
-                    }
-                }
-                self.req.dm_anim.target = 0.0;
-            }
-            RA::DmNotifs => {
-                if let Some(id) = self.req.dm_menu.take() {
-                    self.req.dm_anim.value = 0.0; self.req.dm_anim.target = 0.0;
-                    self.req.notif = Some(id); self.req.anim.value = 0.0; self.req.anim.target = 1.0;
-                }
-            }
-            RA::DmAskLeave => self.req.dm_confirm = true,
-            RA::DmClose | RA::DmLeave => {
+            RA::DmLeave => {
                 if let Some(id) = self.req.dm_menu {
                     self.store.remove_dm(id);
                     self.cmd(Command::CloseDm { channel: id });
@@ -345,7 +329,6 @@ impl App {
             ui::rrect(c, b2, 22.0, self.theme.c("control-secondary-background-default"));
             ui::label_centered(c, &self.text, "Annuler", b2, Style::new(16.0, 600, self.theme.c("control-secondary-text-default")), Some(1));
             self.hits.push((b2, Action::Req(RA::Close)));
-            return;
         }
     }
 }

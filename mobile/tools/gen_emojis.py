@@ -1,6 +1,6 @@
 """Génère assets/emojis.txt (sélecteur d'emojis) depuis emoji-test.txt d'Unicode 15.0.
 Usage : python3 -I tools/gen_emojis.py emoji-test.txt assets/emojis.txt
-Catégories du sélecteur mobile de Discord ; variantes de teint exclues."""
+Catégories du sélecteur d'emojis ; variantes de teint exclues."""
 import sys
 GROUPS = {'Smileys & Emotion': 'Personnes', 'People & Body': 'Personnes', 'Animals & Nature': 'Nature',
           'Food & Drink': 'Nourriture', 'Activities': 'Activités', 'Travel & Places': 'Voyages',

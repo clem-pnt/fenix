@@ -1,7 +1,7 @@
-//! Types de l'API Discord v10 (sous-ensemble grandissant), identiques au format JSON officiel.
+//! Types de l'API de l'instance (protocole v9/v10, sous-ensemble grandissant), au format JSON.
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// Snowflake Discord : u64 transporté en chaîne JSON.
+/// Identifiant « flocon » : u64 transporté en chaîne JSON.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct Id(pub u64);
 impl Serialize for Id {
@@ -20,18 +20,15 @@ impl<'de> Deserialize<'de> for Id {
         }
     }
 }
-pub const DISCORD_EPOCH_MS: u64 = 1_420_070_400_000;
+pub const ID_EPOCH_MS: u64 = 1_420_070_400_000;
 impl Id {
-    pub fn timestamp_ms(self) -> u64 { (self.0 >> 22) + DISCORD_EPOCH_MS }
-    pub fn from_timestamp_ms(ms: u64, inc: u64) -> Id { Id(((ms - DISCORD_EPOCH_MS) << 22) | (inc & 0xfff)) }
+    pub fn timestamp_ms(self) -> u64 { (self.0 >> 22) + ID_EPOCH_MS }
+    pub fn from_timestamp_ms(ms: u64, inc: u64) -> Id { Id(((ms - ID_EPOCH_MS) << 22) | (inc & 0xfff)) }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct User {
     pub id: Id,
-    /// Abonnement Nitro (0 aucun, 1 Classic, 2 Nitro, 3 Basic) : seul le champ du compte connecté (READY) est renseigné.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub premium_type: Option<u8>,
     pub username: String,
     #[serde(default)]
     pub email: Option<String>,
@@ -50,7 +47,7 @@ pub struct User {
     pub avatar: Option<String>,
     #[serde(default)]
     pub bot: bool,
-    /// Compte système officiel (« Discord ») : étiquette « OFFICIEL », pas de statut.
+    /// Compte système de l'instance : étiquette « OFFICIEL », pas de statut.
     #[serde(default)]
     pub system: bool,
     /// Drapeaux publics (bit 16 : bot vérifié).
@@ -62,43 +59,11 @@ pub struct User {
     pub accent_color: Option<u32>,
     #[serde(default)]
     pub bio: Option<String>,
-    /// Tag de serveur affiché à côté du pseudo (champ `primary_guild` de l'API).
-    #[serde(default)]
-    pub primary_guild: Option<PrimaryGuild>,
-    #[serde(default)]
-    pub avatar_decoration_data: Option<AvatarDecoration>,
-    #[serde(default, deserialize_with = "lenient_opt")]
-    pub collectibles: Option<Collectibles>,
-    /// Style du pseudo (police, effet, couleurs) — Nitro.
-    #[serde(default, deserialize_with = "lenient_opt")]
-    pub display_name_styles: Option<DisplayNameStyles>,
 }
 impl User {
     /// Étiquette à côté du nom : « APP » (bot) ou « OFFICIEL » (compte système).
     pub fn a_etiquette(&self) -> bool { self.bot || self.system }
 }
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct PrimaryGuild {
-    #[serde(default)] pub identity_guild_id: Option<Id>,
-    #[serde(default)] pub identity_enabled: bool,
-    #[serde(default)] pub tag: Option<String>,
-    #[serde(default)] pub badge: Option<String>,
-}
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct AvatarDecoration { pub asset: String, #[serde(default)] pub sku_id: Option<Id> }
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Collectibles { #[serde(default, deserialize_with = "lenient_opt")] pub nameplate: Option<Nameplate> }
-/// Plaque nominative (collectible). `expires_at` : date ISO ou ms, gardée en texte.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Nameplate {
-    pub asset: String,
-    #[serde(default)] pub sku_id: Option<Id>,
-    #[serde(default)] pub label: Option<String>,
-    #[serde(default)] pub palette: Option<String>,
-    #[serde(default, deserialize_with = "date_ou_ms")] pub expires_at: Option<String>,
-}
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct DisplayNameStyles { pub font_id: u32, pub effect_id: u32, #[serde(default)] pub colors: Vec<u32> }
 impl User {
     pub fn display_name(&self) -> &str { self.global_name.as_deref().unwrap_or(&self.username) }
     /// Index de l'avatar par défaut (nouveau système de pseudos).
@@ -133,9 +98,6 @@ pub struct Member {
     /// Fin de l'exclusion temporaire (ISO 8601), si le membre en a une.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub communication_disabled_until: Option<String>,
-    /// Style du pseudo propre au serveur (supposé : même forme que celui de l'utilisateur).
-    #[serde(default, deserialize_with = "lenient_opt", skip_serializing_if = "Option::is_none")]
-    pub display_name_styles: Option<DisplayNameStyles>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -148,7 +110,9 @@ pub struct Emoji {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "u8", into = "u8")]
+#[derive(Default)]
 pub enum ChannelType {
+    #[default]
     GuildText, Dm, GuildVoice, GroupDm, GuildCategory, GuildAnnouncement,
     AnnouncementThread, PublicThread, PrivateThread, GuildStageVoice, GuildDirectory, GuildForum, GuildMedia,
     Unknown(u8),
@@ -170,7 +134,6 @@ impl From<ChannelType> for u8 {
     }
 }
 
-impl Default for ChannelType { fn default() -> Self { ChannelType::GuildText } }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Channel {
@@ -214,7 +177,7 @@ pub struct Channel {
     /// Forums : tags disponibles.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub available_tags: Vec<ForumTag>,
-    /// MP en attente (demande de message) : READY private_channels, docs.discord.food (Channel).
+    /// MP en attente (demande de message) : READY private_channels (Channel).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub is_message_request: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -264,8 +227,6 @@ pub struct Guild {
     pub members: Vec<Member>,
     #[serde(default)]
     pub member_count: u32,
-    #[serde(default)]
-    pub premium_tier: u8,
     /// Fonctionnalités du serveur (« COMMUNITY »…).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub features: Vec<String>,
@@ -306,7 +267,7 @@ pub struct EventMeta { #[serde(default)] pub location: Option<String> }
 impl GuildEvent {
     pub fn lieu(&self) -> Option<&str> { self.entity_metadata.as_ref().and_then(|m| m.location.as_deref()).filter(|l| !l.is_empty()) }
     /// Actif : planifié ou en cours.
-    pub fn actif(&self) -> bool { matches!(self.status, 0 | 1 | 2) }
+    pub fn actif(&self) -> bool { matches!(self.status, 0..=2) }
     pub fn interesse(&self) -> bool { self.user_rsvp.as_ref().map(|v| !v.is_null()).unwrap_or(false) }
 }
 
@@ -506,7 +467,7 @@ pub mod msg_flags {
     pub const LOADING: u64 = 1 << 7;
 }
 
-/// Sticker complet (serveur ou pack Discord) : `format_type` 1 PNG, 2 APNG, 3 Lottie, 4 GIF.
+/// Sticker complet (serveur) : `format_type` 1 PNG, 2 APNG, 3 Lottie, 4 GIF.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Sticker {
     pub id: Id,
@@ -572,8 +533,6 @@ pub struct Presence {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct PartialUser {
     pub id: Id,
-    /// Présents seulement si la passerelle les joint (sinon la plaque vient des autres sources).
-    #[serde(default, deserialize_with = "lenient_opt")] pub collectibles: Option<Collectibles>,
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Activity {
@@ -616,41 +575,8 @@ pub struct UserProfile {
     /// Membre du serveur demandé (`guild_id=` dans la requête).
     #[serde(default, deserialize_with = "lenient_opt")] pub guild_member: Option<Member>,
     #[serde(default, deserialize_with = "lenient_opt")] pub guild_member_profile: Option<ProfileMeta>,
-    /// Badges (Nitro, etc.) : `badges[{id, description, icon}]` de la réponse (icône : /badge-icons/<icon>.png, supposé).
-    #[serde(default, deserialize_with = "lenient_vec")] pub badges: Vec<Badge>,
-    #[serde(default)] pub premium_since: Option<String>,
-    /// Comptes liés affichés dans « Connexions ».
-    #[serde(default)] pub connected_accounts: Vec<ConnectedAccount>,
-    /// Widgets du profil (onglet « Tableau ») : champ `widgets` de la réponse (SUPPOSÉ : absent ou vide = pas d'onglet).
-    #[serde(default)] pub widgets: Option<serde_json::Value>,
-    /// Liste de souhaits (onglet du même nom) : champ `wishlist` (SUPPOSÉ ; aucun indicateur documenté fiable).
-    #[serde(default)] pub wishlist: Option<serde_json::Value>,
 }
 
-impl UserProfile {
-    /// Vrai si le champ JSON est présent et non vide (tableau, objet ou valeur non nulle).
-    fn rempli(v: &Option<serde_json::Value>) -> bool {
-        match v { None | Some(serde_json::Value::Null) => false, Some(serde_json::Value::Array(a)) => !a.is_empty(), Some(serde_json::Value::Object(o)) => !o.is_empty(), Some(serde_json::Value::Bool(b)) => *b, Some(serde_json::Value::String(s)) => !s.is_empty(), Some(_) => true }
-    }
-    pub fn a_tableau(&self) -> bool { Self::rempli(&self.widgets) }
-    pub fn a_souhaits(&self) -> bool { Self::rempli(&self.wishlist) }
-}
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Badge {
-    #[serde(default)] pub id: String,
-    #[serde(default)] pub description: String,
-    #[serde(default)] pub icon: String,
-    /// Lien associé au badge (supposé : `link` de l'API), non ouvert pour l'instant.
-    #[serde(default)] pub link: Option<String>,
-}
-/// Compte lié (GET /users/{id}/profile, `connected_accounts`).
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct ConnectedAccount {
-    #[serde(rename = "type", default)] pub kind: String,
-    #[serde(default)] pub id: String,
-    #[serde(default)] pub name: String,
-    #[serde(default)] pub verified: bool,
-}
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ProfileMeta {
     #[serde(default)] pub bio: Option<String>,
@@ -658,49 +584,12 @@ pub struct ProfileMeta {
     #[serde(default)] pub banner: Option<String>,
     #[serde(default)] pub pronouns: Option<String>,
     #[serde(default)] pub theme_colors: Option<Vec<u32>>,
-    /// Effet de profil (Nitro) : id de la config dans GET /user-profile-effects et date d'expiration.
-    #[serde(default, deserialize_with = "lenient_opt")] pub profile_effect: Option<ProfileEffect>,
 }
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct ProfileEffect { pub id: Id, #[serde(default, deserialize_with = "date_ou_ms")] pub expires_at: Option<String> }
 /// Option tolérante : une forme inattendue donne None au lieu de faire échouer tout l'objet (profil entier perdu sinon).
 fn lenient_opt<'de, D: Deserializer<'de>, T: serde::de::DeserializeOwned>(d: D) -> Result<Option<T>, D::Error> {
     let v = Option::<serde_json::Value>::deserialize(d)?;
     Ok(v.and_then(|x| serde_json::from_value(x).ok()))
 }
-/// Date ISO ou horodatage numérique (ms), gardé en texte.
-fn date_ou_ms<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
-    Ok(match Option::<serde_json::Value>::deserialize(d)? {
-        Some(serde_json::Value::String(s)) => Some(s),
-        Some(serde_json::Value::Number(n)) => Some(n.to_string()),
-        _ => None,
-    })
-}
-/// Réponse de GET /user-profile-effects (format supposé d'après docs.discord.food).
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct ProfileEffectList { #[serde(default, deserialize_with = "lenient_vec")] pub profile_effect_configs: Vec<ProfileEffectConfig> }
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct ProfileEffectConfig {
-    pub id: Id,
-    #[serde(default, deserialize_with = "lenient_vec")] pub effects: Vec<EffectLayer>,
-    #[serde(default, rename = "reducedMotionSrc")] pub reduced_motion_src: Option<String>,
-    #[serde(default, rename = "thumbnailPreviewSrc")] pub thumbnail_preview_src: Option<String>,
-}
-/// Une couche d'effet : image animée (APNG/PNG), placée sur une carte de profil de 450 px de large.
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct EffectLayer {
-    #[serde(default)] pub src: String,
-    #[serde(default, rename = "loop")] pub boucle: bool,
-    #[serde(default, rename = "loopDelay")] pub loop_delay: u64,
-    #[serde(default)] pub start: u64,
-    #[serde(default)] pub duration: u64,
-    #[serde(default)] pub position: EffectPos,
-    #[serde(default, rename = "zIndex")] pub z_index: i32,
-    #[serde(default)] pub width: f32,
-    #[serde(default)] pub height: f32,
-}
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct EffectPos { #[serde(default)] pub x: f32, #[serde(default)] pub y: f32 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct MutualGuild { pub id: Id, #[serde(default)] pub nick: Option<String> }
 
@@ -750,7 +639,7 @@ pub struct Ready {
 }
 
 /// Candidature d'adhésion à un serveur à formulaire (READY `guild_join_requests`, gateway GUILD_JOIN_REQUEST_*).
-/// Statuts (docs.discord.food, supposé) : STARTED, SUBMITTED, REJECTED, APPROVED.
+/// Statuts (supposé) : STARTED, SUBMITTED, REJECTED, APPROVED.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct JoinRequest {
     pub guild_id: Id,
@@ -933,138 +822,17 @@ pub struct SessionInfo {
     #[serde(default)] pub client_info: SessionClient,
 }
 
-/// Compte d'une autre plateforme lié au compte (`GET /users/@me/connections`).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Connexion {
-    pub id: String,
-    /// Type de service : « steam », « reddit », « domain »… (champ `type`).
-    pub kind: String,
-    pub name: String,
-    /// Affichée sur le profil (`visibility` = 1).
-    pub visible: bool,
-    pub verified: bool,
-    pub revoked: bool,
-}
-
-/// Application autorisée (`GET /oauth2/tokens`).
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct AppAutorisee {
-    /// Identifiant de l'autorisation (pas de l'application).
-    pub id: String,
-    pub app_id: Id,
-    pub nom: String,
-    pub icone: Option<String>,
-    pub scopes: Vec<String>,
-    /// Date d'autorisation (ms Unix) : `authorized_at`/`created_at` s'ils existent (supposé), sinon
-    /// date de l'identifiant de l'autorisation.
-    pub date: Option<i64>,
-}
-
-fn texte(v: &serde_json::Value) -> String { v.as_str().map(String::from).unwrap_or_default() }
-fn booleen(v: &serde_json::Value) -> bool { v.as_bool().unwrap_or_else(|| v.as_i64().map_or(false, |n| n != 0)) }
-
-/// Lit la réponse de `GET /users/@me/connections` en tolérant champs manquants et entrées invalides.
-pub fn lire_connexions(v: &serde_json::Value) -> Vec<Connexion> {
-    v.as_array().map(|a| a.iter().filter(|x| x.is_object()).map(|x| Connexion {
-        id: texte(&x["id"]), kind: texte(&x["type"]), name: texte(&x["name"]),
-        visible: booleen(&x["visibility"]), verified: booleen(&x["verified"]), revoked: booleen(&x["revoked"]),
-    }).filter(|c| !c.kind.is_empty() || !c.name.is_empty()).collect()).unwrap_or_default()
-}
-
-/// Lit la réponse de `GET /oauth2/tokens` (tolérant : champs manquants, entrées sans application ignorées).
-pub fn lire_apps_autorisees(v: &serde_json::Value) -> Vec<AppAutorisee> {
-    v.as_array().map(|a| a.iter().filter_map(|x| {
-        let app = x.get("application").filter(|a| a.is_object())?;
-        let app_id = serde_json::from_value::<Id>(app["id"].clone()).unwrap_or_default();
-        let id = texte(&x["id"]);
-        let date = ["authorized_at", "created_at"].iter().find_map(|k| x[*k].as_str()).and_then(iso_ms)
-            .or_else(|| id.parse::<u64>().ok().filter(|n| *n > 0).map(|n| Id(n).timestamp_ms() as i64));
-        let nom = texte(&app["name"]);
-        Some(AppAutorisee {
-            id, app_id, nom: if nom.is_empty() { "Application".into() } else { nom },
-            icone: app["icon"].as_str().filter(|s| !s.is_empty()).map(String::from),
-            scopes: x["scopes"].as_array().map(|s| s.iter().filter_map(|s| s.as_str().map(String::from)).collect()).unwrap_or_default(),
-            date,
-        })
-    }).collect()).unwrap_or_default()
-}
-
-/// « 2026-12-01T19:57:00.123+00:00 » -> ms Unix (date et heure seulement ; décalage ignoré).
-fn iso_ms(s: &str) -> Option<i64> {
-    let n = |a: usize, l: usize| s.get(a..a + l)?.parse::<i64>().ok();
-    let (y, m, d) = (n(0, 4)?, n(5, 2)?, n(8, 2)?);
-    let (h, mi, se) = (n(11, 2).unwrap_or(0), n(14, 2).unwrap_or(0), n(17, 2).unwrap_or(0));
-    let (y2, m2) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
-    let era = y2.div_euclid(400); let yoe = y2 - era * 400;
-    let doy = (153 * m2 + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    Some(((era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + se) * 1000)
-}
-
-#[cfg(test)]
-mod tests_applis {
-    use super::*;
-    use serde_json::json;
-    #[test]
-    fn connexions_tolerantes() {
-        let v = json!([{"id":"a","type":"domain","name":"exemple.fr","visibility":1,"verified":true},
-            {"type":"steam","name":"x","visibility":0}, 5, {}]);
-        let l = lire_connexions(&v);
-        assert_eq!(l.len(), 2);
-        assert!(l[0].visible && l[0].verified && !l[0].revoked);
-        assert!(!l[1].visible);
-        assert!(lire_connexions(&json!({"message":"x"})).is_empty());
-    }
-    #[test]
-    fn apps_autorisees_tolerantes() {
-        let v = json!([{"id":"1000000000000000000","scopes":["identify","email"],"application":{"id":"42","name":"Appli","icon":"abc"}},
-            {"application":{"id":"7"},"scopes":null}, {"id":"3"}, {"id":"9","authorized_at":"2026-12-01T10:00:00.000000+00:00","application":{"id":"1","name":"B","icon":null}}]);
-        let l = lire_apps_autorisees(&v);
-        assert_eq!(l.len(), 3);
-        assert_eq!(l[0].app_id, Id(42));
-        assert_eq!(l[0].icone.as_deref(), Some("abc"));
-        assert_eq!(l[0].scopes, vec!["identify", "email"]);
-        assert!(l[0].date.is_some());
-        assert_eq!(l[1].nom, "Application");
-        assert!(l[1].scopes.is_empty() && l[1].date.is_none());
-        assert_eq!(l[2].date, Some(1_796_119_200_000));
-    }
-}
-
 #[cfg(test)]
 mod tests_profil_tolerant {
     use super::*;
     #[test]
-    fn effet_de_forme_inattendue_ne_casse_pas_le_profil() {
-        let j = r#"{"user":{"id":"1","username":"a"},"user_profile":{"bio":"salut","profile_effect":{"id":"5","expires_at":1767225600000}},
-                    "guild_member_profile":{"profile_effect":{"bizarre":true}},"mutual_guilds":[{"id":"9"}]}"#;
+    fn profil_de_forme_inattendue() {
+        let j = r#"{"user":{"id":"1","username":"a"},"user_profile":{"bio":"salut"},
+                    "guild_member":{"nick":"n"},"guild_member_profile":7,"mutual_guilds":[{"id":"9"}],"mutual_friends":[{"x":1}]}"#;
         let p: UserProfile = serde_json::from_str(j).unwrap();
         assert_eq!(p.user_profile.as_ref().unwrap().bio.as_deref(), Some("salut"));
-        assert_eq!(p.user_profile.unwrap().profile_effect.unwrap().expires_at.as_deref(), Some("1767225600000"));
-        assert!(p.guild_member_profile.unwrap().profile_effect.is_none());
+        assert_eq!(p.guild_member.unwrap().nick.as_deref(), Some("n"));
+        assert!(p.guild_member_profile.is_none());
         assert_eq!(p.mutual_guilds.len(), 1);
-    }
-    #[test]
-    fn champs_de_feuille_tolerants() {
-        let j = r#"{"user":{"id":"1","username":"a","display_name_styles":"bizarre"},"badges":[{"id":"premium","description":"Nitro","icon":"abc"},42],
-                    "guild_member":{"nick":"n","display_name_styles":{"font_id":3,"effect_id":1,"colors":[1,2]}},"user_profile":7,"mutual_friends":[{"x":1}]}"#;
-        let p: UserProfile = serde_json::from_str(j).unwrap();
-        assert!(p.user.display_name_styles.is_none());
-        assert_eq!(p.badges.len(), 2.min(p.badges.len()).max(1));
-        assert_eq!(p.badges[0].icon, "abc");
-        assert_eq!(p.guild_member.unwrap().display_name_styles.unwrap().font_id, 3);
-        assert!(p.user_profile.is_none());
-    }
-}
-
-#[cfg(test)]
-mod tests_onglets_profil {
-    use super::*;
-    #[test]
-    fn onglets_selon_champs() {
-        let vide: UserProfile = serde_json::from_str(r#"{"user":{"id":"1","username":"a"}}"#).unwrap();
-        assert!(!vide.a_tableau() && !vide.a_souhaits());
-        let plein: UserProfile = serde_json::from_str(r#"{"user":{"id":"1","username":"a"},"widgets":[{"type":"x"}],"wishlist":[]}"#).unwrap();
-        assert!(plein.a_tableau() && !plein.a_souhaits());
     }
 }

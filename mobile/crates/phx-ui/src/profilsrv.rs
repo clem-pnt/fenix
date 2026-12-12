@@ -1,7 +1,6 @@
-//! Modifier le profil par serveur (bouton de ma feuille de profil) : sélecteur de serveur, pseudo du serveur, et, avec Nitro,
-//! avatar, bannière, pronoms et bio propres au serveur ; aperçu en direct en haut de page.
-//! Écriture : `PATCH /guilds/{id}/members/@me` : `nick` (certain) ; `bio`, `pronouns`, `avatar`, `banner` (supposé, Nitro).
-//! Sans Nitro, les champs Nitro sont affichés verrouillés et jamais envoyés.
+//! Modifier le profil par serveur (bouton de ma feuille de profil) : sélecteur de serveur, pseudo du serveur
+//! (et, si l'instance les gère un jour, avatar, bannière, pronoms et bio propres au serveur) ; aperçu en direct en haut de page.
+//! Écriture : `PATCH /guilds/{id}/members/@me` : `nick` ; `bio`, `pronouns`, `avatar`, `banner` (champs étendus, désactivés).
 use super::*;
 use super::friends::Touch;
 use skia_safe::EncodedImageFormat;
@@ -45,11 +44,11 @@ impl Default for ProfilSrv {
 }
 
 /// Corps du PATCH : uniquement les champs modifiés ; `nick` vide = retour au nom global (null).
-/// Les champs Nitro ne partent que si le compte a Nitro.
-pub(crate) fn corps_patch(init: &(String, String, String), nick: &str, bio: &str, pronoms: &str, nitro: bool, avatar: Option<&str>, banner: Option<&str>) -> serde_json::Value {
+/// Les champs étendus (bio, pronoms, avatar, bannière) ne partent que si l'instance les gère.
+pub(crate) fn corps_patch(init: &(String, String, String), nick: &str, bio: &str, pronoms: &str, etendu: bool, avatar: Option<&str>, banner: Option<&str>) -> serde_json::Value {
     let mut b = serde_json::json!({});
     if nick != init.0 { b["nick"] = if nick.is_empty() { serde_json::Value::Null } else { nick.into() }; }
-    if nitro {
+    if etendu {
         if bio != init.1 { b["bio"] = bio.into(); }
         if pronoms != init.2 { b["pronouns"] = pronoms.into(); }
         if let Some(a) = avatar { b["avatar"] = a.into(); }
@@ -77,7 +76,8 @@ pub(super) fn image_rapport(f: &attach::Picked, rw: f32, rh: f32, max: f32) -> O
 impl App {
     pub(crate) fn ps_open(&self) -> bool { self.ps.ouvert && self.ps.anim.target > 0.5 }
     pub(crate) fn ps_visible(&self) -> bool { self.ps.ouvert }
-    fn ps_nitro(&self) -> bool { self.store.me.as_ref().and_then(|m| m.premium_type).unwrap_or(0) > 0 }
+    /// Champs étendus du profil par serveur (avatar, bannière, pronoms, bio) : l'instance ne stocke que le pseudo.
+    fn ps_etendu(&self) -> bool { false }
 
     /// Ouvre la page (serveur du profil affiché, sinon le premier serveur).
     pub(crate) fn ps_ouvrir(&mut self, guild: Option<Id>) {
@@ -188,16 +188,16 @@ impl App {
             PsA::Close => { self.focus = Focus::None; if !self.ps.envoi { self.ps.anim.target = 0.0; } }
             PsA::Liste(o) => { self.focus = Focus::None; self.ps.liste = o; }
             PsA::Guild(g) => self.ps_choisir(Some(g)),
-            PsA::Focus(f) => { if !self.ps.envoi && (f == Focus::PsNick || self.ps_nitro()) { self.focus = f; } }
-            PsA::PickAvatar => if self.ps_nitro() && !self.ps.envoi { self.ps.cible = Some(Cible::Avatar); self.attach_act(attach::AttachAction::Pick(attach::PickKind::Image)); },
-            PsA::PickBanner => if self.ps_nitro() && !self.ps.envoi { self.ps.cible = Some(Cible::Banner); self.attach_act(attach::AttachAction::Pick(attach::PickKind::Image)); },
+            PsA::Focus(f) => { if !self.ps.envoi && (f == Focus::PsNick || self.ps_etendu()) { self.focus = f; } }
+            PsA::PickAvatar => if self.ps_etendu() && !self.ps.envoi { self.ps.cible = Some(Cible::Avatar); self.attach_act(attach::AttachAction::Pick(attach::PickKind::Image)); },
+            PsA::PickBanner => if self.ps_etendu() && !self.ps.envoi { self.ps.cible = Some(Cible::Banner); self.attach_act(attach::AttachAction::Pick(attach::PickKind::Image)); },
             PsA::RetirerAvatar => self.ps.avatar = None,
             PsA::RetirerBanner => self.ps.banner = None,
             PsA::Save => {
                 let Some(g) = self.ps.guild else { return };
                 if self.ps.envoi { return; }
                 let (nick, bio, pr) = (self.ps.nick.trim().to_string(), self.ps.bio.trim().to_string(), self.ps.pronoms.trim().to_string());
-                let body = corps_patch(&self.ps.init, &nick, &bio, &pr, self.ps_nitro(), self.ps.avatar.as_ref().map(|a| a.1.as_str()), self.ps.banner.as_ref().map(|a| a.1.as_str()));
+                let body = corps_patch(&self.ps.init, &nick, &bio, &pr, self.ps_etendu(), self.ps.avatar.as_ref().map(|a| a.1.as_str()), self.ps.banner.as_ref().map(|a| a.1.as_str()));
                 self.focus = Focus::None;
                 if body.as_object().map(|o| o.is_empty()).unwrap_or(true) { self.ps.anim.target = 0.0; return; }
                 self.ps.envoi = true; self.ps.erreur = None;
@@ -234,7 +234,7 @@ impl App {
 
     // ------------------------------------------------------------------ rendu
 
-    /// Champ de saisie (une ligne ou multiligne) avec libellé ; `verrou` : champ Nitro grisé.
+    /// Champ de saisie (une ligne ou multiligne) avec libellé ; `verrou` : champ grisé.
     fn ps_champ(&mut self, c: &Canvas, y: f32, titre: &str, texte: &str, vide: &str, focus: Focus, multi: bool, verrou: bool, max: usize) -> f32 {
         let w = self.w;
         let cw = w - 32.0;
@@ -282,7 +282,7 @@ impl App {
         let nom = if nick.is_empty() { me.display_name().to_string() } else { nick };
         let pr = self.ps.pronoms.trim().to_string();
         let bio = self.ps.bio.trim().to_string();
-        let bp = if bio.is_empty() || !self.ps_nitro() { None } else { Some(text::simple(&self.text, &bio, self.st(14.0, 400, "text-default"), w - 64.0, Some(4), TextAlign::Left)) };
+        let bp = if bio.is_empty() || !self.ps_etendu() { None } else { Some(text::simple(&self.text, &bio, self.st(14.0, 400, "text-default"), w - 64.0, Some(4), TextAlign::Left)) };
         let h = bh + 40.0 + 50.0 + bp.as_ref().map(|p| p.height() + 12.0).unwrap_or(0.0) + 12.0;
         let card = Rect::from_xywh(r.left, y, r.width(), h);
         c.save();
@@ -307,7 +307,7 @@ impl App {
         let ny = card.top + bh + 38.0;
         ui::label_vc(c, &self.text, &nom, card.left + 16.0, ny, 26.0, self.st(18.0, 700, "text-strong"), card.width() - 32.0);
         let mut sub = me.username.clone();
-        if !pr.is_empty() && self.ps_nitro() { sub = format!("{sub} • {pr}"); }
+        if !pr.is_empty() && self.ps_etendu() { sub = format!("{sub} • {pr}"); }
         ui::label_vc(c, &self.text, &sub, card.left + 16.0, ny + 24.0, 20.0, self.st(14.0, 400, "text-muted"), card.width() - 32.0);
         if let Some(p) = bp { p.paint(c, (card.left + 16.0, ny + 54.0)); }
         h
@@ -322,20 +322,13 @@ impl App {
     /// Ligne « Choisir une image » (avatar ou bannière) avec bouton de retrait.
     fn ps_image(&mut self, c: &Canvas, y: f32, titre: &str, choisie: bool, pick: PsA, retirer: PsA) -> f32 {
         let w = self.w; let cw = w - 32.0;
-        let nitro = self.ps_nitro();
+        let actif = self.ps_etendu();
         ui::label_vc(c, &self.text, titre, 16.0, y, 20.0, self.st(12.0, 700, "text-muted"), cw - 80.0);
-        if !nitro {
-            let st = self.st(11.0, 700, "text-strong");
-            let tw = ui::measure(&self.text, "NITRO", st).0;
-            let tag = Rect::from_xywh(16.0 + cw - tw - 16.0, y, tw + 16.0, 18.0);
-            ui::rrect(c, tag, 9.0, self.theme.c("background-brand"));
-            ui::label_centered(c, &self.text, "NITRO", tag, Style::new(11.0, 700, Color::WHITE), Some(1));
-        }
         let bw = if choisie { (cw - 8.0) * 0.6 } else { cw };
         let r = Rect::from_xywh(16.0, y + 24.0, bw, 44.0);
-        ui::rrect(c, r, 12.0, ui::alpha(self.theme.c("control-secondary-background-default"), if nitro { 1.0 } else { 0.5 }));
-        ui::label_centered(c, &self.text, "Changer l'image", r, Style::new(15.0, 600, ui::alpha(self.theme.c("control-secondary-text-default"), if nitro { 1.0 } else { 0.5 })), Some(1));
-        if nitro { self.hits.push((r, Action::Ps(pick))); }
+        ui::rrect(c, r, 12.0, ui::alpha(self.theme.c("control-secondary-background-default"), if actif { 1.0 } else { 0.5 }));
+        ui::label_centered(c, &self.text, "Changer l'image", r, Style::new(15.0, 600, ui::alpha(self.theme.c("control-secondary-text-default"), if actif { 1.0 } else { 0.5 })), Some(1));
+        if actif { self.hits.push((r, Action::Ps(pick))); }
         if choisie {
             let r2 = Rect::from_xywh(16.0 + bw + 8.0, y + 24.0, cw - bw - 8.0, 44.0);
             ui::rrect(c, r2, 12.0, self.theme.c("control-secondary-background-default"));
@@ -393,17 +386,14 @@ impl App {
             let (nick, bio, pr) = (self.ps.nick.clone(), self.ps.bio.clone(), self.ps.pronoms.clone());
             let vide = self.store.me.as_ref().map(|m| m.display_name().to_string()).unwrap_or_default();
             y += self.ps_champ(c, y, "PSEUDO SUR LE SERVEUR", &nick, &vide, Focus::PsNick, false, false, NICK_MAX);
-            let nitro = self.ps_nitro();
-            y += self.ps_image(c, y, "AVATAR DU SERVEUR", self.ps.avatar.is_some(), PsA::PickAvatar, PsA::RetirerAvatar);
-            y += self.ps_image(c, y, "BANNIÈRE DU SERVEUR", self.ps.banner.is_some(), PsA::PickBanner, PsA::RetirerBanner);
-            y += self.ps_champ(c, y, "PRONOMS", &pr, "Ajoute tes pronoms", Focus::PsPronoms, false, !nitro, PRONOMS_MAX);
-            y += self.ps_champ(c, y, "À PROPOS DE MOI", &bio, "Parle-nous de toi", Focus::PsBio, true, !nitro, BIO_MAX);
+            if self.ps_etendu() {
+                y += self.ps_image(c, y, "AVATAR DU SERVEUR", self.ps.avatar.is_some(), PsA::PickAvatar, PsA::RetirerAvatar);
+                y += self.ps_image(c, y, "BANNIÈRE DU SERVEUR", self.ps.banner.is_some(), PsA::PickBanner, PsA::RetirerBanner);
+                y += self.ps_champ(c, y, "PRONOMS", &pr, "Ajoute tes pronoms", Focus::PsPronoms, false, false, PRONOMS_MAX);
+                y += self.ps_champ(c, y, "À PROPOS DE MOI", &bio, "Parle-nous de toi", Focus::PsBio, true, false, BIO_MAX);
+            }
             if let Some(e) = self.ps.erreur.clone() {
                 let p = text::simple(&self.text, &e, self.st(14.0, 500, "text-feedback-critical"), w - 32.0, Some(3), TextAlign::Left);
-                p.paint(c, (16.0, y)); y += p.height() + 12.0;
-            }
-            if !nitro {
-                let p = text::simple(&self.text, "L'avatar, la bannière, les pronoms et la bio propres à un serveur nécessitent Nitro. Le pseudo est disponible pour tous.", self.st(13.0, 400, "text-muted"), w - 32.0, Some(4), TextAlign::Left);
                 p.paint(c, (16.0, y)); y += p.height() + 12.0;
             }
         }
@@ -438,19 +428,18 @@ impl App {
 
     /// Vrai si un champ diffère de la valeur reçue (ou une image est choisie).
     fn ps_modifie(&self) -> bool {
-        let nitro = self.ps_nitro();
-        self.ps.nick.trim() != self.ps.init.0 || (nitro && (self.ps.bio.trim() != self.ps.init.1 || self.ps.pronoms.trim() != self.ps.init.2 || self.ps.avatar.is_some() || self.ps.banner.is_some()))
+        let etendu = self.ps_etendu();
+        self.ps.nick.trim() != self.ps.init.0 || (etendu && (self.ps.bio.trim() != self.ps.init.1 || self.ps.pronoms.trim() != self.ps.init.2 || self.ps.avatar.is_some() || self.ps.banner.is_some()))
     }
 
-    /// Étapes de capture : `psrv[:nitro][:focus][:liste][:nick=<texte>][:bio=<texte>]` (le faux backend n'a pas Nitro sauf `:nitro`).
+    /// Étapes de capture : `psrv[:focus][:liste][:nick=<texte>][:bio=<texte>]`.
     pub fn ps_test_step(&mut self, s: &str) -> bool {
         let Some(reste) = s.strip_prefix("psrv") else { return false };
         let g = self.store.guilds.first().map(|g| g.id);
         self.ps_ouvrir(g);
         self.ps.anim.value = 1.0;
         for o in reste.split(':').filter(|o| !o.is_empty()) {
-            if o == "nitro" { if let Some(m) = self.store.me.as_mut() { m.premium_type = Some(2); } }
-            else if o == "liste" { self.ps.liste = true; }
+            if o == "liste" { self.ps.liste = true; }
             else if o == "nick" { self.focus = Focus::PsNick; }
             else if let Some(t) = o.strip_prefix("nick=") { self.ps.nick = t.replace('_', " "); self.ps.charge = true; }
             else if let Some(t) = o.strip_prefix("bio=") { self.ps.bio = t.replace('_', " ").replace("\\n", "\n"); self.ps.charge = true; }
@@ -471,7 +460,7 @@ mod tests {
         assert!(corps_patch(&init(), "Kit", "bio", "il/lui", true, None, None).as_object().unwrap().is_empty());
     }
     #[test]
-    fn pseudo_seul_sans_nitro() {
+    fn pseudo_seul_sans_champs_etendus() {
         let b = corps_patch(&init(), "Neo", "autre", "elle", false, Some("data:x"), None);
         assert_eq!(b, serde_json::json!({ "nick": "Neo" }));
     }
@@ -480,7 +469,7 @@ mod tests {
         assert_eq!(corps_patch(&init(), "", "bio", "il/lui", false, None, None)["nick"], serde_json::Value::Null);
     }
     #[test]
-    fn champs_nitro() {
+    fn champs_etendus() {
         let b = corps_patch(&init(), "Kit", "nouveau", "elle", true, Some("data:a"), Some("data:b"));
         assert_eq!(b, serde_json::json!({ "bio": "nouveau", "pronouns": "elle", "avatar": "data:a", "banner": "data:b" }));
     }

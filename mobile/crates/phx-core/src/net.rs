@@ -1,5 +1,4 @@
-//! Transport réseau interchangeable. Sur Android en mode Discord, la plateforme fournit un transport
-//! OkHttp (même pile HTTP/TLS que l'appli officielle) ; ailleurs, reqwest + tungstenite.
+//! Transport réseau interchangeable (remplaçable dans les tests) ; par défaut reqwest + tungstenite.
 use futures_util::{SinkExt, StreamExt};
 use std::future::Future;
 use std::pin::Pin;

@@ -71,7 +71,7 @@ pub(super) struct Modale {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum MA {
+pub(crate) enum MA {
     Fermer,
     Envoyer,
     Champ(usize),
@@ -146,9 +146,6 @@ impl Modale {
 }
 
 impl App {
-    pub(crate) fn modale_ouverte(&self) -> bool {
-        self.slash.modale.is_some()
-    }
 
     /// Reprend une modale annoncée par la gateway.
     pub(crate) fn modale_sync(&mut self) {
@@ -262,7 +259,7 @@ impl App {
                     }
                     return;
                 }
-                let nonce = Id::from_timestamp_ms(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(DISCORD_EPOCH_MS).max(DISCORD_EPOCH_MS), 1).0.to_string();
+                let nonce = Id::from_timestamp_ms(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(ID_EPOCH_MS).max(ID_EPOCH_MS), 1).0.to_string();
                 let body = m.corps(&self.store.session_id, &nonce);
                 self.cmd(Command::CommandeSlash { body });
                 self.modale_action(MA::Fermer);
