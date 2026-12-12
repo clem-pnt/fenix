@@ -422,7 +422,7 @@ pub fn merge_proto(cur: &[u8], patch: &[u8]) -> Option<Vec<u8>> {
 }
 
 /// First field `num` of a message, as raw bytes for length-delimited fields.
-fn sub<'a>(msg: &'a [u8], num: u64) -> Option<&'a [u8]> {
+fn sub(msg: &[u8], num: u64) -> Option<&[u8]> {
     let (_, raw) = top_fields(msg)?.into_iter().find(|(n, _)| *n == num)?;
     let mut pos = 0;
     let key = read_varint(raw, &mut pos)?;
