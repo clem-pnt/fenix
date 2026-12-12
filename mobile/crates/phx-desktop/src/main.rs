@@ -135,8 +135,7 @@ fn main() {
             "notifs" => { app.tab = phx_ui::app::Tab::Notifications; }
             s if s.starts_with("guild") => {
                 let n: usize = s[5..].parse().unwrap_or(0);
-                let id = app.store.guilds.get(n).map(|g| g.id);
-                if let Some(id) = id { let y = app.inset_top + 8.0 + 56.0 + 10.0 + n as f32 * 56.0 + 24.0; tap(&mut app, 36.0, y); let _ = id; }
+                app.choisir_serveur_test(n);
             }
             s if s.starts_with("chat") => {
                 // ouvre le n-ième salon texte du serveur sélectionné (ou le n-ième MP en onglet Messages)

@@ -853,6 +853,13 @@ impl Store {
                 }
                 self.bump(ch);
             }
+            "VOICE_STATE_UPDATE" => if let Ok(v) = serde_json::from_value::<VoiceState>(d) {
+                if let Some(g) = v.guild_id.and_then(|gid| self.guilds.iter_mut().find(|g| g.id == gid)) {
+                    g.voice_states.retain(|x| x.user_id != v.user_id);
+                    if v.channel_id.is_some() { g.voice_states.push(v); }
+                    self.version += 1;
+                }
+            },
             "READY_SUPPLEMENTAL" => if let Ok(ps) = serde_json::from_value::<Vec<Presence>>(d["presences"].clone()) {
                 for p in ps { self.presences.insert(p.user.id, p.status); self.activities.insert(p.user.id, p.activities); }
             },
@@ -995,6 +1002,20 @@ mod tests {
         // accusé de lecture
         s.apply(d("MESSAGE_ACK", serde_json::json!({ "channel_id": "11", "message_id": "500" })));
         assert!(!s.channel_unread(Id(11))); assert_eq!(s.guild_mentions(Id(10)), 0);
+    }
+
+    #[test]
+    fn etats_vocaux() {
+        use serde_json::json;
+        let mut s = Store::default();
+        let d = |t: &str, d: serde_json::Value| Event::Dispatch { t: t.into(), d };
+        s.apply(d("GUILD_CREATE", json!({ "id": "30", "name": "Club", "channels": [{ "id": "31", "type": 2 }],
+            "voice_states": [{ "user_id": "5", "channel_id": "31", "self_mute": true }] })));
+        assert_eq!(s.guild(Id(30)).map(|g| g.voice_states.len()), Some(1));
+        s.apply(d("VOICE_STATE_UPDATE", json!({ "guild_id": "30", "user_id": "6", "channel_id": "31" })));
+        s.apply(d("VOICE_STATE_UPDATE", json!({ "guild_id": "30", "user_id": "5", "channel_id": null })));
+        let v: Vec<u64> = s.guild(Id(30)).unwrap().voice_states.iter().map(|x| x.user_id.0).collect();
+        assert_eq!(v, vec![6]);
     }
 
     #[test]

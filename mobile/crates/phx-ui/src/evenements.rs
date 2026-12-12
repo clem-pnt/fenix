@@ -264,6 +264,12 @@ impl App {
         let (_, m, dd, h, mi, wd) = self.evts_loc(start);
         (format!("{} {dd} {} · {h:02}:{mi:02}", JOURS_ABR[wd], MOIS_ABR[(m - 1) as usize]), false)
     }
+    /// Tuile de date d'une carte « À suivre » : (jour abrégé, quantième, heure ou « En cours »).
+    pub(crate) fn evts_tuile(&self, e: &GuildEvent) -> (String, i64, String) {
+        let start = time::parse_iso(&e.scheduled_start_time).unwrap_or(0);
+        let (_, _, d, h, mi, wd) = self.evts_loc(start);
+        (JOURS_ABR[wd].to_string(), d, if e.status == 2 { "En cours".into() } else { format!("{h} h {mi:02}") })
+    }
     fn evts_lieu_texte(&self, e: &GuildEvent) -> Option<(&'static str, String)> {
         if e.entity_type == 3 { return e.lieu().map(|l| ("PinIcon", l.to_string())); }
         let nom = e.channel_id.and_then(|c| self.store.channel(c)).and_then(|c| c.name.clone()).unwrap_or_else(|| "Salon vocal".into());
@@ -769,6 +775,13 @@ impl App {
         let Some(g) = g else { return true };
         match p.as_slice() {
             ["evts"] => { self.evts_act(EA::Open(g)); self.evts.anim.value = 1.0; }
+            // capture « À suivre » : événement local fictif (aucune requête)
+            ["evts", "demo"] => {
+                let debut = iso_ms(self.clock.now + 2 * 86_400_000);
+                self.store.apply(phx_core::Event::Dispatch { t: "GUILD_SCHEDULED_EVENT_CREATE".into(), d: serde_json::json!({
+                    "id": "4242", "guild_id": g.0.to_string(), "name": "Sortie vélo au lac", "scheduled_start_time": debut,
+                    "status": 1, "entity_type": 3, "entity_metadata": { "location": "Parking du lac" }, "user_count": 6 }) });
+            }
             ["evts", "vide"] => { if let Some(v) = self.store.guilds.last().map(|g| g.id) { self.evts_act(EA::Open(v)); self.evts.anim.value = 1.0; } }
             ["evts", "detail"] => {
                 if let Some(e) = self.store.events_of(g).get(1).map(|e| e.id) { self.evts_act(EA::Open(g)); self.evts_act(EA::Detail(g, e)); self.evts.anim.value = 1.0; }
