@@ -86,7 +86,7 @@ impl App {
         y += 42.0 + 2.0;
 
         // ---- réglages en cartes
-        let statut = statut_libelle(&self.store.status(me.id).to_string()).to_string();
+        let statut = statut_libelle(self.store.status(me.id)).to_string();
         y = self.carte_reglages(c, y + 12.0, None, vec![
             ("UserCircleIcon", "Statut".into(), statut, Action::Settings(settings::SA::OpenStatus)),
             ("ShieldIcon", "Compte et sécurité".into(), String::new(), Action::Settings(settings::SA::Ouvrir("compte"))),

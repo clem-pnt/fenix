@@ -37,8 +37,6 @@ impl App {
     }
     /// Bouton primaire (dégradé flamme).
     pub(crate) fn bouton_primaire(&mut self, c: &Canvas, r: Rect, label: &str, icon: Option<&str>, a: Action) { self.bouton(c, r, label, icon, true, a) }
-    /// Bouton secondaire (surface et trait).
-    pub(crate) fn bouton_secondaire(&mut self, c: &Canvas, r: Rect, label: &str, icon: Option<&str>, a: Action) { self.bouton(c, r, label, icon, false, a) }
 
     /// Carte de réglages groupés (`.setg`) : renvoie le bas. Lignes : icône dans une case teintée,
     /// libellé, valeur à droite et chevron ; trait entre les lignes.
@@ -68,23 +66,5 @@ impl App {
             self.hits.push((rr, a));
         }
         r.bottom
-    }
-
-    /// Pastille (`.chip`) : renvoie sa largeur.
-    pub(crate) fn pastille(&self, c: &Canvas, x: f32, y: f32, label: &str, on: bool) -> f32 {
-        let st = Style::new(12.5, 600, self.theme.c(if on { "ig-bg" } else { "ig-soft" }));
-        let (tw, _) = ui::measure(&self.text, label, st);
-        let r = Rect::from_xywh(x, y, tw + 24.0, 30.0);
-        if on { ui::rrect(c, r, 15.0, self.theme.c("ig-text")); } else { self.fond_secondaire(c, r, 15.0); }
-        ui::label_centered(c, &self.text, label, r, st, Some(1));
-        r.width()
-    }
-
-    /// Champ de saisie (`.inp`) : surface, trait ; au focus, trait d'accent et halo.
-    pub(crate) fn fond_champ(&self, c: &Canvas, r: Rect, focus: bool) {
-        let radius = 15.0;
-        if focus { ui::rrect(c, r.with_outset((4.0, 4.0)), radius + 4.0, self.theme.c("ig-mention")); }
-        ui::rrect(c, r, radius, self.theme.c("ig-surface"));
-        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), radius, if focus { 1.5 } else { 1.0 }, self.theme.c(if focus { "ig-accent" } else { "ig-line" }));
     }
 }

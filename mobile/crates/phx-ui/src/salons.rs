@@ -379,7 +379,7 @@ impl App {
             let (w, h) = (self.w, self.h);
             let (tw, _) = ui::measure(&self.text, &t, Style::new(14.0, 600, Color::WHITE));
             let r = Rect::from_xywh(w / 2.0 - tw / 2.0 - 16.0, h - self.inset_bottom - 72.0, tw + 32.0, 32.0);
-            ui::rrect(c, r, 16.0, Color::from_argb(230, 30, 31, 34));
+            ui::rrect(c, r, 16.0, Color::from_argb(235, 26, 23, 34));
             ui::label_centered(c, &self.text, &t, r, Style::new(14.0, 600, Color::WHITE), Some(1));
         }
     }

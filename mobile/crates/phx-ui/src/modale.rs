@@ -282,7 +282,7 @@ impl App {
         let sh = 64.0 + liste_h + if multi { 60.0 } else { 0.0 } + self.inset_bottom + 8.0;
         let r = Rect::from_xywh(0.0, h - sh, w, sh + 20.0);
         self.slash.zone = Some(r);
-        ui::rrect_radii(c, r, [24.0, 24.0, 0.0, 0.0], Color::from_rgb(10, 10, 12));
+        ui::rrect_radii(c, r, [24.0, 24.0, 0.0, 0.0], self.theme.c("ig-surface"));
         self.hits.push((r, Action::Slash(slash::Choix::Rien)));
         ui::label_vc(c, &self.text, &menu.placeholder, 20.0, r.top + 8.0, 48.0, self.st(16.0, 700, "text-strong"), w - 40.0);
         let accent = medias::accent(self);

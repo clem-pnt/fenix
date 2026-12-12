@@ -245,15 +245,15 @@ impl App {
         let bar_h = 70.0;
         let top = self.gal_top_sheet();
         let r = Rect::from_xywh(0.0, top, w, bas - top + if sel { 0.0 } else { 20.0 });
-        ui::rrect_radii(c, r, [24.0, 24.0, 0.0, 0.0], Color::from_rgb(10, 10, 12));
+        ui::rrect_radii(c, r, [24.0, 24.0, 0.0, 0.0], self.theme.c("ig-surface"));
         self.hits.push((r, Action::Attach(AttachAction::Swallow)));
         ui::rrect(c, Rect::from_xywh(w / 2.0 - 18.0, r.top + 8.0, 36.0, 4.0), 2.0, self.theme.c("background-mod-strong"));
         if sel { self.draw_gal_grille(c, r.top, 0.0, bas); return; }
         self.draw_gal_grille(c, r.top, bar_h + self.inset_bottom, h);
         // rangée d'actions
         let bar = Rect::from_xywh(0.0, h - self.inset_bottom - bar_h, w, bar_h + self.inset_bottom);
-        ui::fill(c, bar, Color::from_rgb(20, 20, 20));
-        ui::fill(c, Rect::from_xywh(0.0, bar.top, w, 0.9), Color::from_rgb(42, 42, 42));
+        ui::fill(c, bar, self.theme.c("ig-surface2"));
+        ui::fill(c, Rect::from_xywh(0.0, bar.top, w, 0.9), self.theme.c("ig-line"));
         let items: [(&str, &str, Action); 5] = [
             ("ImageIcon", "Photos", Action::Attach(AttachAction::Pick(PickKind::Media))),
             ("ListBulletsIcon", "Sondage", Action::Medias(medias::MA::OpenPoll)),

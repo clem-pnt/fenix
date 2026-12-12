@@ -14,7 +14,7 @@ const GROUP_GAP: f32 = 38.0;
 const BIENV_STAMP_DY: f32 = 18.75;
 const BIENV_BTN_DY: f32 = 12.6;
 const BIENV_BTN_H: f32 = 39.0;
-const BIENV_BTN_R: f32 = 8.0;
+const BIENV_BTN_R: f32 = 12.0;
 const BIENV_BTN_PAD: f32 = 15.0;
 const IMG_GAP: f32 = 13.1;
 const IMG_R: f32 = 15.2;
@@ -292,8 +292,8 @@ impl App {
                 let lab = text::simple(&self.text, "Fais coucou !", Style::new(15.2, 600, self.theme.c("text-strong")), width, Some(1), TextAlign::Left);
                 let bw = lab.max_intrinsic_width().ceil() + 2.0 * BIENV_BTN_PAD;
                 let br = Rect::from_xywh(CONTENT_X, sbl + BIENV_BTN_DY, bw, BIENV_BTN_H);
-                items.push(chat::Item::Part(Part::Fill { r: br, radius: BIENV_BTN_R, color: self.theme.c("background-mod-subtle") }));
-                items.push(chat::Item::Part(Part::Stroke { r: br.with_inset((0.5, 0.5)), radius: BIENV_BTN_R, w: 1.0, color: Color::from_argb(41, 255, 255, 255) }));
+                items.push(chat::Item::Part(Part::Fill { r: br, radius: BIENV_BTN_R, color: self.theme.c("ig-surface2") }));
+                items.push(chat::Item::Part(Part::Stroke { r: br.with_inset((0.5, 0.5)), radius: BIENV_BTN_R, w: 1.0, color: self.theme.c("ig-line") }));
                 let lh = lab.height();
                 items.push(chat::Item::Part(Part::Para { top: br.top + (br.height() - lh) / 2.0 - 0.5, p: lab, x: br.left + BIENV_BTN_PAD }));
                 items.push(chat::Item::Part(Part::Hit { r: br, a: Action::Ct(super::pins::CtAction::Coucou { ch: m.channel_id, msg: m.id }) }));
@@ -879,8 +879,8 @@ impl App {
             }
         }
         let r = Rect::from_xywh(x, top, w, y + pad - top);
-        out.push(Part::Fill { r, radius: 14.0, color: Color::from_rgb(18, 18, 18) });
-        out.push(Part::Stroke { r: r.with_inset((0.5, 0.5)), radius: 14.0, w: 1.0, color: Color::from_rgb(42, 42, 42) });
+        out.push(Part::Fill { r, radius: 14.0, color: self.theme.c("ig-surface") });
+        out.push(Part::Stroke { r: r.with_inset((0.5, 0.5)), radius: 14.0, w: 1.0, color: self.theme.c("ig-line") });
         out.extend(parts);
         r.bottom
     }
