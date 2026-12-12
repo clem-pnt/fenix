@@ -5,8 +5,8 @@ use super::*;
 use skia_safe::{Paint, Point};
 use std::cell::RefCell;
 
-const AVATAR_X: f32 = 11.75;
-const CONTENT_X: f32 = 63.6;
+const AVATAR_X: f32 = 8.0;
+const CONTENT_X: f32 = 53.0;
 const LH: f32 = 24.8;
 const DESC: f32 = 6.0;
 const GROUP_GAP: f32 = 38.0;

@@ -1,11 +1,15 @@
-//! Onglet « Vous » : mon profil (bannière, avatar, statut, identité, bio, « Membre depuis », amis)
-//! et barre flottante du bas.
+//! Onglet « Vous » (Ignis) : profil d'abord (bannière, avatar, nom, statut d'humeur, « Modifier le
+//! profil »), puis réglages groupés en cartes (statut, compte, appareils, apparence, paramètres, amis).
 use super::*;
 
 #[derive(Default)]
 pub(crate) struct You { pub scroll: Scroll, demande: bool }
 
-const AV: f32 = 84.0;
+const AV: f32 = 88.0;
+
+fn statut_libelle(s: &str) -> &'static str {
+    match s { "online" => "En ligne", "idle" => "Inactif", "dnd" => "Ne pas déranger", _ => "Invisible" }
+}
 
 impl App {
     pub(crate) fn draw_you(&mut self, c: &Canvas) {
@@ -14,160 +18,122 @@ impl App {
         if self.store.ready && !self.you.demande { self.you.demande = true; self.cmd(Command::FetchProfile { user: me.id, guild: None }); }
         let data = self.mon_profil();
         let meta = data.as_ref().and_then(|d| d.user_profile.clone()).unwrap_or_default();
-        let tc = effet::couleurs_theme(&meta);
-        match tc {
-            Some((a, b)) => effet::degrade(c, Rect::from_xywh(0.0, 0.0, w, h), a, b),
-            None => ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lower")),
-        }
+        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("ig-bg"));
         let top = self.inset_top;
         let off = self.you.scroll.offset;
-        let bar_h = 66.0;
-        let bar_bottom = h - self.inset_bottom - 12.0;
-        let bg = match tc { Some((a, b)) => effet::mixer(a, b, (top + 161.0 + 4.0) / h), None => self.theme.c("background-base-lower") };
-        // thème de profil : surfaces translucides et textes adaptés au fond, le temps de la page
-        let ancien = tc.map(|(a, b)| { let t = self.theme.teinte(effet::fond_clair(a, b)); std::mem::replace(&mut self.theme, t) });
-
+        let bas = h - self.inset_bottom - self.nav_h();
         c.save();
-        c.clip_rect(Rect::from_xywh(0.0, 0.0, w, h), None, true);
-        // ---- bannière
-        let bh = top + 161.0;
+        c.clip_rect(Rect::from_xywh(0.0, 0.0, w, bas), None, true);
+        // ---- bannière : image, couleur d'accent du profil, sinon dégradé flamme
+        let bh = top + 112.0;
         let br = Rect::from_xywh(0.0, -off, w, bh);
         let hash = meta.banner.clone().or(me.banner.clone());
         let img = hash.and_then(|hh| { let url = format!("{}/banners/{}/{}.png?size=600", self.cfg.cdn, me.id.0, hh); self.image(&url) });
-        match img {
-            Some(i) => ui::image_rrect(c, &i, br, 0.0),
-            None => ui::fill(c, br, meta.accent_color.or(me.accent_color).map(ui::rgb).unwrap_or_else(|| self.theme.c("background-brand"))),
+        match (img, meta.accent_color.or(me.accent_color)) {
+            (Some(i), _) => ui::image_rrect(c, &i, br, 0.0),
+            (None, Some(a)) => ui::fill(c, br, ui::rgb(a)),
+            (None, None) => {
+                let (cols, pos) = self.theme.flamme();
+                c.draw_rect(br, &ui::grad_paint(br, &cols, &pos));
+                // reflets : clair en haut à droite, sombre en bas à gauche
+                ui::shadow(c, Rect::from_xywh(w * 0.7, -off - 20.0, w * 0.3, 60.0), 30.0, Color::from_argb(70, 255, 255, 255), 50.0, 0.0);
+            }
         }
-        // croix + badge (demandes d'ami en attente)
-        let pending = self.store.relationships.iter().filter(|r| r.kind == 3).count() as u32;
-        ui::circle(c, 28.0, top + 28.0 - off, 16.0, Color::from_argb(110, 0, 0, 0));
-        self.icons.draw(c, "XLargeIcon", 18.0, top + 18.0 - off, 20.0, Color::WHITE);
-        if pending > 0 { self.badge(c, 52.0, top + 28.0 - off, pending, Color::TRANSPARENT); }
-        self.hits.push((Rect::from_xywh(0.0, top, 72.0, 56.0), Action::Tab(Tab::Servers)));
+        // réglages, en haut à droite de la bannière
+        let sr = Rect::from_xywh(w - 12.0 - 36.0, top + 8.0 - off, 36.0, 36.0);
+        ui::rrect(c, sr, 12.0, Color::from_argb(72, 0, 0, 0));
+        self.icons.draw(c, "SettingsIcon", sr.left + 9.0, sr.top + 9.0, 18.0, Color::WHITE);
+        self.hits.push((sr, Action::Settings(settings::SA::OpenSettings)));
 
-        // ---- avatar, pastille, bulle de statut
-        let (ax, ay) = (16.0, bh - 40.0 - off);
-        ui::circle(c, ax + AV / 2.0, ay + AV / 2.0, AV / 2.0 + 5.0, bg);
-        self.avatar(c, &me, ax, ay, AV, false);
-        self.status_dot(c, me.id, ax, ay, AV);
-        self.hits.push((Rect::from_xywh(ax, ay, AV, AV), Action::Settings(settings::SA::OpenStatus)));
-        let cs = self.store.custom_status(me.id).cloned().filter(|a| a.state.as_deref().map(|s| !s.is_empty()).unwrap_or(false) || a.emoji.is_some());
-        let bub = match &cs {
-            Some(cs) => {
-                let bx = ax + AV + 16.0; let by = ay + 2.0;
-                let mut sts = self.st(15.0, 600, "text-default"); sts.italic = true;
-                let txt = cs.state.clone().unwrap_or_default();
-                let emoji_w = if cs.emoji.as_ref().and_then(|e| e.id).is_some() { 22.0 } else { 0.0 };
-                let tw = ui::measure(&self.text, &txt, sts).0.min(w - bx - 16.0 - 28.0 - emoji_w);
-                let r = Rect::from_xywh(bx, by, tw + 28.0 + emoji_w, 38.0);
-                Some((r, txt, sts, cs.emoji.as_ref().and_then(|e| e.id.map(|i| (i, e.animated)))))
-            }
-            None => None,
-        };
-        if let Some((r, txt, sts, emoji)) = bub {
-            let bc = self.theme.c("background-surface-higher");
-            ui::circle(c, r.left - 6.0, r.bottom - 2.0, 4.0, bc);
-            ui::circle(c, r.left - 12.0, r.bottom + 6.0, 2.5, bc);
-            ui::rrect(c, r, 19.0, bc);
-            let mut tx = r.left + 14.0;
-            if let Some((e, anim)) = emoji {
-                self.dessiner_emoji(c, e, anim, Rect::from_xywh(tx, r.top + 10.0, 18.0, 18.0));
-                tx += 22.0;
-            }
-            ui::label_vc(c, &self.text, &txt, tx, r.top, 38.0, sts, r.width());
-            self.hits.push((r, Action::Settings(settings::SA::OpenStatus)));
-        } else {
-            let r = Rect::from_xywh(ax + AV + 16.0, ay + 4.0, 170.0, 34.0);
-            ui::rrect(c, r, 17.0, self.theme.c("background-surface-high"));
-            self.icons.draw(c, "ReactionIcon", r.left + 10.0, r.top + 7.0, 20.0, self.theme.c("icon-muted"));
-            ui::label_vc(c, &self.text, "Définir un statut", r.left + 36.0, r.top, 34.0, self.st(14.0, 500, "text-muted"), 160.0);
-            self.hits.push((r, Action::Settings(settings::SA::OpenStatus)));
+        // ---- avatar arrondi (30), cadre du fond, pastille de statut
+        let (ax, ay) = (18.0, bh - 44.0 - off);
+        let av = Rect::from_xywh(ax, ay, AV, AV);
+        ui::rrect(c, av.with_outset((5.0, 5.0)), 35.0, self.theme.c("ig-bg"));
+        let url = self.avatar_url(&me);
+        match self.image_visible(c, av, &url) {
+            Some(i) => ui::image_rrect(c, &i, av, 30.0),
+            None => ui::rrect(c, av, 30.0, super::home::teinte(me.id.0)),
         }
+        self.status_dot_sur(c, me.id, ax + 6.0, ay + 6.0, AV, self.theme.c("ig-bg"));
+        self.hits.push((av, Action::Settings(settings::SA::OpenStatus)));
 
         // ---- identité
-        let nw = self.draw_display_name(c, &me, 16.0, ay + AV + 44.0, 26.0, w - 64.0);
-        self.icons.draw(c, "ChevronSmallDownIcon", 16.0 + nw + 4.0, ay + AV + 28.0, 22.0, self.theme.c("icon-muted"));
-        self.hits.push((Rect::from_xywh(0.0, ay + AV + 12.0, 16.0 + nw + 34.0, 40.0), Action::Settings(settings::SA::OpenStatus)));
-        let ust = self.st(16.0, 500, "text-default");
-        let mut y = ay + AV + 66.0;
-        let uw = ui::label_bl(c, &self.text, &me.username, 16.0, y + 18.0, ust, w - 32.0);
-        let pronouns = meta.pronouns.clone().filter(|p| !p.is_empty());
-        if let Some(pr) = pronouns {
-            let x = 16.0 + uw;
-            let dw = ui::label_bl(c, &self.text, "•", x + 6.0, y + 18.0, ust, 30.0) + 12.0;
-            let mut ps = self.st(16.0, 700, "text-strong"); ps.italic = true;
-            ui::label_bl(c, &self.text, &pr, x + dw, y + 18.0, ps, (w - 16.0 - x - dw).max(10.0));
-        }
+        let mut y = ay + AV + 14.0;
+        ui::label_bl(c, &self.text, me.display_name(), 18.0, y + 24.0, self.st(24.0, 800, "ig-text"), w - 36.0);
         y += 32.0;
-        // ---- Modifier le profil
-        y += 10.0;
-        let r = Rect::from_xywh(16.0, y, w - 32.0, 40.0);
-        ui::rrect(c, r, 10.0, self.theme.c("background-mod-strong"));
-        let lw = ui::measure(&self.text, "Modifier le profil", self.st(16.0, 600, "text-strong")).0;
-        let x0 = r.left + (r.width() - lw - 26.0) / 2.0;
-        self.icons.draw(c, "PencilIcon", x0, r.top + 10.0, 20.0, self.theme.c("text-strong"));
-        ui::label_vc(c, &self.text, "Modifier le profil", x0 + 26.0, r.top, 40.0, self.st(16.0, 600, "text-strong"), lw + 2.0);
-        self.hits.push((r, Action::Settings(settings::SA::ModifierProfil)));
-        y += 40.0 + 20.0;
+        let pronoms = meta.pronouns.clone().filter(|p| !p.is_empty());
+        let ident = match pronoms { Some(p) => format!("{} · {p}", me.username), None => me.username.clone() };
+        ui::label_bl(c, &self.text, &ident, 18.0, y + 14.0, self.st(13.5, 500, "ig-muted"), w - 36.0);
+        y += 26.0;
+        // statut d'humeur (statut personnalisé)
+        let cs = self.store.custom_status(me.id).cloned().filter(|a| a.state.as_deref().map(|s| !s.is_empty()).unwrap_or(false) || a.emoji.is_some());
+        let (txt, vide) = match &cs { Some(cs) => (cs.state.clone().unwrap_or_default(), false), None => ("Définir un statut".to_string(), true) };
+        let emoji = cs.as_ref().and_then(|cs| cs.emoji.as_ref()).and_then(|e| e.id.map(|i| (i, e.animated)));
+        let mst = self.st(13.0, 500, if vide { "ig-muted" } else { "ig-soft" });
+        let ew = if emoji.is_some() { 22.0 } else { 0.0 };
+        let tw = ui::measure(&self.text, &txt, mst).0.min(w - 36.0 - 50.0 - ew);
+        let mr = Rect::from_xywh(18.0, y, tw + ew + 24.0 + 22.0, 32.0);
+        self.fond_secondaire(c, mr, 12.0);
+        let mut tx = mr.left + 12.0;
+        if let Some((e, anim)) = emoji { self.dessiner_emoji(c, e, anim, Rect::from_xywh(tx, mr.top + 8.0, 16.0, 16.0)); tx += 22.0; }
+        ui::label_vc(c, &self.text, &txt, tx, mr.top, mr.height(), mst, tw + 1.0);
+        self.icons.draw(c, "PencilIcon", mr.right - 22.0, mr.top + 9.0, 14.0, self.theme.c("ig-muted"));
+        self.hits.push((mr, Action::Settings(settings::SA::OpenStatus)));
+        y += 32.0 + 12.0;
+        // modifier le profil
+        let r = Rect::from_xywh(18.0, y, w - 36.0, 42.0);
+        self.bouton_primaire(c, r, "Modifier le profil", Some("PencilIcon"), Action::Settings(settings::SA::ModifierProfil));
+        y += 42.0 + 2.0;
 
-        let head = self.st(16.0, 500, "text-strong");
-        let inner = w - 32.0;
-        // Bio
+        // ---- réglages en cartes
+        let statut = statut_libelle(&self.store.status(me.id).to_string()).to_string();
+        y = self.carte_reglages(c, y + 12.0, None, vec![
+            ("UserCircleIcon", "Statut".into(), statut, Action::Settings(settings::SA::OpenStatus)),
+            ("ShieldIcon", "Compte et sécurité".into(), String::new(), Action::Settings(settings::SA::Ouvrir("compte"))),
+            ("MobilePhoneIcon", "Appareils connectés".into(), String::new(), Action::Settings(settings::SA::Ouvrir("appareils"))),
+        ]);
+        let theme = crate::theme::THEMES.iter().find(|t| t.0 == self.theme.name).map(|t| t.1).unwrap_or("Flamme").to_string();
+        let amis = self.store.relationships.iter().filter(|r| r.kind == 1).count();
+        let carte2 = y + 12.0;
+        y = self.carte_reglages(c, carte2, None, vec![
+            ("PaintPaletteIcon", "Apparence".into(), theme, Action::Settings(settings::SA::Ouvrir("apparence"))),
+            ("FriendsIcon", "Amis".into(), if amis > 0 { amis.to_string() } else { String::new() }, Action::Friends(friends::FA::Open)),
+            ("SettingsIcon", "Paramètres".into(), String::new(), Action::Settings(settings::SA::OpenSettings)),
+        ]);
+        // pastilles des trois thèmes sur la ligne Apparence (l'actif cerclé d'accent)
+        let sy = carte2 + 26.0;
+        let mut sx = w - 14.0 - 14.0 - 16.0 - 6.0 - ui::measure(&self.text, crate::theme::THEMES.iter().find(|t| t.0 == self.theme.name).map(|t| t.1).unwrap_or("Flamme"), Style::new(13.0, 500, Color::WHITE)).0 - 10.0 - 3.0 * 21.0;
+        for (k, col) in [("flamme", 0xff6a2e), ("braise", 0xffb347), ("aube", 0xfbf7f3)] {
+            if self.theme.name == k { ui::circle(c, sx + 8.0, sy, 11.0, self.theme.c("ig-accent")); }
+            ui::circle(c, sx + 8.0, sy, 9.0, self.theme.c("ig-surface"));
+            ui::circle(c, sx + 8.0, sy, 7.0, ui::rgb(col));
+            sx += 21.0;
+        }
+        // bio et ancienneté
         let bio = meta.bio.clone().or(me.bio.clone()).filter(|b| !b.trim().is_empty());
-        if let Some(b) = bio {
-            ui::label(c, &self.text, "Bio", 16.0, y, head, inner); y += 30.0;
-            let base = Style::new(16.0, 400, self.theme.c("text-default")).lh(21.0);
-            for (bi, blk) in markdown::parse(&b).iter().enumerate() {
-                let key = me.id.0 ^ (bi as u64 * 7919);
-                let (paras, x0): (Vec<Paragraph>, f32) = match blk {
-                    markdown::Block::Para(r) | markdown::Block::Heading(_, r) | markdown::Block::Subtext(r) | markdown::Block::List { runs: r, .. } => {
-                        if r.iter().all(|x| x.text.trim().is_empty()) { (vec![], 16.0) } else { (vec![self.runs_para(r, base, inner, key)], 16.0) }
-                    }
-                    markdown::Block::Quote(ib) => (ib.iter().filter_map(|b| if let markdown::Block::Para(r) = b { Some(self.runs_para(r, base, inner - 12.0, key ^ 3)) } else { None }).collect(), 28.0),
-                    markdown::Block::Code { text: t, .. } => { let mut s2 = base; s2.mono = true; s2.size = 13.0; (vec![text::simple(&self.text, t, s2, inner, None, TextAlign::Left)], 16.0) }
-                };
-                for p in paras {
-                    if x0 > 16.0 { ui::rrect(c, Rect::from_xywh(16.0, y, 3.0, p.height()), 1.5, self.theme.c("background-mod-strong")); }
-                    p.paint(c, (x0, y)); y += p.height() + 4.0;
-                }
-            }
-            y += 20.0;
-        }
-        // Membre depuis
-        ui::label(c, &self.text, "Membre depuis", 16.0, y, head, inner); y += 30.0;
-        self.icons.draw(c, "FireIcon", 16.0, y + 1.0, 20.0, self.theme.c("icon-default"));
-        ui::label_vc(c, &self.text, &profile::short_date(me.id.timestamp_ms() as i64), 44.0, y, 22.0, self.st(16.0, 500, "text-default"), inner - 30.0);
-        y += 22.0 + 20.0;
-        // Amis
-        let amis: Vec<User> = self.store.relationships.iter().filter(|r| r.kind == 1).take(5).map(|r| r.user.clone()).collect();
-        if !amis.is_empty() {
-            let r = Rect::from_xywh(16.0, y, w - 32.0, 54.0);
-            ui::rrect(c, r, 16.0, self.theme.c("background-surface-high"));
-            ui::label_vc(c, &self.text, "Amis", 32.0, y, 54.0, self.st(16.0, 600, "text-strong"), 80.0);
-            self.icons.draw(c, "ChevronSmallRightIcon", w - 32.0 - 20.0, y + 17.0, 20.0, self.theme.c("icon-muted"));
-            let mut ax2 = w - 32.0 - 20.0 - 8.0 - 24.0 - (amis.len() as f32 - 1.0) * 18.0;
-            let card = self.theme.c("background-surface-high");
-            for u in &amis { ui::circle(c, ax2 + 12.0, y + 27.0, 13.5, card); self.avatar(c, u, ax2, y + 15.0, 24.0, false); ax2 += 18.0; }
-            self.hits.push((r, Action::Friends(friends::FA::Open)));
-            y += 54.0 + 14.0;
-        }
-        let content = y + off + bar_h + 12.0 + self.inset_bottom + 16.0;
+        y += 12.0;
+        let inner = w - 28.0 - 28.0;
+        let base = Style::new(14.0, 400, self.theme.c("ig-soft")).lh(20.0);
+        let paras: Vec<Paragraph> = bio.map(|b| markdown::parse(&b).iter().enumerate().filter_map(|(bi, blk)| match blk {
+            markdown::Block::Para(r) | markdown::Block::Heading(_, r) | markdown::Block::Subtext(r) | markdown::Block::List { runs: r, .. } =>
+                (!r.iter().all(|x| x.text.trim().is_empty())).then(|| self.runs_para(r, base, inner, me.id.0 ^ (bi as u64 * 7919))),
+            markdown::Block::Quote(ib) => ib.iter().find_map(|b| if let markdown::Block::Para(r) = b { Some(self.runs_para(r, base, inner, me.id.0 ^ 3)) } else { None }),
+            markdown::Block::Code { text: t, .. } => { let mut s2 = base; s2.mono = true; s2.size = 13.0; Some(text::simple(&self.text, t, s2, inner, None, TextAlign::Left)) }
+        }).collect()).unwrap_or_default();
+        let bio_h: f32 = paras.iter().map(|p| p.height() + 4.0).sum();
+        let ch = 26.0 + if paras.is_empty() { 0.0 } else { bio_h + 8.0 } + 38.0;
+        let cr = Rect::from_xywh(14.0, y, w - 28.0, ch);
+        ui::rrect(c, cr, 18.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, cr.with_inset((0.5, 0.5)), 18.0, 1.0, self.theme.c("ig-line"));
+        ui::label_bl(c, &self.text, "À PROPOS", cr.left + 14.0, cr.top + 20.0, Style::new(11.0, 700, self.theme.c("ig-muted")), 200.0);
+        let mut py = cr.top + 30.0;
+        for p in &paras { p.paint(c, (cr.left + 14.0, py)); py += p.height() + 4.0; }
+        if !paras.is_empty() { py += 8.0; }
+        self.icons.draw(c, "FireIcon", cr.left + 14.0, py + 2.0, 16.0, self.theme.c("ig-accent"));
+        ui::label_vc(c, &self.text, &format!("Membre depuis le {}", profile::short_date(me.id.timestamp_ms() as i64)), cr.left + 38.0, py, 20.0, self.st(13.0, 500, "ig-soft"), inner - 24.0);
+        y = cr.bottom + 20.0;
+        let content = y + off - (bas - h);
         self.you.scroll.max = (content - h).max(0.0);
         c.restore();
-        if let Some(t) = ancien { self.theme = t; }
-
-        // ---- barre flottante
-        let r = Rect::from_xywh(16.0, bar_bottom - bar_h, w - 32.0, bar_h);
-        ui::rrect(c, r, 18.0, self.theme.c("background-base-lowest"));
-        ui::stroke_rrect(c, r.with_inset((0.45, 0.45)), 18.0, 0.9, Color::from_argb(30, 255, 255, 255));
-        let items = [("UserCircleIcon", "Statut", Action::Settings(settings::SA::OpenStatus)), ("PencilIcon", "Modifier le profil", Action::Settings(settings::SA::ModifierProfil)),
-            ("SettingsIcon", "Paramètres", Action::Settings(settings::SA::OpenSettings))];
-        let iw = r.width() / items.len() as f32;
-        for (i, (ic, label, a)) in items.into_iter().enumerate() {
-            let cx = r.left + iw * i as f32;
-            self.icons.draw(c, ic, cx + iw / 2.0 - 12.0, r.top + 10.0, 24.0, self.theme.c("icon-default"));
-            ui::label_centered(c, &self.text, label, Rect::from_xywh(cx, r.top + 38.0, iw, 18.0), self.st(12.0, 500, "text-strong"), Some(1));
-            self.hits.push((Rect::from_xywh(cx, r.top, iw, bar_h), a));
-        }
     }
 }
