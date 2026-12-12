@@ -255,7 +255,7 @@ impl App {
         let top = self.inset_top;
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lowest"));
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, h), Action::Rech(RA::Neutre)));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Rech(RA::Close)));
         let fr = Rect::from_xywh(56.0, top + 8.0, w - 56.0 - 16.0, 40.0);
         ui::rrect(c, fr, 20.0, self.theme.c("background-surface-high"));

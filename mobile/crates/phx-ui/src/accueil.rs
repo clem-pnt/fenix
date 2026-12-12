@@ -1,18 +1,16 @@
 //! Accueil, connexion et inscription.
-//! - Accueil : fond dessiné (dégradé braise, halos, étincelles), flamme, « BIENVENUE SUR FENIX »,
-//!   boutons « S'inscrire » / « Connexion ».
-//! - Connexion : adresse de l'instance, mot de passe, MFA, mot de passe oublié.
+//! - Accueil (maquette Ignis) : halo et braises, flamme dans une tuile, accroche, atouts, instance visée et langue
+//!   en haut, « Créer un compte » (dégradé) et « Se connecter » en bas.
+//! - Connexion : instance, identifiant, mot de passe (œil), MFA ; bouton dégradé.
 //! - Inscription : 4 étapes (instance et e-mail facultatif, nom d'affichage, nom d'utilisateur + mot de passe,
 //!   date de naissance, vérifiée localement et jamais envoyée), puis `POST /auth/register` sur l'instance choisie.
 //!   Les refus du serveur (inscriptions fermées, nom pris, e-mail déjà utilisé…) ramènent à l'étape concernée.
 use super::*;
-use skia_safe::{BlurStyle, MaskFilter, Paint};
+use skia_safe::Paint;
 
-/// Police d'affichage des grands titres.
-const AFFICHAGE: &str = crate::text::FAMILY;
 const MARGE: f32 = 16.0;
-const CH_H: f32 = 47.0;
-const RAYON: f32 = 12.0;
+const CH_H: f32 = 52.0;
+const RAYON: f32 = 15.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum AA {
@@ -22,8 +20,6 @@ pub enum AA {
     Retour,
     /// Champ actif de l'étape (index).
     Champ(u8),
-    /// Fonction pas encore disponible : message « Bientôt ».
-    Bientot,
     Oeil,
 }
 
@@ -76,8 +72,6 @@ pub(crate) fn date_valide(j: &str, m: &str, a: &str, annee_courante: i32) -> boo
     let max = match m { 2 => if bissextile { 29 } else { 28 }, 4 | 6 | 9 | 11 => 30, _ => 31 };
     (1..=max).contains(&j)
 }
-
-fn rgb(r: u8, g: u8, b: u8) -> Color { Color::from_rgb(r, g, b) }
 
 impl Accueil {
     /// Champ texte actif (l'instance, champ 0 de l'étape 0, appartient à l'appli : voir `App::acc_texte_mut`).
@@ -145,7 +139,6 @@ impl App {
             AA::Retour => self.insc_retour(),
             AA::Champ(i) => { self.acc.champ = i; self.focus = Focus::Insc; }
             AA::Oeil => self.acc.oeil = !self.acc.oeil,
-            AA::Bientot => self.friends.toast = 2.0,
             AA::Suivant => {
                 let an = self.annee_courante();
                 if self.acc.envoi || !self.acc.peut_continuer(&self.instance, an) { return; }
@@ -172,258 +165,292 @@ impl App {
         if self.screen == Screen::Inscription { self.focus = Focus::Insc; }
     }
 
-    fn bouton_off(&mut self, c: &Canvas, r: Rect, label: &str, bg: Color, fg: Color, a: Option<Action>) {
-        ui::rrect(c, r, RAYON, bg);
-        ui::label_centered(c, &self.text, label, r, Style::new(17.0, 600, fg), Some(1));
-        if let Some(a) = a { self.hits.push((r, a)); }
-    }
-
-    /// Champ de saisie : libellé au-dessus, cadre arrondi, œil optionnel. Renvoie le bas.
-    fn champ_off(&mut self, c: &Canvas, y: f32, label: &str, valeur: &str, secret: bool, oeil: bool, f: Focus, actif: bool, a: Action, indicatif: Option<&str>) -> f32 {
+    /// Champ de saisie Ignis : libellé au-dessus, cadre arrondi (surface, trait fin ; accent et halo quand il est actif),
+    /// icône à gauche, préfixe grisé, œil optionnel, texte indicatif. Renvoie le bas.
+    #[allow(clippy::too_many_arguments)]
+    fn champ_off(&mut self, c: &Canvas, y: f32, label: &str, icone: Option<&str>, valeur: &str, indice: &str, secret: bool, oeil: bool, actif: bool, a: Action) -> f32 {
         let w = self.w;
-        ui::label(c, &self.text, label, MARGE, y, self.st(15.0, 600, "text-subtle"), w - 2.0 * MARGE);
-        let r = Rect::from_xywh(MARGE, y + 26.0, w - 2.0 * MARGE, CH_H);
-        ui::rrect(c, r, RAYON, rgb(27, 26, 31));
-        let contour = if actif { self.theme.c("text-link") } else { ui::alpha(self.theme.c("text-muted"), 0.35) };
-        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), RAYON, 1.0, contour);
+        ui::label(c, &self.text, label, MARGE, y, self.st(12.0, 700, "ig-soft"), w - 2.0 * MARGE);
+        let r = Rect::from_xywh(MARGE, y + 22.0, w - 2.0 * MARGE, CH_H);
+        if actif { ui::rrect(c, r.with_outset((4.0, 4.0)), RAYON + 4.0, self.theme.c("ig-mention")); }
+        ui::rrect(c, r, RAYON, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), RAYON, 1.0, self.theme.c(if actif { "ig-accent" } else { "ig-line" }));
         let mut x = r.left + 14.0;
-        if let Some(ind) = indicatif {
-            let iw = ui::label_vc(c, &self.text, ind, x, r.top, CH_H, self.st(17.0, 500, "text-default"), 90.0);
-            x += iw + 14.0;
-            ui::fill(c, Rect::from_xywh(x, r.top, 1.0, CH_H), ui::alpha(self.theme.c("text-muted"), 0.35));
-            x += 14.0;
+        if let Some(ic) = icone {
+            self.icons.draw(c, ic, x, r.center_y() - 9.0, 18.0, self.theme.c("ig-muted"));
+            x += 28.0;
         }
         let droite = r.right - 14.0 - if oeil { 30.0 } else { 0.0 };
+        let st = self.st(15.0, 400, "ig-text");
+        // adresse d'instance : « https:// » grisé devant l'hôte
+        let (pre, corps) = match valeur.strip_prefix("https://").or_else(|| valeur.strip_prefix("http://")) {
+            Some(rest) if !secret => (&valeur[..valeur.len() - rest.len()], rest),
+            _ => ("", valeur),
+        };
+        if !pre.is_empty() { x += ui::label_vc(c, &self.text, pre, x, r.top, CH_H, self.st(15.0, 400, "ig-muted"), droite - x); }
         let masque = secret && !self.acc.oeil;
-        let shown: String = if masque { "•".repeat(valeur.chars().count()) } else { valeur.to_string() };
-        if valeur.is_empty() && indicatif.is_some() { ui::label_vc(c, &self.text, "Numéro de téléphone", x, r.top, CH_H, self.st(17.0, 400, "text-muted"), droite - x); }
-        let st = self.st(17.0, 400, "input-text-default");
-        let tw = ui::label_vc(c, &self.text, &shown, x, r.top, CH_H, st, droite - x);
-        if actif && self.blink_on() { ui::fill(c, Rect::from_xywh(x + tw + 1.0, r.top + 13.0, 1.5, 21.0), self.theme.c("text-default")); }
+        let shown: String = if masque { "•".repeat(corps.chars().count()) } else { corps.to_string() };
+        if valeur.is_empty() && !indice.is_empty() { ui::label_vc(c, &self.text, indice, x, r.top, CH_H, self.st(15.0, 400, "ig-muted"), droite - x); }
+        let tw = if shown.is_empty() { 0.0 } else { ui::label_vc(c, &self.text, &shown, x, r.top, CH_H, st, droite - x) };
+        if actif && self.blink_on() { ui::fill(c, Rect::from_xywh(x + tw + 1.0, r.top + 15.0, 2.0, CH_H - 30.0), self.theme.c("ig-accent")); }
         if oeil {
             let ic = if self.acc.oeil { "EyeSlashIcon" } else { "EyeIcon" };
-            self.icons.draw(c, ic, r.right - 38.0, r.top + (CH_H - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
+            self.icons.draw(c, ic, r.right - 36.0, r.top + (CH_H - 20.0) / 2.0, 20.0, self.theme.c("ig-soft"));
         }
-        let _ = f;
         self.hits.push((r, a));
         // After the field: hit zones are searched last-pushed first, so the eye wins over the field.
         if oeil { self.hits.push((Rect::from_xywh(r.right - 48.0, r.top, 48.0, CH_H), Action::Accueil(AA::Oeil))); }
         r.bottom
     }
 
-    fn fleche_retour(&mut self, c: &Canvas, a: Action) {
-        let top = self.inset_top;
-        self.icons.draw(c, "ArrowLargeLeftIcon", 21.0, top + 20.0, 24.0, self.theme.c("icon-default"));
-        self.hits.push((Rect::from_xywh(0.0, top, 64.0, 64.0), a));
+    /// Texte d'aide sous un champ (gris, plusieurs lignes). Renvoie le bas.
+    fn aide(&self, c: &Canvas, y: f32, texte: &str, token: &str) -> f32 {
+        let p = text::simple(&self.text, texte, self.st(12.0, 500, token).lh(16.0), self.w - 2.0 * MARGE, Some(3), TextAlign::Left);
+        p.paint(c, (MARGE, y + 7.0));
+        y + 7.0 + p.height()
     }
 
-    fn titre_off(&mut self, c: &Canvas, y: f32, titre: &str) -> f32 {
-        let st = self.st(24.0, 800, "text-strong").lh(29.0);
-        let p = text::simple(&self.text, titre, st, self.w - 2.0 * MARGE - 16.0, Some(3), TextAlign::Center);
-        p.paint(c, (MARGE + 8.0, y));
-        y + p.height()
+    /// Barre du haut des écrans de connexion : retour dans une case, flamme à droite.
+    fn nav_connexion(&mut self, c: &Canvas, a: Action) -> f32 {
+        let top = self.inset_top + 6.0;
+        let b = Rect::from_xywh(MARGE, top, 38.0, 38.0);
+        self.boite_icone(c, b, "ArrowLeftIcon", a);
+        self.icone_flamme(c, "FireIcon", self.w - MARGE - 30.0, top + 4.0, 30.0);
+        b.bottom
     }
 
-    /// Formes décoratives discrètes du fond des écrans de connexion (losange, disque, rectangle).
-    fn deco_fond(&self, c: &Canvas) {
-        let (w, top) = (self.w, self.inset_top);
-        let col = ui::alpha(self.theme.c("text-default"), 0.035);
-        c.save();
-        c.translate((-18.0, top + 40.0)); c.rotate(45.0, None);
-        ui::rrect(c, Rect::from_xywh(0.0, 0.0, 74.0, 74.0), 4.0, col);
+    /// Titre et chapeau des écrans de connexion (alignés à gauche). Renvoie le bas.
+    fn titre_off(&mut self, c: &Canvas, y: f32, titre: &str, chapeau: &str) -> f32 {
+        let st = self.st(28.0, 800, "ig-text").lh(32.0);
+        let p = text::simple(&self.text, titre, st, self.w - 2.0 * MARGE, Some(3), TextAlign::Left);
+        p.paint(c, (MARGE, y));
+        let mut y = y + p.height();
+        if !chapeau.is_empty() {
+            let p = text::simple(&self.text, chapeau, self.st(14.0, 400, "ig-muted").lh(19.0), self.w - 2.0 * MARGE, Some(3), TextAlign::Left);
+            p.paint(c, (MARGE, y + 6.0));
+            y += 6.0 + p.height();
+        }
+        y
+    }
+
+    /// Icône peinte du dégradé flamme.
+    pub(crate) fn icone_flamme(&self, c: &Canvas, nom: &str, x: f32, y: f32, taille: f32) {
+        let r = Rect::from_xywh(x, y, taille, taille);
+        c.save_layer(&skia_safe::canvas::SaveLayerRec::default().bounds(&r));
+        self.icons.draw(c, nom, x, y, taille, Color::WHITE);
+        let (cols, pos) = self.theme.flamme();
+        // du bas (rouge rosé) vers le haut (or), comme une flamme
+        let mut p = Paint::default();
+        p.set_anti_alias(true);
+        #[allow(deprecated)]
+        if let Some(sh) = skia_safe::Shader::linear_gradient(((x, y + taille), (x + taille * 0.3, y)), skia_safe::gradient_shader::GradientShaderColors::Colors(&cols), Some(&pos[..]), skia_safe::TileMode::Clamp, None, None) { p.set_shader(sh); }
+        p.set_blend_mode(skia_safe::BlendMode::SrcIn);
+        c.draw_rect(r, &p);
         c.restore();
-        ui::circle(c, w * 0.5, top + 105.0, 40.0, col);
-        ui::circle(c, w + 6.0, top + 340.0, 50.0, col);
-        ui::rrect(c, Rect::from_xywh(50.0, top + 260.0, 118.0, 30.0), 3.0, col);
     }
 
-    #[allow(deprecated)] // ancienne API de dégradés/matrices de skia-safe, à migrer avec sa prochaine montée de version
+    /// Pastille (`.inst`, `.feat`) : icône, texte ; renvoie la largeur.
+    fn pastille_off(&mut self, c: &Canvas, x: f32, y: f32, icone: &str, couleur: &str, texte: &str, a: Option<Action>) -> f32 {
+        let st = self.st(12.0, 600, "ig-soft");
+        let tw = ui::measure(&self.text, texte, st).0.min(self.w * 0.55);
+        let r = Rect::from_xywh(x, y, 11.0 + 14.0 + 6.0 + tw + 11.0, 28.0);
+        ui::rrect(c, r, 14.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 14.0, 1.0, self.theme.c("ig-line"));
+        self.icons.draw(c, icone, r.left + 11.0, r.top + 7.0, 14.0, self.theme.c(couleur));
+        ui::label_vc(c, &self.text, texte, r.left + 31.0, r.top, r.height(), st, tw + 1.0);
+        if let Some(a) = a { self.hits.push((r, a)); }
+        r.width()
+    }
+
+    /// Bouton primaire désactivé (dégradé estompé, sans action).
+    fn bouton_off(&mut self, c: &Canvas, r: Rect, label: &str, icone: Option<&str>, a: Option<Action>) {
+        match a {
+            Some(a) => self.bouton_primaire(c, r, label, icone, a),
+            None => {
+                c.save_layer_alpha(None, 110);
+                let (cols, pos) = self.theme.flamme();
+                ui::grad_rrect(c, r, 16.0, &cols, &pos);
+                let st = Style::new(15.0, 700, self.theme.c("ig-on-accent"));
+                ui::label_centered(c, &self.text, label, r, st, Some(1));
+                c.restore();
+            }
+        }
+    }
+
+    /// Fond des écrans d'accueil : halo chaud et braises.
+    #[allow(deprecated)] // ancienne API de dégradés de skia-safe, à migrer avec sa prochaine montée de version
+    fn fond_braises(&self, c: &Canvas, cy: f32, rayon: f32) {
+        let w = self.w;
+        c.clear(self.theme.c("ig-bg"));
+        let a = self.theme.c("ig-accent");
+        let (fort, doux) = if self.theme.clair() { (0.18, 0.08) } else { (0.30, 0.10) };
+        let cols = [ui::alpha(a, fort), ui::alpha(self.theme.c("ig-accent2"), doux), ui::alpha(a, 0.0)];
+        let mut p = Paint::default();
+        p.set_anti_alias(true);
+        if let Some(sh) = skia_safe::Shader::radial_gradient((w / 2.0, cy), rayon, skia_safe::gradient_shader::GradientShaderColors::Colors(&cols), Some(&[0.0f32, 0.4, 0.68][..]), skia_safe::TileMode::Clamp, None, None) { p.set_shader(sh); }
+        c.draw_circle((w / 2.0, cy), rayon, &p);
+        let braise = self.theme.c("ig-accent2");
+        for (fx, dy, d, op) in [(0.16f32, -100.0f32, 5.0f32, 0.7f32), (0.77, -150.0, 4.0, 0.5), (0.82, -20.0, 6.0, 0.4), (0.23, -200.0, 3.0, 0.6), (0.66, 120.0, 3.0, 0.35)] {
+            ui::circle(c, w * fx, cy + dy, d / 2.0, ui::alpha(braise, op));
+        }
+    }
+
     pub(crate) fn draw_landing(&mut self, c: &Canvas) {
         let (w, h) = (self.w, self.h);
-        let k = h / 700.0;
-        // dégradé braise : nuit chaude en haut, rougeoiement orangé en bas
-        let cols = [rgb(22, 12, 10), rgb(34, 15, 12), rgb(64, 22, 14), rgb(128, 40, 16), rgb(196, 78, 22), rgb(226, 112, 36)];
-        let pos = [0.0f32, 0.40, 0.62, 0.80, 0.92, 1.0];
-        let mut p = Paint::default();
-        if let Some(sh) = skia_safe::Shader::linear_gradient(((0.0, 0.0), (0.0, h)), skia_safe::gradient_shader::GradientShaderColors::Colors(&cols), Some(&pos[..]), skia_safe::TileMode::Clamp, None, None) { p.set_shader(sh); }
-        c.draw_rect(Rect::from_xywh(0.0, 0.0, w, h), &p);
-        // halos flous
-        let halos: [(f32, f32, f32, (u8, u8, u8), u8); 4] = [
-            (0.50, 200.0, 90.0, (255, 120, 40), 60),
-            (0.15, 420.0, 40.0, (255, 90, 30), 70),
-            (0.85, 470.0, 52.0, (255, 150, 60), 60),
-            (0.70, 80.0, 24.0, (200, 70, 40), 70),
-        ];
-        for (fx, y, r, (cr, cg, cb), a) in halos {
-            let mut pp = Paint::default();
-            pp.set_anti_alias(true); pp.set_color(Color::from_argb(a, cr, cg, cb));
-            pp.set_mask_filter(MaskFilter::blur(BlurStyle::Normal, r * 0.6, true));
-            c.draw_circle((w * fx, y * k), r, &pp);
-        }
-        // étincelles : petits points chauds (graine fixe), plus nombreux vers le bas
-        let mut s: u32 = 0x9E37_79B9;
-        let mut alea = || { s = s.wrapping_mul(1_664_525).wrapping_add(1_013_904_223); (s >> 8) as f32 / 16_777_216.0 };
-        for _ in 0..40 {
-            let (x, y, t, a) = (alea() * w, h * (1.0 - alea() * alea()) * 0.97, 1.2 + alea() * 2.0, 50.0 + alea() * 120.0);
-            ui::circle(c, x, y, t / 2.0, Color::from_argb(a as u8, 255, 190, 120));
-        }
-        // logo : flamme
-        let mut halo = Paint::default();
-        halo.set_anti_alias(true); halo.set_color(Color::from_argb(90, 255, 140, 50));
-        halo.set_mask_filter(MaskFilter::blur(BlurStyle::Normal, 28.0, true));
-        c.draw_circle((w / 2.0, 201.0), 46.0, &halo);
-        self.icons.draw(c, "FireIcon", w / 2.0 - 52.0, 201.0 - 52.0, 104.0, rgb(255, 214, 170));
-        // titre
-        let mut st = Style::new(26.0, 800, Color::WHITE); st.family = AFFICHAGE; st = st.lh(28.0);
-        let titre = text::simple(&self.text, "BIENVENUE SUR FENIX", st, w - 24.0, Some(3), TextAlign::Center);
-        titre.paint(c, (12.0, 258.0));
-        let by = 258.0 + titre.height() + 6.0;
-        let corps = text::simple(&self.text, "Un coin chaleureux pour discuter avec tes proches et tes communautés, sur l'instance de ton choix. Touche le bouton ci-dessous pour commencer !",
-            Style::new(17.0, 500, Color::WHITE).lh(21.5), w - 56.0, Some(5), TextAlign::Center);
-        corps.paint(c, (28.0, by));
-        // boutons
-        let m = (w * 0.14).max(24.0);
-        let b2 = Rect::from_xywh(m, h - self.inset_bottom - 24.0 - CH_H, w - 2.0 * m, CH_H);
-        let b1 = Rect::from_xywh(m, b2.top - 8.0 - CH_H, w - 2.0 * m, CH_H);
-        self.bouton_off(c, b1, "S'inscrire", Color::WHITE, Color::BLACK, Some(Action::Accueil(AA::Inscrire)));
-        self.bouton_off(c, b2, "Connexion", rgb(70, 26, 12), Color::WHITE, Some(Action::GotoLogin));
+        let top = self.inset_top;
+        let hero = top + (h - top - self.inset_bottom) * 0.20;
+        self.fond_braises(c, hero + 56.0, 210.0);
+        // en haut : instance visée (modifiable à la connexion) et langue
+        let inst = self.instance_courante();
+        let hote = inst.trim_start_matches("https://").trim_start_matches("http://").to_string();
+        self.pastille_off(c, MARGE + 10.0, top + 6.0, "ServerIcon", "ig-ok", &hote, Some(Action::GotoLogin));
+        let cur = crate::i18n::courante();
+        let suivante = crate::i18n::LANGUES.iter().map(|l| l.0).find(|code| *code != cur).unwrap_or("fr");
+        let lg = cur.to_uppercase();
+        let lw = 11.0 + 14.0 + 6.0 + ui::measure(&self.text, &lg, self.st(12.0, 600, "ig-soft")).0 + 11.0;
+        self.pastille_off(c, w - MARGE - 10.0 - lw, top + 6.0, "LanguageIcon", "ig-muted", &lg, Some(Action::Settings(settings::SA::Langue(suivante))));
+        // logo : flamme dans une tuile lumineuse
+        let m = Rect::from_xywh(w / 2.0 - 56.0, hero, 112.0, 112.0);
+        ui::shadow(c, m, 36.0, self.theme.c("ig-glow"), 30.0, 8.0);
+        ui::rrect(c, m, 36.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, m.with_inset((0.5, 0.5)), 36.0, 1.0, self.theme.c("ig-line"));
+        self.icone_flamme(c, "FireIcon", m.left + 21.0, m.top + 21.0, 70.0);
+        let st = self.st(40.0, 800, "ig-text");
+        ui::label_centered(c, &self.text, "Fenix", Rect::from_xywh(0.0, m.bottom + 18.0, w, 50.0), st, Some(1));
+        let p = text::simple(&self.text, "Tes conversations, chez toi. Des serveurs entre amis, sur une instance que tu choisis.",
+            self.st(16.0, 400, "ig-soft").lh(24.0), (w - 52.0).min(300.0), Some(4), TextAlign::Center);
+        let py = m.bottom + 76.0;
+        p.paint(c, ((w - (w - 52.0).min(300.0)) / 2.0, py));
+        // atouts
+        let feats = [("HomeIcon", "Auto-hébergé"), ("ServerIcon", "Multi-instances"), ("ShieldIcon", "Libre")];
+        let st = self.st(12.0, 600, "ig-soft");
+        let total: f32 = feats.iter().map(|(_, t)| 42.0 + ui::measure(&self.text, t, st).0).sum::<f32>() + 16.0;
+        let mut x = (w - total) / 2.0;
+        let fy = py + p.height() + 22.0;
+        for (ic, t) in feats { x += self.pastille_off(c, x, fy, ic, "ig-accent", t, None) + 8.0; }
+        // actions pleine largeur en bas
+        let b2 = Rect::from_xywh(26.0, h - self.inset_bottom - 22.0 - 52.0, w - 52.0, 52.0);
+        let b1 = Rect::from_xywh(26.0, b2.top - 10.0 - 52.0, w - 52.0, 52.0);
+        self.bouton_primaire(c, b1, "Créer un compte", None, Action::Accueil(AA::Inscrire));
+        self.bouton_secondaire(c, b2, "Se connecter", None, Action::GotoLogin);
     }
 
     pub(crate) fn draw_login(&mut self, c: &Canvas) {
         let w = self.w;
-        c.clear(rgb(37, 36, 41));
-        self.deco_fond(c);
-        let top = self.inset_top;
-        self.fleche_retour(c, Action::BackFromLogin);
-        let mut y = self.titre_off(c, top + 56.0, "Ha, te revoilà !") + 8.0;
-        let p = text::simple(&self.text, "Nous sommes si heureux de te revoir !", self.st(16.0, 500, "text-default"), w - 32.0, Some(2), TextAlign::Center);
-        p.paint(c, (16.0, y)); y += p.height() + 22.0;
+        let haut = self.nav_connexion(c, Action::BackFromLogin);
+        let mut y = self.titre_off(c, haut + 22.0, "Rallumons la flamme", "Connecte-toi à ton instance Fenix.") + 4.0;
         let (id, pw) = (self.login_id.clone(), self.login_pw.clone());
         if self.mfa_ticket.is_some() {
             let code = self.mfa_code.clone();
-            ui::label_centered(c, &self.text, "Double authentification : entre le code de ton appli d'authentification.", Rect::from_xywh(16.0, y, w - 32.0, 40.0), self.st(14.0, 500, "text-subtle"), Some(2));
-            y += 48.0;
-            y = self.champ_off(c, y, "Code à 6 chiffres", &code, false, false, Focus::Mfa, self.focus == Focus::Mfa, Action::Focus(Focus::Mfa), None) + 14.0;
+            y = self.aide(c, y + 6.0, "Double authentification : entre le code de ton appli d'authentification.", "ig-soft") + 10.0;
+            y = self.champ_off(c, y, "Code à 6 chiffres", Some("ShieldIcon"), &code, "123456", false, false, self.focus == Focus::Mfa, Action::Focus(Focus::Mfa)) + 14.0;
         } else {
             if self.instance.is_empty() { self.instance = self.instance_courante(); }
             let inst = self.instance.clone();
-            y = self.champ_off(c, y, "Instance", &inst, false, false, Focus::LoginInstance, self.focus == Focus::LoginInstance, Action::Focus(Focus::LoginInstance), None) + 6.0;
-            ui::label(c, &self.text, "Adresse de ton instance Fenix, par ex. fenix.aragonite.fr", MARGE, y, self.st(13.0, 500, "text-subtle"), w - 32.0);
-            y += 28.0;
-            y = self.champ_off(c, y, "Identifiant ou e-mail", &id, false, false, Focus::LoginId, self.focus == Focus::LoginId, Action::Focus(Focus::LoginId), None) + 16.0;
-            y = self.champ_off(c, y, "Mot de passe", &pw, true, true, Focus::LoginPassword, self.focus == Focus::LoginPassword, Action::Focus(Focus::LoginPassword), None) + 10.0;
-            let lien = self.st(15.0, 500, "text-link");
-            let _ = lien;
-            y += 6.0;
+            y = self.champ_off(c, y + 16.0, "Instance", Some("GlobeEarthIcon"), &inst, "fenix.aragonite.fr", false, false, self.focus == Focus::LoginInstance, Action::Focus(Focus::LoginInstance));
+            y = self.aide(c, y, "Adresse de ton instance Fenix, par ex. fenix.aragonite.fr", "ig-muted") + 16.0;
+            y = self.champ_off(c, y, "Identifiant ou e-mail", Some("AtIcon"), &id, "", false, false, self.focus == Focus::LoginId, Action::Focus(Focus::LoginId)) + 16.0;
+            y = self.champ_off(c, y, "Mot de passe", Some("KeyIcon"), &pw, "", true, true, self.focus == Focus::LoginPassword, Action::Focus(Focus::LoginPassword)) + 10.0;
         }
         if self.instructions_envoyees {
-            let p = text::simple(&self.text, "Nous t’avons envoyé des instructions pour réinitialiser ton mot de passe.", self.st(14.0, 500, "text-default"), w - 32.0, None, TextAlign::Left);
-            p.paint(c, (16.0, y)); y += p.height() + 10.0;
+            let p = text::simple(&self.text, "Nous t’avons envoyé des instructions pour réinitialiser ton mot de passe.", self.st(14.0, 500, "ig-soft"), w - 32.0, None, TextAlign::Left);
+            p.paint(c, (MARGE, y)); y += p.height() + 10.0;
         }
         if let Some(e) = self.store.login_error.clone() {
             let p = text::simple(&self.text, &e, self.st(14.0, 500, "text-feedback-critical"), w - 32.0, None, TextAlign::Left);
-            p.paint(c, (16.0, y)); y += p.height() + 10.0;
+            p.paint(c, (MARGE, y)); y += p.height() + 10.0;
         }
-        let (bg, fg) = (self.theme.c("control-primary-background-default"), self.theme.c("control-primary-text-default"));
-        let label = if self.login_busy { "Connexion…" } else { "Connexion" };
-        self.bouton_off(c, Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, CH_H), label, bg, fg, Some(Action::Login));
-        y += CH_H + 14.0;
-        if false {
-            // séparateur « ou » et clé d'accès (Fenix n'a pas de clés d'accès)
-            let mid = y + 10.0;
-            let col = ui::alpha(self.theme.c("text-muted"), 0.3);
-            let tw = ui::measure(&self.text, "ou", self.st(15.0, 600, "text-subtle")).0;
-            ui::fill(c, Rect::from_xywh(MARGE + 22.0, mid, w / 2.0 - tw / 2.0 - 12.0 - MARGE - 22.0, 1.0), col);
-            ui::fill(c, Rect::from_xywh(w / 2.0 + tw / 2.0 + 12.0, mid, w / 2.0 - tw / 2.0 - 12.0 - MARGE - 22.0, 1.0), col);
-            ui::label_centered(c, &self.text, "ou", Rect::from_xywh(w / 2.0 - 30.0, y, 60.0, 20.0), self.st(15.0, 600, "text-subtle"), Some(1));
-            y += 36.0;
-            let r = Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, CH_H);
-            ui::rrect(c, r, RAYON, self.theme.c("control-secondary-background-default"));
-            let cle = self.theme.c("icon-default");
-            // clé dessinée : anneau + tige + deux dents
-            let (kx, ky) = (r.left + 20.0, r.top + CH_H / 2.0);
-            let mut pc = Paint::default(); pc.set_anti_alias(true); pc.set_color(cle); pc.set_style(skia_safe::PaintStyle::Stroke); pc.set_stroke_width(2.4);
-            c.draw_circle((kx + 4.0, ky - 4.0), 4.6, &pc);
-            ui::line(c, (kx + 7.5, ky - 0.8), (kx + 17.0, ky + 8.5), 2.6, cle);
-            ui::line(c, (kx + 13.0, ky + 4.5), (kx + 10.0, ky + 7.5), 2.2, cle);
-            let lw = ui::measure(&self.text, "Connecte-toi avec une clé d'accès", self.st(16.0, 600, "control-secondary-text-default")).0.min(r.width() - 70.0);
-            let lx = (r.left + 40.0).max(w / 2.0 - lw / 2.0 + 14.0);
-            ui::label_vc(c, &self.text, "Connecte-toi avec une clé d'accès", lx, r.top, CH_H, self.st(16.0, 600, "control-secondary-text-default"), r.right - lx - 10.0);
-            self.hits.push((r, Action::Accueil(AA::Bientot)));
-        }
+        y += 12.0;
+        let label = if self.login_busy { "Connexion…" } else { "Se connecter" };
+        self.bouton_off(c, Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, 52.0), label, (!self.login_busy).then_some("ArrowRightIcon"), Some(Action::Login));
+        if !self.ajout_compte && self.mfa_ticket.is_none() { self.lien_bas(c, "Pas encore de compte ?", "Créer un compte", Action::Accueil(AA::Inscrire)); }
         self.dessiner_bientot(c);
+    }
+
+    /// Ligne du bas des écrans de connexion : question grise et lien en accent.
+    fn lien_bas(&mut self, c: &Canvas, question: &str, lien: &str, a: Action) {
+        let w = self.w;
+        let y = self.h - self.inset_bottom - 22.0 - 24.0;
+        let (sq, sl) = (self.st(13.0, 400, "ig-muted"), self.st(13.0, 700, "ig-accent"));
+        let (qw, lw) = (ui::measure(&self.text, question, sq).0, ui::measure(&self.text, lien, sl).0);
+        let x = (w - qw - 5.0 - lw) / 2.0;
+        ui::label_vc(c, &self.text, question, x, y, 24.0, sq, qw + 1.0);
+        ui::label_vc(c, &self.text, lien, x + qw + 5.0, y, 24.0, sl, lw + 1.0);
+        self.hits.push((Rect::from_xywh(x - 8.0, y - 10.0, qw + lw + 21.0, 44.0), a));
     }
 
     pub(crate) fn draw_inscription(&mut self, c: &Canvas) {
         let w = self.w;
-        c.clear(rgb(37, 36, 41));
-        self.deco_fond(c);
-        let top = self.inset_top;
-        self.fleche_retour(c, Action::Accueil(AA::Retour));
+        let haut = self.nav_connexion(c, Action::Accueil(AA::Retour));
         // longueurs des champs numériques
         self.acc.jour.retain(|c| c.is_ascii_digit()); self.acc.jour.truncate(2);
         self.acc.mois.retain(|c| c.is_ascii_digit()); self.acc.mois.truncate(2);
         self.acc.annee.retain(|c| c.is_ascii_digit()); self.acc.annee.truncate(4);
         let etape = self.acc.etape;
+        // progression : quatre segments, ceux déjà franchis en dégradé
+        let (cols, pos) = self.theme.flamme();
+        let sw = (w - 2.0 * MARGE - 3.0 * 6.0) / 4.0;
+        for i in 0..4u8 {
+            let r = Rect::from_xywh(MARGE + i as f32 * (sw + 6.0), haut + 18.0, sw, 4.0);
+            if i <= etape { ui::grad_rrect(c, r, 2.0, &cols, &pos); } else { ui::rrect(c, r, 2.0, self.theme.c("ig-surface2")); }
+        }
+        let y0 = haut + 40.0;
+        ui::label(c, &self.text, &format!("Étape {} sur 4", etape + 1), MARGE, y0, self.st(12.0, 700, "ig-accent"), w - 2.0 * MARGE);
+        let y0 = y0 + 22.0;
         let mut y;
         match etape {
             0 => {
-                y = self.titre_off(c, top + 56.0, "Où veux-tu créer ton compte ?") + 22.0;
+                y = self.titre_off(c, y0, "Où veux-tu créer ton compte ?", "Choisis l'instance qui hébergera ton compte.") + 4.0;
                 let (inst, mail) = (self.instance.clone(), self.acc.mail.clone());
-                y = self.champ_off(c, y, "Instance", &inst, false, false, Focus::Insc, self.acc.champ == 0, Action::Accueil(AA::Champ(0)), None) + 6.0;
-                ui::label(c, &self.text, "Adresse de ton instance Fenix, par ex. fenix.aragonite.fr", MARGE, y, self.st(13.0, 500, "text-subtle"), w - 32.0);
-                y += 28.0;
-                y = self.champ_off(c, y, "E-mail (facultatif)", &mail, false, false, Focus::Insc, self.acc.champ == 1, Action::Accueil(AA::Champ(1)), None) + 6.0;
-                ui::label(c, &self.text, "Il permet de retrouver ton compte si tu oublies ton mot de passe.", MARGE, y, self.st(13.0, 500, "text-subtle"), w - 32.0);
-                y += 22.0;
+                y = self.champ_off(c, y + 16.0, "Instance", Some("GlobeEarthIcon"), &inst, "fenix.aragonite.fr", false, false, self.acc.champ == 0, Action::Accueil(AA::Champ(0)));
+                y = self.aide(c, y, "Adresse de ton instance Fenix, par ex. fenix.aragonite.fr", "ig-muted") + 16.0;
+                y = self.champ_off(c, y, "E-mail (facultatif)", Some("EnvelopeIcon"), &mail, "toi@exemple.fr", false, false, self.acc.champ == 1, Action::Accueil(AA::Champ(1)));
+                y = self.aide(c, y, "Il permet de retrouver ton compte si tu oublies ton mot de passe.", "ig-muted");
             }
             1 => {
-                y = self.titre_off(c, top + 56.0, "Comment doit-on t'appeler ?") + 8.0;
-                let p = text::simple(&self.text, "C'est le nom que les autres verront. Tu pourras le changer quand tu veux.", self.st(16.0, 500, "text-default"), w - 32.0, Some(3), TextAlign::Center);
-                p.paint(c, (16.0, y)); y += p.height() + 22.0;
+                y = self.titre_off(c, y0, "Comment doit-on t'appeler ?", "C'est le nom que les autres verront. Tu pourras le changer quand tu veux.") + 4.0;
                 let v = self.acc.nom.clone();
-                y = self.champ_off(c, y, "Nom d'affichage", &v, false, false, Focus::Insc, true, Action::Accueil(AA::Champ(0)), None);
+                y = self.champ_off(c, y + 16.0, "Nom d'affichage", Some("UserIcon"), &v, "", false, false, true, Action::Accueil(AA::Champ(0)));
             }
             2 => {
-                y = self.titre_off(c, top + 56.0, "Crée ton compte") + 22.0;
+                y = self.titre_off(c, y0, "Crée ton compte", "Ton identifiant et ton mot de passe pour te connecter.") + 4.0;
                 let (p, m) = (self.acc.pseudo.clone(), self.acc.mdp.clone());
-                y = self.champ_off(c, y, "Nom d'utilisateur", &p, false, false, Focus::Insc, self.acc.champ == 0, Action::Accueil(AA::Champ(0)), None) + 16.0;
-                y = self.champ_off(c, y, "Mot de passe", &m, true, true, Focus::Insc, self.acc.champ == 1, Action::Accueil(AA::Champ(1)), None) + 6.0;
-                ui::label(c, &self.text, "Nom : 2 à 32 caractères (lettres minuscules, chiffres, _ ou .). Mot de passe : 8 caractères au moins.", MARGE, y, self.st(13.0, 500, "text-subtle"), w - 32.0);
-                y += 22.0;
+                y = self.champ_off(c, y + 16.0, "Nom d'utilisateur", Some("AtIcon"), &p, "", false, false, self.acc.champ == 0, Action::Accueil(AA::Champ(0))) + 16.0;
+                y = self.champ_off(c, y, "Mot de passe", Some("KeyIcon"), &m, "", true, true, self.acc.champ == 1, Action::Accueil(AA::Champ(1)));
+                y = self.aide(c, y, "Nom : 2 à 32 caractères (lettres minuscules, chiffres, _ ou .). Mot de passe : 8 caractères au moins.", "ig-muted");
             }
             _ => {
-                y = self.titre_off(c, top + 56.0, "Quelle est ta date de naissance ?") + 8.0;
-                let p = text::simple(&self.text, "Ton âge sert à adapter l'expérience. Il ne sera pas affiché.", self.st(16.0, 500, "text-default"), w - 32.0, Some(3), TextAlign::Center);
-                p.paint(c, (16.0, y)); y += p.height() + 22.0;
-                ui::label(c, &self.text, "Date de naissance", MARGE, y, self.st(15.0, 600, "text-subtle"), w - 32.0);
+                y = self.titre_off(c, y0, "Quelle est ta date de naissance ?", "Ton âge sert à adapter l'expérience. Il ne sera pas affiché.") + 4.0;
+                y += 16.0;
+                ui::label(c, &self.text, "Date de naissance", MARGE, y, self.st(12.0, 700, "ig-soft"), w - 32.0);
                 let (jour, mois, an) = (self.acc.jour.clone(), self.acc.mois.clone(), self.acc.annee.clone());
                 let largeurs = [(w - 2.0 * MARGE - 16.0) * 0.27, (w - 2.0 * MARGE - 16.0) * 0.27, (w - 2.0 * MARGE - 16.0) * 0.46];
                 let mut x = MARGE;
                 for (i, (v, ph)) in [(jour, "JJ"), (mois, "MM"), (an, "AAAA")].into_iter().enumerate() {
-                    let r = Rect::from_xywh(x, y + 26.0, largeurs[i], CH_H);
-                    ui::rrect(c, r, RAYON, self.theme.c("background-base-lowest"));
+                    let r = Rect::from_xywh(x, y + 22.0, largeurs[i], CH_H);
                     let actif = self.acc.champ as usize == i;
-                    ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), RAYON, 1.0, if actif { self.theme.c("text-link") } else { ui::alpha(self.theme.c("text-muted"), 0.35) });
-                    let (txt, st) = if v.is_empty() { (ph.to_string(), self.st(17.0, 400, "text-muted")) } else { (v.clone(), self.st(17.0, 400, "input-text-default")) };
+                    if actif { ui::rrect(c, r.with_outset((4.0, 4.0)), RAYON + 4.0, self.theme.c("ig-mention")); }
+                    ui::rrect(c, r, RAYON, self.theme.c("ig-surface"));
+                    ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), RAYON, 1.0, self.theme.c(if actif { "ig-accent" } else { "ig-line" }));
+                    let (txt, st) = if v.is_empty() { (ph.to_string(), self.st(15.0, 400, "ig-muted")) } else { (v.clone(), self.st(15.0, 400, "ig-text")) };
                     let tw = ui::label_vc(c, &self.text, &txt, r.left + 14.0, r.top, CH_H, st, r.width() - 28.0);
-                    if actif && self.blink_on() && !v.is_empty() { ui::fill(c, Rect::from_xywh(r.left + 15.0 + tw, r.top + 13.0, 1.5, 21.0), self.theme.c("text-default")); }
+                    if actif && self.blink_on() && !v.is_empty() { ui::fill(c, Rect::from_xywh(r.left + 15.0 + tw, r.top + 15.0, 2.0, CH_H - 30.0), self.theme.c("ig-accent")); }
                     self.hits.push((r, Action::Accueil(AA::Champ(i as u8))));
                     x += largeurs[i] + 8.0;
                 }
-                y += 26.0 + CH_H;
+                y += 22.0 + CH_H;
             }
         }
-        y += 24.0;
+        y += 22.0;
         if let Some(e) = self.acc.erreur.clone() {
             let p = text::simple(&self.text, &e, self.st(14.0, 500, "text-feedback-critical"), w - 32.0, None, TextAlign::Left);
-            p.paint(c, (16.0, y)); y += p.height() + 12.0;
+            p.paint(c, (MARGE, y)); y += p.height() + 12.0;
         }
         let ok = !self.acc.envoi && self.acc.peut_continuer(&self.instance, self.annee_courante());
-        let (bg, fg) = (self.theme.c("control-primary-background-default"), self.theme.c("control-primary-text-default"));
-        let (bg, fg) = if ok { (bg, fg) } else { (ui::alpha(bg, 0.5), ui::alpha(fg, 0.55)) };
         let label = match (etape, self.acc.envoi) { (3, true) => "Création du compte…", (3, false) => "Créer un compte", _ => "Suivant" };
-        self.bouton_off(c, Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, CH_H), label, bg, fg, if ok { Some(Action::Accueil(AA::Suivant)) } else { None });
+        let icone = (etape < 3).then_some("ArrowRightIcon");
+        self.bouton_off(c, Rect::from_xywh(MARGE, y, w - 2.0 * MARGE, 52.0), label, icone, ok.then_some(Action::Accueil(AA::Suivant)));
+        if etape == 0 { self.lien_bas(c, "Déjà un compte ?", "Se connecter", Action::GotoLogin); }
         self.dessiner_bientot(c);
     }
 

@@ -373,61 +373,69 @@ impl App {
         let w = self.w;
         let left = 16.0;
         let right = w - 16.0;
-        // titre « Messages » et actions : demandes (s'il y en a), recherche, ajouter des amis
-        ui::label_bl(c, &self.text, "Messages", left, panel_top + 36.0, self.st(26.0, 800, "text-strong"), right - left - 140.0);
+        // titre « Messages » et actions : recherche, amis
+        ui::label_bl(c, &self.text, "Messages", left, panel_top + 36.0, self.st(26.0, 800, "text-strong"), right - left - 100.0);
         self.cartes_zone = None;
         let nreq = self.store.message_requests().len();
         let bh = 38.0;
         let by = panel_top + 10.0;
         let ar = Rect::from_xywh(right - bh, by, bh, bh);
-        let ic = if self.icons.has("UserPlusIcon") { "UserPlusIcon" } else { "GroupPlusIcon" };
-        self.boite_icone(c, ar, ic, Action::Friends(friends::FA::Open));
+        self.boite_icone(c, ar, "FriendsIcon", Action::Friends(friends::FA::Open));
         let sr = Rect::from_xywh(ar.left - 6.0 - bh, by, bh, bh);
         self.boite_icone(c, sr, "MagnifyingGlassIcon", Action::Rech(recherche::RA::Open));
-        if nreq > 0 {
-            let pr = Rect::from_xywh(sr.left - 6.0 - 56.0, by, 56.0, bh);
-            ui::rrect(c, pr, 12.0, self.theme.c("ig-surface2"));
-            ui::stroke_rrect(c, pr.with_inset((0.5, 0.5)), 12.0, 1.0, self.theme.c("ig-line"));
-            self.icons.draw(c, "EnvelopeIcon", pr.left + 9.0, pr.top + 10.0, 18.0, self.theme.c("ig-soft"));
-            ui::label_vc(c, &self.text, &nreq.to_string(), pr.left + 32.0, pr.top, bh, self.st(14.0, 700, "text-strong"), 20.0);
-            ui::circle(c, pr.right - 3.0, pr.top + 3.0, 5.0, self.theme.c("ig-accent"));
-            self.hits.push((pr, Action::Req(requests::RA::OpenList)));
-        }
-        let by = by + 12.0;
-        let bh = 30.0;
-        let mut y = by + bh + 16.0;
-        // rangée horizontale de cartes : amis / correspondants en jeu, puis ceux qui ont un statut personnalisé (jamais les hors ligne)
-        let cartes = self.cartes_accueil();
-        if !cartes.is_empty() {
-            let (cw, ch, gap) = (224.0f32, 86.5f32, 8.0f32);
-            let zone = Rect::from_xywh(left, y, w - left, ch + 2.0);
+        let mut y = by + bh + 14.0;
+        // filtres en pastilles : Tous, Non lus, Groupes, Demandes (s'il y en a : ouvre leur liste)
+        let dms_tous: Vec<Channel> = self.store.dm_order().into_iter().cloned().collect();
+        let nonlus = dms_tous.iter().filter(|d| self.store.unread(d)).count() as u32;
+        let filtre = self.ux.filtre_mp;
+        let mut x = left;
+        let pastilles: Vec<(&str, u32, Action, bool)> = {
+            let mut v = vec![("Tous", 0, Action::FiltreMp(0), filtre == 0), ("Non lus", nonlus, Action::FiltreMp(1), filtre == 1), ("Groupes", 0, Action::FiltreMp(2), filtre == 2)];
+            if nreq > 0 { v.push(("Demandes", nreq as u32, Action::Req(requests::RA::OpenList), false)); }
+            v
+        };
+        for (t, n, a, on) in pastilles { x += self.pastille_filtre(c, x, y, t, n, on, a) + 6.0; }
+        y += 30.0 + 10.0;
+        // amis présents : avatar, nom, activité (jeu, statut perso ou présence) ; défile horizontalement
+        let presents = self.cartes_accueil();
+        if !presents.is_empty() {
+            let (pw, gap, ph) = (56.0f32, 12.0f32, 92.0f32);
+            let zone = Rect::from_xywh(0.0, y, w, ph);
             self.cartes_zone = Some(zone);
-            let total = cartes.len() as f32 * (cw + gap) - gap;
-            self.sc_cartes.max = (total - (w - left) + 16.0).max(0.0);
+            let total = presents.len() as f32 * (pw + gap) - gap;
+            self.sc_cartes.max = (total - (w - 2.0 * left)).max(0.0);
             self.sc_cartes.clamp();
             c.save();
             c.clip_rect(zone, None, true);
-            let mut x = left - self.sc_cartes.offset;
-            for (u, a) in &cartes {
-                if x + cw > left - 40.0 && x < w { self.carte_accueil(c, u, a, x, y, cw, ch); }
-                x += cw + gap;
+            let mut x = left + 2.0 - self.sc_cartes.offset;
+            for (u, a) in &presents {
+                if x + pw > -10.0 && x < w { self.present(c, u, a.as_ref(), x, y + 6.0, pw); }
+                x += pw + gap;
             }
             c.restore();
-            y += ch + 16.0;
+            y += ph;
         }
         // liste
         let list_top = y;
-        let dms: Vec<Channel> = self.store.dm_order().into_iter().cloned().collect();
+        let dms: Vec<Channel> = dms_tous.into_iter().filter(|d| match filtre {
+            1 => self.store.unread(d),
+            2 => d.kind == ChannelType::GroupDm,
+            _ => true,
+        }).collect();
         let need: Vec<Id> = dms.iter().filter(|d| !self.store.previews.contains_key(&d.id) && !self.preview_req.contains(&d.id)).map(|d| d.id).take(20).collect();
         for id in need { self.preview_req.insert(id); self.cmd(Command::FetchPreview { channel: id }); }
-        // découpage : la liste défile sous l'en-tête fixe (titre, boutons, rangée de cartes)
+        // découpage : la liste défile sous l'en-tête fixe (titre, pastilles, amis présents)
         c.save();
         let list_bottom = self.h - self.inset_bottom - self.nav_h();
         c.clip_rect(Rect::from_xywh(0.0, list_top, self.w, (list_bottom - list_top).max(0.0)), None, true);
         let mut ry = list_top - self.sc_dms.offset;
         let me = self.store.me.as_ref().map(|m| m.id);
+        if dms.is_empty() {
+            let msg = match filtre { 1 => "Aucune conversation non lue.", 2 => "Aucun groupe pour l'instant.", _ => "Aucune conversation pour l'instant." };
+            ui::label_centered(c, &self.text, msg, Rect::from_xywh(left, ry + 24.0, right - left, 40.0), self.st(14.0, 500, "ig-muted"), Some(2));
+        }
         for dm in &dms {
-            let row_h = 66.0;
+            let row_h = 68.0;
             if ry > self.h { break; }
             if ry + row_h > list_top - 60.0 {
                 let dim = self.store.chan_muted(dm.id);
@@ -439,18 +447,8 @@ impl App {
             }
             self.req.dm_hits.push((Rect::from_xywh(0.0, ry, w, row_h), dm.id));
             // avatar d'un MP : feuille de profil
-            if let (ChannelType::Dm, Some(u)) = (dm.kind, dm.recipients.first()) { self.hits.push((Rect::from_xywh(left - 4.0, ry + 8.0, 52.0, 50.0), Action::Profile(profile::PA::Open(u.id, None)))); }
+            if let (ChannelType::Dm, Some(u)) = (dm.kind, dm.recipients.first()) { self.hits.push((Rect::from_xywh(left - 4.0, ry + 8.0, 52.0, 52.0), Action::Profile(profile::PA::Open(u.id, None)))); }
             ry += row_h;
-        }
-        // « Inviter plus d'amis » : partage d'un lien d'invitation d'ami (endpoint non confirmé : « Bientôt »)
-        if ry < self.h {
-            ry += 8.0;
-            ui::label_vc(c, &self.text, "Inviter plus d'amis", left, ry, 40.0, self.st(17.0, 700, "text-strong"), right - left - 90.0);
-            let ic = self.theme.c("icon-default");
-            self.icons.draw(c, "ShareIcon", right - 76.0, ry + 8.0, 24.0, ic);
-            self.icons.draw(c, "LinkIcon", right - 36.0, ry + 8.0, 24.0, ic);
-            self.hits.push((Rect::from_xywh(left, ry, right - left + 16.0, 40.0), Action::Accueil(accueil::AA::Bientot)));
-            ry += 48.0;
         }
         c.restore();
         self.sc_dms.max = (ry + self.sc_dms.offset - list_top - (list_bottom - list_top) + 80.0).max(0.0);
@@ -461,8 +459,26 @@ impl App {
         self.hits.push((fab, Action::Friends(friends::FA::OpenNouveau)));
     }
 
-    /// Amis et correspondants à afficher dans la rangée de cartes : activité d'abord, puis statut personnalisé.
-    fn cartes_accueil(&self) -> Vec<(User, Activity)> {
+    /// Pastille de filtre (`.chip`) : active = fond texte, inactive = surface ; compteur en pastille d'accent.
+    /// Renvoie la largeur.
+    pub(crate) fn pastille_filtre(&mut self, c: &Canvas, x: f32, y: f32, texte: &str, n: u32, on: bool, a: Action) -> f32 {
+        let st = Style::new(12.5, 600, self.theme.c(if on { "ig-bg" } else { "ig-soft" }));
+        let tw = ui::measure(&self.text, texte, st).0;
+        let bw = if n > 0 { self.badge_w(n) + 6.0 } else { 0.0 };
+        let r = Rect::from_xywh(x, y, 12.0 + tw + bw + 12.0, 30.0);
+        if on { ui::rrect(c, r, 15.0, self.theme.c("ig-text")); }
+        else {
+            ui::rrect(c, r, 15.0, self.theme.c("ig-surface"));
+            ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 15.0, 1.0, self.theme.c("ig-line"));
+        }
+        ui::label_vc(c, &self.text, texte, r.left + 12.0, r.top, r.height(), st, tw + 1.0);
+        if n > 0 { self.badge(c, r.left + 12.0 + tw + 6.0 + (bw - 6.0) / 2.0, r.center_y(), n, Color::TRANSPARENT); }
+        self.hits.push((r, a));
+        r.width()
+    }
+
+    /// Amis et correspondants présents (hors ligne exclus) : activité d'abord, puis statut personnalisé, puis les autres.
+    fn cartes_accueil(&self) -> Vec<(User, Option<Activity>)> {
         let mut vus: Vec<Id> = Vec::new();
         let mut cands: Vec<(User, &str, Option<Activity>, Option<Activity>)> = Vec::new();
         let dms = self.store.dm_order().into_iter().filter(|ch| ch.kind == ChannelType::Dm).filter_map(|ch| ch.recipients.first().cloned());
@@ -475,40 +491,22 @@ impl App {
         ordonner_cartes(cands)
     }
 
-    /// Une carte de la rangée : image carrée (jeu ou emoji du statut) à gauche, avatar, nom et texte à droite.
-    fn carte_accueil(&mut self, c: &Canvas, u: &User, a: &Activity, x: f32, y: f32, cw: f32, ch: f32) {
-        let cr = Rect::from_xywh(x, y, cw, ch);
-        ui::rrect(c, cr, 15.0, self.theme.c("ig-surface"));
-        ui::stroke_rrect(c, cr.with_inset((0.5, 0.5)), 15.0, 1.0, self.theme.c("ig-line"));
-        let art = Rect::from_xywh(cr.left + 8.8, cr.top + 8.0, 70.5, 70.5);
-        ui::rrect(c, art, 12.0, self.theme.c("ig-surface2"));
-        if a.kind == 4 {
-            match a.emoji.as_ref() {
-                Some(e) if e.id.is_some() => {
-                    self.dessiner_emoji(c, e.id.unwrap(), e.animated, art.with_inset((11.0, 11.0)));
-                }
-                Some(e) => if let Some(n) = e.name.as_deref() { ui::label_centered(c, &self.text, n, art, Style::new(40.0, 400, Color::WHITE), Some(1)); },
-                None => {}
-            }
-        } else if let Some(key) = a.assets.as_ref().and_then(|x| x.large_image.clone()) {
-            let url = format!("{}/app-assets/{}.png", self.cfg.cdn, key);
-            if let Some(img) = self.image(&url) { ui::image_rrect(c, &img, art, 9.0); }
-        } else {
-            let gi = if self.icons.has("GameControllerIcon") { "GameControllerIcon" } else { "AppsIcon" };
-            self.icons.draw(c, gi, art.left + 19.0, art.top + 19.0, 32.0, self.theme.c("icon-muted"));
+    /// Un ami présent (`.near .p`) : avatar (anneau vert s'il a une activité), nom, activité ou présence.
+    fn present(&mut self, c: &Canvas, u: &User, a: Option<&Activity>, x: f32, y: f32, pw: f32) {
+        let ax = x + (pw - 52.0) / 2.0;
+        if a.map(|a| a.kind == 0).unwrap_or(false) {
+            ui::circle(c, ax + 26.0, y + 26.0, 30.0, self.theme.c("ig-ok"));
+            ui::circle(c, ax + 26.0, y + 26.0, 28.0, self.theme.c("ig-bg"));
         }
-        ui::stroke_rrect(c, art.with_inset((0.5, 0.5)), 12.0, 1.0, self.theme.c("ig-line"));
-        let tx = art.right + 9.8;
-        self.avatar(c, u, tx, cr.top + 8.0, 28.0, true);
-        let nom_w = cr.right - tx - 12.0;
-        ui::label_bl(c, &self.text, u.display_name(), tx, cr.top + 51.0, self.st(15.0, 500, "text-default"), nom_w);
-        let texte = if a.kind == 4 { a.state.clone().unwrap_or_default() } else { a.name.clone() };
-        ui::label_bl(c, &self.text, &texte, tx, cr.top + 74.0, self.st(14.0, 500, "text-muted"), nom_w);
-        if a.kind == 0 {
-            let gi = if self.icons.has("GameControllerIcon") { "GameControllerIcon" } else { "AppsIcon" };
-            self.icons.draw(c, gi, cr.right - 22.0, cr.top + 8.5, 14.0, self.theme.c("status-online"));
-        }
-        self.hits.push((cr, Action::Profile(profile::PA::Open(u.id, None))));
+        self.avatar(c, u, ax, y, 52.0, true);
+        ui::label_centered(c, &self.text, u.display_name(), Rect::from_xywh(x - 4.0, y + 58.0, pw + 8.0, 16.0), self.st(11.5, 600, "ig-soft"), Some(1));
+        let act = match a {
+            Some(a) if a.kind == 4 => a.state.clone().filter(|s| !s.is_empty()).or_else(|| a.emoji.as_ref().and_then(|e| e.name.clone())).unwrap_or_default(),
+            Some(a) => a.name.clone(),
+            None => match self.store.status(u.id) { "idle" => "absent".to_string(), "dnd" => "occupé".to_string(), _ => "en ligne".to_string() },
+        };
+        ui::label_centered(c, &self.text, &act, Rect::from_xywh(x - 6.0, y + 73.0, pw + 12.0, 14.0), self.st(10.0, 500, "ig-muted"), Some(1));
+        self.hits.push((Rect::from_xywh(x, y, pw, 86.0), Action::Profile(profile::PA::Open(u.id, None))));
     }
 
     fn dm_row(&mut self, c: &Canvas, dm: &Channel, left: f32, ry: f32, right: f32, me: Option<Id>) {
@@ -567,6 +565,8 @@ impl App {
         if let Some(m) = self.store.previews.get(&dm.id).cloned() {
             let mine = Some(m.author.id) == me;
             let who = if mine { "Toi".to_string() } else { m.author.display_name().to_string() };
+            // MP à deux : pas de nom devant les messages du correspondant
+            let prefixe = if mine || is_group { format!("{who} : ") } else { String::new() };
             if m.kind == 1 {
                 let target = m.mentions.first().map(|u| u.display_name().to_string()).unwrap_or_default();
                 ui::label_bl(c, &self.text, &format!("{who} a ajouté {target} au groupe."), sx, sub_bl, sub_st, maxw);
@@ -574,11 +574,11 @@ impl App {
             }
             let body = if m.content.is_empty() && !m.attachments.is_empty() {
                 let n = m.attachments.len();
-                let s = format!("{who}: {n} fichier{}", if n > 1 { "s" } else { "" });
+                let s = format!("{prefixe}{n} fichier{}", if n > 1 { "s" } else { "" });
                 let w2 = ui::label_bl(c, &self.text, &s, sx, sub_bl, sub_st, maxw - 20.0);
                 self.icons.draw(c, if self.icons.has("AttachmentIcon") { "AttachmentIcon" } else { "LinkIcon" }, sx + w2 + 5.0, sub_bl - 12.0, 14.0, self.theme.c("icon-muted"));
                 return;
-            } else { format!("{who}: {}", self.plain_preview(&m.content)) };
+            } else { format!("{prefixe}{}", self.plain_preview(&m.content)) };
             ui::label_bl(c, &self.text, &body, sx, sub_bl, sub_st, maxw);
         }
     }
@@ -631,17 +631,20 @@ impl App {
     }
 }
 
-/// Tri de la rangée de cartes de l'accueil : activité (jeu) d'abord, puis statut personnalisé non vide ;
-/// les hors ligne et invisibles sont exclus, l'ordre d'origine est conservé dans chaque groupe.
-pub(crate) fn ordonner_cartes(cands: Vec<(User, &str, Option<Activity>, Option<Activity>)>) -> Vec<(User, Activity)> {
+/// Tri de la rangée des amis présents : activité (jeu) d'abord, puis statut personnalisé non vide, puis les
+/// autres présents ; les hors ligne et invisibles sont exclus, l'ordre d'origine est conservé dans chaque groupe.
+pub(crate) fn ordonner_cartes(cands: Vec<(User, &str, Option<Activity>, Option<Activity>)>) -> Vec<(User, Option<Activity>)> {
     let mut jeux = Vec::new();
     let mut statuts = Vec::new();
+    let mut autres = Vec::new();
     for (u, st, jeu, cs) in cands {
         if st == "offline" || st == "invisible" { continue; }
-        if let Some(j) = jeu { jeux.push((u, j)); }
-        else if let Some(cs) = cs.filter(|a| a.state.as_deref().map(|s| !s.is_empty()).unwrap_or(false) || a.emoji.is_some()) { statuts.push((u, cs)); }
+        if let Some(j) = jeu { jeux.push((u, Some(j))); }
+        else if let Some(cs) = cs.filter(|a| a.state.as_deref().map(|s| !s.is_empty()).unwrap_or(false) || a.emoji.is_some()) { statuts.push((u, Some(cs))); }
+        else { autres.push((u, None)); }
     }
     jeux.extend(statuts);
+    jeux.extend(autres);
     jeux
 }
 
@@ -663,12 +666,13 @@ mod tests_cartes {
             (u(7), "online", None, Some(statut(""))),
         ]);
         let ids: Vec<u64> = r.iter().map(|(x, _)| x.id.0).collect();
-        assert_eq!(ids, vec![3, 6, 1]);
-        assert_eq!(r[0].1.kind, 0);
-        assert_eq!(r[2].1.kind, 4);
+        assert_eq!(ids, vec![3, 6, 1, 4, 7]);
+        assert_eq!(r[0].1.as_ref().map(|a| a.kind), Some(0));
+        assert_eq!(r[2].1.as_ref().map(|a| a.kind), Some(4));
+        assert!(r[4].1.is_none());
     }
     #[test]
-    fn personne_pas_de_rangee() {
-        assert!(ordonner_cartes(vec![(u(1), "online", None, None), (u(2), "offline", Some(jeu("X")), None)]).is_empty());
+    fn hors_ligne_exclus() {
+        assert!(ordonner_cartes(vec![(u(1), "invisible", None, None), (u(2), "offline", Some(jeu("X")), None)]).is_empty());
     }
 }

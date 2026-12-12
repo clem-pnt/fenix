@@ -172,7 +172,7 @@ impl App {
         c.translate((w * (1.0 - p), 0.0));
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lower"));
         let top = self.inset_top;
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, 56.0), Action::Req(RA::CloseList)));
         ui::label_vc(c, &self.text, "Demandes de messages", 56.0, top, 56.0, self.st(18.0, 700, "text-strong"), w - 72.0);
         let list_top = top + 56.0;

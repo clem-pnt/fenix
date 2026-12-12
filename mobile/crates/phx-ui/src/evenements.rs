@@ -264,6 +264,12 @@ impl App {
         let (_, m, dd, h, mi, wd) = self.evts_loc(start);
         (format!("{} {dd} {} · {h:02}:{mi:02}", JOURS_ABR[wd], MOIS_ABR[(m - 1) as usize]), false)
     }
+    /// Tuile de date d'une carte « À suivre » : (jour abrégé, quantième, heure ou « En cours »).
+    pub(crate) fn evts_tuile(&self, e: &GuildEvent) -> (String, i64, String) {
+        let start = time::parse_iso(&e.scheduled_start_time).unwrap_or(0);
+        let (_, _, d, h, mi, wd) = self.evts_loc(start);
+        (JOURS_ABR[wd].to_string(), d, if e.status == 2 { "En cours".into() } else { format!("{h} h {mi:02}") })
+    }
     fn evts_lieu_texte(&self, e: &GuildEvent) -> Option<(&'static str, String)> {
         if e.entity_type == 3 { return e.lieu().map(|l| ("PinIcon", l.to_string())); }
         let nom = e.channel_id.and_then(|c| self.store.channel(c)).and_then(|c| c.name.clone()).unwrap_or_else(|| "Salon vocal".into());
@@ -379,7 +385,7 @@ impl App {
         };
         ui::label_centered(c, &self.text, &titre, Rect::from_xywh(60.0, top + 20.0, w - 120.0, 36.0), self.st(19.0, 700, "text-strong"), Some(1));
         if let Vue::Detail(..) = vue {
-            self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 26.0, 24.0, self.theme.c("icon-default"));
+            self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 26.0, 24.0, self.theme.c("icon-default"));
             self.hits.push((Rect::from_xywh(0.0, top + 14.0, 60.0, 48.0), Action::Evts(EA::BackListe)));
         } else if peut {
             let st = Style::new(18.0, 600, self.theme.c("control-primary-background-default"));
@@ -658,7 +664,7 @@ impl App {
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, zone_haut), self.theme.c("background-base-lowest"));
         ui::label_centered(c, &self.text, &format!("Étape {etape} sur 3"), Rect::from_xywh(60.0, top, w - 120.0, 56.0), self.st(19.0, 500, "text-strong"), Some(1));
         if etape > 1 {
-            self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+            self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
             self.hits.push((Rect::from_xywh(0.0, top, 60.0, 56.0), Action::Evts(EA::CrBack)));
         }
         self.icons.draw(c, "XLargeIcon", w - 16.0 - 24.0, top + 16.0, 24.0, self.theme.c("icon-default"));
@@ -769,6 +775,13 @@ impl App {
         let Some(g) = g else { return true };
         match p.as_slice() {
             ["evts"] => { self.evts_act(EA::Open(g)); self.evts.anim.value = 1.0; }
+            // capture « À suivre » : événement local fictif (aucune requête)
+            ["evts", "demo"] => {
+                let debut = iso_ms(self.clock.now + 2 * 86_400_000);
+                self.store.apply(phx_core::Event::Dispatch { t: "GUILD_SCHEDULED_EVENT_CREATE".into(), d: serde_json::json!({
+                    "id": "4242", "guild_id": g.0.to_string(), "name": "Sortie vélo au lac", "scheduled_start_time": debut,
+                    "status": 1, "entity_type": 3, "entity_metadata": { "location": "Parking du lac" }, "user_count": 6 }) });
+            }
             ["evts", "vide"] => { if let Some(v) = self.store.guilds.last().map(|g| g.id) { self.evts_act(EA::Open(v)); self.evts.anim.value = 1.0; } }
             ["evts", "detail"] => {
                 if let Some(e) = self.store.events_of(g).get(1).map(|e| e.id) { self.evts_act(EA::Open(g)); self.evts_act(EA::Detail(g, e)); self.evts.anim.value = 1.0; }

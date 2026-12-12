@@ -137,6 +137,8 @@ pub(crate) enum Action {
     Slash(slash::Choix), Ignorer(Id, Id), IgnorerInteraction(String),
     OuvrirComptes, RetourComptes, AjouterCompte, Retirer(Id), Basculer(Id), GotoLogin, Login, BackFromLogin, Focus(Focus), CloseCrash, CopyCrash,
     SelectGuild(Id), SelectHome, OpenChannel(Id), CloseChat, ToggleCategory(Id),
+    /// Pastille de filtre de la liste des MP (0 tous, 1 non lus, 2 groupes).
+    FiltreMp(u8),
     Tab(Tab), Send, React { ch: Id, msg: Id, emoji: String, me: bool }, RevealSpoiler(u64),
     Ux(actions::UxAction),
     Attach(attach::AttachAction),
@@ -862,6 +864,7 @@ impl App {
             Action::OpenChannel(c) => self.open_channel(c),
             Action::CloseChat => self.close_chat(),
             Action::ToggleCategory(c) => { if !self.collapsed.remove(&c) { self.collapsed.insert(c); } }
+            Action::FiltreMp(f) => { self.ux.filtre_mp = f; self.sc_dms.offset = 0.0; }
             Action::Tab(t) => { if t != Tab::Servers || self.tab != Tab::Servers { self.fav.ouvert = false; } self.tab = t; }
             Action::IgnorerInteraction(n) => self.store.interaction_ignorer(&n),
             Action::Ignorer(ch, id) => { if let Some(ms) = self.store.messages.get_mut(&ch) { ms.list.retain(|m| m.id != id); } }
@@ -1149,9 +1152,9 @@ impl App {
         let sous = if en_ligne > 0 { format!("{en_ligne} en ligne · {} membres", g.member_count) } else { format!("{} membres", g.member_count) };
         if en_ligne > 0 { ui::circle(c, tx + 3.5, ic.top + 34.5, 3.5, self.theme.c("ig-ok")); }
         ui::label_bl(c, &self.text, &sous, tx + if en_ligne > 0 { 12.0 } else { 0.0 }, ic.top + 39.0, self.st(12.0, 500, "text-muted"), w - tx - boutons - 32.0);
+        // inviter (feuille d'invitation du serveur), événements
         let br = Rect::from_xywh(w - 16.0 - 38.0, ic.top + 3.0, 38.0, 38.0);
-        self.boite_icone(c, br, "UserPlusIcon", Action::Guild(guild::GA::Open(gid)));
-        // inviter : même entrée que le menu du serveur (l'invitation y est proposée)
+        self.boite_icone(c, br, "UserPlusIcon", Action::Guild(guild::GA::InviterServeur(gid)));
         let er = Rect::from_xywh(br.left - 6.0 - 38.0, br.top, 38.0, 38.0);
         self.boite_icone(c, er, "CalendarIcon", Action::Evts(evenements::EA::Open(gid)));
         let mut y = ic.bottom + 12.0;
@@ -1171,19 +1174,8 @@ impl App {
         let sel_ch = self.sel_channel.get(&gid).copied();
         let mut yy = list_top - self.sc_channels.offset;
         let start = yy;
-        // ligne « N événements » en tête de liste (comme l'officiel)
-        let nev = self.store.events_of(gid).len();
-        if nev > 0 {
-            let r = Rect::from_xywh(px + 12.0, yy, w - px - 24.0, 52.0);
-            ui::rrect(c, r, 15.0, self.theme.c("ig-surface"));
-            ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 15.0, 1.0, self.theme.c("ig-line"));
-            let fi = Rect::from_xywh(r.left + 8.0, r.top + 8.0, 36.0, 36.0);
-            self.fond_primaire(c, fi, 12.0);
-            self.icons.draw(c, "CalendarIcon", fi.left + 9.0, fi.top + 9.0, 18.0, Color::WHITE);
-            ui::label_vc(c, &self.text, &if nev == 1 { "1 événement".to_string() } else { format!("{nev} événements") }, fi.right + 10.0, r.top, 52.0, self.st(14.0, 700, "text-strong"), r.width() - 70.0);
-            self.hits.push((r, Action::Evts(evenements::EA::Open(gid))));
-            yy += 60.0;
-        }
+        // « À suivre » : événements à venir puis fils non lus, en cartes (rien sans données réelles)
+        yy = self.a_suivre(c, &g, px, yy);
         let mut rows: Vec<(Option<Id>, &Channel)> = vec![];
         let mut orphans: Vec<&Channel> = g.channels.iter().filter(|c| c.parent_id.is_none() && c.kind != ChannelType::GuildCategory).collect();
         orphans.sort_by_key(|c| (c.kind == ChannelType::GuildVoice, c.position));
@@ -1200,6 +1192,15 @@ impl App {
         if self.store.hide_muted.contains(&g.id) { rows.retain(|(_, c)| c.kind == ChannelType::GuildCategory || !self.store.chan_muted(c.id) || self.chat == Some(c.id)); }
         let pleines: HashSet<Id> = rows.iter().filter_map(|(cat, c)| (c.kind != ChannelType::GuildCategory).then_some(*cat).flatten()).collect();
         rows.retain(|(_, c)| c.kind != ChannelType::GuildCategory || pleines.contains(&c.id));
+        // catégorie repliée : nombre de salons et de non-lus à droite
+        let mut compte: HashMap<Id, (u32, u32)> = HashMap::new();
+        for (cat, ch) in &rows {
+            if let (Some(cat), false) = (cat, ch.kind == ChannelType::GuildCategory) {
+                let e = compte.entry(*cat).or_default();
+                e.0 += 1;
+                if self.store.channel_unread(ch.id) && !self.store.channel_muted(ch) { e.1 += 1; }
+            }
+        }
         for (_cat, ch) in rows {
             if ch.kind == ChannelType::GuildCategory {
                 yy += 8.0;
@@ -1207,13 +1208,32 @@ impl App {
                 let col = self.theme.c(if collapsed { "ig-soft" } else { "ig-muted" });
                 let name = ch.name.clone().unwrap_or_default().to_uppercase();
                 self.icons.draw(c, if collapsed { "ChevronSmallRightIcon" } else { "ChevronSmallDownIcon" }, px + 16.0, yy + 7.0, 14.0, col);
-                ui::label_vc(c, &self.text, &name, px + 34.0, yy, 28.0, Style::new(11.0, 700, col), w - px - 60.0);
+                let mut droite = 0.0;
+                if collapsed {
+                    let (n, nl) = compte.get(&ch.id).copied().unwrap_or_default();
+                    let s1 = if n == 1 { "1 salon".to_string() } else { format!("{n} salons") };
+                    let (st1, st2) = (Style::new(11.5, 600, self.theme.c("ig-muted")), Style::new(11.5, 700, self.theme.c("ig-accent")));
+                    let mut x = w - 20.0;
+                    if nl > 0 {
+                        let s2 = if nl == 1 { "1 non lu".to_string() } else { format!("{nl} non lus") };
+                        x -= ui::label_bl_right(c, &self.text, &s2, x, yy + 18.5, st2);
+                        x -= ui::label_bl_right(c, &self.text, " · ", x, yy + 18.5, st1);
+                    }
+                    x -= ui::label_bl_right(c, &self.text, &s1, x, yy + 18.5, st1);
+                    droite = w - x;
+                }
+                ui::label_vc(c, &self.text, &name, px + 34.0, yy, 28.0, Style::new(11.0, 700, col), w - px - 60.0 - droite);
                 self.hits.push((Rect::from_xywh(px, yy, w - px, 28.0), Action::ToggleCategory(ch.id)));
                 yy += 30.0;
                 continue;
             }
             // catégorie repliée : restent visibles le salon sélectionné et les salons non lus
             if let Some(p) = ch.parent_id { if self.collapsed.contains(&p) && sel_ch != Some(ch.id) && !self.store.channel_unread(ch.id) { continue; } }
+            // vocal où des gens sont présents : carte « en direct »
+            if matches!(ch.kind, ChannelType::GuildVoice | ChannelType::GuildStageVoice) {
+                let dedans: Vec<Id> = g.voice_states.iter().filter(|v| v.channel_id == Some(ch.id)).map(|v| v.user_id).collect();
+                if !dedans.is_empty() { yy = self.carte_vocal(c, ch, &dedans, px, yy); continue; }
+            }
             let sel = sel_ch == Some(ch.id);
             let r = Rect::from_xywh(px + 12.0, yy, w - px - 24.0, 42.0);
             if sel {
@@ -1238,6 +1258,97 @@ impl App {
         self.sc_channels.max = (yy - start + 16.0 - (bottom - list_top)).max(0.0);
         if yy - start < bottom - list_top { self.sc_channels.max = 0.0; }
         c.restore();
+    }
+
+    /// Section « À suivre » (`.follow`) : jusqu'à deux cartes, événements actifs puis fils non lus. Renvoie le bas.
+    fn a_suivre(&mut self, c: &Canvas, g: &Guild, px: f32, y: f32) -> f32 {
+        let w = self.w;
+        let evts: Vec<GuildEvent> = self.store.events_of(g.id).into_iter().cloned().collect();
+        let fils: Vec<Channel> = g.threads.iter().filter(|t| self.store.visible(t) && self.store.channel_unread(t.id)).cloned().collect();
+        if evts.is_empty() && fils.is_empty() { return y; }
+        // titre de section, « Tout voir » vers les événements
+        let mst = Style::new(11.0, 700, self.theme.c("ig-muted"));
+        self.icons.draw(c, "SparklesIcon", px + 16.0, y + 7.0, 14.0, self.theme.c("ig-muted"));
+        ui::label_vc(c, &self.text, "À SUIVRE", px + 34.0, y, 28.0, mst, w * 0.5);
+        if !evts.is_empty() {
+            let tv = Style::new(12.0, 600, self.theme.c("ig-accent"));
+            let tw = ui::label_bl_right(c, &self.text, "Tout voir", w - 20.0, y + 18.5, tv);
+            self.hits.push((Rect::from_xywh(w - 28.0 - tw, y - 6.0, tw + 28.0, 40.0), Action::Evts(evenements::EA::Open(g.id))));
+        }
+        let y = y + 30.0;
+        let n = (evts.len() + fils.len()).min(2);
+        let gap = 8.0;
+        let cw = (w - px - 24.0 - gap * (n as f32 - 1.0)) / n as f32;
+        let ch_h = 58.0;
+        let mut x = px + 12.0;
+        let cartes: Vec<(Option<GuildEvent>, Option<Channel>)> = evts.into_iter().map(|e| (Some(e), None)).chain(fils.into_iter().map(|f| (None, Some(f)))).take(2).collect();
+        for (e, f) in cartes {
+            let r = Rect::from_xywh(x, y, cw, ch_h);
+            ui::rrect(c, r, 15.0, self.theme.c("ig-surface"));
+            ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 15.0, 1.0, self.theme.c("ig-line"));
+            let fi = Rect::from_xywh(r.left + 10.0, r.top + 10.0, 38.0, 38.0);
+            let tx = fi.right + 10.0;
+            let (titre, sous, a) = if let Some(e) = e {
+                let (jour, d, heure) = self.evts_tuile(&e);
+                self.fond_primaire(c, fi, 12.0);
+                ui::label_centered(c, &self.text, &jour.to_uppercase(), Rect::from_xywh(fi.left, fi.top + 4.0, fi.width(), 11.0), Style::new(8.5, 800, ui::alpha(Color::WHITE, 0.85)), Some(1));
+                ui::label_centered(c, &self.text, &d.to_string(), Rect::from_xywh(fi.left, fi.top + 14.0, fi.width(), 20.0), Style::new(16.0, 800, Color::WHITE), Some(1));
+                let gens = if e.user_count == 1 { "1 participant".to_string() } else { format!("{} participants", e.user_count) };
+                (e.name.clone(), format!("{heure} · {gens}"), Action::Evts(evenements::EA::Detail(g.id, e.id)))
+            } else {
+                let f = f.unwrap_or_default();
+                ui::rrect(c, fi, 12.0, self.theme.c("ig-surface2"));
+                self.icons.draw(c, "ThreadIcon", fi.left + 9.0, fi.top + 9.0, 20.0, self.theme.c("ig-accent"));
+                let parent = f.parent_id.and_then(|p| self.store.channel(p)).and_then(|p| p.name.clone()).unwrap_or_default();
+                (f.name.clone().unwrap_or_default(), if parent.is_empty() { "Fil · nouveaux messages".into() } else { format!("Fil · #{parent}") }, Action::OpenChannel(f.id))
+            };
+            ui::label_bl(c, &self.text, &titre, tx, r.top + 26.0, Style::new(13.5, 700, self.theme.c("ig-text")), r.right - tx - 8.0);
+            ui::label_bl(c, &self.text, &sous, tx, r.top + 43.0, Style::new(11.5, 500, self.theme.c("ig-muted")), r.right - tx - 8.0);
+            self.hits.push((r, a));
+            x += cw + gap;
+        }
+        y + ch_h + 6.0
+    }
+
+    /// Carte d'un salon vocal occupé (`.live`) : liseré en dégradé, nom, « EN DIRECT », avatars et prénoms.
+    fn carte_vocal(&mut self, c: &Canvas, ch: &Channel, dedans: &[Id], px: f32, y: f32) -> f32 {
+        let w = self.w;
+        let r = Rect::from_xywh(px + 14.0, y + 4.0, w - px - 28.0, 74.0);
+        c.save();
+        c.clip_rrect(skia_safe::RRect::new_rect_xy(r, 16.0, 16.0), None, true);
+        let mut p = skia_safe::Paint::default();
+        #[allow(deprecated)]
+        if let Some(sh) = skia_safe::Shader::linear_gradient(((0.0, r.top), (0.0, r.bottom)), skia_safe::gradient_shader::GradientShaderColors::Colors(&[self.theme.c("ig-surface2"), self.theme.c("ig-surface")]), None, skia_safe::TileMode::Clamp, None, None) { p.set_shader(sh); }
+        c.draw_rect(r, &p);
+        let (cols, pos) = self.theme.flamme();
+        ui::grad_rrect(c, Rect::from_xywh(r.left, r.top, r.width(), 2.0), 0.0, &cols, &pos);
+        c.restore();
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 16.0, 1.0, self.theme.c("ig-line"));
+        let ok = self.theme.c("ig-ok");
+        self.icons.draw(c, "WaveformIcon", r.left + 12.0, r.top + 11.0, 17.0, ok);
+        // pastille « EN DIRECT »
+        let ost = Style::new(9.5, 800, ok);
+        let ow = ui::measure(&self.text, "EN DIRECT", ost).0 + 22.0;
+        let orr = Rect::from_xywh(r.right - 12.0 - ow, r.top + 10.0, ow, 18.0);
+        ui::rrect(c, orr, 9.0, ui::alpha(ok, 0.12));
+        ui::circle(c, orr.left + 9.0, orr.center_y(), 3.0, ok);
+        ui::label_vc(c, &self.text, "EN DIRECT", orr.left + 15.0, orr.top, orr.height(), ost, ow);
+        ui::label_vc(c, &self.text, ch.name.as_deref().unwrap_or(""), r.left + 35.0, r.top + 8.0, 24.0, Style::new(14.0, 700, self.theme.c("ig-text")), orr.left - r.left - 45.0);
+        // avatars empilés puis prénoms
+        let users: Vec<User> = dedans.iter().filter_map(|u| self.store.users.get(u).cloned()).collect();
+        let mut x = r.left + 12.0;
+        let ay = r.top + 38.0;
+        for u in users.iter().take(4) {
+            ui::circle(c, x + 14.0, ay + 14.0, 16.0, self.theme.c("ig-surface2"));
+            self.avatar(c, u, x, ay, 28.0, false);
+            x += 21.0;
+        }
+        let noms: Vec<&str> = users.iter().take(2).map(|u| u.display_name()).collect();
+        let reste = dedans.len().saturating_sub(noms.len());
+        let txt = if reste > 0 { format!("{} +{reste}", noms.join(", ")) } else { noms.join(", ") };
+        ui::label_vc(c, &self.text, &txt, x + 14.0, ay, 28.0, Style::new(12.0, 500, self.theme.c("ig-muted")), r.right - x - 26.0);
+        self.req.chan_hits.push((r, ch.id));
+        y + 4.0 + 74.0 + 6.0
     }
 
     // ------------------------------------------------------------------ chat

@@ -5,6 +5,8 @@
   "ArrowAngleRightUpIcon": "arrow-top-right",
   "ArrowLargeLeftIcon": "arrow-left-bold",
   "ArrowLargeRightIcon": "arrow-right-bold",
+  "ArrowLeftIcon": "arrow-left",
+  "ArrowRightIcon": "arrow-right",
   "AtIcon": "at",
   "AttachmentIcon": "attachment",
   "BellIcon": "bell",
@@ -55,6 +57,7 @@
   "ImageIcon": "image",
   "ImageWarningIcon": "image-broken",
   "ImagesIcon": "image-multiple",
+  "KeyIcon": "key-variant",
   "LanguageIcon": "translate",
   "LinkExternalSmallIcon": "open-in-new",
   "LinkIcon": "link",
@@ -84,6 +87,7 @@
   "SettingsIcon": "cog",
   "ShareIcon": "share",
   "ShieldIcon": "shield",
+  "SparklesIcon": "creation",
   "StageIcon": "account-voice",
   "StarIcon": "star",
   "StarOutlineIcon": "star-outline",
@@ -101,6 +105,7 @@
   "VideoIcon": "video",
   "VoiceNormalIcon": "volume-high",
   "WarningIcon": "alert",
+  "WaveformIcon": "waveform",
   "XLargeIcon": "close",
   "XSmallIcon": "close"
 }

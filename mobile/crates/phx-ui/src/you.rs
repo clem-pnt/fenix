@@ -22,8 +22,9 @@ impl App {
         let top = self.inset_top;
         let off = self.you.scroll.offset;
         let bas = h - self.inset_bottom - self.nav_h();
+        // pas de découpe au-dessus de la barre d'onglets : le contenu passe dessous (barre flottante en verre),
+        // la dernière carte n'apparaît plus tranchée net ; le défilement l'amène au-dessus de la barre
         c.save();
-        c.clip_rect(Rect::from_xywh(0.0, 0.0, w, bas), None, true);
         // ---- bannière : image, couleur d'accent du profil, sinon dégradé flamme
         let bh = top + 112.0;
         let br = Rect::from_xywh(0.0, -off, w, bh);

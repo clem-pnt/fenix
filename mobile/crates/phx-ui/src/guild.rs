@@ -8,7 +8,10 @@ use skia_safe::Point;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum GA {
-    Open(Id), Close, Invite, CopyInvite, ShareInvite, InviteSettings, SetAge(u32), SetUses(u32), BackInvite, Expand(u8), InviteTo(Id), Soon, Notifs, SetLevel(u8), ToggleMute, Mute(i64), Interrupteur(u8), MarkRead, CreerEvt, CreerSalon, CreerCategorie, AskLeave, Leave, Members, MembresSalon(Id, Id), CloseMembers, Neutral,
+    Open(Id), Close, Invite,
+    /// Bouton « inviter » de l'en-tête du serveur : feuille d'invitation directement.
+    InviterServeur(Id),
+    CopyInvite, ShareInvite, InviteSettings, SetAge(u32), SetUses(u32), BackInvite, Expand(u8), InviteTo(Id), Soon, Notifs, SetLevel(u8), ToggleMute, Mute(i64), Interrupteur(u8), MarkRead, CreerEvt, CreerSalon, CreerCategorie, AskLeave, Leave, Members, MembresSalon(Id, Id), CloseMembers, Neutral,
     /// Appui long sur une icône du rail : menu du serveur, menu du dossier ; actions propres à ces menus.
     OpenRail(Id), OpenRailNotifs(Id), OpenFolder(i64), BasculerDossier(i64), CopyId, MarkFolderRead,
     /// Paramètres du dossier : ouvrir, saisir le nom, choisir la couleur, enregistrer.
@@ -379,6 +382,9 @@ impl App {
             GA::Invite => {
                 if let Some(g) = g { if let Some(ch) = self.invite_channel(g) { self.ouvrir_invitation(ch, "Guild Header"); } }
             }
+            GA::InviterServeur(gid) => {
+                match self.invite_channel(gid) { Some(ch) => self.ouvrir_invitation(ch, "Guild Header"), None => self.guild_act(GA::Open(gid)) }
+            }
             GA::CopyInvite => {
                 if let Some(Ok(code)) = &self.gui.invite { self.copy_request = Some(self.lien_invitation(code)); self.gui.invite_copied = true; }
             }
@@ -539,6 +545,10 @@ impl App {
     }
 
     /// Captures : ouvre la liste des membres du premier serveur (ou du serveur sélectionné).
+    /// Capture : sélectionne le n-ième serveur (ordre du store), comme un toucher dans le dock.
+    pub fn choisir_serveur_test(&mut self, n: usize) {
+        if let Some(g) = self.store.guilds.get(n).map(|g| g.id) { self.act(Action::SelectGuild(g)); }
+    }
     pub fn ouvrir_membres_test(&mut self) {
         if let Some(g) = self.sel_guild.or(self.store.guilds.first().map(|g| g.id)) { self.open_members(g); }
     }

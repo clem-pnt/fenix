@@ -366,7 +366,7 @@ impl App {
         }
         // en-tête
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, zone_haut), self.theme.c("background-base-lower"));
-        let (ic, a) = if etape == Etape::Accueil { ("XSmallIcon", CA::Close) } else { ("ArrowLargeLeftIcon", CA::Back) };
+        let (ic, a) = if etape == Etape::Accueil { ("XSmallIcon", CA::Close) } else { ("ArrowLeftIcon", CA::Back) };
         self.icons.draw(c, ic, 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Creer(a)));
         c.restore();

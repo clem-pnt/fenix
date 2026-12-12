@@ -75,7 +75,7 @@ impl App {
         // en-tête : retour + champ de recherche
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, top + HDR), self.theme.c("background-base-lower"));
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, top + HDR), Action::Ct(CtAction::Noop)));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 52.0, HDR), Action::Ct(CtAction::Pop)));
         let fr = Rect::from_xywh(56.0, top + 10.0, w - 56.0 - 16.0, 36.0);
         ui::rrect(c, fr, 18.0, self.theme.c("background-base-lowest"));

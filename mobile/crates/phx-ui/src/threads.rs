@@ -70,7 +70,7 @@ impl App {
             .filter(|p| matches!(p.kind, ChannelType::GuildForum | ChannelType::GuildMedia)).map(|p| p.id);
         let back = match forum_parent { Some(p) => Action::Ct(CtAction::OpenThread(p)), None => Action::CloseChat };
         self.hits.push((Rect::from_xywh(0.0, top, 52.0, hdr), back));
-        let icons = match ch.kind { ChannelType::Dm => 3.0, ChannelType::GroupDm => 2.0, _ if ch.guild_id.is_some() => 2.0, _ => 1.0 };
+        let icons = match ch.kind { ChannelType::Dm | ChannelType::GroupDm => 1.0, _ if ch.guild_id.is_some() => 2.0, _ => 1.0 };
         let right = w - 24.8 - 20.0 - (icons - 1.0) * 42.8 - 12.0;
         self.hits.push((Rect::from_xywh(52.0, top, (right - 52.0).max(0.0), hdr), Action::Ct(CtAction::OpenDetails(ch.id))));
         self.hits.push((Rect::from_xywh(w - 24.8 - 20.0 - 11.0, top, 42.0, hdr), Action::Ct(CtAction::OpenSearch(ch.id))));
@@ -149,7 +149,7 @@ impl App {
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("chat-background"));
         ui::fill(c, Rect::from_xywh(0.0, list_top - 0.9, w, 0.9), ui::alpha(Color::WHITE, 0.14));
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, list_top), Action::Ct(CtAction::Noop)));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.4, top + 20.4, 24.0, self.theme.c("icon-muted"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.4, top + 20.4, 24.0, self.theme.c("icon-muted"));
         self.hits.push((Rect::from_xywh(0.0, top, 52.0, hdr), Action::CloseChat));
         let tx = 56.0;
         self.icons.draw(c, "ForumIcon", tx, top + 19.5, 20.0, self.theme.c("icon-muted"));

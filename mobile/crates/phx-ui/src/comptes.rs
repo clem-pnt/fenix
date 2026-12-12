@@ -114,7 +114,7 @@ impl App {
         self.sc_comptes.max = (hauteur + self.inset_top + self.inset_bottom - self.h).max(0.0);
         self.sc_comptes.clamp();
         let mut y = self.inset_top + 8.0 - self.sc_comptes.offset;
-        self.icons.draw(c, "ArrowLargeLeftIcon", 14.0, y + 8.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 14.0, y + 8.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, y, 48.0, 44.0), Action::RetourComptes));
         ui::label_vc(c, &self.text, "Changer de compte", 54.0, y, 44.0, self.st(20.0, 700, "text-strong"), w - 64.0);
         y += 58.0;

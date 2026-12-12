@@ -780,7 +780,7 @@ impl App {
         let top = self.inset_top;
         let n = if k == 0 { d.mutual_guilds.len() } else { d.mutual_friends_count.map(|n| n as usize).unwrap_or(d.mutual_friends.len()) };
         let titre = if k == 0 { format!("Serveurs en commun — {n}") } else { format!("Amis en commun — {n}") };
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 64.0, 56.0), Action::Profile(PA::Fermer)));
         ui::label_vc(c, &self.text, &titre, 56.0, top, 56.0, self.st(18.0, 700, "text-strong"), w - 72.0);
         let (lt, rh) = (top + 56.0, 64.0);

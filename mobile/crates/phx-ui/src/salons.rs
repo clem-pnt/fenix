@@ -520,7 +520,7 @@ impl App {
         self.salons_bouton(c, br, label, false, ok, SA::Valider);
         // en-tête
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, zone_haut), self.theme.c("background-base-lower"));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Salons(SA::Close)));
         let titre = match mode {
             Mode::Creer { categorie: true } => "Créer une catégorie".to_string(),

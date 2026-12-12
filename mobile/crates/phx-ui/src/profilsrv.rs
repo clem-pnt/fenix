@@ -350,7 +350,7 @@ impl App {
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lower"));
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, h), Action::Ps(PsA::Neutral)));
         // en-tête : retour, titre, Enregistrer
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
         self.hits.push((Rect::from_xywh(0.0, top, 64.0, HDR), Action::Ps(PsA::Close)));
         ui::label_vc(c, &self.text, "Profil du serveur", 56.0, top, HDR, self.st(16.5, 700, "text-strong"), w - 168.0);
         let modifie = self.ps_modifie();

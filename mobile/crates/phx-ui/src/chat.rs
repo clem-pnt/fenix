@@ -619,7 +619,7 @@ impl App {
         // en-tête
         ui::fill(c, Rect::from_xywh(0.0, 0.0, w, top + HEADER_H), self.theme.c("chat-background"));
         ui::fill(c, Rect::from_xywh(0.0, top + HEADER_H - 1.0, w, 1.0), self.theme.c("ig-line"));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 18.0, 22.0, self.theme.c("ig-soft"));
+        self.icons.draw(c, "ArrowLeftIcon", 15.0, top + 17.0, 24.0, self.theme.c("ig-soft"));
         self.hits.push((Rect::from_xywh(0.0, top, 52.0, HEADER_H), Action::CloseChat));
         // comme l'officiel : toutes les mentions (MP + serveurs), hors salon ouvert. Seulement les salons connus
         // (pastilles du rail) : pas les états de lecture périmés (serveurs quittés, salons masqués).
@@ -645,11 +645,15 @@ impl App {
                 ui::label_bl(c, &self.text, &format!("{online} en ligne"), tx + 12.3, top + 47.6, self.st(12.5, 500, "text-muted"), 120.0);
             }
             ChannelType::Dm => {
+                // avatar, nom, puis présence (verte en ligne) et instance du correspondant
                 let u = ch.recipients.first().cloned().unwrap_or_default();
-                self.avatar(c, &u, 55.1, top + 16.0, 32.0, true);
-                tx = 98.8;
-                let nw = self.draw_display_name(c, &u, tx, top + 36.5, 17.5, w - tx - 130.0);
-                self.icons.draw(c, "ChevronSmallRightIcon", tx + nw + 1.5, top + 24.0, 18.0, self.theme.c("icon-muted"));
+                self.avatar(c, &u, 52.0, top + 11.0, 38.0, true);
+                tx = 100.0;
+                let nw = self.draw_display_name(c, &u, tx, top + 29.0, 16.5, w - tx - 70.0);
+                self.icons.draw(c, "ChevronSmallRightIcon", tx + nw + 1.0, top + 14.0, 16.0, self.theme.c("ig-muted"));
+                let (etat, tok) = match self.store.status(u.id) { "online" => ("En ligne", "ig-ok"), "idle" => ("Absent", "ig-warn"), "dnd" => ("Ne pas déranger", "ig-red"), _ => ("Hors ligne", "ig-muted") };
+                let sous = match u.username.split_once('@') { Some((_, inst)) if !inst.is_empty() => format!("{etat} · {inst}"), _ => etat.to_string() };
+                ui::label_bl(c, &self.text, &sous, tx, top + 46.0, self.st(12.0, 500, tok), w - tx - 70.0);
             }
             _ if self.draw_thread_header(c, &ch, top) => { tx = 56.0; }
             _ => {
@@ -667,7 +671,8 @@ impl App {
             }
         }
         let _ = tx;
-        let right: &[&str] = match ch.kind { ChannelType::Dm => &["PhoneCallIcon", "VideoIcon", "MagnifyingGlassIcon"], ChannelType::GroupDm => &["PhoneCallIcon", "MagnifyingGlassIcon"], _ if ch.guild_id.is_some() => &["GroupIcon", "MagnifyingGlassIcon"], _ => &["MagnifyingGlassIcon"] };
+        // pas d'appels sur mobile : seulement la recherche dans les MP
+        let right: &[&str] = match ch.kind { ChannelType::Dm | ChannelType::GroupDm => &["MagnifyingGlassIcon"], _ if ch.guild_id.is_some() => &["GroupIcon", "MagnifyingGlassIcon"], _ => &["MagnifyingGlassIcon"] };
         for (k, ic) in right.iter().rev().enumerate() {
             let icon = if self.icons.has(ic) { *ic } else { "MagnifyingGlassIcon" };
             self.icons.draw(c, icon, w - 20.0 - 20.0 - k as f32 * 42.8, top + 19.0, 20.0, self.theme.c("ig-soft"));
@@ -753,10 +758,9 @@ impl App {
             self.hits.push((sr, Action::Send));
             self.medias.send_rect = Some(sr);
         } else {
-            let (cols, pos) = self.theme.flamme();
-            let faible: Vec<Color> = cols.iter().map(|c| ui::alpha(*c, 0.35)).collect();
-            ui::grad_rrect(c, sr, 15.0, &faible, &pos);
-            self.icons.draw(c, "SendMessageIcon", sr.left + 12.0, sr.top + 12.0, 20.0, ui::alpha(Color::WHITE, 0.7));
+            // champ vide : bouton en surface, icône d'accent estompée (maquette : `.send` sans dégradé)
+            self.fond_secondaire(c, sr, 15.0);
+            self.icons.draw(c, "SendMessageIcon", sr.left + 12.0, sr.top + 12.0, 20.0, ui::alpha(self.theme.c("ig-accent"), 0.6));
             if has_text { self.medias.send_rect = Some(sr); }
         }
         self.hits.push((Rect::from_xywh(pill.left, pill_top, er.left - pill.left, pill_h), Action::Focus(Focus::Composer)));
@@ -873,10 +877,30 @@ impl App {
         if reached_start && y > top - 400.0 {
             let (title, _) = self.channel_title(ch);
             let hy = y - 150.0;
-            self.fond_primaire(c, Rect::from_xywh(16.0, hy, 68.0, 68.0), 22.0);
-            self.icons.draw(c, "TextIcon", 16.0 + 16.0, hy + 16.0, 36.0, Color::WHITE);
-            ui::label(c, &self.text, &format!("Bienvenue dans #{title} !"), 16.0, hy + 80.0, self.st(24.0, 800, "text-strong"), w - 32.0);
-            ui::label(c, &self.text, &format!("C'est le début du salon #{title}."), 16.0, hy + 114.0, self.st(14.0, 400, "text-muted"), w - 32.0);
+            let tuile = Rect::from_xywh(16.0, hy, 68.0, 68.0);
+            // début de la conversation : avatar(s) pour un MP, tuile « # » pour un salon
+            let (titre, sous) = match ch.kind {
+                ChannelType::Dm => {
+                    if let Some(u) = ch.recipients.first().cloned() { self.avatar(c, &u, tuile.left, tuile.top, 68.0, false); }
+                    (title.clone(), format!("C'est le début de ta conversation avec {title}."))
+                }
+                ChannelType::GroupDm => {
+                    let r = ch.recipients.clone();
+                    if let Some(a) = r.first() { self.avatar(c, a, tuile.left, tuile.top, 44.0, false); }
+                    if let Some(b) = r.get(1) {
+                        ui::circle(c, tuile.left + 46.0, tuile.top + 46.0, 25.0, self.theme.c("chat-background"));
+                        self.avatar(c, b, tuile.left + 24.0, tuile.top + 24.0, 44.0, false);
+                    }
+                    (title.clone(), format!("C'est le début du groupe {title}."))
+                }
+                _ => {
+                    self.fond_primaire(c, tuile, 22.0);
+                    self.icons.draw(c, "TextIcon", 16.0 + 16.0, hy + 16.0, 36.0, Color::WHITE);
+                    (format!("Bienvenue dans #{title} !"), format!("C'est le début du salon #{title}."))
+                }
+            };
+            ui::label(c, &self.text, &titre, 16.0, hy + 80.0, self.st(24.0, 800, "text-strong"), w - 32.0);
+            ui::label(c, &self.text, &sous, 16.0, hy + 114.0, self.st(14.0, 400, "text-muted"), w - 32.0);
             total += 150.0;
         }
         self.sc_chat.max = (total - (bottom - top)).max(0.0);

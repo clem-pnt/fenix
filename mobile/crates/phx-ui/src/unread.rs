@@ -70,13 +70,18 @@ impl App {
     /// MP : pastille de mentions sur la ligne du sous-titre. Renvoie la largeur réservée.
     pub(crate) fn dm_row_badge(&self, c: &Canvas, dm: &Channel, right: f32, sub_bl: f32) -> f32 {
         let n = self.store.channel_mentions(dm.id);
-        if n == 0 { return 0.0; }
+        if n == 0 {
+            // non lu sans mention : point d'accent
+            if !self.store.unread(dm) { return 0.0; }
+            ui::circle(c, right - 8.0, sub_bl - 5.0, 4.0, self.theme.c("ig-accent"));
+            return 16.0;
+        }
         let w = self.badge_w(n);
         self.badge(c, right - 4.3 - w / 2.0, sub_bl - 5.0, n, Color::TRANSPARENT);
         w + 8.0
     }
 
-    fn badge_w(&self, n: u32) -> f32 {
+    pub(crate) fn badge_w(&self, n: u32) -> f32 {
         let s = if n > 99 { "99+".to_string() } else { n.to_string() };
         let (tw, _) = ui::measure(&self.text, &s, Style::new(11.0, 800, Color::WHITE));
         (tw + 10.0).max(18.0)

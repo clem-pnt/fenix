@@ -33,9 +33,8 @@ impl App {
     }
 
     fn bouton_gris(&mut self, c: &Canvas, r: Rect, label: &str, a: Action) {
-        ui::rrect(c, r, 10.0, self.theme.c("background-surface-high"));
-        ui::stroke_rrect(c, r.with_inset((0.45, 0.45)), 10.0, 0.9, Color::from_argb(40, 255, 255, 255));
-        ui::label_centered(c, &self.text, label, r, self.st(15.0, 600, "text-strong"), Some(1));
+        self.fond_secondaire(c, r, 12.0);
+        ui::label_centered(c, &self.text, label, r, self.st(14.0, 700, "ig-text"), Some(1));
         self.hits.push((r, a));
     }
 
@@ -45,10 +44,10 @@ impl App {
             self.notifs.requested = Some(std::time::Instant::now());
             self.cmd(Command::FetchMentions);
         }
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lower"));
+        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("ig-bg"));
         let top = self.inset_top;
-        let bottom = h - self.inset_bottom;
-        let list_top = top + 56.0;
+        let bottom = h - self.inset_bottom - self.nav_h();
+        let list_top = top + 62.0;
         let demandes: Vec<Relationship> = self.store.relationships.iter().filter(|r| r.kind == 3).cloned().collect();
         let list = self.notifs.list.clone();
         let tx = 84.0;
@@ -85,7 +84,7 @@ impl App {
 
         // ---- activité récente
         if !list.is_empty() {
-            ui::label_vc(c, &self.text, "Activité récente", 16.0, y, 28.0, self.st(15.0, 600, "text-muted"), w - 32.0);
+            ui::label_vc(c, &self.text, "ACTIVITÉ RÉCENTE", 20.0, y, 28.0, self.st(11.5, 700, "ig-muted"), w - 32.0);
             y += 36.0;
         }
         for m in &list {
@@ -116,7 +115,7 @@ impl App {
                 let age = self.age_court(m.id.timestamp_ms() as i64);
                 ui::label_bl_right(c, &self.text, &age, w - 16.0, y + 14.0, self.st(14.0, 500, "text-muted"));
                 let cy = y + tete.height() + 10.0;
-                ui::rrect(c, Rect::from_xywh(tx, cy, 2.5, ch - 4.0), 1.25, self.theme.c("background-mod-strong"));
+                ui::rrect(c, Rect::from_xywh(tx, cy, 3.0, ch - 4.0), 1.5, ui::alpha(self.theme.c("ig-accent"), 0.6));
                 c.save();
                 c.clip_rect(Rect::from_xywh(tx + 10.0, cy, w - tx - 26.0, ch), None, true);
                 let mut qy = cy;
@@ -134,15 +133,11 @@ impl App {
         c.restore();
         self.notifs.scroll.max = (y - start - (bottom - list_top) + 28.0).max(0.0);
 
-        // ---- en-tête fixe
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("background-base-lower"));
-        ui::fill(c, Rect::from_xywh(0.0, list_top - 0.6, w, 0.6), self.theme.c("background-mod-subtle"));
-        self.icons.draw(c, "ArrowLargeLeftIcon", 16.0, top + 16.0, 24.0, self.theme.c("icon-default"));
-        if !demandes.is_empty() { self.badge(c, 34.0, top + 42.0, demandes.len() as u32, self.theme.c("background-base-lower")); }
-        self.hits.push((Rect::from_xywh(0.0, top, 56.0, 56.0), Action::Tab(Tab::Servers)));
-        ui::label_vc(c, &self.text, "Notifications", 64.0, top, 56.0, self.st(20.0, 700, "mobile-text-heading-primary"), w - 64.0 - 130.0);
-        for (i, ic) in ["BookmarkIcon", "ClockIcon", "MoreHorizontalIcon"].iter().enumerate() {
-            self.icons.draw(c, ic, w - 130.0 + i as f32 * 40.0 + 8.0, top + 16.0, 24.0, self.theme.c("icon-default"));
-        }
+        // ---- en-tête fixe : grand titre comme l'onglet Messages, amis à droite
+        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("ig-bg"));
+        ui::label_bl(c, &self.text, "Notifications", 16.0, top + 40.0, self.st(26.0, 800, "ig-text"), w - 32.0 - 50.0);
+        let ar = Rect::from_xywh(w - 16.0 - 38.0, top + 12.0, 38.0, 38.0);
+        self.boite_icone(c, ar, "FriendsIcon", Action::Friends(friends::FA::Open));
+        if !demandes.is_empty() { self.badge(c, ar.right - 2.0, ar.top + 2.0, demandes.len() as u32, self.theme.c("ig-bg")); }
     }
 }

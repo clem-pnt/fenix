@@ -31,12 +31,17 @@ impl App {
         let (tw, _) = ui::measure(&self.text, label, st);
         let iw = if icon.is_some() { 26.0 } else { 0.0 };
         let x0 = r.left + ((r.width() - tw - iw) / 2.0).max(10.0);
-        if let Some(ic) = icon { self.icons.draw(c, ic, x0, r.center_y() - 9.0, 18.0, fg); }
-        ui::label_vc(c, &self.text, label, x0 + iw, r.top, r.height(), st, r.right - x0 - iw - 8.0);
+        // flèche « suivant » après le libellé, autres icônes avant
+        let apres = icon == Some("ArrowRightIcon");
+        let lx = if apres { x0 } else { x0 + iw };
+        if let Some(ic) = icon { self.icons.draw(c, ic, if apres { x0 + tw + 8.0 } else { x0 }, r.center_y() - 9.0, 18.0, fg); }
+        ui::label_vc(c, &self.text, label, lx, r.top, r.height(), st, r.right - lx - 8.0);
         self.hits.push((r, a));
     }
     /// Bouton primaire (dégradé flamme).
     pub(crate) fn bouton_primaire(&mut self, c: &Canvas, r: Rect, label: &str, icon: Option<&str>, a: Action) { self.bouton(c, r, label, icon, true, a) }
+    /// Bouton secondaire (surface, trait fin).
+    pub(crate) fn bouton_secondaire(&mut self, c: &Canvas, r: Rect, label: &str, icon: Option<&str>, a: Action) { self.bouton(c, r, label, icon, false, a) }
 
     /// Carte de réglages groupés (`.setg`) : renvoie le bas. Lignes : icône dans une case teintée,
     /// libellé, valeur à droite et chevron ; trait entre les lignes.

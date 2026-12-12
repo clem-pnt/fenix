@@ -242,6 +242,21 @@ pub struct Guild {
     pub events: Vec<GuildEvent>,    /// Présences des membres en ligne (READY, GUILD_CREATE) : versées dans le store à l'arrivée, jamais conservées.
     #[serde(default, skip_serializing)]
     pub presences: Vec<Presence>,
+    /// Qui est dans quel salon vocal (READY, GUILD_CREATE, puis VOICE_STATE_UPDATE) ; jamais mis en cache.
+    #[serde(default, skip_serializing)]
+    pub voice_states: Vec<VoiceState>,
+}
+
+/// Présence d'un membre dans un salon vocal (`channel_id` absent : il vient de partir).
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct VoiceState {
+    pub user_id: Id,
+    #[serde(default)] pub guild_id: Option<Id>,
+    #[serde(default)] pub channel_id: Option<Id>,
+    #[serde(default)] pub self_mute: bool,
+    #[serde(default)] pub self_deaf: bool,
+    #[serde(default)] pub mute: bool,
+    #[serde(default)] pub deaf: bool,
 }
 
 /// Événement planifié d'un serveur (états : 1 planifié, 2 en cours, 3 terminé, 4 annulé ; types : 1 stage, 2 vocal, 3 externe).
