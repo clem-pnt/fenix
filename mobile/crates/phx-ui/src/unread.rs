@@ -17,8 +17,6 @@ pub(crate) struct Unread {
     above: bool,
 }
 
-const PILL_W: f32 = 8.0;
-
 impl App {
     /// À l'ouverture d'un salon : mémorise la position du dernier message lu s'il y a des non-lus.
     pub(crate) fn unread_on_open(&mut self, ch: Id) {
@@ -53,39 +51,19 @@ impl App {
         }
     }
 
-    /// Pilule blanche à gauche du rail : haute si sélectionné, petite si non lu.
-    pub(crate) fn rail_unread_pill(&self, c: &Canvas, btn_y: f32, btn: f32, selected: bool, unread: bool) {
-        let ph = if selected { 40.0 } else if unread { 8.0 } else { return };
-        ui::rrect(c, Rect::from_xywh(-PILL_W / 2.0, btn_y + (btn - ph) / 2.0, PILL_W, ph), PILL_W / 2.0, self.theme.c("text-strong"));
-    }
-
-    /// Serveur du rail : pilule (non lu / sélection) et pastille de mentions en bas à droite.
-    pub(crate) fn rail_guild_unread(&self, c: &Canvas, gid: Id, x: f32, y: f32, btn: f32, selected: bool) {
-        self.rail_unread_pill(c, y, btn, selected, self.store.guild_unread(gid));
-        let n = self.store.guild_mentions(gid);
-        if n > 0 { self.badge(c, x + btn - 8.7, y + btn - 9.3, n, self.theme.c("background-base-lowest")); }
-    }
-
-    /// Icône Messages : total des mentions des MP.
-    pub(crate) fn rail_dm_badge(&self, c: &Canvas, x: f32, y: f32, btn: f32) {
-        let n = self.store.dm_mentions();
-        if n > 0 { self.badge(c, x + btn - 8.7, y + btn - 9.3, n, self.theme.c("background-base-lowest")); }
-    }
-
-    /// Ligne de salon : pilule à gauche, pastille de mentions à droite. Renvoie (non lu, largeur réservée à droite).
+    /// Ligne de salon : point de non-lu ou pastille de mentions à droite. Renvoie (non lu, largeur réservée à droite).
     pub(crate) fn channel_row_unread(&self, c: &Canvas, ch: &Channel, r: Rect, list_left: f32) -> (bool, f32) {
         let muted = self.store.channel_muted(ch);
         let unread = !muted && self.store.channel_unread(ch.id);
-        if unread {
-            let ph = 8.0;
-            ui::rrect(c, Rect::from_xywh(list_left - PILL_W / 2.0, r.top + (r.height() - ph) / 2.0, PILL_W, ph), PILL_W / 2.0, self.theme.c("text-strong"));
-        }
+        let _ = list_left;
         let n = self.store.channel_mentions(ch.id);
         if n > 0 {
             let w = self.badge_w(n);
-            self.badge(c, r.right - 8.0 - w / 2.0, r.top + r.height() / 2.0, n, Color::TRANSPARENT);
-            return (unread, w + 12.0);
+            self.badge(c, r.right - 10.0 - w / 2.0, r.top + r.height() / 2.0, n, Color::TRANSPARENT);
+            return (unread, w + 14.0);
         }
+        // non lu : point à droite (Ignis), plus de pilule au bord gauche
+        if unread { ui::circle(c, r.right - 14.0, r.center_y(), 4.0, self.theme.c("ig-text")); return (unread, 22.0); }
         (unread, 0.0)
     }
 
@@ -100,8 +78,8 @@ impl App {
 
     fn badge_w(&self, n: u32) -> f32 {
         let s = if n > 99 { "99+".to_string() } else { n.to_string() };
-        let (tw, _) = ui::measure(&self.text, &s, Style::new(12.0, 700, Color::WHITE));
-        (tw + 8.0).max(14.6)
+        let (tw, _) = ui::measure(&self.text, &s, Style::new(11.0, 800, Color::WHITE));
+        (tw + 10.0).max(18.0)
     }
 
     // ---- chat

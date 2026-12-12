@@ -4,7 +4,7 @@
 use super::*;
 use skia_safe::Point;
 use std::sync::OnceLock;
-fn white(a: f32) -> Color { Color::from_argb((a * 255.0).round() as u8, 255, 255, 255) }
+
 
 static EMOJIS: &str = include_str!("../../../assets/emojis.txt");
 
@@ -302,31 +302,34 @@ impl App {
         let hgt = self.compose_bar_h(chid);
         if hgt == 0.0 { return; }
         let w = self.w;
-        // même conteneur que la pilule : collé dessus, fond plus sombre, trait de séparation (mesuré sur la référence)
-        let r = Rect::from_xywh(16.0, pill_top - hgt, w - 32.0 + 0.8, hgt);
-        ui::rrect_radii(c, r, [14.3, 14.3, 0.0, 0.0], Color::from_rgb(9, 8, 13));
-        ui::fill(c, Rect::from_xywh(r.left, r.bottom - 0.9, r.width(), 0.9), white(0.1));
-        let (muted, strong) = (self.st(14.0, 500, "text-default"), self.st(14.0, 600, "text-strong"));
-        let mut x = r.left + 13.0;
+        // languette posée sur la barre de saisie : surface, trait, coins hauts arrondis
+        let r = Rect::from_xywh(10.0, pill_top - hgt - 2.0, w - 20.0, hgt);
+        ui::rrect_radii(c, r, [14.0, 14.0, 4.0, 4.0], self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 6.0, 1.0, self.theme.c("ig-line"));
+        let (muted, strong) = (self.st(12.5, 500, "text-muted"), self.st(12.5, 700, "text-strong"));
+        let mut x = r.left + 12.0;
         let mut fin = r.right - 44.0;
         match self.ux.compose {
             Compose::Reply { ch, msg } => {
                 // à droite : bascule de mention, séparateur fin puis croix (positions mesurées à 3.43 px/dp)
-                let (txt, col) = if self.ux.reply_ping { ("@ ACTIVÉ", self.theme.c("text-link")) } else { ("@ DÉSACTIVÉ", self.theme.c("text-muted")) };
-                let st = Style::new(13.6, 700, col);
+                let (txt, col) = if self.ux.reply_ping { ("@ ACTIVÉ", self.theme.c("ig-accent")) } else { ("@ DÉSACTIVÉ", self.theme.c("text-muted")) };
+                let st = Style::new(12.0, 700, col);
                 let (tw, _) = ui::measure(&self.text, txt, st);
                 let sep_x = r.right - 42.0;
                 let tx = sep_x - 14.6 - tw;
                 ui::label_vc(c, &self.text, txt, tx, r.top, hgt - 1.0, st, tw + 2.0);
                 self.hits.push((Rect::from_ltrb(tx - 6.0, r.top, sep_x, r.bottom), Action::Ux(UxAction::TogglePing)));
-                ui::fill(c, Rect::from_xywh(sep_x, r.top + 9.0, 0.7, hgt - 19.0), white(0.12));
+                ui::fill(c, Rect::from_xywh(sep_x, r.top + 9.0, 1.0, hgt - 19.0), self.theme.c("ig-line"));
                 fin = tx - 6.0;
                 let name = self.find_msg(ch, msg).map(|m| self.store.users.get(&m.author.id).unwrap_or(&m.author).display_name().to_string()).unwrap_or_default();
-                x += ui::label_vc(c, &self.text, "Répondre à", x, r.top, hgt - 1.0, muted, fin - x) + 4.0;
+                let ic = if self.icons.has("ArrowAngleLeftUpIcon") { "ArrowAngleLeftUpIcon" } else { "ChatIcon" };
+                self.icons.draw(c, ic, x, r.top + (hgt - 15.0) / 2.0, 15.0, self.theme.c("ig-accent"));
+                x += 21.0;
+                x += ui::label_vc(c, &self.text, "Réponse à", x, r.top, hgt - 1.0, muted, fin - x) + 4.0;
                 ui::label_vc(c, &self.text, &name, x, r.top, hgt - 1.0, strong, (fin - x).max(20.0));
             }
             Compose::Edit { .. } => {
-                self.icons.draw(c, "PencilIcon", x, r.top + 9.0, 18.0, self.theme.c("icon-muted"));
+                self.icons.draw(c, "PencilIcon", x, r.top + 9.0, 16.0, self.theme.c("ig-accent"));
                 ui::label_vc(c, &self.text, "Modification du message", x + 26.0, r.top, hgt - 1.0, muted, r.width() - 80.0);
             }
             Compose::None => {}
@@ -334,8 +337,7 @@ impl App {
         let _ = fin;
         // croix dans un rond gris (rayon ~6.7 dp, centre à ~20 dp du bord droit)
         let (cx, cy) = (r.right - 20.4, r.top + (hgt - 1.0) / 2.0);
-        ui::circle(c, cx, cy, 6.8, self.theme.c("icon-muted"));
-        self.icons.draw(c, "XSmallIcon", cx - 6.0, cy - 6.0, 12.0, Color::from_rgb(9, 8, 13));
+        self.icons.draw(c, "XSmallIcon", cx - 8.0, cy - 8.0, 16.0, self.theme.c("ig-muted"));
         self.hits.push((Rect::from_xywh(r.right - 44.0, r.top, 44.0, hgt), Action::Ux(UxAction::CancelCompose)));
     }
 
@@ -355,6 +357,8 @@ impl App {
         self.hits.push((Rect::from_xywh(0.0, 0.0, w, h), Action::Ux(UxAction::Close)));
     }
 
+    /// Feuille d'appui long : réactions rapides en pastille au-dessus, actions principales en tuiles,
+    /// autres actions en liste, « Supprimer » isolé en rouge. Seules les actions existantes sont proposées.
     fn draw_sheet(&mut self, c: &Canvas) {
         let Some((ch, msg)) = self.ux.sheet else { return };
         let Some(m) = self.find_msg(ch, msg) else { self.ux.sheet = None; return };
@@ -362,56 +366,79 @@ impl App {
         let p = self.ux.sheet_anim.value;
         let mine = self.is_mine(&m);
         let editable = mine && matches!(m.kind, 0 | 19);
-        // groupes de lignes : (icône, libellé, action, destructive)
-        let mut groups: Vec<Vec<(&str, &str, UxAction, bool)>> = vec![];
-        groups.push(vec![("ArrowAngleLeftUpIcon", "Répondre", UxAction::Reply, false)]);
-        let mut g2 = vec![];
-        if editable { g2.push(("PencilIcon", "Modifier le message", UxAction::Edit, false)); }
-        if !m.content.is_empty() { g2.push(("CopyIcon", "Copier le texte", UxAction::Copy, false)); }
-        if !super::msgparts::is_system(m.kind) {
-            g2.push(("PinIcon", if m.pinned { "Retirer des messages épinglés" } else { "Épingler" }, UxAction::Pin(!m.pinned), false));
+        let systeme = super::msgparts::is_system(m.kind);
+        let epingle = (if m.pinned { "Désépingler" } else { "Épingler" }, UxAction::Pin(!m.pinned));
+        // tuiles : (icône, libellé, action)
+        let mut tuiles: Vec<(&str, &str, UxAction)> = vec![("ArrowAngleLeftUpIcon", "Répondre", UxAction::Reply)];
+        if editable { tuiles.push(("PencilIcon", "Modifier", UxAction::Edit)); }
+        if !m.content.is_empty() { tuiles.push(("CopyIcon", "Copier", UxAction::Copy)); }
+        let mut liste: Vec<(&str, &str, UxAction)> = vec![];
+        if !systeme {
+            if tuiles.len() < 4 { tuiles.push(("PinIcon", epingle.0, epingle.1)); }
+            else { liste.push(("PinIcon", if m.pinned { "Retirer des messages épinglés" } else { "Épingler dans le salon" }, epingle.1)); }
         }
-        g2.push(("ChatIcon", "Marquer comme non lu", UxAction::MarkUnread, false));
-        g2.push(("LinkIcon", "Copier le lien du message", UxAction::CopyLink, false));
-        groups.push(g2);
-        if mine { groups.push(vec![("TrashIcon", "Supprimer le message", UxAction::AskDelete, true)]); }
-        const ROW: f32 = 52.0;
-        let content_h = 24.0 + 56.0 + 20.0 + groups.iter().map(|g| g.len() as f32 * ROW + 12.0).sum::<f32>() + 8.0;
-        let top = self.tiroir_cadre(c, super::tiroir::Cle::Actions, p, super::tiroir::Dim::fixe(content_h + self.inset_bottom), 0.0, Action::Ux(UxAction::Close), Action::Ux(UxAction::Cat(usize::MAX)), self.theme.c("background-surface-high"), 24.0);
-        // réactions rapides
+        liste.push(("ChatIcon", "Marquer comme non lu", UxAction::MarkUnread));
+        liste.push(("LinkIcon", "Copier le lien du message", UxAction::CopyLink));
+        const ROW: f32 = 48.0;
+        const TUILE: f32 = 72.0;
+        let content_h = 22.0 + TUILE + 10.0 + liste.len() as f32 * ROW + if mine { 10.0 + ROW } else { 0.0 } + 22.0;
+        let top = self.tiroir_cadre(c, super::tiroir::Cle::Actions, p, super::tiroir::Dim::fixe(content_h + self.inset_bottom), 0.0, Action::Ux(UxAction::Close), Action::Ux(UxAction::Cat(usize::MAX)), self.theme.c("ig-surface"), 30.0);
+        // tuiles
+        let n = tuiles.len() as f32;
+        let tw = (w - 28.0 - (n - 1.0) * 8.0) / n;
+        let ty = top + 22.0;
+        for (i, (icon, label, a)) in tuiles.into_iter().enumerate() {
+            let r = Rect::from_xywh(14.0 + i as f32 * (tw + 8.0), ty, tw, TUILE);
+            self.fond_secondaire(c, r, 18.0);
+            self.icons.draw(c, icon, r.center_x() - 10.5, r.top + 13.0, 21.0, self.theme.c("ig-accent"));
+            ui::label_centered(c, &self.text, label, Rect::from_xywh(r.left + 4.0, r.top + 42.0, r.width() - 8.0, 18.0), Style::new(12.0, 600, self.theme.c("ig-soft")), Some(1));
+            self.hits.push((r, Action::Ux(a)));
+        }
+        // liste
+        let mut y = ty + TUILE + 10.0;
+        let groupe = |app: &mut App, c: &Canvas, y: f32, lignes: Vec<(&str, &str, UxAction)>, danger: bool| -> f32 {
+            let gr = Rect::from_xywh(14.0, y, w - 28.0, lignes.len() as f32 * ROW);
+            app.fond_secondaire(c, gr, 18.0);
+            for (i, (icon, label, a)) in lignes.into_iter().enumerate() {
+                let rr = Rect::from_xywh(gr.left, y + i as f32 * ROW, gr.width(), ROW);
+                if i > 0 { ui::fill(c, Rect::from_xywh(rr.left, rr.top, rr.width(), 1.0), app.theme.c("ig-line")); }
+                let col = app.theme.c(if danger { "ig-red" } else { "ig-soft" });
+                app.icons.draw(c, icon, rr.left + 14.0, rr.center_y() - 9.5, 19.0, col);
+                let tc = app.theme.c(if danger { "ig-red" } else { "ig-text" });
+                ui::label_vc(c, &app.text, label, rr.left + 46.0, rr.top, ROW, Style::new(14.5, 500, tc), rr.width() - 58.0);
+                app.hits.push((rr, Action::Ux(a)));
+            }
+            gr.bottom
+        };
+        y = groupe(self, c, y, liste, false);
+        if mine { groupe(self, c, y + 10.0, vec![("TrashIcon", "Supprimer", UxAction::AskDelete)], true); }
+        // réactions rapides : pastille flottante au-dessus de la feuille
         let mut quick: Vec<String> = self.ux.recent.iter().filter(|e| !e.contains(':')).take(5).cloned().collect();
         for q in QUICK { if quick.len() >= 5 { break; } if !quick.iter().any(|x| x == q) { quick.push(q.to_string()); } }
-        let n = quick.len() as f32 + 1.0;
-        let d = (((w - 32.0) - (n - 1.0) * 8.0) / n).min(52.0);
-        let gap = ((w - 32.0) - n * d) / (n - 1.0);
-        let ry = top + 24.0;
+        let d = 40.0;
+        let nq = quick.len() as f32 + 1.0;
+        let pw = nq * d + (nq - 1.0) * 4.0 + 12.0;
+        let pr = Rect::from_xywh(14.0, top - 14.0 - (d + 12.0), pw, d + 12.0);
+        ui::shadow(c, pr, pr.height() / 2.0, Color::from_argb((p.clamp(0.0, 1.0) * 100.0) as u8, 0, 0, 0), 30.0, 10.0);
+        ui::rrect(c, pr, pr.height() / 2.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, pr.with_inset((0.5, 0.5)), pr.height() / 2.0, 1.0, self.theme.c("ig-line"));
         for (i, e) in quick.iter().enumerate() {
-            let x = 16.0 + i as f32 * (d + gap);
+            let x = pr.left + 6.0 + i as f32 * (d + 4.0);
+            let ry = pr.top + 6.0;
             let reacted = m.reactions.iter().any(|r| r.me && r.emoji.id.is_none() && r.emoji.name.as_deref() == Some(e.as_str()));
-            ui::circle(c, x + d / 2.0, ry + d / 2.0, d / 2.0, if reacted { ui::alpha(self.theme.c("background-brand"), 0.35) } else { self.theme.c("background-mod-normal") });
-            self.draw_glyph(c, e, x + d / 2.0, ry + d / 2.0, d * 0.55);
+            if reacted {
+                ui::circle(c, x + d / 2.0, ry + d / 2.0, d / 2.0, self.theme.c("ig-mention"));
+                let mut k = skia_safe::Paint::default(); k.set_anti_alias(true); k.set_style(skia_safe::PaintStyle::Stroke); k.set_stroke_width(1.5); k.set_color(self.theme.c("ig-accent"));
+                c.draw_circle((x + d / 2.0, ry + d / 2.0), d / 2.0 - 0.75, &k);
+            }
+            self.draw_glyph(c, e, x + d / 2.0, ry + d / 2.0, 22.0);
             self.hits.push((Rect::from_xywh(x, ry, d, d), Action::Ux(UxAction::QuickReact(e.clone()))));
         }
-        let x = 16.0 + (n - 1.0) * (d + gap);
-        ui::circle(c, x + d / 2.0, ry + d / 2.0, d / 2.0, self.theme.c("background-mod-normal"));
-        self.icons.draw(c, "ReactionIcon", x + d / 2.0 - 12.0, ry + d / 2.0 - 12.0, 24.0, self.theme.c("icon-default"));
+        let x = pr.left + 6.0 + (nq - 1.0) * (d + 4.0);
+        let ry = pr.top + 6.0;
+        ui::circle(c, x + d / 2.0, ry + d / 2.0, d / 2.0, self.theme.c("ig-surface2"));
+        self.icons.draw(c, "ReactionIcon", x + d / 2.0 - 10.0, ry + d / 2.0 - 10.0, 20.0, self.theme.c("ig-muted"));
         self.hits.push((Rect::from_xywh(x, ry, d, d), Action::Ux(UxAction::OpenPicker(PickFor::React { ch, msg }))));
-        // lignes
-        let mut y = ry + d + 20.0;
-        for g in groups {
-            let gr = Rect::from_xywh(16.0, y, w - 32.0, g.len() as f32 * ROW);
-            ui::rrect(c, gr, 16.0, self.theme.c("background-mod-subtle"));
-            for (i, (icon, label, a, danger)) in g.into_iter().enumerate() {
-                let rr = Rect::from_xywh(gr.left, y + i as f32 * ROW, gr.width(), ROW);
-                if i > 0 { ui::fill(c, Rect::from_xywh(rr.left + 52.0, rr.top, rr.width() - 52.0, 0.6), self.theme.c("background-mod-subtle")); }
-                let col = if danger { self.theme.c("text-feedback-critical") } else { self.theme.c("icon-default") };
-                self.icons.draw(c, icon, rr.left + 16.0, rr.top + 16.0, 20.0, col);
-                let tc = if danger { self.theme.c("text-feedback-critical") } else { self.theme.c("text-strong") };
-                ui::label_vc(c, &self.text, label, rr.left + 52.0, rr.top, ROW, Style::new(16.0, 500, tc), rr.width() - 64.0);
-                self.hits.push((rr, Action::Ux(a)));
-            }
-            y += gr.height() + 12.0;
-        }
     }
 
     fn draw_confirm(&mut self, c: &Canvas) {
@@ -421,17 +448,18 @@ impl App {
         let body = text::simple(&self.text, "Es-tu sûr(e) de vouloir supprimer ce message ?", self.st(16.0, 400, "text-default"), cw - 48.0, Some(4), TextAlign::Center);
         let ch = 24.0 + 28.0 + 12.0 + body.height() + 24.0 + 44.0 + 12.0 + 44.0 + 20.0;
         let r = Rect::from_xywh((w - cw) / 2.0, (h - ch) / 2.0, cw, ch);
-        ui::rrect(c, r, 20.0, self.theme.c("background-surface-higher"));
+        ui::rrect(c, r, 22.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 22.0, 1.0, self.theme.c("ig-line"));
         self.hits.push((r, Action::Ux(UxAction::Cat(usize::MAX))));
         ui::label_centered(c, &self.text, "Supprimer le message", Rect::from_xywh(r.left + 16.0, r.top + 24.0, cw - 32.0, 28.0), self.st(19.0, 700, "text-strong"), Some(1));
         body.paint(c, Point::new(r.left + 24.0, r.top + 64.0));
         let by = r.top + 64.0 + body.height() + 24.0;
         let (bg, fg) = (self.theme.c("control-critical-primary-background-default"), self.theme.c("control-critical-primary-text-default"));
-        ui::rrect(c, Rect::from_xywh(r.left + 20.0, by, cw - 40.0, 44.0), 22.0, bg);
+        ui::rrect(c, Rect::from_xywh(r.left + 20.0, by, cw - 40.0, 44.0), 14.0, bg);
         ui::label_centered(c, &self.text, "Supprimer", Rect::from_xywh(r.left + 20.0, by, cw - 40.0, 44.0), Style::new(16.0, 600, fg), Some(1));
         self.hits.push((Rect::from_xywh(r.left + 20.0, by, cw - 40.0, 44.0), Action::Ux(UxAction::Delete)));
         let (bg2, fg2) = (self.theme.c("control-secondary-background-default"), self.theme.c("control-secondary-text-default"));
-        ui::rrect(c, Rect::from_xywh(r.left + 20.0, by + 56.0, cw - 40.0, 44.0), 22.0, bg2);
+        self.fond_bouton(c, Rect::from_xywh(r.left + 20.0, by + 56.0, cw - 40.0, 44.0), 14.0, bg2);
         ui::label_centered(c, &self.text, "Annuler", Rect::from_xywh(r.left + 20.0, by + 56.0, cw - 40.0, 44.0), Style::new(16.0, 600, fg2), Some(1));
         self.hits.push((Rect::from_xywh(r.left + 20.0, by + 56.0, cw - 40.0, 44.0), Action::Ux(UxAction::Close)));
     }

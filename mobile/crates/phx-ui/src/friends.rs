@@ -296,7 +296,7 @@ impl App {
         if self.friends.purge_confirm { self.draw_purge_confirm(c); }
         if self.friends.toast > 0.0 {
             let r = Rect::from_xywh(w / 2.0 - 40.0, self.h - self.inset_bottom - 64.0, 80.0, 32.0);
-            ui::rrect(c, r, 16.0, Color::from_argb(230, 30, 31, 34));
+            ui::rrect(c, r, 16.0, Color::from_argb(235, 26, 23, 34));
             ui::label_centered(c, &self.text, "Bientôt", r, Style::new(14.0, 600, Color::WHITE), Some(1));
         }
     }
@@ -446,7 +446,7 @@ impl App {
         ui::rrect(c, Rect::from_xywh(l + 25.0, y + 146.0, wd - 50.0, 8.0), 4.0, col(25, 20, 90));
         ui::rrect(c, Rect::from_xywh(l + wd - 100.0, y + 40.0, 40.0, 56.0), 6.0, col(235, 50, 170));
         ui::rrect(c, Rect::from_xywh(l + 55.0, y + 82.0, 50.0, 34.0), 14.0, col(120, 130, 235));
-        ui::circle(c, l + 78.0, y + 52.0, 24.0, col(88, 101, 242));
+        ui::circle(c, l + 78.0, y + 52.0, 24.0, self.theme.c("ig-accent"));
         ui::circle(c, l + 70.0, y + 48.0, 2.5, col(20, 20, 40));
         ui::circle(c, l + 88.0, y + 48.0, 2.5, col(20, 20, 40));
         ui::rrect(c, Rect::from_xywh(l + 66.0, y + 8.0, 22.0, 9.0), 4.5, col(110, 190, 120));

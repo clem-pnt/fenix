@@ -418,7 +418,7 @@ impl App {
         let by = bot - 56.0;
         let has_file = self.media.viewer.items.get(idx).map(|g| g.file.is_some()).unwrap_or(false);
         if has_file {
-            let btn_bg = ui::alpha(Color::from_rgb(0x2b, 0x2d, 0x31), ca * 0.9);
+            let btn_bg = ui::alpha(Color::from_rgb(0x1a, 0x17, 0x22), ca * 0.9);
             for (k, (icon, act)) in [("DownloadIcon", VA::Save), ("ShareIcon", VA::Share)].into_iter().enumerate() {
                 let r = Rect::from_xywh(16.0 + k as f32 * 56.0, by, 44.0, 44.0);
                 ui::circle(c, r.center_x(), r.center_y(), 22.0, btn_bg);
@@ -431,7 +431,7 @@ impl App {
             let st = Style::new(14.0, 600, white);
             let (tw, _) = ui::measure(&self.text, &s, st);
             let r = Rect::from_xywh(w - 16.0 - tw - 24.0, by + 8.0, tw + 24.0, 28.0);
-            ui::rrect(c, r, 14.0, ui::alpha(Color::from_rgb(0x2b, 0x2d, 0x31), ca * 0.9));
+            ui::rrect(c, r, 14.0, ui::alpha(Color::from_rgb(0x1a, 0x17, 0x22), ca * 0.9));
             ui::label_centered(c, &self.text, &s, r, st, Some(1));
         }
     }

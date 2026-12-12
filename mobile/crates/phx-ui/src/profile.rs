@@ -612,7 +612,7 @@ impl App {
         let tw = ui::measure(&self.text, &txt, st).0.min(w - 64.0);
         let bw = (tw + 32.0).max(80.0);
         let r = Rect::from_xywh((w - bw) / 2.0, h - self.inset_bottom - 64.0, bw, 32.0);
-        ui::rrect(c, r, 16.0, Color::from_argb(230, 30, 31, 34));
+        ui::rrect(c, r, 16.0, Color::from_argb(235, 26, 23, 34));
         ui::label_centered(c, &self.text, &txt, r, st, Some(1));
     }
 

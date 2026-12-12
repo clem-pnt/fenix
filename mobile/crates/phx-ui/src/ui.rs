@@ -27,6 +27,39 @@ pub fn line(c: &Canvas, a: (f32, f32), b: (f32, f32), w: f32, color: Color) {
     let mut p = Paint::default(); p.set_color(color); p.set_anti_alias(true); p.set_stroke_width(w);
     c.draw_line(a, b, &p);
 }
+/// Extrémités d'un dégradé CSS orienté à `deg` degrés (135 : haut-gauche vers bas-droite) sur `r`.
+pub fn css_angle(r: Rect, deg: f32) -> (Point, Point) {
+    let a = deg.to_radians();
+    let (dx, dy) = (a.sin(), -a.cos());
+    let l = r.width() * dx.abs() + r.height() * dy.abs();
+    let (cx, cy) = (r.center_x(), r.center_y());
+    (Point::new(cx - dx * l / 2.0, cy - dy * l / 2.0), Point::new(cx + dx * l / 2.0, cy + dy * l / 2.0))
+}
+/// Pinceau à dégradé linéaire (135°, comme le `--grad` de la maquette) sur `r`.
+#[allow(deprecated)] // ancienne API de dégradés de skia-safe, à migrer avec sa prochaine montée de version
+pub fn grad_paint(r: Rect, cols: &[Color], pos: &[f32]) -> Paint {
+    let mut p = Paint::default(); p.set_anti_alias(true);
+    let (a, b) = css_angle(r, 135.0);
+    if let Some(sh) = skia_safe::Shader::linear_gradient((a, b), skia_safe::gradient_shader::GradientShaderColors::Colors(cols), Some(pos), skia_safe::TileMode::Clamp, None, None) { p.set_shader(sh); }
+    else if let Some(c) = cols.first() { p.set_color(*c); }
+    p
+}
+/// Rectangle arrondi rempli d'un dégradé (bouton primaire, pastilles, envoi).
+pub fn grad_rrect(c: &Canvas, r: Rect, radius: f32, cols: &[Color], pos: &[f32]) {
+    c.draw_rrect(RRect::new_rect_xy(r, radius, radius), &grad_paint(r, cols, pos));
+}
+/// Rectangle arrondi à coins distincts rempli d'un dégradé (haut-gauche, haut-droit, bas-droit, bas-gauche).
+pub fn grad_rrect_radii(c: &Canvas, r: Rect, radii: [f32; 4], cols: &[Color], pos: &[f32]) {
+    let rr = RRect::new_rect_radii(r, &[(radii[0], radii[0]).into(), (radii[1], radii[1]).into(), (radii[2], radii[2]).into(), (radii[3], radii[3]).into()]);
+    c.draw_rrect(rr, &grad_paint(r, cols, pos));
+}
+/// Ombre portée floue (lueur des boutons, barres flottantes).
+pub fn shadow(c: &Canvas, r: Rect, radius: f32, color: Color, blur: f32, dy: f32) {
+    if color.a() == 0 { return; }
+    let mut p = Paint::default(); p.set_color(color); p.set_anti_alias(true);
+    p.set_mask_filter(skia_safe::MaskFilter::blur(skia_safe::BlurStyle::Normal, blur / 2.0, false));
+    c.draw_rrect(RRect::new_rect_xy(r.with_offset((0.0, dy)), radius, radius), &p);
+}
 /// Image recadrée dans un rectangle arrondi (avatars, icônes de serveur).
 pub fn image_rrect(c: &Canvas, img: &Image, r: Rect, radius: f32) {
     c.save();

@@ -15,7 +15,7 @@ fn main() {
     let host = arg(&args, "--host", "127.0.0.1:8787");
     let (pw, ph): (i32, i32) = (arg(&args, "--w", "1080").parse().unwrap(), arg(&args, "--h", "2400").parse().unwrap());
     let density: f32 = arg(&args, "--density", "2.625").parse().unwrap();
-    let theme: &'static str = Box::leak(arg(&args, "--theme", "dark").into_boxed_str());
+    let theme: &'static str = Box::leak(arg(&args, "--theme", "flamme").into_boxed_str());
     // --host fenix:<adresse> : instance Fenix, jeton lu dans --token-file
     let fenix = host.strip_prefix("fenix:").map(str::to_string);
     let cfg = if let Some(f) = &fenix { phx_core::Config::fenix(f) } else { phx_core::Config::local(&host) };

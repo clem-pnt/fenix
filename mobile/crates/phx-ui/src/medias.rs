@@ -80,14 +80,8 @@ pub(crate) fn basculer(sel: &[u32], answer: u32, multi: bool) -> Vec<u32> {
 }
 
 fn white(a: f32) -> Color { Color::from_argb((a * 255.0).round() as u8, 255, 255, 255) }
-/// Accent du client officiel (bleu-violet) pour les liens et contours actifs.
-pub(crate) fn accent(app: &App) -> Color { let b = app.theme.c("background-brand"); Color::from_rgb(((b.r() as u16 + 255 * 18 / 100) as u8).max(b.r()), ((b.g() as u16 + 255 * 18 / 100) as u8).max(b.g()), 245) }
-const GRIS_BORD: Color = Color::from_argb(255, 42, 42, 44);
-const PANNEAU: Color = Color::from_argb(255, 13, 13, 13);
-const PANNEAU_BTN: Color = Color::from_argb(255, 20, 20, 20);
-const FEUILLE: Color = Color::from_argb(255, 11, 10, 15);
-const FEUILLE_CARTE: Color = Color::from_argb(255, 21, 20, 25);
-const FEUILLE_SEP: Color = Color::from_argb(255, 36, 35, 41);
+/// Accent pour les liens et contours actifs.
+pub(crate) fn accent(app: &App) -> Color { app.theme.c("ig-accent") }
 fn tronquer(s: &mut String, max: usize) { if let Some((fin, _)) = s.char_indices().nth(max) { s.truncate(fin); } }
 
 impl App {
@@ -317,7 +311,7 @@ impl App {
     /// Champ de saisie à contour (sans fond) ; renvoie la largeur du texte.
     fn m_champ(&mut self, c: &Canvas, r: Rect, texte: &str, vide: &str, focus: Focus, radius: f32, a: MA, gauche: f32) {
         let focused = self.focus == focus;
-        let border = if focused { ui::alpha(accent(self), 0.85) } else { GRIS_BORD };
+        let border = if focused { ui::alpha(accent(self), 0.85) } else { self.theme.c("ig-line") };
         ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), radius, if focused { 1.5 } else { 1.0 }, border);
         let x = r.left + gauche;
         let tw = if texte.is_empty() {
@@ -400,7 +394,7 @@ impl App {
         }
         if n < REP_MAX {
             let r = Rect::from_xywh(marge, y + 4.0, cw - 36.0, 52.0);
-            ui::rrect(c, r, 14.0, PANNEAU_BTN);
+            ui::rrect(c, r, 14.0, self.theme.c("ig-surface"));
             self.icons.draw(c, "PlusLargeIcon", r.left + 15.0, r.top + 14.0, 24.0, self.theme.c("icon-default"));
             ui::label_vc(c, &self.text, "Ajouter une autre réponse", r.left + 56.0, r.top, r.height(), self.st(15.0, 500, "text-default"), r.width() - 64.0);
             self.hits.push((r, Action::Medias(MA::AddRep)));
@@ -411,10 +405,10 @@ impl App {
         // panneau du bas
         if bas_h > 0.0 {
             let p = Rect::from_ltrb(0.0, zone_bas, w, bottom);
-            ui::fill(c, p, PANNEAU);
+            ui::fill(c, p, self.theme.c("ig-bg"));
             let l1 = Rect::from_xywh(0.0, zone_bas, w, bas_h / 2.0);
             let l2 = Rect::from_xywh(0.0, zone_bas + bas_h / 2.0, w, bas_h / 2.0);
-            ui::fill(c, Rect::from_xywh(12.0, l2.top, w - 12.0, 0.9), FEUILLE_SEP);
+            ui::fill(c, Rect::from_xywh(12.0, l2.top, w - 12.0, 0.9), self.theme.c("ig-line"));
             ui::label_vc(c, &self.text, "Durée", 12.0, l1.top, l1.height(), self.st(16.0, 500, "text-strong"), 120.0);
             let d = DUREES[self.medias.duree].1;
             let (dw, _) = ui::measure(&self.text, d, self.st(16.0, 500, "text-muted"));
@@ -445,7 +439,7 @@ impl App {
         ui::fill(c, Rect::from_xywh(0.0, zone_haut, w, 0.9), self.theme.c("background-mod-subtle"));
         // compositeur du bas
         let pill = Rect::from_xywh(16.0, bottom - 8.0 - 56.0, w - 32.0, 56.0);
-        ui::rrect(c, pill, 28.0, Color::from_rgb(26, 25, 30));
+        ui::rrect(c, pill, 28.0, self.theme.c("ig-surface2"));
         ui::stroke_rrect(c, pill.with_inset((0.45, 0.45)), 28.0, 0.9, white(0.16));
         self.icons.draw(c, "PlusLargeIcon", pill.left + 18.0, pill.top + 18.0, 20.0, self.theme.c("icon-muted"));
         let m = self.medias.message.clone();
@@ -467,7 +461,7 @@ impl App {
         // carte « Fil privé »
         let carte_bas = pill.top - 16.0;
         let carte = Rect::from_ltrb(marge, carte_bas - 104.0, marge + cw, carte_bas);
-        ui::rrect(c, carte, 16.0, PANNEAU);
+        ui::rrect(c, carte, 16.0, self.theme.c("ig-bg"));
         ui::label_vc(c, &self.text, "Fil privé", carte.left + 14.0, carte.top + 6.0, 30.0, self.st(17.0, 500, "text-strong"), cw - 100.0);
         self.m_para(c, "Seules les personnes que tu as invitées ainsi que les modérateurs peuvent voir ce fil.", self.st(12.5, 500, "text-muted"), carte.left + 14.0, carte.top + 36.0, 190.0);
         let tg = Rect::from_xywh(carte.right - 14.0 - 54.0, carte.top + (carte.height() - 28.0) / 2.0 - 4.0, 54.0, 28.0);
@@ -488,7 +482,7 @@ impl App {
         ui::label_vc(c, &self.text, "*", marge + 2.0 + tw + 5.0, ly, 26.0, self.st(15.0, 700, "text-feedback-critical"), 20.0);
         // icône de fil
         let ic = Rect::from_xywh(marge, ly - 10.0 - 62.0, 62.0, 62.0);
-        ui::circle(c, ic.center_x(), ic.center_y(), 31.0, PANNEAU_BTN);
+        ui::circle(c, ic.center_x(), ic.center_y(), 31.0, self.theme.c("ig-surface"));
         self.icons.draw(c, "ThreadIcon", ic.left + 13.0, ic.top + 13.0, 36.0, self.theme.c("icon-muted"));
         if let Some(e) = self.medias.erreur.clone() {
             self.m_para(c, &e, self.st(14.0, 500, "text-feedback-critical"), marge + 2.0, zone_haut + 12.0, cw);
@@ -505,7 +499,7 @@ impl App {
         let tete = if choisi.is_none() { 57.0 } else { 39.0 };
         let sh = 18.0 + tete + note_h + lignes.len() as f32 * ligne + 12.0 + self.inset_bottom;
         let r = Rect::from_xywh(0.0, h - sh, w, sh + 20.0);
-        ui::rrect_radii(c, r, [24.0, 24.0, 0.0, 0.0], FEUILLE);
+        ui::rrect_radii(c, r, [24.0, 24.0, 0.0, 0.0], self.theme.c("ig-bg"));
         self.hits.push((r, Action::Medias(MA::Neutral)));
         ui::rrect(c, Rect::from_xywh(w / 2.0 - 18.0, r.top + 8.0, 36.0, 4.0), 2.0, self.theme.c("background-mod-strong"));
         let centre = choisi.is_none();
@@ -514,10 +508,10 @@ impl App {
         let mut y = r.top + 18.0 + tete;
         if let Some(n) = note { ui::label_centered(c, &self.text, n, Rect::from_xywh(0.0, y, w, 28.0), self.st(14.0, 600, "text-link"), Some(1)); y += note_h; }
         let carte = Rect::from_xywh(14.0, y, w - 28.0, lignes.len() as f32 * ligne);
-        ui::rrect(c, carte, 16.0, FEUILLE_CARTE);
+        ui::rrect(c, carte, 16.0, self.theme.c("ig-surface"));
         for (i, t) in lignes.iter().enumerate() {
             let l = Rect::from_xywh(carte.left, carte.top + i as f32 * ligne, carte.width(), ligne);
-            if i > 0 { ui::fill(c, Rect::from_xywh(l.left + 14.0, l.top, l.width() - 14.0, 0.9), FEUILLE_SEP); }
+            if i > 0 { ui::fill(c, Rect::from_xywh(l.left + 14.0, l.top, l.width() - 14.0, 0.9), self.theme.c("ig-line")); }
             ui::label_vc(c, &self.text, t, l.left + 14.0, l.top, l.height(), self.st(16.0, 500, "text-strong"), l.width() - 80.0);
             if let Some(sel) = choisi {
                 let (cx, cy) = (l.right - 30.0, l.center_y());
@@ -552,7 +546,7 @@ impl App {
         let kb = self.keyboard;
         let bas = if kb > 0.0 { h - kb } else { h };
         let r = Rect::from_ltrb(0.0, self.inset_top + 60.0, w, bas);
-        ui::rrect_radii(c, r, [24.0, 24.0, 0.0, 0.0], FEUILLE);
+        ui::rrect_radii(c, r, [24.0, 24.0, 0.0, 0.0], self.theme.c("ig-bg"));
         self.hits.push((r, Action::Medias(MA::Neutral)));
         ui::rrect(c, Rect::from_xywh(w / 2.0 - 18.0, r.top + 8.0, 36.0, 4.0), 2.0, self.theme.c("background-mod-strong"));
         let marge = 16.0;
@@ -589,7 +583,7 @@ impl App {
                 let (n2, _) = ui::measure(&self.text, &sub, self.st(13.0, 500, "text-muted"));
                 let cwid = 56.0 + n1.max(n2) + 16.0;
                 let ch = Rect::from_xywh(x, y, cwid, 60.0);
-                ui::rrect(c, ch, 16.0, FEUILLE_CARTE);
+                ui::rrect(c, ch, 16.0, self.theme.c("ig-surface"));
                 self.m_icone_app(c, Rect::from_xywh(ch.left + 10.0, ch.top + 10.0, 40.0, 40.0), app_de(cmd).and_then(|a| icone(self, &a)));
                 ui::label_vc(c, &self.text, &nom(cmd), ch.left + 58.0, ch.top + 8.0, 22.0, self.st(14.5, 600, "text-strong"), cwid - 66.0);
                 ui::label_vc(c, &self.text, &sub, ch.left + 58.0, ch.top + 30.0, 22.0, self.st(13.0, 500, "text-muted"), cwid - 66.0);
@@ -607,7 +601,7 @@ impl App {
                 let (n1, _) = ui::measure(&self.text, &nom(a), self.st(15.0, 600, "text-strong"));
                 let cwid = 56.0 + n1 + 22.0;
                 let ch = Rect::from_xywh(x, y, cwid, 60.0);
-                ui::rrect(c, ch, 18.0, FEUILLE_CARTE);
+                ui::rrect(c, ch, 18.0, self.theme.c("ig-surface"));
                 self.m_icone_app(c, Rect::from_xywh(ch.left + 10.0, ch.top + 10.0, 40.0, 40.0), icone(self, a));
                 ui::label_vc(c, &self.text, &nom(a), ch.left + 58.0, ch.top, 60.0, self.st(15.0, 600, "text-strong"), cwid - 66.0);
                 self.hits.push((ch, Action::Medias(MA::App)));

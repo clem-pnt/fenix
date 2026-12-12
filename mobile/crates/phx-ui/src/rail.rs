@@ -130,7 +130,7 @@ pub(crate) fn basculer(ouverts: &mut Vec<i64>, id: i64) -> bool {
     if let Some(p) = ouverts.iter().position(|x| *x == id) { ouverts.remove(p); false } else { ouverts.push(id); true }
 }
 
-pub(crate) const COULEURS: [u32; 8] = [0x5865f2, 0x57f287, 0xfee75c, 0xeb459e, 0xed4245, 0xf47b67, 0x9b59b6, 0x99aab5];
+pub(crate) const COULEURS: [u32; 8] = [0xff4d2e, 0xffb02e, 0xe76f51, 0x2a9d8f, 0x8e5cf7, 0xe9a03b, 0x3b82f6, 0xd6457a];
 const NOM_MAX: usize = 32;
 
 impl App {
@@ -185,7 +185,8 @@ impl App {
             Input::Move { x, y } => {
                 g.x = x; g.y = y;
                 if (x - g.sx).abs() > 8.0 || (y - g.sy).abs() > 8.0 { g.bouge = true; }
-                g.cible = if g.bouge { cible_pour(&self.gui.zones, g.elem, y) } else { None };
+                // dock horizontal : zones transposées (voir home.rs), on vise selon l'abscisse
+                g.cible = if g.bouge { cible_pour(&self.gui.zones, g.elem, x) } else { None };
                 self.gui.glisse = Some(g);
                 true
             }
@@ -212,11 +213,11 @@ impl App {
     pub(crate) fn draw_rail_glisse(&mut self, c: &Canvas) {
         let Some(g) = self.gui.glisse.filter(|g| g.bouge) else { return };
         let r = Rect::from_xywh(g.x - 28.0, g.y - 28.0, 56.0, 56.0);
-        ui::circle(c, g.x, g.y + 3.0, 31.0, Color::from_argb(70, 0, 0, 0));
+        ui::shadow(c, r, 15.0, Color::from_argb(110, 0, 0, 0), 16.0, 4.0);
         match g.elem {
             Elem::Serveur(id) => { if let Some(gu) = self.store.guild(id).cloned() { self.guild_icon_pub(c, &gu, r); } }
             Elem::Dossier(id) => {
-                ui::rrect(c, r, 16.0, self.theme.c("background-surface-higher"));
+                ui::rrect(c, r, 16.0, self.theme.c("ig-surface2"));
                 let col = self.store.folders.iter().find(|f| f.id == Some(id)).and_then(|f| f.color).map(ui::rgb).unwrap_or(self.theme.c("background-brand"));
                 let ic = if self.icons.has("FolderIcon") { "FolderIcon" } else { "ChatIcon" };
                 self.icons.draw(c, ic, r.left + 14.0, r.top + 14.0, 28.0, col);
