@@ -64,9 +64,8 @@ fn parse_gifs(v: &Value) -> Vec<Gif> {
     list.as_array().map(|a| a.iter().filter_map(parse_gif).collect()).unwrap_or_default()
 }
 
-/// Autocollant de bienvenue « Wave » (SUPPOSÉ : la liste officielle des autocollants de bienvenue vient de l'API, non vérifiée).
-const STICKER_COUCOU: u64 = 749054660769218631;
 
+#[cfg(test)]
 fn parse_stickers(v: &Value) -> Vec<Sticker> {
     v.as_array().map(|a| a.iter().filter_map(|s| serde_json::from_value(s.clone()).ok()).collect()).unwrap_or_default()
 }
@@ -161,15 +160,14 @@ impl App {
         }
     }
 
-    /// Bouton « Fais coucou ! » d'un message d'arrivée : autocollant de bienvenue en réponse au message
-    /// (officiel : POST /channels/{id}/messages {sticker_ids, message_reference, nonce}).
+    /// Bouton « Fais coucou ! » d'un message d'arrivée : un 👋 en réponse au message.
     pub(crate) fn coucou(&mut self, ch: Id, msg: Id) {
         if self.coucou.contains(&msg) { return; }
         if let Some(c) = self.store.channel(ch) { if !self.store.can_send(c) || self.lent_bloque(ch) { return; } } else { return; }
         self.coucou.insert(msg);
         self.nonce += 1;
         let nonce = (((time::now_ms() - 1_420_070_400_000) << 22) + (self.nonce as i64 & 0x3f_ffff)).to_string();
-        self.cmd(Command::SendMessage { channel: ch, content: String::new(), nonce, reply_to: Some(msg), sticker: Some(Id(STICKER_COUCOU)), no_ping: false });
+        self.cmd(Command::SendMessage { channel: ch, content: "\u{1f44b}".into(), nonce, reply_to: Some(msg), sticker: None, no_ping: false });
         self.lent_envoye(ch);
         self.store.version += 1;
         if let Some(c) = self.store.messages.get_mut(&ch) { c.version += 1; }

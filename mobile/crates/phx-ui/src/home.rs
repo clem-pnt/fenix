@@ -28,8 +28,8 @@ impl App {
         if !attente.is_empty() { v.push(RailItem::Pending(attente)); }
         v.push(RailItem::Separator);
         for f in &self.store.folders {
-            if f.id.is_some() && !f.guild_ids.is_empty() {
-                v.push(RailItem::Folder { id: f.id.unwrap(), color: f.color, guilds: f.guild_ids.clone() });
+            if let (Some(id), false) = (f.id, f.guild_ids.is_empty()) {
+                v.push(RailItem::Folder { id, color: f.color, guilds: f.guild_ids.clone() });
             } else { for g in &f.guild_ids { v.push(RailItem::Guild(*g)); } }
         }
         v.push(RailItem::Add);
@@ -468,7 +468,7 @@ impl App {
                 return;
             }
             if let Some(cs) = self.store.custom_status(u.id).cloned() {
-                if u.bot || self.store.previews.get(&dm.id).is_none() {
+                if u.bot || !self.store.previews.contains_key(&dm.id) {
                     ui::label_bl(c, &self.text, cs.state.as_deref().unwrap_or(""), sx, sub_bl, sub_st, maxw);
                     return;
                 }
@@ -535,8 +535,8 @@ impl App {
     /// Pastille de statut ; `fond` : couleur de l'anneau (fond derrière l'avatar). Grands avatars : pastille
     /// proportionnellement plus petite (profil, avatar 80 → ~16 dp, mesuré sur l'officiel).
     pub(crate) fn status_dot_sur(&self, c: &Canvas, uid: Id, x: f32, y: f32, size: f32, fond: Color) {
-        // compte système officiel : jamais de pastille de statut
-        if self.store.users.get(&uid).map(|u| u.system).unwrap_or(false) || uid.0 == 643945264868098049 { return; }
+        // compte système : jamais de pastille de statut
+        if self.store.users.get(&uid).map(|u| u.system).unwrap_or(false) { return; }
         let s = self.store.status(uid).to_string();
         let d = if size > 48.0 { 17.0 - (size - 48.0) * 0.03 } else { size * 0.3125 + 2.0 };
         let (decal, ring) = if size > 48.0 { (size * 0.146, 3.0) } else { (d / 2.0 - 0.6, 2.6) };
