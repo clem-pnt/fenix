@@ -132,21 +132,12 @@ pub fn search_path(
     p
 }
 
-pub const EXCLUDED_LANGUAGES: &[&str] = &["en-GB"];
-
-pub fn search_languages() -> Vec<&'static phoenix_i18n::languages::Language> {
+pub fn search_languages() -> &'static [phoenix_i18n::languages::Language] {
     phoenix_i18n::languages::LANGUAGES
-        .iter()
-        .filter(|l| !EXCLUDED_LANGUAGES.contains(&l.code))
-        .collect()
 }
 
 pub fn default_search_language(locale: &str) -> &'static str {
-    let list = search_languages();
-    list.iter()
-        .find(|l| l.code == locale)
-        .or(list.first())
-        .map_or("en-US", |l| l.code)
+    phoenix_i18n::languages::normalize(locale)
 }
 
 pub fn language_name(code: &str) -> SharedString {
@@ -647,7 +638,7 @@ mod tests {
             "/discoverable-guilds/search?query=x&offset=0&limit=12&with_counts=true"
         );
         assert_eq!(default_search_language("fr"), "fr");
-        assert_eq!(default_search_language("en-GB"), "da");
+        assert_eq!(default_search_language("en-GB"), "en-US");
         assert!(!search_languages().iter().any(|l| l.code == "en-GB"));
         assert_eq!(
             lurk_path(42, "abc"),

@@ -111,7 +111,7 @@ pub fn page(ch: &Challenge, text: &PageText, nonce: &str, embed: bool) -> String
     format!(
         r##"<!doctype html><html lang="{lang_attr}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>
 <style>:root{{--page:#121214;--scrim:rgba(0,0,0,.7);--surface:#242429;--border:rgba(151,151,159,.12);--strong:#fbfbfb;--subtle:#b5bac1;--muted:#949ba4;--icon:#b5bac1;--icon-hover:rgba(151,151,159,.12);--wash-start:#3442d9;--wash-end:#2c3cb1;{css}}}
-html,body{{margin:0;height:100%;background:{body_bg};font-family:"gg sans","Noto Sans",Arial,sans-serif;color:var(--subtle);overflow:hidden}}
+html,body{{margin:0;height:100%;background:{body_bg};font-family:"Inter","Noto Sans",Arial,sans-serif;color:var(--subtle);overflow:hidden}}
 main{{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:{scrim}}}
 .card{{position:relative;width:400px;max-width:calc(100vw - 32px);box-sizing:border-box;padding-top:8px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 24px rgba(0,0,0,.24);text-align:center;overflow:hidden}}
 .head{{position:relative;padding:16px 32px;display:flex;flex-direction:column;align-items:center;gap:8px}}

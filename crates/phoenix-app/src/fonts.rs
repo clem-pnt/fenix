@@ -15,7 +15,7 @@ fn name_text_moving(
     motion: Motion,
 ) -> gpui::AnyElement {
     let fill = name_style(user).and_then(|(_, effect, colors)| dns_fill(*effect, colors, &text));
-    paint_name(text, user, size, fill, motion)
+    paint_name(text, size, fill, motion)
 }
 
 pub fn role_name_text(
@@ -51,7 +51,7 @@ pub fn role_name_text_moving(
     } else if show_effect {
         name_text_moving(text, user, size, motion)
     } else {
-        paint_name(text, user, size, None, Motion::Still)
+        paint_name(text, size, None, Motion::Still)
     }
 }
 
@@ -66,7 +66,7 @@ pub fn name_text_with(
 
 pub fn name_text_with_motion(
     text: gpui::SharedString,
-    user: Option<&crate::model::User>,
+    _user: Option<&crate::model::User>,
     size: f32,
     stops: Option<[u32; 3]>,
     motion: Motion,
@@ -78,32 +78,27 @@ pub fn name_text_with_motion(
             crate::theme::z(100.),
         )
     });
-    paint_name(text, user, size, fill, motion)
+    paint_name(text, size, fill, motion)
 }
 
 fn paint_name(
     text: gpui::SharedString,
-    user: Option<&crate::model::User>,
     size: f32,
     fill: Option<name_paint::NameFill>,
     motion: Motion,
 ) -> gpui::AnyElement {
     use gpui::IntoElement;
-    let ls = name_style(user)
-        .filter(|s| family_for_id(s.0).is_some())
-        .and_then(|s| font_for_id(s.0))
-        .map_or(0., |(_, ls)| ls);
-    if ls <= 0. && fill.is_none() {
+    if fill.is_none() {
         return crate::ui::emoji_text::label(text, size);
     }
-    name_paint::NameText::new(text, crate::theme::z(ls * size), fill)
+    name_paint::NameText::new(text, gpui::px(0.), fill)
         .motion(motion)
         .into_any_element()
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
 
     #[test]
     fn ui_text_never_names_a_font_directly() {
@@ -143,32 +138,6 @@ mod tests {
         assert!(
             popout.contains("phoenix_text::fonts::ui_root(div())"),
             "the call popout is its own window"
-        );
-    }
-
-    #[test]
-    fn no_font_files_in_repo() {
-        fn walk(d: &Path, bad: &mut Vec<PathBuf>) {
-            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
-                let p = e.path();
-                if p.file_name().is_some_and(|n| n == "target" || n == ".git") {
-                    continue;
-                }
-                if p.is_dir() {
-                    walk(&p, bad);
-                } else if p
-                    .extension()
-                    .is_some_and(|x| ["woff", "woff2", "ttf", "otf"].iter().any(|e| x == *e))
-                {
-                    bad.push(p);
-                }
-            }
-        }
-        let mut bad = Vec::new();
-        walk(Path::new(env!("CARGO_MANIFEST_DIR")), &mut bad);
-        assert!(
-            bad.is_empty(),
-            "font files must not be committed (extracted at runtime): {bad:?}"
         );
     }
 }

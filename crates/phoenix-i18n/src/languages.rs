@@ -7,209 +7,30 @@ pub struct Language {
 
 pub const LANGUAGES: &[Language] = &[
     Language {
-        code: "da",
-        native: "Dansk",
-        english: "Danish",
-    },
-    Language {
-        code: "de",
-        native: "Deutsch",
-        english: "German",
-    },
-    Language {
-        code: "en-GB",
-        native: "English, GB",
-        english: "English, GB",
-    },
-    Language {
         code: "en-US",
-        native: "English, USA",
-        english: "English, USA",
-    },
-    Language {
-        code: "es-ES",
-        native: "Español",
-        english: "Spanish",
-    },
-    Language {
-        code: "es-419",
-        native: "Español, LATAM",
-        english: "Spanish, LATAM",
+        native: "English",
+        english: "English",
     },
     Language {
         code: "fr",
         native: "Français",
         english: "French",
     },
-    Language {
-        code: "hr",
-        native: "Hrvatski",
-        english: "Croatian",
-    },
-    Language {
-        code: "it",
-        native: "Italiano",
-        english: "Italian",
-    },
-    Language {
-        code: "lt",
-        native: "Lietuviškai",
-        english: "Lithuanian",
-    },
-    Language {
-        code: "hu",
-        native: "Magyar",
-        english: "Hungarian",
-    },
-    Language {
-        code: "nl",
-        native: "Nederlands",
-        english: "Dutch",
-    },
-    Language {
-        code: "no",
-        native: "Norwegian",
-        english: "Norwegian",
-    },
-    Language {
-        code: "pl",
-        native: "Polski",
-        english: "Polish",
-    },
-    Language {
-        code: "pt-BR",
-        native: "Português do Brasil",
-        english: "Portuguese, Brazilian",
-    },
-    Language {
-        code: "ro",
-        native: "Română",
-        english: "Romanian",
-    },
-    Language {
-        code: "fi",
-        native: "Suomi",
-        english: "Finnish",
-    },
-    Language {
-        code: "sv-SE",
-        native: "Svenska",
-        english: "Swedish",
-    },
-    Language {
-        code: "vi",
-        native: "Tiếng Việt",
-        english: "Vietnamese",
-    },
-    Language {
-        code: "tr",
-        native: "Türkçe",
-        english: "Turkish",
-    },
-    Language {
-        code: "cs",
-        native: "Čeština",
-        english: "Czech",
-    },
-    Language {
-        code: "el",
-        native: "Ελληνικά",
-        english: "Greek",
-    },
-    Language {
-        code: "bg",
-        native: "български",
-        english: "Bulgarian",
-    },
-    Language {
-        code: "ru",
-        native: "Русский",
-        english: "Russian",
-    },
-    Language {
-        code: "uk",
-        native: "Українська",
-        english: "Ukrainian",
-    },
-    Language {
-        code: "hi",
-        native: "हिंदी",
-        english: "Hindi",
-    },
-    Language {
-        code: "th",
-        native: "ไทย",
-        english: "Thai",
-    },
-    Language {
-        code: "zh-CN",
-        native: "中文",
-        english: "Chinese Simplified",
-    },
-    Language {
-        code: "ja",
-        native: "日本語",
-        english: "Japanese",
-    },
-    Language {
-        code: "zh-TW",
-        native: "繁體中文",
-        english: "Traditional Chinese",
-    },
-    Language {
-        code: "ko",
-        native: "한국어",
-        english: "Korean",
-    },
-    Language {
-        code: "ar",
-        native: "العربية",
-        english: "Arabic",
-    },
 ];
-
-pub const LOCAL_ONLY: &[&str] = &["ar"];
-
-pub fn is_local_only(code: &str) -> bool {
-    LOCAL_ONLY.contains(&code)
-}
-
 pub fn normalize(code: &str) -> &'static str {
-    supported_code(code).unwrap_or("en-US")
-}
-
-pub(super) fn supported_code(code: &str) -> Option<&'static str> {
-    let trimmed = code.trim();
-    if let Some(l) = LANGUAGES
-        .iter()
-        .find(|l| l.code.eq_ignore_ascii_case(trimmed))
+    if code
+        .split(['-', '_', '.', '@'])
+        .next()
+        .is_some_and(|lang| lang.trim().eq_ignore_ascii_case("fr"))
     {
-        return Some(l.code);
-    }
-    let norm = trimmed.replace('_', "-");
-    if let Some(l) = LANGUAGES
-        .iter()
-        .find(|l| l.code.eq_ignore_ascii_case(&norm))
-    {
-        return Some(l.code);
-    }
-    let primary = norm.split('-').next().unwrap_or("").to_ascii_lowercase();
-    match primary.as_str() {
-        "en" => Some("en-US"),
-        "es" => Some("es-ES"),
-        "pt" => Some("pt-BR"),
-        "zh" => Some("zh-CN"),
-        "sv" => Some("sv-SE"),
-        "nb" | "nn" => Some("no"),
-        _ => LANGUAGES.iter().find(|l| l.code == primary).map(|l| l.code),
+        "fr"
+    } else {
+        "en-US"
     }
 }
-
 pub fn index_of(code: &str) -> usize {
-    let norm = normalize(code);
-    LANGUAGES.iter().position(|l| l.code == norm).unwrap_or(3)
+    usize::from(normalize(code) == "fr")
 }
-
 pub fn find(code: &str) -> &'static Language {
     &LANGUAGES[index_of(code)]
 }
@@ -217,34 +38,13 @@ pub fn find(code: &str) -> &'static Language {
 #[cfg(test)]
 mod tests {
     use super::*;
-
     #[test]
-    fn normalizes_aliases_and_variants() {
-        assert_eq!(normalize("en"), "en-US");
-        assert_eq!(normalize("en_GB"), "en-GB");
-        assert_eq!(normalize("pt"), "pt-BR");
-        assert_eq!(normalize("pt-br"), "pt-BR");
-        assert_eq!(normalize("de"), "de");
-        assert_eq!(normalize("ja"), "ja");
-        assert_eq!(normalize("nb"), "no");
-        assert_eq!(normalize("xx-YY"), "en-US");
-        assert_eq!(supported_code("fr-FR"), Some("fr"));
-        assert_eq!(supported_code("fr_CA"), Some("fr"));
-        assert_eq!(supported_code("en-US"), Some("en-US"));
-        assert_eq!(supported_code("xx-YY"), None);
-    }
-
-    #[test]
-    fn has_31_client_languages_and_local_arabic() {
-        assert_eq!(LANGUAGES.len(), 32);
-        assert_eq!(
-            LANGUAGES.iter().filter(|l| !is_local_only(l.code)).count(),
-            31
-        );
-        assert_eq!(normalize("ar-EG"), "ar");
-        assert_eq!(find("ar").native, "العربية");
-        assert_eq!(find("en-US").native, "English, USA");
-        assert_eq!(find("ja").native, "日本語");
-        assert_eq!(find("pt-BR").native, "Português do Brasil");
+    fn regional_french_uses_french_and_other_languages_default_to_english() {
+        for locale in ["fr", "fr_CA.UTF-8", "FR-BE"] {
+            assert_eq!(find(locale).code, "fr");
+        }
+        for locale in ["en", "en-GB", "ar", "de", "C", ""] {
+            assert_eq!(find(locale).code, "en-US");
+        }
     }
 }

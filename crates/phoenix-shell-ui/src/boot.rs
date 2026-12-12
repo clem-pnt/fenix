@@ -5,7 +5,6 @@ use gpui::{
     AnyElement, Div, FontWeight, IntoElement, ParentElement, SharedString, Styled, Window, div,
     img, prelude::*, px,
 };
-use serde_json::Value;
 
 use phoenix_theme::{c, generated::idx, tok};
 
@@ -13,69 +12,9 @@ pub const CONTAINER_FADE: Duration = Duration::from_millis(200);
 pub const CONTENT_FADE: Duration = Duration::from_millis(150);
 pub const PROBLEMS_AFTER: Duration = Duration::from_secs(10);
 pub const PROBLEMS_SLIDE: Duration = Duration::from_millis(200);
-pub const TIPS: usize = 58;
-pub const EN_ONLY_TIP: usize = 58;
+pub const TIPS: usize = 6;
 const MAIN_CAP: Duration = Duration::from_secs(5);
-const TWITTER_SUPPORT: &str = "https://twitter.com/discord_support";
-const STATUS_PAGE: &str = "https://discordstatus.com";
-const STATUS_API: &str = "https://status.discord.com/api/v2";
-
 static ENABLED: AtomicBool = AtomicBool::new(false);
-static INCIDENT_CHECKED: AtomicBool = AtomicBool::new(false);
-static INCIDENT: std::sync::Mutex<Option<Incident>> = std::sync::Mutex::new(None);
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Incident {
-    pub name: String,
-    pub body: String,
-}
-
-pub fn parse_incident(active: &Value, unresolved: &Value) -> Option<Incident> {
-    let first = |v: &Value, key: &str| {
-        v.get(key)
-            .and_then(Value::as_array)
-            .and_then(|a| a.first())
-            .cloned()
-    };
-    let pick =
-        first(unresolved, "incidents").or_else(|| first(active, "scheduled_maintenances"))?;
-    let name = pick.get("name").and_then(Value::as_str)?.to_owned();
-    let body = pick
-        .get("incident_updates")
-        .and_then(Value::as_array)
-        .and_then(|u| u.first())
-        .and_then(|u| u.get("body"))
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned();
-    Some(Incident { name, body })
-}
-
-fn check_incidents(http_get: fn(&str) -> Option<Vec<u8>>) {
-    if INCIDENT_CHECKED.swap(true, Ordering::Relaxed) {
-        return;
-    }
-    std::thread::spawn(move || {
-        let get = |path: &str| {
-            http_get(&format!("{STATUS_API}/{path}"))
-                .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        };
-        let (Some(active), Some(unresolved)) = (
-            get("scheduled-maintenances/active.json"),
-            get("incidents/unresolved.json"),
-        ) else {
-            return;
-        };
-        if let Ok(mut slot) = INCIDENT.lock() {
-            *slot = parse_incident(&active, &unresolved);
-        }
-    });
-}
-
-fn incident() -> Option<Incident> {
-    INCIDENT.lock().ok()?.clone()
-}
-
 pub fn enable() {
     ENABLED.store(true, Ordering::Relaxed);
 }
@@ -122,7 +61,6 @@ pub trait BootHost {
     fn boot_fading_on_main(&mut self);
     fn boot_spinner() -> Option<std::sync::Arc<gpui::Image>>;
     fn boot_key_combo(keys: &'static str) -> Div;
-    fn boot_http_get(url: &str) -> Option<Vec<u8>>;
     fn boot_font_family() -> &'static str;
 }
 
@@ -302,43 +240,12 @@ pub fn parse_markup(s: &str) -> Vec<Seg> {
     out
 }
 
-pub fn walk_ast(node: &Value, bold: bool, strike: bool, out: &mut Vec<Seg>) {
-    match node {
-        Value::String(s) => push_text(out, s, bold, strike),
-        Value::Array(items) if items.first().and_then(Value::as_u64).is_some() => {
-            let name = items.get(1).and_then(Value::as_str).unwrap_or("");
-            match items[0].as_u64() {
-                Some(1) => push_text(out, arg(name), bold, strike),
-                Some(8) => match (name, hook_keys(name)) {
-                    (_, Some(k)) => out.push(Seg::Key(k)),
-                    ("$b", _) => walk_ast(items.get(2).unwrap_or(&Value::Null), true, strike, out),
-                    ("$del", _) => walk_ast(items.get(2).unwrap_or(&Value::Null), bold, true, out),
-                    _ => walk_ast(items.get(2).unwrap_or(&Value::Null), bold, strike, out),
-                },
-                _ => {}
-            }
-        }
-        Value::Array(items) => items.iter().for_each(|i| walk_ast(i, bold, strike, out)),
-        _ => {}
-    }
-}
-
 pub fn tip_key(i: usize) -> String {
     format!("boot.tip_{:02}", i + 1)
 }
 
 pub fn tip_segments(i: usize) -> Vec<Seg> {
-    let key = tip_key(i.min(EN_ONLY_TIP));
-    let loc = phoenix_i18n::locale();
-    if loc != "en-US"
-        && let Some(m) = phoenix_i18n::messages::mappings().get(key.as_str())
-        && let Some(table) = phoenix_i18n::remote::get(loc)
-        && let Some(ast) = table.get(m.hash)
-    {
-        let mut out = Vec::new();
-        walk_ast(ast, false, false, &mut out);
-        return out;
-    }
+    let key = tip_key(i.min(TIPS - 1));
     parse_markup(&phoenix_i18n::t!(key.as_str()))
 }
 
@@ -394,36 +301,6 @@ fn tip_line<H: BootHost>(segs: &[Seg], color: gpui::Hsla) -> Div {
     row
 }
 
-fn link(
-    label: SharedString,
-    icon: Option<&'static str>,
-    url: &'static str,
-) -> gpui::Stateful<gpui::Div> {
-    let color = c(tok(idx::TEXT_LINK));
-    div()
-        .id(url)
-        .flex()
-        .items_center()
-        .text_size(px(16.))
-        .line_height(px(16.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(color)
-        .cursor_pointer()
-        .hover(|d| d.opacity(0.8))
-        .when_some(icon, |d, i| {
-            d.child(
-                gpui::svg()
-                    .path(phoenix_theme::icons::path(i))
-                    .w(px(16.))
-                    .h(px(16.))
-                    .mr(px(4.))
-                    .text_color(color),
-            )
-        })
-        .child(label)
-        .on_click(move |_, _, cx| cx.open_url(url))
-}
-
 pub fn render<H: BootHost>(app: &mut H, window: &mut Window) -> Option<AnyElement> {
     if app.boot().done {
         return None;
@@ -446,12 +323,6 @@ pub fn render<H: BootHost>(app: &mut H, window: &mut Window) -> Option<AnyElemen
     }
     let f = f?;
     window.request_animation_frame();
-    // Tips, Discord's support account and status page only make sense when talking to Discord.
-    let discord = !phoenix_api::instance::is_fenix();
-    if discord && f.problems > 0. {
-        check_incidents(H::boot_http_get);
-    }
-    let incident = incident();
     let spinner = match H::boot_spinner() {
         Some(image) => img(image).size_full().into_any_element(),
         None => div().size_full().into_any_element(),
@@ -465,42 +336,17 @@ pub fn render<H: BootHost>(app: &mut H, window: &mut Window) -> Option<AnyElemen
         .flex()
         .flex_col()
         .items_center()
-        .map(|d| match &incident {
-            Some(inc) => d
-                .text_center()
-                .child(
-                    div()
-                        .max_w(px(600.))
-                        .mb(px(10.))
-                        .text_size(px(16.))
-                        .line_height(px(20.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .italic()
-                        .text_color(c(tok(idx::TEXT_STRONG)))
-                        .child(SharedString::from(inc.name.clone())),
-                )
-                .child(
-                    div()
-                        .max_w(px(600.))
-                        .text_size(px(14.))
-                        .line_height(px(16.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(c(tok(idx::TEXT_DEFAULT)))
-                        .child(SharedString::from(inc.body.clone())),
-                ),
-            None => d
-                .child(
-                    div()
-                        .max_w(px(300.))
-                        .mb(px(8.))
-                        .text_size(px(16.))
-                        .line_height(px(21.33))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(c(tok(idx::TEXT_SUBTLE)))
-                        .child(phoenix_i18n::t!("boot.did_you_know")),
-                )
-                .child(tip_line::<H>(&segs, c(tok(idx::TEXT_DEFAULT)))),
-        });
+        .child(
+            div()
+                .max_w(px(300.))
+                .mb(px(8.))
+                .text_size(px(16.))
+                .line_height(px(21.33))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(c(tok(idx::TEXT_SUBTLE)))
+                .child(phoenix_i18n::t!("boot.did_you_know")),
+        )
+        .child(tip_line::<H>(&segs, c(tok(idx::TEXT_DEFAULT))));
     let problems_h = 32. + 14. * 1.2 + 8. + 16.;
     let problems = div()
         .absolute()
@@ -518,20 +364,6 @@ pub fn render<H: BootHost>(app: &mut H, window: &mut Window) -> Option<AnyElemen
                 .text_size(px(14.))
                 .text_color(c(tok(idx::TEXT_DEFAULT)))
                 .child(phoenix_i18n::t!("boot.problems")),
-        )
-        .child(
-            div()
-                .flex()
-                .child(link(
-                    phoenix_i18n::t!("boot.tweet_us"),
-                    Some("x-neutral"),
-                    TWITTER_SUPPORT,
-                ))
-                .child(div().ml(px(20.)).child(link(
-                    phoenix_i18n::t!("boot.server_status"),
-                    Some("boot/status"),
-                    STATUS_PAGE,
-                ))),
         );
     Some(
         div()
@@ -561,9 +393,9 @@ pub fn render<H: BootHost>(app: &mut H, window: &mut Window) -> Option<AnyElemen
                             .justify_center()
                             .child(div().size(px(spin_size)).opacity(f.content).child(spinner)),
                     )
-                    .when(discord, |d| d.child(text)),
+                    .child(text),
             )
-            .when(discord, |d| d.child(problems))
+            .child(problems)
             .into_any_element(),
     )
 }
@@ -616,27 +448,6 @@ mod tests {
     }
 
     #[test]
-    fn client_ast_walks_to_the_same_segments() {
-        let ast = serde_json::json!([
-            "Utilise ",
-            [8, "keyboardShortcutsHook", []],
-            " pour ",
-            [8, "$b", ["gras"]]
-        ]);
-        let mut out = Vec::new();
-        walk_ast(&ast, false, false, &mut out);
-        assert_eq!(out[1], Seg::Key("ctrl-/"));
-        assert_eq!(
-            out[3],
-            Seg::Text {
-                text: "gras".into(),
-                bold: true,
-                strike: false
-            }
-        );
-    }
-
-    #[test]
     fn fade_runs_like_the_client_and_then_unmounts() {
         let mut b = Boot {
             started: Instant::now(),
@@ -656,31 +467,6 @@ mod tests {
         assert!(f.content.abs() < 1e-3 && (f.spinner_scale - 0.5).abs() < 1e-3 && f.container > 0.);
         assert!(b.frame(true, t0 + CONTAINER_FADE).is_none());
         assert!(!b.showing());
-    }
-
-    #[test]
-    fn an_unresolved_incident_wins_over_an_active_maintenance() {
-        let maint = serde_json::json!({"scheduled_maintenances":[{"name":"Maintenance","incident_updates":[{"body":"Planned"}]}]});
-        let none = serde_json::json!({"incidents":[]});
-        let inc = serde_json::json!({"incidents":[{"name":"API errors","incident_updates":[{"body":"Investigating"},{"body":"Older"}]}]});
-        assert_eq!(
-            parse_incident(&maint, &inc),
-            Some(Incident {
-                name: "API errors".into(),
-                body: "Investigating".into()
-            })
-        );
-        assert_eq!(
-            parse_incident(&maint, &none),
-            Some(Incident {
-                name: "Maintenance".into(),
-                body: "Planned".into()
-            })
-        );
-        assert_eq!(
-            parse_incident(&serde_json::json!({"scheduled_maintenances":[]}), &none),
-            None
-        );
     }
 
     #[test]

@@ -101,16 +101,6 @@ const EMOJI_SEQUENCE_PARTS: [(u32, u32); 7] = [
 
 static REGISTERED: OnceLock<Vec<String>> = OnceLock::new();
 static PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-static WEB_NOTO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-const WEB_NOTO_NAME: &str = "Phx Noto Sans Web";
-
-pub fn noto_family() -> &'static str {
-    if WEB_NOTO.load(std::sync::atomic::Ordering::Relaxed) {
-        WEB_NOTO_NAME
-    } else {
-        "Noto Sans"
-    }
-}
 static CHAINS: OnceLock<
     parking_lot::RwLock<std::collections::HashMap<&'static str, gpui::FontFallbacks>>,
 > = OnceLock::new();
@@ -387,10 +377,6 @@ fn plain_chain_for(locale: &str) -> Vec<String> {
             .to_vec();
     }
     chain
-}
-
-fn web_dir() -> Option<PathBuf> {
-    Some(super::out_dir()?.join("fallback"))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -707,10 +693,6 @@ pub fn prepare() -> Option<Prepared> {
     let stamp = fc_cache().lock().stamp;
     let dir = built_dir();
     if let Some(l) = dir.as_deref().and_then(|d| super::built::load(d, stamp)) {
-        WEB_NOTO.store(l.web_noto, std::sync::atomic::Ordering::Relaxed);
-        if !l.web_noto {
-            std::thread::spawn(download_web_noto);
-        }
         phoenix_base::perf::span("font_fallback_cached", t0);
         return Some(Prepared {
             chain: l.chain,
@@ -718,7 +700,7 @@ pub fn prepare() -> Option<Prepared> {
         });
     }
     let reads = std::cell::RefCell::new(Vec::new());
-    let (chain, blobs, have_web) = build(&reads);
+    let (chain, blobs) = build(&reads);
     let mut mapped = None;
     if let Some(d) = dir {
         let key = super::built::Key::current(stamp, reads.into_inner());
@@ -726,7 +708,7 @@ pub fn prepare() -> Option<Prepared> {
             .iter()
             .map(|(src, b)| (src.clone(), b.as_slice()))
             .collect();
-        match super::built::save(&d, key, &chain, have_web, &items) {
+        match super::built::save(&d, key, &chain, &items) {
             Ok(()) => {
                 mapped = super::built::load(&d, stamp)
                     .filter(|l| l.chain == chain && l.blobs.len() == blobs.len())
@@ -741,10 +723,10 @@ pub fn prepare() -> Option<Prepared> {
 }
 
 fn built_dir() -> Option<PathBuf> {
-    Some(super::out_dir()?.join("fallback-built"))
+    Some(phoenix_base::paths::cache_dir()?.join("fonts/fallback-built"))
 }
 
-type Built = (Vec<String>, Vec<(Option<String>, Vec<u8>)>, bool);
+type Built = (Vec<String>, Vec<(Option<String>, Vec<u8>)>);
 
 fn build(reads: &std::cell::RefCell<Vec<String>>) -> Built {
     let read = |p: &str| {
@@ -752,36 +734,6 @@ fn build(reads: &std::cell::RefCell<Vec<String>>) -> Built {
         std::fs::read(p)
     };
     let mut blobs: Vec<(Option<String>, Vec<u8>)> = Vec::new();
-    let web: Vec<Vec<u8>> = web_dir()
-        .and_then(|d| {
-            reads.borrow_mut().push(d.to_string_lossy().into_owned());
-            let mut files: Vec<_> = std::fs::read_dir(d)
-                .ok()?
-                .flatten()
-                .map(|e| e.path())
-                .collect();
-            files.sort();
-            Some(
-                files
-                    .into_iter()
-                    .filter_map(|p| read(&p.to_string_lossy()).ok())
-                    .collect(),
-            )
-        })
-        .unwrap_or_default();
-    let web_name = WEB_NOTO_NAME.to_owned();
-    let mut have_web = false;
-    for ttf in web {
-        if let Some(r) = rename(&ttf, &web_name) {
-            blobs.push((None, r));
-            have_web = true;
-        }
-    }
-    if have_web {
-        WEB_NOTO.store(true, std::sync::atomic::Ordering::Relaxed);
-    } else {
-        download_web_noto();
-    }
     let stack = stack_files();
     let covers = |r: &str, b: &str| {
         reads.borrow_mut().extend([r.to_owned(), b.to_owned()]);
@@ -793,9 +745,6 @@ fn build(reads: &std::cell::RefCell<Vec<String>>) -> Built {
     for (i, e) in entries.iter().enumerate() {
         if i == stack.len() {
             after_stack = chain.len();
-        }
-        if have_web && e.family == "Noto Sans" && e.style.is_none() {
-            chain.push(web_name.clone());
         }
         let mut renamed = Vec::new();
         if i < RENAMED {
@@ -844,7 +793,7 @@ fn build(reads: &std::cell::RefCell<Vec<String>>) -> Built {
     }
     let _ = code_family();
     save_fc_cache();
-    (chain, blobs, have_web)
+    (chain, blobs)
 }
 
 pub fn install(p: Prepared, cx: &mut gpui::App) {
@@ -859,51 +808,6 @@ pub fn install(p: Prepared, cx: &mut gpui::App) {
     if let Some(cache) = CHAINS.get() {
         cache.write().clear();
     }
-}
-
-fn download_web_noto() {
-    let Some(dir) = web_dir() else { return };
-    let mut assets = Vec::new();
-    for cache in phoenix_theme::icons::discord_caches() {
-        for e in std::fs::read_dir(cache).into_iter().flatten().flatten() {
-            let p = e.path();
-            let mut head = [0u8; 1024];
-            let n = std::fs::File::open(&p)
-                .and_then(|mut f| std::io::Read::read(&mut f, &mut head))
-                .unwrap_or(0);
-            if !super::asset_key(&head[..n]).is_some_and(|k| k.ends_with(".css")) {
-                continue;
-            }
-            let Some(css) = super::body(&p).and_then(|b| String::from_utf8(b).ok()) else {
-                continue;
-            };
-            for (family, weight, italic, asset) in super::parse_font_faces_styled(&css) {
-                if family == "Noto Sans" && !italic && matches!(weight, 400 | 500 | 600 | 700) {
-                    assets.push((weight, asset));
-                }
-            }
-        }
-    }
-    assets.sort();
-    assets.dedup_by_key(|a| a.0);
-    if assets.is_empty() {
-        return;
-    }
-    std::thread::spawn(move || {
-        let _ = std::fs::create_dir_all(&dir);
-        for (weight, asset) in assets {
-            let url = format!(
-                "https://discord.com/assets/{}",
-                asset.trim_start_matches("/assets/")
-            );
-            let Some(b) = phoenix_base::net::get(&url, None) else {
-                continue;
-            };
-            if let Some(ttf) = super::to_ttf(&b) {
-                let _ = std::fs::write(dir.join(format!("Noto_Sans-{weight}.ttf")), ttf);
-            }
-        }
-    });
 }
 
 pub fn rename(font: &[u8], family: &str) -> Option<Vec<u8>> {

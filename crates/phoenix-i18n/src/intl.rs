@@ -12,7 +12,6 @@ pub struct LocaleData {
     decimal: &'static str,
     indian: bool,
     min_group: usize,
-    plural: &'static [u8],
     fmts: HashMap<&'static str, &'static str>,
     months: HashMap<&'static str, Vec<&'static str>>,
     weekdays: Vec<&'static str>,
@@ -62,7 +61,6 @@ fn parse(src: &'static str) -> HashMap<&'static str, LocaleData> {
                     d.min_group = p[3].parse().unwrap_or(1);
                 }
             }
-            "plural" => d.plural = v.as_bytes(),
             "weekdays" => d.weekdays = v.split('|').collect(),
             "periods.auto" => d.periods_auto = v.split('|').collect(),
             "periods.h12" => d.periods_h12 = v.split('|').collect(),
@@ -82,42 +80,22 @@ fn parse(src: &'static str) -> HashMap<&'static str, LocaleData> {
 }
 
 pub fn data(code: &str) -> &'static LocaleData {
-    let t = all();
-    t.get(code)
-        .or_else(|| t.get("en-US"))
-        .expect("intl.txt has en-US")
+    &all()[super::languages::normalize(code)]
 }
 
 pub fn plural(code: &str, n: f64) -> &'static str {
-    let d = data(code);
-    if n.fract() != 0.0 || !n.is_finite() {
-        let lang = code.split('-').next().unwrap_or("");
-        return if matches!(lang, "cs" | "lt") {
-            "many"
-        } else {
-            "other"
-        };
-    }
-    let i = n.abs() as u64;
-    if i != 0 && i.is_multiple_of(1_000_000) && d.plural.get(1) == Some(&b'o') {
-        let lang = code.split('-').next().unwrap_or("");
-        if matches!(lang, "fr" | "es" | "it" | "pt") {
+    let n = n.abs();
+    if super::languages::normalize(code) == "fr" {
+        if n < 2.0 {
+            return "one";
+        }
+        if n.is_finite() && n % 1_000_000.0 == 0.0 {
             return "many";
         }
+    } else if n == 1.0 {
+        return "one";
     }
-    let ix = if (i as usize) < d.plural.len() {
-        i as usize
-    } else {
-        100 + (i % 100) as usize
-    };
-    match d.plural.get(ix) {
-        Some(b'z') => "zero",
-        Some(b'o') => "one",
-        Some(b't') => "two",
-        Some(b'f') => "few",
-        Some(b'm') => "many",
-        _ => "other",
-    }
+    "other"
 }
 
 pub fn number(code: &str, n: i64) -> String {
@@ -325,32 +303,19 @@ mod tests {
     }
 
     #[test]
-    fn dates_match_the_client_dump() {
+    fn formats_english_and_french_dates() {
         let d = p(2009, 11, 25, 15, 44);
-        assert_eq!(format("de", "LLL", &d, None), "25. November 2009 um 15:44");
         assert_eq!(format("en-US", "LT", &d, None), "3:44 PM");
         assert_eq!(format("en-US", "LT", &d, Some(true)), "15:44");
-        assert_eq!(format("ja", "LL", &d, None), "2009年11月25日");
-        assert_eq!(format("pt-BR", "L", &d, None), "25/11/2009");
-        assert_eq!(format("de", "L", &d, None), "25.11.09");
-        assert_eq!(format("th", "LL", &d, None), "25 พฤศจิกายน 2552");
-        assert_eq!(
-            format("zh-TW", "LT", &p(2009, 2, 5, 3, 4), None),
-            "凌晨3:04"
-        );
-        assert_eq!(format("ru", "LL", &d, None), "25 ноября 2009 г.");
+        assert_eq!(format("fr-CA", "LL", &d, None), "25 novembre 2009");
     }
 
     #[test]
     fn numbers_use_locale_grouping() {
         assert_eq!(number("en-US", 1234567), "1,234,567");
-        assert_eq!(number("de", 1234567), "1.234.567");
-        assert_eq!(number("es-ES", 1234), "1234");
-        assert_eq!(number("es-ES", 12345), "12.345");
-        assert_eq!(number("hi", 1234567), "12,34,567");
         assert_eq!(number("fr", 1234), "1\u{202f}234");
         assert_eq!(number("en-US", 999), "999");
-        assert_eq!(decimal("de", 1.5, 1), "1,5");
+        assert_eq!(decimal("fr", 1.5, 1), "1,5");
     }
 
     #[test]
@@ -358,17 +323,8 @@ mod tests {
         assert_eq!(plural("en-US", 1.0), "one");
         assert_eq!(plural("en-US", 0.0), "other");
         assert_eq!(plural("fr", 0.0), "one");
+        assert_eq!(plural("fr", 1.5), "one");
+        assert_eq!(plural("fr", 2.0), "other");
         assert_eq!(plural("fr", 1_000_000.0), "many");
-        assert_eq!(plural("ru", 21.0), "one");
-        assert_eq!(plural("ru", 22.0), "few");
-        assert_eq!(plural("ru", 25.0), "many");
-        assert_eq!(plural("ru", 111.0), "many");
-        assert_eq!(plural("ru", 1021.0), "one");
-        assert_eq!(plural("pl", 12.0), "many");
-        assert_eq!(plural("pl", 1022.0), "few");
-        assert_eq!(plural("ja", 1.0), "other");
-        assert_eq!(plural("cs", 3.0), "few");
-        assert_eq!(plural("cs", 1.5), "many");
-        assert_eq!(plural("ro", 101.0), "few");
     }
 }

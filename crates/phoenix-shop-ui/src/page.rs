@@ -2321,15 +2321,11 @@ mod tests {
         use phoenix_i18n::t_in;
         assert_eq!(
             t_in("fr", super::SEARCH_PLACEHOLDER, &[]).as_ref(),
-            "Rechercher dans la Boutique"
+            "Rechercher dans la collection"
         );
         assert_eq!(
             t_in("en-US", super::SEARCH_PLACEHOLDER, &[]).as_ref(),
-            "Search the Shop"
-        );
-        assert_eq!(
-            phoenix_i18n::messages::mappings()[super::SEARCH_PLACEHOLDER].hash,
-            "arz34K"
+            "Search the collection"
         );
     }
 

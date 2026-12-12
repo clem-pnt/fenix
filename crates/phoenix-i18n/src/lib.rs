@@ -1,7 +1,5 @@
 pub mod intl;
 pub mod languages;
-pub mod messages;
-pub mod remote;
 pub mod stamps;
 
 use std::collections::HashMap;
@@ -12,10 +10,6 @@ use gpui::SharedString;
 
 const LOCAL_EN: &str = include_str!("../../phoenix-app/locales/en.yml");
 const LOCAL_FR: &str = include_str!("../../phoenix-app/locales/fr.yml");
-const LOCAL_AR: &str = include_str!("../../phoenix-app/locales/ar.yml");
-const LOCAL_PHOENIX: &str = include_str!("../../phoenix-app/locales/phoenix.yml");
-const LOCAL_LOCALE_FILE: &str = "locale_local";
-
 static CURRENT: OnceLock<AtomicUsize> = OnceLock::new();
 
 type Table = HashMap<&'static str, &'static str>;
@@ -23,21 +17,6 @@ type Table = HashMap<&'static str, &'static str>;
 fn local_tables() -> &'static (Table, Table) {
     static T: OnceLock<(Table, Table)> = OnceLock::new();
     T.get_or_init(|| (parse_yml(LOCAL_EN), parse_yml(LOCAL_FR)))
-}
-
-fn arabic_table() -> &'static Table {
-    static T: OnceLock<Table> = OnceLock::new();
-    T.get_or_init(|| parse_yml(LOCAL_AR))
-}
-
-fn phoenix_table() -> &'static HashMap<(&'static str, &'static str), &'static str> {
-    static T: OnceLock<HashMap<(&'static str, &'static str), &'static str>> = OnceLock::new();
-    T.get_or_init(|| {
-        parse_yml(LOCAL_PHOENIX)
-            .into_iter()
-            .filter_map(|(k, v)| k.split_once('/').map(|(code, key)| ((code, key), v)))
-            .collect()
-    })
 }
 
 fn parse_yml(src: &'static str) -> Table {
@@ -65,16 +44,10 @@ fn parse_yml(src: &'static str) -> Table {
 }
 
 pub fn set_locale(code: &str) {
-    let forced = env_locale().or_else(local_locale);
+    let forced = env_locale();
     let target = forced.as_deref().unwrap_or(code);
     let idx = languages::index_of(target);
     current().store(idx, Ordering::Relaxed);
-    let norm = languages::LANGUAGES[idx].code;
-    if forced.is_some() {
-        let _ = remote::load_blocking(norm);
-    } else {
-        remote::ensure_loaded(norm);
-    }
 }
 
 static TESTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -96,51 +69,17 @@ fn env_locale() -> Option<String> {
         .filter(|s| !s.is_empty())
 }
 
-pub fn local_locale() -> Option<String> {
-    if testing() {
-        return None;
-    }
-    let path = phoenix_base::paths::config_file(LOCAL_LOCALE_FILE)?;
-    let code = std::fs::read_to_string(path).ok()?;
-    let code = code.trim();
-    languages::supported_code(code)
-        .filter(|c| languages::is_local_only(c))
-        .map(str::to_owned)
-}
-
-pub fn set_local_locale(code: Option<&str>) {
-    let Some(path) = phoenix_base::paths::config_file(LOCAL_LOCALE_FILE) else {
-        return;
-    };
-    match code {
-        Some(code) => {
-            if let Some(dir) = path.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            let _ = std::fs::write(&path, code);
-            set_locale(code);
-        }
-        None => {
-            let _ = std::fs::remove_file(&path);
-        }
-    }
-}
-
 fn current() -> &'static AtomicUsize {
     CURRENT.get_or_init(|| {
-        let forced = env_locale().or_else(local_locale);
+        let forced = env_locale();
         let code = match forced.as_deref() {
             Some(code) => languages::normalize(code),
             None if testing() => "en-US",
-            None => sys_locale::get_locales()
-                .find_map(|code| languages::supported_code(&code))
+            None => sys_locale::get_locale()
+                .as_deref()
+                .map(languages::normalize)
                 .unwrap_or("en-US"),
         };
-        if forced.is_some() {
-            let _ = remote::load_blocking(code);
-        } else if code != "fr" {
-            remote::ensure_loaded(code);
-        }
         AtomicUsize::new(languages::index_of(code))
     })
 }
@@ -163,12 +102,7 @@ pub fn decimal(n: f64, frac: usize) -> String {
 
 fn local_lookup(code: &str, key: &str) -> Option<&'static str> {
     let (en, fr) = local_tables();
-    if let Some(s) = phoenix_table().get(&(code, key)) {
-        return Some(s);
-    }
-    if code == "ar" {
-        arabic_table().get(key).or_else(|| en.get(key)).copied()
-    } else if code == "fr" {
+    if languages::normalize(code) == "fr" {
         fr.get(key).or_else(|| en.get(key)).copied()
     } else {
         en.get(key).copied()
@@ -188,14 +122,6 @@ pub fn t(key: &str, args: &[(&str, &str)]) -> SharedString {
 }
 
 pub fn t_in(code: &str, key: &str, args: &[(&str, &str)]) -> SharedString {
-    if code != "en-US"
-        && !languages::is_local_only(code)
-        && let Some(mapping) = messages::mappings().get(key)
-        && let Some(table) = remote::get(code)
-        && let Some(ast) = table.get(mapping.hash)
-    {
-        return messages::render(code, ast, args, mapping).into();
-    }
     match local_lookup(code, key) {
         Some(s) if args.is_empty() && !s.contains('\\') => SharedString::new_static(s),
         Some(s) => fill(s, args).into(),
@@ -319,20 +245,6 @@ mod tests {
     }
 
     #[test]
-    fn every_discord_mapped_key_has_an_english_fallback() {
-        let (en, _) = local_tables();
-        let mut missing: Vec<_> = messages::mappings()
-            .keys()
-            .filter(|k| !en.contains_key(*k) && !phoenix_table().contains_key(&("en-US", **k)))
-            .collect();
-        missing.sort();
-        assert!(
-            missing.is_empty(),
-            "en.yml is missing keys mapped in discord.yml: {missing:?}"
-        );
-    }
-
-    #[test]
     fn placeholders_match_between_locales() {
         let holes = |s: &str| {
             let mut v: Vec<String> = s
@@ -398,16 +310,6 @@ mod tests {
                 }
             }
         }
-        for (code, key) in phoenix_table().keys() {
-            assert!(
-                languages::supported_code(code).is_some(),
-                "phoenix.yml has an unknown language: {code}"
-            );
-            assert!(
-                en.contains_key(key),
-                "phoenix.yml has a key not in en.yml: {key}"
-            );
-        }
     }
 
     #[test]
@@ -417,70 +319,11 @@ mod tests {
             t_in("fr", "chat.typing_one", &[("a", "Bob")]).as_ref(),
             "Bob est en train d'écrire…"
         );
-        assert_eq!(t_in("en-US", "no.such.key", &[]).as_ref(), "no.such.key");
+        let unknown = "no.such.key";
+        assert_eq!(t_in("en-US", unknown, &[]).as_ref(), unknown);
         assert_eq!(t_in("de", "status.online", &[]).as_ref(), "Online");
     }
-
-    fn holes(s: &str) -> Vec<String> {
-        let mut v: Vec<String> = s
-            .split('{')
-            .skip(1)
-            .filter_map(|p| p.split_once('}').map(|x| x.0.to_owned()))
-            .collect();
-        v.sort();
-        v
-    }
-
-    #[test]
-    fn arabic_keys_exist_and_keep_placeholders() {
-        let (en, _) = local_tables();
-        let ar = arabic_table();
-        assert!(ar.len() >= 500, "first Arabic batch has {} keys", ar.len());
-        for (k, av) in ar {
-            let ev = en
-                .get(k)
-                .unwrap_or_else(|| panic!("ar.yml has a key not in en.yml: {k}"));
-            assert_eq!(holes(ev), holes(av), "placeholder mismatch for {k} in ar");
-            assert!(
-                !av.contains("# review"),
-                "review marker kept in the value of {k}"
-            );
-        }
-    }
-
-    #[test]
-    fn arabic_has_no_duplicate_keys() {
-        let mut seen = std::collections::HashSet::new();
-        for line in LOCAL_AR
-            .lines()
-            .map(str::trim)
-            .filter(|l| !l.is_empty() && !l.starts_with('#'))
-        {
-            let key = line.split_once(':').map(|(k, _)| k.trim()).unwrap_or(line);
-            assert!(seen.insert(key), "duplicate key in ar.yml: {key}");
-        }
-    }
-
-    #[test]
-    fn arabic_lookup_falls_back_to_english() {
-        assert_eq!(t_in("ar", "status.online", &[]).as_ref(), "متصل");
-        assert_eq!(
-            t_in("ar", "chat.typing_one", &[("a", "Bob")]).as_ref(),
-            "Bob يكتب..."
-        );
-        assert_eq!(t_in("ar", "settings.theme.ash", &[]).as_ref(), "رمادي");
-        let en_only = local_tables()
-            .0
-            .keys()
-            .find(|k| !arabic_table().contains_key(*k))
-            .expect("untranslated key");
-        assert_eq!(t_in("ar", en_only, &[]), t_in("en-US", en_only, &[]));
-        assert!(intl::data("ar").rtl);
-        assert_eq!(intl::plural("ar", 0.0), "zero");
-        assert_eq!(intl::plural("ar", 2.0), "two");
-        assert_eq!(intl::plural("ar", 5.0), "few");
-        assert_eq!(intl::plural("ar", 11.0), "many");
-        assert_eq!(intl::plural("ar", 102.0), "other");
-        assert_eq!(intl::number("ar", 1234), "1,234");
-    }
 }
+
+#[cfg(test)]
+mod catalog_tests;
