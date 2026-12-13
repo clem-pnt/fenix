@@ -19,7 +19,11 @@ public class PushRecepteur extends BroadcastReceiver {
         String a = i.getAction();
         String token = i.getStringExtra("token");
         SharedPreferences p = Push.prefs(c);
-        if (a == null || token == null || !token.equals(p.getString("token", ""))) return;
+        if (a == null || token == null || !token.equals(p.getString("token", ""))) {
+            android.util.Log.i("phoenix", "push : " + a + " ignoré (jeton de connexion inconnu)");
+            return;
+        }
+        android.util.Log.i("phoenix", "push : " + a);
         final String id = i.getStringExtra("id");
         final PendingResult fin = goAsync();
         new Thread(() -> {

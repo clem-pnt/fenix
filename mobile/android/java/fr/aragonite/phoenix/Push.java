@@ -132,6 +132,7 @@ final class Push {
         SharedPreferences p = prefs(c);
         try {
             String d = distributeur(c);
+            android.util.Log.i("phoenix", "push : distributeur " + (d.isEmpty() ? "absent" : d));
             if (d.isEmpty()) { p.edit().remove("distributeur").remove("envoye").apply(); return; }
             canal(c);
             if (!p.contains("pub")) {
@@ -181,13 +182,17 @@ final class Push {
     static synchronized void transmettre(Context c) {
         SharedPreferences p = prefs(c);
         String endpoint = p.getString("endpoint", ""), jeton = p.getString("jeton", ""), instance = p.getString("instance", "");
-        if (endpoint.isEmpty() || jeton.isEmpty() || instance.isEmpty()) return;
+        if (endpoint.isEmpty() || jeton.isEmpty() || instance.isEmpty()) {
+            android.util.Log.i("phoenix", "push : pas d'envoi (endpoint " + !endpoint.isEmpty() + ", jeton " + !jeton.isEmpty() + ", instance " + !instance.isEmpty() + ")");
+            return;
+        }
         String marque = endpoint + "\n" + jeton;
         if (marque.equals(p.getString("envoye", ""))) return;
         try {
             JSONObject o = new JSONObject().put("endpoint", endpoint).put("p256dh", p.getString("pub", "")).put("auth", p.getString("auth", ""));
             http("POST", instance + "/api/v9/users/@me/push", jeton, o.toString());
             p.edit().putString("envoye", marque).remove("erreur").apply();
+            android.util.Log.i("phoenix", "push : endpoint transmis à l'instance");
         } catch (Exception e) {
             android.util.Log.w("phoenix", "push : envoi de l'endpoint impossible", e);
             p.edit().putString("erreur", "L'instance a refusé l'inscription").apply();
