@@ -57,7 +57,7 @@ impl App {
             Some(s) if s.error.is_some() => center(self, c, list_top + 120.0, "Oups", s.error.as_deref().unwrap_or_default()),
             Some(s) if s.results.is_empty() => center(self, c, list_top + 120.0, "Aucun résultat", "Nous n'avons rien trouvé. Essaie avec d'autres mots."),
             Some(s) => {
-                let n = if s.total == 1 { "1 résultat".to_string() } else { format!("{} résultats", s.total) };
+                let n = if s.total == 1 { "1 résultat".to_string() } else { crate::i18n::tr_avec("{} résultats", &[("{}", &s.total.to_string())]) };
                 ui::label_bl(c, &self.text, &n, 16.0, y + 18.0, self.st(14.0, 600, "text-muted"), w - 32.0);
                 y += 30.0;
                 for m in &s.results {

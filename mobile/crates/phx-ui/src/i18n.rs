@@ -44,6 +44,13 @@ pub fn tr(s: &str) -> &str {
     }
 }
 
+/// Traduit un modèle puis remplace chaque marqueur (`{}`, `{nom}`) par sa valeur, dans l'ordre donné.
+pub fn tr_avec(modele: &str, valeurs: &[(&str, &str)]) -> String {
+    let mut s = tr(modele).to_string();
+    for (k, v) in valeurs { s = s.replacen(k, v, 1); }
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,5 +70,56 @@ mod tests {
         assert_eq!(tr("texte inconnu"), "texte inconnu");
         definir("fr");
         assert_eq!(tr("Langue"), "Langue");
+    }
+
+    /// Textes français affichés par l'interface (littéraux des sources) sans traduction anglaise.
+    /// Les modèles dynamiques ou les données de démonstration listés ici sont volontairement exclus.
+    const SANS_TRADUCTION: &[&str] = &[
+        "Atelier des Lilas", "Sortie vélo au lac", "Parking du lac", "Chez Clem, 12 rue des Lilas",
+        "{serveur}", "salon-inconnu", "nouveau-salon", "nom-du-salon", "salon", "serveur",
+        // identifiants d'API et libellés d'accessibilité / de débogage
+        "message_notifications", "delete_message_seconds", "dessin d'un message", "mise en page d'un message",
+        "{} (message {})", "{} (message {}, type {})", "1 salon",
+        // modèles à pluriel ou à formats complexes, encore affichés en français (reste à faire)
+        "{n} message{} bloqué{} — Afficher", "{n} nouveau{} message{}", "{ng} serveur{} en commun",
+        "{}, {} et {} autre{} t'ont envoyé des demandes d'ami.", "{app} réfléchit… ({})", "/{}  ·  Entrée pour envoyer",
+        "{n} : Vrai ou Faux attendu.", "{n} : au moins {a} caractères.", "{n} : au plus {b} caractères.",
+        "{n} : la valeur doit être au moins {a}.", "{n} : la valeur doit être au plus {b}.",
+        "{nom} est obligatoire.", "{nom} : au moins {} caractères.", "{nom} : au plus {} caractères.",
+        "{d} {mois} {y} à {h:02}:{mi:02}", "{jour} {d} {mois} {y} à {h:02}:{mi:02}",
+    ];
+
+    #[test]
+    fn textes_francais_traduits_en_anglais() {
+        const MOTS: &[&str] = &["le", "la", "les", "un", "une", "des", "du", "de", "tu", "ton", "ta", "tes", "vous", "pas", "pour", "avec", "sans", "est", "sur", "dans", "ou", "et", "ajouter", "serveur", "salon", "message", "aucun", "aucune"];
+        let dico = dictionnaire("en").unwrap();
+        let dossier = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut manquants = Vec::new();
+        for f in std::fs::read_dir(dossier).unwrap() {
+            let f = f.unwrap().path();
+            if f.extension().is_none_or(|e| e != "rs") { continue; }
+            let src = std::fs::read_to_string(&f).unwrap();
+            let src = src.split("#[cfg(test)]").next().unwrap();
+            for ligne in src.lines() {
+                let ligne = ligne.split("//").next().unwrap_or("");
+                let mut parts = ligne.split('"');
+                parts.next();
+                // les littéraux sont les morceaux de rang impair ; on ignore ceux qui contiennent un guillemet échappé
+                for (i, lit) in parts.enumerate() {
+                    if i % 2 != 0 || lit.ends_with('\\') { continue; }
+                    let lit = lit.replace("\\'", "'").replace("\\n", "\n");
+                    let lettres = lit.chars().collect::<Vec<_>>().windows(3).any(|w| w.iter().all(|c| c.is_alphabetic()));
+                    if !lettres { continue; }
+                    let accents = lit.chars().any(|c| "àâçéèêëîïôûùüÿœÀÂÇÉÈÊËÎÏÔÛÙÜŒ".contains(c));
+                    let mot = lit.split(|c: char| !c.is_alphabetic()).any(|m| MOTS.contains(&m.to_lowercase().as_str()));
+                    if !(accents || mot) { continue; }
+                    if dico.contains_key(&lit) || dico.contains_key(lit.trim()) || SANS_TRADUCTION.contains(&lit.as_str()) { continue; }
+                    manquants.push(format!("{}: {lit:?}", f.file_name().unwrap().to_string_lossy()));
+                }
+            }
+        }
+        manquants.sort();
+        manquants.dedup();
+        assert!(manquants.is_empty(), "textes sans traduction anglaise (ajouter à assets/i18n/en.json) :\n{}", manquants.join("\n"));
     }
 }

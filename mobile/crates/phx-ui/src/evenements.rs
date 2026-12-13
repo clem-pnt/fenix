@@ -381,7 +381,7 @@ impl App {
             Vue::Detail(..) => "Événement".to_string(),
             _ if evs.len() == 1 => "1 événement".to_string(),
             _ if evs.is_empty() => "Événements".to_string(),
-            _ => format!("{} événements", evs.len()),
+            _ => crate::i18n::tr_avec("{} événements", &[("{}", &evs.len().to_string())]),
         };
         ui::label_centered(c, &self.text, &titre, Rect::from_xywh(60.0, top + 20.0, w - 120.0, 36.0), self.st(19.0, 700, "text-strong"), Some(1));
         if let Vue::Detail(..) = vue {
@@ -460,7 +460,7 @@ impl App {
         if let Some(l) = self.evts_lieu_texte(e) { lignes.push(l); }
         let cu = e.creator.clone().or_else(|| e.creator_id.and_then(|i| self.store.users.get(&i).cloned()));
         if let Some(u) = &cu { lignes.push(("UserIcon", format!("Créé par {}", u.display_name()))); }
-        lignes.push(("GroupIcon", match e.user_count { 0 => "Aucun intéressé".to_string(), 1 => "1 intéressé(e)".to_string(), n => format!("{n} intéressé(e)s") }));
+        lignes.push(("GroupIcon", match e.user_count { 0 => "Aucun intéressé".to_string(), 1 => "1 intéressé(e)".to_string(), n => crate::i18n::tr_avec("{n} intéressé(e)s", &[("{n}", &n.to_string())]) }));
         for (ic, txt) in lignes {
             self.icons.draw(c, ic, 16.0, y + 3.0, 20.0, self.theme.c("icon-muted"));
             let p = text::simple(&self.text, &txt, self.st(15.0, 500, "text-default"), w - 60.0, None, TextAlign::Left);

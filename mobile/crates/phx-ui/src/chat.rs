@@ -682,7 +682,7 @@ impl App {
 
         // indicateur de saisie
         if ecrit_h > 0.0 {
-            let s = match typers.len() { 1 => format!("{} écrit…", typers[0]), 2 => format!("{} et {} écrivent…", typers[0], typers[1]), _ => "Plusieurs personnes écrivent…".into() };
+            let s = match typers.len() { 1 => crate::i18n::tr_avec("{} écrit…", &[("{}", &typers[0])]), 2 => crate::i18n::tr_avec("{} et {} écrivent…", &[("{}", &typers[0]), ("{}", &typers[1])]), _ => "Plusieurs personnes écrivent…".into() };
             let y = pill_top - 8.0 - tray_h - bar_h - ECRIT_H + 1.0;
             // pastille à trois points d'accent (animés), puis le texte
             let pr = Rect::from_xywh(CONTENT_X - 4.0, y, 36.0, 20.0);
@@ -725,7 +725,7 @@ impl App {
         let field_x = COMPO_FIELD_X;
         let fw = cm.fw;
         let (title, _) = self.channel_title(&ch);
-        let placeholder = self.indication_slash().unwrap_or_else(|| match ch.kind { ChannelType::Dm => format!("Message à {title}"), ChannelType::GroupDm => format!("Message à {title}"), _ => format!("Message dans #{title}") });
+        let placeholder = self.indication_slash().unwrap_or_else(|| match ch.kind { ChannelType::Dm | ChannelType::GroupDm => crate::i18n::tr_avec("Message à {title}", &[("{title}", &title)]), _ => crate::i18n::tr_avec("Message dans #{title}", &[("{title}", &title)]) });
         let ph_st = self.st(14.5, 400, "channel-text-area-placeholder");
         let mut cur_x = field_x;
         let mut cur_y = base_y + (COMPO_MIN_H - 20.0) / 2.0;
@@ -883,7 +883,7 @@ impl App {
             let (titre, sous) = match ch.kind {
                 ChannelType::Dm => {
                     if let Some(u) = ch.recipients.first().cloned() { self.avatar(c, &u, tuile.left, tuile.top, 68.0, false); }
-                    (title.clone(), format!("C'est le début de ta conversation avec {title}."))
+                    (title.clone(), crate::i18n::tr_avec("C'est le début de ta conversation avec {title}.", &[("{title}", &title)]))
                 }
                 ChannelType::GroupDm => {
                     let r = ch.recipients.clone();
@@ -892,7 +892,7 @@ impl App {
                         ui::circle(c, tuile.left + 46.0, tuile.top + 46.0, 25.0, self.theme.c("chat-background"));
                         self.avatar(c, b, tuile.left + 24.0, tuile.top + 24.0, 44.0, false);
                     }
-                    (title.clone(), format!("C'est le début du groupe {title}."))
+                    (title.clone(), crate::i18n::tr_avec("C'est le début du groupe {title}.", &[("{title}", &title)]))
                 }
                 _ => {
                     self.fond_primaire(c, tuile, 22.0);

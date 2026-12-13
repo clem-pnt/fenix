@@ -395,7 +395,7 @@ impl App {
             if i <= etape { ui::grad_rrect(c, r, 2.0, &cols, &pos); } else { ui::rrect(c, r, 2.0, self.theme.c("ig-surface2")); }
         }
         let y0 = haut + 40.0;
-        ui::label(c, &self.text, &format!("Étape {} sur 4", etape + 1), MARGE, y0, self.st(12.0, 700, "ig-accent"), w - 2.0 * MARGE);
+        ui::label(c, &self.text, &crate::i18n::tr_avec("Étape {} sur 4", &[("{}", &(etape + 1).to_string())]), MARGE, y0, self.st(12.0, 700, "ig-accent"), w - 2.0 * MARGE);
         let y0 = y0 + 22.0;
         let mut y;
         match etape {

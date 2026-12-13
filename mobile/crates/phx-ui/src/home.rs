@@ -569,7 +569,7 @@ impl App {
             let prefixe = if mine || is_group { format!("{who} : ") } else { String::new() };
             if m.kind == 1 {
                 let target = m.mentions.first().map(|u| u.display_name().to_string()).unwrap_or_default();
-                ui::label_bl(c, &self.text, &format!("{who} a ajouté {target} au groupe."), sx, sub_bl, sub_st, maxw);
+                ui::label_bl(c, &self.text, &crate::i18n::tr_avec("{who} a ajouté {target} au groupe.", &[("{who}", &who.to_string()), ("{target}", &target.to_string())]), sx, sub_bl, sub_st, maxw);
                 return;
             }
             let body = if m.content.is_empty() && !m.attachments.is_empty() {

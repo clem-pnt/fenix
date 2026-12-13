@@ -334,7 +334,7 @@ impl App {
         ui::rrect(c, ri, 10.0, self.theme.c("ig-surface2"));
         self.icons.draw(c, "SendMessageIcon", ri.left + 7.5, ri.top + 7.5, 17.0, self.theme.c("ig-accent"));
         ui::label_bl(c, &self.text, "Demandes d'amis", 71.0, y + 26.0, self.st(15.5, 600, "ig-text"), w - 140.0);
-        ui::label_bl(c, &self.text, &format!("{n_in} reçue(s) • {n_out} envoyée(s)"), 71.0, y + 46.0, self.st(12.8, 500, "ig-muted"), w - 140.0);
+        ui::label_bl(c, &self.text, &crate::i18n::tr_avec("{n_in} reçue(s) • {n_out} envoyée(s)", &[("{n_in}", &n_in.to_string()), ("{n_out}", &n_out.to_string())]), 71.0, y + 46.0, self.st(12.8, 500, "ig-muted"), w - 140.0);
         self.icons.draw(c, "ChevronSmallRightIcon", w - 16.0 - 14.0 - 22.0, y + 19.0, 22.0, self.theme.c("ig-muted"));
         self.hits.push((r, Action::Friends(FA::OpenRequests)));
         y += 60.0;
