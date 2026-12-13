@@ -8,6 +8,7 @@
 //! settings say no. Sending happens in a background task; endpoints answering 404 or 410 are
 //! forgotten.
 
+use std::net::IpAddr;
 use std::path::Path;
 use std::time::Duration;
 
@@ -68,12 +69,68 @@ fn unb64(s: &str) -> Option<Vec<u8>> {
         .ok()
 }
 
+/// Addresses a push endpoint may resolve to: public unicast only.
+fn is_public(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            !(v4.is_private()
+                || v4.is_loopback()
+                || v4.is_link_local()
+                || v4.is_unspecified()
+                || v4.is_broadcast()
+                || v4.is_multicast()
+                || v4.is_documentation()
+                || o[0] == 0
+                || (o[0] == 100 && (o[1] & 0xc0) == 64)
+                || (o[0] == 198 && (o[1] & 0xfe) == 18))
+        }
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return is_public(IpAddr::V4(v4));
+            }
+            let s = v6.segments();
+            !(v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || (s[0] & 0xfe00) == 0xfc00
+                || (s[0] & 0xffc0) == 0xfe80)
+        }
+    }
+}
+
+/// DNS resolution that drops non-public addresses (a name pointing at 127.0.0.1 fails).
+struct PublicOnly;
+
+impl reqwest::dns::Resolve for PublicOnly {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        Box::pin(async move {
+            let addrs: Vec<std::net::SocketAddr> = tokio::net::lookup_host((name.as_str(), 0))
+                .await?
+                .filter(|a| is_public(a.ip()))
+                .collect();
+            if addrs.is_empty() {
+                return Err("push endpoint does not resolve to a public address".into());
+            }
+            Ok(Box::new(addrs.into_iter()) as reqwest::dns::Addrs)
+        })
+    }
+}
+
 impl Push {
     fn with_key(key: SecretKey, allow_http: bool) -> Self {
         let client = reqwest::Client::builder()
             .timeout(SEND_TIMEOUT)
             .connect_timeout(SEND_TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
+            .redirect(reqwest::redirect::Policy::none());
+        // Endpoints come from users: never reach the instance's own network (loopback, LAN,
+        // link-local…), except on throwaway instances used by tests.
+        let client = if allow_http {
+            client
+        } else {
+            client.dns_resolver(std::sync::Arc::new(PublicOnly))
+        };
+        let client = client
             .user_agent(concat!("fenix-server/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("HTTP client");
@@ -131,7 +188,15 @@ impl Push {
             return false;
         };
         let scheme_ok = url.scheme() == "https" || (self.allow_http && url.scheme() == "http");
-        scheme_ok && url.host_str().is_some() && endpoint.len() <= 1000
+        let host_ok = match url.host_str() {
+            None => false,
+            Some(_) if self.allow_http => true,
+            Some(h) => match h.trim_start_matches('[').trim_end_matches(']').parse::<IpAddr>() {
+                Ok(ip) => is_public(ip),
+                Err(_) => !(h == "localhost" || h.ends_with(".localhost")),
+            },
+        };
+        scheme_ok && host_ok && endpoint.len() <= 1000
     }
 
     /// Sends one push message. `Ok(false)`: the endpoint is gone (404, 410).
@@ -654,6 +719,20 @@ mod tests {
         let key = p256::ecdsa::VerifyingKey::from_sec1_bytes(&d(k)).unwrap();
         let sig = p256::ecdsa::Signature::from_slice(&d(sig)).unwrap();
         key.verify(input.as_bytes(), &sig).unwrap();
+    }
+
+    #[test]
+    fn endpoints_must_be_public() {
+        let p = Push::generate(false);
+        assert!(!p.endpoint_ok("https://127.0.0.1/up"));
+        assert!(!p.endpoint_ok("https://10.0.0.5/up"));
+        assert!(!p.endpoint_ok("https://[::1]/up"));
+        assert!(!p.endpoint_ok("https://[::ffff:192.168.1.1]/up"));
+        assert!(!p.endpoint_ok("https://localhost/up"));
+        assert!(p.endpoint_ok("https://1.1.1.1/up"));
+        assert!(is_public("95.170.26.32".parse().unwrap()));
+        assert!(!is_public("100.64.1.1".parse().unwrap()));
+        assert!(!is_public("fd00::1".parse().unwrap()));
     }
 
     #[test]
