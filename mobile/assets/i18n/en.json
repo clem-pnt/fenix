@@ -923,5 +923,15 @@
  "Événement": "Event",
  "Événement introuvable.": "Event not found.",
  "Événements": "Events",
- "−1 jour": "−1 day"
+ "−1 jour": "−1 day",
+ "Android bloque l'affichage des notifications de Fenix : touche « Autoriser les notifications » pour l'accepter.": "Android is blocking Fenix notifications: tap “Allow notifications” to accept them.",
+ "Aucun distributeur trouvé. Installe ntfy (depuis F-Droid, sans compte Google), ouvre-le une fois, puis reviens ici : Fenix s'y inscrira tout seul. Les autres distributeurs UnifiedPush fonctionnent aussi.": "No distributor found. Install ntfy (from F-Droid, no Google account needed), open it once, then come back here: Fenix will register with it on its own. Other UnifiedPush distributors work too.",
+ "Aucun": "None",
+ "Autoriser les notifications": "Allow notifications",
+ "Fenix te prévient des nouveaux messages privés et des mentions même quand l'appli est fermée, sans passer par Google : les notifications transitent par une appli de distribution UnifiedPush installée sur ton téléphone, comme ntfy.": "Fenix tells you about new direct messages and mentions even when the app is closed, without going through Google: notifications travel through a UnifiedPush distributor app installed on your phone, such as ntfy.",
+ "Les notifications push ne sont disponibles que dans l'appli Android.": "Push notifications are only available in the Android app.",
+ "Les réglages de notification de chaque serveur et salon (tous les messages, mentions seulement, rien, mise en sourdine) s'appliquent aussi aux notifications push.": "Each server's and channel's notification settings (all messages, mentions only, nothing, muted) also apply to push notifications.",
+ "Rechercher à nouveau": "Search again",
+ "Refusé": "Denied",
+ "État": "Status"
 }
