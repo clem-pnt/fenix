@@ -2585,14 +2585,17 @@ dependencies = [
 name = "fenix-server"
 version = "0.1.4"
 dependencies = [
+ "aes-gcm",
  "anyhow",
  "argon2",
  "axum",
  "base64 0.22.1",
  "ed25519-dalek",
  "futures",
+ "hkdf 0.12.4",
  "imagesize 0.14.0",
  "mime_guess",
+ "p256",
  "phoenix-api",
  "phoenix-backend",
  "phoenix-discord",

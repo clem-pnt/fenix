@@ -265,6 +265,16 @@ async fn send(
     let instance = s.ctx();
     let dm = a.guild.is_none();
     let audience = a.audience.clone();
+    let pushed = crate::push::NewMessage {
+        id,
+        channel,
+        guild: a.guild,
+        author: user,
+        content: content.clone(),
+        attachments: files.len(),
+        reference,
+        audience: a.audience.clone(),
+    };
     let (msg, opened) =
         s.db.run(move |c| {
             if dm && a.kind == 1 {
@@ -308,6 +318,7 @@ async fn send(
         s.hub.send_to(&[*u], "CHANNEL_CREATE", ch);
     }
     s.hub.send_to(&a.audience, "MESSAGE_CREATE", &msg);
+    crate::push::message_created(&s, pushed);
     Ok(Json(msg))
 }
 

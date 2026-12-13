@@ -42,6 +42,7 @@ pub fn routes() -> Router<Shared> {
         .merge(crate::media::api_routes())
         .merge(crate::manage::routes())
         .merge(crate::emojis::routes())
+        .merge(crate::push::routes())
         .merge(crate::stubs::api_routes())
         .fallback(not_found)
 }
@@ -65,7 +66,7 @@ impl FromRequestParts<Shared> for Me {
 }
 
 /// The raw token of a request (`Authorization: <token>` or `Bearer <token>`), empty if none.
-fn bearer(headers: &axum::http::HeaderMap) -> String {
+pub(crate) fn bearer(headers: &axum::http::HeaderMap) -> String {
     let token = headers
         .get("authorization")
         .and_then(|v| v.to_str().ok())

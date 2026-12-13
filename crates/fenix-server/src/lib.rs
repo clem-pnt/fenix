@@ -17,6 +17,7 @@ pub mod manage;
 pub mod media;
 pub mod messages;
 pub mod presence;
+pub mod push;
 pub mod search;
 pub mod settings;
 pub mod snowflake;
@@ -40,6 +41,8 @@ pub struct State {
     pub media: media::Store,
     /// Voice channel occupancy, voice gateway sessions and the UDP relay.
     pub voice: voice::Voice,
+    /// Web Push to UnifiedPush endpoints (VAPID key).
+    pub push: push::Push,
 }
 
 pub type Shared = Arc<State>;
@@ -71,6 +74,7 @@ impl State {
         id: identity::Identity,
         db: db::Db,
         media_dir: PathBuf,
+        push: push::Push,
     ) -> anyhow::Result<Shared> {
         let host = cfg
             .voice_host
@@ -85,6 +89,7 @@ impl State {
             hub: hub::Hub::default(),
             media: media::Store::new(media_dir),
             voice,
+            push,
         }))
     }
 
@@ -97,6 +102,7 @@ impl State {
             open_registration: true,
             voice_udp: "127.0.0.1:0".parse()?,
             voice_host: None,
+            push_allow_http: true,
         };
         let dir = std::env::temp_dir().join(format!(
             "fenix-{name}-{}-{}",
@@ -108,6 +114,7 @@ impl State {
             identity::Identity::generate(name)?,
             db::Db::memory()?,
             dir,
+            push::Push::generate(true),
         )
     }
 

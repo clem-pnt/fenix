@@ -64,6 +64,12 @@ struct Session {
     /// detach its successor when it finally notices it is dead.
     conn: u64,
     status: Status,
+    /// Auth token the session was opened (or last resumed) with: it identifies the device, so a
+    /// device whose app is open gets no push notification (see [`Hub::device_active`]).
+    token: Arc<str>,
+    /// The client said it is in the background (op 3 `afk`): it still gets events but counts as
+    /// away for push notifications.
+    afk: bool,
     /// Last sequence number handed out.
     seq: u64,
     /// Highest sequence number no longer in `buffer`: a RESUME from below it cannot be honoured.
@@ -191,6 +197,7 @@ impl Hub {
         &self,
         user: u64,
         key: String,
+        token: &str,
         status: Status,
     ) -> (u64, u64, UnboundedReceiver<Dispatch>) {
         let (tx, rx) = unbounded_channel();
@@ -206,6 +213,8 @@ impl Hub {
                 tx: Some(tx),
                 conn,
                 status,
+                token: token.into(),
+                afk: false,
                 seq: FIRST_DISPATCH_SEQ - 1,
                 floor: FIRST_DISPATCH_SEQ - 1,
                 buffer: VecDeque::new(),
@@ -252,7 +261,7 @@ impl Hub {
     /// everything up to `seq`. Takes over the session even if its old connection still looks
     /// alive. `None` when the session is unknown, expired, someone else's, or can no longer replay
     /// everything after `seq`.
-    pub fn resume(&self, key: &str, user: u64, seq: u64) -> Option<Resumed> {
+    pub fn resume(&self, key: &str, user: u64, token: &str, seq: u64) -> Option<Resumed> {
         let mut sessions = self.lock();
         self.expire(&mut sessions);
         let (&sid, s) = sessions.iter_mut().find(|(_, s)| s.key == key)?;
@@ -265,6 +274,8 @@ impl Hub {
         s.tx = None;
         s.conn = conn;
         s.detached_at = None;
+        s.token = token.into();
+        s.afk = false;
         s.push("RESUMED", &Arc::from("null"));
         replay.extend(s.buffer.back().cloned());
         s.tx = Some(tx);
@@ -280,6 +291,21 @@ impl Hub {
         if let Some(s) = self.lock().get_mut(&sid) {
             s.status = status;
         }
+    }
+
+    /// The client of session `sid` went to the background (`afk`) or came back.
+    pub fn set_afk(&self, sid: u64, afk: bool) {
+        if let Some(s) = self.lock().get_mut(&sid) {
+            s.afk = afk;
+        }
+    }
+
+    /// Whether the device signed in with `token` has its app open: an attached session, not in
+    /// the background.
+    pub fn device_active(&self, user: u64, token: &str) -> bool {
+        self.lock()
+            .values()
+            .any(|s| s.user == user && s.attached() && !s.afk && &*s.token == token)
     }
 
     pub fn send_to(&self, users: &[u64], event: &'static str, payload_v: &Value) {

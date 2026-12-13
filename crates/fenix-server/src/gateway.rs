@@ -39,7 +39,7 @@ async fn close(ws: &mut WebSocket, code: u16, reason: &str) {
 
 /// How the connection started: a fresh session or a resumed one.
 enum Start {
-    Identify(u64, Status),
+    Identify(u64, Status, String),
     /// User, public session id, the resumed session and the user's status before the RESUME.
     Resume(u64, String, hub::Resumed, &'static str),
 }
@@ -77,6 +77,7 @@ async fn session(s: Shared, mut ws: WebSocket) {
                         break Start::Identify(
                             u,
                             crate::settings::identify_status(&s, u, &asked).await,
+                            v["d"]["token"].as_str().unwrap_or_default().to_owned(),
                         );
                     }
                     _ => {
@@ -89,11 +90,14 @@ async fn session(s: Shared, mut ws: WebSocket) {
                 let token = v["d"]["token"].as_str().unwrap_or_default().to_owned();
                 let key = v["d"]["session_id"].as_str().unwrap_or_default().to_owned();
                 let seq = v["d"]["seq"].as_u64().unwrap_or(0);
-                let found = s.db.run(move |c| store::user_for_token(c, &token)).await;
+                let found = {
+                    let token = token.clone();
+                    s.db.run(move |c| store::user_for_token(c, &token)).await
+                };
                 let resumed = match found {
                     Ok(Some(u)) => {
                         let before = s.hub.status(u);
-                        s.hub.resume(&key, u, seq).map(|r| (u, r, before))
+                        s.hub.resume(&key, u, &token, seq).map(|r| (u, r, before))
                     }
                     _ => None,
                 };
@@ -114,10 +118,12 @@ async fn session(s: Shared, mut ws: WebSocket) {
         }
     };
     let (user, sid, conn, session_id, mut rx) = match start {
-        Start::Identify(user, status) => match identify(&s, &mut ws, user, status).await {
-            Some((sid, conn, key, rx)) => (user, sid, conn, key, rx),
-            None => return,
-        },
+        Start::Identify(user, status, token) => {
+            match identify(&s, &mut ws, user, &token, status).await {
+                Some((sid, conn, key, rx)) => (user, sid, conn, key, rx),
+                None => return,
+            }
+        }
         Start::Resume(user, key, r, before) => {
             for ev in &r.replay {
                 if !send_raw(&mut ws, ev.frame()).await {
@@ -159,9 +165,15 @@ async fn session(s: Shared, mut ws: WebSocket) {
                                 crate::voice::state_update(&s, sid, user, &session_id, &v["d"]).await;
                             }
                             Some(3) => {
-                                let before = s.hub.status(user);
-                                s.hub.set_status(sid, Status::parse(v["d"]["status"].as_str().unwrap_or("online")));
-                                presence::announce(&s, user, before).await;
+                                if let Some(afk) = v["d"]["afk"].as_bool() {
+                                    s.hub.set_afk(sid, afk);
+                                }
+                                // `{"afk": true}` alone: the mobile app going to the background.
+                                if let Some(st) = v["d"]["status"].as_str() {
+                                    let before = s.hub.status(user);
+                                    s.hub.set_status(sid, Status::parse(st));
+                                    presence::announce(&s, user, before).await;
+                                }
                             }
                             _ => {}
                         }
@@ -182,6 +194,7 @@ async fn identify(
     s: &Shared,
     ws: &mut WebSocket,
     user: u64,
+    token: &str,
     status: Status,
 ) -> Option<(u64, u64, String, UnboundedReceiver<hub::Dispatch>)> {
     let before = s.hub.status(user);
@@ -191,7 +204,7 @@ async fn identify(
         .filter(char::is_ascii_alphanumeric)
         .take(32)
         .collect();
-    let (sid, conn, rx) = s.hub.join(user, session_id.clone(), status);
+    let (sid, conn, rx) = s.hub.join(user, session_id.clone(), token, status);
     let instance = s.ctx();
     let gw = crate::http::gateway_url(&s.cfg.public_url);
     let sess = session_id.clone();

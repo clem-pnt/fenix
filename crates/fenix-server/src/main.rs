@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, bail};
 use fenix_server::config::{self, Config, Paths};
-use fenix_server::{State, db, http};
+use fenix_server::{State, db, http, push};
 
 const USAGE: &str = "usage:
   fenix-server init --data DIR --name NAME --public-url URL [--listen ADDR]
@@ -44,6 +44,7 @@ fn main() -> Result<()> {
                 open_registration: true,
                 voice_udp: config::default_voice_udp(),
                 voice_host: None,
+                push_allow_http: false,
             };
             let id = config::init(&paths, &cfg)?;
             db::Db::open(&paths.db())?;
@@ -65,7 +66,8 @@ async fn run(paths: Paths) -> Result<()> {
     let (cfg, id) = config::load(&paths)?;
     let db = db::Db::open(&paths.db())?;
     let listen = cfg.listen;
-    let state = State::new(cfg, id, db, paths.dir.join("media"))?;
+    let push = push::Push::load_or_create(&paths.vapid(), cfg.push_allow_http)?;
+    let state = State::new(cfg, id, db, paths.dir.join("media"), push)?;
     tracing::info!(name = %state.id.name, fingerprint = %state.id.fingerprint(), %listen, "fenix-server starting");
     let listener = tokio::net::TcpListener::bind(listen).await?;
     axum::serve(listener, http::router(state))

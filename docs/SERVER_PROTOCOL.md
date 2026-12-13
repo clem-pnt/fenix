@@ -63,6 +63,14 @@ Paths are relative to `crates/`.
   (`{}` sends or accepts, `{type:2}` blocks) → RELATIONSHIP_ADD/REMOVE to both sides. Other instances answer 80004 until federation.
 - DMs: `GET|POST /users/@me/channels` `{recipients:[id]}`: one DM per pair, group DM for 2–9 others. Allowed with friends
   and guild co-members, never when blocked (50007). The others get CHANNEL_CREATE with the first message.
+- Push (UnifiedPush / Web Push, mobile app): `GET /users/@me/push` → `{vapid_public_key, endpoints}` (this token's),
+  `POST /users/@me/push` `{endpoint, p256dh, auth}` (base64url keys, HTTPS endpoint) registers this device,
+  `DELETE /users/@me/push` `{endpoint}` (or no body: all of this token's). A new message is sent (RFC 8291 aes128gcm,
+  VAPID RFC 8292, key in `<data>/vapid.key`) to the devices of the others who can see it, unless that token has a live
+  gateway session not in the background (op 3 `{afk: true}`), per notification settings (DMs always; guilds:
+  muted / mobile_push / channel then category then guild level, default mentions). Payload JSON
+  `{type:"message", message_id, channel_id, guild_id, author, author_id, channel, guild, body, attachments, mentioned, url}`.
+  404/410 drop the endpoint; signing out drops this token's endpoints.
 - Authorization header is the raw token (no `Bearer`). Other headers (super properties, locale, cookies) can be ignored.
 - 429 with `retry_after` is retried; 502/504/507/522-524/598/599 too.
 
