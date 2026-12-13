@@ -126,6 +126,7 @@ fn main() {
             "tiroir-srv-plein" => { app.ouvrir_tiroir_srv_plein_test(); wait(&mut app, &|_| false, 1); }
             s if s.starts_with("defil-tiroir:") => { render(&mut app, 1); app.defil_tiroir_test(s[13..].parse().unwrap_or(0.0)); }
             s if s.starts_with("defil-reglages:") => { render(&mut app, 1); app.defil_reglages_test(s[15..].parse().unwrap_or(0.0)); }
+            s if s.starts_with("emoji:") => { app.emo_test(&s[6..]); wait(&mut app, &|_| false, 1); }
             "tiroir-srv" => { app.ouvrir_tiroir_srv_test(); wait(&mut app, &|_| false, 1); }
             "invite" => { app.ouvrir_invitation_test(); wait(&mut app, &|_| false, 1); }
             "invite-settings" => { app.ouvrir_reglages_invitation_test(); }

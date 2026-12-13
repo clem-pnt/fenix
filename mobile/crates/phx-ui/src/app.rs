@@ -92,6 +92,8 @@ mod salons;
 mod profilsrv;
 #[path = "tiroirsrv.rs"]
 mod tiroirsrv;
+#[path = "emojis.rs"]
+mod emojis;
 #[path = "medias.rs"]
 mod medias;
 #[path = "evenements.rs"]
@@ -128,7 +130,7 @@ pub enum Screen { Landing, Login, Inscription, Comptes, Main }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tab { Servers, Messages, Notifications, You }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Focus { None, Composer, Insc, LoginInstance, LoginId, LoginPassword, Mfa, Search, AddFriend, AmisRecherche, CustomStatus, Compte(usize), ChatSearch, ShareSearch, QuickSearch, CreerNom, CreerLien, EvtNom, EvtDesc, EvtLieu, SalonNom, SalonSujet, CandChamp, MedQuestion, MedRep(usize), MedNom, MedMsg, MedFiltre, Modale(usize), DossierNom, ModoRaison, ModoPseudo, PsNick, PsBio, PsPronoms, MembresRecherche, NouveauMsg }
+pub enum Focus { None, Composer, Insc, LoginInstance, LoginId, LoginPassword, Mfa, Search, AddFriend, AmisRecherche, CustomStatus, Compte(usize), ChatSearch, ShareSearch, QuickSearch, CreerNom, CreerLien, EvtNom, EvtDesc, EvtLieu, SalonNom, SalonSujet, CandChamp, MedQuestion, MedRep(usize), MedNom, MedMsg, MedFiltre, Modale(usize), DossierNom, ModoRaison, ModoPseudo, PsNick, PsBio, PsPronoms, MembresRecherche, NouveauMsg, EmojiNom }
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Action {
@@ -167,6 +169,8 @@ pub(crate) enum Action {
     Modo(moderation::MoA),
     /// Profil par serveur (profilsrv.rs).
     Ps(profilsrv::PsA),
+    /// Émojis du serveur (emojis.rs).
+    Emo(emojis::EA),
     /// Panneau « + », sondage, fil, applications et sondages du salon (medias.rs).
     Medias(medias::MA),
     /// Événements planifiés (evenements.rs).
@@ -288,6 +292,7 @@ pub struct App {
     salons: salons::Salons,
     modo: moderation::Modo,
     ps: profilsrv::ProfilSrv,
+    emo: emojis::EmojiUi,
     medias: medias::Medias,
     evts: evenements::Evts,
     cand: candidature::Cand,
@@ -310,7 +315,7 @@ impl App {
             animations: Default::default(), gifv: Default::default(), #[cfg(feature = "lottie")] lotties: Default::default(), animation_visible: false, images: HashMap::new(), layouts2: HashMap::new(), revealed: HashSet::new(), coucou: HashSet::new(),
             clock: Clock { now: time::now_ms(), fixed_offset: None }, nonce: 0, last_typing: std::time::Instant::now(),
             frozen_time: None, cursor_blink: true, t0: std::time::Instant::now(), preview_req: HashSet::new(), font_scale: 1.0, density: 3.0, comptes: Default::default(), sc_comptes: Default::default(), comptes_modifies: false, generation: 0, ajout_compte: false, instructions_envoyees: false, reseau: None, mfa_ticket: None, mfa_code: String::new(), recent: vec![], subscribed: HashSet::new(), crash_report: None, copy_request: None, share_request: None, lent: Default::default(), crash_copied: false, last_ack: HashMap::new(), ack_attente: None, effacer_cache: false, ux: actions::Ux::default(),
-            attach: Default::default(), gal: Default::default(), friends: Default::default(), rech: Default::default(), profile: Default::default(), modo: Default::default(), ps: Default::default(), gui: Default::default(), fav: Default::default(), set: Default::default(), notifs: Default::default(), you: Default::default(), media: Default::default(), unread: Default::default(), ct: Default::default(), liens: Default::default(), creer: Default::default(), salons: Default::default(), medias: Default::default(), evts: Default::default(), cand: Default::default(), req: Default::default(), tir: Default::default(), menus: Default::default(),
+            attach: Default::default(), gal: Default::default(), friends: Default::default(), rech: Default::default(), profile: Default::default(), modo: Default::default(), ps: Default::default(), emo: Default::default(), gui: Default::default(), fav: Default::default(), set: Default::default(), notifs: Default::default(), you: Default::default(), media: Default::default(), unread: Default::default(), ct: Default::default(), liens: Default::default(), creer: Default::default(), salons: Default::default(), medias: Default::default(), evts: Default::default(), cand: Default::default(), req: Default::default(), tir: Default::default(), menus: Default::default(),
         }
     }
 
@@ -485,6 +490,7 @@ impl App {
             Event::IndexCommandes { guild, index } => { self.slash.index.insert(guild, index.unwrap_or(serde_json::Value::Bool(false))); }
             Event::ProfilEnregistre => self.profil_enregistre(),
             Event::MembreModifie { guild, result } => self.ps_event(guild, result),
+            Event::EmojiResultat { guild, result, .. } => self.emo_event(guild, result),
             Event::AccountError(message) => self.reponse_compte(Some(message)),
             Event::JetonRenouvele(token) => { self.store.token = Some(token); self.memoriser_compte(); }
             Event::InstructionsEnvoyees => { self.login_busy = false; self.instructions_envoyees = true; self.store.login_error = None; }
@@ -702,7 +708,7 @@ impl App {
                     ScrollTarget::Channels => { self.sc_channels.offset += dy; self.sc_channels.clamp() } _ => {} }
             }
             Input::Backspace => { if let Some(s) = self.focused_text() { s.pop(); } }
-            Input::Enter => match self.focus { Focus::Compte(i) => self.valider_champ_compte(i), Focus::Composer => self.act(Action::Send), Focus::Modale(i) => self.modale_enter(i), Focus::DossierNom => self.focus = Focus::None, Focus::MembresRecherche => self.mb_act(membres::MA::Chercher), Focus::PsNick | Focus::PsPronoms => self.focus = Focus::None, Focus::PsBio => { if let Some(t) = self.ps_texte_mut() { t.push('\n'); } self.ps_limiter(); }, Focus::ModoRaison | Focus::ModoPseudo => self.modo_enter(), Focus::Insc => self.act(Action::Accueil(accueil::AA::Suivant)), Focus::LoginInstance => self.focus = Focus::LoginId, Focus::LoginId => self.focus = Focus::LoginPassword, Focus::LoginPassword | Focus::Mfa => self.act(Action::Login), Focus::Search | Focus::AmisRecherche | Focus::NouveauMsg => self.focus = Focus::None, Focus::AddFriend => self.act(Action::Friends(friends::FA::Submit)), Focus::CustomStatus => self.act(Action::Settings(settings::SA::SaveCustom)), Focus::ChatSearch => self.act(Action::Ct(pins::CtAction::SearchSubmit)), Focus::QuickSearch => self.act(Action::Rech(recherche::RA::Enter)), Focus::CreerNom | Focus::CreerLien => self.creer_enter(), Focus::MedQuestion | Focus::MedRep(_) | Focus::MedNom | Focus::MedMsg | Focus::MedFiltre => self.medias_enter(), Focus::EvtNom | Focus::EvtDesc | Focus::EvtLieu => self.evts_enter(), Focus::SalonNom | Focus::SalonSujet => self.salons_enter(), Focus::CandChamp => self.cand_enter(), _ => {} },
+            Input::Enter => match self.focus { Focus::Compte(i) => self.valider_champ_compte(i), Focus::Composer => self.act(Action::Send), Focus::Modale(i) => self.modale_enter(i), Focus::DossierNom => self.focus = Focus::None, Focus::EmojiNom => self.emo_entree(), Focus::MembresRecherche => self.mb_act(membres::MA::Chercher), Focus::PsNick | Focus::PsPronoms => self.focus = Focus::None, Focus::PsBio => { if let Some(t) = self.ps_texte_mut() { t.push('\n'); } self.ps_limiter(); }, Focus::ModoRaison | Focus::ModoPseudo => self.modo_enter(), Focus::Insc => self.act(Action::Accueil(accueil::AA::Suivant)), Focus::LoginInstance => self.focus = Focus::LoginId, Focus::LoginId => self.focus = Focus::LoginPassword, Focus::LoginPassword | Focus::Mfa => self.act(Action::Login), Focus::Search | Focus::AmisRecherche | Focus::NouveauMsg => self.focus = Focus::None, Focus::AddFriend => self.act(Action::Friends(friends::FA::Submit)), Focus::CustomStatus => self.act(Action::Settings(settings::SA::SaveCustom)), Focus::ChatSearch => self.act(Action::Ct(pins::CtAction::SearchSubmit)), Focus::QuickSearch => self.act(Action::Rech(recherche::RA::Enter)), Focus::CreerNom | Focus::CreerLien => self.creer_enter(), Focus::MedQuestion | Focus::MedRep(_) | Focus::MedNom | Focus::MedMsg | Focus::MedFiltre => self.medias_enter(), Focus::EvtNom | Focus::EvtDesc | Focus::EvtLieu => self.evts_enter(), Focus::SalonNom | Focus::SalonSujet => self.salons_enter(), Focus::CandChamp => self.cand_enter(), _ => {} },
             Input::Back => { self.back(); }
             Input::Pinch { .. } => {}
         }
@@ -775,6 +781,7 @@ impl App {
             Focus::MedRep(_) | Focus::MedNom | Focus::MedMsg | Focus::MedFiltre => Some((0, self.medias_texte_lire()?)),
             Focus::Modale(i) => Some((0, self.slash.modale.as_ref()?.champs.get(i)?.valeur.clone())),
             Focus::DossierNom => Some((0, self.gui.dossier_nom.clone())),
+            Focus::EmojiNom => Some((0, self.emo_texte()?)),
             Focus::ModoRaison => Some((0, self.modo.raison.clone())),
             Focus::ModoPseudo => Some((0, self.modo.pseudo.clone())),
             Focus::None => None,
@@ -798,7 +805,7 @@ impl App {
         }
     }
     fn focused_text(&mut self) -> Option<&mut String> {
-        match self.focus { Focus::Composer => Some(&mut self.composer), Focus::MembresRecherche => Some(&mut self.gui.mb.query), Focus::LoginInstance => Some(&mut self.instance), Focus::LoginId => Some(&mut self.login_id), Focus::LoginPassword => Some(&mut self.login_pw), Focus::Mfa => Some(&mut self.mfa_code), Focus::Insc => self.acc_texte_mut(), Focus::Search => Some(&mut self.ux.search), Focus::AddFriend => Some(&mut self.friends.query), Focus::AmisRecherche => Some(&mut self.friends.search), Focus::NouveauMsg => Some(&mut self.friends.nm_query), Focus::Compte(i) => self.champ_mut(i), Focus::CustomStatus => Some(&mut self.set.custom), Focus::ChatSearch => Some(&mut self.ct.query), Focus::ShareSearch => Some(&mut self.liens.query), Focus::QuickSearch => Some(&mut self.rech.query), Focus::CreerNom => Some(&mut self.creer.nom), Focus::SalonNom => Some(&mut self.salons.nom), Focus::SalonSujet => Some(&mut self.salons.sujet), Focus::CreerLien => Some(&mut self.creer.lien), Focus::EvtNom => self.evts.cr.as_mut().map(|k| &mut k.nom), Focus::EvtDesc => self.evts.cr.as_mut().map(|k| &mut k.desc), Focus::EvtLieu => self.evts.cr.as_mut().map(|k| &mut k.lieu), Focus::CandChamp => self.cand_texte_mut(), Focus::MedQuestion | Focus::MedRep(_) | Focus::MedNom | Focus::MedMsg | Focus::MedFiltre => self.medias_texte(), Focus::Modale(i) => self.modale_texte(i), Focus::DossierNom => Some(&mut self.gui.dossier_nom), Focus::ModoRaison => Some(&mut self.modo.raison), Focus::ModoPseudo => Some(&mut self.modo.pseudo), Focus::PsNick | Focus::PsBio | Focus::PsPronoms => self.ps_texte_mut(), Focus::None => None }
+        match self.focus { Focus::Composer => Some(&mut self.composer), Focus::MembresRecherche => Some(&mut self.gui.mb.query), Focus::LoginInstance => Some(&mut self.instance), Focus::LoginId => Some(&mut self.login_id), Focus::LoginPassword => Some(&mut self.login_pw), Focus::Mfa => Some(&mut self.mfa_code), Focus::Insc => self.acc_texte_mut(), Focus::Search => Some(&mut self.ux.search), Focus::AddFriend => Some(&mut self.friends.query), Focus::AmisRecherche => Some(&mut self.friends.search), Focus::NouveauMsg => Some(&mut self.friends.nm_query), Focus::Compte(i) => self.champ_mut(i), Focus::CustomStatus => Some(&mut self.set.custom), Focus::ChatSearch => Some(&mut self.ct.query), Focus::ShareSearch => Some(&mut self.liens.query), Focus::QuickSearch => Some(&mut self.rech.query), Focus::CreerNom => Some(&mut self.creer.nom), Focus::SalonNom => Some(&mut self.salons.nom), Focus::SalonSujet => Some(&mut self.salons.sujet), Focus::CreerLien => Some(&mut self.creer.lien), Focus::EvtNom => self.evts.cr.as_mut().map(|k| &mut k.nom), Focus::EvtDesc => self.evts.cr.as_mut().map(|k| &mut k.desc), Focus::EvtLieu => self.evts.cr.as_mut().map(|k| &mut k.lieu), Focus::CandChamp => self.cand_texte_mut(), Focus::MedQuestion | Focus::MedRep(_) | Focus::MedNom | Focus::MedMsg | Focus::MedFiltre => self.medias_texte(), Focus::Modale(i) => self.modale_texte(i), Focus::DossierNom => Some(&mut self.gui.dossier_nom), Focus::EmojiNom => Some(self.emo_texte_mut()), Focus::ModoRaison => Some(&mut self.modo.raison), Focus::ModoPseudo => Some(&mut self.modo.pseudo), Focus::PsNick | Focus::PsBio | Focus::PsPronoms => self.ps_texte_mut(), Focus::None => None }
     }
     fn scroll_target_at(&self, x: f32, y: f32) -> ScrollTarget {
         if self.screen == Screen::Comptes { return ScrollTarget::Comptes; }
@@ -908,6 +915,7 @@ impl App {
             Action::Accueil(a) => self.acc_act(a),
             Action::Modo(a) => self.modo_act(a),
             Action::Ps(a) => self.ps_act(a),
+            Action::Emo(a) => self.emo_act(a),
             Action::Medias(a) => self.medias_act(a),
             Action::Evts(a) => self.evts_act(a),
             Action::Cand(a) => self.cand_act(a),

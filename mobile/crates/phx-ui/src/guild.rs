@@ -21,7 +21,7 @@ pub(crate) enum GA {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(crate) enum Sheet { Main, Rail, Folder, FolderSettings, Sourdine, Notifs, ConfirmLeave, Invite, InviteSettings }
+pub(crate) enum Sheet { Main, Rail, Folder, FolderSettings, Sourdine, Notifs, ConfirmLeave, Invite, InviteSettings, EmojiAjout, EmojiSuppr }
 
 #[derive(Clone)]
 pub(crate) struct MemberRow { pub(crate) user: User, pub(crate) nick: Option<String>, pub(crate) roles: Vec<Id>, pub(crate) status: String, pub(crate) activity: Option<String> }
@@ -188,6 +188,7 @@ impl App {
                 Sheet::FolderSettings => { self.gui.sheet = Some((g, Sheet::Folder)); if self.focus == Focus::DossierNom { self.focus = Focus::None; } }
                 Sheet::Notifs | Sheet::ConfirmLeave => self.gui.sheet = Some((g, if self.gui.depuis_rail { Sheet::Rail } else { Sheet::Main })),
                 Sheet::InviteSettings => self.guild_act(GA::BackInvite),
+                Sheet::EmojiAjout | Sheet::EmojiSuppr => self.emo_fermer(g),
                 Sheet::Main | Sheet::Rail | Sheet::Folder | Sheet::Invite => self.gui.anim.target = 0.0,
             }
             return true;
@@ -599,12 +600,12 @@ impl App {
         if self.gui.sheet.is_some() { self.draw_guild_sheet(c); }
     }
 
-    fn sheet_frame(&mut self, c: &Canvas, content_h: f32) -> f32 {
+    pub(crate) fn sheet_frame(&mut self, c: &Canvas, content_h: f32) -> f32 {
         let p = self.gui.anim.value;
         let (var, max) = match self.gui.sheet.map(|s| s.1) {
             Some(Sheet::Invite) => (1u8, self.gui.members_scroll.max),
             Some(Sheet::Main) => (2, 0.0), Some(Sheet::Rail) => (3, 0.0), Some(Sheet::Notifs) => (4, 0.0), Some(Sheet::Sourdine) => (5, 0.0),
-            Some(Sheet::ConfirmLeave) => (6, 0.0), Some(Sheet::Folder) => (7, 0.0), _ => (0, 0.0),
+            Some(Sheet::ConfirmLeave) => (6, 0.0), Some(Sheet::Folder) => (7, 0.0), Some(Sheet::EmojiAjout | Sheet::EmojiSuppr) => (8, 0.0), _ => (0, 0.0),
         };
         self.tiroir_cadre(c, super::tiroir::Cle::Guilde(var), p, super::tiroir::Dim::fixe(content_h + self.inset_bottom), max, Action::Guild(GA::Close), Action::Guild(GA::Neutral), self.theme.c("background-surface-high"), 24.0)
     }
@@ -638,12 +639,13 @@ impl App {
         let Some((gid, sheet)) = self.gui.sheet else { return };
         if sheet == Sheet::Folder { self.draw_folder_sheet(c, gid); return; }
         if sheet == Sheet::FolderSettings { self.draw_folder_settings(c, gid); return; }
+        if matches!(sheet, Sheet::EmojiAjout | Sheet::EmojiSuppr) { self.emo_dessiner(c, sheet); return; }
         let Some(g) = self.store.guild(gid).cloned() else { self.gui.sheet = None; return };
         let w = self.w;
         match sheet {
             Sheet::Main => self.draw_tiroir_srv(c, &g),
             // Menu d'un appui long sur une icône du rail (structure supposée d'après l'appli officielle 2025)
-            Sheet::Folder | Sheet::FolderSettings => {}
+            Sheet::Folder | Sheet::FolderSettings | Sheet::EmojiAjout | Sheet::EmojiSuppr => {}
             Sheet::Rail => {
                 let is_owner = self.store.me.as_ref().map(|m| m.id == g.owner_id).unwrap_or(false);
                 let peut_inviter = self.invite_channel(gid).is_some();

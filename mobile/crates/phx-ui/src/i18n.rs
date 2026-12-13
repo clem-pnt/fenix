@@ -76,7 +76,7 @@ mod tests {
     /// Les modèles dynamiques ou les données de démonstration listés ici sont volontairement exclus.
     const SANS_TRADUCTION: &[&str] = &[
         "Atelier des Lilas", "Sortie vélo au lac", "Parking du lac", "Chez Clem, 12 rue des Lilas",
-        "{serveur}", "salon-inconnu", "nouveau-salon", "nom-du-salon", "salon", "serveur",
+        "{serveur}", "nom_de_l_emoji", "salon-inconnu", "nouveau-salon", "nom-du-salon", "salon", "serveur",
         // identifiants d'API et libellés d'accessibilité / de débogage
         "message_notifications", "delete_message_seconds", "dessin d'un message", "mise en page d'un message",
         "{} (message {})", "{} (message {}, type {})", "1 salon",
