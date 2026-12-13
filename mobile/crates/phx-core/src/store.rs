@@ -333,7 +333,7 @@ impl Store {
             }
             Event::Disconnected(_) => self.connected = false,
             Event::MeUpdated(u) => self.actualiser_compte(u),
-            Event::PasswordRequired | Event::IndexCommandes { .. } | Event::ProfilEnregistre | Event::MembreModifie { .. } | Event::AccountError(_) | Event::JetonRenouvele(_) => {}
+            Event::PasswordRequired | Event::IndexCommandes { .. } | Event::ProfilEnregistre | Event::MembreModifie { .. } | Event::EmojiResultat { .. } | Event::AccountError(_) | Event::JetonRenouvele(_) => {}
             Event::GuildEvents { guild, events } => { if let Some(v) = events { self.set_events(guild, v); } }
             Event::EventRsvpFailed { guild, event, on } => { self.set_rsvp(guild, event, !on); }
             Event::Dispatch { t, d } => self.dispatch(&t, d),

@@ -303,9 +303,9 @@ impl App {
 
     fn header(&mut self, c: &Canvas, title: &str, back: Action, right_w: f32) {
         let top = self.inset_top;
-        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("ig-soft"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), back));
-        ui::label_vc(c, &self.text, title, 56.0, top, HDR, self.st(17.0, 800, "mobile-text-heading-primary"), self.w - 72.0 - right_w);
+        ui::label_vc(c, &self.text, title, 56.0, top, HDR, self.st(17.0, 800, "ig-text"), self.w - 72.0 - right_w);
     }
 
     /// Rend `friends.toast` : message éphémère « Bientôt ».
@@ -318,7 +318,7 @@ impl App {
     fn draw_friends(&mut self, c: &Canvas) {
         let (w, h) = (self.w, self.h);
         let top = self.inset_top;
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lowest"));
+        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("ig-bg"));
         let list_top = top + HDR + 50.0;
         let bottom = h - self.inset_bottom;
         c.save();
@@ -328,24 +328,29 @@ impl App {
         // carte « Demandes d'amis »
         let (n_in, n_out) = (self.friend_list(3).len(), self.friend_list(4).len());
         let r = Rect::from_xywh(16.0, y, w - 32.0, 60.0);
-        ui::rrect(c, r, 14.0, self.theme.c("background-surface-high"));
-        self.icons.draw(c, "SendMessageIcon", 34.0, y + 18.0, 24.0, self.theme.c("icon-strong"));
-        ui::label_bl(c, &self.text, "Demandes d'amis", 71.0, y + 26.0, self.st(15.5, 600, "text-strong"), w - 140.0);
-        ui::label_bl(c, &self.text, &format!("{n_in} reçue(s) • {n_out} envoyée(s)"), 71.0, y + 46.0, self.st(12.8, 500, "text-muted"), w - 140.0);
-        self.icons.draw(c, "ChevronSmallRightIcon", w - 16.0 - 14.0 - 22.0, y + 19.0, 22.0, self.theme.c("icon-muted"));
+        ui::rrect(c, r, 18.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, r.with_inset((0.5, 0.5)), 18.0, 1.0, self.theme.c("ig-line"));
+        let ri = Rect::from_xywh(28.0, y + 14.0, 32.0, 32.0);
+        ui::rrect(c, ri, 10.0, self.theme.c("ig-surface2"));
+        self.icons.draw(c, "SendMessageIcon", ri.left + 7.5, ri.top + 7.5, 17.0, self.theme.c("ig-accent"));
+        ui::label_bl(c, &self.text, "Demandes d'amis", 71.0, y + 26.0, self.st(15.5, 600, "ig-text"), w - 140.0);
+        ui::label_bl(c, &self.text, &crate::i18n::tr_avec("{n_in} reçue(s) • {n_out} envoyée(s)", &[("{n_in}", &n_in.to_string()), ("{n_out}", &n_out.to_string())]), 71.0, y + 46.0, self.st(12.8, 500, "ig-muted"), w - 140.0);
+        self.icons.draw(c, "ChevronSmallRightIcon", w - 16.0 - 14.0 - 22.0, y + 19.0, 22.0, self.theme.c("ig-muted"));
         self.hits.push((r, Action::Friends(FA::OpenRequests)));
         y += 60.0;
         let groupes = self.amis_groupes();
         if groupes.is_empty() {
             let msg = if self.friends.search.is_empty() { "Tu n'as pas encore d'amis. Ajoute des amis grâce à leur nom d'utilisateur !" } else { "Aucun ami ne correspond à ta recherche." };
-            ui::label_centered(c, &self.text, msg, Rect::from_xywh(32.0, y + 60.0, w - 64.0, 60.0), self.st(16.0, 500, "text-muted"), Some(3));
+            ui::label_centered(c, &self.text, msg, Rect::from_xywh(32.0, y + 60.0, w - 64.0, 60.0), self.st(16.0, 500, "ig-muted"), Some(3));
             y += 140.0;
         }
         for (lettre, list) in &groupes {
-            ui::label_vc(c, &self.text, lettre, 16.0, y, 52.0, self.st(18.0, 500, "text-muted"), w - 32.0);
+            ui::label_vc(c, &self.text, lettre, 16.0, y, 52.0, self.st(18.0, 500, "ig-muted"), w - 32.0);
             y += 52.0;
             let n = list.len();
-            ui::rrect(c, Rect::from_xywh(16.0, y, w - 32.0, n as f32 * ROW), 14.0, self.theme.c("background-surface-high"));
+            let carte = Rect::from_xywh(16.0, y, w - 32.0, n as f32 * ROW);
+            ui::rrect(c, carte, 18.0, self.theme.c("ig-surface"));
+            ui::stroke_rrect(c, carte.with_inset((0.5, 0.5)), 18.0, 1.0, self.theme.c("ig-line"));
             for (i, u) in list.iter().enumerate() {
                 if y + ROW > list_top && y < bottom { self.friend_row(c, u, y, i + 1 < n, 1); }
                 y += ROW;
@@ -355,25 +360,26 @@ impl App {
         c.restore();
 
         // ---- en-tête et recherche (fixes)
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("background-base-lowest"));
-        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
+        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("ig-bg"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("ig-soft"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Friends(FA::Close)));
-        let st = self.st(13.8, 600, "text-brand");
+        let st = self.st(13.8, 600, "ig-accent");
         let lw = ui::measure(&self.text, "Ajouter des amis", st).0;
         let lx = w - 26.0 - lw;
         ui::label_vc(c, &self.text, "Ajouter des amis", lx, top, HDR, st, lw + 4.0);
         self.hits.push((Rect::from_xywh(lx - 10.0, top, lw + 36.0, HDR), Action::Friends(FA::OpenAdd)));
-        let tst = self.st(17.0, 800, "mobile-text-heading-primary");
+        let tst = self.st(17.0, 800, "ig-text");
         let tw = ui::measure(&self.text, "Amis", tst).0;
         ui::label_vc(c, &self.text, "Amis", lx - 12.0 - tw, top, HDR, tst, tw + 4.0);
         let sr = Rect::from_xywh(16.0, top + HDR, w - 32.0, 38.5);
-        ui::stroke_rrect(c, sr.with_inset((0.5, 0.5)), 9.0, 1.0, Color::from_argb(40, 255, 255, 255));
-        self.icons.draw(c, "MagnifyingGlassIcon", sr.left + 12.0, sr.top + 8.0, 22.0, self.theme.c("icon-muted"));
+        ui::rrect(c, sr, 13.0, self.theme.c("ig-surface2"));
+        ui::stroke_rrect(c, sr.with_inset((0.5, 0.5)), 13.0, 1.0, self.theme.c(if self.focus == Focus::AmisRecherche { "ig-accent" } else { "ig-line" }));
+        self.icons.draw(c, "MagnifyingGlassIcon", sr.left + 12.0, sr.top + 8.0, 22.0, self.theme.c("ig-muted"));
         let focused = self.focus == Focus::AmisRecherche;
         let q = self.friends.search.clone();
-        let tw = if q.is_empty() { ui::label_vc(c, &self.text, "Rechercher", sr.left + 44.0, sr.top, 38.0, self.st(14.3, 500, "input-placeholder-text-default"), sr.width() - 56.0); 0.0 }
-            else { ui::label_vc(c, &self.text, &q, sr.left + 44.0, sr.top, 38.0, self.st(14.3, 500, "input-text-default"), sr.width() - 56.0) };
-        if focused && self.blink_on() { ui::fill(c, Rect::from_xywh(sr.left + 44.0 + tw + 1.0, sr.top + 9.0, 1.5, 20.0), self.theme.c("text-default")); }
+        let tw = if q.is_empty() { ui::label_vc(c, &self.text, "Rechercher", sr.left + 44.0, sr.top, 38.0, self.st(14.3, 500, "ig-muted"), sr.width() - 56.0); 0.0 }
+            else { ui::label_vc(c, &self.text, &q, sr.left + 44.0, sr.top, 38.0, self.st(14.3, 500, "ig-text"), sr.width() - 56.0) };
+        if focused && self.blink_on() { ui::fill(c, Rect::from_xywh(sr.left + 44.0 + tw + 1.0, sr.top + 9.0, 1.5, 20.0), self.theme.c("ig-text")); }
         self.hits.push((sr, Action::Focus(Focus::AmisRecherche)));
     }
 
@@ -381,7 +387,7 @@ impl App {
     fn draw_requests(&mut self, c: &Canvas) {
         let (w, h) = (self.w, self.h);
         let top = self.inset_top;
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("background-base-lowest"));
+        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, h), self.theme.c("ig-bg"));
         let tab = self.friends.rtab;
         let list = self.friend_list(if tab == RTab::Received { 3 } else { 4 });
         let seg_top = top + HDR + 7.5;
@@ -392,14 +398,16 @@ impl App {
         let mut y = list_top - self.friends.rsc.offset;
         let start = y;
         if list.is_empty() {
-            let (msg, art) = if tab == RTab::Received { ("Tu n'as aucune demande d'ami en attente. Voici Wumpus pour l'instant.", y + 60.0) } else { ("Tu n'as envoyé aucune nouvelle demande d'ami. Voici Wumpus pour l'instant.", y + 60.0) };
+            let (msg, art) = if tab == RTab::Received { ("Tu n'as aucune demande d'ami en attente.", y + 60.0) } else { ("Tu n'as envoyé aucune nouvelle demande d'ami.", y + 60.0) };
             self.draw_canape(c, w / 2.0, art);
-            let p = text::simple(&self.text, msg, self.st(16.5, 600, "text-default"), w - 48.0, Some(4), TextAlign::Center);
+            let p = text::simple(&self.text, msg, self.st(16.5, 600, "ig-text"), w - 48.0, Some(4), TextAlign::Center);
             p.paint(c, (24.0, art + 172.0));
             y += 300.0;
         } else {
             let n = list.len();
-            ui::rrect(c, Rect::from_xywh(16.0, y, w - 32.0, n as f32 * ROW), 14.0, self.theme.c("background-surface-high"));
+            let carte = Rect::from_xywh(16.0, y, w - 32.0, n as f32 * ROW);
+            ui::rrect(c, carte, 18.0, self.theme.c("ig-surface"));
+            ui::stroke_rrect(c, carte.with_inset((0.5, 0.5)), 18.0, 1.0, self.theme.c("ig-line"));
             for (i, u) in list.iter().enumerate() {
                 if y + ROW > list_top && y < bottom { self.friend_row(c, u, y, i + 1 < n, if tab == RTab::Received { 3 } else { 4 }); }
                 y += ROW;
@@ -408,26 +416,25 @@ impl App {
         self.friends.rsc.max = (y - start + 24.0 - (bottom - list_top)).max(0.0);
         c.restore();
         // ---- fixes : en-tête, onglets, « Tout effacer »
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("background-base-lowest"));
-        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, top + HDR), self.theme.c("background-surface-high"));
-        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-default"));
+        ui::fill(c, Rect::from_xywh(0.0, 0.0, w, list_top), self.theme.c("ig-bg"));
+        self.icons.draw(c, "ArrowLeftIcon", 16.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("ig-soft"));
         self.hits.push((Rect::from_xywh(0.0, top, 56.0, HDR), Action::Friends(FA::CloseRequests)));
-        ui::label_centered(c, &self.text, "Demandes d'amis", Rect::from_xywh(56.0, top, w - 112.0, HDR), self.st(17.0, 800, "mobile-text-heading-primary"), Some(1));
-        self.icons.draw(c, "SettingsIcon", w - 16.0 - 24.0 - 6.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("icon-strong"));
+        ui::label_centered(c, &self.text, "Demandes d'amis", Rect::from_xywh(56.0, top, w - 112.0, HDR), self.st(17.0, 800, "ig-text"), Some(1));
+        self.icons.draw(c, "SettingsIcon", w - 16.0 - 24.0 - 6.0, top + (HDR - 24.0) / 2.0, 24.0, self.theme.c("ig-soft"));
         self.hits.push((Rect::from_xywh(w - 64.0, top, 64.0, HDR), Action::Friends(FA::Reglages)));
         let seg = Rect::from_xywh(16.0, seg_top, w - 32.0, 43.0);
-        ui::rrect(c, seg, 15.0, self.theme.c("background-surface-high"));
-        ui::stroke_rrect(c, seg.with_inset((0.5, 0.5)), 15.0, 1.0, Color::from_argb(30, 255, 255, 255));
+        ui::rrect(c, seg, 15.0, self.theme.c("ig-surface"));
+        ui::stroke_rrect(c, seg.with_inset((0.5, 0.5)), 15.0, 1.0, self.theme.c("ig-line"));
         let half = (seg.width() - 8.0) / 2.0;
         for (i, (t, label)) in [(RTab::Received, "Reçue(s)"), (RTab::Sent, "Envoyé(s)")].into_iter().enumerate() {
             let r = Rect::from_xywh(seg.left + 4.0 + i as f32 * half, seg.top + 4.0, half, 35.0);
             let sel = tab == t;
-            if sel { ui::rrect(c, r, 11.0, self.theme.c("background-mod-strong")); }
-            ui::label_centered(c, &self.text, label, r, self.st(15.5, 600, if sel { "text-strong" } else { "text-muted" }), Some(1));
+            if sel { self.fond_secondaire(c, r, 11.0); }
+            ui::label_centered(c, &self.text, label, r, self.st(15.5, 600, if sel { "ig-text" } else { "ig-muted" }), Some(1));
             self.hits.push((r, Action::Friends(FA::Tab(t))));
         }
         if tab == RTab::Received && !list.is_empty() {
-            let st = self.st(15.5, 600, "text-brand");
+            let st = self.st(15.5, 600, "ig-accent");
             let lw = ui::measure(&self.text, "Tout effacer", st).0;
             let r = Rect::from_xywh(w - 36.0 - lw, seg.bottom + 13.0, lw + 20.0, 40.0);
             ui::label_vc(c, &self.text, "Tout effacer", r.left + 10.0, r.top, 40.0, st, lw + 4.0);
@@ -435,17 +442,17 @@ impl App {
         }
     }
 
-    /// Illustration sobre d'état vide : canapé violet, coussin rose, silhouette bleue (dessin maison, pas l'image officielle).
+    /// Illustration sobre d'état vide : canapé terracotta, coussin ambre, silhouette canard (dessin maison, pas l'image officielle).
     fn draw_canape(&mut self, c: &Canvas, cx: f32, y: f32) {
         let col = |r: u8, g: u8, b: u8| Color::from_rgb(r, g, b);
         let (l, wd) = (cx - 125.0, 250.0);
-        ui::rrect(c, Rect::from_xywh(l + 30.0, y + 36.0, wd - 60.0, 70.0), 16.0, col(100, 40, 200));
-        ui::rrect(c, Rect::from_xywh(l, y + 66.0, 40.0, 76.0), 20.0, col(125, 50, 225));
-        ui::rrect(c, Rect::from_xywh(l + wd - 40.0, y + 66.0, 40.0, 76.0), 20.0, col(125, 50, 225));
-        ui::rrect(c, Rect::from_xywh(l + 20.0, y + 106.0, wd - 40.0, 40.0), 10.0, col(150, 60, 245));
-        ui::rrect(c, Rect::from_xywh(l + 25.0, y + 146.0, wd - 50.0, 8.0), 4.0, col(25, 20, 90));
-        ui::rrect(c, Rect::from_xywh(l + wd - 100.0, y + 40.0, 40.0, 56.0), 6.0, col(235, 50, 170));
-        ui::rrect(c, Rect::from_xywh(l + 55.0, y + 82.0, 50.0, 34.0), 14.0, col(120, 130, 235));
+        ui::rrect(c, Rect::from_xywh(l + 30.0, y + 36.0, wd - 60.0, 70.0), 16.0, col(176, 74, 52));
+        ui::rrect(c, Rect::from_xywh(l, y + 66.0, 40.0, 76.0), 20.0, col(205, 92, 66));
+        ui::rrect(c, Rect::from_xywh(l + wd - 40.0, y + 66.0, 40.0, 76.0), 20.0, col(205, 92, 66));
+        ui::rrect(c, Rect::from_xywh(l + 20.0, y + 106.0, wd - 40.0, 40.0), 10.0, col(231, 111, 81));
+        ui::rrect(c, Rect::from_xywh(l + 25.0, y + 146.0, wd - 50.0, 8.0), 4.0, col(60, 30, 28));
+        ui::rrect(c, Rect::from_xywh(l + wd - 100.0, y + 40.0, 40.0, 56.0), 6.0, col(233, 160, 59));
+        ui::rrect(c, Rect::from_xywh(l + 55.0, y + 82.0, 50.0, 34.0), 14.0, col(47, 143, 157));
         ui::circle(c, l + 78.0, y + 52.0, 24.0, self.theme.c("ig-accent"));
         ui::circle(c, l + 70.0, y + 48.0, 2.5, col(20, 20, 40));
         ui::circle(c, l + 88.0, y + 48.0, 2.5, col(20, 20, 40));
@@ -467,14 +474,14 @@ impl App {
         self.hits.push((Rect::from_xywh(16.0, y, w - 32.0, ROW), Action::Friends(FA::Profile(u.id))));
         self.draw_display_name(c, u, tx, base, 16.5, maxw);
         if kind != 1 {
-            ui::label_bl(c, &self.text, &u.username, tx, y + 47.0, self.st(13.5, 500, "text-muted"), maxw);
+            ui::label_bl(c, &self.text, &u.username, tx, y + 47.0, self.st(13.5, 500, "ig-muted"), maxw);
         } else if let Some((icone, texte)) = sub {
             let mut x = tx;
-            let vert = self.theme.c("status-positive");
+            let vert = self.theme.c("ig-ok");
             if let Some(i) = icone { self.icons.draw(c, i, x, y + 34.0, 15.0, vert); x += 20.0; }
-            ui::label_bl(c, &self.text, &texte, x, y + 47.0, self.st(13.5, 500, "text-muted"), w - 16.0 - btns_w - x);
+            ui::label_bl(c, &self.text, &texte, x, y + 47.0, self.st(13.5, 500, "ig-muted"), w - 16.0 - btns_w - x);
         }
-        let fg = self.theme.c("icon-default");
+        let fg = self.theme.c("ig-soft");
         match kind {
             1 => {
                 self.icons.draw(c, "PhoneCallIcon", 220.0, cy - 9.0, 18.0, fg);
@@ -486,8 +493,8 @@ impl App {
                 self.icons.draw(c, "XLargeIcon", 220.0, cy - 9.0, 18.0, fg);
                 self.hits.push((Rect::from_xywh(207.0, y, 44.0, ROW), Action::Friends(FA::Remove(u.id))));
                 let g = Rect::from_xywh(256.0, cy - 15.5, 31.0, 31.0);
-                ui::rrect(c, g, 8.0, Color::from_rgb(20, 134, 58));
-                self.icons.draw(c, "CheckmarkLargeIcon", g.left + 5.5, g.top + 5.5, 20.0, Color::WHITE);
+                self.fond_primaire(c, g, 10.0);
+                self.icons.draw(c, "CheckmarkLargeIcon", g.left + 5.5, g.top + 5.5, 20.0, self.theme.c("ig-on-accent"));
                 self.hits.push((g.with_outset((8.0, 8.0)), Action::Friends(FA::Accept(u.id))));
             }
             _ => {
@@ -495,7 +502,7 @@ impl App {
                 self.hits.push((Rect::from_xywh(249.0, y, 50.0, ROW), Action::Friends(FA::Remove(u.id))));
             }
         }
-        if sep { ui::fill(c, Rect::from_xywh(tx, y + ROW - 0.5, w - 16.0 - tx, 0.6), self.theme.c("background-mod-subtle")); }
+        if sep { ui::fill(c, Rect::from_xywh(tx, y + ROW - 0.5, w - 16.0 - tx, 0.6), self.theme.c("ig-line")); }
     }
 
     /// Sous-ligne d'un ami : (icône jeu / musique, texte) — jeu, écoute, ou statut personnalisé (emoji inclus).

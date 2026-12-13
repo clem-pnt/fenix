@@ -205,6 +205,10 @@ pub enum Command {
     Bloquer { user: Id, bloquer: bool },
     /// Profil de serveur : PATCH /guilds/{id}/members/@me (`nick` certain ; `bio`, `pronouns`, `avatar`, `banner` supposés, Nitro).
     PatchMembre { guild: Id, body: Value },
+    /// Ajoute un émoji personnalisé : POST /guilds/{id}/emojis {name, image (data URI)} ; réponse `Event::EmojiResultat`.
+    AjouterEmoji { guild: Id, nom: String, image: String },
+    /// Supprime un émoji personnalisé : DELETE /guilds/{id}/emojis/{emoji} ; réponse `Event::EmojiResultat`.
+    SupprimerEmoji { guild: Id, emoji: Id },
     /// Déconnexion : POST /auth/logout puis fermeture de la gateway.
     Logout { jeton: String },
     /// Mentions récentes (onglet Notifications).
@@ -332,6 +336,8 @@ pub enum Event {
     ProfilEnregistre,
     /// Résultat de `PatchMembre` (profil par serveur).
     MembreModifie { guild: Id, result: Result<(), String> },
+    /// Résultat de `AjouterEmoji` (`supprime` faux) ou `SupprimerEmoji` (`supprime` vrai).
+    EmojiResultat { guild: Id, supprime: bool, result: Result<(), String> },
     JetonRenouvele(String),
     LoginOk { token: String },
     InstructionsEnvoyees,
@@ -847,6 +853,16 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                     Err(e) => emit(Event::SettingsError(e)),
                 }
             }
+            Command::AjouterEmoji { guild, nom, image } => {
+                let req = api.req("POST", &format!("/guilds/{}/emojis", guild.0)).json(&serde_json::json!({ "name": nom, "image": image }));
+                let result = emoji_reponse(api.call(req, true).await, "Ajout refusé");
+                emit(Event::EmojiResultat { guild, supprime: false, result });
+            }
+            Command::SupprimerEmoji { guild, emoji } => {
+                let req = api.req("DELETE", &format!("/guilds/{}/emojis/{}", guild.0, emoji.0));
+                let result = emoji_reponse(api.call(req, true).await, "Suppression refusée");
+                emit(Event::EmojiResultat { guild, supprime: true, result });
+            }
             Command::PatchMembre { guild, body } => {
                 let req = api.req("PATCH", &format!("/guilds/{}/members/@me", guild.0)).json(&body);
                 let result = match api.call(req, true).await {
@@ -1249,6 +1265,18 @@ impl Limiter {
 }
 
 fn fnv(s: &str) -> u64 { s.bytes().fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3)) }
+
+/// Réponse d'une commande d'émoji : succès, ou message de l'instance (`message`), sinon `defaut` et le code.
+fn emoji_reponse(r: Result<net::HttpResp, String>, defaut: &str) -> Result<(), String> {
+    match r {
+        Ok(r) if r.ok() => Ok(()),
+        Ok(r) => {
+            let v: Value = r.json().unwrap_or_default();
+            Err(v["message"].as_str().map(String::from).unwrap_or_else(|| format!("{defaut} ({}).", r.status)))
+        }
+        Err(e) => Err(e),
+    }
+}
 
 fn urlencode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()

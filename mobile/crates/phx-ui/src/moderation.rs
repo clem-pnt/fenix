@@ -419,7 +419,7 @@ impl App {
             }
             Vue::Bannir => {
                 b.push(Bloc::Titre(format!("Bannir {nom}")));
-                b.push(Bloc::Texte(format!("{nom} sera banni(e) de « {serveur} » et ne pourra pas revenir tant que le bannissement n'est pas levé.")));
+                b.push(Bloc::Texte(crate::i18n::tr_avec("{nom} sera banni(e) de « {serveur} » et ne pourra pas revenir tant que le bannissement n'est pas levé.", &[("{nom}", &nom.to_string()), ("{serveur}", &serveur.to_string())])));
                 b.push(Bloc::Etiquette("Supprimer l'historique des messages".into()));
                 b.push(Bloc::Groupe(SUPPRESSION.iter().enumerate().map(|(i, (l, _))| Rangee { icone: "", label: (*l).into(), rouge: false, radio: Some(self.modo.suppr == i), case: None, a: MoA::Suppr(i) }).collect()));
                 b.extend(raison("Raison (facultative)"));
@@ -427,7 +427,7 @@ impl App {
             }
             Vue::Exclure => {
                 b.push(Bloc::Titre(format!("Exclure {nom} temporairement")));
-                b.push(Bloc::Texte(format!("{nom} ne pourra plus écrire, réagir ni parler en vocal pendant la durée choisie.")));
+                b.push(Bloc::Texte(crate::i18n::tr_avec("{nom} ne pourra plus écrire, réagir ni parler en vocal pendant la durée choisie.", &[("{nom}", &nom.to_string())])));
                 b.push(Bloc::Etiquette("Durée de l'exclusion".into()));
                 b.push(Bloc::Groupe(DUREES.iter().enumerate().map(|(i, (l, _))| Rangee { icone: "", label: (*l).into(), rouge: false, radio: Some(self.modo.duree == i), case: None, a: MoA::Duree(i) }).collect()));
                 b.extend(raison("Raison (facultative)"));
@@ -435,7 +435,7 @@ impl App {
             }
             Vue::RetirerExclusion => {
                 b.push(Bloc::Titre(format!("Retirer l'exclusion de {nom}")));
-                b.push(Bloc::Texte(format!("{nom} pourra de nouveau communiquer dans « {serveur} ».")));
+                b.push(Bloc::Texte(crate::i18n::tr_avec("{nom} pourra de nouveau communiquer dans « {serveur} ».", &[("{nom}", &nom.to_string()), ("{serveur}", &serveur.to_string())])));
                 b.extend(raison("Raison (facultative)"));
                 b.push(Bloc::Bouton { label: "Retirer l'exclusion".into(), critique: false, a: MoA::Confirmer }); b.push(annuler);
             }

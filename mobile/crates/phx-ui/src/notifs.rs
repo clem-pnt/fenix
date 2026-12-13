@@ -62,8 +62,8 @@ impl App {
             let noms: Vec<String> = demandes.iter().take(2).map(|r| r.user.display_name().to_string()).collect();
             let n = demandes.len();
             let texte = match n {
-                1 => format!("{} t'a envoyé une demande d'ami.", noms[0]),
-                2 => format!("{} et {} t'ont envoyé des demandes d'ami.", noms[0], noms[1]),
+                1 => crate::i18n::tr_avec("{} t'a envoyé une demande d'ami.", &[("{}", &noms[0])]),
+                2 => crate::i18n::tr_avec("{} et {} t'ont envoyé des demandes d'ami.", &[("{}", &noms[0]), ("{}", &noms[1])]),
                 _ => format!("{}, {} et {} autre{} t'ont envoyé des demandes d'ami.", noms[0], noms[1], n - 2, if n - 2 > 1 { "s" } else { "" }),
             };
             let p = text::simple(&self.text, &texte, self.st(15.5, 600, "text-strong"), tw, None, TextAlign::Left);
@@ -90,7 +90,7 @@ impl App {
         for m in &list {
             let u = self.store.users.get(&m.author.id).cloned().unwrap_or_else(|| m.author.clone());
             let wl = self.where_label(m.channel_id);
-            let tete = text::simple(&self.text, &format!("{} t'a mentionné dans {wl} :", u.display_name()), self.st(15.5, 600, "text-strong"), tw, None, TextAlign::Left);
+            let tete = text::simple(&self.text, &crate::i18n::tr_avec("{} t'a mentionné dans {wl} :", &[("{}", u.display_name()), ("{wl}", &wl)]), self.st(15.5, 600, "text-strong"), tw, None, TextAlign::Left);
             // contenu cité avec mentions colorées
             let base = Style::new(15.0, 400, self.theme.c("text-default")).lh(20.0);
             let mut cit: Vec<Paragraph> = vec![];

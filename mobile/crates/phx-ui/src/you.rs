@@ -131,7 +131,7 @@ impl App {
         for p in &paras { p.paint(c, (cr.left + 14.0, py)); py += p.height() + 4.0; }
         if !paras.is_empty() { py += 8.0; }
         self.icons.draw(c, "FireIcon", cr.left + 14.0, py + 2.0, 16.0, self.theme.c("ig-accent"));
-        ui::label_vc(c, &self.text, &format!("Membre depuis le {}", profile::short_date(me.id.timestamp_ms() as i64)), cr.left + 38.0, py, 20.0, self.st(13.0, 500, "ig-soft"), inner - 24.0);
+        ui::label_vc(c, &self.text, &crate::i18n::tr_avec("Membre depuis le {}", &[("{}", &profile::short_date(me.id.timestamp_ms() as i64))]), cr.left + 38.0, py, 20.0, self.st(13.0, 500, "ig-soft"), inner - 24.0);
         y = cr.bottom + 20.0;
         let content = y + off - (bas - h);
         self.you.scroll.max = (content - h).max(0.0);

@@ -45,6 +45,8 @@ pub(crate) struct Droits {
     pub evenements: bool,
     pub icone: bool,
     pub emojis: bool,
+    /// Peut ajouter et supprimer des émojis (MANAGE_EXPRESSIONS).
+    pub gerer_emojis: bool,
     /// Messages privés autorisés depuis ce serveur (les demandes de message sont grisées sinon).
     pub mp: bool,
     /// Demandes de message filtrées pour ce serveur.
@@ -108,7 +110,7 @@ pub(crate) fn sections(d: &Droits, masquer_muets: bool) -> Vec<Section> {
     let mut dev = vec![Ligne::new(Entree::CopierId, "Copier l'identifiant du serveur")];
     if d.icone { dev.push(Ligne::new(Entree::CopierIcone, "Copier le lien de l'image de l'icône du serveur")); }
     v.push(Section { titre: Some("Mode développeur"), contenu: Contenu::Lignes(dev) });
-    if d.emojis { v.push(Section { titre: Some("Émojis du serveur"), contenu: Contenu::Emojis }); }
+    if d.emojis || d.gerer_emojis { v.push(Section { titre: Some("Émojis du serveur"), contenu: Contenu::Emojis }); }
     v
 }
 
@@ -146,7 +148,7 @@ fn dimensions(contenu: f32, ecran_h: f32, inset_top: f32, inset_bottom: f32) -> 
 }
 
 struct MLigne { l: Ligne, titre: skia_safe::textlayout::Paragraph, sous: Option<skia_safe::textlayout::Paragraph>, h: f32 }
-enum MContenu { Lignes(Vec<MLigne>), Emojis(Vec<Emoji>, usize) }
+enum MContenu { Lignes(Vec<MLigne>), Emojis(Vec<Emoji>, usize, bool) }
 struct MSection { titre: Option<&'static str>, contenu: MContenu, h: f32 }
 
 impl App {
@@ -159,6 +161,7 @@ impl App {
             evenements: self.evts_peut_creer(g.id),
             icone: g.icon.is_some(),
             emojis: g.emojis.iter().any(|e| e.id.is_some()),
+            gerer_emojis: self.emo_peut(g),
             mp: !self.conf_ids(PRIV_RESTRICTED).contains(&g.id.0),
             demandes: self.conf_ids(PRIV_MSG_REQ).contains(&g.id.0),
             tous: self.store.guild_flags.get(&g.id).is_some_and(|f| f & FLAG_MONTRER_TOUS != 0),
@@ -201,9 +204,9 @@ impl App {
                 Contenu::Emojis => {
                     let es: Vec<Emoji> = g.emojis.iter().filter(|e| e.id.is_some()).cloned().collect();
                     let par_ligne = (((lw_base - 2.0 * MARGE + (EMOJI_PAS - EMOJI)) / EMOJI_PAS) as usize).max(1);
-                    let lignes = es.len().div_ceil(par_ligne);
+                    let lignes = (es.len() + d.gerer_emojis as usize).div_ceil(par_ligne);
                     let hc = 2.0 * 14.0 + lignes as f32 * EMOJI_PAS - (EMOJI_PAS - EMOJI);
-                    (MContenu::Emojis(es, par_ligne), hc.max(LIGNE_H))
+                    (MContenu::Emojis(es, par_ligne, d.gerer_emojis), hc.max(LIGNE_H))
                 }
             };
             ms.push(MSection { titre: s.titre, contenu, h: hc });
@@ -252,12 +255,22 @@ impl App {
                         ry += ml.h;
                     }
                 }
-                MContenu::Emojis(es, par_ligne) => {
+                MContenu::Emojis(es, par_ligne, gerer) => {
+                    let decal = gerer as usize;
+                    if gerer {
+                        let r = Rect::from_xywh(gr.left + MARGE, gr.top + 14.0, EMOJI, EMOJI);
+                        if r.bottom >= top && r.top <= h {
+                            ui::rrect(c, r, 8.0, self.theme.c("ig-surface2"));
+                            self.icons.draw(c, "PlusLargeIcon", r.left + 5.0, r.top + 5.0, 18.0, self.theme.c("ig-accent"));
+                            self.hits.push((r.with_outset((4.0, 4.0)), Action::Emo(emojis::EA::Ajouter)));
+                        }
+                    }
                     for (k, e) in es.iter().enumerate() {
-                        let (col, lig) = (k % par_ligne, k / par_ligne);
+                        let (col, lig) = ((k + decal) % par_ligne, (k + decal) / par_ligne);
                         let r = Rect::from_xywh(gr.left + MARGE + col as f32 * EMOJI_PAS, gr.top + 14.0 + lig as f32 * EMOJI_PAS, EMOJI, EMOJI);
                         if r.bottom < top || r.top > h { continue; }
                         self.dessiner_emoji(c, e.id.unwrap_or_default(), e.animated, r);
+                        if let (true, Some(id)) = (gerer, e.id) { self.hits.push((r.with_outset((4.0, 4.0)), Action::Emo(emojis::EA::Suppr(id)))); }
                     }
                 }
             }
@@ -326,7 +339,7 @@ mod tests {
     fn ids(s: &[Section]) -> Vec<Vec<Entree>> {
         s.iter().filter_map(|x| if let Contenu::Lignes(l) = &x.contenu { Some(l.iter().map(|l| l.id).collect()) } else { None }).collect()
     }
-    fn plein() -> Droits { Droits { proprietaire: false, communaute: true, gerer_salons: true, evenements: true, icone: true, emojis: true, mp: true, demandes: false, tous: false } }
+    fn plein() -> Droits { Droits { proprietaire: false, communaute: true, gerer_salons: true, evenements: true, icone: true, emojis: true, gerer_emojis: false, mp: true, demandes: false, tous: false } }
 
     #[test]
     fn composition_complete() {

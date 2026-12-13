@@ -1067,7 +1067,7 @@ impl App {
         let liste = match &self.set.sessions {
             None => { ui::label_vc(c, &self.text, "Chargement…", 16.0, y, 40.0, self.st(16.0, 400, "text-muted"), w - 32.0); return y + 60.0; }
             Some(Err(e)) => {
-                let p = text::simple(&self.text, &format!("{e} Touche pour réessayer."), self.st(16.0, 400, "text-feedback-critical").lh(20.0), w - 32.0, None, TextAlign::Left);
+                let p = text::simple(&self.text, &crate::i18n::tr_avec("{e} Touche pour réessayer.", &[("{e}", &e.to_string())]), self.st(16.0, 400, "text-feedback-critical").lh(20.0), w - 32.0, None, TextAlign::Left);
                 p.paint(c, Point::new(16.0, y));
                 self.hits.push((Rect::from_xywh(16.0, y, w - 32.0, p.height()), Action::Settings(SA::Appareils)));
                 return y + p.height() + 24.0;

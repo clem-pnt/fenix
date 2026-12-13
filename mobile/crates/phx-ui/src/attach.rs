@@ -63,6 +63,7 @@ impl App {
         if self.avatar_choisi(&files) { return; }
         if self.creer_icone_choisie(&files) { return; }
         if self.ps_image_choisie(&files) { return; }
+        if self.emo_choisi(&files) { return; }
         let Some(ch) = self.chat else { return };
         if self.attach.channel != Some(ch) { self.attach.drafts.clear(); self.attach.channel = Some(ch); }
         let depuis_galerie = self.gal_en_attente();

@@ -143,6 +143,7 @@ impl App {
     }
 
     pub(crate) fn rail_limiter(&mut self) {
+        self.emo_limiter();
         if let Focus::DossierNom = self.focus {
             if let Some((fin, _)) = self.gui.dossier_nom.char_indices().nth(NOM_MAX) { self.gui.dossier_nom.truncate(fin); }
         }

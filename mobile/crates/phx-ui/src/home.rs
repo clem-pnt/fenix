@@ -20,7 +20,7 @@ pub(crate) const DOCK_H: f32 = SV + 2.0 * DOCK_PAD;
 const BTN_R: f32 = SV_R;
 
 /// Couleurs des serveurs sans icône (palette de la maquette), choisies d'après l'identifiant.
-pub(crate) const TEINTES: [u32; 6] = [0xe76f51, 0x2a9d8f, 0x8e5cf7, 0xe9a03b, 0x3b82f6, 0xd6457a];
+pub(crate) const TEINTES: [u32; 6] = [0xe76f51, 0xe9a03b, 0xc25b3f, 0xd6457a, 0x6f9a7a, 0x2f8f9d];
 pub(crate) fn teinte(id: u64) -> Color { ui::rgb(TEINTES[((id >> 22) ^ id) as usize % TEINTES.len()]) }
 
 #[derive(Clone)]
@@ -569,7 +569,7 @@ impl App {
             let prefixe = if mine || is_group { format!("{who} : ") } else { String::new() };
             if m.kind == 1 {
                 let target = m.mentions.first().map(|u| u.display_name().to_string()).unwrap_or_default();
-                ui::label_bl(c, &self.text, &format!("{who} a ajouté {target} au groupe."), sx, sub_bl, sub_st, maxw);
+                ui::label_bl(c, &self.text, &crate::i18n::tr_avec("{who} a ajouté {target} au groupe.", &[("{who}", &who.to_string()), ("{target}", &target.to_string())]), sx, sub_bl, sub_st, maxw);
                 return;
             }
             let body = if m.content.is_empty() && !m.attachments.is_empty() {
