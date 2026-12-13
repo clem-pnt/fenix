@@ -91,6 +91,33 @@ public class PhoenixActivity extends NativeActivity {
         });
     }
 
+    // notifications push (Push.java), appelés par le code natif (crates/phx-android/src/push.rs)
+    public void pushActiver(String instance, String jeton) {
+        Push.activer(this, instance, jeton);
+        // permission demandée une fois d'office, et seulement si un distributeur peut servir
+        android.content.SharedPreferences p = getSharedPreferences("phx", MODE_PRIVATE);
+        if (!Push.permission(this) && !p.getBoolean("notif_demandee", false) && !Push.distributeurs(this).isEmpty()) {
+            p.edit().putBoolean("notif_demandee", true).apply();
+            runOnUiThread(() -> requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, Push.REQ_PERMISSION));
+        }
+    }
+    public void pushDesactiver() { Push.desactiver(this); }
+    public String pushEtat() { return Push.etat(this); }
+    /** Bouton « Autoriser » : nouvelle demande si Android l'accepte encore, sinon réglages de notification de l'appli. */
+    public void pushPermission() {
+        runOnUiThread(() -> {
+            if (android.os.Build.VERSION.SDK_INT >= 33 && (shouldShowRequestPermissionRationale("android.permission.POST_NOTIFICATIONS")
+                    || !getSharedPreferences("phx", MODE_PRIVATE).getBoolean("notif_demandee", false))) {
+                getSharedPreferences("phx", MODE_PRIVATE).edit().putBoolean("notif_demandee", true).apply();
+                requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, Push.REQ_PERMISSION);
+            } else {
+                android.content.Intent i = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
+                try { startActivity(i); } catch (Exception ignored) { }
+            }
+        });
+    }
+
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
         if (req == Galerie.REQ) galerie().resultat();
@@ -98,6 +125,9 @@ public class PhoenixActivity extends NativeActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        // appli au premier plan : les notifications de messages n'ont plus lieu d'être
+        android.app.NotificationManager nm = getSystemService(android.app.NotificationManager.class);
+        if (nm != null) nm.cancelAll();
         if (galerieOuverte && nativeReady) galerie().pousser();
     }
 

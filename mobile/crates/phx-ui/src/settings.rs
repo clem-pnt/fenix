@@ -9,10 +9,11 @@ pub(crate) enum SA {
     Avatar, Compte, Modifier(Edition), Champ(usize), Enregistrer, Effacer(usize), Oeil(usize), Avertir, FermerAvis,
     ModifierProfil, OpenSettings, Ouvrir(&'static str), CloseSettings, Appearance, Theme(&'static str), Zoom(u8), LectureAuto, Langues, Langue(&'static str), Appareils, AskSession(String), AskSessions, ConfirmSessions, CancelSessions, AskLogout, CancelLogout, Logout, RechercherMaj, Version, Info, Neutral,
     Conf(super::confidentialite::CA),
+    Push(super::notifpush::PA),
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub(super) enum Page { Main, Appearance, Langue, Compte, Appareils, Edition(Edition), Conf(super::confidentialite::ConfPage) }
+pub(super) enum Page { Main, Appearance, Langue, Compte, Appareils, Edition(Edition), Conf(super::confidentialite::ConfPage), Notifications }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Edition { Affichage, Utilisateur, MotDePasse }
@@ -108,7 +109,7 @@ impl App {
             // Compte ouvert depuis Appareils (lien « changer ton mot de passe ») : la pile compte deux niveaux.
             Some(Page::Compte) if self.set.parent_scrolls.len() >= 2 => { self.revenir_page(Page::Appareils); true }
             Some(Page::Conf(p)) => { self.revenir_page(p.parent().map(Page::Conf).unwrap_or(Page::Main)); true }
-            Some(Page::Compte) | Some(Page::Appearance) | Some(Page::Appareils) => { self.revenir_page(Page::Main); true }
+            Some(Page::Compte) | Some(Page::Appearance) | Some(Page::Appareils) | Some(Page::Notifications) => { self.revenir_page(Page::Main); true }
             Some(Page::Main) if self.set.page_anim.target > 0.0 => { self.set.page_anim.target = 0.0; true }
             _ => false,
         }
@@ -282,6 +283,7 @@ impl App {
         match a {
             SA::Compte => self.ouvrir_sous_page(Page::Compte),
             SA::Conf(a) => self.conf_act(a),
+            SA::Push(a) => self.push_act(a),
             SA::Appareils => {
                 // une seule requête à l'ouverture (touche sur l'erreur : nouvel essai)
                 if self.set.page != Some(Page::Appareils) { self.ouvrir_sous_page(Page::Appareils); }
@@ -339,7 +341,7 @@ impl App {
             // depuis l'onglet Vous : ouvre les paramètres directement sur une page
             SA::Ouvrir(page) => {
                 self.settings_act(SA::OpenSettings);
-                match page { "compte" => self.settings_act(SA::Compte), "appareils" => self.settings_act(SA::Appareils), "apparence" => self.settings_act(SA::Appearance), _ => {} }
+                match page { "compte" => self.settings_act(SA::Compte), "appareils" => self.settings_act(SA::Appareils), "apparence" => self.settings_act(SA::Appearance), "notifications" => self.ouvrir_sous_page(Page::Notifications), _ => {} }
             }
             SA::OpenSettings => { self.set.parent_scrolls.clear(); self.set.scroll = Scroll::default(); self.set.page = Some(Page::Main); self.set.page_anim.value = 0.0; self.set.page_anim.target = 1.0; }
             SA::CloseSettings => { self.settings_back(); }
@@ -606,6 +608,7 @@ impl App {
             Page::Appareils => "Appareils",
             Page::Edition(e) => e.titre(),
             Page::Conf(p) => p.titre(),
+            Page::Notifications => "Notifications",
         };
         ui::label_vc(c, &self.text, title, 66.0, top + 4.0, 52.0, self.st(20.0, 800, "ig-text"), w - 82.0);
         if let Page::Edition(e) = page {
@@ -668,6 +671,7 @@ impl App {
                 Page::Compte => y = self.dessiner_compte(c, y),
                 Page::Appareils => y = self.dessiner_appareils(c, y),
                 Page::Conf(p) => y = self.dessiner_conf(c, y, p),
+                Page::Notifications => y = self.dessiner_notifications(c, y),
                 Page::Appearance => {
                     y = self.apercus_themes(c, y);
                     y = self.group(c, y, Some("Animations"), vec![("", "Lecture automatique".into(),

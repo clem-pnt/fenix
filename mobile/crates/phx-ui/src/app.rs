@@ -66,6 +66,8 @@ pub mod settings;
 mod notifs;
 #[path = "you.rs"]
 mod you;
+#[path = "notifpush.rs"]
+pub mod notifpush;
 /// Médias : visionneuse plein écran, lecture audio/vidéo, enregistrer/partager (media.rs, viewer.rs).
 #[path = "media.rs"]
 pub mod media;

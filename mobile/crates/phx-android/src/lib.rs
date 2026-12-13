@@ -13,6 +13,7 @@ mod picker;
 mod galerie;
 mod intents;
 mod media;
+mod push;
 
 struct Gfx {
     egl: egl::Instance<egl::Static>,
@@ -204,6 +205,8 @@ fn android_main(app: AndroidApp) {
     if galerie.is_some() { ui.gallery_enable(); }
     // liens de l'instance et partage vers l'appli (intents VIEW / SEND, intents.rs) ; Java livre l'intent de lancement
     intents::init(&app);
+    // notifications push UnifiedPush (push.rs / Push.java) : inscription au fil des connexions
+    ui.push_enable();
     // médias : lecteur audio, galerie, partage, vidéo (media.rs / Media.java) ; pincement à deux doigts
     let media = media::Media::new(&app);
     if let Some(d) = media::Media::dir(&app) { ui.set_media_dir(d); }
@@ -230,8 +233,8 @@ fn android_main(app: AndroidApp) {
                 MainEvent::TerminateWindow { .. } => { if let Some(g) = gfx.take() { g.destroy(); } }
                 MainEvent::WindowResized { .. } | MainEvent::ContentRectChanged { .. } | MainEvent::RedrawNeeded { .. } => dirty = true,
                 MainEvent::ConfigChanged { .. } => { density = app.config().density().map(|d| d as f32 / 160.0).unwrap_or(density); dirty = true; }
-                MainEvent::Resume { .. } => { ouverte = true; ui.au_premier_plan(); }
-                MainEvent::Pause => { ouverte = false; save_now = true; }
+                MainEvent::Resume { .. } => { ouverte = true; ui.au_premier_plan(); ui.en_arriere_plan(false); }
+                MainEvent::Pause => { ouverte = false; save_now = true; ui.en_arriere_plan(true); }
                 MainEvent::SaveState { .. } | MainEvent::Stop => save_now = true,
                 MainEvent::Destroy => { save_now = true; quit = true; }
                 _ => {}
@@ -319,6 +322,9 @@ fn android_main(app: AndroidApp) {
             match &picker { Some(p) => p.open(k), None => log::error!("sélecteur de fichiers indisponible") }
         }
         if let Some(g) = &galerie { for r in ui.take_gallery_requests() { g.run(r); } }
+        for r in ui.take_push_requests() {
+            if let Some(etat) = push::run(&app, r) { ui.push_etat(&etat); dirty = true; }
+        }
         for m in galerie::Galerie::drain() {
             match m {
                 galerie::Msg::Etat(e) => ui.gallery_state(e),

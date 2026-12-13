@@ -92,6 +92,7 @@ impl App {
             ("UserCircleIcon", "Statut".into(), statut, Action::Settings(settings::SA::OpenStatus)),
             ("ShieldIcon", "Compte et sécurité".into(), String::new(), Action::Settings(settings::SA::Ouvrir("compte"))),
             ("MobilePhoneIcon", "Appareils connectés".into(), String::new(), Action::Settings(settings::SA::Ouvrir("appareils"))),
+            ("BellIcon", "Notifications".into(), String::new(), Action::Settings(settings::SA::Ouvrir("notifications"))),
         ]);
         let theme = crate::theme::THEMES.iter().find(|t| t.0 == self.theme.name).map(|t| t.1).unwrap_or("Flamme").to_string();
         let amis = self.store.relationships.iter().filter(|r| r.kind == 1).count();
