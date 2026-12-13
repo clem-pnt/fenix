@@ -195,7 +195,26 @@ CREATE TABLE emojis (
 );
 CREATE INDEX emojis_by_guild ON emojis(guild_id, id);
 "#,
+    // Web Push subscriptions (UnifiedPush endpoints), one per device: tied to the token that
+    // registered it, so signing out of that device drops it.
+    r#"
+CREATE TABLE push_subscriptions (
+    endpoint TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token TEXT NOT NULL REFERENCES tokens(token) ON DELETE CASCADE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    created_ms INTEGER NOT NULL
+);
+CREATE INDEX push_by_user ON push_subscriptions(user_id);
+"#,
 ];
+
+/// The full schema on a bare connection, for unit tests.
+#[cfg(test)]
+pub(crate) fn tests_schema(conn: &mut Connection) {
+    migrate(conn, MIGRATIONS.len()).expect("migrations");
+}
 
 /// Applies the migrations not yet applied, up to `upto` (exclusive).
 fn migrate(conn: &mut Connection, upto: usize) -> Result<()> {

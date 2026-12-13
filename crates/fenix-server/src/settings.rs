@@ -209,6 +209,55 @@ pub fn entry(guild: Option<u64>, s: &Map<String, Value>) -> Value {
     })
 }
 
+/// How a new message in `channel` (under category `parent`) of `guild` should reach `user` by push,
+/// per their notification settings: DMs always; in a guild, nothing when the guild, the channel or
+/// its category is muted or mobile push is off, otherwise per the level of the channel, else its
+/// category, else the guild (0 all messages, 1 mentions only, 2 nothing, 3 inherit). `mentioned`:
+/// the user is mentioned or replied to; `everyone`: the message mentions @everyone or @here.
+pub fn push_wanted(
+    c: &Connection,
+    user: u64,
+    guild: Option<u64>,
+    channel: u64,
+    parent: Option<u64>,
+    mentioned: bool,
+    everyone: bool,
+) -> anyhow::Result<bool> {
+    let Some(g) = guild else { return Ok(true) };
+    let s = stored(c, user, g)?;
+    let flag = |o: &Map<String, Value>, k: &str| o.get(k).and_then(Value::as_bool);
+    if flag(&s, "muted") == Some(true) || flag(&s, "mobile_push") == Some(false) {
+        return Ok(false);
+    }
+    let overrides = s.get("channel_overrides").and_then(Value::as_object);
+    let mut level = None;
+    for id in std::iter::once(channel).chain(parent) {
+        let Some(o) = overrides
+            .and_then(|m| m.get(&id.to_string()))
+            .and_then(Value::as_object)
+        else {
+            continue;
+        };
+        if flag(o, "muted") == Some(true) {
+            return Ok(false);
+        }
+        if level.is_none() {
+            level = o
+                .get("message_notifications")
+                .and_then(Value::as_u64)
+                .filter(|l| *l != 3);
+        }
+    }
+    let level = level
+        .or_else(|| s.get("message_notifications").and_then(Value::as_u64))
+        .unwrap_or(1);
+    Ok(match level {
+        0 => true,
+        1 => mentioned || (everyone && flag(&s, "suppress_everyone") != Some(true)),
+        _ => false,
+    })
+}
+
 /// READY's `user_guild_settings.entries`: every guild of the user, plus DMs if ever set.
 pub fn ready_entries(c: &Connection, user: u64) -> anyhow::Result<Vec<Value>> {
     let mut out = Vec::new();
@@ -555,6 +604,42 @@ mod tests {
             .block_on(st)
             .unwrap();
         assert_eq!(st.as_deref(), Some("idle"));
+    }
+
+    #[test]
+    fn push_follows_notification_levels() {
+        let c = Connection::open_in_memory().unwrap();
+        c.execute_batch(
+            "CREATE TABLE user_guild_settings (user_id INTEGER, guild_id INTEGER, settings TEXT,
+             PRIMARY KEY (user_id, guild_id));",
+        )
+        .unwrap();
+        let want =
+            |ment: bool, every: bool| push_wanted(&c, 1, Some(9), 5, Some(4), ment, every).unwrap();
+        assert!(
+            push_wanted(&c, 1, None, 5, None, false, false).unwrap(),
+            "DMs always"
+        );
+        assert!(!want(false, false), "guilds default to mentions only");
+        assert!(want(true, false));
+        assert!(want(false, true));
+        let set = |v: Value| save(&c, 1, 9, v.as_object().unwrap()).unwrap();
+        set(json!({ "message_notifications": 0 }));
+        assert!(want(false, false));
+        set(
+            json!({ "message_notifications": 0, "channel_overrides": { "4": { "message_notifications": 2 } } }),
+        );
+        assert!(!want(true, false), "the category says nothing");
+        set(
+            json!({ "message_notifications": 2, "channel_overrides": { "5": { "message_notifications": 0 }, "4": { "message_notifications": 2 } } }),
+        );
+        assert!(want(false, false), "the channel beats its category");
+        set(json!({ "message_notifications": 0, "channel_overrides": { "4": { "muted": true } } }));
+        assert!(!want(true, false), "muted category");
+        set(json!({ "message_notifications": 1, "suppress_everyone": true }));
+        assert!(!want(false, true));
+        set(json!({ "muted": true, "message_notifications": 0 }));
+        assert!(!want(true, true));
     }
 
     #[test]

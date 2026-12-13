@@ -96,6 +96,9 @@ const IMAGE_ACCEPT: &str = "image/webp,image/gif,image/png,*/*";
 pub enum Command {
     /// Retour au premier plan : vérifie la gateway (battement immédiat) ou écourte l'attente de reconnexion.
     Reveil,
+    /// Appli en arrière-plan (true) ou revenue (false) : op 3 `afk`, pour que l'instance envoie les
+    /// notifications push à cet appareil tant qu'il n'est pas regardé.
+    ArrierePlan(bool),
     /// Utilisateurs mentionnés inconnus d'un serveur : op 8 (réponse GUILD_MEMBERS_CHUNK), comme l'officiel.
     DemanderMembres { guild: Id, ids: Vec<Id> },
     PatchMe { body: Value },
@@ -586,6 +589,7 @@ async fn run(cfg: Config, t: Arc<dyn Transport>, mut rx: tmpsc::UnboundedReceive
                 }
             }
             Command::Reveil => { if let Some(g) = &gw_out { let _ = g.send(json!({ "phx": "reveil" })); } }
+            Command::ArrierePlan(afk) => { if let Some(g) = &gw_out { let _ = g.send(json!({ "phx": "afk", "d": afk })); } }
             Command::Subscribe { guild } => {
                 if let Some(g) = &gw_out {
                     let mut subs = serde_json::Map::new();
@@ -1427,6 +1431,8 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
     let mut failures = 0u32;
     let mut seq: Option<u64> = None;
     let mut session: Option<(String, String)> = None; // (session_id, resume_gateway_url)
+    // appli en arrière-plan : redit à l'instance après chaque READY / RESUMED (elle repart de « présente »)
+    let mut afk = false;
     let headers: Vec<(String, String)> = vec![("user-agent".into(), ident::UA.into())];
     let identify = || json!({ "op": op::IDENTIFY, "d": { "token": token.lock().unwrap().clone(), "capabilities": 30717,
         "properties": ident::properties(), "compress": false, "client_state": { "guild_versions": {} },
@@ -1460,6 +1466,11 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                         o = out.recv() => {
                             // émetteur abandonné (déconnexion ou nouvelle session) : on ferme proprement
                             let Some(o) = o else { let _ = tx.send(WsOut::Close); return; };
+                            if o["phx"] == "afk" {
+                                afk = o["d"].as_bool().unwrap_or(false);
+                                if !send(json!({ "op": 3, "d": { "afk": afk } })) { break; }
+                                continue;
+                            }
                             if o["phx"] == "reveil" {
                                 // retour au premier plan : la connexion a pu mourir en veille sans fermeture visible.
                                 // Battement immédiat ; sans ACK sous ACK_TIMEOUT, on reprend la session.
@@ -1508,6 +1519,7 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                                         let sid = p.d["session_id"].as_str().unwrap_or_default().to_string();
                                         let rurl = p.d["resume_gateway_url"].as_str().unwrap_or_default().to_string();
                                         session = Some((sid, rurl));
+                                        if afk { let _ = send(json!({ "op": 3, "d": { "afk": true } })); }
                                         if let Some(buf) = p.d["user_settings_proto"].as_str().and_then(real::b64) {
                                             if proto::parse(&buf).is_some() { *proto_state.lock().unwrap() = Some(buf.clone()); emit(Event::Settings(buf)); }
                                         }
@@ -1518,6 +1530,7 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                                     } else if t == "READY_SUPPLEMENTAL" {
                                         emit(Event::Dispatch { t, d: json!({ "presences": real::supplemental_presences(&p.d) }) });
                                     } else if t == "RESUMED" {
+                                        if afk { let _ = send(json!({ "op": 3, "d": { "afk": true } })); }
                                         emit(Event::Dispatch { t, d: Value::Null });
                                     } else {
                                         let d = if t == "GUILD_CREATE" { real::normalize_guild(p.d) } else { p.d };
@@ -1560,6 +1573,7 @@ async fn gateway(t: Arc<dyn Transport>, url: String, token: Arc<std::sync::Mutex
                 o = out.recv() => match o {
                     None => return,
                     Some(o) if o["phx"] == "reveil" => break,
+                    Some(o) if o["phx"] == "afk" => afk = o["d"].as_bool().unwrap_or(false),
                     Some(_) => {} // abonnements émis hors connexion : sans objet pour la prochaine session
                 },
             }

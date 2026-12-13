@@ -1,4 +1,5 @@
-//! On-disk layout of an instance: `<data>/fenix.toml`, `<data>/instance.key`, `<data>/fenix.db`.
+//! On-disk layout of an instance: `<data>/fenix.toml`, `<data>/instance.key`, `<data>/fenix.db`,
+//! `<data>/vapid.key`.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -25,6 +26,9 @@ pub struct Config {
     /// Host or IP clients send voice UDP to; defaults to the host of `public_url`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub voice_host: Option<String>,
+    /// Accept plain `http://` push endpoints (local tests only: push services use HTTPS).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub push_allow_http: bool,
 }
 
 pub fn default_voice_udp() -> SocketAddr {
@@ -51,6 +55,10 @@ impl Paths {
     }
     pub fn db(&self) -> PathBuf {
         self.dir.join("fenix.db")
+    }
+    /// VAPID key signing Web Push requests, created on first start.
+    pub fn vapid(&self) -> PathBuf {
+        self.dir.join("vapid.key")
     }
 }
 
